@@ -1,0 +1,11 @@
+{
+  "defect_count": 11,
+  "pass_count": 13,
+  "fleet45_overlap_counts": {
+    "fixed": 1,
+    "residual": 11,
+    "unchanged-pass": 12
+  },
+  "facts_false": [],
+  "rows_with_missing_evidence": {}
+}

@@ -1,0 +1,272 @@
+{
+  "lane": "composer-icons-geometry-residual",
+  "status": "fail",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/composer-icons-geometry-residual",
+  "generated_at": "2026-11-29T08:50:35.648556Z",
+  "headline": "FAIL: exact-object static validation finds 11 residual composer icon/geometry/model/mode-row defects at 2af33fa; the blank model-icon asset lookup is fixed, but the icon is now visible unconditionally and compaction remains unwired. Runtime visual capture is blocked because no exact fleet50 manifest/binary exists.",
+  "defect_count": 11,
+  "pass_count": 13,
+  "defect_ids": [
+    "defect-sending-progress-cursor-residual",
+    "defect-spinner-reduced-motion-residual",
+    "defect-compact-row-gap-container-residual",
+    "defect-empty-hero-dock-height",
+    "defect-claim-hint-placement",
+    "defect-plan-seat-unwired",
+    "defect-hero-agent-preset-row-split",
+    "defect-control-row-model-compaction-not-driven",
+    "defect-permission-compact-hardcoded-off",
+    "defect-model-trigger-icon-always-visible-and-uncompacted",
+    "defect-stop-glyph-wrong-asset"
+  ],
+  "fleet45_overlap_counts": {
+    "fixed": 1,
+    "residual": 11,
+    "unchanged-pass": 12
+  },
+  "fixed_fleet45_components": [
+    "model trigger icon key now resolves to existing data-outline artwork"
+  ],
+  "stale_fleet45_defects": [],
+  "new_defects": [],
+  "runtime": {
+    "started_utc": "2026-11-29T08:48:00.487965Z",
+    "runtime_status": "blocked-no-exact-fleet50-runtime-manifest",
+    "own_process_launched": false,
+    "runtime_lock_acquired": false,
+    "launch_time_utc": null,
+    "screenshot_times": [],
+    "candidate_screenshots": [],
+    "oracle_screenshots": [
+      {
+        "file": "oracle/oracle-hero-composer-4b399c39.png",
+        "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909",
+        "source": "fleet45 oracle capture; oracle commit unchanged at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+      }
+    ],
+    "finished_utc": "2026-11-29T08:48:00.487965Z"
+  },
+  "binary": {
+    "verified_at": "2026-11-29T08:48:00.487965Z",
+    "required_candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+    "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+    "manifest_exists": false,
+    "binary_path": null,
+    "binary_sha256": null,
+    "binary_mtime_utc": null,
+    "binary_built_at": "",
+    "status": "blocked-no-exact-fleet50-runtime-manifest",
+    "stale_binaries_used": false,
+    "note": "No dsh/dsh-gui/app process was launched. fleet49-and-older runtime artifacts are for different commits and were rejected by policy."
+  },
+  "binary_built_at": "",
+  "evidence": {
+    "evidence_md": "evidence.md",
+    "static_matrix": "static-matrix.json",
+    "csv_matrix": "pass-fail-matrix.csv",
+    "commands": "commands.txt",
+    "runtime_results": "runtime-results.json",
+    "binary_verification": "binary-verification.json",
+    "oracle_screenshot_sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+  },
+  "artifact_files": [
+    {
+      "path": "binary-verification.json",
+      "bytes": 564,
+      "sha256": "890b58769f20ad3b8583ed7b12ad51b631d1c100629cb0c8acce78d62fbb4ab8"
+    },
+    {
+      "path": "candidate-pattern-lines.json",
+      "bytes": 17378,
+      "sha256": "f9be3db377d033450d5f615487f930643512e2ddcaa63cea0e353d4c09ca8918"
+    },
+    {
+      "path": "commands.txt",
+      "bytes": 3450,
+      "sha256": "77a43dea151b187a5aed8a54c6ed7d0e8885862d8c8ae89d873eed592ec71237"
+    },
+    {
+      "path": "evidence.md",
+      "bytes": 11886,
+      "sha256": "85c18755dc29e941294ddded0d3d09ba9060df8b256ad314ad3e5941c2f0d0a2"
+    },
+    {
+      "path": "excerpt-manifest.json",
+      "bytes": 3180,
+      "sha256": "a2e629d50a0813bc778ec7e94126e862eb802e10c47ba99c34e7ad87947a4fd6"
+    },
+    {
+      "path": "excerpts/candidate-control-row-observer.rs.txt",
+      "bytes": 1726,
+      "sha256": "9e5b99ada0f1f2f993c35769d8a5f40284f06e71fd6c3a38c841a3e7f32d1b0f"
+    },
+    {
+      "path": "excerpts/candidate-icon-artwork.rs.txt",
+      "bytes": 7450,
+      "sha256": "ac1307f8293623c588955446124a0e45a295c23b7ba049d93c12c0e8ec308bb5"
+    },
+    {
+      "path": "excerpts/candidate-input_bar-key.rs.txt",
+      "bytes": 12912,
+      "sha256": "a3183caca681b038313b5490ae957141aa43148caa8ae38b5a9e0698b6aaab9c"
+    },
+    {
+      "path": "excerpts/candidate-layout-width.rs.txt",
+      "bytes": 1638,
+      "sha256": "22389f308ddf4349bfde986cc54589c41bd81e6a9092838405c59a2a693454f5"
+    },
+    {
+      "path": "excerpts/candidate-main-key.rs.txt",
+      "bytes": 6408,
+      "sha256": "c0c249794f44c7dc7524ae765fbf68a9b05c17b35e50a16bb60c2e68292fb4a6"
+    },
+    {
+      "path": "excerpts/candidate-model-domain-key.rs.txt",
+      "bytes": 5103,
+      "sha256": "5bec1c364bd346339489ad440e237b3821d42492ec3ad3a4cdd58276618fcf5d"
+    },
+    {
+      "path": "excerpts/candidate-model_picker-key.rs.txt",
+      "bytes": 1995,
+      "sha256": "2ed43dda1aa2538574fb51c7ec07c5c0267b7f8363768c1cac0474b3ec7ba90c"
+    },
+    {
+      "path": "excerpts/candidate-permission-view-key.rs.txt",
+      "bytes": 2320,
+      "sha256": "4e7e2b70e8061861ab0ccf2e54977a0f85e546052daad5ab4afe98df3dae0adc"
+    },
+    {
+      "path": "excerpts/candidate-width-floor.rs.txt",
+      "bytes": 517,
+      "sha256": "b33f65d0607c8a8f643564ca16772ac6335bc3a3c17465593fbb4b79a21e77cc"
+    },
+    {
+      "path": "excerpts/oracle-ConversationContent.tsx.txt",
+      "bytes": 1260,
+      "sha256": "031be2a149f37a357c73e6b1402e6c8e30c8176c3296e6aeed7c1e3fafe1433c"
+    },
+    {
+      "path": "excerpts/oracle-ConversationRoot.module.css.txt",
+      "bytes": 627,
+      "sha256": "f8a2f86ba01a525b3dd2db15b8b24e808cba8056d9f27c737903cb06cb42bbd0"
+    },
+    {
+      "path": "excerpts/oracle-InputBar-key.tsx.txt",
+      "bytes": 6573,
+      "sha256": "666f15f2bc8cea57f2e06f89ff98c7ff803b6dd98d1fa4f9c8b33cfb9ca1e451"
+    },
+    {
+      "path": "excerpts/oracle-InputBar.module.css.txt",
+      "bytes": 7493,
+      "sha256": "24e9a29f18d4f148e47280f6025135744b84645b2d7a522678e3fa6a33322ab0"
+    },
+    {
+      "path": "excerpts/oracle-ModelSelect.module.css.txt",
+      "bytes": 569,
+      "sha256": "83af219e471e06a8122fd11edec26a5bbbd9a365661f111f1ba4dde58f7d1229"
+    },
+    {
+      "path": "excerpts/oracle-ModelSelect.tsx.txt",
+      "bytes": 684,
+      "sha256": "5c85e768c3a88b803151e22188336d081d88e3e98f14ea97c75a9d291db3541b"
+    },
+    {
+      "path": "excerpts/oracle-PermissionSelect.module.css.txt",
+      "bytes": 712,
+      "sha256": "4b05e30ee166efb05abc88e7fef03c9baac2ede928d95ccc6d9a714ecab8eb0f"
+    },
+    {
+      "path": "excerpts/oracle-control-row-layout.ts.txt",
+      "bytes": 1492,
+      "sha256": "a8cec66f717b5af4f0b1ab7f857462e29ee7b66d4d8e40282907f021d489785f"
+    },
+    {
+      "path": "excerpts-candidate-inputbar-key.txt",
+      "bytes": 10375,
+      "sha256": "983f2438b33a03a4cc5b474d3a50d7807b0464a7617bc8d57c63892a183c3be8"
+    },
+    {
+      "path": "fleet45-to-fleet50-relevant-diffstat.txt",
+      "bytes": 383,
+      "sha256": "71d3ad9bacef610384192f35c5e9c364621d962bda680e1941f30f9d76bbacf2"
+    },
+    {
+      "path": "input-bar-fleet45-to-2af.diff",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "input-bar-fleet45-to-2af.diff.txt",
+      "bytes": 45072,
+      "sha256": "3af2aeba2ea728e2016c776d68442f6e17c9719a214b3b060399cf83afec925f"
+    },
+    {
+      "path": "oracle/SHA256SUMS",
+      "bytes": 916,
+      "sha256": "86d65ea59fff30393827235ea7352fd952664c29116f8af94f7723d7e32717d3"
+    },
+    {
+      "path": "oracle/oracle-hero-composer-4b399c39.png",
+      "bytes": 91304,
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+    },
+    {
+      "path": "oracle/oracle-hero-composer-crop.png",
+      "bytes": 14934,
+      "sha256": "7ae419a3c34effac951dd8d63b574435690ab33f3e3c67e039e96e565f810d11"
+    },
+    {
+      "path": "oracle/oracle-hero-control-row-crop.png",
+      "bytes": 18290,
+      "sha256": "24634a89a6f7d06b0f7ca35a7c2d72746621b92417c3ea2853dbc22b77c86446"
+    },
+    {
+      "path": "oracle/oracle-hero-workspace-row-crop.png",
+      "bytes": 10975,
+      "sha256": "c1eb0dc7f784f8a6b7ec7fb7a6f624339f21404c21780a6f8a501d2858838709"
+    },
+    {
+      "path": "pass-fail-matrix.csv",
+      "bytes": 12656,
+      "sha256": "49c55d051058418d9068ecb1093787506042652dab743bce60cc7b73d2d6bbea"
+    },
+    {
+      "path": "runtime-manifest-probe.json",
+      "bytes": 1133,
+      "sha256": "0fe2a25992f60744e561ea87127633f307f1cde1c24f3ac556df953a21807a2e"
+    },
+    {
+      "path": "runtime-results.json",
+      "bytes": 611,
+      "sha256": "5cd7c167d116163890e6212df6a2ae3bff72d52c4bcfa387e21970b81ad7bcb0"
+    },
+    {
+      "path": "static-matrix.json",
+      "bytes": 24516,
+      "sha256": "a2bd851910d2b9cfd6bc6a00a271f625429a0f1ac0df532629d4edbdcae8090b"
+    },
+    {
+      "path": "static-validate.log",
+      "bytes": 198,
+      "sha256": "b822554b246b9f37e70a5a9951955b50c1a75e2f55620801c884cd48e0a4c2ee"
+    },
+    {
+      "path": "validate_static.py",
+      "bytes": 27586,
+      "sha256": "26b760c6013f401b210d19b60d771fdd0c15ab480e053a1c7fc223828a633ef9"
+    }
+  ],
+  "constraints_observed": {
+    "product_source_edited": false,
+    "commit_or_push_or_pr": false,
+    "branch_switched": false,
+    "cargo_build_or_dependency_install": false,
+    "stale_runtime_used": false,
+    "runtime_lock_acquired": false,
+    "runtime_lock_note": "No process was launched because no exact runtime manifest existed; the lock was therefore unnecessary and was not touched."
+  },
+  "summary": "FAIL at exact candidate 2af33fae601a4cfcadca2582fa313f4737286564: exact-object static comparison finds 11 residual composer icon/geometry/model/mode-row defects. The fleet45 blank model-icon asset lookup is fixed (data-outline now resolves), but the icon remains unconditionally visible and uncompacted. Runtime visual capture is blocked because /Users/devin/dsh-fleet50-runtime/build-manifest.json was absent in repeated probes; no stale binary or process was used."
+}

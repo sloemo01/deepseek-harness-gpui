@@ -1,0 +1,88 @@
+  2128	        match workspace_snapshot {
+  2129	            Some(snapshot) => (
+  2130	                ui_workspace_views(snapshot),
+  2131	                snapshot.archived_session_ids.clone(),
+  2132	                snapshot.pinned_session_ids.clone(),
+  2133	                matches!(snapshot.phase, workspace_api::WorkspaceListPhase::Ready)
+  2134	                    && snapshot.state != workspace_api::WorkspaceLoadState::Loading,
+  2135	            ),
+  2136	            None => (Vec::new(), Vec::new(), Vec::new(), false),
+  2137	        };
+  2138	    let workspace_phase_ready = workspace_snapshot
+  2139	        .is_some_and(|snapshot| matches!(snapshot.phase, workspace_api::WorkspaceListPhase::Ready));
+  2140	    // The GPUI shell is the owner principal of its Host. Publish explicit access
+  2141	    // snapshots rather than letting rows implicitly infer capability; viewer/principal
+  2142	    // denial can therefore be projected through the same map without changing rows.
+  2143	    let workspace_access = workspaces
+  2144	        .iter()
+  2145	        .map(|workspace| {
+  2146	            (
+  2147	                workspace.workspace_id.clone(),
+  2148	                [
+  2149	                    "session/create",
+  2150	                    "workspace/insertBefore",
+  2151	                    "workspace/rename",
+  2152	                    "workspace/delete",
+  2153	                ]
+  2154	                .into_iter()
+  2155	                .map(|endpoint| (endpoint.to_owned(), true))
+  2156	                .collect(),
+  2157	            )
+  2158	        })
+  2159	        .collect();
+  2160	    let session_access = session_list
+  2161	        .ids
+  2162	        .iter()
+  2163	        .map(|session_id| {
+  2164	            (
+  2165	                session_id.as_str().to_owned(),
+  2166	                [
+  2167	                    "workspace/pinSession",
+  2168	                    "workspace/unpinSession",
+  2169	                    "workspace/archiveSession",
+  2170	                    "workspace/unarchiveSession",
+  2171	                    "workspace/insertSessionBefore",
+  2172	                    "session/rename",
+  2173	                    "session/fork",
+  2174	                ]
+  2175	                .into_iter()
+  2176	                .map(|endpoint| (endpoint.to_owned(), true))
+  2177	                .collect(),
+  2178	            )
+  2179	        })
+  2180	        .collect();
+  2181	    BrowserSnapshot {
+  2182	        wide: true,
+  2183	        panel_active: false,
+  2184	        list: ui_session_list(session_list, None),
+  2185	        statuses: ui_workspace_model::SessionStatuses::new(),
+  2186	        workspaces,
+  2187	        workspace_ready,
+  2188	        workspace_phase_ready,
+  2189	        archived_session_ids,
+  2190	        pinned_session_ids,
+  2191	        group_by: state.group_by,
+  2192	        order_by: state.order_by,
+  2193	        archived_filter: state.archived_filter,
+  2194	        group_expansion: state.group_expansion.clone(),
+  2195	        session_order_by_account: state.session_order_by_account.clone(),
+  2196	        directory_flow_available: true,
+  2197	        search_result_limit,
+  2198	        search_request,
+  2199	        home: std::env::var("HOME")
+  2200	            .ok()
+  2201	            .filter(|home| !home.is_empty())
+  2202	            .or_else(|| {
+  2203	                std::env::var("USERPROFILE")
+  2204	                    .ok()
+  2205	                    .filter(|home| !home.is_empty())
+  2206	            }),
+  2207	        workspace_access,
+  2208	        session_access,
+  2209	        session_reading_ready: true,
+  2210	        file_manager_available: true,
+  2211	        finder_available: cfg!(target_os = "macos"),
+  2212	        search_shortcut_keys: None,
+  2213	        add_shortcut_keys: None,
+  2214	    }
+  2215	}

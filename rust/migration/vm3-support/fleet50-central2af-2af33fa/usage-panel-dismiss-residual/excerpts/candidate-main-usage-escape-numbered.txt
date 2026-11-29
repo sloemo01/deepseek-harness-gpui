@@ -1,0 +1,136 @@
+  7628	            );
+  7629	        }
+  7630	        self.sync_chat_preference_rows(cx);
+  7631	    }
+  7632	
+  7633	    fn setting(&self, ns: &str, key: &str) -> Option<&Value> {
+  7634	        self.settings_values.get(ns)?.get("value")?.get(key)
+  7635	    }
+  7636	
+  7637	    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+  7638	        if event.keystroke.key == "escape"
+  7639	            && self.composer_stats_open != ComposerStatsOpen::default()
+  7640	        {
+  7641	            self.composer_stats_open = ComposerStatsOpen::default();
+  7642	            cx.notify();
+  7643	        }
+  7644	    }
+  7645	
+  7646	    fn performance_usage_mode(&self) -> PerformanceUsageMode {
+  7647	        match self
+  7648	            .setting("ui-chat", "performanceUsage")
+  7649	            .and_then(Value::as_str)
+  7650	        {
+  9545	        }
+  9546	        let settlements = std::mem::take(&mut self.shortcut_settlements);
+  9547	        for (write, result) in settlements {
+  9548	            self.shortcut_reference.update(cx, |reference, cx| {
+  9549	                reference.settle(&write, result, window, cx);
+  9550	            });
+  9551	        }
+  9552	    }
+  9553	
+  9554	    fn escape_key_down(
+  9555	        &mut self,
+  9556	        event: &KeyDownEvent,
+  9557	        window: &mut Window,
+  9558	        cx: &mut Context<Self>,
+  9559	    ) {
+  9560	        if gpui_key_identity(&event.keystroke).code == "Escape" {
+  9561	            self.close_drawer_surface(window, cx);
+  9562	            cx.stop_propagation();
+  9563	        }
+  9564	    }
+  9565	
+  9566	    fn begin_settings_open(&mut self, cx: &mut Context<Self>) {
+  9567	        if !self.settings_state.open {
+  9568	            self.settings_focus_pending = true;
+ 19920	                                .detach();
+ 19921	                            })
+ 19922	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 19923	                        };
+ 19924	                        let usage_toggle = {
+ 19925	                            let entity = shell_entity.clone();
+ 19926	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+ 19927	                                let _ = entity.update(cx, |this, cx| {
+ 19928	                                    if !this.usage_open_turns.insert(turn) {
+ 19929	                                        this.usage_open_turns.remove(&turn);
+ 19930	                                    }
+ 19931	                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+ 19932	                                        && let Some(oldest) =
+ 19933	                                            this.usage_open_turns.iter().next().copied()
+ 19934	                                    {
+ 19935	                                        this.usage_open_turns.remove(&oldest);
+ 19936	                                    }
+ 19937	                                    cx.notify();
+ 19938	                                });
+ 19939	                            })
+ 19940	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 19941	                        };
+ 19942	                        let branch_action = {
+ 19943	                            let entity = shell_entity.clone();
+ 19944	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+ 19945	                                let _ = entity.update(cx, |this, cx| {
+ 19946	                                    this.branch_turn_at(at_seq, parent_message_id.clone(), cx);
+ 19947	                                });
+ 19948	                            })
+ 19949	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 19950	                        };
+ 19951	                        turn_tail_interaction = Some(TurnTailInteraction {
+ 19952	                            view: dsh_client_ui_chat::units::u116b::turn_tail::TurnTailViewModel {
+ 19953	                                detailed_usage,
+ 19954	                                fork_allowed: session_connected,
+ 19955	                                has_later_chat_node: *has_later_chat_node,
+ 19956	                                ends_with_response: latest_tail_turn == Some(turn)
+ 19957	                                    && data.closing.is_some(),
+ 19958	                                usage_open: usage_open_turns.contains(&turn),
+ 19959	                                copied: copied_turn == Some(turn),
+ 19960	                                now_ms,
+ 19961	                            },
+ 19962	                            copy_action,
+ 19963	                            branch_action,
+ 19964	                            usage_toggle,
+ 19965	                            locale: chat_locale,
+ 19966	                        });
+ 19967	                    } else {
+ 19968	                        turn_tail_interaction = None;
+ 20338	                .session_runtime
+ 20339	                .as_ref()
+ 20340	                .map(|owner| owner.reference.session_id().clone())
+ 20341	        };
+ 20342	        if let Some(session_id) = remote_session_id {
+ 20343	            if self.session_id.0 != session_id.as_str() {
+ 20344	                self.session_id = SessionId(session_id.as_str().to_owned());
+ 20345	                self.workflow_panels.clear();
+ 20346	                // The oracle remounts dock pills per session, so an open
+ 20347	                // statistics dialog never survives a session switch.
+ 20348	                self.composer_stats_open = ComposerStatsOpen::default();
+ 20349	                self.usage_open_turns.clear();
+ 20350	                self.copied_turn = None;
+ 20351	            }
+ 20352	            if self.right_sidebar.read(cx).controller.session_id != session_id.as_str() {
+ 20476	                this.theme_runtime.adjust_font_sizes(delta);
+ 20477	                this.theme_rows_changed(cx);
+ 20478	                cx.stop_propagation();
+ 20479	            }))
+ 20480	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20481	            .on_key_down(cx.listener(Self::escape_key_down))
+ 20482	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+ 20483	            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+ 20484	                if InputModality::set(cx, InputModality::Pointer) {
+ 20485	                    cx.notify();
+ 20486	                }
+ 20487	            }))
+ 20488	            .on_mouse_down(
+ 20489	                MouseButton::Left,
+ 20490	                cx.listener(|this, _, _, cx| {
+ 20491	                    if InputModality::set(cx, InputModality::Pointer) {
+ 20492	                        cx.notify();
+ 20493	                    }
+ 20494	                    if this.language_menu_open {
+ 20495	                        this.language_menu_open = false;
+ 20496	                        cx.notify();
+ 20497	                    }
+ 20498	                }),
+ 20499	            )
+ 20500	            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))

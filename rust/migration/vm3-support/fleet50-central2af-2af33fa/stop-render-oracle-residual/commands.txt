@@ -1,0 +1,19 @@
+# Reproducible read-only evidence commands for lane stop-render-oracle-residual
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/stop-render-oracle-residual
+ls -la /Users/devin/dsh-fleet50-runtime
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+# The two cat/ls probes were one minute apart; both reported the runtime directory/manifest absent.
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %cI %s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/ui-prelude/src/generated/icons.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remote-access/src/units/u009a/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_denied|cancel_denied|upload_denied|fileUploads/upload|session/prompt|session/cancel|remote_access_state\.(global|resource)' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'stop-fill|composer-stop-exact|ComposerTooltip|circular_button|decision\.interruptible|primary_stops|cancel_denied|prompt_denied' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 94dca89161d346718661593dcac0d0b06be36273:rust/crates/ui-prelude/src/generated/icons.rs 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/ui-prelude/src/generated/icons.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --short
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/stop-render-oracle-residual/validate_static.py
+# No dsh/dsh-gpui/app process was launched; therefore /tmp/dsh50-runtime-lock was not acquired.

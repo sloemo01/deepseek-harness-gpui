@@ -1,0 +1,103 @@
+{
+  "lane": "workspace-search-locale-residual",
+  "status": "fail",
+  "summary": "fail: exact-candidate static/oracle comparison confirms 15 workspace file-search defects remain residual or changed-residual at 2af33fae: Unicode/IME input, empty-state omission wiring, incomplete/failure/pending state integration, localization, count/collation/highlight semantics, row geometry, backend ripgrep contract, noWorkspace, and refresh loading. sidebarFiles dictionaries and currently renderable raw-key coverage pass. fleet45 two-second polling remains fixed, but refresh-loading residual remains. Exact fleet50 runtime manifest/binaries were absent during validation, so no runtime was launched; static evidence is deterministic.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-search-locale-residual",
+  "defect_count": 15,
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "binary_built_at": "",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "validated_at": "2026-11-29T08:47:03Z",
+  "fixed_fleet45_defects": [],
+  "partially_fixed_or_changed_fleet45_defects": [
+    "D5",
+    "D15"
+  ],
+  "residual_fleet45_defects": [
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "D9",
+    "D10",
+    "D11",
+    "D12",
+    "D13",
+    "D14",
+    "D15"
+  ],
+  "new_defects": [],
+  "stale_fleet45_evidence": [
+    "D5 mutation-menu literals are absent because menu shape changed",
+    "D15 every-two-second polling trigger is fixed"
+  ],
+  "passes": [
+    "Exact-candidate static source inspection; no mutable checkout used",
+    "All 8 sidebarFiles dictionaries byte-for-byte oracle-identical (424 keys per side, zero diffs)",
+    "No currently renderable file-search locale key is missing; raw-key fallback is not reachable for those keys",
+    "fleet45 two-second polling trigger remains removed",
+    "Focused main workspace/search functions are byte-identical to fleet48, confirming the major central refactor did not remediate this seam"
+  ],
+  "runtime": {
+    "status": "blocked_before_launch",
+    "manifest_candidate_exact": false,
+    "manifest_status": "absent",
+    "binary_mtime_verified_at": "",
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "reason": "/Users/devin/dsh-fleet50-runtime/build-manifest.json absent at polls through 2026-11-29T08:47:22Z; no stale binary used, no lock acquired, no product process launched",
+    "evidence": "runtime-manifest-polls.json"
+  },
+  "artifact_files": [
+    "binary-verification.txt",
+    "commands.log",
+    "compare_sidebar_files_locales.py",
+    "defects.json",
+    "evidence.md",
+    "extraction-time.txt",
+    "integration-wiring-scan.json",
+    "logs/runtime-capture.log",
+    "pass-fail-matrix.json",
+    "probe_unicode_order_highlight.py",
+    "rendered-key-scan.json",
+    "ripgrep-symlink-probe.json",
+    "runtime-lock-status.txt",
+    "runtime-manifest-polls.json",
+    "scan_rendered_keys.py",
+    "screenshots/STATUS.json",
+    "sidebar-files-locale-diff.json",
+    "source-excerpts.txt",
+    "source-identity.json",
+    "unicode-order-highlight-probe.json"
+  ],
+  "constraints": {
+    "product_source_modified": false,
+    "commits": false,
+    "pushes": false,
+    "prs": false,
+    "branch_switch": false,
+    "cargo_builds": false,
+    "dependency_installs": false,
+    "extra_worktrees": false,
+    "large_runtime_state_copied": false
+  },
+  "cleanup": {
+    "planned_temp": [
+      "/tmp/dsh50-wsl-src",
+      "/tmp/dsh50-wsl-oracle",
+      "/tmp/dsh50-rgprobe"
+    ],
+    "completed_at": "2026-11-29T08:47:19Z",
+    "removed_temp": [
+      "/tmp/dsh50-wsl-src",
+      "/tmp/dsh50-wsl-oracle",
+      "/tmp/dsh50-rgprobe",
+      "/tmp/view-snips.txt"
+    ]
+  }
+}

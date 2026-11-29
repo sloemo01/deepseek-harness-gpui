@@ -1,0 +1,29 @@
+# Exact commands used by fleet50 lane usage-panel-dismiss-residual
+# All candidate source access was immutable git-show/git-grep at 2af33fae601a4cfcadca2582fa313f4737286564.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/usage-panel-dismiss-residual
+ls -la /Users/devin/dsh-fleet50-runtime/build-manifest.json /Users/devin/repos/deepseek-harness-gpui /Users/devin/repos/deepseek-harness
+ls -la /Users/devin/dsh-fleet50-runtime
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support -maxdepth 2 -type d -name '*usage*'
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+cd /Users/devin/repos/deepseek-harness-gpui && git log -1 --format='%H%n%ci%n%s' 2af33fae601a4cfcadca2582fa313f4737286564
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --name-only 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-chat/src/units/u116b rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src
+cd /Users/devin/repos/deepseek-harness-gpui && git diff 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-chat/src/units/u116b/usage.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'usage_open|TurnUsage|render_turn_usage|close_stats_popover|escape_key_down|stats_popover' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u116b rust/crates/client/ui-chat/src/units/u115a
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-chat/src/units/u116b/usage.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-chat/src/units/u116b/controls.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness && git log -1 --format='%H %ci %s'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/stat-dialog.ts
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/stat-dialog.module.css
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/tests/turn-usage-panel.client.spec.tsx
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/usage-panel-dismiss-residual/mechanical_compare.py
+date -u +%Y-%m-%dT%H:%M:%SZ
+ls -la /Users/devin/dsh-fleet50-runtime/build-manifest.json /Users/devin/dsh-fleet50-runtime
+ls -la /Users/devin/dsh-fleet50-build.log /Users/devin/dsh-fleet50-build.exit
+
+# Runtime commands intentionally not run: no exact-candidate fleet50 manifest/binary existed.
+# No cargo builds, test suites, dependency installs, worktrees, product-source edits, commits, pushes, branch switches, or GUI launches were performed.
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E "render_turn_tail_node|transcript_tail_rows|TurnTailInteraction" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u116b rust/crates/client/ui-chat/src/units/u116c

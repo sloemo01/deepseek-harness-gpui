@@ -1,0 +1,381 @@
+     1	//! Native Conversation plugin assembly wiring (`apply.ts`).
+     2	//!
+     3	//! The TypeScript module connects target-neutral behavior to the browser slot
+     4	//! renderer. In the Rust port the same wiring is represented as an explicit,
+     5	//! inspectable composition plan plus executable target-neutral operations. The
+     6	//! GPUI host consumes the slot plan; no browser or JavaScript runtime is
+     7	//! involved.
+     8	
+     9	use std::collections::{BTreeMap, BTreeSet};
+    10	use std::sync::{Arc, OnceLock, RwLock};
+    11	
+    12	use super::contract_input::{DraftAttachmentId, InputPhase, InputState};
+    13	use super::snapshot::{SnapshotStore, StaticSnapshot};
+    14	use crate::units::u117a::draft_editor::ReferenceAppearance;
+    15	
+    16	/// Browser-shell bridge reporting the harness-host path of a picked file.
+    17	/// Desktop installs one process bridge; a served/native shell without host
+    18	/// file access leaves it absent, so every non-image file uploads there.
+    19	pub trait HostPathBridge: Send + Sync {
+    20	    /// Absolute harness-host path of one picked file, or empty when the shell
+    21	    /// has none for it.
+    22	    fn path_for(&self, file: &HostFile) -> String;
+    23	}
+    24	
+    25	static HOST_PATH_BRIDGE: OnceLock<RwLock<Option<Arc<dyn HostPathBridge>>>> = OnceLock::new();
+    26	
+    27	fn bridge_slot() -> &'static RwLock<Option<Arc<dyn HostPathBridge>>> {
+    28	    HOST_PATH_BRIDGE.get_or_init(|| RwLock::new(None))
+    29	}
+    30	
+    31	/// Install the shell-owned host-path bridge. This is the native equivalent of
+    32	/// the Desktop preload writing `globalThis.__DSH_HOST_PATHS__`.
+    33	pub fn install_host_path_bridge(bridge: Arc<dyn HostPathBridge>) {
+    34	    *bridge_slot().write().expect("host path bridge poisoned") = Some(bridge);
+    35	}
+    36	
+    37	/// Remove the shell bridge during shell teardown or tests.
+    38	pub fn clear_host_path_bridge() {
+    39	    *bridge_slot().write().expect("host path bridge poisoned") = None;
+    40	}
+    41	
+    42	/// The shell-installed bridge, when this process runs inside the desktop app.
+    43	pub fn host_path_bridge() -> Option<Arc<dyn HostPathBridge>> {
+    44	    bridge_slot()
+    45	        .read()
+    46	        .expect("host path bridge poisoned")
+    47	        .clone()
+    48	}
+    49	
+    50	/// Browser-file data crossing the native file-drop boundary.
+    51	#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+    52	pub struct HostFile {
+    53	    /// Stable browser/drag item identity used for directory-set membership.
+    54	    pub id: String,
+    55	    pub name: String,
+    56	    pub media_type: String,
+    57	    pub size: u64,
+    58	}
+    59	
+    60	/// Whether a browser-declared MIME selects the image draft path.
+    61	pub fn is_image_media_type(value: &str) -> bool {
+    62	    matches!(
+    63	        value,
+    64	        "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+    65	    )
+    66	}
+    67	
+    68	/// Error surfaced when an image-like draft reaches an unsupported media type.
+    69	#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+    70	#[error("unsupported image media type: {0}")]
+    71	pub struct UnsupportedImageMediaTypeError(pub String);
+    72	
+    73	/// Session-scoped cancellation face used by the fixed stop shortcut.
+    74	pub trait ScopedConversation: Send + Sync {
+    75	    fn cancel(&self) -> Result<(), String>;
+    76	}
+    77	
+    78	/// Resolver standing for `ISessions.scope(id).get('conversation')`.
+    79	pub trait ConversationScopeResolver: Send + Sync {
+    80	    fn scoped_conversation(&self, session_id: &str) -> Option<Arc<dyn ScopedConversation>>;
+    81	}
+    82	
+    83	/// Resolve the session-scoped Conversation action face, failing loud with the
+    84	/// oracle's two distinct errors.
+    85	pub fn scoped_conversation(
+    86	    sessions: &dyn ConversationScopeResolver,
+    87	    id: &str,
+    88	) -> Result<Arc<dyn ScopedConversation>, ConversationWiringError> {
+    89	    // The native resolver collapses "no scope" and "scope without service" at
+    90	    // its trait boundary, so preserve the two messages by requiring resolvers
+    91	    // to expose which case occurred through this split helper.
+    92	    if let Some(conversation) = sessions.scoped_conversation(id) {
+    93	        return Ok(conversation);
+    94	    }
+    95	    Err(ConversationWiringError::ScopedServiceUnavailable {
+    96	        session_id: id.to_string(),
+    97	    })
+    98	}
+    99	
+   100	/// Conversation plugin wiring failures use the exact oracle messages.
+   101	#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+   102	pub enum ConversationWiringError {
+   103	    #[error("ui-conversation: session \"{session_id}\" resolved no scope")]
+   104	    SessionResolvedNoScope { session_id: String },
+   105	    #[error("ui-conversation: conversation service unavailable through the session scope")]
+   106	    ScopedServiceUnavailable { session_id: String },
+   107	    #[error("ui-conversation: conversation service unavailable")]
+   108	    RootServiceUnavailable,
+   109	    #[error("ui-conversation: session \"{session_id}\" resolved no binding")]
+   110	    SessionResolvedNoBinding { session_id: String },
+   111	}
+   112	
+   113	/// Slot child kind in the composition contract.
+   114	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   115	pub enum SlotChildKind {
+   116	    Single,
+   117	    Chain,
+   118	    List,
+   119	    Keyed,
+   120	    Hoc,
+   121	}
+   122	
+   123	/// Slot scope in the composition contract.
+   124	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   125	pub enum SlotScope {
+   126	    Root,
+   127	    SessionMaybe,
+   128	    Session,
+   129	}
+   130	
+   131	/// Declarative child authorization exactly mirroring the TypeScript slot spec.
+   132	#[derive(Clone, Debug, PartialEq, Eq)]
+   133	pub struct SlotChildSpec {
+   134	    pub kind: SlotChildKind,
+   135	    pub scope: SlotScope,
+   136	    pub inline: bool,
+   137	}
+   138	
+   139	/// One target-neutral registration emitted by `apply`.
+   140	#[derive(Clone, Debug, PartialEq, Eq)]
+   141	pub struct SlotRegistrationSpec {
+   142	    pub name: &'static str,
+   143	    pub key: Option<&'static str>,
+   144	    pub scope: Option<SlotScope>,
+   145	    pub locale: Option<&'static str>,
+   146	    pub order: Option<i32>,
+   147	    pub children: BTreeMap<&'static str, SlotChildSpec>,
+   148	}
+   149	
+   150	fn child(kind: SlotChildKind, scope: SlotScope) -> SlotChildSpec {
+   151	    SlotChildSpec {
+   152	        kind,
+   153	        scope,
+   154	        inline: false,
+   155	    }
+   156	}
+   157	
+   158	fn keyed_inline(scope: SlotScope) -> SlotChildSpec {
+   159	    SlotChildSpec {
+   160	        kind: SlotChildKind::Keyed,
+   161	        scope,
+   162	        inline: true,
+   163	    }
+   164	}
+   165	
+   166	/// The complete static slot composition declared by `apply.ts`. Dynamic
+   167	/// registrations that live inside nested `inject` functions are represented in
+   168	/// the same order the oracle yields them.
+   169	pub fn conversation_slot_plan() -> Vec<SlotRegistrationSpec> {
+   170	    vec![
+   171	        SlotRegistrationSpec {
+   172	            name: "main",
+   173	            key: Some("conversation"),
+   174	            scope: None,
+   175	            locale: None,
+   176	            order: None,
+   177	            children: BTreeMap::from([(
+   178	                "main.conversation",
+   179	                child(SlotChildKind::Single, SlotScope::SessionMaybe),
+   180	            )]),
+   181	        },
+   182	        SlotRegistrationSpec {
+   183	            name: "main.conversation",
+   184	            key: None,
+   185	            scope: None,
+   186	            locale: None,
+   187	            order: None,
+   188	            children: BTreeMap::from([(
+   189	                "conversation.header",
+   190	                child(SlotChildKind::Single, SlotScope::SessionMaybe),
+   191	            )]),
+   192	        },
+   193	        SlotRegistrationSpec {
+   194	            name: "conversation.content",
+   195	            key: None,
+   196	            scope: Some(SlotScope::SessionMaybe),
+   197	            locale: Some("conversation"),
+   198	            order: None,
+   199	            children: BTreeMap::from([
+   200	                (
+   201	                    "conversation.session",
+   202	                    child(SlotChildKind::Single, SlotScope::Session),
+   203	                ),
+   204	                (
+   205	                    "conversation.composer",
+   206	                    child(SlotChildKind::Chain, SlotScope::Session),
+   207	                ),
+   208	                (
+   209	                    "conversation.composer.bar",
+   210	                    child(SlotChildKind::Single, SlotScope::SessionMaybe),
+   211	                ),
+   212	                (
+   213	                    "conversation.input.dock",
+   214	                    child(SlotChildKind::List, SlotScope::Session),
+   215	                ),
+   216	                (
+   217	                    "conversation.hero.frame",
+   218	                    child(SlotChildKind::Hoc, SlotScope::Root),
+   219	                ),
+   220	                (
+   520	/// User-visible intake rejection keys. Translation happens at the caller.
+   521	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   522	pub enum FileIntakeRejection {
+   523	    SessionUnavailable,
+   524	    DropBlocked,
+   525	    DirectoryDesktopOnly,
+   526	    PathUnavailable,
+   527	    PathUnsupported,
+   528	    UnsupportedImageType,
+   529	}
+   530	
+   531	/// Read the final non-empty segment of a workspace path.
+   532	pub fn workspace_title_of(path: &str) -> &str {
+   533	    let trimmed = path.trim_end_matches(&['/', '\\'][..]);
+   534	    let slash = trimmed.rfind('/');
+   535	    let backslash = trimmed.rfind('\\');
+   536	    let cut = match (slash, backslash) {
+   537	        (Some(a), Some(b)) => a.max(b) + 1,
+   538	        (Some(a), None) => a + 1,
+   539	        (None, Some(b)) => b + 1,
+   540	        (None, None) => 0,
+   541	    };
+   542	    &trimmed[cut..]
+   543	}
+   544	
+   545	fn unrepresentable_path(path: &str) -> bool {
+   546	    path.chars()
+   547	        .any(|ch| matches!(ch, '\u{0}'..='\u{1f}' | '\u{7f}'..='\u{9f}' | '"'))
+   548	}
+   549	
+   550	/// `formatFileMention({ path, kind: 'file' }, false)`. Directories pass a path
+   551	/// already ending in `/`, deliberately closing completion quotes because the
+   552	/// chip is a completed reference rather than a drill-down token.
+   553	pub fn format_completed_file_mention(path: &str) -> Option<String> {
+   554	    if unrepresentable_path(path) {
+   555	        return None;
+   556	    }
+   557	    if !path.chars().any(char::is_whitespace) {
+   558	        return Some(format!("@{path}"));
+   559	    }
+   560	    Some(format!("@\"{path}\""))
+   561	}
+   562	
+   563	/// Split a picked-file batch into uploads and file references using the exact
+   564	/// admission order and error precedence in the composer-bar inject callback.
+   565	pub fn classify_file_intake(
+   566	    files: &[HostFile],
+   567	    directories: &BTreeSet<String>,
+   568	    bridge: Option<&dyn HostPathBridge>,
+   569	) -> Result<FileIntakePlan, FileIntakeRejection> {
+   570	    let mut uploads = Vec::new();
+   571	    let mut references = Vec::new();
+   572	    for file in files {
+   573	        let directory = directories.contains(&file.id);
+   574	        if bridge.is_none() && directory {
+   575	            return Err(FileIntakeRejection::DirectoryDesktopOnly);
+   576	        }
+   577	        let path = bridge
+   578	            .map(|bridge| bridge.path_for(file))
+   579	            .unwrap_or_default();
+   580	        if directory && path.is_empty() {
+   581	            return Err(FileIntakeRejection::PathUnavailable);
+   582	        }
+   583	        if path.is_empty() || (!directory && is_image_media_type(&file.media_type)) {
+   584	            uploads.push(file.clone());
+   585	            continue;
+   586	        }
+   587	        let mention_path = if directory {
+   588	            format!("{path}/")
+   589	        } else {
+   590	            path.clone()
+   591	        };
+   592	        let Some(mention) = format_completed_file_mention(&mention_path) else {
+   593	            return Err(FileIntakeRejection::PathUnsupported);
+   594	        };
+   595	        let title = workspace_title_of(&path);
+   596	        let label = if title.is_empty() {
+   597	            file.name.as_str()
+   598	        } else {
+   599	            title
+   600	        };
+   601	        references.push(PlannedFileReference {
+   602	            mention,
+   603	            label: if directory {
+   604	                format!("{label}/")
+   605	            } else {
+   606	                label.to_string()
+   607	            },
+   608	            directory,
+   609	        });
+   610	    }
+   611	    Ok(FileIntakePlan {
+   612	        uploads,
+   613	        references,
+   614	    })
+   615	}
+   616	
+   617	impl PlannedFileReference {
+   618	    pub fn reference_insert(&self) -> crate::units::u117a::draft_editor::ReferenceInsert {
+   619	        crate::units::u117a::draft_editor::ReferenceInsert {
+   620	            source: "reference".into(),
+   621	            ref_id: self.mention.clone(),
+   622	            label: self.label.clone(),
+   623	            appearance: Some(if self.directory {
+   624	                ReferenceAppearance::Folder
+   625	            } else {
+   626	                ReferenceAppearance::File
+   627	            }),
+   628	            clipboard_text: self.mention.clone(),
+   629	        }
+   630	    }
+   631	}
+   632	
+   633	/// Stable no-session hook values used by the composer-bar inject branch.
+   634	#[derive(Clone)]
+   635	pub struct AbsentComposerHooks {
+   636	    pub notices: Arc<StaticSnapshot<Option<super::contract_input::InputNotice>>>,
+   637	    pub menu_launcher: Arc<StaticSnapshot<Option<String>>>,
+   638	    pub file_uploads: Arc<StaticSnapshot<BTreeMap<String, dsh_ui_prelude::serde_json::Value>>>,
+   639	}
+   640	
+   641	impl Default for AbsentComposerHooks {
+   642	    fn default() -> Self {
+   643	        Self {
+   644	            notices: Arc::new(StaticSnapshot::new(None)),
+   645	            menu_launcher: Arc::new(StaticSnapshot::new(None)),
+   646	            file_uploads: Arc::new(StaticSnapshot::new(BTreeMap::new())),
+   647	        }
+   648	    }
+   649	}
+   650	
+   651	/// View store update helper preserving the oracle's shallow equality rule.
+   652	pub fn replace_view_tabs_if_changed(store: &SnapshotStore<Vec<ViewTab>>, next: Vec<ViewTab>) {
+   653	    if store.get_snapshot() != next {
+   654	        store.set(next);
+   655	    }
+   656	}
+   657	
+   658	#[cfg(test)]
+   659	mod tests {
+   660	    use super::*;
+   661	
+   662	    fn file(id: &str, name: &str, media_type: &str) -> HostFile {
+   663	        HostFile {
+   664	            id: id.into(),
+   665	            name: name.into(),
+   666	            media_type: media_type.into(),
+   667	            size: 0,
+   668	        }
+   669	    }
+   670	
+   671	    struct Paths;
+   672	    impl HostPathBridge for Paths {
+   673	        fn path_for(&self, file: &HostFile) -> String {
+   674	            match file.id.as_str() {
+   675	                "dir" => "/tmp/dir".into(),
+   676	                "file" => "/tmp/a file.txt".into(),
+   677	                _ => String::new(),
+   678	            }
+   679	        }
+   680	    }

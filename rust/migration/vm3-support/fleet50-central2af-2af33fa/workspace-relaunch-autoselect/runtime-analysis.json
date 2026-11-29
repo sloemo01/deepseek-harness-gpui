@@ -1,0 +1,73 @@
+{
+  "auto_restore_inferred_no_new_session": false,
+  "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+  "generated_at": "2026-11-29T09:01:14.484325Z",
+  "manual_row_control_validity": "inconclusive: clicks used y+275/y+306 and landed below the visible session rows in this 1280x820 window; auto-restore failure is independently proven by byte-identical no-click blank frames plus new round2 session id",
+  "new_ids_in_round2": [
+    "session-7ba72b65-49ca-4d7c-be28-02b6f1122cee"
+  ],
+  "persisted_round1_session": null,
+  "persisted_round2_session": "session-2407bf20-58d3-4887-bc78-d2a24a25ef2a",
+  "provider_requests": [],
+  "round1_after_submit_sha256": "1b6f1e1cb31a3dc910a58094e7490824c1d187af656bb4aa958ade776c891ec2",
+  "round1_backend_ready_at": "2026-11-29T09:00:31.226759Z",
+  "round1_ids_still_present_round2": [
+    "session-2407bf20-58d3-4887-bc78-d2a24a25ef2a"
+  ],
+  "round1_launched_at": "2026-11-29T09:00:30.818563Z",
+  "round1_round2_byte_identical": false,
+  "round1_selection_file_exists": false,
+  "round1_session_ids": [
+    "session-2407bf20-58d3-4887-bc78-d2a24a25ef2a"
+  ],
+  "round1_session_log_contains_prompt_text": true,
+  "round1_session_log_event_types": [
+    "session",
+    "agent/inbox/spliced",
+    "turn/start",
+    "step/start",
+    "system/message",
+    "user/message"
+  ],
+  "round2_backend_ready_at": "2026-11-29T09:00:40.952219Z",
+  "round2_frame_hashes": [
+    "f16df79e71f0cf3cee7a15e238dc5abb8269d520df414938f186812a380c7a66",
+    "f16df79e71f0cf3cee7a15e238dc5abb8269d520df414938f186812a380c7a66",
+    "f16df79e71f0cf3cee7a15e238dc5abb8269d520df414938f186812a380c7a66"
+  ],
+  "round2_frames_byte_identical": true,
+  "round2_launched_at": "2026-11-29T09:00:40.744642Z",
+  "round2_offsets_after_backend_ready_seconds": {
+    "screenshots/01-round1-ready.png": -8.526,
+    "screenshots/02-round1-after-submit.png": -0.711,
+    "screenshots/02a-round1-after-type.png": -7.047,
+    "screenshots/03-round2-at-backend-ready.png": 0.273,
+    "screenshots/04-round2-hydrated-early.png": 1.524,
+    "screenshots/05-round2-hydrated-settled.png": 6.773,
+    "screenshots/06-round2-manual-first-row.png": 9.664,
+    "screenshots/07-round2-manual-second-row-early.png": 11.851,
+    "screenshots/08-round2-manual-second-row-settled.png": 15.615
+  },
+  "round2_selection_file_exists": true,
+  "round2_selection_was_seeded_probe": true,
+  "round2_session_ids": [
+    "session-2407bf20-58d3-4887-bc78-d2a24a25ef2a",
+    "session-7ba72b65-49ca-4d7c-be28-02b6f1122cee"
+  ],
+  "round2_settled_sha256": "f16df79e71f0cf3cee7a15e238dc5abb8269d520df414938f186812a380c7a66",
+  "runtime_state_removed": true,
+  "screenshot_times": {
+    "screenshots/01-round1-ready.png": "2026-11-29T09:00:32.426378Z",
+    "screenshots/02-round1-after-submit.png": "2026-11-29T09:00:40.241578Z",
+    "screenshots/02a-round1-after-type.png": "2026-11-29T09:00:33.904876Z",
+    "screenshots/03-round2-at-backend-ready.png": "2026-11-29T09:00:41.224897Z",
+    "screenshots/04-round2-hydrated-early.png": "2026-11-29T09:00:42.476554Z",
+    "screenshots/05-round2-hydrated-settled.png": "2026-11-29T09:00:47.725265Z",
+    "screenshots/06-round2-manual-first-row.png": "2026-11-29T09:00:50.616317Z",
+    "screenshots/07-round2-manual-second-row-early.png": "2026-11-29T09:00:52.802856Z",
+    "screenshots/08-round2-manual-second-row-settled.png": "2026-11-29T09:00:56.567545Z"
+  },
+  "seeded_round2_session": "session-2407bf20-58d3-4887-bc78-d2a24a25ef2a",
+  "selection_file_round2_matches_seed": true,
+  "visual_observation": "Round-2 no-click frames 03/04/05 are byte-identical and show a selected new blank composer with two Untitled workspace rows; the durable round-1 prompt is not visible. Manual row-click controls 06/07/08 are geometrically invalid/inconclusive because the computed click coordinates were below the sidebar session rows; they are retained only as controls, not as hydration evidence."
+}

@@ -1,0 +1,36 @@
+    35	
+    36	/** The `ctx.modelDirectories` session model-selection service. */
+    37	export class ModelDirectoryResolver extends Service {
+    38	  static inject = ['sessions', 'remote', 'remote.session']
+    39	
+    40	  private readonly live: LiveState = { directories: new WeakMapWithValues() }
+    41	  private readonly catalog: ModelCatalogDirectory
+    42	
+    43	  /**
+    44	   * @param ctx - owning root context (the service registers itself as `models`).
+    45	   */
+    46	  constructor(ctx: Context) {
+    47	    super(ctx, 'modelDirectories')
+    48	    this.catalog = new ModelCatalogDirectory(ctx)
+    49	    void this.catalog.load().catch(() => { /* selectors expose the shared error */ })
+    50	    ctx.on('connection/reset', () => {
+    51	      this.catalog.resetGeneration()
+    52	      for (const directory of this.live.directories.values) directory.resetConnected()
+    53	    })
+    54	    ctx.remote.$on('llm/adapters-updated', () => { this.catalog.refresh() })
+    55	    ctx.remote.$on('llm/models-updated', () => { this.catalog.refresh() })
+    56	    ctx.remote.$on('settings/document-updated', () => { this.catalog.refresh() })
+    57	    ctx.remote.$on('credentials/record-updated', () => { this.catalog.refresh() })
+    58	    ctx.remote.$on('credentials/reference-updated', () => { this.catalog.refresh() })
+    59	  }
+    60	
+    61	  /**
+    62	   * Resolve the per-session shared directory (lazy; the scope disposer
+    63	   * removes and disposes it). Unknown sessions fail loud.
+    64	   * @param sessionId - the owning session.
+    65	   * @returns the resident directory both entries share.
+    66	   */
+    67	  directoryFor(sessionId: SessionId): ModelDirectory {
+    68	    const { live } = this
+    69	    const sessions = this.ctx.sessions
+    70	    const actx = sessions.scope(sessionId)

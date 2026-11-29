@@ -1,0 +1,6 @@
+{"checked_at": "2026-11-29T08:43:34Z", "manifest_present": false, "runtime_dir_exists": false, "note": "initial check before static validation"}
+{"checked_at": "2026-11-29T08:48:00Z", "manifest_present": false, "runtime_dir_exists": false, "note": "post-static poll; no more than once per minute"}
+{"checked_at": "2026-11-29T08:49:20.738844Z", "manifest_present": false, "runtime_dir_exists": false, "note": "final check before runtime-blocked report; cargo build still in progress externally, no manifest"}
+{"checked_at": "2026-11-29T08:52:23Z", "manifest_present": false, "runtime_dir_exists": false, "note": "post-build check: central cargo release exited 0 and raw target binaries exist, but no fleet50 manifest/runtime copy exists; lane rules prohibit using undescribed target binaries"}
+{"checked_at": "2026-11-29T08:53:05Z", "manifest_present": true, "runtime_dir_exists": true, "note": "first manifestation observed; initial publisher manifest present"}
+{"checked_at": "2026-11-29T08:56:38Z", "manifest_present": true, "runtime_dir_exists": true, "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564", "built_at": "2026-11-29T08:54:13.563823+00:00", "note": "current republished manifest verified immediately before launch"}

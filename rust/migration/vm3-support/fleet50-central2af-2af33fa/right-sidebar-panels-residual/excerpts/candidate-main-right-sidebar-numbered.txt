@@ -1,0 +1,911 @@
+### main.rs open_dock_page/browser view 13878-13935
+ 13878	    fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+ 13879	        let existing = [&self.terminal_sidebar.layout.primary]
+ 13880	            .into_iter()
+ 13881	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 13882	            .chain(self.terminal_sidebar.layout.floating.values())
+ 13883	            .flat_map(|pane| pane.tabs.iter())
+ 13884	            .find(|tab| tab.id == kind)
+ 13885	            .map(occurrence_key);
+ 13886	        if let Some(key) = existing {
+ 13887	            self.select_terminal_tab(&key);
+ 13888	            self.terminal_sidebar.layout.expanded = true;
+ 13889	            self.terminal_sidebar.hidden = false;
+ 13890	            return key;
+ 13891	        }
+ 13892	        let guide_key = self
+ 13893	            .active_right_tab()
+ 13894	            .filter(|tab| tab.guide)
+ 13895	            .map(|tab| occurrence_key(&tab));
+ 13896	        let content = uuid::Uuid::new_v4().to_string();
+ 13897	        let key = self.terminal_sidebar.open_content(
+ 13898	            kind,
+ 13899	            Some(format!("sidebar://{kind}/{content}")),
+ 13900	            Some(content),
+ 13901	            Some(title),
+ 13902	        );
+ 13903	        if let Some(guide_key) = guide_key {
+ 13904	            self.terminal_sidebar.close(&guide_key);
+ 13905	            self.terminal_sidebar.layout.expanded = true;
+ 13906	            self.terminal_sidebar.hidden = false;
+ 13907	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 13908	        }
+ 13909	        key
+ 13910	    }
+ 13911	
+ 13912	    fn open_files_page(&mut self) -> String {
+ 13913	        self.files_open = true;
+ 13914	        self.open_dock_page("files", "Files".into())
+ 13915	    }
+ 13916	
+ 13917	    fn open_browser_page(&mut self) -> String {
+ 13918	        self.open_dock_page("browser", "Browser".into())
+ 13919	    }
+ 13920	
+ 13921	    fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+ 13922	        if let Some(view) = self.browser_views.get(key) {
+ 13923	            return view.clone();
+ 13924	        }
+ 13925	        let initial = self.browser_store.borrow().by_tab.get(key).cloned();
+ 13926	        let controller = BrowserController::new(
+ 13927	            key,
+ 13928	            "https://app.deepseek.local",
+ 13929	            initial,
+ 13930	            self.browser_store.clone(),
+ 13931	        );
+ 13932	        let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+ 13933	        self.browser_views.insert(key.to_owned(), view.clone());
+ 13934	        view
+ 13935	    }
+### main.rs ensure terminal view 13710-13725
+ 13710	    fn ensure_terminal_view(&mut self, key: &str) -> Option<Arc<TerminalView>> {
+ 13711	        let session = self.terminal_sidebar.session_id.clone();
+ 13712	        let cache_key = (session.clone(), key.to_owned());
+ 13713	        if let Some(view) = self.terminal_views.get(&cache_key) {
+ 13714	            return Some(Arc::clone(view));
+ 13715	        }
+ 13716	        let content_id = self.terminal_content_for_key(key)?;
+ 13717	        let service = self.terminals.clone()?;
+ 13718	        let view = service.view(&session, key, &content_id, None, None);
+ 13719	        self.terminal_views
+ 13720	            .insert(cache_key.clone(), Arc::clone(&view));
+ 13721	        self.terminal_presentations
+ 13722	            .entry(cache_key)
+ 13723	            .or_default()
+ 13724	            .mount(&view);
+ 13725	        Some(view)
+### main.rs integrated terminal/body missing-state path 15750-16020
+ 15750	        let mut body = div()
+ 15751	            .flex()
+ 15752	            .flex_col()
+ 15753	            .flex_1()
+ 15754	            .min_h_0()
+ 15755	            .pt(px(8.0))
+ 15756	            .bg(p.alias_bg_base);
+ 15757	        if let Some((
+ 15758	            _key,
+ 15759	            view,
+ 15760	            state,
+ 15761	            (cursor_row, cursor_col, cursor_hidden),
+ 15762	            terminal_scroll,
+ 15763	            _,
+ 15764	        )) = active
+ 15765	        {
+ 15766	            let status = terminal_status(&state);
+ 15767	            let ended = matches!(
+ 15768	                status,
+ 15769	                Some(TerminalStatus::Exited(_)) | Some(TerminalStatus::Closed)
+ 15770	            );
+ 15771	            let retry = !ended
+ 15772	                && matches!(
+ 15773	                    state.phase,
+ 15774	                    TerminalPhase::Failed | TerminalPhase::Disconnected
+ 15775	                );
+ 15776	            let readonly = state.phase == TerminalPhase::Connected
+ 15777	                && state.process_state == Some(TerminalProcessState::Running)
+ 15778	                && !state.writable;
+ 15779	            if status.is_some() || retry || readonly {
+ 15780	                let mut row = div()
+ 15781	                    .flex()
+ 15782	                    .flex_none()
+ 15783	                    .flex_wrap()
+ 15784	                    .items_center()
+ 15785	                    .min_h(px(28.0))
+ 15786	                    .px(px(12.0))
+ 15787	                    .py(px(5.0))
+ 15788	                    .gap(px(8.0))
+ 15789	                    .bg(p.alias_bg_layer_2)
+ 15790	                    .text_size(px(13.0))
+ 15791	                    .text_color(p.alias_label_primary);
+ 15792	                if let Some(status) = status {
+ 15793	                    let code = state
+ 15794	                        .exit_code
+ 15795	                        .map_or_else(|| "—".into(), |code| code.to_string());
+ 15796	                    let text = if matches!(status, TerminalStatus::Exited(_)) {
+ 15797	                        terminal_copy(cx, status_locale_key(&status), &[("code", &code)])
+ 15798	                    } else {
+ 15799	                        terminal_copy(cx, status_locale_key(&status), &[])
+ 15800	                    };
+ 15801	                    row = row.child(text);
+ 15802	                }
+ 15803	                if readonly {
+ 15804	                    let control_view = view.clone();
+ 15805	                    row = row.child(terminal_copy(cx, "readonly", &[])).child(
+ 15806	                        div()
+ 15807	                            .id("terminal-take-control")
+ 15808	                            .px(px(8.0))
+ 15809	                            .h(px(22.0))
+ 15810	                            .flex()
+ 15811	                            .items_center()
+ 15812	                            .rounded(px(5.0))
+ 15813	                            .cursor_pointer()
+ 15814	                            .bg(p.alias_button_tool_bar_fill)
+ 15815	                            .text_color(p.alias_label_primary)
+ 15816	                            .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+ 15817	                            .on_click(cx.listener(move |_, _, _, cx| {
+ 15818	                                control_view.connect();
+ 15819	                                cx.notify();
+ 15820	                            }))
+ 15821	                            .child(terminal_copy(cx, "control", &[])),
+ 15822	                    );
+ 15823	                }
+ 15824	                if retry {
+ 15825	                    let reconnect_view = view.clone();
+ 15826	                    let refresh_view = view.clone();
+ 15827	                    let runtime = self.runtime_handle.clone();
+ 15828	                    let has_info = state.process_state.is_some();
+ 15829	                    row = row.child(
+ 15830	                        div()
+ 15831	                            .id("terminal-reconnect")
+ 15832	                            .px(px(8.0))
+ 15833	                            .h(px(22.0))
+ 15834	                            .flex()
+ 15835	                            .items_center()
+ 15836	                            .rounded(px(5.0))
+ 15837	                            .cursor_pointer()
+ 15838	                            .bg(p.alias_button_tool_bar_fill)
+ 15839	                            .text_color(p.alias_label_primary)
+ 15840	                            .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+ 15841	                            .on_click(cx.listener(move |_, _, _, cx| {
+ 15842	                                if has_info {
+ 15843	                                    reconnect_view.connect();
+ 15844	                                } else {
+ 15845	                                    let refresh_view = refresh_view.clone();
+ 15846	                                    runtime.spawn(async move {
+ 15847	                                        let _ = refresh_view.refresh().await;
+ 15848	                                    });
+ 15849	                                }
+ 15850	                                cx.notify();
+ 15851	                            }))
+ 15852	                            .child(terminal_copy(
+ 15853	                                cx,
+ 15854	                                if state.phase == TerminalPhase::Disconnected {
+ 15855	                                    "reconnect"
+ 15856	                                } else {
+ 15857	                                    "retry"
+ 15858	                                },
+ 15859	                                &[],
+ 15860	                            )),
+ 15861	                    );
+ 15862	                }
+ 15863	                if ended {
+ 15864	                    row = row.child(
+ 15865	                        div()
+ 15866	                            .id("terminal-new-ended")
+ 15867	                            .px(px(8.0))
+ 15868	                            .h(px(22.0))
+ 15869	                            .flex()
+ 15870	                            .items_center()
+ 15871	                            .rounded(px(5.0))
+ 15872	                            .cursor_pointer()
+ 15873	                            .bg(p.alias_button_tool_bar_fill)
+ 15874	                            .text_color(p.alias_label_primary)
+ 15875	                            .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+ 15876	                            .on_click(cx.listener(|this, _, window, cx| {
+ 15877	                                this.open_terminal(None, window, cx)
+ 15878	                            }))
+ 15879	                            .child(new_label.clone()),
+ 15880	                    );
+ 15881	                }
+ 15882	                body = body.child(row);
+ 15883	            }
+ 15884	            let row_height = terminal_line_height;
+ 15885	            const OVERSCAN_ROWS: usize = 4;
+ 15886	            let rows = terminal_visible_rows(&state.styled_screen);
+ 15887	            let row_count = rows.len();
+ 15888	            let total_rows = row_count.max(1);
+ 15889	            let scroll_top = (-f32::from(terminal_scroll.offset().y)).max(0.0);
+ 15890	            let viewport_height = f32::from(terminal_scroll.bounds().size.height).max(row_height);
+ 15891	            let (first, last) = terminal_row_window(
+ 15892	                row_count,
+ 15893	                scroll_top,
+ 15894	                viewport_height,
+ 15895	                row_height,
+ 15896	                OVERSCAN_ROWS,
+ 15897	            );
+ 15898	            let trailing_rows = total_rows.saturating_sub(last);
+ 15899	            let cursor_screen_y = cursor_row as f32 * terminal_line_height - scroll_top;
+ 15900	            let cursor_visible = cursor_screen_y >= 0.0 && cursor_screen_y <= viewport_height;
+ 15901	            let focused = self.terminal_focus.is_focused(window);
+ 15902	            let (cursor_fill, _) =
+ 15903	                terminal_cursor_colors(&state.theme, p.alias_label_primary, p.alias_bg_layer_1);
+ 15904	            let mut screen_rows = div()
+ 15905	                .relative()
+ 15906	                .flex()
+ 15907	                .flex_col()
+ 15908	                .min_w_0()
+ 15909	                .h(px(total_rows as f32 * row_height))
+ 15910	                .child(div().flex_none().h(px(first as f32 * row_height)))
+ 15911	                .children(rows[first..last].iter().map(|row| {
+ 15912	                    div()
+ 15913	                        .h(px(row_height))
+ 15914	                        .whitespace_nowrap()
+ 15915	                        .child(terminal_row_styled_text(
+ 15916	                            row,
+ 15917	                            &state.theme,
+ 15918	                            p.alias_label_primary,
+ 15919	                            p.alias_bg_base,
+ 15920	                        ))
+ 15921	                        .into_any_element()
+ 15922	                }))
+ 15923	                .child(div().flex_none().h(px(trailing_rows as f32 * row_height)));
+ 15924	            body = body.child(
+ 15925	                div()
+ 15926	                    .id("terminal-screen")
+ 15927	                    .flex()
+ 15928	                    .flex_col()
+ 15929	                    .flex_1()
+ 15930	                    .min_h_0()
+ 15931	                    .overflow_hidden()
+ 15932	                    .p(px(8.0))
+ 15933	                    .bg(p.alias_bg_base)
+ 15934	                    .text_color(if focused {
+ 15935	                        p.alias_label_primary
+ 15936	                    } else {
+ 15937	                        p.alias_label_secondary
+ 15938	                    })
+ 15939	                    .font_family(terminal_family.clone())
+ 15940	                    .text_size(px(terminal_size))
+ 15941	                    .line_height(px(terminal_line_height))
+ 15942	                    .track_focus(&self.terminal_focus)
+ 15943	                    .focus_ring(cx)
+ 15944	                    .on_key_down(cx.listener(Self::terminal_key))
+ 15945	                    .on_mouse_down(
+ 15946	                        MouseButton::Left,
+ 15947	                        cx.listener(|this, _, window, cx| {
+ 15948	                            window.focus(&this.terminal_focus);
+ 15949	                            cx.notify();
+ 15950	                        }),
+ 15951	                    )
+ 15952	                    .relative()
+ 15953	                    .when(
+ 15954	                        focused
+ 15955	                            && state.process_state == Some(TerminalProcessState::Running)
+ 15956	                            && !cursor_hidden
+ 15957	                            && cursor_visible,
+ 15958	                        |this| {
+ 15959	                            this.child(
+ 15960	                                div()
+ 15961	                                    .absolute()
+ 15962	                                    .left(px(8.0 + cursor_col as f32 * terminal_cell_width))
+ 15963	                                    .top(px(8.0 + cursor_screen_y))
+ 15964	                                    .w(px(terminal_cell_width.max(4.0)))
+ 15965	                                    .h(px((terminal_line_height - 1.0).max(4.0)))
+ 15966	                                    .rounded(px(1.0))
+ 15967	                                    .bg(cursor_fill)
+ 15968	                                    .opacity(0.75),
+ 15969	                            )
+ 15970	                        },
+ 15971	                    )
+ 15972	                    .child(scroll_area(
+ 15973	                        "terminal-scroll",
+ 15974	                        &terminal_scroll,
+ 15975	                        Elevation::L1,
+ 15976	                        screen_rows,
+ 15977	                        cx,
+ 15978	                    )),
+ 15979	            );
+ 15980	            let issue_error = state
+ 15981	                .issue
+ 15982	                .map(|issue| terminal_copy(cx, issue.locale_key(), &[]).to_string());
+ 15983	            if let Some(error) = issue_error.or(state.error).or(self.terminal_error.clone()) {
+ 15984	                body = body.child(
+ 15985	                    div()
+ 15986	                        .flex_none()
+ 15987	                        .px(px(12.0))
+ 15988	                        .py(px(10.0))
+ 15989	                        .bg(p.alias_bg_layer_2)
+ 15990	                        .text_size(px(13.0))
+ 15991	                        .text_color(p.alias_label_primary)
+ 15992	                        .child(terminal_copy(cx, "failed", &[("message", &error)])),
+ 15993	                );
+ 15994	            }
+ 15995	        } else if active_tab_kind.as_deref() == Some("files") {
+ 15996	            self.files_navigator
+ 15997	                .update(cx, |view, _| view.set_fill_width(true));
+ 15998	            let root_path = self
+ 15999	                .workspace
+ 16000	                .as_ref()
+ 16001	                .map(|workspace| workspace.root().display().to_string())
+ 16002	                .unwrap_or_default();
+ 16003	            let search_open = self
+ 16004	                .files_navigator
+ 16005	                .read(cx)
+ 16006	                .controller
+ 16007	                .state()
+ 16008	                .search_visible;
+ 16009	            let mut header = div()
+ 16010	                .flex()
+ 16011	                .flex_none()
+ 16012	                .items_center()
+ 16013	                .gap(px(4.0))
+ 16014	                .h(px(38.0))
+ 16015	                .pl(px(16.0))
+ 16016	                .pr(px(6.0))
+ 16017	                .border_b(px(0.5))
+ 16018	                .border_color(p.alias_border_l3)
+ 16019	                .text_size(px(13.0))
+ 16020	                .child(
+### main.rs text/browser/unknown + guide/shell/cards 16109-16590
+ 16109	        } else if active_tab_kind.as_deref() == Some("text") {
+ 16110	            let resource = active_tab
+ 16111	                .as_ref()
+ 16112	                .and_then(|tab| tab.resource.as_deref())
+ 16113	                .map(str::to_owned);
+ 16114	            let addressed_path = resource
+ 16115	                .as_deref()
+ 16116	                .and_then(|address| match parse_file_address(address)? {
+ 16117	                    FileAddress::Session { path, .. } | FileAddress::Absolute { path } => {
+ 16118	                        Some(path)
+ 16119	                    }
+ 16120	                });
+ 16121	            let workspace_path = addressed_path.and_then(|path| {
+ 16122	                self.workspace.as_ref().and_then(|workspace| {
+ 16123	                    workspace.workspace_relative(&path).or_else(|| {
+ 16124	                        let root = workspace.root().to_string_lossy().replace('\\', "/");
+ 16125	                        path.strip_prefix(&format!("{root}/"))
+ 16126	                            .map(|relative| relative.trim_matches('/').to_owned())
+ 16127	                    })
+ 16128	                })
+ 16129	            });
+ 16130	            if let Some(path) = workspace_path {
+ 16131	                self.activate_document_path(path, cx);
+ 16132	                body = body.child(self.document_preview.clone());
+ 16133	            } else {
+ 16134	                body = body.child(
+ 16135	                    div()
+ 16136	                        .p(px(12.0))
+ 16137	                        .text_color(p.alias_label_tertiary)
+ 16138	                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+ 16139	                );
+ 16140	            }
+ 16141	        } else if active_tab_kind.as_deref() == Some("browser") {
+ 16142	            if let Some(key) = active_tab_key.clone() {
+ 16143	                let browser = self.ensure_browser_view(&key, cx);
+ 16144	                body = body.child(browser);
+ 16145	            } else {
+ 16146	                body = body.child(
+ 16147	                    div()
+ 16148	                        .p(px(12.0))
+ 16149	                        .text_color(p.alias_label_tertiary)
+ 16150	                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+ 16151	                );
+ 16152	            }
+ 16153	        } else {
+ 16154	            let description = terminal_copy(cx, "description", &[]);
+ 16155	            let terminal_entry_title = terminal_copy(cx, "new", &[]);
+ 16156	            let mut guide = div()
+ 16157	                .flex()
+ 16158	                .flex_col()
+ 16159	                .flex_1()
+ 16160	                .items_center()
+ 16161	                .justify_center()
+ 16162	                .gap(px(14.0))
+ 16163	                .px(px(24.0))
+ 16164	                .py(px(14.0))
+ 16165	                .id("terminal-guide-scroll")
+ 16166	                .overflow_y_scroll()
+ 16167	                .child(
+ 16168	                    div()
+ 16169	                        .flex_none()
+ 16170	                        .w(px(56.0))
+ 16171	                        .h(px(56.0))
+ 16172	                        .mb(px(16.0))
+ 16173	                        .text_color(p.specific_guide_hero)
+ 16174	                        .child(icon("compass-outline").size(56.0).color(p.specific_guide_hero)),
+ 16175	                );
+ 16176	
+ 16177	            let trigger = div()
+ 16178	                .id("terminal-shell-menu-trigger")
+ 16179	                .flex_none()
+ 16180	                .w(px(20.0))
+ 16181	                .h(px(20.0))
+ 16182	                .items_center()
+ 16183	                .justify_center()
+ 16184	                .rounded(px(4.0))
+ 16185	                .cursor_pointer()
+ 16186	                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 16187	                .on_click(cx.listener(|this, _, _, cx| {
+ 16188	                    cx.stop_propagation();
+ 16189	                    if this.terminal_shell_menu_open {
+ 16190	                        this.close_terminal_shell_menu();
+ 16191	                    } else {
+ 16192	                        this.terminal_shell_menu_open = true;
+ 16193	                        this.request_terminal_shells(cx);
+ 16194	                    }
+ 16195	                    cx.notify();
+ 16196	                }))
+ 16197	                .child(
+ 16198	                    icon("chevron-down-outline")
+ 16199	                        .size(14.0)
+ 16200	                        .color(p.alias_label_tertiary),
+ 16201	                );
+ 16202	            let mut shell_anchor = div().relative().flex_none().child(trigger);
+ 16203	            if self.terminal_shell_menu_open {
+ 16204	                let mut menu = div()
+ 16205	                    .flex()
+ 16206	                    .flex_col()
+ 16207	                    .min_w(px(144.0))
+ 16208	                    .max_w(px(360.0))
+ 16209	                    .p(px(4.0))
+ 16210	                    .rounded(px(radius::LG))
+ 16211	                    .bg(p.specific_menu)
+ 16212	                    .shadow_lg();
+ 16213	                if let Some(error) = self.terminal_error.clone() {
+ 16214	                    menu = menu
+ 16215	                        .child(
+ 16216	                            div()
+ 16217	                                .flex()
+ 16218	                                .items_center()
+ 16219	                                .h(px(34.0))
+ 16220	                                .px(px(8.0))
+ 16221	                                .rounded(px(radius::MD))
+ 16222	                                .text_size(px(13.0))
+ 16223	                                .line_height(px(20.0))
+ 16224	                                .text_color(p.alias_label_primary)
+ 16225	                                .opacity(0.4)
+ 16226	                                .child(div().flex_1().min_w_0().child(truncated(terminal_copy(
+ 16227	                                    cx,
+ 16228	                                    "failed",
+ 16229	                                    &[("message", &error)],
+ 16230	                                )))),
+ 16231	                        )
+ 16232	                        .child(
+ 16233	                            div()
+ 16234	                                .id("terminal-shell-retry")
+ 16235	                                .flex()
+ 16236	                                .items_center()
+ 16237	                                .h(px(34.0))
+ 16238	                                .px(px(8.0))
+ 16239	                                .rounded(px(radius::MD))
+ 16240	                                .cursor_pointer()
+ 16241	                                .text_size(px(13.0))
+ 16242	                                .line_height(px(20.0))
+ 16243	                                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 16244	                                .on_click(cx.listener(|this, _, _, cx| {
+ 16245	                                    cx.stop_propagation();
+ 16246	                                    this.request_terminal_shells(cx);
+ 16247	                                    cx.notify();
+ 16248	                                }))
+ 16249	                                .child(terminal_copy(cx, "retry", &[])),
+ 16250	                        );
+ 16251	                } else if self.terminal_shells_requested {
+ 16252	                    menu = menu.child(
+ 16253	                        div()
+ 16254	                            .flex()
+ 16255	                            .items_center()
+ 16256	                            .h(px(34.0))
+ 16257	                            .px(px(8.0))
+ 16258	                            .rounded(px(radius::MD))
+ 16259	                            .text_size(px(13.0))
+ 16260	                            .line_height(px(20.0))
+ 16261	                            .text_color(p.alias_label_tertiary)
+ 16262	                            .opacity(0.4)
+ 16263	                            .child(terminal_copy(cx, "shellLoading", &[])),
+ 16264	                    );
+ 16265	                } else if self.terminal_shells.is_empty() {
+ 16266	                    menu = menu.child(
+ 16267	                        div()
+ 16268	                            .flex()
+ 16269	                            .items_center()
+ 16270	                            .h(px(34.0))
+ 16271	                            .px(px(8.0))
+ 16272	                            .rounded(px(radius::MD))
+ 16273	                            .text_size(px(13.0))
+ 16274	                            .line_height(px(20.0))
+ 16275	                            .text_color(p.alias_label_tertiary)
+ 16276	                            .opacity(0.4)
+ 16277	                            .child(terminal_copy(cx, "shellEmpty", &[])),
+ 16278	                    );
+ 16279	                } else {
+ 16280	                    for shell in self.terminal_shells.clone() {
+ 16281	                        let path = shell.path.clone();
+ 16282	                        let selected =
+ 16283	                            self.terminal_selected_shell.as_deref() == Some(shell.path.as_str());
+ 16284	                        menu = menu.child(
+ 16285	                            div()
+ 16286	                                .id(SharedString::from(format!("terminal-shell-{}", shell.name)))
+ 16287	                                .flex()
+ 16288	                                .items_center()
+ 16289	                                .gap(px(6.0))
+ 16290	                                .h(px(34.0))
+ 16291	                                .px(px(8.0))
+ 16292	                                .rounded(px(radius::MD))
+ 16293	                                .cursor_pointer()
+ 16294	                                .text_size(px(13.0))
+ 16295	                                .line_height(px(20.0))
+ 16296	                                .text_color(p.alias_label_primary)
+ 16297	                                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 16298	                                .on_click(cx.listener(move |this, _, window, cx| {
+ 16299	                                    cx.stop_propagation();
+ 16300	                                    this.terminal_selected_shell = Some(path.clone());
+ 16301	                                    this.close_terminal_shell_menu();
+ 16302	                                    this.open_terminal(Some(path.clone()), window, cx);
+ 16303	                                }))
+ 16304	                                .child(div().flex_1().min_w_0().child(truncated(shell.name)))
+ 16305	                                .child(div().flex_none().size(px(14.0)).when(selected, |this| {
+ 16306	                                    this.child(icon("check-outline").size(14.0))
+ 16307	                                })),
+ 16308	                        );
+ 16309	                    }
+ 16310	                }
+ 16311	                shell_anchor = shell_anchor.child(gpui::deferred(
+ 16312	                    div()
+ 16313	                        .id("terminal-shell-menu")
+ 16314	                        .absolute()
+ 16315	                        .top(relative(1.0))
+ 16316	                        .right_0()
+ 16317	                        .mt(px(4.0))
+ 16318	                        .child(menu)
+ 16319	                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+ 16320	                            this.close_terminal_shell_menu();
+ 16321	                            cx.notify();
+ 16322	                        })),
+ 16323	                ));
+ 16324	            }
+ 16325	            let title_row = div()
+ 16326	                .flex()
+ 16327	                .items_center()
+ 16328	                .min_w_0()
+ 16329	                .gap(px(4.0))
+ 16330	                .child(
+ 16331	                    div()
+ 16332	                        .flex_1()
+ 16333	                        .min_w_0()
+ 16334	                        .overflow_hidden()
+ 16335	                        .text_size(px(14.0))
+ 16336	                        .line_height(px(19.6))
+ 16337	                        .text_color(p.alias_label_primary)
+ 16338	                        .truncate()
+ 16339	                        .child(terminal_entry_title.clone()),
+ 16340	                )
+ 16341	                .child(shell_anchor);
+ 16342	
+ 16343	            let card_text = div()
+ 16344	                .flex()
+ 16345	                .flex_col()
+ 16346	                .flex_1()
+ 16347	                .min_w_0()
+ 16348	                .gap(px(3.0))
+ 16349	                .child(title_row)
+ 16350	                .child(
+ 16351	                    div()
+ 16352	                        .text_size(px(11.0))
+ 16353	                        .line_height(px(15.4))
+ 16354	                        .text_color(p.alias_label_tertiary)
+ 16355	                        .truncate()
+ 16356	                        .child(description),
+ 16357	                );
+ 16358	            let shortcut_modifier = if platform == Platform::MacOs {
+ 16359	                "⌃"
+ 16360	            } else {
+ 16361	                "Ctrl"
+ 16362	            };
+ 16363	            let files_shortcut_keys: Vec<&str> = if platform == Platform::MacOs {
+ 16364	                vec!["⌥", "⌘", "P"]
+ 16365	            } else {
+ 16366	                vec!["Ctrl", "Alt", "P"]
+ 16367	            };
+ 16368	            if !self
+ 16369	                .right_unpinned_guide_entries
+ 16370	                .contains("files:workspace")
+ 16371	            {
+ 16372	                guide = guide.child(
+ 16373	                    div()
+ 16374	                        .id("guide-entry-files-workspace")
+ 16375	                        .flex()
+ 16376	                        .items_center()
+ 16377	                        .gap(px(14.0))
+ 16378	                        .w(px(380.0))
+ 16379	                        .max_w_full()
+ 16380	                        .min_h(px(56.0))
+ 16381	                        .px(px(20.0))
+ 16382	                        .py(px(14.0))
+ 16383	                        .overflow_hidden()
+ 16384	                        .rounded(px(radius::XL))
+ 16385	                        .border(px(0.5))
+ 16386	                        .border_color(p.alias_border_l3)
+ 16387	                        .bg(p.alias_bg_layer_1)
+ 16388	                        .cursor_pointer()
+ 16389	                        .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 16390	                        .on_click(cx.listener(|this, _, _, cx| {
+ 16391	                            this.open_files_page();
+ 16392	                            this.sync_workspace_watch(cx);
+ 16393	                            cx.notify();
+ 16394	                        }))
+ 16395	                        .child(
+ 16396	                            div()
+ 16397	                                .flex_none()
+ 16398	                                .w(px(26.0))
+ 16399	                                .h(px(26.0))
+ 16400	                                .items_center()
+ 16401	                                .justify_center()
+ 16402	                                .child(guide_artwork("guide-files", 26.0)),
+ 16403	                        )
+ 16404	                        .child(
+ 16405	                            div()
+ 16406	                                .flex()
+ 16407	                                .flex_col()
+ 16408	                                .flex_1()
+ 16409	                                .min_w_0()
+ 16410	                                .gap(px(3.0))
+ 16411	                                .child(
+ 16412	                                    div()
+ 16413	                                        .text_size(px(14.0))
+ 16414	                                        .line_height(px(19.6))
+ 16415	                                        .text_color(p.alias_label_primary)
+ 16416	                                        .truncate()
+ 16417	                                        .child(files_copy(cx, "guide.title", &[])),
+ 16418	                                )
+ 16419	                                .child(
+ 16420	                                    div()
+ 16421	                                        .text_size(px(11.0))
+ 16422	                                        .line_height(px(15.4))
+ 16423	                                        .text_color(p.alias_label_tertiary)
+ 16424	                                        .truncate()
+ 16425	                                        .child(files_copy(cx, "guide.description", &[])),
+ 16426	                                ),
+ 16427	                        )
+ 16428	                        .child(render_shortcut_keys(&files_shortcut_keys, false, cx)),
+ 16429	                );
+ 16430	            }
+ 16431	            guide = guide.child(
+ 16432	                div()
+ 16433	                    .id("terminal-guide-entry")
+ 16434	                    .flex()
+ 16435	                    .items_center()
+ 16436	                    .gap(px(14.0))
+ 16437	                    .w(px(380.0))
+ 16438	                    .max_w_full()
+ 16439	                    .min_h(px(56.0))
+ 16440	                    .px(px(20.0))
+ 16441	                    .py(px(14.0))
+ 16442	                    .overflow_hidden()
+ 16443	                    .rounded(px(radius::XL))
+ 16444	                    .border(px(0.5))
+ 16445	                    .border_color(p.alias_border_l3)
+ 16446	                    .bg(p.alias_bg_layer_1)
+ 16447	                    .cursor_pointer()
+ 16448	                    .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 16449	                    .on_click(cx.listener(|this, _, window, cx| {
+ 16450	                        this.open_terminal(None, window, cx);
+ 16451	                    }))
+ 16452	                    .child(
+ 16453	                        div()
+ 16454	                            .flex_none()
+ 16455	                            .w(px(26.0))
+ 16456	                            .h(px(26.0))
+ 16457	                            .items_center()
+ 16458	                            .justify_center()
+ 16459	                            .child(guide_artwork("guide-terminal", 26.0)),
+ 16460	                    )
+ 16461	                    .child(card_text)
+ 16462	                    .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
+ 16463	            );
+ 16464	            let mut more_card = div()
+ 16465	                .id("guide-entry-more-tools")
+ 16466	                .relative()
+ 16467	                .flex()
+ 16468	                .items_center()
+ 16469	                .gap(px(14.0))
+ 16470	                .w(px(380.0))
+ 16471	                .max_w_full()
+ 16472	                .min_h(px(56.0))
+ 16473	                .px(px(20.0))
+ 16474	                .py(px(14.0))
+ 16475	                .overflow_hidden()
+ 16476	                .rounded(px(radius::XL))
+ 16477	                .border(px(0.5))
+ 16478	                .border_color(p.alias_border_l3)
+ 16479	                .bg(if self.right_more_menu_open {
+ 16480	                    p.alias_interactive_bg_hover
+ 16481	                } else {
+ 16482	                    p.alias_bg_layer_1
+ 16483	                })
+ 16484	                .cursor_pointer()
+ 16485	                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 16486	                .on_click(cx.listener(|this, _, _, cx| {
+ 16487	                    cx.stop_propagation();
+ 16488	                    this.right_more_menu_open = !this.right_more_menu_open;
+ 16489	                    cx.notify();
+ 16490	                }))
+ 16491	                .child(
+ 16492	                    div()
+ 16493	                        .flex_none()
+ 16494	                        .w(px(26.0))
+ 16495	                        .h(px(26.0))
+ 16496	                        .items_center()
+ 16497	                        .justify_center()
+ 16498	                        .child(guide_artwork("guide-more", 22.0)),
+ 16499	                )
+ 16500	                .child(
+ 16501	                    div()
+ 16502	                        .flex()
+ 16503	                        .flex_col()
+ 16504	                        .flex_1()
+ 16505	                        .min_w_0()
+ 16506	                        .gap(px(3.0))
+ 16507	                        .child(
+ 16508	                            div()
+ 16509	                                .text_size(px(14.0))
+ 16510	                                .line_height(px(19.6))
+ 16511	                                .text_color(p.alias_label_primary)
+ 16512	                                .truncate()
+ 16513	                                .child(sidebar_copy(cx, "tab.guide.more", &[])),
+ 16514	                        ),
+ 16515	                );
+ 16516	            if self.right_more_menu_open {
+ 16517	                let menu_entries: [SidebarMenuEntry<'_>; 0] = [];
+ 16518	                let shell = cx.entity();
+ 16519	                let menu_action: entry_customization::MenuAction =
+ 16520	                    Rc::new(move |_, action, window, cx| {
+ 16521	                        let _ = shell.update(cx, |this, cx| {
+ 16522	                            this.right_more_menu_open = false;
+ 16523	                            match action {
+ 16524	                                entry_customization::Action::Open(id) => {
+ 16525	                                    if id.starts_with("terminal:") {
+ 16526	                                        this.open_terminal(None, window, cx);
+ 16527	                                    } else if id.starts_with("browser:") {
+ 16528	                                        this.open_browser_page();
+ 16529	                                    }
+ 16530	                                }
+ 16531	                                entry_customization::Action::Pin(id) => {
+ 16532	                                    this.right_unpinned_guide_entries.remove(id);
+ 16533	                                }
+ 16534	                                entry_customization::Action::Browse => {
+ 16535	                                    this.sidebar_state
+ 16536	                                        .select_panel(sidebar_shell::FIXED_PANEL_ID);
+ 16537	                                }
+ 16538	                                entry_customization::Action::Create => {
+ 16539	                                    this.start_rightbar_creator_draft(cx);
+ 16540	                                }
+ 16541	                            }
+ 16542	                            cx.notify();
+ 16543	                        });
+ 16544	                    });
+ 16545	                let secondary_ink = p.alias_label_secondary;
+ 16546	                let entry_icon = move |request: EntryIconRequest<'_>| {
+ 16547	                    icon("plugin-pinwheel-outline")
+ 16548	                        .size(request.size as f32)
+ 16549	                        .color(secondary_ink)
+ 16550	                        .into_any_element()
+ 16551	                };
+ 16552	                let content = entry_customization::menu_content(
+ 16553	                    EntryRegion::Rightbar,
+ 16554	                    &menu_entries,
+ 16555	                    true,
+ 16556	                    cx.global::<Catalog>().locale(),
+ 16557	                    &entry_icon,
+ 16558	                    menu_action,
+ 16559	                    cx,
+ 16560	                );
+ 16561	                more_card = more_card.child(gpui::deferred(
+ 16562	                    div()
+ 16563	                        .id("right-guide-more-menu")
+ 16564	                        .absolute()
+ 16565	                        .top(relative(1.0))
+ 16566	                        .right_0()
+ 16567	                        .mt(px(4.0))
+ 16568	                        .child(
+ 16569	                            div()
+ 16570	                                .min_w(px(380.0))
+ 16571	                                .max_w(px(480.0))
+ 16572	                                .p(px(4.0))
+ 16573	                                .rounded(px(radius::LG))
+ 16574	                                .bg(p.specific_menu)
+ 16575	                                .shadow_lg()
+ 16576	                                .child(content),
+ 16577	                        )
+ 16578	                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+ 16579	                            this.right_more_menu_open = false;
+ 16580	                            cx.notify();
+ 16581	                        })),
+ 16582	                ));
+ 16583	            }
+ 16584	            guide = guide.child(more_card);
+ 16585	            // Oracle `.guide::after`: a collapsible tenth-height trailing
+ 16586	            // basis lifts the centred capsule chain by five percent of the pane.
+ 16587	            guide = guide.child(div().flex_shrink().h(relative(0.10)));
+ 16588	            body = body.child(guide);
+ 16589	        }
+ 16590	
+### main.rs right-column geometry 20383-20426
+ 20383	        let session_present = self.runtime.read(cx).active_session_id.is_some();
+ 20384	        let right_layout = self.right_sidebar.read(cx).controller.layout.clone();
+ 20385	        self.right_dockkit.sync(&right_layout);
+ 20386	        let right_dockkit = self.right_dockkit.controller.snapshot();
+ 20387	        let (right_sidebar_requested, right_fullscreen) = {
+ 20388	            let controller = &self.right_sidebar.read(cx).controller;
+ 20389	            let expanded = session_present && right_dockkit.state.expanded;
+ 20390	            (
+ 20391	                if expanded {
+ 20392	                    controller.layout.width
+ 20393	                } else {
+ 20394	                    0.0
+ 20395	                },
+ 20396	                expanded && (right_dockkit.state.mode == DockMode::Fullscreen || viewport < 768.0),
+ 20397	            )
+ 20398	        };
+ 20399	        let terminal_expanded = session_present && self.terminal_sidebar.is_expanded();
+ 20400	        let terminal_fullscreen =
+ 20401	            terminal_expanded && (self.terminal_sidebar.layout.fullscreen || viewport < 768.0);
+ 20402	        let terminal_requested = if terminal_expanded {
+ 20403	            if self.terminal_sidebar.layout.width_customized {
+ 20404	                self.terminal_sidebar.layout.width
+ 20405	            } else {
+ 20406	                layout::RIGHTBAR_MIN.max((viewport * layout::RIGHTBAR_DEFAULT_RATIO).round())
+ 20407	            }
+ 20408	        } else {
+ 20409	            0.0
+ 20410	        };
+ 20411	        // Workspace files are hosted in the unified right dock, so they do not
+ 20412	        // allocate a separate right-panel track here.
+ 20413	        let rightbar = right_sidebar_requested + terminal_requested;
+ 20414	        let columns = layout::compute_columns(viewport, requested, rightbar, collapsed, false);
+ 20415	        let [right_sidebar_width, terminal_width, _] = scaled_right_panel_widths(
+ 20416	            [right_sidebar_requested, terminal_requested, 0.0],
+ 20417	            columns.rightbar,
+ 20418	        );
+ 20419	        let terminal_draw_width = if terminal_fullscreen {
+ 20420	            viewport + 1.0
+ 20421	        } else {
+ 20422	            terminal_width
+ 20423	        };
+ 20424	        self.right_sidebar.update(cx, |view, _| {
+ 20425	            view.set_rendered_width((right_sidebar_requested > 0.0).then_some(right_sidebar_width));
+ 20426	        });
+### main.rs key bindings 20993-21014 and 21057-21068
+ 20993	fn shell_key_bindings(command_keys: bool) -> Vec<KeyBinding> {
+ 20994	    let mut bindings = Vec::new();
+ 20995	    if command_keys {
+ 20996	        bindings.extend([
+ 20997	            KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 20998	            KeyBinding::new("secondary-n", NewSession, None),
+ 20999	        ]);
+ 21000	    }
+ 21001	    bindings.extend([
+ 21002	        KeyBinding::new("tab", FocusNext, None),
+ 21003	        KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21004	    ]);
+ 21005	    if command_keys {
+ 21006	        bindings.extend([
+ 21007	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21008	            KeyBinding::new("secondary-t", NewTerminal, None),
+ 21009	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21010	        ]);
+ 21011	    }
+ 21012	    bindings.push(KeyBinding::new("cmd-q", Quit, None));
+ 21013	    bindings
+ 21014	}
+ 21057	        cx.bind_keys([
+ 21058	            KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 21059	            KeyBinding::new("secondary-n", NewSession, None),
+ 21060	            KeyBinding::new("tab", FocusNext, None),
+ 21061	            KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21062	            KeyBinding::new("escape", CloseDrawer, None),
+ 21063	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21064	            KeyBinding::new("ctrl-`", NewTerminal, None),
+ 21065	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21066	            KeyBinding::new("cmd-q", Quit, None),
+ 21067	        ]);
+ 21068	        cx.bind_keys(shell_key_bindings(true));

@@ -1,0 +1,124 @@
+   458	    };
+   459	    let mut metadata = serde_json::Map::new();
+   460	    if let Some(seq) = call.result_seq {
+   461	        metadata.insert("resultSeq".into(), seq.into());
+   462	    }
+   463	    if let Some(time) = call.result_time {
+   464	        metadata.insert("resultTime".into(), time.into());
+   465	    }
+   466	    if let Some(error) = &call.error {
+   467	        metadata.insert(
+   468	            "error".into(),
+   469	            serde_json::json!({"name": error.name, "code": error.code, "reason": error.reason}),
+   470	        );
+   471	    }
+   472	    if let Some(meta) = &call.meta {
+   473	        metadata.insert("meta".into(), meta.clone());
+   474	    }
+   475	    let metadata = if metadata.is_empty() {
+   476	        None
+   477	    } else {
+   478	        Some(compact_json(&serde_json::Value::Object(metadata)))
+   479	    };
+   480	    rows(Row::Tool {
+   481	        seq: browser_seq(call.result_seq.unwrap_or(call.time)),
+   482	        call_id: call.call_id.clone(),
+   483	        name: call.name.clone(),
+   484	        phase: call.phase.clone(),
+   485	        depth,
+   486	        args_raw: call.args_raw.clone(),
+   487	        result_text,
+   488	        result_content: call.result_content.clone(),
+   489	        is_error: call.is_error,
+   490	        metadata,
+   491	    });
+   492	    for child in &call.sub_calls {
+   493	        push_browser_tool(rows, child, depth + 1);
+   494	    }
+   495	}
+   496	
+   497	fn surface_content_text(row: &BrowserSurfaceRow) -> String {
+   498	    row.content
+   499	        .iter()
+   500	        .filter_map(|part| part.get("text").and_then(serde_json::Value::as_str))
+   501	        .collect::<Vec<_>>()
+   502	        .join("\n")
+   503	}
+   504	
+   505	fn surface_display_text(row: &BrowserSurfaceRow) -> String {
+   506	    let content = surface_content_text(row);
+   507	    if !content.is_empty() {
+   508	        content
+   509	    } else if let Some(data) = &row.data {
+   510	        compact_json(data)
+   511	    } else {
+   512	        row.content
+   513	            .iter()
+   514	            .map(compact_json)
+   515	            .collect::<Vec<_>>()
+   516	            .join("\n")
+   517	    }
+   518	}
+   519	
+   520	fn json_u64(value: Option<&serde_json::Value>) -> Option<u64> {
+   521	    value.and_then(serde_json::Value::as_u64)
+   522	}
+   523	
+   524	fn compaction_progress(value: Option<&serde_json::Value>) -> Option<CompactionProgress> {
+   525	    match value?.get("status").and_then(serde_json::Value::as_str) {
+   526	        Some("running") => Some(CompactionProgress::Running),
+   527	        Some("interrupted") => Some(CompactionProgress::Interrupted),
+   528	        Some("ended") => Some(CompactionProgress::Ended {
+
+--- flatten/use lossless rows ---
+   419	    let mut later_user = false;
+   420	    for row in rows.iter_mut().rev() {
+   421	        if let Row::User {
+   422	            actions_visible, ..
+   423	        } = row
+   424	        {
+   425	            *actions_visible = !later_user;
+   426	            later_user = true;
+   427	        }
+   428	    }
+   429	}
+   430	
+   431	fn browser_seq(seq: f64) -> u64 {
+   432	    (seq.max(0.0) * 1024.0).round() as u64
+   433	}
+   434	
+   435	fn compact_json(value: &serde_json::Value) -> String {
+   436	    serde_json::to_string(value).unwrap_or_else(|_| "{}".into())
+   437	}
+   438	
+   439	fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: usize) {
+   440	    let flattened_result_text = call
+   441	        .result_content
+   442	        .iter()
+   443	        .map(|part| {
+   444	            part.get("text")
+   445	                .and_then(serde_json::Value::as_str)
+   446	                .map(str::to_owned)
+   447	                .unwrap_or_else(|| compact_json(part))
+   448	        })
+   449	        .collect::<Vec<_>>()
+   450	        .join("\n");
+   451	    let result_text = if flattened_result_text.is_empty() {
+   452	        call.error
+   453	            .as_ref()
+   454	            .map(|error| format!("{}: {}", error.name, error.code))
+   455	            .unwrap_or_default()
+   456	    } else {
+   457	        flattened_result_text
+   458	    };
+   459	    let mut metadata = serde_json::Map::new();
+   460	    if let Some(seq) = call.result_seq {
+   461	        metadata.insert("resultSeq".into(), seq.into());
+   462	    }
+   463	    if let Some(time) = call.result_time {
+   464	        metadata.insert("resultTime".into(), time.into());
+   465	    }
+   466	    if let Some(error) = &call.error {
+   467	        metadata.insert(
+   468	            "error".into(),
+   469	            serde_json::json!({"name": error.name, "code": error.code, "reason": error.reason}),

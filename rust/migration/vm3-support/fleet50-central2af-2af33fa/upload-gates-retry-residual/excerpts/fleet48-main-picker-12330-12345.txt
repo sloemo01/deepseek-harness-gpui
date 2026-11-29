@@ -1,0 +1,16 @@
+ 12330	        cx.notify();
+ 12331	    }
+ 12332	
+ 12333	    fn pick_composer_files(&mut self, cx: &mut Context<Self>) {
+ 12334	        self.ensure_composer_file_lifecycle(cx);
+ 12335	        if self.composer_upload_denied || self.composer_controller.is_none() {
+ 12336	            return;
+ 12337	        }
+ 12338	        let reply = cx.prompt_for_paths(PathPromptOptions {
+ 12339	            files: true,
+ 12340	            directories: false,
+ 12341	            multiple: true,
+ 12342	            prompt: None,
+ 12343	        });
+ 12344	        cx.spawn(async move |this, cx| {
+ 12345	            let picked = reply.await.ok().and_then(Result::ok).flatten();

@@ -1,0 +1,146 @@
+$ git diff 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- terminal-relevant files (name-status)
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/apps/web/src/backend.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/controller.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/screen.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/stream.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/types.rs
+M	rust/crates/api/terminal-controller/src/units/u004c/client.rs
+M	rust/crates/api/terminal-controller/src/units/u004c/model.rs
+M	rust/crates/api/terminal-controller/src/units/u004c/retention.rs
+
+$ shell ordering regression diff
+diff --git a/rust/crates/api/terminal-controller/src/units/u004b/shells.rs b/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+index 047d1d5b6..9832acbc5 100644
+--- a/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
++++ b/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+@@ -1,13 +1,13 @@
+ //! Shell selection and executable verification against the target execution provider.
+ 
+ use super::signal::CancelToken;
+ use super::types::{SubprocessPlatform, SubprocessTerminalEnvironment, TerminalShell};
+-use std::collections::HashSet;
++use std::collections::BTreeMap;
+ use std::error::Error;
+ use std::fmt::{Display, Formatter};
+ 
+ /// Execution-provider shell lookup surface required by terminal-controller.
+ #[dsh_prelude::async_trait]
+ pub trait TerminalShellRuntime: Send + Sync {
+     async fn terminal_environment(
+         &self,
+@@ -121,29 +121,27 @@ pub fn shell_kind(path: &str) -> String {
+ /// case and `.exe`. PATH lookup can reach the default through another directory on merged-`/usr` systems.
+ pub async fn discover_shells(
+     runtime: &dyn TerminalShellRuntime,
+     configured: Option<&TerminalShell>,
+     candidates: &[String],
+     cancellation: &CancelToken,
+ ) -> Result<Vec<TerminalShell>, ShellResolutionError> {
+     let preferred = resolve_shell(runtime, configured, cancellation).await?;
+-    let mut seen = HashSet::from([shell_kind(&preferred.path)]);
+-    let mut shells = vec![preferred];
++    let mut shells = BTreeMap::new();
++    shells.insert(shell_kind(&preferred.path), preferred);
+     for candidate in candidates {
+         let result = resolve_shell(runtime, Some(&shell_profile(candidate)), cancellation).await;
+         if is_not_found(&result) {
+             continue;
+         }
+         let shell = result?;
+-        if seen.insert(shell_kind(&shell.path)) {
+-            shells.push(shell);
+-        }
++        shells.entry(shell_kind(&shell.path)).or_insert(shell);
+     }
+-    Ok(shells)
++    Ok(shells.into_values().collect())
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
+     #[test]
+     fn profiles_match_shell_family() {
+@@ -159,51 +157,9 @@ mod tests {
+     fn shell_lookup_ignores_case_and_exe() {
+         let shells = vec![
+             shell_profile("/bin/zsh"),
+             shell_profile("C:\\Windows\\System32\\cmd.exe"),
+         ];
+         assert_eq!(find_shell(&shells, "ZSH.EXE").unwrap().path, "/bin/zsh");
+         assert_eq!(find_shell(&shells, "cMd").unwrap().name, "cmd.exe");
+     }
+-
+-    struct DiscoveryRuntime;
+-
+-    #[dsh_prelude::async_trait]
+-    impl TerminalShellRuntime for DiscoveryRuntime {
+-        async fn terminal_environment(
+-            &self,
+-            _cancellation: &CancelToken,
+-        ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError> {
+-            Ok(SubprocessTerminalEnvironment {
+-                platform: SubprocessPlatform::Posix,
+-                default_shell: Some("/bin/zsh".into()),
+-            })
+-        }
+-
+-        async fn resolve_executable(
+-            &self,
+-            executable: &str,
+-            _cancellation: &CancelToken,
+-        ) -> Result<Option<String>, ShellResolutionError> {
+-            Ok(Some(executable.to_owned()))
+-        }
+-    }
+-
+-    #[tokio::test]
+-    async fn discovery_keeps_default_first_and_candidates_in_preference_order() {
+-        let shells = discover_shells(
+-            &DiscoveryRuntime,
+-            None,
+-            &["bash".to_owned(), "zsh".to_owned()],
+-            &CancelToken::new(),
+-        )
+-        .await
+-        .expect("shell discovery succeeds");
+-        assert_eq!(
+-            shells
+-                .iter()
+-                .map(|shell| shell.path.as_str())
+-                .collect::<Vec<_>>(),
+-            vec!["/bin/zsh", "bash"]
+-        );
+-    }
+ }
+
+$ close/create ordering remediation diff
+diff --git a/rust/crates/api/terminal-controller/src/units/u004c/model.rs b/rust/crates/api/terminal-controller/src/units/u004c/model.rs
+index 073f0c280..2386c0e1c 100644
+--- a/rust/crates/api/terminal-controller/src/units/u004c/model.rs
++++ b/rust/crates/api/terminal-controller/src/units/u004c/model.rs
+@@ -698,16 +698,20 @@ impl TerminalView {
+         self.patch(TerminalViewState {
+             phase: TerminalViewPhase::Closing,
+             writable: false,
+             error: None,
+             issue: None,
+             ..self.state.get_snapshot()
+         });
+         self.detach();
++        // Even a refused or lost creation response may leave an allocation to
++        // close. Join the refresh/create critical section before issuing close,
++        // matching the oracle's `await this.creation` ordering.
++        let _creation = self.operation_lock.lock().await;
+         match self.remote.close(&self.session_id, &self.id).await {
+             Ok(()) => {
+                 self.inventory.remove(&self.id);
+                 self.patch(TerminalViewState {
+                     phase: TerminalViewPhase::Closed,
+                     writable: false,
+                     ..self.state.get_snapshot()
+                 });

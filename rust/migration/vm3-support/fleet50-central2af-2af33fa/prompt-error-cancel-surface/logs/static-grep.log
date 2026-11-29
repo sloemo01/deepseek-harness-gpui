@@ -1,0 +1,83 @@
+generated_utc=2026-11-29T08:43:11Z
+command: git grep -n -E "prompt_error|PromptError|promptError" <candidate> -- rust/apps
+exit=1 (1 means no matches)
+
+command: git grep -n -E "prompt_error_text\\(|prompt_error_toast_text\\(" <candidate> -- rust
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55:pub fn prompt_error_text(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:84:            prompt_error_text("en", &error, None),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:97:            prompt_error_text("en", &error, None),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:106:            prompt_error_text("en", &error, None),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:111:            prompt_error_text("en", &stop, None),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/states.rs:439:pub fn prompt_error_toast_text(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/states.rs:1015:            prompt_error_toast_text(&catalog, "session/writer-held", "held", None, None),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/states.rs:1019:            prompt_error_toast_text(&catalog, "provider/failure", "boom", None, None),
+exit=0
+
+command: git grep -n -E "toast|Toast" <candidate> -- rust/apps/dsh-gpui/src/main.rs (first 80)
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:168:    open_toast::OpenInAppToastSource,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:172:        OpenTargetSpec, Report, toast::OpenInAppToast,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:325:    RowToast, SessionArchiveConfirmRequest, SessionRenameTarget, ToastActionId,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:331:    WorkspaceToastEvent, WorkspaceToastView,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:4604:    workspace_toast: Entity<WorkspaceToastView>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:4605:    workspace_toast_seq: u64,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:4669:    open_toast: Entity<OpenInAppToast>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:4670:    open_toast_source: Rc<OpenInAppToastSource>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5223:        let workspace_toast = cx.new(|cx| WorkspaceToastView::new(overlay_copy, cx));
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5224:        let workspace_toast_events = cx.subscribe(&workspace_toast, |this, _, event, cx| {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5226:                WorkspaceToastEvent::Done => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5227:                    this.workspace_toast
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5228:                        .update(cx, |toast, cx| toast.dismiss(cx));
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5230:                WorkspaceToastEvent::Action { action, session_id } => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5231:                    this.workspace_toast
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5232:                        .update(cx, |toast, cx| toast.dismiss(cx));
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5234:                        ToastActionId::UndoArchive => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5239:                        ToastActionId::ShowArchived => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5244:                        ToastActionId::OpenForkSource => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5603:        let open_toast_source = OpenInAppToastSource::new(false);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5604:        let open_toast = cx.new(|_| OpenInAppToast::new(open_toast_source.clone()));
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5627:            let source = open_toast_source.clone();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:6165:            workspace_toast,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:6166:            workspace_toast_seq: 0,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:6230:            open_toast,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:6231:            open_toast_source,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:6298:                workspace_toast_events,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:10353:        let source = self.open_toast_source.clone();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:10374:        let source = self.open_toast_source.clone();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11153:    /// string rather than accumulating toast history in the shell.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11222:    fn show_workspace_notice(&mut self, notice: RowToast, cx: &mut Context<Self>) {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11223:        self.workspace_toast_seq = self.workspace_toast_seq.wrapping_add(1);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11224:        let state = notice.at_seq(self.workspace_toast_seq);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11227:        self.workspace_toast
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11228:            .update(cx, |toast, cx| toast.show(state, filter_visible, cx));
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11245:            self.show_workspace_notice(RowToast::ArchivedNotOpenable, cx);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11277:                                RowToast::PinFailed
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11279:                                RowToast::UnpinFailed
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11325:                            RowToast::Archived {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11407:                            RowToast::StoppedAndArchived {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11529:                                RowToast::ForkRequiresOpen {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11655:                self.show_workspace_notice(RowToast::ArchivedNotOpenable, cx);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11760:                let source = self.open_toast_source.clone();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11806:                self.show_workspace_notice(RowToast::SessionIdCopied, cx);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:18844:            toast: None,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:20700:        root = root.child(self.open_toast.clone());
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:20701:        root = root.child(self.workspace_toast.clone());
+
+supplement_generated_utc=2026-11-29T08:47:54Z
+command: git grep -n -E "DraftBindingEffect|ShowToast|submit_effect|SteerQueue" <candidate> -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u117b rust/crates/client/ui-conversation/src/units/u119c
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5060:                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u117b/mod.rs:25:    BusyEnterBehavior, ComposerSubmitGesture, DraftBindingEffect, DraftScrollGeometry,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u117b/mod.rs:29:    should_forward_draft_wheel, space_allowed, submit_effect,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:68:pub enum DraftBindingEffect {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:73:    SteerQueue,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:74:    ShowToast(String),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:85:pub fn submit_effect(gate: &DraftViewGate, accelerated: bool) -> DraftBindingEffect {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:87:        return DraftBindingEffect::SteerQueue;
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:90:        return DraftBindingEffect::ShowToast(gate.uploads_held_text.clone());
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:92:    DraftBindingEffect::Submit {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:423:    SteerQueue,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:442:        return EnterSubmissionEffect::SteerQueue;
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:487:    SteerQueue,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:567:                        EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1303:            EnterSubmissionEffect::SteerQueue
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1395:        assert_eq!(effect(&f, true), EnterSubmissionEffect::SteerQueue);
+note: no production app use of DraftBindingEffect::ShowToast; imported submit-mode helpers do not route promptError

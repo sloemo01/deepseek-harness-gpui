@@ -1,0 +1,16 @@
+{
+  "residual": [
+    "composer-submit-draft-paste-D1",
+    "composer-submit-draft-paste-D2",
+    "composer-submit-draft-paste-D3"
+  ],
+  "stale_or_changed": [
+    "fleet45 command exact-equality aspect of composer-submit-draft-paste-D2 -> composer-submit-draft-paste-D4"
+  ],
+  "fixed": [],
+  "new": [
+    "composer-submit-draft-paste-D4",
+    "composer-submit-draft-paste-D5",
+    "composer-submit-draft-paste-D6"
+  ]
+}

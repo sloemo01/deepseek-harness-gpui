@@ -1,0 +1,12 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/session-controller/src/units/u002/composer.rs:2222-2232
+  2222	    /// NVIDIA NIM composition whose key resolution is owned by the host's
+  2223	    /// credential service, with process-environment fallback inside the client.
+  2224	    pub fn nvidia_nim_with_api_key_resolver(
+  2225	        tool_registry: Arc<ToolRegistry>,
+  2226	        resolver: Arc<dyn ModelApiKeyResolver>,
+  2227	    ) -> Self {
+  2228	        Self::new(
+  2229	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
+  2230	            tool_registry,
+  2231	        )
+  2232	    }

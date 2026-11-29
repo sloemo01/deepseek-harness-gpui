@@ -1,0 +1,20 @@
+# Exact principal commands executed by lane workspace-rows-icons-visual (all read-only against product source)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-rows-icons-visual
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui ls-tree -r --name-only 2af33fae601a4cfcadca2582fa313f4737286564 rust/crates/client/ui-workspace
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-workspace/src/units/u165c/view.rs > rust-u165c-view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/ui-prelude/assets/icons/manifest.json > rust-icon-manifest.json
+for g in folder-close folder-open triangle-right-fill ellipsis-outline new-chat-outline pin-fill pin-outline archive-outline unarchive-outline; do for w in regular medium; do git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/ui-prelude/assets/icons/$g-$w.svg > rust-$g-$w.svg; done; done
+cp /Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/rows/{Rows.tsx,Rows.module.css,WorkspaceBrowser.tsx,WorkspaceBrowser.module.css} oracle/packages/client/ui-workspace/src/client/rows/
+cp /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/icons/artwork.ts oracle/packages/client/ui-primitives/src/icons/artwork.ts
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD > oracle-commit.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%D%n%s' 2af33fae601a4cfcadca2582fa313f4737286564 > candidate-commit-info.txt
+python3 compare_icons.py > compare-icons.stdout.json
+python3 static_compare.py > static_compare_stdout.json 2> static_compare.log
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'dsh_client_ui_workspace::units::u165c|WorkspaceBrowser|workspace_browser' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/Cargo.lock | grep -A4 -n '^name = "gpui"$'
+grep/sed read-only excerpts from ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/{styled.rs,style.rs,geometry.rs,elements/div.rs} > gpui-api-semantics.txt
+diff -u fleet45-central028-94dca89/workspace-rows-icons-visual/rust-u165c-view.rs rust-u165c-view.rs > u165c-diff-from-fleet45.txt
+cmp oracle row/artwork files with fleet48 oracle copies > oracle-delta-fleet48.txt
+# Runtime probes: minute-spaced manifest checks recorded in manifest-poll.jsonl; no dsh/dsh-gpui process was launched because the manifest/directory stayed absent.

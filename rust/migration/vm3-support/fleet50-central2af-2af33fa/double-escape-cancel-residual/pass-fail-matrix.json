@@ -1,0 +1,159 @@
+[
+  {
+    "check": "production double-Escape cancellation path exists",
+    "evidence": {
+      "escape_block": "fn escape_key_down(\n        &mut self,\n        event: &KeyDownEvent,\n        window: &mut Window,\n        cx: &mut Context<Self>,\n    ) {\n        if gpui_key_identity(&event.keystroke).code == \"Escape\" {\n            self.close_drawer_surface(window, cx);\n            cx.stop_propagation();\n        }\n    }",
+      "main_cancel_active_session_references": [],
+      "main_cancel_request_references": [],
+      "main_stop_sequence_references": [],
+      "stop_sequence_file_exists": false
+    },
+    "status": "fail"
+  },
+  {
+    "check": "first Escape arms and second Escape cancels through same scoped cancel operation as Stop button",
+    "evidence": {
+      "escape_block_lines": [
+        9554
+      ],
+      "stop_composer_lines": [
+        13512,
+        13518
+      ]
+    },
+    "status": "fail"
+  },
+  {
+    "check": "stopSequenceMs is validated/synchronized and reread by production sequence",
+    "evidence": {
+      "config_definition_lines": [
+        27,
+        33
+      ],
+      "grep": "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/shortcuts/src/units/u144a/mod.rs:27:    pub stop_sequence_ms: u32,\n2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/shortcuts/src/units/u144a/mod.rs:33:            stop_sequence_ms: 500,\n",
+      "main_stopSequenceMs_lines": []
+    },
+    "status": "fail"
+  },
+  {
+    "check": "inclusive endpoint, interval+1 expiry, and volatile reread operate in production",
+    "evidence": {
+      "main_contains_sequence_logic": false,
+      "orphan_stop_rs_lines": [
+        101,
+        124
+      ],
+      "u121c_module_declares_stop_or_shortcut": false
+    },
+    "status": "fail"
+  },
+  {
+    "check": "session/turn/generation/region identity invalidation is production-wired",
+    "evidence": {
+      "main_target_identity_lines": [],
+      "oracle_generation_is_binding_object": true,
+      "orphan_hardcoded_generation_lines": [
+        119
+      ]
+    },
+    "status": "fail"
+  },
+  {
+    "check": "non-Escape input, pointer, focus, blur, composition, modal mutation, and lifecycle reset production sequence",
+    "evidence": {
+      "main_reset_lines": [],
+      "root_pointer_reset_lines": [],
+      "shortcut_key_down_reset_lines": []
+    },
+    "status": "fail"
+  },
+  {
+    "check": "Conversation occurrence/region hit-test ownership equivalent exists",
+    "evidence": {
+      "escape_target_facts_use_lines_outside_own_module": [],
+      "main_conversation_hit_test_lines": []
+    },
+    "status": "fail"
+  },
+  {
+    "check": "composer menu/local child arbitration can run before shell bubble Escape fallback",
+    "evidence": {
+      "capture_shortcut_registration_lines": [
+        20480
+      ],
+      "input_menu_escape_lines": [
+        494,
+        763
+      ],
+      "note": "This narrow fleet45 routing ordering changed; there is still no fixed stop sequence behind it.",
+      "root_registration_lines": [
+        20481
+      ]
+    },
+    "status": "pass_static_partial"
+  },
+  {
+    "check": "valid Escape is consumed into a production fixed stop sequence after arbitration",
+    "evidence": {
+      "escape_block": "fn escape_key_down(\n        &mut self,\n        event: &KeyDownEvent,\n        window: &mut Window,\n        cx: &mut Context<Self>,\n    ) {\n        if gpui_key_identity(&event.keystroke).code == \"Escape\" {\n            self.close_drawer_surface(window, cx);\n            cx.stop_propagation();\n        }\n    }",
+      "main_stop_sequence_references": []
+    },
+    "status": "fail"
+  },
+  {
+    "check": "approval/question pending interactions block and invalidate cancellation",
+    "evidence": {
+      "main_pending_interaction_lines": [],
+      "orphan_has_pending_lines": [
+        72,
+        107,
+        155
+      ]
+    },
+    "status": "fail"
+  },
+  {
+    "check": "production fixed registry publishes response.stop Esc Esc metadata",
+    "evidence": {
+      "dead_helper_lines": [
+        395,
+        397
+      ],
+      "fixed_command_ids": [
+        "\"move\" => \"fixed.move\",",
+        "\"select\" => \"fixed.select\",",
+        "_ => \"fixed.dismiss\","
+      ],
+      "fixed_response_stop_lines": [],
+      "shortcuts_response_stop_lines": []
+    },
+    "status": "fail"
+  },
+  {
+    "check": "lower-level cancellation failure records promptError op stop",
+    "evidence": {
+      "session_lines": [
+        530,
+        626,
+        627
+      ]
+    },
+    "status": "pass_static"
+  },
+  {
+    "check": "composer toast projects cancellation promptError",
+    "evidence": {
+      "main_prompt_error_lines": [],
+      "main_toast_none_lines": [
+        18844
+      ],
+      "stop_runtime_error_lines": [
+        12012,
+        12050,
+        12131,
+        13520
+      ]
+    },
+    "status": "fail"
+  }
+]

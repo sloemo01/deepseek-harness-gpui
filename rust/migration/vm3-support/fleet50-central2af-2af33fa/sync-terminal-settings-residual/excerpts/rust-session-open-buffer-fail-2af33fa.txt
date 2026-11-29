@@ -1,0 +1,252 @@
+   676	        }
+   677	        let _permit = self.open_lock.lock().await;
+   678	        if self.lock().open_state == OpenState::Open {
+   679	            return Ok(());
+   680	        }
+   681	        let generation = {
+   682	            let mut state = self.lock();
+   683	            state.open_state = OpenState::Loading;
+   684	            state.open_error = None;
+   685	            state.open_generation
+   686	        };
+   687	        self.mark_dirty();
+   688	
+   689	        let weak_publish: Weak<Self> = Arc::downgrade(self);
+   690	        let publish: JournalListener = Arc::new(move |change| {
+   691	            if let Some(session) = weak_publish.upgrade() {
+   692	                session.accept_event_change(generation, change);
+   693	            }
+   694	        });
+   695	        let weak_failed: Weak<Self> = Arc::downgrade(self);
+   696	        let failed: StreamFailureListener = Arc::new(move |error| {
+   697	            if let Some(session) = weak_failed.upgrade() {
+   698	                session.fail_event_stream(generation, error);
+   699	            }
+   700	        });
+   701	        let stream = self
+   702	            .remote
+   703	            .event_streams
+   704	            .create(self.session_address(), publish, failed);
+   705	        self.lock().events = Some(stream.clone());
+   975	            }
+   976	        }
+   977	        self.mark_dirty();
+   978	    }
+   979	
+   980	    /// Rebuild an opened history source after address replacement.
+   981	    pub async fn resync(self: &Arc<Self>) {
+   982	        if self.lock().open_state == OpenState::Cold {
+   983	            return;
+   984	        }
+   985	        let (generation, stream) = {
+   986	            let mut state = self.lock();
+   987	            state.open_generation += 1;
+   988	            let generation = state.open_generation;
+   989	            state.older_request = None;
+   990	            state.history_load_status = HistoryLoadStatus::Idle;
+   991	            let stream = state.events.take();
+   992	            state.open_state = OpenState::Cold;
+   993	            state.open_error = None;
+   994	            state.base_seq = 0;
+   995	            (generation, stream)
+   996	        };
+   997	        if let Some(stream) = stream {
+   998	            stream.dispose().await;
+   999	        }
+  1000	        if self.lock().open_generation != generation {
+  1001	            return;
+  1002	        }
+  1003	        self.mark_dirty();
+  1004	        let _ = self.open().await;
+  1005	    }
+  1006	
+  1007	    /// Running-bit relay from the host stream.
+  1008	    pub fn handle_running(&self, running: bool) {
+  1009	        let changed = {
+  1010	            let mut state = self.lock();
+  1011	            let mut changed = false;
+  1012	            if running && state.blank {
+  1013	                state.blank = false;
+  1014	                changed = true;
+  1015	            }
+  1016	            if running {
+  1017	                state.first_prompt_pending_turn = false;
+  1018	            }
+  1019	            if state.running != running {
+  1020	                state.running = running;
+  1021	                changed = true;
+  1022	            }
+  1023	            changed
+  1024	        };
+  1025	        if changed {
+  1026	            self.mark_dirty();
+  1027	        }
+  1028	    }
+  1029	
+  1030	    /// Install or clear the catalog-discovered transport address.
+  1031	    pub fn configure_subagent(self: &Arc<Self>, address: Option<SubagentAddress>) {
+  1032	        let same = {
+  1033	            let mut state = self.lock();
+  1034	            let same = state.address == address;
+  1035	            state.address = address;
+  1036	            (same, state.open_state == OpenState::Cold).0
+  1037	        };
+  1038	        if !same && self.lock().open_state != OpenState::Cold {
+  1039	            let session = Arc::clone(self);
+  1040	            tokio::spawn(async move { session.resync().await });
+  1041	        } else {
+  1042	            self.mark_dirty();
+  1043	        }
+  1044	    }
+  1045	
+  1046	    /// Apply the Manager's effective display blank, reconciled with metadata projection.
+  1047	    pub fn handle_blank(&self, blank: bool) {
+  1048	        let metadata_blank = self
+  1049	            .projections
+  1050	            .values()
+  1051	            .get("sessionListMetadata")
+  1052	            .and_then(|value| value.get("blank"))
+  1053	            .and_then(Value::as_bool);
+  1054	        let blank = blank && metadata_blank != Some(false);
+  1055	        let changed = {
+  1056	            let mut state = self.lock();
+  1057	            if blank == state.blank || (blank && (state.prompt_attempted || state.running)) {
+  1058	                false
+  1059	            } else {
+  1060	                state.blank = blank;
+  1061	                true
+  1062	            }
+  1063	        };
+  1064	        if changed {
+  1065	            self.mark_dirty();
+  1066	        }
+  1067	    }
+  1068	
+  1069	    /// `api-session/removed` relay: flag the snapshot while retaining the resident instance.
+  1070	    pub fn handle_removed(&self) {
+  1071	        self.lock().removed = true;
+  1072	        self.mark_dirty();
+  1073	    }
+  1074	
+  1075	    /// `api-session/error` relay for live failures with no turn position.
+  1076	    pub fn handle_agent_error(&self, message: impl Into<String>) {
+  1077	        self.lock().last_agent_error = Some(message.into());
+  1078	        self.mark_dirty();
+  1079	    }
+  1080	
+  1081	    /// Keep only the last page visible and buffer older entries in the event stream.
+  1082	    pub fn buffer_older(self: &Arc<Self>) {
+  1083	        self.consume_older();
+  1084	        let snapshot = self.event_source.snapshot();
+  1085	        let start = tail_page_start(&snapshot.entries, PAGE_MESSAGES, 2);
+  1086	        if start == 0 || start >= snapshot.entries.len() {
+  1087	            return;
+  1088	        }
+  1089	        let older = snapshot.entries[..start].to_vec();
+  1090	        if older.iter().any(|entry| entry.as_event().is_none()) {
+  1091	            return;
+  1092	        }
+  1093	        let first = snapshot.entries[start].clone();
+  1094	        let Some(first_event) = first.as_event() else {
+  1095	            return;
+  1096	        };
+  1097	        let stream = {
+  1098	            let state = self.lock();
+  1099	            if state.open_state != OpenState::Open
+  1100	                || state.older_request.is_some()
+  1101	                || state.pending_history.is_some()
+  1102	            {
+  1103	                return;
+  1104	            }
+  1105	            state.events.clone()
+  1106	        };
+  1107	        let Some(stream) = stream else { return };
+  1108	        stream.buffer_older(older, first_event.seq, snapshot.has_more);
+  1109	        {
+  1110	            let mut state = self.lock();
+  1111	            state.base_seq = first_event.seq;
+  1112	            state.has_more = true;
+  1113	            state.history_was_partial = true;
+  1114	        }
+  1115	        self.event_source
+  1170	    }
+  1171	}
+  1172	
+  1173	impl Session {
+  1174	    /// Apply one contiguous journal update already reconciled by the Remote stream.
+  1175	    fn accept_event_change(
+  1176	        self: &Arc<Self>,
+  1177	        generation: u64,
+  1178	        change: super::remote::SessionJournalChange,
+  1179	    ) {
+  1180	        if self.lock().open_generation != generation {
+  1181	            return;
+  1182	        }
+  1183	        match change {
+  1184	            super::remote::SessionJournalChange::Replace {
+  1185	                entries,
+  1186	                has_more,
+  1187	                projections,
+  1188	                assistant_stream,
+  1189	            } => {
+  1190	                self.install_window(entries, has_more, projections, assistant_stream);
+  1191	            }
+  1192	            super::remote::SessionJournalChange::Prepend { entries, has_more } => {
+  1193	                let buffered = {
+  1194	                    let mut state = self.lock();
+  1195	                    if let Some(request) = state.older_request.as_mut() {
+  1196	                        request.page = Some(OlderHistoryPage {
+  1197	                            entries: entries.clone(),
+  1198	                            has_more,
+  1199	                        });
+  1200	                        true
+  1201	                    } else {
+  1202	                        false
+  1203	                    }
+  1204	                };
+  1205	                if !buffered {
+  1206	                    self.prepend_window(entries, has_more);
+  1207	                }
+  1208	            }
+  1209	            super::remote::SessionJournalChange::Append { entry } => {
+  1210	                let result = self.lock().assistant_stream.accept_durable(entry);
+  1211	                if let Some(result) = result {
+  1212	                    self.publish_assistant_entry(result);
+  1213	                }
+  1214	            }
+  1215	            super::remote::SessionJournalChange::AssistantStream { frame } => {
+  1216	                let result = self.lock().assistant_stream.accept_frame(frame);
+  1217	                if let Some(result) = result {
+  1218	                    self.publish_assistant_entry(result);
+  1219	                }
+  1220	            }
+  1221	        }
+  1222	    }
+  1223	
+  1224	    /// Replace the complete contiguous window and apply page-owned projection metadata.
+  1225	    fn install_window(
+  1678	    }
+  1679	
+  1680	    /// Publish a terminal background failure only while this stream still owns the Session.
+  1681	    fn fail_event_stream(&self, generation: u64, error: RemoteFailure) {
+  1682	        let stream = {
+  1683	            let mut state = self.lock();
+  1684	            if generation != state.open_generation {
+  1685	                return;
+  1686	            }
+  1687	            state.open_generation += 1;
+  1688	            state.older_request = None;
+  1689	            state.history_load_status = HistoryLoadStatus::Idle;
+  1690	            let stream = state.events.take();
+  1691	            state.open_state = OpenState::Error;
+  1692	            state.open_error = Some(error);
+  1693	            stream
+  1694	        };
+  1695	        if let Some(stream) = stream {
+  1696	            tokio::spawn(async move { stream.dispose().await });
+  1697	        }
+  1698	        self.mark_dirty();
+  1699	    }
+  1700	}
+  1701	
+  1702	fn refresh_accepted_submissions(state: &mut SessionState) {

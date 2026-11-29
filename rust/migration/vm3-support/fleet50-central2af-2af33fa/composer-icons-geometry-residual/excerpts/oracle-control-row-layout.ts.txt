@@ -1,0 +1,30 @@
+--- packages/client/ui-conversation/src/client/skeleton/control-row-layout.ts:10-38 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+10: export function observeControlRow(row: HTMLElement): () => void {
+11:   const measure = (): void => {
+12:     // Always measure expanded demand, including text changed while collapsed.
+13:     row.removeAttribute('data-model-compact')
+14:     const style = getComputedStyle(row)
+15:     const available = row.getBoundingClientRect().width
+16:       - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+17:     const widths = Array.from(row.children, child => child.getBoundingClientRect().width)
+18:       .filter(width => width > 0)
+19:     const needed = widths.reduce((sum, width) => sum + width, 0)
+20:       + Math.max(0, widths.length - 1) * parseFloat(style.columnGap)
+21:     row.toggleAttribute('data-model-compact', needed > available)
+22:   }
+23:   const resize = new ResizeObserver(measure)
+24:   resize.observe(row)
+25:   for (const child of row.children) resize.observe(child)
+26:   const mutation = new MutationObserver(measure)
+27:   mutation.observe(row, {
+28:     subtree: true, childList: true, characterData: true,
+29:     attributes: true, attributeFilter: ['hidden'],
+30:   })
+31:   const fonts = document.fonts
+32:   fonts.addEventListener('loadingdone', measure)
+33:   measure()
+34:   return () => {
+35:     resize.disconnect()
+36:     mutation.disconnect()
+37:     fonts.removeEventListener('loadingdone', measure)
+38:   }

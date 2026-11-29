@@ -1,0 +1,25 @@
+# Commands/evidence operations for fleet50 file-glob-grep-tools-residual
+# All candidate source reads used exact commit 2af33fae601a4cfcadca2582fa313f4737286564 through git show/git grep; no checkout/branch switch.
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/file-glob-grep-tools-residual
+ls -la /Users/devin/dsh-fleet50-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89
+ls -la /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-glob-grep-tools-residual
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 2af33fae601a4cfcadca2582fa313f4737286564^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %cI %s'
+# candidate file sha256 extraction: git show 2af33fae...:<path> | shasum -a 256 (exact paths in candidate-file-hashes.txt)
+# exact source excerpts: git show 2af33fae...:<path> | nl -ba | sed -n <line ranges> (ranges visible in candidate-excerpts.txt)
+# oracle excerpts: nl -ba /Users/devin/repos/deepseek-harness/<path> | sed -n <line ranges> (ranges visible in oracle-excerpts.txt)
+cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-glob-grep-tools-residual/probe-oracle.ts > /tmp/fleet50-oracle-probe.json 2>/tmp/fleet50-oracle-probe.err
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-glob-grep-tools-residual/probe-rust-static-model.py > /tmp/fleet50-rust-static.json
+# Static exact-commit greps (results in static-grep-evidence.txt):
+git grep -n "tools/post-execute" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/cordis/src/js_bridge rust/crates/core/tools/src/units/u022a
+git grep -n -E "execute_glob|execute_grep" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust
+git grep -n -i -E "fs-search|tool_fs_search" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/app-boot/src/units/u093a
+git grep -n -E "makeSubprocess|subprocess.*projection|subprocess.*spawn" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/cordis/src/js_bridge rust/crates/core/tools/src/units/u022a
+git grep -n "\.on_access" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates rust/apps
+git grep -n "spillStore" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/cordis/src/js_bridge rust/crates/core/tools/src/units/u022a
+# Runtime freshness checks:
+# 2026-11-29T08:42:11Z ls -la /Users/devin/dsh-fleet50-runtime/build-manifest.json -> No such file or directory
+# 2026-11-29T08:45:05Z ls -la /Users/devin/dsh-fleet50-runtime/build-manifest.json and directory -> No such file or directory
+# No dsh/dsh-gpui/app process launched; no runtime lock acquired; no screenshots.
+# 2026-11-29T08:47:37Z ls -la /Users/devin/dsh-fleet50-runtime/build-manifest.json -> No such file or directory; runtime lock absent

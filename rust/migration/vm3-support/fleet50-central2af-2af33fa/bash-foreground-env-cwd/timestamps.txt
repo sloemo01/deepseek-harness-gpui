@@ -1,0 +1,10 @@
+artifact_dir_initialized_before=2026-11-29T08:41:00Z
+first_manifest_poll_absent=2026-11-29T08:41:39Z
+static_extraction_started=2026-11-29T08:42:00Z
+static_diff_generated=2026-11-29T08:42:48Z
+second_manifest_poll_absent=2026-11-29T08:45:41Z
+oracle_text_compare_generated=2026-11-29T08:46:24Z
+third_manifest_poll_absent=2026-11-29T08:48:57Z
+matrix_defects_result_written=2026-11-29T08:49:54Z
+fourth_manifest_poll_absent=2026-11-29T08:50:50Z
+json_validated=2026-11-29T08:50:52Z

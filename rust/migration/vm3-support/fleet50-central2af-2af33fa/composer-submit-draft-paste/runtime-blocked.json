@@ -1,0 +1,23 @@
+{
+  "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+  "binary_used": "/Users/devin/dsh-fleet50-runtime/dsh-gpui",
+  "last_observation": "manifest path and /Users/devin/dsh-fleet50-runtime directory absent",
+  "launch_time": "2026-11-29T09:02:03.536135Z",
+  "lock": "/tmp/dsh50-runtime-lock acquired at 2026-11-29T09:02:03.535860Z and released at 2026-11-29T09:02:17.752640Z",
+  "manifest": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+  "note": "Runtime validation is blocked by the missing fleet50 manifest. Static exact-candidate evidence is nevertheless conclusive for the fail rows.",
+  "older_binaries_used": false,
+  "polls_utc": [
+    "2026-11-29T08:42:57Z",
+    "2026-11-29T08:46:09Z",
+    "2026-11-29T08:48:12Z",
+    "2026-11-29T08:49:50Z",
+    "2026-11-29T08:50:12Z",
+    "2026-11-29T08:51:53Z"
+  ],
+  "required_candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "screenshot_time": "2026-11-29T09:02:05.806724Z..2026-11-29T09:02:16.724145Z",
+  "status": "superseded-runtime-completed",
+  "superseded_at": "2026-11-29T09:02:03Z",
+  "superseded_note": "This file preserves the initial manifest-absent polling period only. The fleet50 manifest later appeared; the exact binary was re-verified and the runtime probe completed under the shared lock. See binary-verification.json and runtime-results.json."
+}

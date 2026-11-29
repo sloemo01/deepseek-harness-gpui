@@ -1,0 +1,101 @@
+   240	 * Run one planner against a surface, settle what it left behind, and record the
+   241	 * whole intent as one history entry.
+   242	 * @param surface - the session's current surface.
+   243	 * @param plan - the kit planner to consult.
+   244	 * @param seed - the registered default page for an empty docked pane.
+   245	 * @returns the next surface, or the same one when the intent changes nothing.
+   246	 */
+   247	function advance(surface: SurfaceState, plan: SurfacePlan, seed: () => SidebarRightSeed): SurfaceState {
+   248	  const counter = counting(surface.minted)
+   249	  const makeTab = (id: TabId): TabRecord => seedRecord(id, seed)
+   250	  const planned = plan(surface.layout, counter.mint, makeTab)
+   251	  if (planned.length === 0) return surface
+   252	  // The settle planner reads the state the intent produces, so it is applied
+   253	  // to a scratch copy first; the record then applies both parts once. The
+   254	  // seed factory is withheld while the intent leaves the column collapsed:
+   255	  // an empty collapsed column stays empty until the expansion that shows it.
+   256	  const after = replay(surface.layout, planned)
+   257	  const settled = planSettle(after, counter.mint, after.expanded ? makeTab : undefined)
+   258	  const stepped = record(surface.history, surface.layout, [...planned, ...settled])
+   259	  return { layout: stepped.state, history: stepped.history, minted: counter.used() }
+   260	}
+   261	
+   262	/**
+   263	 * Replace one session's surface, leaving every other session by reference.
+   264	 *
+   265	 * A session with no surface yet gets its initial one even when the intent
+   266	 * changes nothing: materializing is itself the change.
+   267	 */
+   268	function seat(
+   269	  state: SidebarRightState,
+   270	  sessionId: string,
+   271	  next: (surface: SurfaceState) => SurfaceState,
+   272	): Record<string, SurfaceState> {
+   273	  const existing = state.bySession[sessionId]
+   274	  const updated = next(existing ?? createSurface())
+   275	  return updated === existing ? state.bySession : { ...state.bySession, [sessionId]: updated }
+   276	}
+   277	
+   278	/** Declared write set; each entry is one settled intent. */
+   279	type SidebarRightActions = {
+   280	  open: (draft: SidebarRightState, sessionId: string) => void
+   281	  setExpanded: (draft: SidebarRightState, sessionId: string, expanded: boolean) => void
+   282	  toggleExpanded: (draft: SidebarRightState, sessionId: string) => void
+   283	  setMode: (draft: SidebarRightState, sessionId: string, mode: DockMode) => void
+   284	  splitPane: (draft: SidebarRightState, sessionId: string, paneId?: PaneId, settled?: (paneId: PaneId) => void) => void
+   285	  openContent: (
+   286	    draft: SidebarRightState,
+   287	    sessionId: string,
+   288	    intent: OpenContentIntent,
+   289	    settled: (tabId: TabId) => void,
+   290	  ) => void
+   291	  duplicateTab: (draft: SidebarRightState, sessionId: string, tabId: TabId) => void
+   292	  closeTab: (draft: SidebarRightState, sessionId: string, tabId: TabId) => void
+   293	  focusTab: (draft: SidebarRightState, sessionId: string, tabId: TabId) => void
+   294	  focusPane: (draft: SidebarRightState, sessionId: string, paneId: PaneId) => void
+   295	  placeTab: (draft: SidebarRightState, sessionId: string, tabId: TabId, toPaneId: PaneId, index: number) => void
+   296	  dropTab: (draft: SidebarRightState, sessionId: string, tabId: TabId, paneId: PaneId, zone: DockZone) => void
+   297	  floatTab: (draft: SidebarRightState, sessionId: string, tabId: TabId, rect?: FloatRect) => void
+   298	  unfloatPane: (draft: SidebarRightState, sessionId: string, paneId: PaneId) => void
+   299	  moveFloat: (draft: SidebarRightState, sessionId: string, paneId: PaneId, x: number, y: number) => void
+   300	  resizeFloat: (draft: SidebarRightState, sessionId: string, paneId: PaneId, rect: FloatRect) => void
+   301	  resizeSplit: (draft: SidebarRightState, sessionId: string, splitId: SplitId, sizes: readonly number[]) => void
+   302	  undo: (draft: SidebarRightState, sessionId: string) => void
+   303	  redo: (draft: SidebarRightState, sessionId: string) => void
+   304	}
+   305	
+   306	/** One direction through the recorded sequence. */
+   307	type HistoryStepper =
+   308	  (history: History, state: LayoutState) => { history: History; state: LayoutState } | undefined
+   309	
+   310	/** Step a surface through the history in one direction. */
+   311	function stepped(surface: SurfaceState, step: HistoryStepper): SurfaceState {
+   312	  const moved = step(surface.history, surface.layout)
+   313	  return moved === undefined ? surface : { ...surface, layout: moved.state, history: moved.history }
+   314	}
+   315	
+   316	/**
+   317	 * Create the Sidebar store handle with per-Session JSON persistence in localStorage.
+   318	 *
+   319	 * The default page arrives as a thunk: a pane is seeded when a split or an
+   320	 * expansion of an empty column needs one, which can be long after the store was
+   321	 * built and in a language the user has since changed to.
+   322	 * @param seed - the registered default page, read at each mint.
+   323	 * @returns the handle (spec, type, identity, and factory in one).
+   324	 */
+   325	export function createSidebarRightStore(
+   326	  seed: () => SidebarRightSeed,
+   327	): EngineStoreHandle<SidebarRightState, SidebarRightActions> {
+   328	  const handle = defineStore<SidebarRightState, SidebarRightActions>({
+   329	    init: (): SidebarRightState => ({ bySession: {} }),
+   330	    actions: {
+   331	      // Materialize a session's surface without changing it, so the first read
+   332	      // after a session switch sees the collapsed empty column rather than nothing.
+   333	      open: (d, sessionId: string) => { d.bySession = seat(d, sessionId, surface => surface) },
+   334	      setExpanded: (d, sessionId: string, expanded: boolean) => {
+   335	        d.bySession = seat(d, sessionId, s => advance(s, state => planSetExpanded(state, expanded), seed))
+   336	      },
+   337	      toggleExpanded: (d, sessionId: string) => {
+   338	        d.bySession = seat(d, sessionId, s => advance(s, state => planSetExpanded(state, !state.expanded), seed))
+   339	      },
+   340	      // Switching presentation is recorded like any other change, so stepping

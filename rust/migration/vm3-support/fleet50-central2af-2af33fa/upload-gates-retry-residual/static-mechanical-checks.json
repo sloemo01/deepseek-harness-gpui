@@ -1,0 +1,188 @@
+{
+  "generated_at": "2026-11-29T08:50:10.866314Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "comparison_commits": {
+    "fleet48": "95f4830e7a686e3877023d3e25579d64674e42f2",
+    "fleet45": "94dca89161d346718661593dcac0d0b06be36273"
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "focused_file_comparison": [
+    {
+      "name": "main.rs",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "candidate_sha256": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc",
+      "fleet48_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "identical_to_fleet48": false,
+      "identical_to_fleet45": false,
+      "candidate_lines": 22731,
+      "fleet48_lines": 23210,
+      "fleet45_lines": 22993
+    },
+    {
+      "name": "service.rs",
+      "path": "rust/crates/client/ui-conversation/src/units/u119a/service.rs",
+      "candidate_sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "fleet48_sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "fleet45_sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "identical_to_fleet48": true,
+      "identical_to_fleet45": true,
+      "candidate_lines": 1085,
+      "fleet48_lines": 1085,
+      "fleet45_lines": 1085
+    },
+    {
+      "name": "input_bar.rs",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "candidate_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "fleet48_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "fleet45_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "identical_to_fleet48": false,
+      "identical_to_fleet45": false,
+      "candidate_lines": 1451,
+      "fleet48_lines": 1672,
+      "fleet45_lines": 1672
+    },
+    {
+      "name": "apply.rs",
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+      "candidate_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "fleet48_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "fleet45_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "identical_to_fleet48": true,
+      "identical_to_fleet45": true,
+      "candidate_lines": 726,
+      "fleet48_lines": 726,
+      "fleet45_lines": 726
+    },
+    {
+      "name": "upload_host.rs",
+      "path": "rust/crates/client/file-upload/src/units/u167a/host.rs",
+      "candidate_sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+      "fleet48_sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+      "fleet45_sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+      "identical_to_fleet48": true,
+      "identical_to_fleet45": true,
+      "candidate_lines": 687,
+      "fleet48_lines": 687,
+      "fleet45_lines": 687
+    },
+    {
+      "name": "upload_http.rs",
+      "path": "rust/crates/client/file-upload/src/units/u167a/http.rs",
+      "candidate_sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+      "fleet48_sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+      "fleet45_sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+      "identical_to_fleet48": true,
+      "identical_to_fleet45": true,
+      "candidate_lines": 173,
+      "fleet48_lines": 173,
+      "fleet45_lines": 173
+    },
+    {
+      "name": "upload_client.rs",
+      "path": "rust/crates/client/file-upload/src/units/u167a/client.rs",
+      "candidate_sha256": "3be2c71d56e38658b67493d36e7d101070c1ebd036e2306b3929b587661c292d",
+      "fleet48_sha256": "3be2c71d56e38658b67493d36e7d101070c1ebd036e2306b3929b587661c292d",
+      "fleet45_sha256": "3be2c71d56e38658b67493d36e7d101070c1ebd036e2306b3929b587661c292d",
+      "identical_to_fleet48": true,
+      "identical_to_fleet45": true,
+      "candidate_lines": 519,
+      "fleet48_lines": 519,
+      "fleet45_lines": 519
+    }
+  ],
+  "exact_needles": {
+    "prompt_denied: false,": [
+      18837
+    ],
+    "cancel_denied: false,": [
+      18838
+    ],
+    "upload_denied synthetic facts": [
+      18839
+    ],
+    "remote access marker fileUploads/upload in main": [],
+    "on_retire: None,": [
+      1683
+    ],
+    "noncontinuable child intake refusal": [
+      13056
+    ],
+    "continuable inline decision": [
+      13131
+    ],
+    "retry method": [
+      13209
+    ],
+    "retry error-state guard absent marker (no DraftFileUpload::Error check in main)": [],
+    "progress event": [
+      7157
+    ],
+    "settled event": [
+      7177
+    ],
+    "submitSerializationRead": [
+      1735
+    ],
+    "submission abandon call in main": [],
+    "file command special case": [],
+    "upload concurrency marker in main": [],
+    "upload concurrency marker snake in main": [],
+    "moveDraft marker": [],
+    "move_draft marker": [],
+    "rebindDraftFiles marker": [],
+    "rebind_draft_files marker": [],
+    "clear_ready_composer_attachments": [
+      13249
+    ],
+    "composer reconcile clear": [
+      12964
+    ]
+  },
+  "active_architecture": {
+    "dsh_gpui_imports_u119c_input_bar_only": true,
+    "dsh_gpui_main_references_ConversationController": false,
+    "u119a_service_byte_identical_to_fleet48": true,
+    "u119a_service_active_in_dsh_gpui": false,
+    "evidence": "excerpts/exact-git-grep-u119a-consumption.txt"
+  },
+  "oracle_file_hashes": {
+    "inputbar": {
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a",
+      "lines": 606
+    },
+    "service": {
+      "path": "packages/client/ui-conversation/src/client/service.ts",
+      "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123",
+      "lines": 653
+    },
+    "apply": {
+      "path": "packages/client/ui-conversation/src/client/apply.ts",
+      "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d",
+      "lines": 594
+    },
+    "viewbinding": {
+      "path": "packages/client/ui-conversation/src/client/input/editor/view-binding.ts",
+      "sha256": "dd3c9f97d7905fcc361e662112fe6a215c6950d2857c46c113683daa5edcac6e",
+      "lines": 180
+    },
+    "readme": {
+      "path": "packages/client/ui-conversation/README.md",
+      "sha256": "6d2997318c91f70c8f04a87d52489ab8c01a59a15bc32cb01abec6514a298b9e",
+      "lines": 260
+    },
+    "uploadhost": {
+      "path": "packages/client/file-upload/src/index.ts",
+      "sha256": "11b62acb7be56ac85969c1c35f1f7701a4c4460233ede739fd03fa68ea6d3920",
+      "lines": 342
+    },
+    "uploadhttp": {
+      "path": "packages/client/file-upload/src/http-route.ts",
+      "sha256": "5388b212f564936918779e7ac67026c720eaf4c8d5d56841535aae6e34da316f",
+      "lines": 86
+    }
+  },
+  "interpretation": "Exact candidate blobs were read with git show. service.rs/input_bar.rs/apply.rs/upload_host.rs/upload_http.rs comparison is mechanical, but the active GPUI shell no longer consumes u119a ConversationController; upload behavior was reimplemented as NativeComposerAttachment in main.rs. Therefore fleet45 service-level conclusions were revalidated against the active native path rather than copied."
+}

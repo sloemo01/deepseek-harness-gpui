@@ -1,0 +1,14 @@
+# Exact validation commands (run from any directory unless noted)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/double-escape-cancel-residual
+cd /Users/devin/repos/deepseek-harness-gpui && git show -s --format="%H %cI %s" 2af33fae601a4cfcadca2582fa313f4737286564
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --name-status 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src rust/crates/client/ui-conversation/src/units/u121c rust/crates/client/ui-conversation/src/units/u121a/apply.rs rust/crates/client/ui-shortcuts/src/units/u142c
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E "stop_sequence|StopSequence|EscapeShortcut|cancel_active_session|session/cancel-request|response\\.stop|stopSequenceMs|stop_sequence_ms|prompt_error" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps rust/crates/client rust/crates/api
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/double-escape-cancel-residual/static_validate.py
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+# Runtime poll: test -f /Users/devin/dsh-fleet50-runtime/build-manifest.json once per minute, maximum 25 attempts; see manifest-watch.log
+# Runtime binary verification: sha256/size/mtime of /Users/devin/dsh-fleet50-runtime/dsh and dsh-gpui compared with /Users/devin/dsh-fleet50-runtime/build-manifest.json; results in binary-verification.json
+# Runtime interaction, after acquiring /tmp/dsh50-runtime-lock by atomic mkdir and only after exact manifest/hash verification:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/double-escape-cancel-residual/run_runtime.py
+# First runtime attempt exited 2 because the mock-provider patch was not routed by the candidate and no model request reached the mock; raw log retained as runtime-actions.attempt1-mock-misroute.jsonl.
+# Second runtime attempt used NVIDIA_NIM_API_KEY supplied through process environment only (not written to artifacts), acquired lock at 2026-11-29T09:03:44.324251Z, launched exact binary at 2026-11-29T09:03:44.585351Z, completed at 2026-11-29T09:04:25.737109Z, killed the process tree, and released the lock at 2026-11-29T09:04:26.969504Z. See runtime-actions.jsonl.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/double-escape-cancel-residual/finalize.py

@@ -1,0 +1,415 @@
+{
+  "lane": "terminal-basic-lifecycle-residual",
+  "status": "fail",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "validation_head": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/terminal-basic-lifecycle-residual",
+  "generated_at": "2026-11-29T09:04:34.653147Z",
+  "artifact_started_at": "2026-11-29T08:40:00Z",
+  "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+  "binary_sha256_verified": true,
+  "runtime": {
+    "status": "completed",
+    "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+    "manifest_exists": true,
+    "manifest_first_seen_at": "2026-11-29T08:53:39Z",
+    "binary_verified_at": "2026-11-29T08:54:18.397875Z",
+    "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+    "binary_launch_requested_at": "2026-11-29T09:03:03Z",
+    "host_ready_at": "2026-11-29T09:03:04Z",
+    "runtime_lock": "/tmp/dsh50-runtime-lock",
+    "runtime_lock_acquired": true,
+    "lock_acquired_at": "2026-11-29T09:03:03Z",
+    "lock_released_at": "2026-11-29T09:03:23Z",
+    "probe_exits": {
+      "basic": 0,
+      "attach_abort": 0,
+      "lifecycle_main": 0,
+      "postrestart": 0
+    },
+    "key_observations": {
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "snapshot": {
+        "writable": true,
+        "shell": {
+          "path": "/bin/zsh",
+          "args": [
+            "-i"
+          ],
+          "name": "zsh"
+        }
+      },
+      "input_ack": {
+        "type": "ack",
+        "sequence": 1
+      },
+      "output_marker_seen": true,
+      "resize_ack": {
+        "type": "ack",
+        "sequence": 2
+      },
+      "gap_error_count": 1,
+      "list_after_close_count": 0,
+      "ordering_probe": {
+        "created_order": [
+          "order-a",
+          "order-b",
+          "order-c"
+        ],
+        "list_order": [
+          "order-b",
+          "order-a",
+          "order-c"
+        ],
+        "matches": false
+      },
+      "exited_close_cleanup": {
+        "close": null,
+        "remaining_ids": [
+          "order-a",
+          "order-c"
+        ]
+      },
+      "race_summary": {
+        "close_finished_before_create_count": 2,
+        "iterations": 16,
+        "leak_count": 0,
+        "leak_ids": []
+      },
+      "postrestart_count": 0,
+      "attach_abort_state_broadcast": false
+    },
+    "screenshot_at": null,
+    "note": "Fresh exact-candidate host-wire runtime completed successfully under /tmp/dsh50-runtime-lock. No GUI screenshot was needed for host-wire probes; sidebar presentation defects are exact-static."
+  },
+  "defect_count": 12,
+  "defects": [
+    {
+      "id": "T50-1",
+      "fleet45_overlap": "residual (T45-1/T44-1; same as STS-007)",
+      "severity": "minor",
+      "status": "residual-runtime-confirmed",
+      "title": "Abrupt attachment drop clears controller without broadcasting control release",
+      "oracle": "packages/api/terminal-controller/src/terminal.ts:108-120 uses finally to delete the follower, clear controller, broadcastState(), return uplink, and join input.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:835-848 Drop removes the follower and clears controller but never calls broadcast_state; explicit detach at 787-824 does broadcast only when it runs. rust/apps/web/src/backend.rs:3220-3233 places detach after the stream loop, while rust/crates/api/gateway/src/units/u001/stream_server.rs:455-465 cancels/fails streams and aborts done on socket close, so the post-loop cleanup is not guaranteed for an abrupt carrier loss.",
+      "reproduction": "Attach follower A, attach follower B so B owns input, then abruptly close B's websocket/TCP carrier or drop the controlling TerminalAttachment without awaiting detach. A must receive a state frame showing control released; the Drop/abort path publishes none.",
+      "runtime_evidence": "probe_attach_abort.py: after controller B abrupt TCP close at 2026-11-29T09:03:09Z, follower A observed zero frames and state_broadcast=false through 2026-11-29T09:03:13Z."
+    },
+    {
+      "id": "T50-2",
+      "fleet45_overlap": "residual (T45-2/T44-2)",
+      "severity": "minor",
+      "status": "residual-runtime-confirmed",
+      "title": "Host terminal list/watch order remains nondeterministic HashMap iteration",
+      "oracle": "packages/api/terminal-controller/src/index.ts:178-183 reads insertion-ordered JavaScript Map values for terminals followed by allocations.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:140-142 stores terminals/pending/allocations in HashMap; list_from_owners at 1330-1358 collects unordered HashMap values with no insertion sequence or sort.",
+      "reproduction": "Create terminals order-a, order-b, order-c in one Session and compare terminal/list or terminal/watch ordering across processes or hash seeds. Oracle preserves insertion order; Rust exposes hash iteration order.",
+      "runtime_evidence": "probe_lifecycle.py: created_order [order-a, order-b, order-c], list_order [order-b, order-a, order-c], matches=false at 2026-11-29T09:03:14Z."
+    },
+    {
+      "id": "T50-3",
+      "fleet45_overlap": "residual but changed/narrowed (T45-3/T44-3): owner.pending publication was added, but the capacity check/reservation race remains",
+      "severity": "major",
+      "status": "residual-static-exact",
+      "title": "Concurrent Agent terminal opens can still overshoot total Session capacity because check and pending reservation are not atomic",
+      "oracle": "packages/api/terminal-controller/src/index.ts:222-243 reaches allocate() synchronously enough in JavaScript that owner.pending is published before another open can interleave; requireCapacity at 409-410 counts owner.pending and allocate publishes it at 413-418.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:428 calls require_capacity before id creation; agent_pending/pending are inserted only at 470-478. Unlike user create, open_for_agent never takes owner.allocation_lock (compare user create at 379). The GPUI runtime is multi-threaded (rust/apps/dsh-gpui/src/launch.rs:61-66), so two open_for_agent tasks can both complete the capacity check in parallel before either reservation appears. begin_pending at 478 narrows but does not close the race.",
+      "reproduction": "With seven retained terminals at maxTerminals=8, start two Agent terminal opens concurrently on the multi-threaded runtime. If both execute require_capacity before either begin_pending insertion, both pass and can commit nine terminals."
+    },
+    {
+      "id": "T50-4",
+      "fleet45_overlap": "residual (T45-4/T44-4)",
+      "severity": "major",
+      "status": "residual-static-exact",
+      "title": "Retry after terminal-list failure reuses the cached failure",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:124-134 computes retry from a non-idle phase and passes it to inventory.read(retry).",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:189-239 always calls inventory.read(false); inventory.rs:68-85 returns the cached failure when refresh is false.",
+      "reproduction": "Open/restore an existing-terminal tab while discovery fails, restore connectivity, then click Retry. The cached failure is returned instead of a fresh list request."
+    },
+    {
+      "id": "T50-5",
+      "fleet45_overlap": "residual (T45-5/T44-5)",
+      "severity": "major",
+      "status": "residual-static-exact",
+      "title": "New terminal after exit/closure opens an additional tab instead of replacing the ended tab",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-34 creates New terminal with openTab('terminal', { replaceTab: true }); lines 53-64 use it for ended terminals.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:15863-15880 wires terminal-new-ended to open_terminal(None); open_terminal at 13592-13614 always mints a fresh content id/open_content tab and only replaces a guide.",
+      "reproduction": "Type exit in a terminal, wait for Process exited, click New terminal. The corpse remains and an additional terminal tab accumulates."
+    },
+    {
+      "id": "T50-6",
+      "fleet45_overlap": "residual (T45-6/T44-6)",
+      "severity": "major",
+      "status": "residual-static-exact",
+      "title": "Missing-terminal empty state and in-place replacement action are absent from the integrated GPUI body",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45 returns centered artwork, missingTerminal copy, and a primary New terminal button before rendering the screen.",
+      "rust": "Exact-candidate grep in static-integration-absence.txt finds no missingTerminal/terminal-new-missing/TerminalBodyView use in rust/apps/dsh-gpui/src/main.rs or terminal.rs. The integrated body renders the issue only through the generic bottom error path at main.rs:15980-15993; u168c/view.rs:239-338 has an oracle-like implementation that remains unused.",
+      "reproduction": "Restore or bind a sidebar tab to a terminal the Host no longer retains. The integrated body falls through to normal/blank screen plus footer error rather than the dedicated recovery empty state."
+    },
+    {
+      "id": "T50-7",
+      "fleet45_overlap": "residual (T45-7/T44-7)",
+      "severity": "major",
+      "status": "residual-static-exact",
+      "title": "Agent-terminal roster removal bypasses close-handler cleanup and leaves client attachments mounted",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/index.ts:116-125 closes ended Agent tabs through sidebarRight.closeIn; packages/client/ui-sidebar-right/src/client/service.ts:453-464 invokes the registered close handler, and ui-sidebar-terminal/index.ts:76-78 routes it to webTerminals.close.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:14159-14167 directly closes layout rows and removes views/presentations/scrolls; it never invokes the terminal close service or TerminalPresentation::unmount (rust/apps/dsh-gpui/src/terminal.rs:251-267). Explicit user close at main.rs:13758-13794 does both, proving the roster path is asymmetric.",
+      "reproduction": "Let an Agent-controlled terminal leave the roster while its sidebar tab exists. The tab disappears but the mounted TerminalView attachment/detach ownership is dropped without being called."
+    },
+    {
+      "id": "T50-8",
+      "fleet45_overlap": "residual (T45-8/fleet44 TERM-001 cross-lane overlap)",
+      "severity": "major",
+      "status": "residual-static-exact",
+      "title": "Fresh terminal creation can mount read-only because refresh/connect work is serialized but not coalesced like the oracle",
+      "oracle": "packages/api/terminal-controller/src/client/index.ts:104-117 starts view.refresh(); model.ts:124-126 returns an existing creation/loading promise before starting refresh, so factory-driven and mount-driven startup share one operation.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/client.rs:157-160 starts refresh when the model is created and model.rs:164-180 can start it again at mount. TerminalView has only operation_lock/close_lock (model.rs:106-125), so refresh at 189-265 waits then runs a second operation rather than joining the first; adopt/connect at 303-370 can run duplicate attachment generations. An older generation can attach after a newer one, then detach and clear control, leaving the visible attachment read-only.",
+      "reproduction": "Open a fresh terminal from the shell menu or shortcut in the integrated native shell. Fleet44 runtime observed \u201cThis view is read-only. Take control\u201d before typing; the implicated startup code remains uncoalesced at this candidate."
+    },
+    {
+      "id": "T50-9",
+      "fleet45_overlap": "residual (T45-10/fleet44 STS-006 cross-lane overlap); evidence broadened to inventory/roster cleanup",
+      "severity": "major",
+      "status": "residual-static-exact",
+      "title": "Client dispose returns without attachment/stream/input/list cleanup quiescence",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:327-343 tracks detached stream cleanup in detaching and dispose() awaits Promise.all; inventory.ts:115-119 awaits pending list requests; roster.ts:79-83 awaits stopping promises.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:728-765 aborts lifetime/connectors/attachments and returns; no detached-cleanup collection is tracked or awaited. inventory.rs:266-275 does not join pending loads and ClientTerminals::dispose (client.rs:565-617) never drains/disposes inventories; roster.rs:139-150/257-277 aborts roster tasks without joining them.",
+      "reproduction": "Mount a terminal with slow input/render or detach during output, then dispose the view/plugin. Dispose returns after cancellation signals rather than after active and previously detached stream iterators and list/roster cleanup close."
+    },
+    {
+      "id": "T50-10",
+      "fleet45_overlap": "residual (T45-11)",
+      "severity": "major",
+      "status": "residual-static-exact",
+      "title": "Integrated terminal keyboard/paste encoding remains simplified and does not use the xterm parity implementation",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:100-121 constructs xterm.js and forwards xterm-encoded onData to model.write, so xterm owns standard modified-key and paste encoding.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:14034-14081 hard-codes a small key table: Shift+Tab still sends TAB and modified arrows/function keys are not xterm sequences; paste sends raw clipboard text. Exact-candidate grep finds no evaluate_terminal_key/terminal_paste_data use in main.rs or terminal.rs even though u168c/input.rs:187 and 362 implement those semantics.",
+      "reproduction": "Focus a terminal and press Shift+Tab or a modified arrow in an application that reads key input. Oracle xterm emits the modified escape sequence; integrated GPUI sends the unmodified key. Paste into a bracketed-paste application likewise lacks the bracketed-paste wrapper."
+    },
+    {
+      "id": "T50-11",
+      "fleet45_overlap": "residual (T45-12)",
+      "severity": "major",
+      "status": "residual-static-exact",
+      "title": "Terminal output remains non-selectable/non-copyable in the integrated sidebar despite the selection implementation",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:100-121 embeds xterm.js in the terminal surface; xterm provides pointer selection/copy behavior on rendered terminal output.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:15904-15979 renders rows as static styled text and installs only key-down plus mouse-down focus handlers; exact-candidate grep finds no terminal_selection_text/terminal_cell_in_selection/terminal_word_selection use in main.rs or terminal.rs. u168c/selection.rs:140,209,442 implements extraction but nothing consumes it.",
+      "reproduction": "Drag across terminal output in the native sidebar and attempt to copy a range. There is no integrated selection model or mouse-drag lifecycle; oracle xterm selects the range."
+    },
+    {
+      "id": "T50-12",
+      "fleet45_overlap": "new regression at central2af (fleet45 shell discovery order passed; introduced between 94dca891 and 2af33fae)",
+      "severity": "major",
+      "status": "new-runtime-confirmed",
+      "title": "Shell discovery now sorts shell kinds alphabetically, losing default-first and candidate preference order",
+      "oracle": "packages/api/terminal-controller/src/shells.ts:70-76 inserts the preferred shell then candidates into an insertion-ordered JavaScript Map; client/index.ts:180-184 chooses the remembered shell or result[0].",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/shells.rs:128-139 stores shells in a BTreeMap keyed by shell kind and returns into_values(), alphabetically reordering discovery. The default candidates are zsh,bash,fish,... (controller.rs:46-49); on a zsh-default host, bash sorts before zsh, so client.rs:259-263 can select bash as shells.first() and main.rs:16280-16304 displays the wrong order. fleet45-to-candidate-terminal-diff-evidence.txt shows the insertion-ordered Vec/HashSet implementation and its regression test were replaced/removed.",
+      "reproduction": "On a Posix host whose default shell is zsh with bash also installed and no remembered shell, request shell discovery. Oracle returns zsh first and selects zsh; candidate returns bash first because BTreeMap sorts bash before zsh, so the menu/default launch pick the wrong shell.",
+      "runtime_evidence": "probe_basic.py terminal/shells returned [bash, zsh] at 2026-11-29T09:03:04Z even though the created default terminal shell was zsh; this confirms BTreeMap alphabetic ordering of the exposed list."
+    }
+  ],
+  "fixed_or_passing_revalidation": [
+    {
+      "id": "F50-1",
+      "fleet45_overlap": "fixed (T45-9/fleet44 STS-005)",
+      "title": "Client close now joins the refresh/create critical section before remote.close",
+      "evidence": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:705-710 explicitly takes operation_lock before remote.close, matching packages/api/terminal-controller/src/client/model.ts:313-315."
+    },
+    {
+      "id": "F50-2",
+      "fleet45_overlap": "fixed/improved host close-create overlap cleanup",
+      "title": "Host close waits for pending allocation and committed allocation rollback closes the process",
+      "evidence": "controller.rs:595-605 waits pending creation; controller.rs:996-1006 closes a committed terminal if require_open observes a close race."
+    },
+    {
+      "id": "F50-3",
+      "fleet45_overlap": "fixed-static remains fixed",
+      "title": "Attach baseline ordering avoids duplicate/lost output and publishes control transfer before adding the new follower",
+      "evidence": "terminal.rs:235-259 broadcasts existing-follower state before inserting the new follower and captures the baseline in the same operation critical section."
+    },
+    {
+      "id": "F50-4",
+      "fleet45_overlap": "pass-static remains",
+      "title": "Host input sequence-gap and acknowledgement ordering implementation is mechanically present",
+      "evidence": "terminal.rs:294-318 rejects gaps and emits ordered Ack frames; client model.rs:523-657 preserves write/resize ordering and byte-window accounting."
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "binary freshness",
+      "result": "pass",
+      "evidence": "Exact manifest candidate/validation head matched; sha256/size/mtime verified in binary-verification.json at 2026-11-29T08:54:18.397875Z"
+    },
+    {
+      "surface": "runtime serialization",
+      "result": "pass",
+      "evidence": "/tmp/dsh50-runtime-lock atomic mkdir ownership recorded"
+    },
+    {
+      "surface": "shell executable profiles/filtering/dedupe",
+      "result": "pass-runtime",
+      "evidence": "terminal/shells RPC completed; returned order [\"bash\", \"zsh\"]"
+    },
+    {
+      "surface": "shell discovery default-first and menu order",
+      "result": "fail-runtime-confirmed",
+      "evidence": "terminal/shells returned [bash,zsh] while default created shell was zsh; exact source BTreeMap ordering explains regression (T50-12)"
+    },
+    {
+      "surface": "terminal/environment dimension and byte limits",
+      "result": "pass-runtime",
+      "evidence": "terminal/environment RPC completed in probe_basic.py"
+    },
+    {
+      "surface": "terminal/create and same-id idempotency",
+      "result": "pass-runtime",
+      "evidence": "terminal/create and repeated same-id create completed; see runtime-terminal-e2e.jsonl"
+    },
+    {
+      "surface": "attach baseline ordering/no duplicate output",
+      "result": "pass-runtime",
+      "evidence": "snapshot frame seen writable=true"
+    },
+    {
+      "surface": "typed input ack and end-to-end output",
+      "result": "pass-runtime",
+      "evidence": "input ack {\"type\": \"ack\", \"sequence\": 1}; output marker seen=true"
+    },
+    {
+      "surface": "resize ack and sequence-gap rejection",
+      "result": "pass-runtime",
+      "evidence": "resize ack {\"type\": \"ack\", \"sequence\": 2}; gap error count 1"
+    },
+    {
+      "surface": "explicit close/idempotent close/list cleanup",
+      "result": "pass-runtime",
+      "evidence": "list-after-close count 0"
+    },
+    {
+      "surface": "exited terminal close cleanup",
+      "result": "pass-runtime",
+      "evidence": "exited close cleanup {\"close\": null, \"remaining_ids\": [\"order-a\", \"order-c\"]}"
+    },
+    {
+      "surface": "host restart inventory cleanup",
+      "result": "pass-runtime",
+      "evidence": "postrestart terminal count 0"
+    },
+    {
+      "surface": "direct Host close/create overlap cleanup",
+      "result": "pass-runtime",
+      "evidence": "race summary {\"close_finished_before_create_count\": 2, \"iterations\": 16, \"leak_count\": 0, \"leak_ids\": []}"
+    },
+    {
+      "surface": "deterministic insertion-ordered terminal list",
+      "result": "fail-runtime-confirmed",
+      "evidence": "ordering probe {\"created_order\": [\"order-a\", \"order-b\", \"order-c\"], \"list_order\": [\"order-b\", \"order-a\", \"order-c\"], \"matches\": false}"
+    },
+    {
+      "surface": "attachment drop release broadcast",
+      "result": "fail-runtime-confirmed",
+      "evidence": "abrupt TCP close state_broadcast=false"
+    },
+    {
+      "surface": "agent creation total-capacity accounting",
+      "result": "fail-static",
+      "evidence": "T50-3"
+    },
+    {
+      "surface": "retry after terminal-list failure",
+      "result": "fail-static",
+      "evidence": "T50-4"
+    },
+    {
+      "surface": "ended terminal replacement action",
+      "result": "fail-static",
+      "evidence": "T50-5"
+    },
+    {
+      "surface": "missing terminal empty state",
+      "result": "fail-static",
+      "evidence": "T50-6"
+    },
+    {
+      "surface": "agent roster removal cleanup",
+      "result": "fail-static",
+      "evidence": "T50-7"
+    },
+    {
+      "surface": "fresh terminal initial writability",
+      "result": "fail-static",
+      "evidence": "T50-8"
+    },
+    {
+      "surface": "client close/create ordering",
+      "result": "pass-static fixed",
+      "evidence": "F50-1"
+    },
+    {
+      "surface": "dispose cleanup quiescence",
+      "result": "fail-static",
+      "evidence": "T50-9"
+    },
+    {
+      "surface": "keyboard/paste xterm encoding",
+      "result": "fail-static",
+      "evidence": "T50-10"
+    },
+    {
+      "surface": "terminal output selection/copy",
+      "result": "fail-static",
+      "evidence": "T50-11"
+    },
+    {
+      "surface": "single scaled cursor presentation",
+      "result": "pass-static",
+      "evidence": "main.rs:15902-15971 renders one cursor overlay; no inner second cursor use found"
+    },
+    {
+      "surface": "sidebar shell/terminal English copy keys",
+      "result": "pass-static-spot-check",
+      "evidence": "integrated render uses terminal_copy locale keys for status/retry/missing error paths; no copy mismatch was newly identified"
+    }
+  ],
+  "artifacts": {
+    "result": "result.json",
+    "evidence": "evidence.md",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "static_source_extracts": "static-source-extracts.txt",
+    "oracle_source_extracts": "oracle-source-extracts.txt",
+    "integration_absence_grep": "static-integration-absence.txt",
+    "diff_evidence": "fleet45-to-candidate-terminal-diff-evidence.txt",
+    "manifest_poll": "manifest-poll.jsonl",
+    "manifest_copy": "build-manifest-copy.json",
+    "binary_verification": "binary-verification.json",
+    "commands": "commands.log",
+    "runtime_harness": [
+      "run-runtime-validation.sh",
+      "host_supervisor.py",
+      "probe_basic.py",
+      "probe_attach_abort.py",
+      "probe_lifecycle.py"
+    ],
+    "runtime_logs": [
+      "runtime-terminal-e2e.jsonl",
+      "runtime-attach-abort.jsonl",
+      "runtime-lifecycle-probes.jsonl",
+      "runtime-events-host1.jsonl",
+      "runtime-events-host2.jsonl",
+      "runtime-probe-exits.json",
+      "logs/"
+    ]
+  },
+  "artifact_cleanup": {
+    "status": "completed",
+    "temporary_exact_source_tree_removed": true,
+    "temporary_runtime_state_removed": true,
+    "artifact_size": "384K after styled-screen matrix redaction",
+    "policy": "Artifact contains JSON/text/source excerpts/scripts/logs only. No binaries, node_modules, payload caches, target dirs, or large runtime state copied. No product source edited; no branch switched; no commit/push/PR."
+  }
+}

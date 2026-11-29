@@ -1,0 +1,43 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/ui-prelude/src/markdown.rs:1-42
+     1	//! CommonMark/GFM presentation data with source-offset identity during streaming.
+     2	
+     3	use std::ops::Range;
+     4	
+     5	pub use pulldown_cmark::{Alignment, CodeBlockKind, HeadingLevel, Tag};
+     6	use pulldown_cmark::{Event, Options, Parser};
+     7	
+     8	#[derive(Clone, Debug, PartialEq)]
+     9	pub enum MarkdownKind {
+    10	    Container(Tag<'static>),
+    11	    CodeBlock { info: Option<String>, text: String },
+    12	    Text(String),
+    13	    InlineCode(String),
+    14	    SoftBreak,
+    15	    HardBreak,
+    16	    Rule,
+    17	    TaskMarker(bool),
+    18	    FootnoteReference(String),
+    19	}
+    20	
+    21	/// A block or inline node. Code blocks keep their source text separate from inline styling.
+    22	#[derive(Clone, Debug, PartialEq)]
+    23	pub struct MarkdownNode {
+    24	    pub source: Range<usize>,
+    25	    pub kind: MarkdownKind,
+    26	    pub children: Vec<Self>,
+    27	}
+    28	
+    29	/// Parse a settled document. Raw HTML is not presented or executed.
+    30	pub fn parse(source: &str) -> Vec<MarkdownNode> {
+    31	    parse_at(source, 0)
+    32	}
+    33	
+    34	fn parse_at(source: &str, base: usize) -> Vec<MarkdownNode> {
+    35	    let options = Options::ENABLE_TABLES
+    36	        | Options::ENABLE_STRIKETHROUGH
+    37	        | Options::ENABLE_TASKLISTS
+    38	        | Options::ENABLE_FOOTNOTES
+    39	        | Options::ENABLE_GFM;
+    40	    let mut blocks = Vec::new();
+    41	    let mut stack: Vec<MarkdownNode> = Vec::new();
+    42	    for (event, span) in Parser::new_ext(source, options).into_offset_iter() {

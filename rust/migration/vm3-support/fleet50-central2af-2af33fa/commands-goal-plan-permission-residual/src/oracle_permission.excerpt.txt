@@ -1,0 +1,102 @@
+# TypeScript oracle packages/interaction/permission-presets/src/index.ts
+
+## lines 259-283
+  259	    // The /permission command: the one write path a web client uses (the
+  260	    // popup contribution submits the picked preset as this line). The child
+  261	    // activates only when a command registry is composed.
+  262	    ctx.inject(['commands'], (commandCtx) => {
+  263	      commandCtx.commands.register({
+  264	        definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-permission-presets'),
+  265	        name: 'permission',
+  266	        description: 'Switch the permission preset (sandbox mode + approval policy)',
+  267	        input: { hint: '<preset>' },
+  268	        // No settlement text labels its value with this command's own name: a
+  269	        // surface that renders `name · text` (the web command row) would
+  270	        // otherwise read `permission · Permission preset: workspace-write.`
+  271	        handler: ({ agent, rawInput }) => {
+  272	          const name = rawInput.trim()
+  273	          if (name === '') {
+  274	            return { kind: 'success', text: `current preset ${this.current(agent.session)} (available: ${this.names.join(', ')})` }
+  275	          }
+  276	          if (!this.names.includes(name)) {
+  277	            return { kind: 'error', text: `unknown preset "${name}" (available: ${this.names.join(', ')})` }
+  278	          }
+  279	          this.apply(agent.session, name, (policy) => { this.ctx.approval.setPolicy(agent, policy) })
+  280	          return { kind: 'success', text: `preset ${name}` }
+  281	        },
+  282	      })
+  283	    })
+
+## lines 299-370
+  299	  @Remote('catalog')
+  300	  catalog(): PermissionCatalog {
+  301	    return {
+  302	      options: this.names.map(name => this.optionOf(name)),
+  303	      defaultOptions: Object.keys(this.presets).map(name => this.optionOf(name)),
+  304	      defaultPreset: this.defaultSettings().defaultPreset,
+  305	    }
+  306	  }
+  307	
+  308	  /**
+  309	   * Switch one live Session to another preset, opened as a Remote call so a
+  310	   * caller's Session access is decided before any preset is resolved or any
+  311	   * knob is written. The call's `session` resource is the Session named by
+  312	   * `request.sessionId`, per {@link PermissionPresetSetRequest}; the session
+  313	   * controller's resolver names it.
+  314	   *
+  315	   * The switch appends `permission/preset` and the changed knob events to the
+  316	   * Session log, so persisted-only Sessions are refused: they have no live log
+  317	   * to append to.
+  318	   * @param request - live target Session and the preset name to switch to.
+  319	   * @returns the Session's current selection after the switch, read the way
+  320	   * the client reads it: the recorded preset while its bundle still matches,
+  321	   * otherwise the first preset whose bundle matches, otherwise `custom`.
+  322	   * @throws {RemoteError} `gateway/bad-request` for an unknown preset name or a
+  323	   * Session this process does not hold live; neither call writes.
+  324	   */
+  325	  @Remote({ name: 'set' })
+  326	  setPreset(request: PermissionPresetSetRequest): PermissionSelection {
+  327	    return this.switchPreset(request, (session, policy) => { setApprovalPolicy(session, policy) })
+  328	  }
+  329	
+  330	  /**
+  331	   * Apply one preset switch, letting the caller own the approval write.
+  332	   *
+  333	   * A Remote parameter cannot carry an Agent, so a caller that holds the
+  334	   * target's Agent supplies a setter routing the approval knob through the
+  335	   * approval service; that caller then keeps the model-visible policy notice
+  336	   * its own switch produces. {@link setPreset} writes the knob directly.
+  337	   * @param request - live target Session and the preset name to switch to.
+  338	   * @param setApproval - writes the approval policy on the resolved Session.
+  339	   * @returns the Session's current selection after the switch.
+  340	   * @throws {RemoteError} `gateway/bad-request` for an unknown preset name or a
+  341	   * Session this process does not hold live; neither call writes.
+  342	   */
+  343	  private switchPreset(
+  344	    request: PermissionPresetSetRequest,
+  345	    setApproval: (session: Session, policy: ApprovalPolicy) => void,
+  346	  ): PermissionSelection {
+  347	    const session = this.callSession(request.sessionId)
+  348	    try {
+  349	      this.apply(session, request.preset, (policy) => { setApproval(session, policy) })
+  350	    } catch (error: unknown) {
+  351	      /* v8 ignore next -- the setters and the log append only throw Error subclasses, so `String` has nothing to render. */
+  352	      const message = error instanceof Error ? error.message : String(error)
+  353	      throw new RemoteError('gateway/bad-request', message, {}, { cause: error })
+  354	    }
+  355	    return { currentValue: this.current(session) }
+  356	  }
+  357	
+  358	  /**
+  359	   * Read the live Session one Remote call names.
+  360	   * @param sessionId - id carried by the request.
+  361	   * @returns the live Session.
+  362	   * @throws {RemoteError} `gateway/bad-request` when no live Session carries the id.
+  363	   */
+  364	  private callSession(sessionId: PermissionPresetSetRequest['sessionId']): Session {
+  365	    const session = this.ctx.sessions.get(sessionId)
+  366	    if (session === undefined) {
+  367	      throw new RemoteError('gateway/bad-request', `permission: no live session "${sessionId}"`, {})
+  368	    }
+  369	    return session
+  370	  }

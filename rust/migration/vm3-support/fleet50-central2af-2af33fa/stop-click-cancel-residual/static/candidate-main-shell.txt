@@ -1,0 +1,240 @@
+--- rust/apps/dsh-gpui/src/main.rs:5048-5069
+ 5048	                                .unwrap_or("");
+ 5049	                            let line = if args.is_empty() {
+ 5050	                                canonical
+ 5051	                            } else {
+ 5052	                                format!("{canonical} {args}")
+ 5053	                            };
+ 5054	                            this.execute_command_line(line, true, cx);
+ 5055	                            return;
+ 5056	                        }
+ 5057	                    }
+ 5058	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+ 5059	                }
+ 5060	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+ 5061	                InputBarEvent::UploadsHeld(text) => {
+ 5062	                    let text = text.to_string();
+ 5063	                    this.runtime.update(cx, |runtime, cx| {
+ 5064	                        runtime.error = Some(text);
+ 5065	                        cx.notify();
+ 5066	                    });
+ 5067	                }
+ 5068	                InputBarEvent::Stop => this.stop_composer(cx),
+ 5069	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+--- rust/apps/dsh-gpui/src/main.rs:13512-13526
+13512	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+13513	        let Some(session) = self.runtime.read(cx).session.clone() else {
+13514	            return;
+13515	        };
+13516	        let runtime_entity = self.runtime.clone();
+13517	        cx.spawn(async move |_, cx| {
+13518	            if let Err(error) = session.cancel().await {
+13519	                let _ = runtime_entity.update(cx, |runtime, cx| {
+13520	                    runtime.error = Some(error.to_string());
+13521	                    cx.notify();
+13522	                });
+13523	            }
+13524	        })
+13525	        .detach();
+13526	    }
+--- rust/apps/dsh-gpui/src/main.rs:18660-18852
+18660	        let (
+18661	            projections,
+18662	            session_present,
+18663	            running,
+18664	            subagent,
+18665	            removed,
+18666	            open_state,
+18667	            pending_submissions,
+18668	            queue_len,
+18669	            pending_human_input,
+18670	            retryable_failure,
+18671	            plan_active,
+18672	            has_goal,
+18673	        ) = {
+18674	            let runtime = self.runtime.read(cx);
+18675	            let session_facts = runtime.session.as_ref().map(|session| {
+18676	                let snapshot = session.snapshot();
+18677	                let inbox = session
+18678	                    .projections
+18679	                    .get("inbox")
+18680	                    .map(|inbox| decode_inbox_projection(&inbox));
+18681	                let plan_active = session
+18682	                    .projections
+18683	                    .get("plan")
+18684	                    .and_then(|plan| {
+18685	                        let active = plan.get("active").and_then(Value::as_bool)?;
+18686	                        let pending = plan
+18687	                            .get("pending")
+18688	                            .and_then(Value::as_bool)
+18689	                            .unwrap_or(false);
+18690	                        Some(if pending { !active } else { active })
+18691	                    })
+18692	                    .unwrap_or(false);
+18693	                (
+18694	                    snapshot.running,
+18695	                    snapshot.subagent,
+18696	                    snapshot.removed,
+18697	                    Some(snapshot.open_state),
+18698	                    !snapshot.pending_submissions.is_empty(),
+18699	                    inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+18700	                    inbox.as_ref().is_some_and(|inbox| {
+18701	                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+18702	                    }),
+18703	                    session
+18704	                        .projections
+18705	                        .get("conversationContinuation")
+18706	                        .is_some(),
+18707	                    plan_active,
+18708	                    session
+18709	                        .projections
+18710	                        .get("goal")
+18711	                        .is_some_and(|goal| !goal.is_null()),
+18712	                )
+18713	            });
+18714	            match session_facts {
+18715	                Some((
+18716	                    running,
+18717	                    subagent,
+18718	                    removed,
+18719	                    open_state,
+18720	                    submission_pending,
+18721	                    queue_len,
+18722	                    pending_human_input,
+18723	                    retryable_failure,
+18724	                    plan_active,
+18725	                    has_goal,
+18726	                )) => (
+18727	                    runtime.composer_projections.clone(),
+18728	                    true,
+18729	                    running,
+18730	                    subagent,
+18731	                    removed,
+18732	                    open_state,
+18733	                    submission_pending,
+18734	                    queue_len,
+18735	                    pending_human_input,
+18736	                    retryable_failure,
+18737	                    plan_active,
+18738	                    has_goal,
+18739	                ),
+18740	                None => (
+18741	                    runtime.composer_projections.clone(),
+18742	                    false,
+18743	                    false,
+18744	                    None,
+18745	                    false,
+18746	                    None,
+18747	                    false,
+18748	                    0,
+18749	                    false,
+18750	                    false,
+18751	                    false,
+18752	                    false,
+18753	                ),
+18754	            }
+18755	        };
+18756	        let continuable_subagent = subagent
+18757	            .as_ref()
+18758	            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+18759	        let stats: WindowStats = projections
+18760	            .session_stats
+18761	            .map(Into::into)
+18762	            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+18763	        let activity = (!hero && session_present)
+18764	            .then(|| activity_pill_model(stats, performance_mode, locale))
+18765	            .flatten();
+18766	        let usage = (!hero && session_present)
+18767	            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+18768	            .flatten();
+18769	        let placeholder_key = match self.composer_placeholder_mode {
+18770	            ComposerPlaceholderMode::Hero => "placeholder.hero",
+18771	            ComposerPlaceholderMode::Session => "placeholder.default",
+18772	        };
+18773	        let command_claim = if draft.starts_with('/') {
+18774	            self.runtime
+18775	                .read(cx)
+18776	                .active_session_id
+18777	                .as_ref()
+18778	                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+18779	                .and_then(|commands| {
+18780	                    commands.iter().find_map(|command| {
+18781	                        let input = command.input.as_ref()?;
+18782	                        let shown = if matches!(
+18783	                            command.name.as_str(),
+18784	                            "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+18785	                        ) {
+18786	                            cx.t("command", &format!("token.{}", command.name))
+18787	                                .to_string()
+18788	                        } else {
+18789	                            command.name.clone()
+18790	                        };
+18791	                        let token = format!("/{shown} ");
+18792	                        draft.starts_with(&token).then(|| CommandClaim {
+18793	                            name: command.name.clone(),
+18794	                            token,
+18795	                            hint: Some(input.hint.clone()),
+18796	                            attachments: input.attachments.then_some(true),
+18797	                        })
+18798	                    })
+18799	                })
+18800	        } else {
+18801	            None
+18802	        };
+18803	        let facts = InputBarFacts {
+18804	            live_input: session_present,
+18805	            live_keyboard: session_present,
+18806	            live_actions: session_present,
+18807	            draft: draft.clone(),
+18808	            draft_rev: 0,
+18809	            attachment_count: composer_attachment_count,
+18810	            queue_len,
+18811	            phase: if self.composer_submitting {
+18812	                InputPhase::Sending
+18813	            } else if command_claim.is_some() {
+18814	                InputPhase::Claimed
+18815	            } else {
+18816	                InputPhase::Plain
+18817	            },
+18818	            claim: command_claim,
+18819	            inert: !session_present,
+18820	            blocked: false,
+18821	            removed,
+18822	            running,
+18823	            retryable_failure,
+18824	            retry_available: false,
+18825	            pending_human_input,
+18826	            history_open: open_state == Some(api::OpenState::Open),
+18827	            submission_pending: pending_submissions,
+18828	            subagent: subagent.is_some(),
+18829	            continuable_subagent,
+18830	            plan_active,
+18831	            has_goal,
+18832	            command_menu_open: slash_trigger_open || reference_trigger_open,
+18833	            enter_claimed: slash_trigger_open || reference_trigger_open,
+18834	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+18835	            workspace_trigger_available: true,
+18836	            workspace_picker_open: self.workspace_picker_open,
+18837	            prompt_denied: false,
+18838	            cancel_denied: false,
+18839	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+18840	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+18841	            uploads_pending: composer_uploads_pending,
+18842	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+18843	            notice: None,
+18844	            toast: None,
+18845	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+18846	            session_present,
+18847	            column_width: column,
+18848	            user_width: None,
+18849	            activity_expanded: false,
+18850	            context_pressure: projections.context_pressure,
+18851	            context_breakdown: projections.context_breakdown,
+18852	        };
+--- rust/apps/dsh-gpui/src/main.rs:19745-19750
+19745	            if let Some(error) = runtime_error {
+19746	                transcript_rows.push(Row::Error {
+19747	                    seq: 0,
+19748	                    text: error,
+19749	                });
+19750	                compaction_bindings.push(None);

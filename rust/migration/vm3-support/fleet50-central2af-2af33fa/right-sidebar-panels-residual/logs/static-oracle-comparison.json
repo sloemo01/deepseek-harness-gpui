@@ -1,0 +1,177 @@
+{
+  "generated_at": "2026-11-29T08:48:52.733986Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "method": "exact git-show source extraction plus mechanical grep/diff; no mutable parent-branch source used",
+  "rows": [
+    {
+      "id": "CMP-BROWSER-ACCESS",
+      "status": "fail",
+      "oracle": "files order 10, terminal order 20, browser order 30; browser.new desktop primary-T; GuideBody renders every visible entry then More tools",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/definition.tsx:31-38",
+        "packages/client/ui-sidebar-terminal/src/client/index.ts:72-75",
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25",
+        "packages/client/ui-sidebar-browser/src/client/index.ts:48-62",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-173"
+      ],
+      "candidate": "GPUI guide constructs Workspace files and New terminal cards, then More tools; no browser.new/NewBrowser/guide-entry-browser match; More menu input array is empty; secondary-t is NewTerminal",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16368-16463",
+        "rust/apps/dsh-gpui/src/main.rs:16516-16518",
+        "rust/apps/dsh-gpui/src/main.rs:21001-21010",
+        "logs/static-mechanical-checks.log"
+      ],
+      "mechanical_result": "candidate negative grep empty for browser.new|NewBrowser|guide-entry-browser"
+    },
+    {
+      "id": "CMP-BROWSER-CARRIER",
+      "status": "fail",
+      "oracle": "BrowserBody calls mount() and supplies a viewport; createIframePage/createElectronPage connect real iframe/webview presentations to loaded/failed frame events",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:62-70,116-129",
+        "packages/client/ui-sidebar-browser/src/client/pages.ts:11-18",
+        "packages/client/ui-sidebar-browser/src/client/electron/pages.ts:14-21"
+      ],
+      "candidate": "MemoryBrowserFrame says it deliberately does not render web content; view renders browser-native-viewport as a GPUI div containing only loading/empty text; targeted grep finds pending_requests/load handlers only in controller/frame/tests, no production carrier consumer",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:66-77,121-123,176-221",
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:280-303,363-375",
+        "logs/static-mechanical-checks.log"
+      ],
+      "mechanical_result": "no production pending_requests consumer or native webview carrier in GPUI/sidebar-browser paths"
+    },
+    {
+      "id": "CMP-TERMINAL-MISSING",
+      "status": "fail",
+      "oracle": "missingTerminal returns centered artwork, role=alert copy, primary New terminal before ordinary screen chrome",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45"
+      ],
+      "candidate": "an oracle-like TerminalBodyView exists in the reusable crate but integrated dsh-gpui main.rs has no TerminalBodyView/MissingTerminal match; integrated path prints issue/error in generic bottom strip after terminal rows",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:295-338",
+        "rust/apps/dsh-gpui/src/main.rs:15980-15994",
+        "logs/static-mechanical-checks.log"
+      ],
+      "mechanical_result": "integrated-main grep empty for TerminalBodyView|terminal-new-missing|MissingTerminal"
+    },
+    {
+      "id": "CMP-UNKNOWN-TAB-FALLBACK",
+      "status": "fail",
+      "oracle": "TabSlot fallback renders localized tab.unavailable for an unregistered kind; empty-dock guide seeding is separately correct",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx:231-248",
+        "packages/client/ui-sidebar-right/src/client/stores.ts:247-259,319-335"
+      ],
+      "candidate": "empty-dock seeding is correct, but after files/text/browser special cases every other kind enters the same else branch that constructs the Start guide; tab.unavailable appears only for unresolved text resource or missing browser key, not unknown kind",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-right/src/units/u161a/controller.rs:135-143",
+        "rust/apps/dsh-gpui/src/main.rs:16109-16156",
+        "rust/apps/dsh-gpui/src/main.rs:16153-16588"
+      ],
+      "mechanical_result": "main.rs has only two tab.unavailable occurrences, both inside text/browser error subbranches"
+    },
+    {
+      "id": "CMP-FILES-SHORTCUT",
+      "status": "fail",
+      "oracle": "workspace.files desktop default primary-P (\u2318P on macOS); web primary+alt+P; guide chips derive from shortcut metadata",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/index.ts:130-139",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:133,156"
+      ],
+      "candidate": "macOS guide hardcodes \u2325\u2318P while native effective keybinding is secondary-shift-f; no \u2318P workspace.files binding",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16358-16367",
+        "rust/apps/dsh-gpui/src/main.rs:21001-21010,21057-21068"
+      ],
+      "mechanical_result": "display chord and effective chord both mismatch desktop oracle"
+    },
+    {
+      "id": "CMP-GUIDE-SAFE-CENTER",
+      "status": "fail",
+      "oracle": ".guide uses justify-content: safe center and collapsible 10% trailing basis",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-28"
+      ],
+      "candidate": "candidate implements trailing 10% spacer but scrollable guide column still calls plain justify_center; no safe-center equivalent found",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16153-16166,16585-16587",
+        "logs/static-mechanical-checks.log"
+      ],
+      "mechanical_result": "safe center grep empty"
+    },
+    {
+      "id": "CMP-GUIDE-CLOSE-EXISTING",
+      "status": "fail",
+      "oracle": "openTab(kind,{replaceTab:true}) then unconditional tab.actions.close() closes source guide even when target already exists",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142"
+      ],
+      "candidate": "open_dock_page returns immediately after selecting/expanding an existing target, before guide-close logic that only runs for a newly opened tab",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13878-13910"
+      ],
+      "mechanical_result": "early return remains exact"
+    },
+    {
+      "id": "CMP-TERMINAL-STARTUP-COALESCE",
+      "status": "fail",
+      "oracle": "refresh() returns existing this.loading promise, so factory-started and mount-started creation/loading join as one operation; host attach grants each new attachment control and broadcasts state",
+      "oracle_refs": [
+        "packages/api/terminal-controller/src/client/model.ts:124-152",
+        "packages/api/terminal-controller/src/terminal.ts:93-121,170-176"
+      ],
+      "candidate": "ClientTerminals.view still spawns refresh before returning; TerminalPresentation.mount calls view.mount, which can spawn refresh again; refresh uses only a per-view operation mutex and has no oracle loading-promise join, so the second call queues another refresh/adopt/connect generation rather than joining the first",
+      "candidate_refs": [
+        "rust/crates/api/terminal-controller/src/units/u004c/client.rs:144-161",
+        "rust/apps/dsh-gpui/src/terminal.rs:251-259",
+        "rust/crates/api/terminal-controller/src/units/u004c/model.rs:164-190,303-370",
+        "logs/fleet45-to-fleet50-terminal-browser-focused.diff"
+      ],
+      "mechanical_result": "central diff changed close/dispose ownership and added close/create ordering, but not startup refresh coalescing"
+    },
+    {
+      "id": "CMP-SHELL-MENU-STATES",
+      "status": "pass",
+      "oracle": "TerminalGuide loading, failure+retry, empty, selected shell rows, 20px trigger, cancellable discovery",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-terminal/src/client/TerminalGuide.tsx:24-82",
+        "packages/client/ui-sidebar-terminal/src/client/TerminalGuide.module.css:1-12"
+      ],
+      "candidate": "candidate implements error+retry, loading, empty, rows with selected check, 20px trigger, 34px rows, shell selection opening terminal",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16177-16324"
+      ],
+      "mechanical_result": "state coverage and row/trigger geometry mechanically present; runtime shell echo not freshly confirmed"
+    },
+    {
+      "id": "CMP-RIGHTBAR-GEOMETRY",
+      "status": "pass-static",
+      "oracle": "RIGHTBAR_MIN 300, max ratio .7, first-open default ratio .45, clamp+compute columns",
+      "oracle_refs": [
+        "packages/client/ui-layout/src/client/columns.ts:27-33,55-63"
+      ],
+      "candidate": "ui-core constants identical (300/.7/.45); normal right dock uses ratio fallback when width_customized is false, then compute_columns/scaled widths",
+      "candidate_refs": [
+        "rust/crates/client/ui-core/src/layout/mod.rs:19-21,31-65",
+        "rust/apps/dsh-gpui/src/main.rs:20383-20426"
+      ],
+      "mechanical_result": "numeric constants and width formula match; no fresh pixel measurement because runtime manifest absent"
+    },
+    {
+      "id": "CMP-GUIDE-CARD-GEOMETRY",
+      "status": "pass-static",
+      "oracle": "entry width 380 max-width 100%, min-height 56, gap 14, padding 14px 20px, icon 26",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:36-77",
+        "packages/client/ui-sidebar-terminal/src/client/TerminalGuide.module.css:1-10"
+      ],
+      "candidate": "guide cards use w 380 max_w_full min_h 56 gap 14 px20 py14 icon box 26",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16368-16463,16464-16515"
+      ],
+      "mechanical_result": "numeric literals match oracle CSS"
+    }
+  ]
+}

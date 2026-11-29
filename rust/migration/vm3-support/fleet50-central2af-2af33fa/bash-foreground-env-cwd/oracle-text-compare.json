@@ -1,0 +1,60 @@
+{
+  "generated_at": "2026-11-29T08:46:24.163100Z",
+  "schema_text": {
+    "timeoutMs": {
+      "oracle_promote_true": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+      "candidate_always": "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry.",
+      "exact_match": false,
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:426-430",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:794-797"
+    },
+    "run_in_background": {
+      "oracle_when_advertised": "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.",
+      "candidate_always": "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it.",
+      "exact_match": false,
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:433-435",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:802-805"
+    },
+    "exitCode_schema_type": {
+      "oracle": "integer/null",
+      "candidate": "number/null",
+      "exact_match": false,
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:474-475",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:841-844"
+    }
+  },
+  "null_exit_controlled_render": {
+    "input": {
+      "kind": "foreground",
+      "cwd": "/tmp/x",
+      "exitCode": null,
+      "signal": null,
+      "timedOut": true,
+      "aborted": false,
+      "timeoutMs": 500,
+      "stdout": {
+        "text": "",
+        "truncated": false
+      },
+      "stderr": {
+        "text": "",
+        "truncated": false
+      },
+      "sandbox": {
+        "mode": "read-only",
+        "denied": false
+      }
+    },
+    "oracle_text": "(no output)\n[timed out after 500ms]\n[exit code: null]",
+    "candidate_text": "(no output)\n[timed out after 500ms]\n[exit code: 0]",
+    "exact_match": false,
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/render.ts:53-60",
+      "packages/shell/tool-bash/src/index.ts:365-381"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1148-1169",
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1759-1770"
+    ]
+  }
+}

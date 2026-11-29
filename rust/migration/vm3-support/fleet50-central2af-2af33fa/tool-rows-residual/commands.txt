@@ -1,0 +1,42 @@
+Principal commands executed by fleet50 lane tool-rows-residual (working directory for artifact-local commands: /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/tool-rows-residual)
+
+# Artifact initialization
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/tool-rows-residual"
+mkdir -p logs static screenshots
+
+# Exact candidate and oracle identity
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --porcelain
+
+# Exact-candidate tree inspection
+git -C /Users/devin/repos/deepseek-harness-gpui ls-tree -r --name-only 2af33fae601a4cfcadca2582fa313f4737286564 rust/crates/client/ui-chat/src/units/u115a rust/crates/client/ui-tool/src/units/u127a rust/crates/client/ui-chat/src/units/u115c rust/crates/client/ui-chat/src/units/u116b
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'u115a::view|render_visible_node|ChatProjection|render_chat_node|render_chat\(|process_group' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/browser.rs rust/crates/client/ui-chat/src/units/u115a/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'render_chat\(|render_chat_node' 2af33fae601a4cfcadca2582fa313f4737286564 -- 'rust/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'render_row_with_interactions|transcript_rows\[index\]|browser_rows_tail_within|retain_rows_tail_within' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'exact_tool_block' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+
+# Exact source excerpts and mechanical checks; the script uses only git show <exact-commit>:<path> for Rust candidate source and git show HEAD:<path> for the clean oracle
+python3 extract_validate.py
+
+# Delta inspection against fleet48 central5fb
+git -C /Users/devin/repos/deepseek-harness-gpui diff 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-tool/src/units/u127a/assembly.rs rust/crates/client/ui-tool/src/units/u127a/render.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-tool/src/units/u127a/assembly.rs rust/crates/client/ui-tool/src/units/u127a/render.rs rust/crates/client/ui-tool/src/units/u127a/row.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+
+# Runtime freshness probes; no stale binary used and no app process launched
+ls -l /Users/devin/dsh-fleet50-runtime/build-manifest.json
+ls -la /Users/devin/dsh-fleet50-runtime
+# (initially absent, then present and hash/size verified; see logs/runtime-polls.log and logs/binary-verification.json)
+shasum -a 256 /Users/devin/dsh-fleet50-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet50-runtime/dsh-gpui
+ps -p 25604 -o pid=,stat=,etime=,command=
+cat /tmp/dsh50-runtime-lock/owner
+
+# Output assembly
+python3 make_outputs.py
+
+# Additional oracle inspection commands used while validating new/changed row composition
+grep -R "textShimmer\|TextShimmer\|shimmer" -n /Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client/tool/components/ToolRow.tsx /Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client/tool/components/*.tsx
+grep -R "singleFile\|terminalFailed\|autoReview\|AutoReview" -n /Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client/tool
+grep -R "ask_user_question\|QuestionToolRow" -n /Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client

@@ -1,0 +1,25 @@
+# Exact validation commands / operations (all read-only against product repos)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/right-sidebar-panels-residual
+ls -la /Users/devin/dsh-fleet50-runtime/ 2>&1 | head -30
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json 2>/dev/null || true
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -e 2af33fae601a4cfcadca2582fa313f4737286564^{commit}
+cd /Users/devin/repos/deepseek-harness-gpui && git show -s --format='%H %cI %s' 2af33fae601a4cfcadca2582fa313f4737286564
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:<path> | nl -ba > /tmp/fleet50-rsp-extract/<name>
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'browser\.new|NewBrowser|guide-entry-browser' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'open_browser_page|browser:|secondary-t|secondary-shift-f' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'browser-native-viewport|pending_requests\(|handle_loaded\(|handle_load_failed\(|WKWebView' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src rust/crates/client/ui-sidebar-browser
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'BrowserRenderRequest' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'TerminalBodyView|terminal-new-missing|MissingTerminal' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -i -E 'safe[-_ ]?center|justify_safe' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-right
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'tab.unavailable' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'files_shortcut_keys|secondary-shift-f|secondary-t|ctrl-`' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --stat 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-browser rust/crates/client/ui-sidebar-terminal rust/crates/client/ui-sidebar-right rust/crates/api/terminal-controller rust/crates/client/ui-layout rust/crates/client/ui-core/src/layout
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --unified=80 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/api/terminal-controller/src/units/u004c/client.rs rust/crates/api/terminal-controller/src/units/u004c/model.rs rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs
+cd /Users/devin/repos/deepseek-harness && git show -s --format='%H %cI %s' HEAD
+cd /Users/devin/repos/deepseek-harness && git show HEAD:<oracle-path> | nl -ba | sed -n '<relevant-range>' > excerpt
+# Runtime serialization script was prepared but not run because no fleet50 manifest/binary existed:
+# /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/right-sidebar-panels-residual/run-runtime-locked.sh
+python3 - <<PY  # verify exact fleet50 manifest and binary hashes -> logs/binary-verification.json
+bash run-runtime-locked.sh  # mkdir-lock wait only; no acquisition and no app launch
+python3 - <<PY  # rewrite result/evidence/runtime-status after bounded lock wait -> runtime-status.json
+scratch_removed=2026-11-29T08:59:31Z

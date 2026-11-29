@@ -1,0 +1,52 @@
+{
+  "lane": "tool-rows-residual",
+  "status": "fail",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/tool-rows-residual",
+  "generated_at": "2026-11-29T08:54:21.997096Z",
+  "defect_count": 14,
+  "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+  "runtime_status": "blocked: fresh exact binary verified, but /tmp/dsh50-runtime-lock held by live sibling lane memory-payload-node-attribution pid 25604; no process launched; static exact-candidate evidence decisive",
+  "defect_ids": [
+    "TOOLROWS-002",
+    "TOOLROWS-003",
+    "TOOLROWS-004",
+    "TOOLROWS-005",
+    "TOOLROWS-008",
+    "TOOLROWS-009",
+    "TOOLROWS-010",
+    "TOOLROWS-011",
+    "TOOLROWS-012",
+    "TOOLROWS-013",
+    "TOOLROWS-014",
+    "TOOLROWS-015",
+    "TOOLROWS-016",
+    "TOOLROWS-017"
+  ],
+  "critical_defects": [
+    "TOOLROWS-010"
+  ],
+  "major_defects": [
+    "TOOLROWS-002",
+    "TOOLROWS-003",
+    "TOOLROWS-004",
+    "TOOLROWS-005",
+    "TOOLROWS-008",
+    "TOOLROWS-009",
+    "TOOLROWS-011",
+    "TOOLROWS-012",
+    "TOOLROWS-013",
+    "TOOLROWS-014",
+    "TOOLROWS-015",
+    "TOOLROWS-016"
+  ],
+  "minor_defects": [
+    "TOOLROWS-017"
+  ],
+  "pass_count": 4,
+  "matrix": "pass-fail-matrix.json",
+  "evidence": "evidence.md",
+  "summary": "All 9 fleet45 tool/activity-row defects remain residual at exact central2af 2af33fae, including critical production bypass of process/activity groups. central2af also introduced 5 regressions in u127a assembly/render: terminal failure promotion, single-file body suppression, AutoReviewDenied presentation, ask_user_question row composition, and running shimmer. Runtime validation was blocked because the serialized runtime lock is held by a live sibling memory lane; the fresh exact binary was verified but not launched."
+}

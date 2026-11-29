@@ -1,0 +1,115 @@
+# TypeScript oracle packages/goal/goal/src/index.ts
+
+## lines 180-270
+  180	/** Process-local activation state crossing the synchronous append boundary. */
+  181	interface GoalRuntimeState {
+  182	  activation: GoalActivation
+  183	  pendingActivation: {
+  184	    readonly offset: SessionLogOffset
+  185	    readonly activation: GoalActivation
+  186	  } | undefined
+  187	}
+  188	
+  189	/** Validated create input with every deployment default materialized. */
+  190	interface ResolvedCreateGoal {
+  191	  readonly objective: string
+  192	  readonly maxGoalRounds: number
+  193	}
+  194	
+  195	/** Validate a caller-visible positive safe-integer round cap. */
+  196	function resolveMaxGoalRounds(value: number): number {
+  197	  if (!Number.isSafeInteger(value) || value < 1) {
+  198	    throw new GoalError('maxGoalRounds must be a positive safe integer', 'GOAL_INVALID_MAX_ROUNDS')
+  199	  }
+  200	  return value
+  201	}
+  202	
+  203	/** Validate and normalize an objective at the domain boundary. */
+  204	function resolveObjective(value: string): string {
+  205	  if (typeof value !== 'string' || value.trim().length === 0) {
+  206	    throw new GoalError('goal objective must be a non-empty string', 'GOAL_INVALID_OBJECTIVE')
+  207	  }
+  208	  return value.trim()
+  209	}
+  210	
+  211	/** Materialize deployment defaults and validate one create request. */
+  212	function resolveCreateGoal(request: CreateGoalRequest, defaultMaxGoalRounds: number): ResolvedCreateGoal {
+  213	  return {
+  214	    objective: resolveObjective(request.objective),
+  215	    maxGoalRounds: resolveMaxGoalRounds(request.maxGoalRounds ?? defaultMaxGoalRounds),
+  216	  }
+  217	}
+  218	
+  219	/** Validate and detach one policy-owned blocker explanation. */
+  220	function resolveBlockReason(reason: unknown): GoalBlockReason {
+  221	  const record = typeof reason === 'object' && reason !== null && !Array.isArray(reason)
+  222	    ? reason as Record<string, unknown>
+  223	    : undefined
+  224	  const code = record?.['code']
+  225	  const message = record?.['message']
+  226	  if (typeof code !== 'string' || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(code)
+  227	    || typeof message !== 'string' || message.trim().length === 0) {
+  228	    throw new GoalError(
+  229	      'goal block reason requires a lower-kebab-case code and a non-empty message',
+  230	      'GOAL_INVALID_BLOCK_REASON',
+  231	    )
+  232	  }
+  233	  return { code, message: message.trim() }
+  234	}
+  235	
+  236	/** Goal service (`ctx.goals`) backed exclusively by the owning session log. */
+  237	export class GoalService extends TypertRemoteService {
+  238	  static inject = ['agents', 'sessionProjections']
+  239	
+  240	  static Config: z<Config> = z.object({
+  241	    defaultMaxGoalRounds: z.number().default(256),
+  242	  })
+  243	
+  244	  private readonly resolved: ResolvedConfig
+  245	  private readonly runtimeStates = new WeakMap<Session, GoalRuntimeState>()
+  246	
+  247	  private goalProjectionHandle!: ProjectionHandle<GoalProjectionState>
+  248	
+  249	  constructor(ctx: Context, config: Config = {}) {
+  250	    super(ctx, 'goals')
+  251	    this.resolved = {
+  252	      defaultMaxGoalRounds: resolveMaxGoalRounds(config.defaultMaxGoalRounds ?? 256),
+  253	    }
+  254	  }
+  255	
+  256	  protected async [Service.init](): Promise<void> {
+  257	    const ctx = this.ctx
+  258	    this.goalProjectionHandle = await ctx.sessionProjections.register(goalProjectionDefinition)
+  259	    ctx.on('agent/created', ({ agent }) => {
+  260	      this.setActivation(agent.session, 'disarmed')
+  261	    })
+  262	    ctx.on('session/event', (session, event) => {
+  263	      if (event.type !== 'goal/change') return
+  264	      const runtime = this.runtimeState(session)
+  265	      const activation = runtime.pendingActivation !== undefined
+  266	        && SessionSeq(runtime.pendingActivation.offset) === event.seq
+  267	        ? runtime.pendingActivation.activation
+  268	        : 'disarmed'
+  269	      this.setActivation(session, activation)
+  270	    })
+
+## lines 608-626
+  608	  /** Commit one mutation into the goal log and live event stream. */
+  609	  private commit(agent: Agent, runtime: GoalRuntimeState, change: GoalChangeMeta, activation: GoalActivation): void {
+  610	    const ref = goalChangeRef(change)
+  611	    runtime.pendingActivation = { offset: agent.session.seq, activation }
+  612	    try {
+  613	      const event = agent.session.append('goal/change', change)
+  614	      /* v8 ignore next -- Session.append returns the event committed at the pre-append seq. */
+  615	      if (SessionSeq(runtime.pendingActivation.offset) === event.seq) runtime.activation = activation
+  616	    } finally {
+  617	      runtime.pendingActivation = undefined
+  618	    }
+  619	    const goal = this.view(this.state(agent.session), runtime)
+  620	    const notification: GoalChanged = {
+  621	      operation: change.operation,
+  622	      ref: { ...ref },
+  623	      ...goal === undefined ? {} : { goal },
+  624	    }
+  625	    agentEvents(this.ctx, agent).emit('goal/changed', { change: notification })
+  626	  }

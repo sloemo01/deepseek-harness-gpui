@@ -1,0 +1,34 @@
+composer_emits_command_key: False
+composer_emits_escape: False
+main_calls_set_add_busy: False
+main_clears_pending_workspace_after_initialization: False
+main_references_render_hero_workspace_row: False
+main_updates_open_picker_choices: False
+main_uses_derive_workspace_picker: False
+main_uses_resolve_workspace_chip_title: False
+main_uses_workspace_display_title: False
+main_uses_workspace_folder_error: False
+view_handles_command_key: False
+view_handles_escape_event: False
+view_mentions_tab_key: False
+view_or_panel_has_mouse_down_outside: False
+workspace_picker_inserted_through_deferred_or_anchored: False
+marker add_workspace: 10960
+marker agent_preset_next_vertical_child: 19502
+marker chip_label_raw_lookup: 19418
+marker close_drawer_surface: 10649
+marker close_workspace_picker: 10891
+marker constructor_add_available_true_add_only_false: 10937
+marker escape_key_down: 9554
+marker hero_chip_routes_toggle: 5287
+marker input_request_workspace_routes_toggle: 5078
+marker picker_absolute_top_left: 19498
+marker picker_replace_choices_call: None
+marker raw_title_choice_projection: 10920
+marker root_left_mouse_down: 20488
+marker show_workspace_message: 11154
+marker sync_workspace_sessions: 11003
+marker toggle_workspace_picker: 10930
+marker workspace_choice_projection: 10898
+fleet45 picker.replace_choices call line: 10886
+candidate picker.replace_choices call line: None

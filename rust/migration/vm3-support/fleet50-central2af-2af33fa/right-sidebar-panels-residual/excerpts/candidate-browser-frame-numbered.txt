@@ -1,0 +1,170 @@
+### frame.rs carrier contract/pending request/load completion 56-224
+    56	/// One generation-tagged request the carrier must render.
+    57	#[derive(Clone, Debug, PartialEq, Eq)]
+    58	pub struct BrowserRenderRequest {
+    59	    pub target: BrowserTarget,
+    60	    pub revision: u64,
+    61	    pub sandboxed: bool,
+    62	}
+    63	
+    64	/// In-memory implementation of the iframe provider semantics.
+    65	///
+    66	/// It deliberately does not render web content. Native carrier integrations
+    67	/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+    68	/// with the generation they actually committed. All history, retry, sandbox
+    69	/// and unknown-address behavior is implemented here and testable without a DOM.
+    70	#[derive(Clone, Debug)]
+    71	pub struct MemoryBrowserFrame {
+    72	    navigation: BrowserNavigation,
+    73	    sandboxed: bool,
+    74	    error: Option<BrowserLoadError>,
+    75	    disposed: bool,
+    76	    started: bool,
+    77	    pending_requests: Vec<BrowserRenderRequest>,
+    78	}
+    79	
+    80	impl MemoryBrowserFrame {
+    81	    pub fn new(initial: Option<BrowserTabState>) -> Self {
+    82	        Self {
+    83	            navigation: BrowserNavigation::new(initial.unwrap_or_default()),
+    84	            sandboxed: true,
+    85	            error: None,
+    86	            disposed: false,
+    87	            started: false,
+    88	            pending_requests: Vec::new(),
+    89	        }
+    90	    }
+    91	
+    92	    pub fn state(&self) -> BrowserFrameState {
+    93	        let state = self.navigation.snapshot();
+    94	        let target = if self.started {
+    95	            current_browser_target(Some(state)).cloned()
+    96	        } else {
+    97	            None
+    98	        };
+    99	        BrowserFrameState {
+   100	            address: if target.is_none() {
+   101	                BrowserAddressState::Empty
+   102	            } else if matches!(state.navigation, BrowserNavigationStatus::Unknown { .. }) {
+   103	                BrowserAddressState::Unknown
+   104	            } else {
+   105	                BrowserAddressState::Requested
+   106	            },
+   107	            loading: matches!(state.navigation, BrowserNavigationStatus::Loading { .. })
+   108	                && self.error.is_none(),
+   109	            can_go_back: self.navigation.can_go_back(),
+   110	            can_go_forward: self.navigation.can_go_forward(),
+   111	            error: self.error.clone(),
+   112	            sandbox_enabled: Some(self.sandboxed),
+   113	            target,
+   114	        }
+   115	    }
+   116	
+   117	    pub fn navigation_state(&self) -> BrowserTabState {
+   118	        self.navigation.snapshot().clone()
+   119	    }
+   120	
+   121	    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+   122	        &self.pending_requests
+   123	    }
+   124	
+   125	    pub fn load_url(&mut self, target: BrowserTarget) {
+   126	        if self.disposed {
+   127	            return;
+   128	        }
+   129	        let request = if current_browser_target(Some(self.navigation.snapshot()))
+   130	            .map(|current| current.url.as_str())
+   131	            == Some(target.url.as_str())
+   132	        {
+   133	            self.navigation.reload()
+   134	        } else {
+   135	            Some(self.navigation.navigate(target))
+   136	        };
+   137	        if let Some(request) = request {
+   138	            self.load(request);
+   139	        }
+   140	    }
+   141	
+   142	    pub fn go_back(&mut self) {
+   143	        if !self.disposed {
+   144	            if let Some(request) = self.navigation.back() {
+   145	                self.load(request);
+   146	            }
+   147	        }
+   148	    }
+   149	
+   150	    pub fn go_forward(&mut self) {
+   151	        if !self.disposed {
+   152	            if let Some(request) = self.navigation.forward() {
+   153	                self.load(request);
+   154	            }
+   155	        }
+   156	    }
+   157	
+   158	    pub fn reload(&mut self) {
+   159	        if !self.disposed {
+   160	            if let Some(request) = self.navigation.reload() {
+   161	                self.load(request);
+   162	            }
+   163	        }
+   164	    }
+   165	
+   166	    pub fn set_sandbox(&mut self, enabled: bool) {
+   167	        if self.disposed || enabled == self.sandboxed {
+   168	            return;
+   169	        }
+   170	        self.sandboxed = enabled;
+   171	        if self.state().target.is_some() {
+   172	            self.reload();
+   173	        }
+   174	    }
+   175	
+   176	    /// Record a controlled load or a later navigation to an unreadable address.
+   177	    pub fn handle_loaded(&mut self, revision: u64) {
+   178	        if self.disposed {
+   179	            return;
+   180	        }
+   181	        self.navigation.frame_loaded(revision);
+   182	    }
+   183	
+   184	    /// Publish a failure only for the current document generation.
+   185	    pub fn handle_load_failed(
+   186	        &mut self,
+   187	        revision: u64,
+   188	        code: Option<i32>,
+   189	        description: Option<String>,
+   190	    ) {
+   191	        if self.disposed
+   192	            || self
+   193	                .navigation
+   194	                .snapshot()
+   195	                .request
+   196	                .as_ref()
+   197	                .map(|request| request.revision)
+   198	                != Some(revision)
+   199	        {
+   200	            return;
+   201	        }
+   202	        self.error = Some(BrowserLoadError { code, description });
+   203	    }
+   204	
+   205	    pub fn dispose(&mut self) {
+   206	        self.disposed = true;
+   207	        self.pending_requests.clear();
+   208	    }
+   209	
+   210	    pub fn disposed(&self) -> bool {
+   211	        self.disposed
+   212	    }
+   213	
+   214	    fn load(&mut self, request: BrowserLoadRequest) {
+   215	        self.error = None;
+   216	        self.started = true;
+   217	        self.pending_requests.push(BrowserRenderRequest {
+   218	            target: request.target,
+   219	            revision: request.revision,
+   220	            sandboxed: self.sandboxed,
+   221	        });
+   222	    }
+   223	}
+   224	

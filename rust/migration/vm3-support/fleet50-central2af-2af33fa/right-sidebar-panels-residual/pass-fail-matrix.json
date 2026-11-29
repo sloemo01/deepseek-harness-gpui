@@ -1,0 +1,112 @@
+{
+  "generated_at": "2026-11-29T08:50:16.061580Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "rows": [
+    {
+      "id": "RSP-001",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "critical",
+      "title": "Browser remains absent from fresh right-sidebar access paths",
+      "reproduction": "Open a session and expand the right-dock Start guide. Oracle order is Workspace files, New terminal, Browser, then More tools; candidate source constructs only Workspace files/New terminal/More tools, has an empty More-menu entry array, no browser.new/NewBrowser binding, and binds secondary-t to NewTerminal.",
+      "runtime_confirmation": "none-fleet50-runtime-unavailable",
+      "static_comparison": "logs/static-oracle-comparison.json#CMP-BROWSER-ACCESS"
+    },
+    {
+      "id": "RSP-002",
+      "status": "fail",
+      "classification": "residual/cosmetically-changed",
+      "severity": "critical",
+      "title": "Browser panel still has no real web carrier or load-completion consumer",
+      "reproduction": "Programmatically restore/open a Browser tab and submit example.com. Oracle mounts iframe/webview presentation and consumes loaded/failed events; candidate MemoryBrowserFrame only queues BrowserRenderRequest and the GPUI viewport remains a loading/blank placeholder. Browser toolbar visuals changed since fleet45, but the carrier defect did not.",
+      "runtime_confirmation": "none-fleet50-runtime-unavailable",
+      "static_comparison": "logs/static-oracle-comparison.json#CMP-BROWSER-CARRIER"
+    },
+    {
+      "id": "RSP-003",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "major",
+      "title": "Integrated terminal missing-terminal recovery state is absent",
+      "reproduction": "Open/restore a terminal whose backing Host terminal no longer exists. Oracle shows centered artwork, role=alert missingTerminal copy, and primary New terminal; candidate integrated path never uses TerminalBodyView and instead shows normal/blank terminal rows plus generic bottom failure text.",
+      "runtime_confirmation": "none-fleet50-runtime-unavailable",
+      "static_comparison": "logs/static-oracle-comparison.json#CMP-TERMINAL-MISSING"
+    },
+    {
+      "id": "RSP-004",
+      "status": "fail",
+      "classification": "residual/narrowed",
+      "severity": "major",
+      "title": "Unknown right-sidebar tab kinds still fall through to the Start guide",
+      "reproduction": "Restore or programmatically open a tab kind other than files/text/browser/terminal/guide. Oracle TabSlot renders tab.unavailable; candidate has no unknown-kind branch and sends all non-files/text/browser/nonterminal-resolvable kinds into the guide rendering branch. Empty-collapsed guide seeding itself remains correct and is not counted.",
+      "runtime_confirmation": "none-fleet50-runtime-unavailable",
+      "static_comparison": "logs/static-oracle-comparison.json#CMP-UNKNOWN-TAB-FALLBACK"
+    },
+    {
+      "id": "GEO-002",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "Workspace files shortcut presentation and binding mismatch desktop oracle",
+      "reproduction": "On macOS inspect the Workspace files card and press the oracle chord. Oracle desktop is \u2318P; candidate displays \u2325\u2318P but effective binding is secondary-shift-f.",
+      "runtime_confirmation": "none-fleet50-runtime-unavailable",
+      "static_comparison": "logs/static-oracle-comparison.json#CMP-FILES-SHORTCUT"
+    },
+    {
+      "id": "GEO-003",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "Guide overflow uses plain centering instead of safe centering",
+      "reproduction": "Shrink vertical space or add enough guide entries to overflow. Oracle CSS safe-center keeps leading entries reachable; candidate scrollable guide uses plain justify_center and only copies the trailing 10% spacer.",
+      "runtime_confirmation": "none-fleet50-runtime-unavailable",
+      "static_comparison": "logs/static-oracle-comparison.json#CMP-GUIDE-SAFE-CENTER"
+    },
+    {
+      "id": "GEO-004",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "Revealing an existing Files/Browser page returns before closing source guide",
+      "reproduction": "Keep Files open, reopen the guide, click Workspace files. Oracle reveals existing tab then closes guide; candidate existing-tab branch returns before guide close.",
+      "runtime_confirmation": "none-fleet50-runtime-unavailable",
+      "static_comparison": "logs/static-oracle-comparison.json#CMP-GUIDE-CLOSE-EXISTING"
+    },
+    {
+      "id": "TERM-001",
+      "status": "fail",
+      "classification": "residual/adjacent-remediation",
+      "severity": "major",
+      "title": "Fresh terminal creation can still mount read-only because startup refresh/connect work is not promise-joined",
+      "reproduction": "Open a fresh terminal. ClientTerminals.view spawns refresh and TerminalPresentation.mount can start another before/while the first is visible; refresh uses a mutex rather than oracle loading-promise identity, producing a second sequential refresh/adopt/connect generation. Central remediation fixed close/dispose ordering but not this startup coalescing defect.",
+      "runtime_confirmation": "none-fleet50-runtime-unavailable",
+      "static_comparison": "logs/static-oracle-comparison.json#CMP-TERMINAL-STARTUP-COALESCE"
+    },
+    {
+      "id": "PASS-SHELL-STATES",
+      "status": "pass-static",
+      "title": "Shell chooser loading/error+retry/empty/selected rows and trigger geometry are present",
+      "evidence": "rust/apps/dsh-gpui/src/main.rs:16177-16324 vs packages/client/ui-sidebar-terminal/src/client/TerminalGuide.tsx:24-82"
+    },
+    {
+      "id": "PASS-RIGHTBAR-DEFAULT-GEOMETRY",
+      "status": "pass-static",
+      "title": "Normal right-dock first-open geometry constants/formula match oracle",
+      "evidence": "RIGHTBAR_MIN=300, MAX_RATIO=0.7, DEFAULT_RATIO=0.45 in rust/crates/client/ui-core/src/layout/mod.rs:19-21 and fallback formula in main.rs:20402-20407"
+    },
+    {
+      "id": "PASS-GUIDE-CARD-GEOMETRY",
+      "status": "pass-static",
+      "title": "Guide card width/height/gap/padding/icon literals match oracle",
+      "evidence": "main.rs:16368-16463 and oracle GuideBody/TerminalGuide CSS"
+    },
+    {
+      "id": "PASS-EMPTY-DOCK-SEED",
+      "status": "pass-static",
+      "title": "Collapsed empty right dock seeding a guide remains correct, not a defect",
+      "evidence": "candidate controller.rs:135-143 vs oracle stores.ts:247-259,319-335"
+    }
+  ],
+  "fail_count": 8,
+  "pass_rows": 4
+}

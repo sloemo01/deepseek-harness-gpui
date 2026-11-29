@@ -1,0 +1,115 @@
+{
+  "interpreted_at": "2026-11-29T08:56:38.772699+00:00",
+  "durable_event_count": 11,
+  "durable_user_message_count": 1,
+  "durable_user_message_ids": [
+    "1ef9441a-88b8-4813-8587-11662ad80ea4"
+  ],
+  "distinct_durable_user_message_ids": [
+    "1ef9441a-88b8-4813-8587-11662ad80ea4"
+  ],
+  "request_id_occurrences_by_event_type": {
+    "agent/inbox/spliced": 1,
+    "user/message": 1
+  },
+  "single_logical_prompt_admitted_once": true,
+  "rename_exactly_once_each": true,
+  "rename_follow_seqs_client1": [
+    0
+  ],
+  "rename_follow_seqs_client2": [
+    0
+  ],
+  "control_after_prompt_correct_client1": 6,
+  "control_after_prompt_wrong_client1": 0,
+  "control_after_rename_frame_count_client1": 1,
+  "control_after_rename_frame_count_client2": 1,
+  "events_page_available": true,
+  "rename_malformed_returned_raw_input": false,
+  "rename_malformed_returned_oracle_normalized": true,
+  "cold_projection_collision": {
+    "live_a_title": "collision owner title",
+    "cold_b_title": "collision owner title",
+    "cold_b_workingDirectory": "/private/tmp/sync-session-multiclient-residual-f50-runtime/work-a",
+    "expected_b_workingDirectory": "/tmp/sync-session-multiclient-residual-f50-runtime/work-b",
+    "wrongly_inherits_live_a_title": true,
+    "wrongly_inherits_live_a_workingDirectory": false,
+    "correct_b_title": false,
+    "correct_b_workingDirectory": false,
+    "cold_b_workingDirectory_canonical": "/private/tmp/sync-session-multiclient-residual-f50-runtime/work-a",
+    "expected_b_workingDirectory_canonical": "/private/tmp/sync-session-multiclient-residual-f50-runtime/work-b",
+    "live_a_workingDirectory_canonical": "/private/tmp/sync-session-multiclient-residual-f50-runtime/work-a",
+    "canonical_working_directory_inherits_live_a": true,
+    "canonical_working_directory_matches_b": false,
+    "canonicalization_note": "macOS /tmp resolves to /private/tmp; raw boolean in runtime_validate used uncanonicalized expected text, but canonical comparison confirms the cold B projection is A state."
+  },
+  "cold_projection_b_after_restart": {
+    "kind": "sequenced",
+    "asOfSeq": -1,
+    "values": {
+      "contextBreakdown": {
+        "systemTokens": 0,
+        "toolsTokens": 116,
+        "messageTokens": 13
+      },
+      "contextPressure": {},
+      "conversationContinuation": null,
+      "modelSelection": {
+        "lastUsed": {
+          "provider": "nvidia-nim",
+          "model": "nvidia/nemotron-3.5-bolt-e4b"
+        },
+        "next": {
+          "provider": "nvidia-nim",
+          "model": "nvidia/nemotron-3.5-bolt-e4b"
+        }
+      },
+      "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1795942563516
+      },
+      "sessionStats": {
+        "turns": 1,
+        "steps": 1,
+        "llmMs": 0,
+        "toolMs": 0,
+        "ttftMs": 0,
+        "ttftSteps": 0,
+        "decodeMs": 0,
+        "decodeTokens": 0
+      },
+      "timeline": {
+        "trees": [],
+        "annotations": [],
+        "activeTreeId": null,
+        "reports": [],
+        "error": null
+      },
+      "title": "collision owner title",
+      "todos": null,
+      "tokenUsage": {
+        "uncachedInputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0
+      },
+      "turnOutline": [
+        {
+          "turn": 1,
+          "seq": 2,
+          "prompt": "sync duplicate probe",
+          "response": ""
+        }
+      ],
+      "workingDirectory": "/private/tmp/sync-session-multiclient-residual-f50-runtime/work-a"
+    }
+  },
+  "launch": {
+    "launched_at": "2026-11-29T08:55:34Z",
+    "ready_at": "2026-11-29T08:55:52Z",
+    "url": "http://127.0.0.1:61095",
+    "cookie_present": true
+  },
+  "finished_at": "2026-11-29T08:56:19Z",
+  "note": "Duplicate-prompt ownership is judged by one admitted logical user message; rpcId may legitimately appear in both agent/inbox/spliced and user/message."
+}

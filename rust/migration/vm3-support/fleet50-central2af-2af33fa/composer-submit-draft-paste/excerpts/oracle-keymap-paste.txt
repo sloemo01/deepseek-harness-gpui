@@ -1,0 +1,20 @@
+# packages/client/ui-conversation/src/client/input/editor/keymap.ts @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 342-358
+   342	    editor.registerCommand(PASTE_COMMAND, (event) => {
+   343	      // Duck-typed: the payload union includes InputEvent, and test engines
+   344	      // deliver clipboardData on plain events.
+   345	      const clipboardData = (event as ClipboardEvent).clipboardData ?? null
+   346	      if (clipboardData === null) return false
+   347	      const { files, directories } = clipboardFiles(clipboardData)
+   348	      if (files.length > 0) handlers.intakeFiles(files, directories.size === 0 ? undefined : directories)
+   349	      const text = clipboardData.getData('text/plain')
+   350	      if (text === '') {
+   351	        if (files.length === 0) return false
+   352	        event.preventDefault()
+   353	        return true
+   354	      }
+   355	      event.preventDefault()
+   356	      handlers.pasteText(text)
+   357	      return true
+   358	    }, COMMAND_PRIORITY_CRITICAL),

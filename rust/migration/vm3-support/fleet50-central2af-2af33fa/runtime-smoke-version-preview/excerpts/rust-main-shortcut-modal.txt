@@ -1,0 +1,89 @@
+--- lines 9333-9368 ---
+  9333	    fn shortcut_modal(&self, cx: &App) -> Option<String> {
+  9334	        if self.account_ui.read(cx).overlay_blocks_shell() {
+  9335	            return Some("other".to_owned());
+  9336	        }
+  9337	        self.settings_state.open.then(|| "settings".to_owned())
+  9338	    }
+  9339	
+  9340	    fn shortcut_region(&self, window: &Window, cx: &App) -> ShortcutRegion {
+  9341	        if self.terminal_focus.contains_focused(window, cx) {
+  9342	            return ShortcutRegion::Terminal;
+  9343	        }
+  9344	        let composer_focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+  9345	        if composer_focus.contains_focused(window, cx)
+  9346	            || self.operation_focus.contains_focused(window, cx)
+  9347	        {
+  9348	            return ShortcutRegion::Editable;
+  9349	        }
+  9350	        ShortcutRegion::Page
+  9351	    }
+  9352	
+  9353	    fn shortcut_context(
+  9354	        &self,
+  9355	        source: ShortcutSource,
+  9356	        window: &Window,
+  9357	        cx: &App,
+  9358	    ) -> ShortcutContext {
+  9359	        ShortcutContext {
+  9360	            source: Some(source),
+  9361	            region: self.shortcut_region(window, cx),
+  9362	            modal: self.shortcut_modal(cx),
+  9363	            target: None,
+  9364	        }
+  9365	    }
+  9366	
+  9367	    fn shortcut_key_down(
+  9368	        &mut self,
+--- lines 21400-21450 ---
+ 21400	            WELCOME_NOTICE_SETTINGS_NAMESPACE,
+ 21401	            json!([{ "op": "set", "path": [WELCOME_NOTICE_ACK_FIELD], "value": WELCOME_NOTICE_VERSION }]),
+ 21402	            Some(23),
+ 21403	        );
+ 21404	        assert_eq!(
+ 21405	            args,
+ 21406	            json!({
+ 21407	                "ns": "ui-settings-general",
+ 21408	                "ops": [{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1" }],
+ 21409	                "expectedRevision": 23,
+ 21410	            })
+ 21411	        );
+ 21412	    }
+ 21413	
+ 21414	    #[test]
+ 21415	    fn settings_mutate_write_uses_named_wire_object_and_omits_unfenced_revision() {
+ 21416	        assert_eq!(
+ 21417	            settings_mutate_args(
+ 21418	                "ui-settings-general",
+ 21419	                json!([{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1" }]),
+ 21420	                None,
+ 21421	            ),
+ 21422	            json!({
+ 21423	                "ns": "ui-settings-general",
+ 21424	                "ops": [{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1" }],
+ 21425	            })
+ 21426	        );
+ 21427	    }
+ 21428	
+ 21429	    #[test]
+ 21430	    fn positional_settings_mutate_projects_exact_typert_wire_names() {
+ 21431	        let args = positional_rpc_args(
+ 21432	            "settings/mutate",
+ 21433	            vec![
+ 21434	                json!("ui-settings-general"),
+ 21435	                json!([{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1" }]),
+ 21436	                json!(7),
+ 21437	            ],
+ 21438	        )
+ 21439	        .expect("settings mutate projection");
+ 21440	        assert_eq!(
+ 21441	            args,
+ 21442	            json!({
+ 21443	                "ns": "ui-settings-general",
+ 21444	                "ops": [{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1" }],
+ 21445	                "expectedRevision": 7,
+ 21446	            })
+ 21447	        );
+ 21448	    }
+ 21449	
+ 21450	    #[test]

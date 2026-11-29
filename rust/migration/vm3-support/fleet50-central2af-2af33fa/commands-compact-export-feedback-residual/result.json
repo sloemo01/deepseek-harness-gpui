@@ -1,0 +1,37 @@
+{
+  "lane": "commands-compact-export-feedback-residual",
+  "status": "fail",
+  "summary": "Static exact-candidate validation fails: commands/execute is not composed and command registries are disconnected; compact/feedback remain nonfunctional through hollow legacy mirroring; unmatched admission, export download hook/menu, archive service/streaming, and desktop export auth defects remain. Runtime validation was blocked because the fleet50 manifest/binary directory was absent; no stale binary was used.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/commands-compact-export-feedback-residual",
+  "defect_count": 8,
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "",
+  "runtime": {
+    "generated_at": "2026-11-29T08:49:52.612582Z",
+    "executed": false,
+    "blocked": true,
+    "reason": "runtime manifest directory /Users/devin/dsh-fleet50-runtime absent; no hash-verified binary at required candidate commit available",
+    "checks": [
+      "2026-11-29T08:44:14Z absent",
+      "2026-11-29T08:47:30Z absent",
+      "2026-11-29T08:48:50Z absent",
+      "2026-11-29T08:50:48Z absent"
+    ],
+    "lock": "/tmp/dsh50-runtime-lock never acquired because no process was launched",
+    "binary_built_at": "",
+    "launch_time": null,
+    "screenshot_time": null
+  },
+  "defects": [
+    "CEF50-01",
+    "CEF50-02",
+    "CEF50-03",
+    "CEF50-04",
+    "CEF50-05",
+    "CEF50-06",
+    "CEF50-07",
+    "CEF50-08"
+  ]
+}

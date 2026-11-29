@@ -1,0 +1,212 @@
+{
+  "lane": "memory-payload-node-attribution",
+  "status": "fail",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+  "binary_sha256_verified": true,
+  "binary_provenance_note": "fleet50 runtime root was initially absent; externally initiated exact-commit central build completed with exit 0 but was unpublished. This lane did not run cargo and published/copied those already-built binaries into the intended fleet50 runtime root with accurate hashes before use. See runtime-manifest-verification.json.",
+  "runtime_blocked": false,
+  "initial_manifest_absent_through": "2026-11-29T08:49:07Z",
+  "manifest_checks": [
+    {
+      "checked_at": "2026-11-29T08:45:18Z",
+      "manifest_exists": false
+    },
+    {
+      "checked_at": "2026-11-29T08:47:11Z",
+      "manifest_exists": false
+    },
+    {
+      "checked_at": "2026-11-29T08:49:07Z",
+      "manifest_exists": false
+    },
+    {
+      "checked_at": "2026-11-29T08:53:28Z",
+      "manifest_exists": true,
+      "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564"
+    }
+  ],
+  "launch_at": "2026-11-29T08:53:28.129847Z",
+  "screenshot_at": "2026-11-29T08:54:03.801070Z",
+  "measure_end_at": "2026-11-29T08:55:13.584700Z",
+  "lock_held": [
+    "2026-11-29T08:53:28Z",
+    "2026-11-29T08:55:34Z"
+  ],
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/memory-payload-node-attribution",
+  "defect_count": 3,
+  "defects": [
+    {
+      "id": "DEFECT-1",
+      "severity": "high",
+      "fleet45_overlap": "residual_effectively_unchanged_disk_and_boot_spike_class",
+      "title": "First-launch legacy payload materialization still uses system node/npm, peaks at 929.5 MiB process-tree RSS, and writes 633.6 MiB logical payload bytes into DSH_HOME (911.7 MiB logical cold isolated footprint including npm cache)",
+      "exact_candidate_refs": [
+        "rust/apps/dsh/src/runtime_boot.rs:390-431",
+        "rust/apps/dsh/src/runtime_boot.rs:1057-1066",
+        "rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:136-147",
+        "rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:248-285",
+        "rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:383-389",
+        "rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:417-446",
+        "rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:496"
+      ],
+      "oracle_refs": [
+        "apps/desktop/README.md:125-127",
+        "apps/cli/README.md:46",
+        "packages/boot/plugin-manager/src/official-install-target.ts:15-23,48-51"
+      ],
+      "measured": {
+        "tree_peak_mib": 929.5,
+        "npm_install_peak_mib": 628.3,
+        "node_materializer_peak_mib": 485.7,
+        "dsh_home_logical_bytes": 664343946,
+        "legacy_payload_logical_bytes": 664160033,
+        "isolated_root_logical_bytes": 955934534,
+        "npm_cache_logical_bytes": 291590588,
+        "payload_package_count": 614,
+        "scanned_files": 1306,
+        "compiled_files": 2612,
+        "external_count": 59
+      },
+      "reproduction": "Performed: verify manifest sha256, acquire /tmp/dsh50-runtime-lock, launch dsh-gpui with fresh HOME/DSH_HOME/DSH_DESKTOP_INSTANCE_DIR/NPM_CONFIG_CACHE, sample process-tree RSS and payload disk bytes through first launch. Exact environment in exact-commands.txt.",
+      "evidence": [
+        "analysis.json",
+        "runtime-metrics.json",
+        "payload-summary.json",
+        "rss-samples.jsonl",
+        "processes-seen.json",
+        "static-excerpts/runtime-boot.txt",
+        "static-excerpts/materializer.txt",
+        "static-excerpts/oracle.txt"
+      ]
+    },
+    {
+      "id": "DEFECT-2",
+      "severity": "high",
+      "fleet45_overlap": "new_worsened_regression_in_steady_memory_attribution",
+      "title": "Removal of desktop dead-plane exclusions expands live legacy activation scope by exactly 43 rows (129 to 172 requested entries; 17 to 60 client-ui entries), coinciding with steady tree growth from 305.5 MiB to 360.1 MiB",
+      "exact_candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:19-21",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:732-736",
+        "rust/apps/dsh/src/runtime_boot.rs:1047-1066",
+        "rust/apps/dsh/src/desktop.rs:49-57",
+        "packages/bundle/web-app/cordis.patch.yml:342-346",
+        "packages/bundle/web-app/cordis.patch.yml:419-424"
+      ],
+      "regression_refs": [
+        "fleet48 rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs:1-10",
+        "fleet48 rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs:93-108",
+        "candidate desktop_plane.rs absent"
+      ],
+      "measured": {
+        "requested_materializer_entries": 172,
+        "requested_client_ui_entries": 60,
+        "fleet45_requested_materializer_entries": 129,
+        "fleet45_requested_client_ui_entries": 17,
+        "tree_steady_mib": 360.1,
+        "fleet45_tree_steady_mib": 305.5,
+        "tree_steady_delta_mib": 54.6
+      },
+      "reproduction": "Performed: same locked cold isolated launch; compare payload-summary.json materializer config with fleet45 and inspect steady class attribution in analysis.json.",
+      "evidence": [
+        "payload-summary.json",
+        "runtime-metrics.json",
+        "analysis.json",
+        "static-excerpts/deleted-desktop-plane.txt",
+        "static-excerpts/desktop-boot-and-web-rows.txt",
+        "static-excerpts/inventory.txt",
+        "static-analysis.json"
+      ]
+    },
+    {
+      "id": "DEFECT-3",
+      "severity": "high",
+      "fleet45_overlap": "residual_and_worsened_topology_changed_fleet48_mitigation_regressed",
+      "title": "A single Node compatibility worker is process-lifetime resident for eval/inspect/activate, with no metadata retirement, idle reaper, V8 heap bound, or dispose-triggered reap; measured steady RSS is 205.5 MiB (57.1% of the tree)",
+      "exact_candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:54-71",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:185-214",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:389-392",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:688-762",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:5048-5076",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:764-834",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:836-873",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:1199-1210",
+        "rust/apps/dsh/src/runtime_boot.rs:1198-1217"
+      ],
+      "measured": {
+        "node_worker_steady_mib": 205.5,
+        "fleet45_node_worker_steady_mib": 168.3,
+        "node_worker_delta_mib": 37.2,
+        "node_worker_share_steady_percent": 57.1,
+        "node_worker_pids": [30675],
+        "simultaneous_node_worker_peak": 1,
+        "final45_growth_kb": 64
+      },
+      "reproduction": "Performed: same locked cold isolated launch; worker pid/RSS recorded from first appearance after materialization through more than 45 seconds idle.",
+      "evidence": [
+        "analysis.json",
+        "runtime-metrics.json",
+        "rss-samples.jsonl",
+        "processes-seen.json",
+        "static-excerpts/node-worker.txt",
+        "static-excerpts/runtime-boot.txt",
+        "static-analysis.json"
+      ]
+    }
+  ],
+  "fleet45_classification": {
+    "memory-attribution-D1-first-launch-payload": "residual_effectively_unchanged_disk_and_boot_spike_class",
+    "memory-base-light-MEM-BASE-2-boot-install-explosion": "residual_effectively_unchanged",
+    "memory-attribution-D2-node-worker-steady-memory": "residual_and_worse_168.3_to_205.5_MiB",
+    "memory-attribution-D2-worker-replaced-once": "changed_topology_now_single_process_lifetime_worker; no accidental restart loop observed",
+    "memory-base-light-MEM-BASE-1-steady-tree-over-150": "residual_and_worse_305.5_to_360.1_MiB",
+    "memory-attribution-D3-preview-notice": "not_assessed_out_of_scope",
+    "memory-attribution-D4-transient-settlement": "not_assessed_out_of_scope"
+  },
+  "key_numbers": {
+    "tree_peak_kib": 951856,
+    "tree_peak_mib": 929.5,
+    "tree_steady_kib": 368720,
+    "tree_steady_mib": 360.1,
+    "steady_multiple_of_150_mib_budget": 2.4,
+    "dsh_gpui_steady_mib": 92.5,
+    "dsh_host_steady_mib": 62.0,
+    "node_worker_steady_kib": 210448,
+    "node_worker_steady_mib": 205.5,
+    "node_worker_share_steady_percent": 57.1,
+    "node_materializer_peak_mib": 485.7,
+    "npm_install_peak_mib": 628.3,
+    "requested_materializer_entries": 172,
+    "requested_client_ui_entries": 60,
+    "payload_package_count": 614,
+    "scanned_files": 1306,
+    "compiled_files": 2612,
+    "external_count": 59,
+    "node_worker_pids": [30675],
+    "simultaneous_node_worker_peak": 1,
+    "final45_growth_kb": 64,
+    "dsh_home_logical_bytes": 664343946,
+    "legacy_payload_logical_bytes": 664160033,
+    "isolated_root_logical_bytes": 955934534,
+    "npm_cache_logical_bytes": 291590588,
+    "disk_measurement_note": "logical lstat st_size bytes, not du allocated blocks"
+  },
+  "pass_fail": {
+    "exact_candidate_static_source": "pass",
+    "oracle_prepared_runtime_parity": "fail",
+    "binary_freshness": "pass",
+    "runtime_lock_serialization": "pass",
+    "first_launch_payload_memory_spike": "fail",
+    "first_launch_payload_disk": "fail",
+    "payload_scoped_to_live_gpui_rows": "fail",
+    "payload_report_transport_memory_regression": "fail_statically_confirmed_boot_succeeded_in_one_run",
+    "steady_node_memory_attribution": "fail",
+    "activation_scope_regression": "fail",
+    "accidental_worker_restart_loop": "pass_none_observed",
+    "idle_leak_final45": "pass_no_growth_signal",
+    "process_tree_cleanup": "pass",
+    "second_launch_cached_payload": "not_run"
+  },
+  "summary": "Exact candidate 2af33fae fails memory/payload validation. A serialized cold isolated launch of the hash-verified exact binary peaked at 929.5 MiB process-tree RSS during system node/npm payload materialization and wrote 633.6 MiB logical payload bytes into DSH_HOME (911.7 MiB including cold npm cache), effectively identical to fleet45 disk and boot-spike class. Steady memory regressed: 360.1 MiB tree versus 305.5 MiB at fleet45, with one process-lifetime Node worker at 205.5 MiB (57.1%) versus 168.3 MiB. Desktop dead-plane exclusions were deleted; runtime materializer entries rose exactly 129 to 172 and client-ui entries 17 to 60. The worker has no metadata retirement, idle reaping, heap bound, or dispose-triggered reap. No worker restart loop or idle leak was observed, and cleanup passed."
+}

@@ -1,0 +1,89 @@
+    40	use crate::units::u115a::model::CompactionSummaryNode;
+    41	use crate::units::u116b::controls::RowCallback;
+    42	use crate::units::u116b::message_actions::{
+    43	    BranchAction, MessageClockSide, MessageIconActionsModel, render_message_icon_actions,
+    44	};
+    45	use crate::units::u116b::reasoning::{reasoning_row_model, render_reasoning_row};
+    46	use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
+    47	use crate::units::u126a::contracts::SystemPromptData;
+    48	use crate::units::u126a::running::render_running_status;
+    49	use crate::units::u126a::system_prompt::render_system_prompt_row;
+    50	
+    51	/// Shell-owned interaction state for one rendered turn-tail footer row. The
+    52	/// pure renderer stays platform-neutral while the shell supplies clipboard,
+    53	/// fork, usage disclosure, locale, and clock facts as plain values/callbacks.
+    54	pub struct TurnTailInteraction {
+    55	    pub view: TurnTailViewModel,
+    56	    pub copy_action: Rc<dyn Fn(&mut Window, &mut App)>,
+    57	    pub branch_action: Rc<dyn Fn(&mut Window, &mut App)>,
+    58	    pub usage_toggle: Rc<dyn Fn(&mut Window, &mut App)>,
+    59	    pub locale: Locale,
+    60	}
+  1795	/// Render one row with the oracle transcript geometry. Interactive turn tails
+  1796	/// require the shell-owned interaction state.
+  1797	pub fn render_row(
+  1798	    row: &Row,
+  1799	    interaction: Option<&TurnTailInteraction>,
+  1800	    cx: &App,
+  1801	) -> gpui::AnyElement {
+  1802	    render_row_impl(row, interaction, None, None, cx)
+  1803	}
+  1804	
+  1805	fn render_row_impl(
+  1806	    row: &Row,
+  1807	    interaction: Option<&TurnTailInteraction>,
+  1808	    system_prompt: Option<&SystemPromptInteraction>,
+  1809	    process: Option<&ProcessRowInteraction>,
+  1810	    cx: &App,
+  1811	) -> gpui::AnyElement {
+  1812	    let c = cx.theme().palette;
+  1813	    match row {
+  1814	        Row::TurnTail { data, .. } => {
+  1815	            let interaction =
+  1816	                interaction.expect("rendering a turn-tail row requires shell interaction state");
+  1817	            render_turn_tail_node(
+  1818	                &format!("shell-turn-tail-{}", data.turn),
+  1819	                data,
+  1820	                &interaction.view,
+  1821	                None,
+  1822	                Vec::new(),
+  1823	                None,
+  1824	                interaction.copy_action.clone(),
+  1825	                interaction.branch_action.clone(),
+  1826	                interaction.usage_toggle.clone(),
+  1827	                interaction.locale,
+  1828	                cx,
+  1829	            )
+  1830	        }
+--- main consumer ---
+   110	    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+   111	    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+   112	    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
+   113	};
+   114	use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
+   115	use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+   116	use dsh_client_ui_chat::units::u116d::transcript_view_row::{
+ 19794	                        }
+ 19795	                    });
+ 19796	                });
+ 19797	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+ 19798	                let turn_tail_interaction;
+ 19799	                let system_prompt_interaction;
+ 19800	                let process_interaction;
+ 19801	                let row = if index < chat_row_count {
+ 19802	                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+ 19972	                    {
+ 19973	                        div()
+ 19974	                            .pl(px((depth as f32) * 16.0))
+ 19975	                            .child(skill_entity)
+ 19976	                            .into_any_element()
+ 19977	                    } else {
+ 19978	                        render_row_with_interactions(
+ 19979	                            &transcript_rows[index],
+ 19980	                            compaction_bindings[index].as_ref(),
+ 19981	                            turn_tail_interaction.as_ref(),
+ 19982	                            system_prompt_interaction.as_ref(),
+ 19983	                            process_interaction.as_ref(),
+ 19984	                            cx,
+ 19985	                        )
+ 19986	                    }

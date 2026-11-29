@@ -1,0 +1,36 @@
+# Exact significant commands/commands embedded in validation script
+# All inspection used immutable git objects for the candidate; product source was not modified.
+
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/right-sidebar-start-cards-residual"
+ls -la "/Users/devin/dsh-fleet50-runtime"
+cat "/Users/devin/dsh-fleet50-runtime/build-manifest.json"
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C "/Users/devin/repos/deepseek-harness" rev-parse HEAD
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n "guide-entry\|Guide\|Workspace files\|New terminal\|More tools\|browser.new\|secondary-shift-f\|justify_center" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-browser/src/units/u169b/locales.rs
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n "right_unpinned_guide_entries\|files:workspace\|browser:\|guide-browser\|guide-entry-browser" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs rust/crates
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+# (invoked inside static_validate.py; never mutated the working tree)
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs
+# (invoked inside static_validate.py only for fleet45 overlap diffing)
+
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/right-sidebar-start-cards-residual/static_validate.py"
+python3 -m json.tool "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/right-sidebar-start-cards-residual/result.json" >/dev/null
+
+date -u +%Y-%m-%dT%H:%M:%SZ; if [ -f /Users/devin/dsh-fleet50-runtime/build-manifest.json ]; then echo PRESENT; cat /Users/devin/dsh-fleet50-runtime/build-manifest.json; else echo MISSING; fi
+# poll results: 2026-11-29T08:43:15Z MISSING; 2026-11-29T08:46:58Z MISSING; 2026-11-29T08:47:06Z MISSING
+
+# Oracle files read directly from /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:
+# packages/client/ui-sidebar-right/src/client/tab-registry.ts
+# packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx
+# packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css
+# packages/client/ui-sidebar-files/src/client/{definition.tsx,index.ts,locales.ts}
+# packages/client/ui-sidebar-terminal/src/client/{index.ts,locales.ts}
+# packages/client/ui-sidebar-browser/src/client/{definition.tsx,locales.ts}
+
+# No cargo build, broad test suite, dependency install, worktree creation, GUI launch, runtime lock acquisition,
+# product-source edit, commit, push, or PR action was performed.

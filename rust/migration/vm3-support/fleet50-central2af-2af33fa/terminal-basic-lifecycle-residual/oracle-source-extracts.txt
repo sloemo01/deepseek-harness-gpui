@@ -1,0 +1,667 @@
+# TypeScript/React oracle source extracts
+# oracle repository HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 (clean at inspection time)
+
+## ORACLE host attach finally broadcast
+packages/api/terminal-controller/src/terminal.ts:93-121
+    93	  async *attach(input: AsyncIterable<TerminalInput>, limits: Pick<TerminalEnvironment, 'maxInputBytes' | 'maxCols' | 'maxRows'>, signal: AbortSignal, inputWindow?: RemoteUplinkWindow): AsyncIterable<TerminalFrame> {
+    94	    signal.throwIfAborted()
+    95	    const follower = new TerminalFollower(this.maxBufferedBytes)
+    96	    const baseline = await this.enqueue(() => {
+    97	      signal.throwIfAborted()
+    98	      this.controller = follower
+    99	      this.broadcastState()
+   100	      const snapshot: TerminalFrame = { type: 'snapshot', sequence: this.sequence, screen: this.serializer.serialize(), info: this.info, writable: this.writable(follower), ...inputWindow === undefined ? {} : { inputWindow } }
+   101	      this.followers.add(follower)
+   102	      return snapshot
+   103	    })
+   104	    const uplink = input[Symbol.asyncIterator]()
+   105	    const commands = this.consumeInput(uplink, follower, limits, signal).catch((error: unknown) => {
+   106	      follower.fail(error instanceof Error ? error : new Error(String(error)))
+   107	    })
+   108	    try {
+   109	      yield baseline
+   110	      yield* follower.read(signal)
+   111	    } finally {
+   112	      this.followers.delete(follower)
+   113	      follower.close()
+   114	      if (this.controller === follower) {
+   115	        this.controller = undefined
+   116	        this.broadcastState()
+   117	      }
+   118	      // Gateway's uplink return wakes pending reads before attachment cleanup joins the input pump.
+   119	      await uplink.return?.()
+   120	      await commands
+   121	    }
+
+## ORACLE host input sequence/ack
+packages/api/terminal-controller/src/terminal.ts:124-166
+   124	  private async consumeInput(input: AsyncIterator<TerminalInput>, follower: TerminalFollower, limits: Pick<TerminalEnvironment, 'maxInputBytes' | 'maxCols' | 'maxRows'>, signal: AbortSignal): Promise<void> {
+   125	    let sequence = 0
+   126	    while (true) {
+   127	      const next = await input.next()
+   128	      if (next.done === true || signal.aborted || !follower.active) return
+   129	      const command = next.value
+   130	      if (!Number.isSafeInteger(command.sequence) || command.sequence !== ++sequence) throw new Error('Terminal input sequence has a gap')
+   131	      try {
+   132	        await this.enqueue(async () => {
+   133	          signal.throwIfAborted()
+   134	          this.requireController(follower)
+   135	          switch (command.type) {
+   136	            case 'write':
+   137	              if (Buffer.byteLength(command.data, 'utf8') > limits.maxInputBytes) throw new Error('Terminal input exceeds the configured limit')
+   138	              // Control passes before the write so queued agent input cannot follow the person's keystrokes.
+   139	              if (command.typed === true && this.info.control === 'agent') {
+   140	                this.info = { ...this.info, control: 'user' }
+   141	                this.broadcastState()
+   142	              }
+   143	              this.retention?.invalidate()
+   144	              await this.handle.write(command.data)
+   145	              break
+   146	            case 'resize':
+   147	              if (!Number.isSafeInteger(command.cols) || command.cols < 2 || command.cols > limits.maxCols
+   148	                || !Number.isSafeInteger(command.rows) || command.rows < 1 || command.rows > limits.maxRows) throw new Error('Terminal dimensions exceed the configured limits')
+   149	              await this.handle.resize(command.cols, command.rows)
+   150	              this.screen.resize(command.cols, command.rows)
+   151	              this.info = { ...this.info, cols: command.cols, rows: command.rows }
+   152	              this.broadcastState()
+   153	              break
+   154	            /* v8 ignore next -- the Gateway codec validates this closed union. */
+   155	            default: assertNever(command)
+   156	          }
+   157	        })
+   158	        follower.push({ type: 'ack', sequence })
+   159	      } catch (error) {
+   160	        const failure = remoteErrorOf(error)
+   161	        if (failure?.code === 'terminal/control-unavailable') {
+   162	          follower.push({ type: 'ack', sequence, refusal: failure.details.reason })
+   163	        } else if (this.exited) {
+   164	          follower.push({ type: 'ack', sequence, refusal: 'not-running' })
+   165	        } else throw error
+   166	      }
+
+## ORACLE host list/openForAgent/capacity/allocate
+packages/api/terminal-controller/src/index.ts:178-243
+   178	  @Remote
+   179	  list(sessionId: SessionId): WebTerminalInfo[] {
+   180	    const owner = this.owners.get(sessionId)
+   181	    if (owner === undefined) return []
+   182	    return [...owner.terminals.values(), ...owner.allocations.values()].map(terminal => terminal.info)
+   183	  }
+   184	
+   185	  /**
+   186	   * Allocate a user shell once for a caller-generated identity, without Agent sandbox or approval restrictions.
+   187	   * @param agent - Session owner supplied by the Gateway.
+   188	   * @param request - initial dimensions and idempotency identity.
+   189	   * @param signal - allocation cancellation; committed terminals survive disconnection.
+   190	   * @returns the existing or newly committed terminal.
+   191	   */
+   192	  @Remote
+   193	  async create(agent: Agent, request: TerminalCreateRequest, signal: AbortSignal): Promise<WebTerminalInfo> {
+   194	    this.lifetime.signal.throwIfAborted()
+   195	    if (!/^[\w-]{1,128}$/u.test(request.id)) throw new Error('Invalid terminal identity')
+   196	    this.dimensions(request.cols, request.rows)
+   197	    const owner = this.owner(agent)
+   198	    owner.lifetime.signal.throwIfAborted()
+   199	    this.requireOpen(owner, request.id)
+   200	    const existing = owner.terminals.get(request.id)
+   201	    if (existing !== undefined) return existing.info
+   202	    const pending = owner.pending.get(request.id)
+   203	    if (pending !== undefined) {
+   204	      const terminal = await pending
+   205	      this.requireOpen(owner, request.id)
+   206	      return terminal.info
+   207	    }
+   208	    this.requireCapacity(owner)
+   209	    return (await this.allocate(agent, owner, request.id, launchSignal => this.userLaunch(agent, request, launchSignal), signal)).info
+   210	  }
+   211	
+   212	  /**
+   213	   * Open a terminal for the Session's Agent under a caller-resolved sandbox policy; it appears in every
+   214	   * window that watches the Session and passes to the person on the person's first typed input.
+   215	   * @param agent - Session owner whose Agent requests the terminal.
+   216	   * @param request - title, directory, dimensions, sandbox policy and shell preference.
+   217	   * @param signal - allocation cancellation; a committed terminal outlives it.
+   218	   * @returns the Agent's handle for the committed terminal.
+   219	   * @throws RemoteError `terminal/limit-reached` when the Session or Agent terminal limit is reached.
+   220	   * @throws Error when the title is blank or longer than 120 characters.
+   221	   */
+   222	  async openForAgent(agent: Agent, request: AgentTerminalRequest, signal: AbortSignal): Promise<AgentTerminal> {
+   223	    this.lifetime.signal.throwIfAborted()
+   224	    const title = terminalTitle(request.title)
+   225	    this.dimensions(request.cols, request.rows)
+   226	    const owner = this.owner(agent)
+   227	    owner.lifetime.signal.throwIfAborted()
+   228	    this.requireCapacity(owner)
+   229	    const controlled = new Set(owner.agentPending)
+   230	    for (const { info } of [...owner.terminals.values(), ...owner.allocations.values()]) {
+   231	      if (info.origin === 'agent' && info.control === 'agent' && info.state === 'running') controlled.add(info.id)
+   232	    }
+   233	    if (controlled.size >= this.config.maxAgentTerminals) throw new RemoteError('terminal/limit-reached', 'Session Agent terminal limit reached', { limit: this.config.maxAgentTerminals })
+   234	    const id = randomUUID() as WebTerminalId
+   235	    owner.agentPending.add(id)
+   236	    try {
+   237	      const launch = { ...request, title }
+   238	      const terminal = await this.allocate(agent, owner, id, launchSignal => this.agentLaunch(agent, id, launch, launchSignal), signal)
+   239	      return new AgentTerminalHandle(terminal, () => this.close(agent, id))
+   240	    } finally {
+   241	      owner.agentPending.delete(id)
+   242	    }
+   243	  }
+
+## ORACLE host capacity allocate pending
+packages/api/terminal-controller/src/index.ts:409-432
+   409	  private requireCapacity(owner: OwnedSession): void {
+   410	    if (new Set([...owner.terminals.keys(), ...owner.pending.keys(), ...owner.allocations.keys()]).size >= this.config.maxTerminals) throw new RemoteError('terminal/limit-reached', 'Session terminal limit reached', { limit: this.config.maxTerminals })
+   411	  }
+   412	
+   413	  private async allocate(
+   414	    agent: Agent, owner: OwnedSession, id: WebTerminalId, prepare: (signal: AbortSignal) => Promise<TerminalLaunch>, signal: AbortSignal,
+   415	  ): Promise<BrowserTerminal> {
+   416	    const allocation = this.spawn(agent, owner, id, prepare, AbortSignal.any([signal, this.lifetime.signal, owner.lifetime.signal]))
+   417	    owner.pending.set(id, allocation)
+   418	    try {
+   419	      const terminal = await allocation
+   420	      owner.terminals.set(id, terminal)
+   421	      owner.allocations.delete(id)
+   422	      terminal.monitor(this.config, () => { owner.closedIds.add(id) }, () => {
+   423	        owner.terminals.delete(id)
+   424	        this.changed(agent.id)
+   425	      }, (error) => { this.ctx.logger.error('Browser terminal cleanup failed', error) })
+   426	      terminal.setStateListener(() => { this.changed(agent.id) })
+   427	      this.changed(agent.id)
+   428	      this.requireOpen(owner, id)
+   429	      return terminal
+   430	    } finally {
+   431	      owner.pending.delete(id)
+   432	    }
+
+## ORACLE shell discovery insertion order
+packages/api/terminal-controller/src/shells.ts:48-77
+    48	/**
+    49	 * List verified candidates after the configured or environment-default shell, one per executable name ignoring case and `.exe`.
+    50	 * PATH lookup can reach the default through another directory, such as `/usr/bin/bash` for `/bin/bash` on merged-`/usr` systems.
+    51	 * @param subprocess - target execution provider.
+    52	 * @param configured - optional default profile.
+    53	 * @param candidates - executable names or paths permitted for shell selection.
+    54	 * @param signal - discovery cancellation.
+    55	 * @returns installed shells with the default first, keeping the earliest entry per name; transport failures reject.
+    56	 */
+    57	export async function discoverShells(
+    58	  subprocess: SubprocessRuntime, configured: TerminalShell | undefined,
+    59	  candidates: readonly string[], signal: AbortSignal,
+    60	): Promise<TerminalShell[]> {
+    61	  const preferred = await resolveShell(subprocess, configured, signal)
+    62	  const found = await Promise.all(candidates.map(async (candidate) => {
+    63	    try { return await resolveShell(subprocess, profile(candidate), signal) }
+    64	    catch (error) {
+    65	      if (typeof error === 'object' && error !== null
+    66	        && 'name' in error && error.name === 'SubprocessExecutableNotFoundError') return undefined
+    67	      throw error
+    68	    }
+    69	  }))
+    70	  const shells = new Map<string, TerminalShell>()
+    71	  for (const shell of [preferred, ...found]) {
+    72	    if (shell === undefined) continue
+    73	    const kind = shellKind(shell.path)
+    74	    if (!shells.has(kind)) shells.set(kind, shell)
+    75	  }
+    76	  return [...shells.values()]
+    77	}
+
+## ORACLE client connection reset/service dispose/view factory
+packages/api/terminal-controller/src/client/index.ts:63-91
+    63	  constructor(ctx: Context, private readonly remote: TerminalRemote) {
+    64	    super(ctx, 'webTerminals')
+    65	    this.rosters = new TerminalRosters(ctx.remote, remote, (sessionId, terminals) => {
+    66	      this.inventories.get(sessionId)?.reconcile(terminals)
+    67	    }, (error) => { this.ctx.logger.warn('Terminal roster failed', error) })
+    68	    const connection = ctx.get('connection') as ConnectionHandle
+    69	    let connected = connection.generation.getSnapshot() !== undefined
+    70	    ctx.on('connection/reset', () => {
+    71	      this.rosters.resume()
+    72	      if (!connected) { connected = true; return }
+    73	      for (const [sessionId, inventory] of this.inventories) {
+    74	        void inventory.reset()?.catch((error: unknown) => {
+    75	          if (!this.disposed) {
+    76	            this.ctx.logger.warn('Terminal list refresh failed; retry terminal recovery', { sessionId, error })
+    77	          }
+    78	        })
+    79	      }
+    80	    })
+    81	    ctx.effect(() => async () => {
+    82	      this.disposed = true
+    83	      const listing = [...this.inventories.values()].map(inventory => inventory.dispose())
+    84	      this.inventories.clear()
+    85	      const detaching = [...this.views.values()].flatMap(views => [...views.values()].map(view => view.dispose()))
+    86	      this.views.clear()
+    87	      this.bindings.clear()
+    88	      const holds = [...this.holds.values()].flatMap(holds => [...holds.values()].map(hold => hold.dispose()))
+    89	      this.holds.clear()
+    90	      await Promise.all([...listing, ...detaching, ...holds, this.rosters.dispose(), ...this.releasing, ...this.closing.values()])
+    91	    }, 'terminal-controller.client.views')
+
+## ORACLE client view factory refresh
+packages/api/terminal-controller/src/client/index.ts:95-118
+    95	  /**
+    96	   * Return the stable model for one sidebar occurrence.
+    97	   * @param sessionId - owning Session.
+    98	   * @param key - sidebar occurrence key.
+    99	   * @param contentId - globally unique content identity; layout-local tab ids are not persistence keys.
+   100	   * @param terminalId - existing Host identity when restoring a listed terminal; otherwise reuse the saved content identity.
+   101	   * @param shellPath - explicit shell for a new terminal; restored terminals retain their own shell.
+   102	   * @returns its observable state and terminal commands.
+   103	   */
+   104	  view(sessionId: SessionId, key: string, contentId: string, terminalId?: WebTerminalId, shellPath?: string): TerminalView {
+   105	    let views = this.views.get(sessionId)
+   106	    if (views === undefined) { views = new Map(); this.views.set(sessionId, views) }
+   107	    let view = views.get(key)
+   108	    if (view === undefined) {
+   109	      const saved = terminalId ?? this.bindings.get(sessionId, contentId)
+   110	      const id = saved ?? randomUUID() as WebTerminalId
+   111	      this.bindings.set(sessionId, contentId, id)
+   112	      view = new TerminalView(sessionId, this.remote, this.ctx.remote, this.inventory(sessionId), id, saved === undefined, shellPath,
+   113	        signal => this.hold(sessionId, id).ready(signal))
+   114	      views.set(key, view)
+   115	      this.reconcileHolds()
+   116	      void view.refresh()
+   117	    }
+   118	    return view
+
+## ORACLE launchShells selected first
+packages/api/terminal-controller/src/client/index.ts:180-191
+   180	  async launchShells(sessionId: SessionId, signal: AbortSignal): Promise<TerminalLaunchShells> {
+   181	    const result = await this.remote.shells(sessionId, signal)
+   182	    if (!result.ok) throw new Error(result.error.message)
+   183	    const previous = preferredShell()
+   184	    return { shells: result.value, selectedShell: result.value.find(shell => shell.path === previous)?.path ?? result.value[0]?.path }
+   185	  }
+   186	
+   187	  /**
+   188	   * Remember the guide selection before allocating its terminal tab.
+   189	   * @param path - shell selected from Host discovery.
+   190	   */
+   191	  selectShell(path: string): void { rememberShell(path) }
+
+## ORACLE inventory read/reset/dispose
+packages/api/terminal-controller/src/client/inventory.ts:31-42
+    31	  read(refresh: boolean = false): Promise<Inventory> {
+    32	    if (this.state.kind === 'disposed') return Promise.reject(new Error('Terminal inventory disposed'))
+    33	    if (this.state.kind === 'loading') return this.state.promise
+    34	    if (!refresh && this.state.kind === 'ready') return Promise.resolve(this.items)
+    35	    if (!refresh && this.state.kind === 'failed') return Promise.reject(this.state.error)
+    36	    const completed = Promise.withResolvers<Inventory>()
+    37	    const request: Loading = { kind: 'loading', promise: completed.promise, updates: new Map() }
+    38	    this.state = request
+    39	    this.pending.add(completed.promise)
+    40	    void this.loadRequest(request).then(completed.resolve, completed.reject)
+    41	    void completed.promise.then(() => { this.pending.delete(completed.promise) }, () => { this.pending.delete(completed.promise) })
+    42	    return completed.promise
+
+## ORACLE inventory reset/dispose quiescence
+packages/api/terminal-controller/src/client/inventory.ts:101-119
+   101	  /**
+   102	   * Replace discovery after a connection change; never discover a Session that has not needed a list.
+   103	   * @returns the replacement lookup, or undefined for an unused or disposed inventory.
+   104	   */
+   105	  reset(): Promise<Inventory> | undefined {
+   106	    if (this.state.kind === 'unloaded' || this.state.kind === 'disposed') return undefined
+   107	    this.state = { kind: 'unloaded' }
+   108	    return this.read()
+   109	  }
+   110	
+   111	  /**
+   112	   * Discard metadata and prevent late responses from publishing.
+   113	   * @returns after all owned list requests settle.
+   114	   */
+   115	  async dispose(): Promise<void> {
+   116	    this.state = { kind: 'disposed' }
+   117	    this.items.clear()
+   118	    await Promise.allSettled(this.pending)
+   119	  }
+
+## ORACLE model refresh coalescing/retry
+packages/api/terminal-controller/src/client/model.ts:119-153
+   119	  /**
+   120	   * Start or explicitly retry this tab, sharing Session discovery with other views.
+   121	   * New identities allocate directly; confirmed or restored terminals cannot be replaced.
+   122	   * @returns after environment lookup and creation or recovery settle.
+   123	   */
+   124	  refresh(): Promise<void> {
+   125	    if (this.creation !== undefined) return this.creation
+   126	    if (this.loading !== undefined) return this.loading
+   127	    if (this.closing !== undefined || this.lifetime.signal.aborted) return Promise.resolve()
+   128	    const retry = this.state.getSnapshot().phase !== 'idle'
+   129	    this.patch({ phase: 'loading', error: undefined, issue: undefined })
+   130	    this.loading = (async () => {
+   131	      const [environment, available] = await Promise.all([
+   132	        this.remote.environment(this.sessionId, this.lifetime.signal),
+   133	        this.createWhenMissing ? undefined : this.inventory.read(retry),
+   134	      ])
+   135	      if (this.stopped()) return
+   136	      this.patch({ environment: valueOf(environment) })
+   137	      const info = available?.get(this.id)
+   138	      if (info !== undefined) this.adopt(info)
+   139	      else if (this.createWhenMissing) {
+   140	        let path = this.shellPath
+   141	        if (path === undefined) {
+   142	          const shells = valueOf(await this.remote.shells(this.sessionId, this.lifetime.signal))
+   143	          const previous = preferredShell()
+   144	          path = shells.find(shell => shell.path === previous)?.path ?? shells[0]?.path
+   145	        }
+   146	        if (this.stopped()) return
+   147	        if (path !== undefined) rememberShell(path)
+   148	        await this.create(valueOf(environment), path)
+   149	      }
+   150	      else throw new TerminalViewError('missingTerminal')
+   151	    })().catch((error: unknown) => { this.fail(error) }).finally(() => { this.loading = undefined })
+   152	    return this.loading
+   153	  }
+
+## ORACLE model write/resize flow control
+packages/api/terminal-controller/src/client/model.ts:224-286
+   224	  /**
+   225	   * Queue input within the raw UTF-8 and encoded-frame budgets, waiting for carrier capacity.
+   226	   * @param data - input from the terminal emulator; never replayed after disconnection.
+   227	   * @param typed - whether the person produced the input, as opposed to a terminal-protocol reply.
+   228	   */
+   229	  write(data: string, typed: boolean = false): void {
+   230	    const state = this.state.getSnapshot()
+   231	    const attachment = this.attachment
+   232	    if (!state.writable || state.info === undefined || attachment === undefined || attachment.signal.aborted) return
+   233	    if (data.length === 0) return
+   234	    const bytes = new TextEncoder().encode(data).byteLength
+   235	    if (attachment.bytes + bytes > (state.environment?.maxInputBytes ?? 0)) { this.failInput(new TerminalViewError('inputFull')); return }
+   236	    this.send(attachment, { type: 'write', sequence: attachment.sequence + 1, data, ...typed ? { typed: true } : {} }, bytes)
+   237	  }
+   238	
+   239	  /**
+   240	   * Resize only from the currently writable view, ordered with keyboard input.
+   241	   * @param cols - measured column count.
+   242	   * @param rows - measured row count.
+   243	   */
+   244	  resize(cols: number, rows: number): void {
+   245	    const state = this.state.getSnapshot()
+   246	    const attachment = this.attachment
+   247	    if (!state.writable || state.info === undefined || attachment === undefined || attachment.signal.aborted) return
+   248	    if (state.info.cols === cols && state.info.rows === rows) return
+   249	    cols = Math.min(cols, state.environment?.maxCols ?? cols)
+   250	    rows = Math.min(rows, state.environment?.maxRows ?? rows)
+   251	    this.send(attachment, { type: 'resize', sequence: attachment.sequence + 1, cols, rows }, 0)
+   252	  }
+   253	
+   254	  private send(attachment: TerminalInputAttachment, command: TerminalInput, bytes: number): void {
+   255	    const frameBytes = new TextEncoder().encode(JSON.stringify(command)).byteLength + (attachment.window?.frameOverheadBytes ?? 0)
+   256	    if (attachment.bufferedBytes + frameBytes > (this.state.getSnapshot().environment?.maxBufferedBytes ?? 0)
+   257	      || (attachment.window !== undefined && frameBytes > attachment.window.maxBytes)) {
+   258	      this.failInput(new TerminalViewError('inputFull'))
+   259	      return
+   260	    }
+   261	    attachment.queued.pushBack({ command, inputBytes: bytes, frameBytes })
+   262	    attachment.sequence = command.sequence
+   263	    attachment.bytes += bytes
+   264	    attachment.bufferedBytes += frameBytes
+   265	    this.flushInput(attachment)
+   266	  }
+   267	
+   268	  private flushInput(attachment: TerminalInputAttachment): void {
+   269	    while (this.attachment === attachment && !attachment.signal.aborted && this.state.getSnapshot().writable) {
+   270	      const next = attachment.queued.popFront()
+   271	      if (next === undefined) return
+   272	      if (attachment.window !== undefined && attachment.inFlightBytes + next.frameBytes > attachment.window.maxBytes) {
+   273	        attachment.queued.pushFront(next)
+   274	        return
+   275	      }
+   276	      try { attachment.handle.send(next.command) }
+   277	      catch (error) { this.failInput(error); return }
+   278	      attachment.pending.set(next.command.sequence, { inputBytes: next.inputBytes, frameBytes: next.frameBytes })
+   279	      attachment.inFlightBytes += next.frameBytes
+   280	    }
+   281	  }
+   282	
+   283	  private failInput(error: unknown): void {
+   284	    this.fail(error)
+   285	    this.detach()
+   286	  }
+
+## ORACLE model close/dispose quiescence
+packages/api/terminal-controller/src/client/model.ts:304-343
+   304	  /**
+   305	   * Explicitly terminate this view's process independently of its DOM lifetime.
+   306	   * @returns after Host process cleanup succeeds; failures remain retryable by the owner.
+   307	   */
+   308	  close(): Promise<void> {
+   309	    if (this.closing !== undefined) return this.closing
+   310	    this.patch({ phase: 'closing', writable: false, error: undefined, issue: undefined })
+   311	    this.detach()
+   312	    this.closing = (async () => {
+   313	      // Even a refused or lost creation response may leave an allocation to close.
+   314	      await this.creation
+   315	      valueOf(await this.remote.close(this.sessionId, this.id))
+   316	      this.inventory.remove(this.id)
+   317	      this.detach()
+   318	      this.patch({ phase: 'closed', writable: false })
+   319	    })().catch((error: unknown) => { this.closing = undefined; this.fail(error); throw error })
+   320	    return this.closing
+   321	  }
+   322	
+   323	  /**
+   324	   * Stop Client work on plugin unload without closing Host terminals.
+   325	   * @returns after active and previously detached stream iterators have closed.
+   326	   */
+   327	  async dispose(): Promise<void> {
+   328	    this.mounted = false
+   329	    this.lifetime.abort()
+   330	    this.detach()
+   331	    await Promise.all(this.detaching)
+   332	  }
+   333	
+   334	  private detach(): void {
+   335	    const previous = this.stream
+   336	    this.stream = undefined
+   337	    this.attachment = undefined
+   338	    this.pendingRender?.resolve()
+   339	    this.pendingRender = undefined
+   340	    if (previous !== undefined) {
+   341	      const cleanup = previous.dispose().finally(() => { this.detaching.delete(cleanup) })
+   342	      this.detaching.add(cleanup)
+   343	    }
+
+## ORACLE terminal body missing/ended/xterm
+packages/client/ui-sidebar-terminal/src/client/terminal.tsx:24-68
+    24	export function TerminalBody({ useTabInfo, useTerminal, useTheme, view, t }: TerminalBodyProps): ReactNode {
+    25	  const { tab } = useTabInfo()
+    26	  const theme = useTheme(value => value)
+    27	  const model = view(tab.id)
+    28	  const state = useTerminal(tab.id)
+    29	  useEffect(() => model.mount(), [model])
+    30	  if (state === undefined) return null
+    31	  const newTerminal = <Button variant="primary" size={state.issue === 'missingTerminal' ? 'md' : 'sm'}
+    32	    icon={<span className={css.actionIcon} aria-hidden="true"><IconPlusOutlineRegular /></span>}
+    33	    onClick={() => { tab.actions.openTab('terminal', { replaceTab: true }) }}>
+    34	    {t('new')}
+    35	  </Button>
+    36	  if (state.issue === 'missingTerminal') return <section className={css.root} data-sidebar-terminal>
+    37	    <div className={css.empty}>
+    38	      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    39	        <rect x="3" y="5" width="22" height="19" rx="3" fill="#17191d" />
+    40	        <path d="m8 10 4 4-4 4M15 18h5" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    41	      </svg>
+    42	      <p className={css.emptyMessage} role="alert">{t('missingTerminal')}</p>
+    43	      {newTerminal}
+    44	    </div>
+    45	  </section>
+    46	  const error = state.phase === 'disconnected' ? undefined : state.issue === undefined ? state.error ?? state.info?.error : t(state.issue)
+    47	  let status: string | undefined
+    48	  if (state.phase === 'idle' || state.phase === 'loading') status = t('loading')
+    49	  else if (state.phase === 'creating' || state.phase === 'connecting' || state.phase === 'disconnected') status = t(state.phase)
+    50	  else if (state.info?.state === 'exited') status = t('exited', { code: String(state.info.exitCode ?? '—') })
+    51	  else if (state.info?.state === 'failed') status = t('unavailable')
+    52	  else if (state.phase === 'closed') status = t('closed')
+    53	  const ended = state.info?.state === 'exited' || state.phase === 'closed'
+    54	  const retry = !ended && (state.phase === 'failed' || state.phase === 'disconnected')
+    55	  const readOnly = state.phase === 'connected' && state.info?.state === 'running' && !state.writable
+    56	  return (
+    57	    <section className={css.root} data-sidebar-terminal>
+    58	      {(status !== undefined || retry || readOnly) && <div className={css.status} role="status">
+    59	        {status}
+    60	        {readOnly && <>{t('readonly')} <Button variant="outline" size="sm" onClick={() => { model.connect() }}>{t('control')}</Button></>}
+    61	        {retry && (state.info === undefined
+    62	          ? <Button variant="outline" size="sm" onClick={() => { void model.refresh() }}>{t(state.phase === 'disconnected' ? 'reconnect' : 'retry')}</Button>
+    63	          : <Button variant="outline" size="sm" onClick={() => { model.connect() }}>{t('reconnect')}</Button>)}
+    64	        {ended && newTerminal}
+    65	      </div>}
+    66	      {state.info !== undefined && <TerminalScreen state={state} model={model} visible={tab.visible} label={t('title')} theme={theme} />}
+    67	      {error !== undefined && <p className={css.error} role="alert">{t('failed', { message: error })}</p>}
+    68	    </section>
+
+## ORACLE xterm input encoding
+packages/client/ui-sidebar-terminal/src/client/terminal.tsx:72-121
+    72	/**
+    73	 * xterm.js reports the person's input and terminal-protocol replies through the same data event, so input that
+    74	 * follows a person's gesture within this window counts as typed; IME commits arrive in a later task. Scrolling is
+    75	 * not a gesture: xterm turns the wheel into arrow keys on the alternate screen, and reading must not take over.
+    76	 */
+    77	const TYPED_INPUT_WINDOW_MS = 250
+    78	const INPUT_GESTURES = ['keydown', 'beforeinput', 'paste', 'compositionend', 'drop', 'mousedown', 'touchstart'] as const
+    79	/** Focus-in and focus-out reports (DECSET 1004) that xterm.js sends when a click focuses the screen. */
+    80	const FOCUS_REPORTS = new Set(['\x1b[I', '\x1b[O'])
+    81	
+    82	/* oxlint-disable typescript/no-non-null-assertion -- React sets the DOM ref, then these effects initialize and use the emulator. */
+    83	function TerminalScreen({ state, model, visible, label, theme }: {
+    84	  state: TerminalViewState
+    85	  model: TerminalView
+    86	  visible: boolean
+    87	  label: string
+    88	  theme: ThemeSnapshot
+    89	}): ReactNode {
+    90	  const element = useRef<HTMLDivElement>(null)
+    91	  const terminal = useRef<Terminal>()
+    92	  const fit = useRef<FitAddon>()
+    93	  const colors = useRef<TerminalTheme>()
+    94	  const lastRevision = useRef(0)
+    95	  const fontFamily = terminalFontFamily(theme.fontFamilies.terminal)
+    96	  const fontSize = theme.fontSizes.terminal
+    97	  const current = useRef({ state, visible, fontFamily, fontSize })
+    98	  current.current = { state, visible, fontFamily, fontSize }
+    99	
+   100	  useLayoutEffect(() => {
+   101	    const node = element.current!
+   102	    const xterm = new Terminal({
+   103	      minimumContrastRatio: 4.5, cursorBlink: true, fontSize: current.current.fontSize, fontFamily: current.current.fontFamily,
+   104	      scrollback: current.current.state.environment?.scrollback ?? 0,
+   105	    })
+   106	    const addon = new FitAddon()
+   107	    xterm.loadAddon(addon)
+   108	    xterm.open(node)
+   109	    const palette = new TerminalTheme(xterm)
+   110	    colors.current = palette
+   111	    const cursor = observeTerminalCursor(xterm, node, () => palette.cursor)
+   112	    xterm.textarea?.setAttribute('aria-label', label)
+   113	    terminal.current = xterm
+   114	    fit.current = addon
+   115	    lastRevision.current = 0
+   116	    let gestureAt = Number.NEGATIVE_INFINITY
+   117	    const gesture = (): void => { gestureAt = performance.now() }
+   118	    for (const type of INPUT_GESTURES) node.addEventListener(type, gesture, { capture: true, passive: true })
+   119	    const input = xterm.onData((data) => {
+   120	      model.write(data, performance.now() - gestureAt < TYPED_INPUT_WINDOW_MS && !FOCUS_REPORTS.has(data))
+   121	    })
+
+## ORACLE terminal close handler/agent roster close
+packages/client/ui-sidebar-terminal/src/client/index.ts:72-125
+    72	  ctx.effect(() => ctx.sidebarRightTabs.register({
+    73	    id, kind: 'terminal', multiple: true, priority: 'builtin', title: () => t('title'),
+    74	    guide: [{ id: 'new', order: 20, title: () => t('new'), description: () => t('description'), icon: PluginArtworkTerminal }],
+    75	  }), 'ui-sidebar-terminal.type')
+    76	  ctx.effect(() => ctx.sidebarRight.registerCloseHandler('terminal', (sessionId, tab) => {
+    77	    ctx.webTerminals.close(sessionId, tab.id, tab.contentId, terminalId(sessionId, tab.id))
+    78	  }), 'ui-sidebar-terminal.close')
+    79	  const inject = (sessionId: SessionId): TerminalInjected => ({
+    80	    view: key => view(sessionId, key),
+    81	    keyedHooks: { terminal: key => view(sessionId, key).state },
+    82	  })
+    83	  const theme: TerminalBodyInjected['hooks']['theme'] = {
+    84	    getSnapshot: () => ctx.theme.getTheme(),
+    85	    subscribe: listener => ctx.on('theme/change', listener),
+    86	  }
+    87	  ctx.effect(() => ctx.slots.inject('sidebar.right.tab.guide.entry', () => ctx.slots.register({
+    88	    name: 'sidebar.right.tab.guide.entry', key: id, locale: namespace,
+    89	    inject: (sessionId): TerminalGuideInjected => ({
+    90	      hooks: { shortcuts: ctx.shortcuts.catalog },
+    91	      loadShells: signal => ctx.webTerminals.launchShells(sessionId, signal),
+    92	      selectShell: (path) => { ctx.webTerminals.selectShell(path) },
+    93	    }),
+    94	  }, TerminalGuide)), 'ui-sidebar-terminal.guide')
+    95	  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
+    96	    { name: 'sidebar.right.pane.tab', key: id, locale: namespace,
+    97	      inject: (sessionId): TerminalBodyInjected => ({ ...inject(sessionId), hooks: { theme } }),
+    98	    }, LazyTerminalBody,
+    99	  )), 'ui-sidebar-terminal.body')
+   100	  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
+   101	    { name: 'sidebar.right.pane.tab.title', key: id, locale: namespace, inject }, TerminalTitle,
+   102	  )), 'ui-sidebar-terminal.title')
+   103	  const openAgentTerminals = (sessionId: SessionId, terminals: readonly WebTerminalInfo[]): void => {
+   104	    for (const info of terminals) {
+   105	      if (info.origin !== 'agent' || info.state !== 'running' || ctx.webTerminals.isRepresented(sessionId, info.id)) continue
+   106	      const before = new Set(ctx.sidebarRight.tabsIn(sessionId).map(tab => tab.id))
+   107	      ctx.sidebarRight.openTabIn(sessionId, 'terminal', { params: { terminalId: info.id } })
+   108	      // Binding before the body mounts keeps the tab attached to this terminal across reload.
+   109	      const opened = ctx.sidebarRight.tabsIn(sessionId).find(tab => tab.kind === 'terminal' && !before.has(tab.id))
+   110	      if (opened !== undefined) ctx.webTerminals.bind(sessionId, opened.contentId, info.id)
+   111	    }
+   112	  }
+   113	  // Terminals each Session's latest roster listed under Agent control. One that leaves the roster while the Agent
+   114	  // controls it was ended by the Agent or its Session, so this window closes the tabs bound to it.
+   115	  const agentControlled = new Map<SessionId, ReadonlySet<WebTerminalId>>()
+   116	  const closeEndedAgentTerminals = (sessionId: SessionId, terminals: readonly WebTerminalInfo[]): void => {
+   117	    const listed = new Set(terminals.map(info => info.id))
+   118	    const ended = new Set([...agentControlled.get(sessionId) ?? []].filter(terminal => !listed.has(terminal)))
+   119	    const controlled = terminals.filter(info => info.origin === 'agent' && info.control === 'agent')
+   120	    agentControlled.set(sessionId, new Set(controlled.map(info => info.id)))
+   121	    if (ended.size === 0) return
+   122	    for (const tab of ctx.sidebarRight.tabsIn(sessionId)) {
+   123	      const bound = tab.kind === 'terminal' ? ctx.webTerminals.boundTerminal(sessionId, tab.contentId) : undefined
+   124	      if (bound !== undefined && ended.has(bound)) ctx.sidebarRight.closeIn(sessionId, tab.id)
+   125	    }
+
+## ORACLE sidebar close invokes close handler
+packages/client/ui-sidebar-right/src/client/service.ts:453-464
+   453	  closeIn(sessionId: SessionId, tabId: TabId): void {
+   454	    const actions = this.actionsFor(sessionId)
+   455	    const surface = this.adopted.get(sessionId)?.store.getSnapshot().bySession[sessionId]
+   456	    if (actions === undefined || surface === undefined) return
+   457	    const tab = surface.layout.tabs[tabId]
+   458	    if (tab === undefined || !canCloseTab(surface, tabId)) return
+   459	    this.removeAfterCleanup(sessionId, tab, () => { actions.closeTab(sessionId, tabId) })
+   460	  }
+   461	
+   462	  private removeAfterCleanup(sessionId: SessionId, tab: TabRecord, commit: () => void): void {
+   463	    this.closeHandlers.get(tab.kind)?.(sessionId, tab)
+   464	    commit()
+
+## ORACLE roster dispose awaits stopping
+packages/api/terminal-controller/src/client/roster.ts:75-83
+    75	  /**
+    76	   * Stop every stream.
+    77	   * @returns after every stream has closed.
+    78	   */
+    79	  async dispose(): Promise<void> {
+    80	    for (const entry of this.entries.values()) this.stop(entry)
+    81	    this.entries.clear()
+    82	    await Promise.all(this.stopping)
+    83	  }
+
+## ORACLE roster tracks disposal promises
+packages/api/terminal-controller/src/client/roster.ts:121-132
+   121	  private stop(entry: RosterEntry): void {
+   122	    if (entry.stopped) return
+   123	    entry.stopped = true
+   124	    const dispose = entry.dispose
+   125	    entry.dispose = undefined
+   126	    if (dispose !== undefined) this.track(dispose())
+   127	  }
+   128	
+   129	  private track(disposal: Promise<void>): void {
+   130	    const stopping = disposal.finally(() => { this.stopping.delete(stopping) })
+   131	    this.stopping.add(stopping)
+   132	  }

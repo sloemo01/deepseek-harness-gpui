@@ -1,0 +1,13 @@
+--- 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-primitives/src/useMenuSubmenu.ts:161-172
+   161	  const collapseFrom = (event: SyntheticEvent<HTMLDivElement>): void => {
+   162	    // React DOM normalizes text-node event targets to their parent element.
+   163	    const row = (event.target as Element).closest('button[role="menuitem"]')
+   164	    if (row === null || row.getAttribute('aria-haspopup') === 'menu') return
+   165	    const rootRows = searchRowsRef.current ?? listRef.current
+   166	    if (rootRows !== null && row.closest(menuPopupSelector) === rootRows) collapse()
+   167	  }
+   168	  return {
+   169	    entry, panelRef, parentAnchor, measured, page, hidden,
+   170	    contains,
+   171	    activeList: (focused: Node | null) => page || contains(focused) ? panelRef.current : searchRowsRef.current ?? listRef.current,
+   172	    returnToParent: (): boolean => {

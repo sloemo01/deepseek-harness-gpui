@@ -1,0 +1,19 @@
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-chat/src/client/chat/ReasoningContent.tsx:9-26
+     9	/**
+    10	 * Render compact reasoning with caller-supplied labels or Chat's defaults.
+    11	 * @param props - display text, streaming state, optional localized labels, and the Factory's locale seat; no Session is required.
+    12	 * @returns the standard reasoning content; supplied labels are used without merging defaults.
+    13	 */
+    14	export const ReasoningContent = memo(function ReasoningContent({ text, running, labels, t }: FactoryComponentPropsOf<'conversation.chat.reasoning.content'>) {
+    15	  const resolvedLabels = useMemo(() => labels ?? markdownLabels(t), [labels, t])
+    16	  return <MarkdownText text={text} streaming={running} labels={resolvedLabels} variant="compact" />
+    17	})
+    18	
+    19	/**
+    20	 * Render the default Body through the same Factory available to third-party wrappers.
+    21	 * @param props - display-ready reasoning and the framework's Factory renderer.
+    22	 * @returns an occurrence of the official reasoning Content Factory.
+    23	 */
+    24	export function DefaultReasoningBody({ text, running, renderFactorySlot }: ReasoningBodyProps) {
+    25	  return renderFactorySlot('conversation.chat.reasoning.content', { text, running })
+    26	}

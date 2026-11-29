@@ -1,0 +1,533 @@
+{
+  "lane": "commands-catalog-residual",
+  "generated_at": "2026-11-29T08:47:20.667337Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "rust_checkout_head_when_inspected": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_repo_status_porcelain_empty": true,
+  "oracle_expected_catalog": [
+    {
+      "definitionId": "@deepseek-ai/dsh-command-compact",
+      "name": "compact",
+      "description": "Compact older conversation history"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-session-log-export",
+      "name": "export",
+      "description": "Download this Session log as a ZIP archive"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-feedback",
+      "name": "feedback",
+      "description": "Record feedback about this session",
+      "input": {
+        "hint": "<text>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-goal",
+      "name": "goal",
+      "description": "Set or view the goal for a long-running task",
+      "input": {
+        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+        "attachments": true
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-permission-presets",
+      "name": "permission",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "input": {
+        "hint": "<preset>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-plan-mode",
+      "name": "plan",
+      "description": "Enter or leave plan mode",
+      "input": {
+        "hint": "[off|message]",
+        "attachments": true
+      }
+    }
+  ],
+  "oracle_expected_order": [
+    "compact",
+    "export",
+    "feedback",
+    "goal",
+    "permission",
+    "plan"
+  ],
+  "oracle_order_rule": "name-sorted descriptors after scoped shadowing",
+  "oracle_registration_checks": [
+    {
+      "command": "compact",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    {
+      "command": "export",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    {
+      "command": "feedback",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    {
+      "command": "goal",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    {
+      "command": "permission",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    {
+      "command": "plan",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    }
+  ],
+  "oracle_references": {
+    "compact": {
+      "file": "packages/compaction/command-compact/src/index.ts",
+      "lines": {
+        "definitionId": 3,
+        "name": 104,
+        "description": 105
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    "export": {
+      "file": "packages/session-query/session-log-export/src/index.ts",
+      "lines": {
+        "definitionId": 82,
+        "name": 83,
+        "description": 84
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    "feedback": {
+      "file": "packages/feedback/command-feedback/src/index.ts",
+      "lines": {
+        "definitionId": 8,
+        "name": 122,
+        "description": 123,
+        "input_hint": 124
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    "goal": {
+      "file": "packages/goal/command-goal/src/index.ts",
+      "lines": {
+        "definitionId": 3,
+        "name": 195,
+        "description": 196,
+        "input_hint": 197
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    "permission": {
+      "file": "packages/interaction/permission-presets/src/index.ts",
+      "lines": {
+        "definitionId": 264,
+        "name": 265,
+        "description": 266,
+        "input_hint": 267
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    "plan": {
+      "file": "packages/plan/plan-mode/src/index.ts",
+      "lines": {
+        "definitionId": 22,
+        "name": 252,
+        "description": 253,
+        "input_hint": 254
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    "list_sort": {
+      "file": "packages/interaction/commands/src/index.ts",
+      "lines": {
+        "remote_list": 315,
+        "sort": 319
+      }
+    },
+    "descriptor_projection": {
+      "file": "packages/interaction/commands/src/index.ts",
+      "lines": {
+        "descriptor": 218
+      }
+    }
+  },
+  "candidate_references": {
+    "backend_registry_field": {
+      "file": "rust/apps/web/src/backend.rs",
+      "lines": {
+        "canonical_comment": 2219,
+        "construct_empty_runtime": 2544,
+        "accessor": 2634,
+        "endpoint_registration": 5063,
+        "endpoint_live_read": 5070
+      }
+    },
+    "command_runtime": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "lines": {
+        "constructor": 559,
+        "empty_global_layer": 569,
+        "register": 608,
+        "list": 665,
+        "sort_by_name": 672
+      }
+    },
+    "profile_commands_factory": {
+      "file": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "lines": {
+        "provide_commands_service": 993,
+        "provide_js_mirror": 997,
+        "factory_construct_second_runtime": 1013,
+        "default_factory_registration": 1430
+      }
+    },
+    "js_mirror": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "lines": {
+        "canonical_claim": 2,
+        "runtime_field": 33,
+        "mirror_command": 134,
+        "register_into_mirror_runtime": 161
+      }
+    },
+    "desktop_router": {
+      "file": "rust/apps/dsh/src/desktop_remote.rs",
+      "lines": {
+        "install_signature": 751,
+        "plugin_manager_parameter": 758,
+        "backend_open": 760,
+        "inventory_capture": 779,
+        "inventory_loop": 815,
+        "route_register": 820,
+        "missing_route_defect_comment": 810,
+        "runtime_regression_test": 2379,
+        "test_only_requires_array": 2430
+      }
+    },
+    "router_404": {
+      "file": "rust/crates/host/src/rpc.rs",
+      "lines": {
+        "lookup": 251,
+        "not_found": 254
+      }
+    },
+    "wire_shape": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/types.rs",
+      "lines": {
+        "input_attachments_skip_none": 141,
+        "descriptor_struct": 179,
+        "descriptor_rename_camel_case": 178
+      }
+    },
+    "gpui_caller": {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": {
+        "commands_list_literal": 12037
+      }
+    }
+  },
+  "candidate_checks": {
+    "oracle_catalog_exactly_six": true,
+    "oracle_order_name_sorted": true,
+    "backend_commands_list_registered": true,
+    "backend_reads_backend_owned_registry": true,
+    "backend_constructs_own_empty_registry": true,
+    "runtime_constructor_initializes_empty_global_layer": true,
+    "runtime_sorts_by_name": true,
+    "profile_factory_constructs_separate_registry": true,
+    "profile_commands_mirror_registers_into_factory_runtime": true,
+    "exactly_two_production_command_runtime_instances": true,
+    "no_backend_registry_registration_use": true,
+    "desktop_registers_dispatcher_inventory": true,
+    "host_404_only_unregistered": true,
+    "wire_omits_absent_optional_fields": true,
+    "gpui_calls_commands_list": true,
+    "unary_client_surfaces_non_success_http": true,
+    "desktop_regression_test_pins_exact_catalog": false
+  },
+  "production_command_runtime_new_occurrences": [
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/web/src/backend.rs:2544:            command_runtime: Arc::new(CommandRuntime::new()),",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1013:            runtime: Arc::new(CommandRuntime::new()),",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:180:        let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:314:        let command_runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:150:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:173:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:202:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:237:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:256:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:279:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:318:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:339:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:357:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:377:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:399:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:428:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:485:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:532:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:566:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:602:    let runtime = Arc::new(CommandRuntime::new());",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/tests.rs:632:    let runtime = Arc::new(CommandRuntime::new());"
+  ],
+  "production_command_runtime_new_filtered": [
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/web/src/backend.rs:2544:            command_runtime: Arc::new(CommandRuntime::new()),",
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1013:            runtime: Arc::new(CommandRuntime::new()),"
+  ],
+  "backend_command_runtime_use_occurrences": [
+    "2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/web/src/backend.rs:5070:                encode(backend.command_runtime().list(Some(&scope)))"
+  ],
+  "native_metadata_observations": {
+    "compact": {
+      "file": "rust/crates/compaction/command-compact/src/units/u037a/mod.rs",
+      "present": {
+        "\"@deepseek-ai/dsh-command-compact\"": true,
+        "\"compact\".to_string()": true,
+        "\"Compact older conversation history\".to_string()": true
+      }
+    },
+    "goal": {
+      "file": "rust/crates/goal/command-goal/src/units/u035b/mod.rs",
+      "present": {
+        "@deepseek-ai/dsh-command-goal": true,
+        "COMMAND_NAME: &str = \"goal\"": true,
+        "COMMAND_DESCRIPTION: &str = \"Set or view the goal for a long-running task\"": true,
+        "COMMAND_INPUT_HINT: &str = \"[<objective>|clear|edit <objective>|pause|resume]\"": true,
+        "attachments: true": true
+      }
+    },
+    "permission": {
+      "file": "rust/crates/interaction/permission-presets/src/units/u006b/types.rs",
+      "present": {
+        "@deepseek-ai/dsh-permission-presets": true,
+        "PERMISSION_COMMAND_NAME: &str = \"permission\"": true,
+        "Switch the permission preset (sandbox mode + approval policy)": true,
+        "PERMISSION_COMMAND_INPUT_HINT: &str = \"<preset>\"": true
+      }
+    },
+    "plan": {
+      "file": "rust/crates/plan/plan-mode/src/units/u032b/controller.rs",
+      "present": {
+        "@deepseek-ai/dsh-plan-mode": true,
+        "PLAN_COMMAND_NAME: &str = \"plan\"": true,
+        "PLAN_COMMAND_DESCRIPTION: &str = \"Enter or leave plan mode\"": true,
+        "PLAN_COMMAND_INPUT_HINT: &str = \"[off|message]\"": true,
+        "attachments: true": true
+      }
+    },
+    "feedback": {
+      "file": "rust/crates/feedback/command-feedback/src/units/u004c/mod.rs",
+      "complete_registration_metadata_present": false
+    },
+    "export": {
+      "file": "rust/crates/session-query/session-log-export/src/units/u030b/mod.rs",
+      "complete_registration_metadata_present": false
+    }
+  },
+  "static_predicted_commands_list_value": [],
+  "source_blob_sha256": {
+    "rust/apps/web/src/backend.rs": "ecb0fc34ff33ac4fce981497e607000ce859e68687120f7df852bae69a4188b7",
+    "rust/crates/interaction/commands/src/units/u007c/runtime.rs": "5107c99683ebceab1db4e6419108656867e815fa50d498ddcac41c1f3e806205",
+    "rust/crates/interaction/commands/src/units/u007c/types.rs": "612963bd1857f332cf6373973b44d44d8d22f5b1fc818fa17445cd9988882940",
+    "rust/apps/dsh/src/desktop_remote.rs": "ee12981ba84f2d8fd713609ebb402ef67d1e0eae1fca3dd7824105122c12035e",
+    "rust/crates/host/src/rpc.rs": "f49dfde52f0e2dcdf4557c1e8e4556cf57c608350dc5dc8a3a79e897e6b04f58",
+    "rust/apps/dsh-gpui/src/main.rs": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc",
+    "rust/apps/dsh-gpui/src/remote.rs": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+    "rust/crates/boot/app-boot/src/units/u093a/factories.rs": "3be9e8357c7b2519edc65dd89021c07e5ef4672ead6445101efcf568d296e7e1",
+    "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs": "5881b0a712dbb11c5d3777f900ef9e1075e1ff567761e4830a2eeeccea2c845f",
+    "rust/crates/compaction/command-compact/src/units/u037a/mod.rs": "a7d651bb4400e78fb6bbe8e9d756beab2d91be5484498a9d930e119e837be081",
+    "rust/crates/goal/command-goal/src/units/u035b/mod.rs": "1da5a5629e8d92becce201d6f853b0082de5921b1fafc3192306194cc7d3a79d",
+    "rust/crates/interaction/permission-presets/src/units/u006b/types.rs": "786771e9ba28d8d94f5beaf755b841a6ff1981f308812e13e274f2ac336b3802",
+    "rust/crates/plan/plan-mode/src/units/u032b/controller.rs": "9c97ea0e33d312310f0f2b46b64aaf5c21d9eb64c3d334d335192cd398e4dc44"
+  },
+  "fleet45_overlap": {
+    "fleet45_lane_result": "pass at 94dca89161d346718661593dcac0d0b06be36273",
+    "not_copied": "candidate blobs and control flow mechanically re-read at exact 2af33fae",
+    "missing_route_404": "fixed statically: dispatcher inventory route registration remains present",
+    "exact_catalog": "regressed/changed: fleet45 handwritten exact catalog file rust/apps/web/src/command_handlers.rs is absent and replacement live-registry composition is split",
+    "blob_comparison_artifact": "fleet45-relevant-blob-comparison.json"
+  },
+  "static_pass_fail_matrix": [
+    {
+      "surface": "oracle catalog metadata",
+      "expected": "six exact first-party rows",
+      "actual": "all oracle registration literals found in TypeScript oracle",
+      "status": "pass"
+    },
+    {
+      "surface": "oracle ordering",
+      "expected": "compact, export, feedback, goal, permission, plan from name sort",
+      "actual": "expected array is exactly name-sorted and candidate runtime sorts by name",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list route registration",
+      "expected": "desktop Host exposes implemented dispatcher unary endpoints, preventing 404",
+      "actual": "dispatcher inventory is captured and every endpoint is registered on router",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list catalog population",
+      "expected": "endpoint reads the same canonical registry receiving first-party command registrations",
+      "actual": "endpoint reads BrowserBackend-owned empty CommandRuntime; profile mirror registers into a distinct CommandsFactory-owned CommandRuntime",
+      "status": "fail"
+    },
+    {
+      "surface": "exact six-command runtime result",
+      "expected": "six oracle rows",
+      "actual": "statically predicted empty array [] because no production path registers into backend.command_runtime(); fresh runtime confirmation blocked by missing fleet50 manifest",
+      "status": "fail"
+    },
+    {
+      "surface": "regression coverage",
+      "expected": "commands/list regression test pins exact oracle catalog, not merely array type",
+      "actual": "desktop_remote test only asserts result.value.is_array(), so the empty-array defect passes coverage",
+      "status": "fail"
+    },
+    {
+      "surface": "wire optional metadata shape",
+      "expected": "absent input/definition/attachments omitted; camelCase descriptor",
+      "actual": "types.rs retains skip_serializing_if and camelCase shape",
+      "status": "pass"
+    }
+  ],
+  "defects": [
+    {
+      "id": "commands-catalog-registry-split-empty-catalog",
+      "classification": "new/changed at candidate relative to fleet45 pass; fleet45/historical 404 defect remains fixed",
+      "severity": "high",
+      "summary": "commands/list is routed and returns HTTP 200, but the exact-candidate runtime returns an empty catalog because the endpoint reads a BrowserBackend-owned CommandRuntime that starts empty and is never the registry receiving command registrations; the production profile CommandsFactory creates a second CommandRuntime for registrations.",
+      "expected": "HTTP 200 result.value exactly oracle-catalog.expected.json in order compact/export/feedback/goal/permission/plan",
+      "actual": "HTTP 200 result.ok=true but result.value == [] at 2026-11-29T08:56:40.118321Z",
+      "reproduction_steps": [
+        "Verify /Users/devin/dsh-fleet50-runtime/build-manifest.json candidate_commit and validation_head equal 2af33fae601a4cfcadca2582fa313f4737286564 and sha256/size match both binaries.",
+        "Acquire mkdir lock /tmp/dsh50-runtime-lock.",
+        "Launch /Users/devin/dsh-fleet50-runtime/dsh desktop-host /Users/devin/dsh-central-baea <temp-project> with the fd-3 desktop control channel and private desktop-auth credential.",
+        "POST session/create with {\"request\":{\"cwd\":<temp-workspace>}}.",
+        "POST the GPUI-shaped unary envelope to /api/commands/list with {\"agentId\":<sessionId>}.",
+        "Observe HTTP 200 {\"result\":{\"ok\":true,\"value\":[]}} instead of the six oracle rows."
+      ],
+      "static_proof": {
+        "backend_empty_construction": "rust/apps/web/src/backend.rs line 2544",
+        "backend_endpoint_read": "rust/apps/web/src/backend.rs line 5070",
+        "profile_separate_construction": "rust/crates/boot/app-boot/src/units/u093a/factories.rs line 1013",
+        "mirror_registration_target": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs line 161",
+        "only_production_instances": "rust/apps/web/src/backend.rs:2544 and rust/crates/boot/app-boot/src/units/u093a/factories.rs:1013"
+      },
+      "runtime_evidence": {
+        "launch_at": "2026-11-29T08:56:38.821885Z",
+        "ready_at": "2026-11-29T08:56:40.112369Z",
+        "session_create_status": 200,
+        "commands_list_status": 200,
+        "response_finished_at": "2026-11-29T08:56:40.118321Z",
+        "actual_value": [],
+        "exact_oracle_catalog_equal": false,
+        "not_404": true,
+        "shutdown_returncode": 0
+      },
+      "kind": "product-runtime"
+    },
+    {
+      "id": "commands-list-regression-test-underpins-empty-array",
+      "classification": "new coverage defect accompanying the catalog regression",
+      "severity": "medium",
+      "summary": "desktop_remote_commands_list_serves_the_session_command_catalog only asserts is_array(), so it passes for the observed empty catalog and does not pin the exact six-command oracle contract.",
+      "expected": "assert decoded value equals the exact oracle catalog array including ordering/metadata/input attachments",
+      "actual": "rust/apps/dsh/src/desktop_remote.rs line 2430 only requires an array; the runtime defect returned [] and would satisfy that assertion",
+      "reproduction_steps": [
+        "Inspect the exact candidate test body; no compact/export/feedback/goal/permission/plan rows or equality assertion appear after the test name."
+      ],
+      "kind": "test-coverage"
+    }
+  ],
+  "runtime_confirmation": {
+    "status": "confirmed-empty-array",
+    "runtime_summary": "runtime-summary.json",
+    "commands_list_comparison": "commands-list-comparison.json",
+    "http_status": 200,
+    "actual_value": [],
+    "response_finished_at": "2026-11-29T08:56:40.118321Z",
+    "binary_built_at": "2026-11-29T08:54:13.563823+00:00"
+  }
+}

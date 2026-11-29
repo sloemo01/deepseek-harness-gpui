@@ -1,0 +1,9 @@
+{
+  "lane": "terminal-basic-lifecycle-residual",
+  "status": "fail",
+  "summary": "Fresh exact-candidate runtime completed under the fleet50 lock: basic create/attach/input/output/resize/close/restart probes passed and close/create overlap leaked zero terminals. Runtime confirmed residual abrupt-attach no-release broadcast and nondeterministic terminal ordering, plus the new shell-ordering regression ([bash,zsh] despite zsh default). Exact static comparison confirms 12 total defects: 10 residual/changed fleet45 overlaps, one broadened residual cleanup defect, and one new shell ordering defect; close/create ordering is fixed.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/terminal-basic-lifecycle-residual",
+  "defect_count": 12,
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "binary_built_at": "2026-11-29T08:54:13.563823+00:00"
+}

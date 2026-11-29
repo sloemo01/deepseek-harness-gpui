@@ -1,0 +1,19 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/web/src/backend.rs:2488-2505
+  2488	        let (services, shared) = crate::command_plane::command_plane_services(
+  2489	            workspace.clone(),
+  2490	            projections.clone(),
+  2491	            settings.clone(),
+  2492	            api_key_resolver.clone(),
+  2493	            attachments,
+  2494	            runtime.clone(),
+  2495	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+  2496	                tool_registry,
+  2497	                api_key_resolver,
+  2498	            ),
+  2499	            crate::command_plane::ComposedModelRoute {
+  2500	                provider: default_model.provider.clone(),
+  2501	                model: default_model.model.clone(),
+  2502	            },
+  2503	            cwd.clone(),
+  2504	            Some(titles),
+  2505	        );

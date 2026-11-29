@@ -1,0 +1,157 @@
+     1	/** Root/subcall Tool composition with one keyed atomic dispatch path. */
+     2	import { memo, useCallback, useMemo, type ReactNode } from 'react'
+     3	import type { ToolCallBlock } from '@deepseek-ai/dsh-client-ui-chat/client'
+     4	import type { ToolCallOwnerProps, ToolCallPhaseProps, ToolTreeProps } from '../contract/slots.ts'
+     5	import { toolRowModel } from './models/tool-call-model.ts'
+     6	import { GenericToolCard } from './toolviews/GenericToolCard.tsx'
+     7	import css from './ToolCallTree.module.css'
+     8	
+     9	function toolCallPhase(block: ToolCallBlock): ToolCallPhaseProps {
+    10	  if ('kind' in block) return { phase: 'result', block }
+    11	  return block.phase === 'preparing' ? { phase: 'preparing', block } : { phase: 'start', block }
+    12	}
+    13	
+    14	/** Resolve a Tool call's wire name from its current stage. */
+    15	function callName(call: ToolCallPhaseProps): string {
+    16	  return call.phase === 'result' ? call.block.call?.name ?? '' : call.block.name
+    17	}
+    18	
+    19	/** One atomic call dispatched through the Tool-owned keyed slot. */
+    20	const ToolCall = memo(function ToolCall({
+    21	  renderSlot, callId, toolName, call, openFile, renderFallback, cwd, home, inspectCall, loadImage, useDisclosure, children,
+    22	}: Pick<ToolTreeProps, 'renderSlot' | 'openFile' | 'cwd' | 'inspectCall' | 'loadImage' | 'useDisclosure'> & {
+    23	  renderFallback: (owner: ToolCallOwnerProps) => ReactNode
+    24	  callId: string
+    25	  toolName: string
+    26	  call: ToolCallPhaseProps
+    27	  home?: string | undefined
+    28	  children?: ReactNode
+    29	}) {
+    30	  const owner: ToolCallOwnerProps = useMemo(() => ({
+    31	    callId,
+    32	    toolName,
+    33	    ...call,
+    34	    openFile,
+    35	    cwd,
+    36	    home,
+    37	    loadImage,
+    38	    useDisclosure,
+    39	    inspect: inspectCall === undefined ? undefined : () => { inspectCall(callId) },
+    40	  }), [callId, toolName, call, openFile, cwd, home, loadImage, inspectCall, useDisclosure])
+    41	  const autoReviewDenied = useMemo(
+    42	    () => call.phase === 'result' && toolRowModel(toolName, call.block).autoReviewDenial !== null,
+    43	    [toolName, call],
+    44	  )
+    45	  return (
+    46	    <div
+    47	      className={css.callRow}
+    48	      data-chat-anchor-key={`call:${callId}`}
+    49	      data-chat-call-id={callId}
+    50	    >
+    51	      {autoReviewDenied
+    52	        ? renderFallback(owner)
+    53	        : renderSlot('tool.call.toolview', owner, {
+    54	          entryKey: toolName,
+    55	          fallback: renderFallback(owner),
+    56	        })}
+    57	      {children}
+    58	    </div>
+    59	  )
+    60	})
+    61	
+    62	const ToolCallBranch = memo(function ToolCallBranch({
+    63	  renderSlot, block, cwd, home, openFile, renderFallback, inspectCall, loadImage, useDisclosure,
+    64	}: Pick<ToolTreeProps, 'renderSlot' | 'cwd' | 'openFile' | 'inspectCall' | 'loadImage' | 'useDisclosure'> & {
+    65	  renderFallback: (owner: ToolCallOwnerProps) => ReactNode
+    66	  block: ToolCallBlock
+    67	  home?: string | undefined
+    68	}) {
+    69	  const call = useMemo(() => toolCallPhase(block), [block])
+    70	  return (
+    71	    <ToolCall
+    72	      renderSlot={renderSlot}
+    73	      callId={call.block.callId}
+    74	      toolName={callName(call)}
+    75	      call={call}
+    76	      openFile={openFile}
+    77	      renderFallback={renderFallback}
+    78	      cwd={cwd}
+    79	      home={home}
+    80	      inspectCall={inspectCall}
+    81	      useDisclosure={useDisclosure}
+    82	      loadImage={loadImage}
+    83	    >
+    84	      {call.phase !== 'preparing' && call.block.subCalls.length > 0 ? (
+    85	        <div className={css.subCalls} data-subcalls>
+    86	          {call.block.subCalls.map(child => (
+    87	            <ToolCallBranch
+    88	              key={child.callId}
+    89	              renderSlot={renderSlot}
+    90	              block={child}
+    91	              cwd={cwd}
+    92	              home={home}
+    93	              openFile={openFile}
+    94	              renderFallback={renderFallback}
+    95	              inspectCall={inspectCall}
+    96	              useDisclosure={useDisclosure}
+    97	              loadImage={loadImage}
+    98	            />
+    99	          ))}
+   100	        </div>
+   101	      ) : null}
+   102	    </ToolCall>
+   103	  )
+   104	})
+   105	
+   106	/**
+   107	 * Render one root Tool call and its recursive children through the same
+   108	 * atomic keyed dispatch.
+   109	 * @param props - whole-Tool owner data and the Tool-owned child-slot share.
+   110	 * @returns the Tool call tree.
+
+--- css ---
+     1	.callRow {
+     2	  border-radius: var(--dsw-radius-sm);
+     3	}
+     4	
+     5	.subCalls {
+     6	  display: flex;
+     7	  flex-direction: column;
+     8	  gap: 4px;
+     9	  margin: 4px 0 2px 22px;
+    10	  padding-left: 8px;
+    11	  border-left: 0.5px solid var(--dsw-alias-border-l2);
+    12	}
+
+--- model parent ---
+   385	  const variant = classifyTool(toolName)
+   386	  const titleKey = toolTitleKey(toolName)
+   387	  const done = 'kind' in block
+   388	  const argsRaw = done ? block.call?.argsRaw ?? '' : block.phase === 'start' ? block.argsRaw : null
+   389	  // Result metadata marks a settled call that did not finish every requested effect.
+   390	  const stopped = done && typeof block.meta === 'object' && block.meta !== null
+   391	    && !Array.isArray(block.meta) && (block.meta as Record<string, unknown>).stopped === true
+   392	  const patch = toolName === 'apply_patch' ? patchSummary(block.args, cwd, home) : undefined
+   393	  const primary = patch ?? argumentSummary(variant, block.args, cwd, home)
+   394	  const argumentPath = primary.filePath ?? (argsRaw === null ? undefined : deriveFilePath(variant, argsRaw))
+   395	  const recordedPath = done ? recordedAbsolutePath(block.meta, 'path') : undefined
+   396	  const usableArgumentPath = (path: string) => isAbsoluteWorkspacePath(path)
+   397	    || done && !block.isError && block.parentCallId === undefined
+   398	  const canUseArgumentPath = argumentPath !== undefined && usableArgumentPath(argumentPath)
+   399	  // A lone added or updated file keeps the whole-summary link; several files or a move link each file.
+   400	  const fileTargets = patch !== undefined && (patch.targets.length > 1 || patch.targets.some(target => target.from !== undefined))
+   401	    ? patch.targets.map(target => target.filePath === undefined || usableArgumentPath(target.filePath) ? target
+   402	      : { ...target, filePath: undefined })
+   403	    : undefined
+   404	  const filePath = argumentPath === undefined ? undefined
+   405	    : recordedPath ?? (canUseArgumentPath ? argumentPath : undefined)
+   406	  const state: ToolRowState = !done ? block.phase === 'preparing' ? 'preparing' : 'running'
+   407	    : block.error?.code === 'interrupted' ? 'stopped'
+   408	      : block.isError || stopped ? 'error' : 'ok'
+   409	  // The argument view serves every stage; the raw text is the fallback when it carries nothing useful.
+   410	  // An incomplete patch keeps an empty summary instead of falling back to the raw patch text.
+   411	  const base = toolName === 'apply_patch' || primary.summary !== '' || argsRaw === null ? primary.summary
+   412	    : argsRaw === '' ? block.callId
+   413	      : abbreviateHomePath(relativizeToCwd(deriveSummary(variant, argsRaw), cwd), home)
+   414	  const summary = [titleKey === 'tool.title.generic' ? toolName : '', base].filter(Boolean).join(' · ')
+   415	  // The empty string is "no text" for both derived result fields: a settled

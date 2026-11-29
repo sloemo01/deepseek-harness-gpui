@@ -1,0 +1,657 @@
+===== native_shell_schema: rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:779-870 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+  779	fn shell_parameters(kind: ShellToolKind) -> Map<String, Value> {
+  780	    let command_name = kind.tool_name();
+  781	    json!({
+  782	        "type": "object",
+  783	        "additionalProperties": false,
+  784	        "required": ["description", "command"],
+  785	        "properties": {
+  786	            "description": {
+  787	                "type": "string",
+  788	                "description": "Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: \"ls\" → \"List files in current directory\"; \"git status\" → \"Show working tree status\"; \"npm install\" → \"Install package dependencies\"."
+  789	            },
+  790	            "command": {
+  791	                "type": "string",
+  792	                "description": format!("The {command_name} command to execute.")
+  793	            },
+  794	            "timeoutMs": {
+  795	                "type": "number",
+  796	                "description": "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
+  797	            },
+  798	            "workdir": {
+  799	                "type": "string",
+  800	                "description": "Working directory for this command. Defaults to the session workspace; a relative path is resolved against it."
+  801	            },
+  802	            "run_in_background": {
+  803	                "type": "boolean",
+  804	                "description": "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it."
+  805	            },
+  806	            "sandbox_permissions": {
+  807	                "type": "string",
+  808	                "enum": ["workspace-write", "danger-full-access"],
+  809	                "description": dsh_sandbox_sandbox::units::u110b::sandbox_permissions_description(kind.subject())
+  810	            },
+  811	            "justification": {
+  812	                "type": "string",
+  813	                "description": "Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. Use the language of the user’s current request."
+  814	            }
+  815	        }
+  816	    })
+  817	    .as_object()
+  818	    .expect("shell parameters object")
+  819	    .clone()
+  820	}
+  821	
+  822	fn stream_schema() -> Value {
+  823	    json!({
+  824	        "type": "object",
+  825	        "additionalProperties": false,
+  826	        "required": ["text", "truncated"],
+  827	        "properties": {
+  828	            "text": { "type": "string" },
+  829	            "truncated": { "type": "boolean" },
+  830	            "spillPath": { "type": "string" }
+  831	        }
+  832	    })
+  833	}
+  834	
+  835	fn shell_output_schema() -> Value {
+  836	    let foreground = json!({
+  837	        "type": "object",
+  838	        "additionalProperties": false,
+  839	        "required": ["kind", "cwd", "exitCode", "signal", "timedOut", "aborted", "timeoutMs", "stdout", "stderr"],
+  840	        "properties": {
+  841	            "kind": { "type": "string", "const": "foreground" },
+  842	            "cwd": { "type": "string" },
+  843	            "exitCode": { "oneOf": [{ "type": "number" }, { "type": "null" }] },
+  844	            "signal": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+  845	            "timedOut": { "type": "boolean" },
+  846	            "aborted": { "type": "boolean" },
+  847	            "stopped": { "type": "string" },
+  848	            "timeoutMs": { "type": "number" },
+  849	            "stdout": stream_schema(),
+  850	            "stderr": stream_schema(),
+  851	            "sandbox": {
+  852	                "type": "object",
+  853	                "additionalProperties": false,
+  854	                "required": ["mode", "denied"],
+  855	                "properties": {
+  856	                    "mode": { "type": "string" },
+  857	                    "denied": { "type": "boolean" },
+  858	                    "enforcement": { "type": "string" },
+  859	                    "runnerFailed": { "type": "boolean" }
+  860	                }
+  861	            }
+  862	        }
+  863	    });
+  864	    json!({
+  865	        "oneOf": [
+  866	            foreground,
+  867	            {
+  868	                "type": "object",
+  869	                "additionalProperties": false,
+  870	                "required": ["kind", "jobId", "cwd"],
+
+===== native_shell_render: rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1060-1115 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+ 1060	    }
+ 1061	    let spill = stream
+ 1062	        .get("spillPath")
+ 1063	        .and_then(Value::as_str)
+ 1064	        .unwrap_or("(unavailable)");
+ 1065	    format!("{text}\n[output truncated; full output: {spill}]")
+ 1066	}
+ 1067	
+ 1068	fn render_shell_result(value: &Value) -> String {
+ 1069	    match value.get("kind").and_then(Value::as_str) {
+ 1070	        Some("background") => {
+ 1071	            return format!(
+ 1072	                "[running in background job {}]",
+ 1073	                value
+ 1074	                    .get("jobId")
+ 1075	                    .and_then(Value::as_str)
+ 1076	                    .unwrap_or_default()
+ 1077	            );
+ 1078	        }
+ 1079	        Some("promoted") => {
+ 1080	            let output = value
+ 1081	                .get("output")
+ 1082	                .and_then(Value::as_str)
+ 1083	                .unwrap_or_default();
+ 1084	            let body = if output.is_empty() {
+ 1085	                String::new()
+ 1086	            } else if output.ends_with('\n') {
+ 1087	                output.to_owned()
+ 1088	            } else {
+ 1089	                format!("{output}\n")
+ 1090	            };
+ 1091	            return format!(
+ 1092	                "{}[still running after {}ms; moved to background job {}]",
+ 1093	                body,
+ 1094	                value
+ 1095	                    .get("timeoutMs")
+ 1096	                    .and_then(Value::as_f64)
+ 1097	                    .unwrap_or_default(),
+ 1098	                value
+ 1099	                    .get("jobId")
+ 1100	                    .and_then(Value::as_str)
+ 1101	                    .unwrap_or_default()
+ 1102	            );
+ 1103	        }
+ 1104	        _ => {}
+ 1105	    }
+ 1106	    let stdout = rendered_stream(value.get("stdout"));
+ 1107	    let stderr = rendered_stream(value.get("stderr"));
+ 1108	    let mut body = stdout;
+ 1109	    if !stderr.is_empty() {
+ 1110	        if !body.is_empty() && !body.ends_with('\n') {
+ 1111	            body.push('\n');
+ 1112	        }
+ 1113	        body.push_str("[stderr]\n");
+ 1114	        body.push_str(&stderr);
+ 1115	    }
+
+===== native_bash_job_source_outcome: rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1438-1515 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+ 1438	        Ok(JobSourceRead {
+ 1439	            text: String::from_utf8_lossy(&read.bytes).into_owned(),
+ 1440	            next_offset: read.next_offset,
+ 1441	            lossy: read.lossy,
+ 1442	            spill_path: None,
+ 1443	        })
+ 1444	    })
+ 1445	}
+ 1446	
+ 1447	fn bash_job_outcome(result: &BashRunResult) -> JobOutcome {
+ 1448	    let killed = result.signal.is_some() || result.aborted || result.timed_out;
+ 1449	    let mut detail = if killed {
+ 1450	        result.signal.map_or_else(
+ 1451	            || "killed before exit".to_owned(),
+ 1452	            |signal| format!("signal: {}", signal_name(signal)),
+ 1453	        )
+ 1454	    } else {
+ 1455	        format!("exit code: {}", result.exit_code.unwrap_or(0))
+ 1456	    };
+ 1457	    let mut notes = Vec::new();
+ 1458	    if let Some(sandbox) = &result.sandbox {
+ 1459	        if sandbox.runner_failed {
+ 1460	            notes.push(format!(
+ 1461	                "[sandbox: the sandbox runner itself failed under {} mode — the command did not run; this is a sandbox problem, not a command failure]",
+ 1462	                sandbox.mode.as_str()
+ 1463	            ));
+ 1464	        } else if sandbox.denied {
+ 1465	            notes.push(sandbox_denial_marker(sandbox.mode));
+ 1466	            notes.push(dsh_sandbox_sandbox::units::u110b::escalation_hint_marker(
+ 1467	                "command",
+ 1468	            ));
+ 1469	        }
+ 1470	    }
+ 1471	    if !notes.is_empty() {
+ 1472	        detail.push_str("; ");
+ 1473	        detail.push_str(&notes.join(" "));
+ 1474	    }
+ 1475	    JobOutcome {
+ 1476	        status: if killed {
+ 1477	            JobOutcomeStatus::Killed
+ 1478	        } else {
+ 1479	            JobOutcomeStatus::Completed
+ 1480	        },
+ 1481	        detail: Some(detail),
+ 1482	        exit_code: if killed {
+ 1483	            None
+ 1484	        } else {
+ 1485	            Some(result.exit_code.unwrap_or(0) as f64)
+ 1486	        },
+ 1487	        result: None,
+ 1488	    }
+ 1489	}
+ 1490	
+ 1491	fn start_bash_job(
+ 1492	    jobs: Arc<JobsService>,
+ 1493	    executor: Arc<SandboxBashExecutor>,
+ 1494	    mut spec: BashExecSpec,
+ 1495	    exec: &ToolRunContext,
+ 1496	) -> std::result::Result<StartedBashJob, dsh_jobs_jobs_local::units::u039c::JobError> {
+ 1497	    let cancellation = CancellationToken::default();
+ 1498	    spec.cancellation = cancellation.clone();
+ 1499	    let shared = Arc::new(BashJobShared {
+ 1500	        process: Mutex::new(None),
+ 1501	        stopped: Mutex::new(None),
+ 1502	        failure: Mutex::new(None),
+ 1503	        result: Mutex::new(None),
+ 1504	    });
+ 1505	    let starter_shared = shared.clone();
+ 1506	    let mut job_spec = LocalJobSpec::new("bash", spec.command.clone(), move |_handle| {
+ 1507	        let done_shared = starter_shared.clone();
+ 1508	        let cancel_shared = starter_shared.clone();
+ 1509	        let done_executor = executor.clone();
+ 1510	        let done_cancellation = cancellation.clone();
+ 1511	        let cancel_token = done_cancellation.clone();
+ 1512	        let done = async move {
+ 1513	            match done_executor.execute(spec).await {
+ 1514	                Ok(execution) => {
+ 1515	                    *done_shared
+
+===== native_timeout_promotion: rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1690-1810 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+ 1690	        .await
+ 1691	        .map_err(job_error_harness)?;
+ 1692	    if settled.status.is_terminal() {
+ 1693	        let _ = jobs.registry().remove(id, owner);
+ 1694	    }
+ 1695	    Ok(settled)
+ 1696	}
+ 1697	
+ 1698	fn timeout_milliseconds(timeout: Duration) -> f64 {
+ 1699	    timeout.as_secs_f64() * 1000.0
+ 1700	}
+ 1701	
+ 1702	async fn wait_on_bash_job(
+ 1703	    jobs: Arc<JobsService>,
+ 1704	    attached: StartedBashJob,
+ 1705	    exec: &ToolRunContext,
+ 1706	    cwd: PathBuf,
+ 1707	    timeout: Duration,
+ 1708	    sandbox_mode: SandboxMode,
+ 1709	) -> Result<Value, HarnessError> {
+ 1710	    let owner = bash_job_owner(exec);
+ 1711	    let timeout_ms = timeout_milliseconds(timeout);
+ 1712	    let signal = exec.signal();
+ 1713	    let wait_cancellation = async move {
+ 1714	        signal.wait().await;
+ 1715	    };
+ 1716	    let view = match jobs
+ 1717	        .registry()
+ 1718	        .wait_with_cancellation(&attached.id, timeout_ms, owner.as_ref(), wait_cancellation)
+ 1719	        .await
+ 1720	    {
+ 1721	        Ok(view) => view,
+ 1722	        Err(error) => {
+ 1723	            if error.name == "AbortError" {
+ 1724	                let _ = stop_bash_job(
+ 1725	                    &jobs,
+ 1726	                    &attached.id,
+ 1727	                    owner.as_ref(),
+ 1728	                    timeout_ms,
+ 1729	                    "tool call aborted",
+ 1730	                )
+ 1731	                .await;
+ 1732	                return Err(HarnessError::abort(
+ 1733	                    "tool call aborted",
+ 1734	                    dsh_core_tools::units::u022b::TOOL_ABORTED,
+ 1735	                ));
+ 1736	            }
+ 1737	            return Err(job_error_harness(error));
+ 1738	        }
+ 1739	    };
+ 1740	    let process = attached
+ 1741	        .shared
+ 1742	        .process
+ 1743	        .lock()
+ 1744	        .expect("bash job process poisoned")
+ 1745	        .clone();
+ 1746	    if matches!(
+ 1747	        view.status,
+ 1748	        LocalJobStatus::Running | LocalJobStatus::Stopping
+ 1749	    ) {
+ 1750	        if process.is_none() {
+ 1751	            let _ = stop_bash_job(
+ 1752	                &jobs,
+ 1753	                &attached.id,
+ 1754	                owner.as_ref(),
+ 1755	                timeout_ms,
+ 1756	                "timed out during preparation",
+ 1757	            )
+ 1758	            .await;
+ 1759	            return Ok(json!({
+ 1760	                "kind":"foreground",
+ 1761	                "cwd":cwd.to_string_lossy(),
+ 1762	                "exitCode":Value::Null,
+ 1763	                "signal":Value::Null,
+ 1764	                "timedOut":true,
+ 1765	                "aborted":false,
+ 1766	                "timeoutMs":timeout_ms,
+ 1767	                "stdout":{"text":"","truncated":false},
+ 1768	                "stderr":{"text":"","truncated":false},
+ 1769	                "sandbox":{"mode":sandbox_mode.as_str(),"denied":false}
+ 1770	            }));
+ 1771	        }
+ 1772	        let read = jobs
+ 1773	            .registry()
+ 1774	            .read(&attached.id, owner.as_ref())
+ 1775	            .map_err(job_error_harness)?;
+ 1776	        let output = render_bash_job_read(
+ 1777	            ring_delta(&read.chunks),
+ 1778	            read.lossy,
+ 1779	            read.job.output.spill_paths.as_deref().unwrap_or(&[]),
+ 1780	            process
+ 1781	                .as_ref()
+ 1782	                .and_then(|process| process.sandbox())
+ 1783	                .as_ref(),
+ 1784	        );
+ 1785	        return Ok(json!({
+ 1786	            "kind":"promoted",
+ 1787	            "cwd":cwd.to_string_lossy(),
+ 1788	            "jobId":attached.id.as_str(),
+ 1789	            "timeoutMs":timeout_ms,
+ 1790	            "output":output,
+ 1791	        }));
+ 1792	    }
+ 1793	    let _ = jobs.registry().remove(&attached.id, owner.as_ref());
+ 1794	    let result = attached
+ 1795	        .shared
+ 1796	        .result
+ 1797	        .lock()
+ 1798	        .expect("bash job result poisoned")
+ 1799	        .clone();
+ 1800	    let result = match result {
+ 1801	        Some(result) => result?,
+ 1802	        None => {
+ 1803	            if let Some(error) = attached
+ 1804	                .shared
+ 1805	                .failure
+ 1806	                .lock()
+ 1807	                .expect("bash job failure poisoned")
+ 1808	                .clone()
+ 1809	            {
+ 1810	                return Err(error);
+
+===== native_shell_execute_background_cwd_env: rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1868-2075 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+ 1868	        return Err(shell_arg_error(format!(
+ 1869	            "invalid timeoutMs: expected a positive number, got {}",
+ 1870	            args.get("timeoutMs").unwrap_or(&Value::Null)
+ 1871	        )));
+ 1872	    }
+ 1873	
+ 1874	    let run_in_background = args
+ 1875	        .get("run_in_background")
+ 1876	        .and_then(Value::as_bool)
+ 1877	        .unwrap_or(false);
+ 1878	    if run_in_background && !tool_config.enable_run_in_background {
+ 1879	        return Err(shell_arg_error(
+ 1880	            "run_in_background is disabled for this deployment (enableRunInBackground: false)",
+ 1881	        ));
+ 1882	    }
+ 1883	    if kind == ShellToolKind::Bash && run_in_background && jobs.is_none() {
+ 1884	        return Err(HarnessError {
+ 1885	            message: "background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs".into(),
+ 1886	            code: Some(dsh_core_tools::units::u022b::TOOL_CONTEXT_UNAVAILABLE.into()),
+ 1887	            name: Some("ToolContextUnavailableError".into()),
+ 1888	            reason: None,
+ 1889	        });
+ 1890	    }
+ 1891	
+ 1892	    let standing = sandbox_policy
+ 1893	        .resolve(exec.agent.as_ref(), None)
+ 1894	        .map_err(|message| HarnessError::harness(message, "SANDBOX_INVALID_ROOT"))?;
+ 1895	    let requested_mode = args.get("sandbox_permissions").and_then(Value::as_str);
+ 1896	    let justification = args.get("justification").and_then(Value::as_str);
+ 1897	    let mut policy = standing;
+ 1898	    let bash_effective_mode_noop =
+ 1899	        kind == ShellToolKind::Bash && requested_mode == Some(policy.mode.as_str());
+ 1900	    if !bash_effective_mode_noop {
+ 1901	        // Oracle `validateBashArgs` normalization (bash only — pwsh validates
+ 1902	        // the raw justification): a blank orphan justification is treated as
+ 1903	        // absent before the pairing checks, so it neither errors nor forces one.
+ 1904	        let validation_justification = if kind == ShellToolKind::Bash
+ 1905	            && requested_mode.is_none()
+ 1906	            && justification.is_some_and(|text| javascript_trim(text).is_empty())
+ 1907	        {
+ 1908	            None
+ 1909	        } else {
+ 1910	            justification
+ 1911	        };
+ 1912	        validate_escalation_args(requested_mode, validation_justification)
+ 1913	            .map_err(harness_from_sandbox_error)?;
+ 1914	    }
+ 1915	    if let Some(requested) = requested_mode {
+ 1916	        let requested_mode = SandboxMode::from_str(requested).map_err(|_| {
+ 1917	            harness_from_sandbox_error(dsh_sandbox_sandbox::units::u110b::SandboxEscalationError::new(
+ 1918	                format!(
+ 1919	                    "sandbox escalation to \"{requested}\" is not strictly wider than this call's current \"{}\" mode",
+ 1920	                    policy.mode.as_str()
+ 1921	                ),
+ 1922	                dsh_sandbox_sandbox::units::u110b::SandboxEscalationErrorCode::InvalidArgument,
+ 1923	            ))
+ 1924	        })?;
+ 1925	        if requested_mode != policy.mode {
+ 1926	            let controller = AbortController::new();
+ 1927	            let approval_signal = controller.signal();
+ 1928	            let tool_signal = exec.signal();
+ 1929	            let forward_tool_signal = tool_signal.clone();
+ 1930	            let forward = dsh_prelude::tokio::spawn(async move {
+ 1931	                forward_tool_signal.wait().await;
+ 1932	                let reason = forward_tool_signal.reason().unwrap_or_else(|| {
+ 1933	                    HarnessError::abort(
+ 1934	                        "tool call aborted",
+ 1935	                        dsh_core_tools::units::u022b::TOOL_ABORTED,
+ 1936	                    )
+ 1937	                });
+ 1938	                controller.abort(AbortReason::new(reason));
+ 1939	            });
+ 1940	            let approved = approve_escalation(
+ 1941	                EscalationRequest {
+ 1942	                    requested_mode: requested.to_owned(),
+ 1943	                    justification: justification.unwrap_or_default().to_owned(),
+ 1944	                    effective_mode: policy.mode,
+ 1945	                    subject: kind.subject().into(),
+ 1946	                },
+ 1947	                EscalationApproval {
+ 1948	                    approver: services
+ 1949	                        .get::<UserApprovalService>("approval")
+ 1950	                        .map(|service| {
+ 1951	                            Arc::new(ComposedEscalationApprover { service })
+ 1952	                                as Arc<dyn EscalationApprover<Arc<Agent>, String>>
+ 1953	                        }),
+ 1954	                    agent: exec.agent.clone(),
+ 1955	                    call_id: exec.call_id.clone(),
+ 1956	                    tool_name: kind.tool_name().into(),
+ 1957	                    signal: Some(approval_signal),
+ 1958	                },
+ 1959	            )
+ 1960	            .await;
+ 1961	            forward.abort();
+ 1962	            let approved = approved.map_err(escalation_failure_to_harness)?;
+ 1963	            debug_assert_eq!(approved, requested_mode);
+ 1964	            let mut escalated = policy;
+ 1965	            escalated.mode = approved;
+ 1966	            policy = escalated;
+ 1967	        }
+ 1968	    }
+ 1969	
+ 1970	    let session_cwd = exec
+ 1971	        .agent
+ 1972	        .as_ref()
+ 1973	        .and_then(|agent| agent.header().cwd.clone())
+ 1974	        .map(PathBuf::from)
+ 1975	        .unwrap_or_else(|| policy.workspace_root.clone());
+ 1976	    let cwd = resolve_tool_workdir(&args, &session_cwd)?;
+ 1977	    let facts = shell_env::ExecutionFacts {
+ 1978	        session_id: policy.session_id.as_deref(),
+ 1979	        profile: None,
+ 1980	        node_executable: None,
+ 1981	    };
+ 1982	    let managed_env = shell_env
+ 1983	        .collect(&facts)
+ 1984	        .map_err(|error| HarnessError::harness(error.to_string(), error.code.as_str()))?;
+ 1985	    let timeout = args
+ 1986	        .get("timeoutMs")
+ 1987	        .and_then(Value::as_f64)
+ 1988	        .map(|milliseconds| Duration::from_secs_f64(milliseconds / 1000.0));
+ 1989	    let cancellation = CancellationToken::default();
+ 1990	    let forward_cancellation = cancellation.clone();
+ 1991	    let signal = exec.signal();
+ 1992	    let forward = dsh_prelude::tokio::spawn(async move {
+ 1993	        signal.wait().await;
+ 1994	        forward_cancellation.cancel();
+ 1995	    });
+ 1996	
+ 1997	    let result = match (kind, shell.as_ref()) {
+ 1998	        (ShellToolKind::Bash, ComposedShell::Bash(executor)) => {
+ 1999	            if run_in_background {
+ 2000	                if exec.signal().aborted() {
+ 2001	                    forward.abort();
+ 2002	                    return Err(exec.signal().reason().unwrap_or_else(|| {
+ 2003	                        HarnessError::abort(
+ 2004	                            "tool call aborted",
+ 2005	                            dsh_core_tools::units::u022b::TOOL_ABORTED,
+ 2006	                        )
+ 2007	                    }));
+ 2008	                }
+ 2009	                let request = BashExecRequest {
+ 2010	                    command,
+ 2011	                    workdir: Some(cwd.clone()),
+ 2012	                    timeout,
+ 2013	                    on_expiry: ExpiryPolicy::None,
+ 2014	                    cancellation,
+ 2015	                    dsh_env: managed_env,
+ 2016	                    sandbox_policy: Some(bash_execution_policy(&policy)),
+ 2017	                    ..Default::default()
+ 2018	                };
+ 2019	                let spec = executor
+ 2020	                    .resolve(request)
+ 2021	                    .map_err(|error| bash_execution_error(&error))?;
+ 2022	                let attached = start_bash_job(
+ 2023	                    jobs.clone()
+ 2024	                        .expect("background jobs checked before dispatch"),
+ 2025	                    executor.clone(),
+ 2026	                    spec,
+ 2027	                    &exec,
+ 2028	                )
+ 2029	                .map_err(job_error_harness)?;
+ 2030	                forward.abort();
+ 2031	                return Ok(json!({
+ 2032	                    "kind":"background",
+ 2033	                    "jobId":attached.id.as_str(),
+ 2034	                    "cwd":cwd.to_string_lossy(),
+ 2035	                }));
+ 2036	            }
+ 2037	            let promote = tool_config.promote_on_timeout && jobs.is_some();
+ 2038	            if promote {
+ 2039	                let request = BashExecRequest {
+ 2040	                    command: command.clone(),
+ 2041	                    workdir: Some(cwd.clone()),
+ 2042	                    timeout,
+ 2043	                    on_expiry: ExpiryPolicy::None,
+ 2044	                    cancellation: cancellation.clone(),
+ 2045	                    dsh_env: managed_env.clone(),
+ 2046	                    sandbox_policy: Some(bash_execution_policy(&policy)),
+ 2047	                    ..Default::default()
+ 2048	                };
+ 2049	                let spec = executor
+ 2050	                    .resolve(request)
+ 2051	                    .map_err(|error| bash_execution_error(&error))?;
+ 2052	                let timeout = spec.timeout;
+ 2053	                let sandbox_mode = spec.sandbox_policy.mode;
+ 2054	                if let Ok(attached) = start_bash_job(
+ 2055	                    jobs.clone()
+ 2056	                        .expect("promotion jobs checked before dispatch"),
+ 2057	                    executor.clone(),
+ 2058	                    spec,
+ 2059	                    &exec,
+ 2060	                ) {
+ 2061	                    forward.abort();
+ 2062	                    return wait_on_bash_job(
+ 2063	                        jobs.clone()
+ 2064	                            .expect("promotion jobs checked before dispatch"),
+ 2065	                        attached,
+ 2066	                        &exec,
+ 2067	                        cwd,
+ 2068	                        timeout,
+ 2069	                        sandbox_mode,
+ 2070	                    )
+ 2071	                    .await;
+ 2072	                }
+ 2073	            }
+ 2074	            let request = BashExecRequest {
+ 2075	                command,
+
+===== native_shell_plugin_registration: rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:2208-2292 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+ 2208	struct ShellToolPlugin {
+ 2209	    kind: ShellToolKind,
+ 2210	    config: ShellToolConfig,
+ 2211	}
+ 2212	
+ 2213	#[async_trait]
+ 2214	impl Plugin for ShellToolPlugin {
+ 2215	    fn name(&self) -> &'static str {
+ 2216	        match self.kind {
+ 2217	            ShellToolKind::Bash => "tool-bash",
+ 2218	            ShellToolKind::Pwsh => "tool-pwsh",
+ 2219	        }
+ 2220	    }
+ 2221	
+ 2222	    async fn apply(&self, ctx: &Context) -> Result<()> {
+ 2223	        let tools = ctx
+ 2224	            .get::<ToolRegistry>("tools")
+ 2225	            .ok_or_else(|| anyhow!("{}: missing required service tools", self.name()))?;
+ 2226	        let shell = ctx
+ 2227	            .get::<ComposedShell>("shell")
+ 2228	            .ok_or_else(|| anyhow!("{}: missing required service shell", self.name()))?;
+ 2229	        let sandbox_policy = ctx
+ 2230	            .get::<SandboxPolicyService>("sandboxPolicy")
+ 2231	            .ok_or_else(|| anyhow!("{}: missing required service sandboxPolicy", self.name()))?;
+ 2232	        let shell_env = ctx
+ 2233	            .get::<ShellEnvironment>("shellEnv")
+ 2234	            .ok_or_else(|| anyhow!("{}: missing required service shellEnv", self.name()))?;
+ 2235	        let services = ctx.weak_services();
+ 2236	        let jobs = ctx.get::<JobsService>("jobs");
+ 2237	        if let Some(system_prompt) = ctx.get::<SystemPrompt>("systemPrompt") {
+ 2238	            let (order, text) = match self.kind {
+ 2239	                ShellToolKind::Bash => (
+ 2240	                    TOOL_BASH_ORDER,
+ 2241	                    "Check the [exit code: N] marker on every bash result; investigate failures before moving on.",
+ 2242	                ),
+ 2243	                ShellToolKind::Pwsh => (
+ 2244	                    TOOL_PWSH_ORDER,
+ 2245	                    "Check the [exit code: N] marker on every pwsh result; investigate failures before moving on.",
+ 2246	                ),
+ 2247	            };
+ 2248	            let mut section =
+ 2249	                PromptSection::static_text(format!("tool:{}", self.kind.tool_name()), order, text);
+ 2250	            section.retirement = Some(format!(
+ 2251	                "The {} tool is no longer available. Its guidance no longer applies.",
+ 2252	                self.kind.tool_name()
+ 2253	            ));
+ 2254	            system_prompt
+ 2255	                .section(ctx, None, section)
+ 2256	                .map_err(|error| anyhow!(error.to_string()))?;
+ 2257	        }
+ 2258	        let definition = shell_tool_definition(
+ 2259	            self.kind,
+ 2260	            shell,
+ 2261	            sandbox_policy,
+ 2262	            shell_env,
+ 2263	            services,
+ 2264	            jobs,
+ 2265	            self.config,
+ 2266	        )
+ 2267	        .map_err(|error| anyhow!(error.to_string()))?;
+ 2268	        let registration = tools
+ 2269	            .register(Arc::new(definition))
+ 2270	            .map_err(|error| anyhow!(error.to_string()))?;
+ 2271	        ctx.effect(move || async move {
+ 2272	            drop(registration);
+ 2273	        })?;
+ 2274	        Ok(())
+ 2275	    }
+ 2276	}
+ 2277	
+ 2278	struct ShellToolFactory {
+ 2279	    kind: ShellToolKind,
+ 2280	    required: [String; 5],
+ 2281	}
+ 2282	
+ 2283	impl NativeFactory for ShellToolFactory {
+ 2284	    fn required_services(&self) -> &[String] {
+ 2285	        &self.required
+ 2286	    }
+ 2287	
+ 2288	    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+ 2289	        Ok(Arc::new(ShellToolPlugin {
+ 2290	            kind: self.kind,
+ 2291	            config: parse_shell_tool_config(config)?,
+ 2292	        }))

@@ -1,0 +1,6 @@
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:193-197
+   193	  const returnToBottom = useCallback(() => {
+   194	    cancelPendingFollow()
+   195	    navigation.cancel()
+   196	    reading.followTail()
+   197	  }, [navigation, reading, cancelPendingFollow])

@@ -1,0 +1,82 @@
+# Exact command/timestamp record for fleet50 workspace-ownership-race
+# All times UTC. No product source was edited; no commits/pushes/PRs/branch switches.
+
+2026-11-29T08:39:54Z
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-ownership-race" && ls -la "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-ownership-race" && date -u +%Y-%m-%dT%H:%M:%SZ
+
+2026-11-29T08:39Z initial runtime freshness check
+cat "/Users/devin/dsh-fleet50-runtime/build-manifest.json" 2>&1; echo '---'; ls -la "/Users/devin/dsh-fleet50-runtime" 2>&1 | head -50
+# observed: no such file or directory
+
+2026-11-29T08:40Z prior-artifact identification (read-only)
+find "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89" -maxdepth 2 -type d -iname '*owner*' -o -iname '*race*' -o -iname '*write*' 2>/dev/null | head -30
+ls -la "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-ownership-race"
+cat "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-ownership-race/result.json"
+sed -n '1,240p' "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-ownership-race/evidence.md"
+
+2026-11-29T08:40Z exact commit/oracle identity checks
+git -C "/Users/devin/repos/deepseek-harness-gpui" cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C "/Users/devin/repos/deepseek-harness" rev-parse HEAD
+git -C "/Users/devin/repos/deepseek-harness-gpui" log -1 --format='%H %cI %s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C "/Users/devin/repos/deepseek-harness-gpui" merge-base --is-ancestor 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564; echo ancestor94:$?
+# observed: commit exists; oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; fleet45 commit is not an ancestor of this rebased/direct snapshot
+
+2026-11-29T08:40-08:43Z exact candidate static searches (read-only; representative)
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -E 'session/create|session/rename|session_create|session_rename|NativeSessionComposition|SessionCommandServing|detach_without_close|writer-held|is_blank|resume_agent' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/web/src/backend.rs rust/crates/api/session-controller rust/crates/session/session-persistence rust/crates/session/session-persistence-jsonl
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -E 'rollback|registration failure|write.handle|flush.*fail|close_session|session_create.*fail|StartedSinceObserved|writer_held|writer-held' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/web/src/backend.rs rust/crates/api/session-controller/src/units/u002 rust/crates/session/session-persistence/src/runtime.rs
+python3 - <<'PY'
+# inline scripts invoked git show <exact-commit>:<path> and printed numbered excerpts/hashes;
+# the reproducible permanent version is generate_static_evidence.py in this artifact directory.
+PY
+
+2026-11-29T08:43:41Z runtime poll
+date -u +%Y-%m-%dT%H:%M:%SZ; ls -la /Users/devin/dsh-fleet50-runtime 2>&1 | head -30; test -f /Users/devin/dsh-fleet50-runtime/build-manifest.json && cat /Users/devin/dsh-fleet50-runtime/build-manifest.json | head -c 1000 || true
+# observed: runtime directory absent
+
+2026-11-29T08:44Z fleet46/47/48 overlap inventory (read-only)
+find "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support" -maxdepth 2 -type d -name 'workspace-ownership-race*' 2>/dev/null | sort
+python3 - <<'PY'
+# parsed available fleet46/fleet47/fleet48 result/static/runtime JSON read-only; fleet47 had the same four residuals;
+# fleet48 was partial/stale at 95f4830e and was not copied as a conclusion.
+PY
+
+2026-11-29T08:45Z exact targeted block hash comparison
+python3 - <<'PY'
+# compared Rust function blocks extracted from git show for fleet45 94dca891, fleet48 95f4830, and candidate 2af33fae;
+# outputs are preserved mechanically in static-analysis.json targeted_block_comparison.
+PY
+
+2026-11-29T08:46:34Z runtime poll and lock/process observation
+date -u +%Y-%m-%dT%H:%M:%SZ; if test -f /Users/devin/dsh-fleet50-runtime/build-manifest.json; then echo present; else echo absent; fi; ls -la /Users/devin/dsh-fleet50-runtime 2>&1 | head -20
+if test -d /tmp/dsh50-runtime-lock; then echo lock-present; ls -la /tmp/dsh50-runtime-lock; else echo lock-absent; fi
+pgrep -fl 'dsh-fleet50|deepseek.*fleet50' 2>/dev/null | head -20 || true
+# observed: manifest absent; lock absent; central release build process was still running
+
+2026-11-29T08:47:49Z runtime/build poll
+date -u +%Y-%m-%dT%H:%M:%SZ; tail -8 /Users/devin/dsh-central2af-release.log 2>&1; test -f /Users/devin/dsh-fleet50-runtime/build-manifest.json && echo manifest-present || echo manifest-absent
+# observed: cargo still compiling; manifest absent; /Users/devin/dsh-central2af-release.exit absent
+
+2026-11-29T08:47Z static artifact generation
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-ownership-race/generate_static_evidence.py"
+python3 -m json.tool "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-ownership-race/static-analysis.json" >/dev/null
+
+2026-11-29T08:47Z runtime probe harness preparation only (not executed)
+python3 -m py_compile "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-ownership-race/runtime_validate.py"
+# No dsh/dsh-gui/app process was launched. No mkdir runtime lock was acquired. Old fleet45/fleet48 binaries were not used.
+
+2026-11-29T08:53:40Z manifest poll success
+date -u +%Y-%m-%dT%H:%M:%SZ; if test -f /Users/devin/dsh-fleet50-runtime/build-manifest.json; then echo manifest-present; cat /Users/devin/dsh-fleet50-runtime/build-manifest.json; else echo manifest-absent; fi
+# observed: manifest present, exact candidate 2af33fae601a4cfcadca2582fa313f4737286564, built_at 2026-11-29T08:51:23.639205+00:00
+
+2026-11-29T08:53:46Z runtime probe executed (binary hash/size verified before any launch)
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-ownership-race/runtime_validate.py" > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-ownership-race/runtime-validate.stdout.log" 2> "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-ownership-race/runtime-validate.stderr.log"; echo $? > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-ownership-race/runtime-validate.exitcode"
+# acquired /tmp/dsh50-runtime-lock at 08:56:19Z after 153.114s; launched Host A/B/C only while holding it; exit code 0 at 08:56:38Z
+
+2026-11-29T08:57Z runtime artifact post-processing inside assigned artifact scope only
+python3 - <<'PY'
+# redacted local loopback web auth tokens from copied host-*.stderr.log files;
+# generated runtime-summary.json; updated pass-fail-matrix.json/static-analysis.json/evidence.md
+PY
+test -e /tmp/dsh50-workspace-ownership-race-runtime && echo temp-present || echo temp-cleaned
+# observed: temp-cleaned
+rm -rf "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-ownership-race/__pycache__"

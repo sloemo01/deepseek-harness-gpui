@@ -1,0 +1,28 @@
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 109-113
+  109	use dsh_client_ui_chat::units::u115a::transcript::{
+  110	    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+  111	    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+  112	    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
+  113	};
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 19970-19990
+19970	                    if let Some((skill_entity, depth)) =
+19971	                        skill_row_entities.get(index).cloned().flatten()
+19972	                    {
+19973	                        div()
+19974	                            .pl(px((depth as f32) * 16.0))
+19975	                            .child(skill_entity)
+19976	                            .into_any_element()
+19977	                    } else {
+19978	                        render_row_with_interactions(
+19979	                            &transcript_rows[index],
+19980	                            compaction_bindings[index].as_ref(),
+19981	                            turn_tail_interaction.as_ref(),
+19982	                            system_prompt_interaction.as_ref(),
+19983	                            process_interaction.as_ref(),
+19984	                            cx,
+19985	                        )
+19986	                    }
+19987	                } else if index - chat_row_count < workflow_row_count {
+19988	                    div()
+19989	                        .flex()
+19990	                        .flex_col()

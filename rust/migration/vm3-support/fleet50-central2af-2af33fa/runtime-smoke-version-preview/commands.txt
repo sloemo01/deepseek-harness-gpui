@@ -1,0 +1,40 @@
+# fleet50 runtime-smoke-version-preview exact command record (times UTC; artifact paths abbreviated as $ART)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/runtime-smoke-version-preview
+ls -la /Users/devin/dsh-fleet50-runtime
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+# Manifest polling loop (once per minute, max 25 attempts) is running as logs/manifest-poll.pid; output: logs/manifest-poll.log
+
+# Immutable Rust candidate inspection; the parent checkout was never switched or edited:
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 2af33fae601a4cfcadca2582fa313f4737286564^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format=%H%n%P%n%ad%n%s --date=iso-strict 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-settings-models/src/units/u155c/copy.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/config.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/compatibility.rs
+
+# TypeScript oracle files read directly from /Users/devin/repos/deepseek-harness at HEAD:
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+sed -n '1,55p' /Users/devin/repos/deepseek-harness/apps/cli/src/bin.ts
+sed -n '130,170p' /Users/devin/repos/deepseek-harness/apps/cli/src/args.ts
+sed -n '155,180p' /Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/locales.ts
+sed -n '50,80p' /Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/WelcomeNotice.tsx
+sed -n '20,55p' /Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/OnboardingModal.tsx
+sed -n '49,115p' /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/useModalLayer.ts
+sed -n '24,60p' /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/Modal.module.css
+
+# Mechanical comparison/excerpt generation:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/runtime-smoke-version-preview/static_compare.py
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/runtime-smoke-version-preview/static-analysis.json
+
+# Runtime validation if/when the exact manifest appears (not run yet as of static artifact creation):
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/runtime-smoke-version-preview/run_validation.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/runtime-smoke-version-preview/analyze_runtime.py
+
+# runtime validation and analysis
+python3 run_validation.py > logs/run_validation.stdout.log 2> logs/run_validation.stderr.log
+python3 analyze_runtime.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/runtime-smoke-version-preview > analyze-runtime-stdout.json 2> logs/analyze-runtime.stderr
+
+# manifest copy refreshed after publication metadata update; binary hashes/sizes were unchanged and runtime verification used the 08:54 manifest

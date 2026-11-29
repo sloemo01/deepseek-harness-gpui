@@ -1,0 +1,89 @@
+--- lines 26-60 ---
+    26	pub enum Command {
+    27	    /// `dsh -h` with no profile: the launcher's own help.
+    28	    Help,
+    29	    /// `dsh plugin -h`: the plugin forwarder's help.
+    30	    PluginHelp,
+    31	    /// `-V`/`--version` in launcher position.
+    32	    Version,
+    33	    /// Boot a named profile with the invocation's inner arguments.
+    34	    Serve {
+    35	        profile: String,
+    36	        args: Vec<String>,
+    37	        overlays: Vec<PathBuf>,
+    38	        from_default_profile: Option<String>,
+    39	    },
+    40	    /// Print the composed profile tree and exit without booting.
+    41	    DumpConfig {
+    42	        profile: String,
+    43	        default_only: bool,
+    44	        overlays: Vec<PathBuf>,
+    45	        from_default_profile: Option<String>,
+    46	    },
+    47	    /// Print declared plugin schemas without mounting the profile.
+    48	    DumpConfigSchema {
+    49	        profile: String,
+    50	        overlays: Vec<PathBuf>,
+    51	        from_default_profile: Option<String>,
+    52	    },
+    53	    /// Host child of the native desktop shell. Packaged launches pass the
+    54	    /// immutable runtime directory and the mutable project profile directory.
+    55	    DesktopHost {
+    56	        runtime_dir: Option<PathBuf>,
+    57	        project_dir: Option<PathBuf>,
+    58	    },
+    59	    Plugin {
+    60	        profile: String,
+--- lines 250-292 ---
+   250	    while index < args.len() {
+   251	        let (flag, inline) = split_inline(&args[index]);
+   252	        match flag {
+   253	            "--profile" => {
+   254	                let value = take_value(&args, &mut index, inline, "--profile <name>")?;
+   255	                select_profile(&mut flags, value)?;
+   256	            }
+   257	            "--from-default-profile" => {
+   258	                flags.from_default_profile = Some(take_value(
+   259	                    &args,
+   260	                    &mut index,
+   261	                    inline,
+   262	                    "--from-default-profile <name>",
+   263	                )?);
+   264	            }
+   265	            "--patch" => {
+   266	                let value = take_value(&args, &mut index, inline, "--patch <path>")?;
+   267	                flags.patches.push(PathBuf::from(value));
+   268	            }
+   269	            "--dump-config" if inline.is_none() => flags.dump_config = true,
+   270	            "--dump-config-schema" if inline.is_none() => flags.dump_config_schema = true,
+   271	            "--dump-default-config" if inline.is_none() => flags.dump_default_config = true,
+   272	            "-V" | "--version" if inline.is_none() => return Ok(Command::Version),
+   273	            "--" => {
+   274	                inner.extend_from_slice(&args[index + 1..]);
+   275	                break;
+   276	            }
+   277	            _ => {
+   278	                inner.extend_from_slice(&args[index..]);
+   279	                break;
+   280	            }
+   281	        }
+   282	        index += 1;
+   283	    }
+   284	
+   285	    if flags.profile.is_none() {
+   286	        // With the app owning -h, the launcher's own help is what a bare
+   287	        // `dsh -h` (no profile to hand it to) prints.
+   288	        if inner
+   289	            .iter()
+   290	            .any(|argument| matches!(argument.as_str(), "-h" | "--help"))
+   291	        {
+   292	            return Ok(Command::Help);
+--- lines 374-381 ---
+   374	    #[test]
+   375	    fn version_flag_is_launcher_owned() {
+   376	        assert!(matches!(args(&["-V"]).unwrap(), Command::Version));
+   377	        assert!(matches!(
+   378	            args(&["--profile", "web", "--version"]).unwrap(),
+   379	            Command::Version
+   380	        ));
+   381	    }

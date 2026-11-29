@@ -1,0 +1,25 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-relaunch-autoselect",
+  "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "defect_count": 11,
+  "defect_ids": [
+    "WRA-D10-persisted-selection-restart-restoration-removed",
+    "WRA-D1-visible-history-blank-after-relaunch",
+    "WRA-D2-nonblank-restored-session-forced-blank-hero",
+    "WRA-D3-startup-restoration-not-navigation-cancelable",
+    "WRA-D4-subagent-address-restoration-missing",
+    "WRA-D5-unrequested-session-create-with-existing-history",
+    "WRA-D6-restore-failure-has-no-retry-loop",
+    "WRA-D7-ineligible-blank-loses-workspace-affinity",
+    "WRA-D8-declined-blank-projection-refresh-missing",
+    "WRA-D9-default-workspace-failure-not-oracle-notification",
+    "WRA-D11-startup-fixed-grace-period-proceeds-before-catalog-ready"
+  ],
+  "generated_at": "2026-11-29T09:02:28.309085Z",
+  "lane": "workspace-relaunch-autoselect",
+  "matrix_file": "pass-fail-matrix.json",
+  "runtime_status": "runtime-complete",
+  "status": "fail",
+  "summary": "FAIL: exact-binary runtime shows the candidate neither writes nor reads oracle persisted session selection; a seeded nonblank selection is ignored and round2 creates a new session. Static exact-source comparison confirms residual startup cancellation/create/retry/blank/error parity defects plus a new fixed 1.6s unready-catalog regression."
+}

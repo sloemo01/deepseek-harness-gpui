@@ -1,0 +1,29 @@
+  1690	            text,
+  1691	            attachment_parts,
+  1692	        })
+  1693	    }
+  1694	}
+  1695	
+  1696	#[derive(Clone, Debug)]
+  1697	enum NativePromptAttachmentPart {
+  1698	    Receipt(String),
+  1699	    InlineImage {
+  1700	        path: std::path::PathBuf,
+  1701	        media_type: String,
+  1702	        name: Option<String>,
+  1703	    },
+  1704	}
+  1705	
+  1706	/// Identity and content for one composer prompt whose local echo has been
+  1707	/// registered but whose Host admission round-trip has not completed yet.
+  1708	struct ComposerPromptSubmission {
+  1709	    session: Arc<api::Session>,
+  1710	    request_id: api::SessionRequestId,
+  1711	    generation: u64,
+  1712	    mode: PromptMode,
+  1713	    text: String,
+  1714	    attachment_parts: Vec<NativePromptAttachmentPart>,
+  1715	}
+  1716	
+  1717	/// Admit one registered composer echo through the same Session object operation
+  1718	/// as the browser oracle: local echo first, Host prompt round-trip second.

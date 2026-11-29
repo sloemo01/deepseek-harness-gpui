@@ -1,0 +1,15 @@
+# exact command sequence prepared/executed by lane memory-base-light
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/memory-base-light
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:<path> # static exact-source inspection
+python3 validate_manifest.py # before launch
+swiftc ui-driver.swift -o /tmp/dsh50-memlight-ui-driver
+bash acquire-and-run.sh # acquires /tmp/dsh50-runtime-lock, runs memory gate, screenshots light use, cleanup
+python3 analyze_memory.py <artifact-dir>
+python3 finalize.py
+python3 acquire_and_run.py # atomic in-process mkdir lock acquisition after shell loop lost first race
+
+# actual successful runtime sequence
+python3 wait-and-run.sh # polled once/minute, validated exact manifest, initially entered lock wait
+python3 acquire_and_run.py > acquire-run.stdout.log 2> acquire-run.stderr.log # successful serialized measurement after replacing slow shell mkdir loop
+python3 analyze_memory.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/memory-base-light
+python3 finalize.py

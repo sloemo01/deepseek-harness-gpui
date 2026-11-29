@@ -1,0 +1,345 @@
+===== bash_local_process_group_spill_escalation: rust/crates/shell/bash-local/src/units/u110b/process.rs:215-470 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+  215	/// spill files, process-group SIGTERM/SIGKILL escalation, and post-exit pipe
+  216	/// draining.
+  217	pub struct LocalSubprocessProvider {
+  218	    spill_dir: PathBuf,
+  219	}
+  220	
+  221	impl LocalSubprocessProvider {
+  222	    pub fn new() -> Self {
+  223	        Self {
+  224	            spill_dir: private_spill_dir(),
+  225	        }
+  226	    }
+  227	
+  228	    /// Use an existing spill directory. This is the native equivalent of the
+  229	    /// TypeScript runtime's test-only spill-dir injection and is also useful
+  230	    /// for embedding applications that own temporary-file placement.
+  231	    pub fn with_spill_dir(spill_dir: PathBuf) -> Self {
+  232	        Self { spill_dir }
+  233	    }
+  234	
+  235	    pub fn spill_dir(&self) -> &PathBuf {
+  236	        &self.spill_dir
+  237	    }
+  238	}
+  239	
+  240	impl Default for LocalSubprocessProvider {
+  241	    fn default() -> Self {
+  242	        Self::new()
+  243	    }
+  244	}
+  245	
+  246	impl BashSubprocessProvider for LocalSubprocessProvider {
+  247	    fn spawn(&self, spec: BashSpawnSpec) -> Result<SubprocessHandle, BashError> {
+  248	        let runtime = tokio::runtime::Handle::try_current().map_err(|error| {
+  249	            BashError::new(format!(
+  250	                "subprocess requires an active Tokio runtime: {error}"
+  251	            ))
+  252	        })?;
+  253	        if spec.grace.is_zero() || spec.grace.as_secs_f64() * 1000.0 > MAX_TIMER_DELAY_MS {
+  254	            return Err(BashError::new(format!(
+  255	                "subprocess graceMs must be a positive finite number no greater than {}",
+  256	                MAX_TIMER_DELAY_MS as u64
+  257	            )));
+  258	        }
+  259	        if spec.cancellation.cancelled_at().is_some() {
+  260	            return Err(BashError::new("aborted before spawn: aborted"));
+  261	        }
+  262	        let Some(program) = spec.argv.first() else {
+  263	            return Err(BashError::new(
+  264	                "invalid argv: expected a non-empty program name at argv[0]",
+  265	            ));
+  266	        };
+  267	        if program.is_empty() {
+  268	            return Err(BashError::new(
+  269	                "invalid argv: expected a non-empty program name at argv[0]",
+  270	            ));
+  271	        }
+  272	
+  273	        let mut command = Command::new(program);
+  274	        command
+  275	            .args(&spec.argv[1..])
+  276	            .current_dir(&spec.cwd)
+  277	            .env_clear()
+  278	            .envs(child_env(&spec.env))
+  279	            .stdin(if spec.stdin.is_some() {
+  280	                Stdio::piped()
+  281	            } else {
+  282	                Stdio::null()
+  283	            })
+  284	            .stdout(Stdio::piped())
+  285	            .stderr(Stdio::piped())
+  286	            .kill_on_drop(true);
+  287	        #[cfg(unix)]
+  288	        command.process_group(0);
+  289	        let mut child = command.spawn().map_err(|error| {
+  290	            let program = program.to_string_lossy();
+  291	            let message = match errno_code(&error) {
+  292	                Some(code) => format!("Error: spawn {program} {code}"),
+  293	                None => format!("Error: spawn {program}: {error}"),
+  294	            };
+  295	            BashError::io_with_message(&error, message)
+  296	        })?;
+  297	
+  298	        let (stdout, stdout_state) = collected_stream(
+  299	            spec.stdout_max_bytes,
+  300	            spec.max_spill_bytes,
+  301	            "stdout",
+  302	            self.spill_dir.clone(),
+  303	        );
+  304	        let (stderr, stderr_state) = collected_stream(
+  305	            spec.stderr_max_bytes,
+  306	            spec.max_spill_bytes,
+  307	            "stderr",
+  308	            self.spill_dir.clone(),
+  309	        );
+  310	        let termination = Arc::new(Termination::new());
+  311	        let terminate = {
+  312	            let termination = termination.clone();
+  313	            Arc::new(move || termination.terminate()) as Arc<dyn Fn() + Send + Sync>
+  314	        };
+  315	        let stdin = child.stdin.take();
+  316	        let stdout_pipe = child.stdout.take();
+  317	        let stderr_pipe = child.stderr.take();
+  318	        let supervise = supervise(
+  319	            child,
+  320	            spec,
+  321	            termination,
+  322	            stdin,
+  323	            stdout_pipe,
+  324	            stderr_pipe,
+  325	            stdout_state,
+  326	            stderr_state,
+  327	        );
+  328	        let supervised = runtime.spawn(supervise);
+  329	        let done = Box::pin(async move {
+  330	            supervised.await.unwrap_or_else(|error| {
+  331	                Err(BashError::new(format!(
+  332	                    "subprocess supervision task failed: {error}"
+  333	                )))
+  334	            })
+  335	        }) as DoneFuture;
+  336	        Ok(SubprocessHandle {
+  337	            stdout,
+  338	            stderr,
+  339	            done,
+  340	            terminate,
+  341	        })
+  342	    }
+  343	}
+  344	
+  345	fn child_env(explicit: &Environment) -> std::collections::BTreeMap<OsString, OsString> {
+  346	    merge_child_env(
+  347	        scrubbed_parent_env(),
+  348	        explicit
+  349	            .iter()
+  350	            .map(|(key, value)| (OsString::from(key), Some(OsString::from(value)))),
+  351	    )
+  352	}
+  353	
+  354	async fn write_stdin(mut stdin: tokio::process::ChildStdin, input: Vec<u8>) {
+  355	    if stdin.write_all(&input).await.is_ok() {
+  356	        let _ = stdin.shutdown().await;
+  357	    }
+  358	}
+  359	
+  360	async fn read_stream(
+  361	    mut pipe: impl tokio::io::AsyncRead + Unpin,
+  362	    state: SharedStream,
+  363	) -> io::Result<()> {
+  364	    let mut chunk = [0_u8; CHUNK_SIZE];
+  365	    loop {
+  366	        match pipe.read(&mut chunk).await {
+  367	            Ok(0) => return Ok(()),
+  368	            Ok(count) => push_output(&state, &chunk[..count]),
+  369	            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+  370	            Err(error) => return Err(error),
+  371	        }
+  372	    }
+  373	}
+  374	
+  375	#[cfg(unix)]
+  376	mod posix_signal {
+  377	    unsafe extern "C" {
+  378	        fn kill(pid: i32, signal: i32) -> i32;
+  379	    }
+  380	
+  381	    pub const TERM: i32 = 15;
+  382	    pub const KILL: i32 = 9;
+  383	
+  384	    /// Signal the detached process group first and fall back to the direct
+  385	    /// child when the group itself is already absent. Delivery races process
+  386	    /// exit, so failures are deliberately contained as no-ops.
+  387	    pub fn signal_tree(pid: Option<u32>, signal: i32) {
+  388	        let Some(pid) = pid else { return };
+  389	        let Ok(pid) = i32::try_from(pid) else { return };
+  390	        // SAFETY: `kill` is called with a process/group identifier obtained
+  391	        // from the spawned child and a constant POSIX signal number. Neither
+  392	        // memory nor caller-owned state is aliased; delivery failure is only a
+  393	        // process-lifecycle race and is intentionally ignored.
+  394	        unsafe {
+  395	            if kill(-pid, signal) != 0 {
+  396	                let _ = kill(pid, signal);
+  397	            }
+  398	        }
+  399	    }
+  400	}
+  401	
+  402	async fn sleep_until(deadline: Option<tokio::time::Instant>) {
+  403	    match deadline {
+  404	        Some(deadline) => tokio::time::sleep_until(deadline).await,
+  405	        None => std::future::pending().await,
+  406	    }
+  407	}
+  408	
+  409	#[allow(clippy::too_many_arguments)]
+  410	async fn supervise(
+  411	    mut child: Child,
+  412	    spec: BashSpawnSpec,
+  413	    termination: Arc<Termination>,
+  414	    stdin: Option<tokio::process::ChildStdin>,
+  415	    stdout_pipe: Option<tokio::process::ChildStdout>,
+  416	    stderr_pipe: Option<tokio::process::ChildStderr>,
+  417	    stdout_state: SharedStream,
+  418	    stderr_state: SharedStream,
+  419	) -> Result<SubprocessOutcome, BashError> {
+  420	    if let (Some(stdin), Some(input)) = (stdin, spec.stdin.clone()) {
+  421	        tokio::spawn(write_stdin(stdin, input));
+  422	    }
+  423	
+  424	    let mut readers = JoinSet::new();
+  425	    if let Some(pipe) = stdout_pipe {
+  426	        readers.spawn(read_stream(pipe, stdout_state.clone()));
+  427	    }
+  428	    if let Some(pipe) = stderr_pipe {
+  429	        readers.spawn(read_stream(pipe, stderr_state.clone()));
+  430	    }
+  431	
+  432	    let pid = child.id();
+  433	    let mut termination_started = false;
+  434	    let mut kill_sent = false;
+  435	    let mut escalation_at = None::<tokio::time::Instant>;
+  436	    let status = loop {
+  437	        if let Some(status) = child.try_wait().map_err(|error| BashError::io(&error))? {
+  438	            break status;
+  439	        }
+  440	        tokio::select! {
+  441	            _ = spec.cancellation.cancelled(), if !termination_started => {
+  442	                termination_started = true;
+  443	                escalation_at = Some(tokio::time::Instant::now() + spec.grace);
+  444	                terminate_tree(&mut child, pid, false);
+  445	            }
+  446	            _ = termination.notify.notified(), if !termination_started => {
+  447	                termination_started = true;
+  448	                escalation_at = Some(tokio::time::Instant::now() + spec.grace);
+  449	                terminate_tree(&mut child, pid, false);
+  450	            }
+  451	            _ = sleep_until(escalation_at), if termination_started && !kill_sent => {
+  452	                kill_sent = true;
+  453	                terminate_tree(&mut child, pid, true);
+  454	            }
+  455	            _ = tokio::time::sleep(WAIT_TICK) => {}
+  456	        }
+  457	    };
+  458	
+  459	    // Direct-child exit does not cancel escalation against range survivors:
+  460	    // a child that exits after SIGTERM can leave detached descendants in the
+  461	    // process group, and the configured grace still ends in SIGKILL for them.
+  462	    if termination_started
+  463	        && !kill_sent
+  464	        && let Some(deadline) = escalation_at
+  465	    {
+  466	        tokio::spawn(async move {
+  467	            tokio::time::sleep_until(deadline).await;
+  468	            terminate_detached_tree(pid, true);
+  469	        });
+  470	    }
+
+===== bash_sandbox_no_spill_projection: rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs:660-700 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+  660	    }
+  661	}
+  662	
+  663	/// Final captured stream in the model-facing shape.
+  664	#[derive(Debug, Clone, Default, PartialEq, Eq)]
+  665	pub struct CollectedOutput {
+  666	    pub text: String,
+  667	    pub truncated: bool,
+  668	}
+  669	
+  670	/// Settled foreground result.
+  671	#[derive(Debug, Clone, PartialEq, Eq)]
+  672	pub struct BashRunResult {
+  673	    pub exit_code: Option<i32>,
+  674	    /// Native signal number on Unix.
+  675	    pub signal: Option<i32>,
+  676	    pub timed_out: bool,
+  677	    pub aborted: bool,
+  678	    pub timeout: Duration,
+  679	    pub stdout: CollectedOutput,
+  680	    pub stderr: CollectedOutput,
+  681	    pub sandbox: Option<ShellSandboxInfo>,
+  682	}
+  683	
+  684	impl BashRunResult {
+  685	    pub fn timeout_ms(&self) -> u128 {
+  686	        self.timeout.as_millis()
+  687	    }
+  688	}
+  689	
+  690	/// One consuming incremental output read.
+  691	#[derive(Debug, Clone, Default, PartialEq, Eq)]
+  692	pub struct ShellProcessRead {
+  693	    pub delta: String,
+  694	    pub lossy: bool,
+  695	}
+  696	
+  697	/// Sandbox-aware bash executor with per-call policies and per-process facts.
+  698	pub struct SandboxBashExecutor {
+  699	    config: ShellConfig,
+  700	    default_policy: SandboxExecutionPolicy,
+
+===== shell_env_collect: rust/crates/shell/shell-env/src/units/u114a/mod.rs:331-370 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+  331	        )
+  332	    }
+  333	
+  334	    pub fn collect(&self, facts: &ExecutionFacts<'_>) -> Result<ManagedEnvironment, ShellEnvError> {
+  335	        let contributions = self
+  336	            .contributors
+  337	            .lock()
+  338	            .expect("shell environment registry")
+  339	            .clone();
+  340	        let mut values = ManagedEnvironment::from([
+  341	            (DSH_HOME_ENV.into(), self.home.as_os_str().into()),
+  342	            (DSH_SHELL_KEY.into(), "1".into()),
+  343	        ]);
+  344	        if let Some(session_id) = facts.session_id {
+  345	            values.insert(DSH_SESSION_ID_KEY.into(), session_id.into());
+  346	        }
+  347	        if let Some(profile) = &facts.profile {
+  348	            values.insert(DSH_PROFILE_KEY.into(), profile.name.into());
+  349	            values.insert(
+  350	                DSH_PROFILE_DIR_KEY.into(),
+  351	                profile.directory.as_os_str().into(),
+  352	            );
+  353	            let install_dir = profile
+  354	                .install_anchor
+  355	                .parent()
+  356	                .filter(|path| !path.as_os_str().is_empty())
+  357	                .unwrap_or(Path::new("."));
+  358	            values.insert(DSH_INSTALL_DIR_KEY.into(), install_dir.as_os_str().into());
+  359	        }
+  360	        if let Some(node) = facts.node_executable {
+  361	            values.insert(DSH_NODE_EXECUTABLE_KEY.into(), node.as_os_str().into());
+  362	        }
+  363	        for (name, contribution) in contributions {
+  364	            for (key, value) in contribution.resolver.resolve(facts) {
+  365	                if !contribution.variables.contains_key(&key) {
+  366	                    return Err(ShellEnvError::new(
+  367	                        format!(
+  368	                            "bash env contributor \"{name}\" returned undeclared key \"{key}\""
+  369	                        ),
+  370	                        ShellEnvErrorCode::ContributionInvalid,

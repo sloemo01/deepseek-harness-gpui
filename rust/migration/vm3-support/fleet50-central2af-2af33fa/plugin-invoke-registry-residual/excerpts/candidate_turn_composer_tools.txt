@@ -1,0 +1,46 @@
+--- candidate rust/crates/api/session-controller/src/units/u002/composer.rs lines 2176-2198
+ 2176	/// Shared production services needed to compose turns for every live agent.
+ 2177	#[derive(Clone)]
+ 2178	pub struct TurnCompositionServices {
+ 2179	    pub model: Arc<dyn ModelAdapter>,
+ 2180	    pub tool_registry: Arc<ToolRegistry>,
+ 2181	    pub system_prompt: Arc<SystemPrompt>,
+ 2182	    default_executor: Option<Arc<ToolExecutorRegistration>>,
+ 2183	    js_bridge: Option<Arc<dyn JsBridge>>,
+ 2184	}
+ 2185	
+ 2186	impl TurnCompositionServices {
+ 2187	    pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
+ 2188	        let default_executor =
+ 2189	            dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
+ 2190	                .ok()
+ 2191	                .map(Arc::new);
+ 2192	        Self {
+ 2193	            model,
+ 2194	            tool_registry,
+ 2195	            system_prompt: Arc::new(SystemPrompt::new()),
+ 2196	            default_executor,
+ 2197	            js_bridge: None,
+ 2198	        }
+--- candidate rust/crates/api/session-controller/src/units/u002/composer.rs lines 2265-2285
+ 2265	        let frames = Arc::new(AssistantFrameHub::default());
+ 2266	        let session = Arc::new(LiveAgentTurnSession::with_system_prompt(
+ 2267	            agent.clone(),
+ 2268	            frames,
+ 2269	            services.system_prompt.clone(),
+ 2270	        ));
+ 2271	        let tools = Arc::new(CanonicalToolResolver::new(
+ 2272	            agent.clone(),
+ 2273	            services.tool_registry,
+ 2274	        ));
+ 2275	        let hooks = Arc::new(AgentHookDispatcher::new(
+ 2276	            Some(agent.scope_key()),
+ 2277	            services.system_prompt.scope_graph(),
+ 2278	        ));
+ 2279	        let retry_registration = hooks.register_request_error(
+ 2280	            Some(agent.scope_key()),
+ 2281	            Arc::new(DurableRequestRetryListener {
+ 2282	                executor: dsh_llm_llm_retry::LlmRetryExecutor::new(agent.clone()),
+ 2283	            }),
+ 2284	        );
+ 2285	        let js_pre_step_registration = services.js_bridge.as_ref().map(|bridge| {

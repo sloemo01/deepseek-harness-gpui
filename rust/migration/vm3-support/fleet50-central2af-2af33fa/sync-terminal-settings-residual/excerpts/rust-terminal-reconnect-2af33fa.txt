@@ -1,0 +1,21 @@
+     1	//! Shared carrier-loss classification and retry pacing for logical terminal streams.
+     2	
+     3	use crate::units::u004b::signal::CancelToken;
+     4	
+     5	/// Native stream retry cadence, matching the shell's other Host follow stream.
+     6	pub(crate) const STREAM_RETRY_DELAY_MS: u64 = 250;
+     7	
+     8	/// Whether a stream failure is a retryable carrier loss rather than a terminal-domain result.
+     9	pub(crate) fn is_carrier_failure(error: &str) -> bool {
+    10	    error.starts_with("gateway/carrier-lost")
+    11	}
+    12	
+    13	/// Pace one replacement generation cooperatively; returns false when the logical stream was released.
+    14	pub(crate) async fn wait_for_replacement(cancellation: &CancelToken) -> bool {
+    15	    dsh_prelude::tokio::select! {
+    16	        _ = dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(STREAM_RETRY_DELAY_MS)) => {
+    17	            !cancellation.is_aborted()
+    18	        }
+    19	        _ = cancellation.cancelled() => false,
+    20	    }
+    21	}

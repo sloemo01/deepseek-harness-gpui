@@ -1,0 +1,162 @@
+# exact-candidate relevant grep
+$ git grep -n -E "reduce_motion: false|WelcomeNotice::new|fn shortcut_modal|SettingsOnboardingMount::Welcome|is_visible\\(\\)|\"-V\" | \"--version\"|Command::Version|dsh_runtime_version" 2af33fae...
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:8642:                    WelcomeNotice::new(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:8651:                            reduce_motion: false,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:8665:                Some(SettingsOnboardingMount::Welcome { entity })
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:9333:    fn shortcut_modal(&self, cx: &App) -> Option<String> {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:20745:                SettingsOnboardingMount::Welcome { entity, .. } => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/config.rs:272:            "-V" | "--version" if inline.is_none() => return Ok(Command::Version),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/config.rs:376:        assert!(matches!(args(&["-V"]).unwrap(), Command::Version));
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/config.rs:378:            args(&["--profile", "web", "--version"]).unwrap(),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/config.rs:379:            Command::Version
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/main.rs:17:    self as app_boot, ComposeProfile, Platform, compose_profile, dsh_runtime_version,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/main.rs:41:            print!("{}", dsh_help(&dsh_runtime_version()));
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/main.rs:48:        config::Command::Version => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/main.rs:49:            println!("{}", dsh_runtime_version());
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/main.rs:187:                        &dsh_runtime_version(),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/main.rs:204:                        &dsh_runtime_version(),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/compatibility.rs:184:pub fn dsh_runtime_version() -> String {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:111:        let visible = self.is_visible();
+
+# fleet48-to-candidate diff focused hunks
+32- pub enum Command {
+33-+    /// `dsh -h` with no profile: the launcher's own help.
+34-     Help,
+35-+    /// `dsh plugin -h`: the plugin forwarder's help.
+36-+    PluginHelp,
+37:+    /// `-V`/`--version` in launcher position.
+38:+    Version,
+39-+    /// Boot a named profile with the invocation's inner arguments.
+40-     Serve {
+41-         profile: String,
+42-         args: Vec<String>,
+43-         overlays: Vec<PathBuf>,
+--
+314--            "-h" | "--help" if profile.is_none() && args.len() == 1 => {
+315--                return Ok(Command::Help);
+316-+            "--dump-config" if inline.is_none() => flags.dump_config = true,
+317-+            "--dump-config-schema" if inline.is_none() => flags.dump_config_schema = true,
+318-+            "--dump-default-config" if inline.is_none() => flags.dump_default_config = true,
+319:+            "-V" | "--version" if inline.is_none() => return Ok(Command::Version),
+320-+            "--" => {
+321-+                inner.extend_from_slice(&args[index + 1..]);
+322-+                break;
+323-             }
+324--            token if profile.is_none() && !token.starts_with('-') => {
+--
+396-+        assert_eq!(error.to_string(), "--profile <name> is required");
+397-+    }
+398-+
+399-+    #[test]
+400-+    fn version_flag_is_launcher_owned() {
+401:+        assert!(matches!(args(&["-V"]).unwrap(), Command::Version));
+402-+        assert!(matches!(
+403:+            args(&["--profile", "web", "--version"]).unwrap(),
+404:+            Command::Version
+405-+        ));
+406-+    }
+407-+
+408-+    #[test]
+409-+    fn repeated_profile_is_rejected() {
+--
+516- use crate::runtime_boot::{
+517-     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
+518-+    install_anchor,
+519- };
+520-+use dsh_app_cli::units::u019a::{
+521:+    VersionCommand, allow_version_warning, dsh_help, initialize_profile_from_default,
+522-+    is_git_hosted_plugin_spec, parse_version_command, version_command_success,
+523-+};
+524-+use dsh_boot_app_boot::units::u093a::{
+525:+    self as app_boot, ComposeProfile, Platform, compose_profile, dsh_runtime_version,
+526-+    read_profile_compatibility, set_profile_version_exemption, template,
+527-+};
+528-+use dsh_boot_app_boot::units::u093a::WebAppService;
+529- use dsh_boot_plugin_manager::units::u094c::{
+530-     InstallLogStream, PackageOperationContext, PackageOperationOptions, run_plugin_command,
+--
+536-@@ -26,14 +38,34 @@ use tokio::sync::oneshot;
+537- async fn main() -> anyhow::Result<ExitCode> {
+538-     match config::parse(std::env::args().skip(1))? {
+539-         config::Command::Help => {
+540--            println!("{}", config::USAGE);
+541:+            print!("{}", dsh_help(&dsh_runtime_version()));
+542-+            Ok(ExitCode::SUCCESS)
+543-+        }
+544-+        config::Command::PluginHelp => {
+545-+            print!("{}", config::PLUGIN_HELP);
+546-+            Ok(ExitCode::SUCCESS)
+547-+        }
+548:+        config::Command::Version => {
+549:+            println!("{}", dsh_runtime_version());
+550-             Ok(ExitCode::SUCCESS)
+551-         }
+552-         config::Command::Serve {
+553-             profile,
+554-             args,
+--
+635-+
+636-+/// Run one `allow-version`/`revoke-version`/`version-exemptions` command under
+637-+/// the profile package lock. Oracle: `versionCommand` in `apps/cli/src/plugin.ts`.
+638-+async fn run_version_command(
+639-+    profile: &str,
+640:+    command: &VersionCommand,
+641-+    dir: &std::path::Path,
+642-+) -> anyhow::Result<ExitCode> {
+643:+    if matches!(command, VersionCommand::Allow { .. }) {
+644-+        eprint!("{}", allow_version_warning());
+645-+    }
+646-+    std::fs::create_dir_all(dir)?;
+647-+    let outcome = with_file_lock_io(
+648-+        dir.join("package.json"),
+--
+654-+                let refs: Vec<&str> = bundles.iter().map(String::as_str).collect();
+655-+                app_boot::init_profile(dir, profile, &refs)
+656-+                    .map_err(|error| std::io::Error::other(error.to_string()))?;
+657-+            }
+658-+            match command {
+659:+                VersionCommand::ListExemptions => {
+660-+                    let compatibility = read_profile_compatibility(dir);
+661-+                    for warning in &compatibility.warnings {
+662-+                        eprintln!("dsh: warning: {warning}");
+663-+                    }
+664-+                    println!(
+665-+                        "{}",
+666-+                        serde_json::to_string_pretty(&compatibility.exemptions)
+667-+                            .map_err(std::io::Error::other)?
+668-+                    );
+669-+                }
+670:+                VersionCommand::Allow {
+671-+                    package_version,
+672-+                    runtime_version,
+673-+                    accept_risk,
+674-+                } => {
+675-+                    set_profile_version_exemption(
+676-+                        dir,
+677-+                        package_version,
+678-+                        runtime_version,
+679-+                        true,
+680-+                        *accept_risk,
+681:+                        &dsh_runtime_version(),
+682-+                    )
+683-+                    .map_err(std::io::Error::other)?;
+684-+                    if let Some(line) = version_command_success(command) {
+685-+                        print!("{line}");
+686-+                    }
+687-+                }
+688:+                VersionCommand::Revoke {
+689-+                    package_version,
+690-+                    runtime_version,
+691-+                } => {
+692-+                    set_profile_version_exemption(
+693-+                        dir,
+694-+                        package_version,
+695-+                        runtime_version,
+696-+                        false,
+697-+                        false,
+698:+                        &dsh_runtime_version(),
+699-+                    )
+700-+                    .map_err(std::io::Error::other)?;
+701-+                    if let Some(line) = version_command_success(command) {
+702-+                        print!("{line}");
+703-+                    }

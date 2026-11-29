@@ -1,0 +1,17 @@
+{
+  "started_utc": "2026-11-29T08:48:00.487965Z",
+  "runtime_status": "blocked-no-exact-fleet50-runtime-manifest",
+  "own_process_launched": false,
+  "runtime_lock_acquired": false,
+  "launch_time_utc": null,
+  "screenshot_times": [],
+  "candidate_screenshots": [],
+  "oracle_screenshots": [
+    {
+      "file": "oracle/oracle-hero-composer-4b399c39.png",
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909",
+      "source": "fleet45 oracle capture; oracle commit unchanged at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+    }
+  ],
+  "finished_utc": "2026-11-29T08:48:00.487965Z"
+}

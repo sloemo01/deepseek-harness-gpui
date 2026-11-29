@@ -1,0 +1,78 @@
+# git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/layout/metrics.rs
+
+# lines 1-75
+     1	//! Geometry and motion constants transcribed from the client stylesheets.
+     2	
+     3	/// `--dsw-radius-*` (`base.css`).
+     4	pub mod radius {
+     5	    pub const XS: f32 = 4.0;
+     6	    pub const SM: f32 = 8.0;
+     7	    pub const MD: f32 = 12.0;
+     8	    pub const LG: f32 = 16.0;
+     9	    pub const XL: f32 = 20.0;
+    10	    pub const PANEL: f32 = 28.0;
+    11	    pub const PILL: f32 = 999.0;
+    12	}
+    13	
+    14	/// `--ds-transition-duration*` and `--ds-ease-in-out` (`base.css`).
+    15	pub mod motion {
+    16	    use std::time::Duration;
+    17	
+    18	    pub const FAST: Duration = Duration::from_millis(100);
+    19	    pub const STANDARD: Duration = Duration::from_millis(200);
+    20	    pub const SLOW: Duration = Duration::from_millis(300);
+    21	    /// `cubic-bezier(0.4, 0, 0.2, 1)`.
+    22	    pub const EASE_IN_OUT: (f32, f32, f32, f32) = (0.4, 0.0, 0.2, 1.0);
+    23	
+    24	    /// Evaluate [`EASE_IN_OUT`] at linear progress `t` (Newton iteration on x).
+    25	    pub fn ease_in_out(t: f32) -> f32 {
+    26	        cubic_bezier(EASE_IN_OUT, t)
+    27	    }
+    28	
+    29	    pub fn cubic_bezier((x1, y1, x2, y2): (f32, f32, f32, f32), t: f32) -> f32 {
+    30	        let t = t.clamp(0.0, 1.0);
+    31	        let bez = |a: f32, b: f32, s: f32| {
+    32	            let u = 1.0 - s;
+    33	            3.0 * u * u * s * a + 3.0 * u * s * s * b + s * s * s
+    34	        };
+    35	        let dbez = |a: f32, b: f32, s: f32| {
+    36	            let u = 1.0 - s;
+    37	            3.0 * u * u * a + 6.0 * u * s * (b - a) + 3.0 * s * s * (1.0 - b)
+    38	        };
+    39	        let mut s = t;
+    40	        for _ in 0..8 {
+    41	            let dx = dbez(x1, x2, s);
+    42	            if dx.abs() < 1e-6 {
+    43	                break;
+    44	            }
+    45	            s = (s - (bez(x1, x2, s) - t) / dx).clamp(0.0, 1.0);
+    46	        }
+    47	        bez(y1, y2, s)
+    48	    }
+    49	}
+    50	
+    51	/// `focus.css`.
+    52	pub mod focus {
+    53	    pub const RING_WIDTH: f32 = 2.0;
+    54	}
+    55	
+    56	/// `scrollbar.css`.
+    57	pub mod scrollbar {
+    58	    pub const WIDTH: f32 = 5.0;
+    59	}
+    60	
+    61	/// `SidebarRoot.module.css`.
+    62	pub mod sidebar {
+    63	    pub const FONT_SIZE: f32 = 14.0;
+    64	    pub const INLINE_PADDING: f32 = 8.0;
+    65	    pub const BLOCK_PADDING: f32 = 6.0;
+    66	    pub const ROW_PADDING: f32 = 12.0;
+    67	    pub const LABEL_GAP: f32 = 6.0;
+    68	    pub const PAINT_INSET: f32 = 3.0;
+    69	    /// macOS traffic-light strip holding the panel toggle.
+    70	    pub const TOP_STRIP_HEIGHT: f32 = 52.0;
+    71	    /// `.topStrip + .logoRow` overlap.
+    72	    pub const TOP_STRIP_LOGO_OVERLAP: f32 = 12.0;
+    73	    pub const LOGO_ROW_HEIGHT: f32 = 60.0;
+    74	    pub const LOGO_ROW_GAP: f32 = 8.0;
+    75	    pub const BRAND_MARK: f32 = 24.0;

@@ -1,0 +1,46 @@
+ 21311	                                        // Startup restoration is arbitration over two asynchronous
+ 21312	                                        // baselines. Like the oracle's watchNavigation reconcile, no
+ 21313	                                        // fixed grace interval may substitute for readiness: a relaunch
+ 21314	                                        // whose Workspace frame arrives later still restores the real
+ 21315	                                        // registry instead of manufacturing an ungrouped Session.
+ 21316	                                        let mut workspace_startup_invalidations = workspaces.invalidations();
+ 21317	                                        let (session_startup_tx, mut session_startup_invalidations) =
+ 21318	                                            tokio::sync::watch::channel(0_u64);
+ 21319	                                        let startup_session_list_subscription = sessions.subscribe_list(Arc::new(move || {
+ 21320	                                            session_startup_tx.send_modify(|revision| {
+ 21321	                                                *revision = revision.wrapping_add(1);
+ 21322	                                            });
+ 21323	                                        }));
+ 21324	                                        loop {
+ 21325	                                            let workspace_ready = matches!(
+ 21326	                                                workspaces.snapshot().phase,
+ 21327	                                                WorkspaceListPhase::Ready
+ 21328	                                            );
+ 21329	                                            let sessions_ready = matches!(
+ 21330	                                                sessions.list_snapshot().phase,
+ 21331	                                                api::SessionListPhase::Ready
+ 21332	                                            );
+ 21333	                                            if workspace_ready && sessions_ready {
+ 21334	                                                break;
+ 21335	                                            }
+ 21336	                                            tokio::select! {
+ 21337	                                                changed = workspace_startup_invalidations.changed() => {
+ 21338	                                                    if changed.is_err() { break }
+ 21339	                                                }
+ 21340	                                                changed = session_startup_invalidations.changed() => {
+ 21341	                                                    if changed.is_err() { break }
+ 21342	                                                }
+ 21343	                                                // The poll is only a missed-notification backstop; it
+ 21344	                                                // never makes an unready projection eligible.
+ 21345	                                                _ = tokio::time::sleep(std::time::Duration::from_millis(250)) => {}
+ 21346	                                            }
+ 21347	                                        }
+ 21348	                                        drop(startup_session_list_subscription);
+ 21349	                                        let mut snapshot = workspaces.snapshot();
+ 21350	                                        let session_list = sessions.list_snapshot();
+ 21351	                                        let saved_selection = startup_saved_selection(
+ 21352	                                            &main_selection.get_snapshot(),
+ 21353	                                            &snapshot,
+ 21354	                                            &session_list,
+ 21355	                                        );
+ 21356	                                        let (id, hint) = if let Some(saved) = saved_selection {

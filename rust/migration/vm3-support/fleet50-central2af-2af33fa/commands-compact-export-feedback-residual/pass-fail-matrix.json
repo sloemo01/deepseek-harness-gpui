@@ -1,0 +1,77 @@
+[
+  {
+    "surface": "exact-candidate static source discipline",
+    "verdict": "pass",
+    "notes": "All candidate facts use git show/grep at exact commit; oracle checkout 4b399c39 used only as oracle."
+  },
+  {
+    "surface": "fleet50 runtime binary freshness",
+    "verdict": "blocked",
+    "notes": "/Users/devin/dsh-fleet50-runtime and build-manifest.json absent at repeated checks through 2026-11-29T08:48:50Z; no old binary used and no runtime lock acquired."
+  },
+  {
+    "surface": "commands/execute production endpoint",
+    "verdict": "fail",
+    "defect": "CEF50-01"
+  },
+  {
+    "surface": "boot command registry vs backend command registry",
+    "verdict": "fail",
+    "defect": "CEF50-01"
+  },
+  {
+    "surface": "/compact production execution",
+    "verdict": "fail",
+    "defect": "CEF50-02"
+  },
+  {
+    "surface": "/feedback durable execution",
+    "verdict": "fail",
+    "defect": "CEF50-03"
+  },
+  {
+    "surface": "feedback recordInput privacy in native runtime",
+    "verdict": "pass-shaped but unreachable",
+    "notes": "CommandRuntime preserves record_input=false at runtime.rs:757-764 and mirror carries capture.record_input, but no production execute endpoint reaches it."
+  },
+  {
+    "surface": "Host unmatched admission core",
+    "verdict": "pass-shaped but unreachable",
+    "notes": "CommandRuntime::execute returns Ok(None) for parse/name misses at runtime.rs:737-750; no production adapter exposes it."
+  },
+  {
+    "surface": "GPUI detached unmatched surfacing",
+    "verdict": "fail",
+    "defect": "CEF50-04"
+  },
+  {
+    "surface": "/export post-success download/modal hook",
+    "verdict": "fail",
+    "defect": "CEF50-05"
+  },
+  {
+    "surface": "session-menu download artifact",
+    "verdict": "fail",
+    "defect": "CEF50-06"
+  },
+  {
+    "surface": "export route service/archive equivalence",
+    "verdict": "fail",
+    "defect": "CEF50-07"
+  },
+  {
+    "surface": "export route streaming/backpressure",
+    "verdict": "fail",
+    "defect": "CEF50-07"
+  },
+  {
+    "surface": "export route desktop-owner authentication",
+    "verdict": "fail",
+    "defect": "CEF50-08"
+  },
+  {
+    "surface": "inactive Rust-native archive port",
+    "verdict": "stale as production evidence",
+    "notes": "fleet45 CEF-06s inactive port remains non-oracle but is no longer the primary production-path explanation because session-log-export is an admitted legacy module; superseded by CEF50-07."
+  }
+]

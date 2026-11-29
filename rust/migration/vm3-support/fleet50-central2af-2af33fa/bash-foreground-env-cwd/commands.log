@@ -1,0 +1,59 @@
+# Exact principal commands executed for fleet50 bash-foreground-env-cwd
+# Product source was never edited; all candidate reads used exact commit 2af33fae601a4cfcadca2582fa313f4737286564.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd
+
+# Revision and ancestry evidence
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H%n%cI%n%s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H%n%cI%n%s'
+git -C /Users/devin/repos/deepseek-harness-gpui merge-base --is-ancestor baea3d31c2d4282090dea0c02cc0fb99443fdc02 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui merge-base --is-ancestor 2af33fae601a4cfcadca2582fa313f4737286564 baea3d31c2d4282090dea0c02cc0fb99443fdc02
+
+# Exact integration greps (output in integration-grep.txt)
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'workingDirectory|working_directory|WorkingDirectory' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs rust/crates/sandbox/sandbox-policy/src/units/u106c/service.rs || echo '(none)'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'maxSpillBytes|spill_path|spillPath' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs rust/crates/subprocess/subprocess/src/execution.rs rust/crates/shell/bash-local/src/units/u110b/process.rs
+
+# Exact candidate excerpts written under source-rust-2af33fa/; representative form:
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs | nl -ba | sed -n '85,105p;590,610p;685,710p;790,850p;930,955p;1145,1172p;1345,1400p;1755,1775p;1965,2075p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs | nl -ba | sed -n '655,790p;1290,1302p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/subprocess/subprocess/src/execution.rs | nl -ba | sed -n '55,110p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/shell/shell-env/src/units/u114a/mod.rs | nl -ba | sed -n '330,382p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/sandbox/sandbox-policy/src/units/u106c/service.rs | nl -ba | sed -n '185,220p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/core/agent/src/live.rs | nl -ba | sed -n '452,472p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/runtime_boot.rs | nl -ba | sed -n '415,432p;995,1008p;1125,1150p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093b/profile_context.rs | nl -ba | sed -n '1,45p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/inventory.rs | nl -ba | sed -n '710,725p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/session/working-directory/src/units/u030c/service.rs | nl -ba | sed -n '360,402p'
+
+# Oracle excerpts written under source-oracle/; representative form:
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/index.ts | sed -n '30,55p;170,190p;360,385p;420,440p;468,480p;525,570p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/render.ts | sed -n '1,70p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/tests/tools.spec.ts | sed -n '955,975p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/session/working-directory/src/index.ts | sed -n '145,195p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/sandbox/sandbox-policy/src/index.ts | sed -n '190,240p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/shell-env/src/index.ts | sed -n '155,205p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/subprocess/subprocess/src/types.ts | sed -n '15,55p;118,135p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/bash-local/src/index.ts | sed -n '1,70p;95,170p;365,385p'
+
+# Stale-to-candidate mechanical comparison
+# For each relevant file: git show <old>:<file> | shasum -a 256; git show 2af33fae601a4cfcadca2582fa313f4737286564:<file> | shasum -a 256; and byte cmp -s. Full output in static-diff-check.txt.
+git -C /Users/devin/repos/deepseek-harness-gpui diff 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/sandbox-factories-94dca89-to-2af33fa.diff
+git -C /Users/devin/repos/deepseek-harness-gpui diff 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/app-boot/src/units/u093a/inventory.rs > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/inventory-95f4830-to-2af33fa.diff
+git -C /Users/devin/repos/deepseek-harness-gpui diff 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh/src/runtime_boot.rs > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/runtime-boot-95f4830-to-2af33fa.diff
+grep -E -n 'working[-_][Dd]irectory|workingDirectory|WorkingDirectory' /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/inventory-95f4830-to-2af33fa.diff || echo '(none)'
+grep -E -n 'DSH_NODE_EXECUTABLE|profileContext|install_anchor|profile_context' /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/runtime-boot-95f4830-to-2af33fa.diff || echo '(none)'
+
+# Controlled schema/render comparison: inline Python modelled oracle JS interpolation and candidate unwrap_or_default for inputs visible in the extracted source. Wrote oracle-text-compare.json and null-exit-oracle-diff.txt.
+python3 /dev/stdin   # controlled oracle/candidate text comparator (source is reconstructed in oracle-text-compare.json)
+
+# Runtime freshness polling; no launch because every poll was absent
+date -u +%Y-%m-%dT%H:%M:%SZ
+test -f /Users/devin/dsh-fleet50-runtime/build-manifest.json || echo absent
+tail -3 /Users/devin/dsh-central2af-release.log
+
+# Artifact validation/cleanup
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/result.json
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/matrix.json
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/defects.json
+rm -f /tmp/dsh50-bash-static-excerpt.txt

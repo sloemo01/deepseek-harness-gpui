@@ -1,0 +1,36 @@
+central build exit:
+0
+checkout:
+2af33fae601a4cfcadca2582fa313f4737286564
+status:
+build log tail:
+    |
+310 | impl WorkspaceBackend {
+    | --------------------- associated items in this implementation
+...
+352 |     pub fn root_title(&self) -> String {
+    |            ^^^^^^^^^^
+...
+568 |     pub fn search_entries(&self, query: &str) -> Result<WorkspaceScan, String> {
+    |            ^^^^^^^^^^^^^^
+...
+705 |     pub fn exists(&self, workspace_path: &str) -> bool {
+    |            ^^^^^^
+...
+722 |     fn unique_destination(&self, directory: &Path, name: &str) -> PathBuf {
+    |        ^^^^^^^^^^^^^^^^^^
+...
+746 |     fn copy_recursive(source: &Path, destination: &Path) -> Result<(), String> {
+    |        ^^^^^^^^^^^^^^
+...
+777 |     pub fn import_paths(
+    |            ^^^^^^^^^^^^
+...
+805 |     pub fn perform_operation(
+    |            ^^^^^^^^^^^^^^^^^
+
+warning: `dsh` (bin "dsh") generated 5 warnings
+warning: `dsh-gpui` (bin "dsh-gpui") generated 73 warnings (run `cargo fix --bin "dsh-gpui" -p dsh-gpui` to apply 34 suggestions)
+    Finished `release` profile [optimized] target(s) in 11m 37s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

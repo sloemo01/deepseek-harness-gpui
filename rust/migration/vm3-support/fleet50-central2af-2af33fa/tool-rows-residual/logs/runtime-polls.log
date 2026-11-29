@@ -1,0 +1,16 @@
+fleet50 runtime manifest polling (one-minute spacing respected; static oracle comparison performed between polls)
+
+2026-11-29T08:41:21Z extract_validate.py: manifest missing
+2026-11-29T08:42:32Z ls /Users/devin/dsh-fleet50-runtime: No such file or directory
+2026-11-29T08:43:26Z extract_validate.py: manifest missing
+2026-11-29T08:43:41Z ls /Users/devin/dsh-fleet50-runtime/build-manifest.json: No such file or directory
+2026-11-29T08:45:15Z ls /Users/devin/dsh-fleet50-runtime/build-manifest.json: No such file or directory
+2026-11-29T08:45:29Z extract_validate.py: manifest missing
+2026-11-29T08:47:32Z ls /Users/devin/dsh-fleet50-runtime/build-manifest.json: No such file or directory
+2026-11-29T08:49:15Z extract_validate.py: manifest missing
+2026-11-29T08:50:35Z ls /Users/devin/dsh-fleet50-runtime/build-manifest.json: No such file or directory
+2026-11-29T08:53:11Z ls /Users/devin/dsh-fleet50-runtime/build-manifest.json: present, size 790 bytes
+2026-11-29T08:53:43Z extract_validate.py verified exact dsh-gpui binary: built_at 2026-11-29T08:51:23.639205+00:00, sha256 80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f, size 59251584, candidate match true
+2026-11-29T08:54:04Z /tmp/dsh50-runtime-lock held by live sibling lane memory-payload-node-attribution pid 25604; lock not stolen
+
+No dsh/dsh-gui/app process was launched. Because no process was launched, this lane never acquired /tmp/dsh50-runtime-lock. No fleet49-or-older binary was used.

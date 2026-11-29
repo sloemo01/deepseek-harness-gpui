@@ -1,0 +1,60 @@
+  2215	    projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
+  2216	    next_projection_token: AtomicU64,
+  2217	    session_create_lock: AsyncMutex<()>,
+  2218	    command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+  2219	    /// Canonical slash-command registry owning the `commands/list` Remote
+  2220	    /// surface. Command plugins register into this one runtime as their
+  2221	    /// migration units land; the endpoint reads the live registry, so the
+  2222	    /// catalog is never a second handwritten copy.
+  2223	    command_runtime: Arc<CommandRuntime>,
+  2224	    /// Late-bound profile manager. One Arc cell only; inventory is read live on
+  2225	    /// every Remote call, never cached into a second growing authority.
+  2226	    plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
+  2227	    agent_host: LiveAgentHost,
+  2228	    default_model: AgentModelSelection,
+  2229	    default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
+  2230	    model_registry: Arc<dyn LlmRegistryFacade>,
+  2231	    session_event_objects: SyncMutex<HashMap<String, u64>>,
+  2232	    account: AccountBackend,
+  2233	    settings: SettingsBackend,
+  2234	    shortcuts: BrowserShortcutsBackend,
+  2235	    credentials: CredentialsBackend,
+  2236	    home: String,
+  2237	    cwd: String,
+  2238	    _builtin_tool_registrations: Vec<ToolRegistration>,
+  2239	    _legacy_runtime: Option<LegacyToolingRuntime>,
+  2240	    _title_plane: crate::title_plane::TitlePlane,
+  2241	}
+  2242	
+  2243	fn truncate_code_points(text: &str, limit: usize) -> String {
+  2244	    text.chars().take(limit).collect()
+  2245	}
+  2246	
+  2247	fn event_content_text(data: &Value) -> String {
+  2248	    data.get("content")
+  2249	        .or_else(|| {
+  2250	            data.get("message")
+  2251	                .and_then(|message| message.get("content"))
+  2252	        })
+  2253	        .and_then(Value::as_array)
+  2254	        .into_iter()
+  2255	        .flatten()
+  2256	        .filter_map(|part| {
+  2257	            (part.get("type").and_then(Value::as_str) == Some("text"))
+  2258	                .then(|| part.get("text").and_then(Value::as_str).unwrap_or_default())
+  2259	        })
+  2260	        .collect::<Vec<_>>()
+  2261	        .join("\n")
+  2262	}
+  2263	
+  2264	fn search_snippet(text: &str, needle: &str) -> Option<String> {
+  2265	    let folded = text.to_lowercase();
+  2266	    let index = folded.find(needle)?;
+  2267	    let byte_index = folded[..index].chars().count();
+  2268	    let before = byte_index.saturating_sub(80);
+  2269	    let snippet = text
+  2270	        .chars()
+  2271	        .skip(before)
+  2272	        .take(SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS)
+  2273	        .collect::<String>()
+  2274	        .split_whitespace()

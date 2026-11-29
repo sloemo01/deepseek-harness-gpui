@@ -1,0 +1,9 @@
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/mod.rs:6:pub mod u119a;
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/mod.rs:7:    ABSENT_UPLOAD_LIMIT, ConversationController, ConversationSessionFace,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/service.rs:29:/// resolution supplies the session binding to [`ConversationController`]; this
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/service.rs:358:    pub controller: ConversationController,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/service.rs:387:pub struct ConversationController {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/service.rs:391:impl ConversationController {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/service.rs:511:    pub fn create_drafts(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/service.rs:547:    pub fn retry_file_upload(&self, session_id: &str, id: &str) {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:497:    /// path; content/attachments use ConversationController.sendSession.

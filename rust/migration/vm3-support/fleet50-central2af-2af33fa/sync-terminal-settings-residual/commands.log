@@ -1,0 +1,28 @@
+# Exact principal commands used by sync-terminal-settings-residual
+# All Rust source inspection used exact candidate object 2af33fae601a4cfcadca2582fa313f4737286564; the parent checkout was not switched.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/sync-terminal-settings-residual
+ls -la /Users/devin/dsh-fleet50-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format='%H%n%ci%n%s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- <targeted-files>
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:<path> > /tmp/fleet50-sync-exact-src/<path>
+# Exact extracted files are listed in source-object-hashes.json with one git-show source command per path.
+grep -RniE 'contigu|gap|duplicate|out.of.order|repair|buffer_older|bufferOlder|revision' /tmp/fleet50-sync-exact-src/...
+git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'waterfall|RemoteEventDownlink|client_events|\$events/result' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'llm/models-updated' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src
+git -C /Users/devin/repos/deepseek-harness-gpui diff -U25 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/remote.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff -U18 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/api/terminal-controller/src/units/u004c/model.rs
+nl -ba /tmp/fleet50-sync-exact-src/<exact-extracted-file> | sed -n '<line-ranges>' > <artifact>/excerpts/<name>
+nl -ba /Users/devin/repos/deepseek-harness/<oracle-file> | sed -n '<line-ranges>' > <artifact>/excerpts/<name>
+ps aux | grep -E 'fleet50|dsh-fleet50|cargo.*2af33|build-manifest' | grep -v grep
+tail -30 /Users/devin/dsh-central2af-release.log
+# Runtime processes were not launched; /tmp/dsh50-runtime-lock was never acquired.
+# Runtime probe exact commands (run only after exact manifest appeared)
+python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/sync-terminal-settings-residual/run_runtime_probe.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/sync-terminal-settings-residual/run_runtime_probe.py
+# The probe itself acquired /tmp/dsh50-runtime-lock by atomic mkdir, wrote owner/pid, verified sha256/size/mtime, ran:
+/Users/devin/dsh-fleet50-runtime/dsh --version
+/Users/devin/dsh-fleet50-runtime/dsh-gpui
+# It then used macOS GUI key/click events, SIGKILLed only the lane-private supervised desktop-host pid 60463, captured window screenshots, SIGTERMED the lane process tree, removed /tmp/dsh50-sync-terminal-settings-residual, and released the lock.

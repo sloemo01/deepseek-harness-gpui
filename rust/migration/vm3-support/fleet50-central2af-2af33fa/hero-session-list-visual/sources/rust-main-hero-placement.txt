@@ -1,0 +1,98 @@
+# git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+
+# lines 19424-19518
+ 19424	        let workspace_chip = render_workspace_chip(
+ 19425	            workspace_chip_label.as_deref(),
+ 19426	            self.workspace_picker_open,
+ 19427	            chat_language,
+ 19428	            &self.hero_dispatch,
+ 19429	            cx,
+ 19430	        );
+ 19431	        let body = if blank {
+ 19432	            div()
+ 19433	                .flex()
+ 19434	                .flex_1()
+ 19435	                .items_center()
+ 19436	                .justify_center()
+ 19437	                .min_w_0()
+ 19438	                .px(px(conv::HERO_PADDING_X))
+ 19439	                .child(
+ 19440	                    div()
+ 19441	                        .flex()
+ 19442	                        .flex_col()
+ 19443	                        .items_center()
+ 19444	                        .gap(px(8.0))
+ 19445	                        .pb(px(32.0))
+ 19446	                        .w_full()
+ 19447	                        .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+ 19448	                        .child(
+ 19449	                            div()
+ 19450	                                .flex()
+ 19451	                                .flex_wrap()
+ 19452	                                .items_center()
+ 19453	                                .justify_center()
+ 19454	                                .gap(px(conv::HERO_HEADLINE_GAP))
+ 19455	                                .text_size(px(conv::HERO_HEADLINE_SIZE))
+ 19456	                                .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+ 19457	                                .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+ 19458	                                .text_color(p.alias_label_primary)
+ 19459	                                .child(FishLogo::new(34.0))
+ 19460	                                .child(
+ 19461	                                    div()
+ 19462	                                        .flex()
+ 19463	                                        .items_center()
+ 19464	                                        .gap(px(conv::HERO_TITLE_GAP))
+ 19465	                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+ 19466	                                        .child(
+ 19467	                                            div()
+ 19468	                                                .mt(px(2.0))
+ 19469	                                                .pt(px(1.0))
+ 19470	                                                .px(px(7.0))
+ 19471	                                                .border(px(0.5))
+ 19472	                                                .border_color(p.alias_interactive_bg_hover)
+ 19473	                                                .rounded(px(radius::PILL))
+ 19474	                                                .bg(p.alias_state_business_tertiary)
+ 19475	                                                .text_color(p.alias_label_primary_bluish)
+ 19476	                                                .font_family(typography.code_family.clone())
+ 19477	                                                .text_size(px(12.0))
+ 19478	                                                .line_height(px(18.0))
+ 19479	                                                .font_weight(FontWeight::MEDIUM)
+ 19480	                                                .whitespace_nowrap()
+ 19481	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+ 19482	                                        ),
+ 19483	                                ),
+ 19484	                        )
+ 19485	                        .child(
+ 19486	                            div()
+ 19487	                                .relative()
+ 19488	                                .flex()
+ 19489	                                .items_center()
+ 19490	                                .gap(px(2.0))
+ 19491	                                .w_full()
+ 19492	                                .mt(px(4.0))
+ 19493	                                .pl(px(20.0))
+ 19494	                                .pr(px(16.0))
+ 19495	                                .child(workspace_chip)
+ 19496	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+ 19497	                                    row.child(
+ 19498	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+ 19499	                                    )
+ 19500	                                }),
+ 19501	                        )
+ 19502	                        .child(self.agent_preset_seat.clone())
+ 19503	                        .child({
+ 19504	                            let shell = cx.weak_entity();
+ 19505	                            div()
+ 19506	                                .size_full()
+ 19507	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+ 19508	                                    style.bg(gpui::blue().opacity(0.08))
+ 19509	                                })
+ 19510	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+ 19511	                                    let paths = paths.paths().to_vec();
+ 19512	                                    let _ = shell.update(cx, |this, cx| {
+ 19513	                                        this.intake_composer_paths(&paths, cx);
+ 19514	                                    });
+ 19515	                                })
+ 19516	                                .child(self.composer(true, column, &snapshot, window, cx))
+ 19517	                        }),
+ 19518	                )

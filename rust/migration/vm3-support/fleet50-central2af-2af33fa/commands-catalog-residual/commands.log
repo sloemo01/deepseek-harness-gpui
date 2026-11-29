@@ -1,0 +1,44 @@
+# Exact commands/operations run by commands-catalog-residual (all read-only except artifact writes and the controlled runtime temp tree)
+date -u +%Y-%m-%dT%H:%M:%SZ
+ls "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support"
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/commands-catalog-residual"
+ls -la /Users/devin/dsh-fleet50-runtime
+# absent at 2026-11-29T08:43:34Z, 08:48:00Z, 08:49:20Z, 08:52:23Z;
+# first observed at 08:53:05Z; republished manifest verified before launch at 08:56:38Z.
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %cI %s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --porcelain
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+git -C /Users/devin/dsh-central-baea status --porcelain
+
+# Immutable exact-candidate static inspection; never the mutable parent checkout:
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/runtime.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/types.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/desktop_remote.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/host/src/rpc.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "CommandRuntime::new()" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "command_runtime" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "command_runtime()" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust
+
+python3 static_validate.py > static_validate.stdout.json 2> static_validate.stderr.log
+
+# Binary freshness verification (both dsh and dsh-gpui sha256/size matched the republished exact-candidate manifest):
+python3 - <<'PY'
+# see binary-verification.json and build-manifest-copy.json
+PY
+
+# Serialized fresh runtime measurement:
+python3 run_when_locked.py
+# run_when_locked.py atomically mkdir'ed /tmp/dsh50-runtime-lock at 2026-11-29T08:56:38Z (owner pid 83972),
+# wrote owner/pid inside, then invoked validate_runtime.py.
+# validate_runtime.py posix-spawned:
+#   /Users/devin/dsh-fleet50-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh50-commands-catalog-tqqks503/project
+# with fd 3 as the desktop control channel, sent desktop-auth, waited for ready,
+# POSTed session/create and commands/list, sent shutdown, waited for rc 0,
+# removed /tmp/dsh50-commands-catalog-tqqks503, and released the lock at 08:56:40Z.

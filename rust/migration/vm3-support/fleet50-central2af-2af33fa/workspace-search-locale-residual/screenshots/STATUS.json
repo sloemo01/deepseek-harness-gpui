@@ -1,0 +1,9 @@
+{
+  "status": "not_captured",
+  "reason": "Exact fleet50 runtime manifest and binaries were absent during validation; no stale binary was launched.",
+  "static_visual_evidence": [
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:842-861",
+    "packages/client/ui-sidebar-files/src/client/FileTree.tsx:219-238",
+    "packages/client/ui-sidebar-files/src/client/FileTree.module.css:8-42,56-69"
+  ]
+}

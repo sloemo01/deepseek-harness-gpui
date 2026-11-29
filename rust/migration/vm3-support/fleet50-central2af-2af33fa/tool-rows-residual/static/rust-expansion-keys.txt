@@ -1,0 +1,179 @@
+ 19798	                let turn_tail_interaction;
+ 19799	                let system_prompt_interaction;
+ 19800	                let process_interaction;
+ 19801	                let row = if index < chat_row_count {
+ 19802	                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+ 19803	                        let key = format!("{transcript_session_key}:{seq}");
+ 19804	                        let open = shell_entity
+ 19805	                            .read(cx)
+ 19806	                            .system_prompt_open_rows
+ 19807	                            .borrow()
+ 19808	                            .contains(&key);
+ 19809	                        let entity = shell_entity.clone();
+ 19810	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 19811	                            let _ = entity.update(cx, |this, cx| {
+ 19812	                                let mut rows = this.system_prompt_open_rows.borrow_mut();
+ 19813	                                if !rows.insert(key.clone()) {
+ 19814	                                    rows.remove(&key);
+ 19815	                                }
+ 19816	                                while rows.len() > 128 {
+ 19817	                                    let Some(oldest) = rows.iter().next().cloned() else {
+ 19818	                                        break;
+ 19819	                                    };
+ 19820	                                    rows.remove(&oldest);
+ 19821	                                }
+ 19822	                                drop(rows);
+ 19823	                                cx.notify();
+ 19824	                            });
+ 19825	                        })
+ 19826	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 19827	                        system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
+ 19828	                    } else {
+ 19829	                        system_prompt_interaction = None;
+ 19830	                    }
+ 19831	                    let process_key = match &transcript_rows[index] {
+ 19832	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 19833	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 19834	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 19835	                        _ => None,
+ 19836	                    };
+ 19837	                    if let Some(identity) = process_key {
+ 19838	                        let key = format!("{transcript_session_key}:{identity}");
+ 19839	                        let manually_toggled = shell_entity
+ 19840	                            .read(cx)
+ 19841	                            .process_open_rows
+ 19842	                            .borrow()
+ 19843	                            .contains(&key);
+ 19844	                        let default_open = matches!(&transcript_rows[index], Row::TurnStatus { seq, .. } if latest_completed_turn_start == Some(*seq));
+ 19845	                        let open = if matches!(&transcript_rows[index], Row::TurnStatus { .. }) {
+ 19846	                            if manually_toggled {
+ 19847	                                !default_open
+ 19848	                            } else {
+ 19849	                                default_open
+ 19850	                            }
+ 19851	                        } else {
+ 19852	                            manually_toggled
+ 19853	                        };
+ 19854	                        let entity = shell_entity.clone();
+ 19855	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 19856	                            let _ = entity.update(cx, |this, cx| {
+ 19857	                                let mut rows = this.process_open_rows.borrow_mut();
+ 19858	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 19859	                                    rows.remove(index);
+ 19860	                                } else {
+ 19861	                                    rows.push_back(key.clone());
+ 19862	                                }
+ 19863	                                while rows.len() > 128 {
+ 19864	                                    rows.pop_front();
+ 19865	                                }
+ 19866	                                drop(rows);
+ 19867	                                cx.notify();
+ 19868	                            });
+ 19869	                        })
+ 19870	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 19871	                        process_interaction = Some(ProcessRowInteraction { open, toggle });
+ 19872	                    } else {
+ 19873	                        process_interaction = None;
+ 19874	                    }
+ 19875	                    if let Row::TurnTail {
+ 19876	                        data,
+ 19877	                        has_later_chat_node,
+ 19878	                        ..
+
+--- turn toggle ---
+  6191	            terminal_selected_shell: None,
+  6192	            terminal_error: None,
+  6193	            terminal_scrolls: HashMap::new(),
+  6194	            terminal_pump_started: false,
+  6195	            browser_store: Rc::new(RefCell::new(BrowserState::default())),
+  6196	            browser_views: HashMap::new(),
+  6197	            right_tab_menu: None,
+  6198	            right_more_menu_open: false,
+  6199	            right_unpinned_guide_entries: BTreeSet::new(),
+  6200	            runtime,
+  6201	            session_view: NativeSessionView::Chat,
+  6202	            header_menu: None,
+  6203	            session_panel_state: SessionPanelState::default(),
+  6204	            trajectory_table,
+  6205	            pending_trajectory_inspect_call_id: None,
+  6206	            session_open_target,
+  6207	            usage_open_turns: BTreeSet::new(),
+  6208	            copied_turn: None,
+  6209	            backend_revision: initial_backend_revision,
+  6210	            transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+  6211	            transcript_scrolled_up: false,
+  6212	            transcript_limits: ResidencyLimits::default(),
+  6213	            compaction_interactions: RefCell::new(BTreeMap::new()),
+  6214	            compaction_cancellations: RefCell::new(BTreeMap::new()),
+  6215	            system_prompt_open_rows: RefCell::new(BTreeSet::new()),
+  6216	            process_open_rows: RefCell::new(VecDeque::new()),
+  6217	            skill_rows: BTreeMap::new(),
+  6218	            sidebar_scroll: ScrollHandle::new(),
+  6219	            _central_effects: central_effects,
+  6220	            central_engine,
+  6221	            workflow_panels: HashMap::new(),
+  6222	            session_id: SessionId("local".to_owned()),
+  6223	            pending_navigations: Rc::new(RefCell::new(Vec::new())),
+  6224	            session_panel_subagents: None,
+  6225	            files_open: false,
+  6226	            files_navigator,
+  6227	            document_preview,
+  6228	            open_target,
+  6229	            session_open_path_cell,
+  6230	            open_toast,
+  6231	            open_toast_source,
+  6232	            manual_workspace,
+  6233	            workspace_watch: None,
+  6234	            workspace_watch_generation: 0,
+  6235	            file_workspace_key: Some(MANUAL_FILE_WORKSPACE_KEY.to_owned()),
+  6236	            file_workspace_generation: 0,
+  6237	            workspace,
+  6238	            workspace_error,
+  6239	            workspace_truncated: false,
+  6240	            workspace_status: None,
+  6241	            base_entries: Vec::new(),
+  6242	            files_query: String::new(),
+  6243	            files_search_excluded_paths: default_search_preferences()
+  6244	                .rules
+  6245	                .into_iter()
+  6246	                .filter(|rule| rule.enabled)
+  6247	                .map(|rule| rule.path)
+  6248	                .collect(),
+  6249	            files_search_include_hidden: default_search_preferences().show_hidden,
+  6250	            files_search_respect_gitignore: default_search_preferences().respect_gitignore,
+  6251	            loaded_dirs: BTreeSet::new(),
+  6252	            scan_generation: 0,
+  6253	            scan_in_flight: false,
+  6254	            scan_pending: false,
+  6255	            search_generation: 0,
+  6256	            search_in_flight: false,
+  6257	            pending_search: None,
+  6258	            document_generation: 0,
+  6259	            document_in_flight: false,
+  6260	            document_poll_in_flight: false,
+  6261	            pending_document_load: false,
+  6262	            selected_file: None,
+  6263	            preview_definitions: builtin_document_previews(),
+  6264	            active_preview_id: None,
+  6265	            preview_tab: TextTabState::default(),
+  6266	            preview_zoom: ZoomPreference::default(),
+  6267	            operation: None,
+  6268	            operation_focus: cx.focus_handle().tab_index(5).tab_stop(true),
+  6269	            file_context_menu: None,
+  6270	            open_apps: Vec::new(),
+  6271	            open_path_cell,
+  6272	            open_execute: execute.clone(),
+  6273	            open_report: report.clone(),
+  6274	            session_open_execute,
+  6275	            session_open_report,
+  6276	            runtime_handle,
+  6277	            shortcut_system,
+  6278	            shortcut_reference,
+  6279	            shortcut_projection: None,
+  6280	            shortcut_settlements: Vec::new(),
+  6281	            shortcut_open_requested: false,
+  6282	            shortcut_recording_acknowledge: false,
+  6283	            shortcut_recording_active: false,
+  6284	            shortcut_held: BTreeSet::new(),
+  6285	            _shortcut_registry_unsubscribe: shortcut_registry_unsubscribe,
+  6286	            _subscriptions: vec![

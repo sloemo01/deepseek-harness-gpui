@@ -1,0 +1,10 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 4153 +++++++++-----------
+ .../src/units/u119b/input_facade.rs                |   91 +-
+ .../ui-conversation/src/units/u119c/input_bar.rs   |  239 +-
+ rust/crates/ui-prelude/src/composer_view.rs        |  134 +-
+ 4 files changed, 1858 insertions(+), 2759 deletions(-)
+
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs
+M	rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+M	rust/crates/ui-prelude/src/composer_view.rs

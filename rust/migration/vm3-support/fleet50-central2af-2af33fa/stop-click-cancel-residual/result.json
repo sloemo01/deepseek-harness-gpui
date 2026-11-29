@@ -1,0 +1,236 @@
+{
+  "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+  "binary_verification": {
+    "dsh": {
+      "manifest": {
+        "mtime": "2026-11-29T08:54:13.434853+00:00",
+        "sha256": "d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370",
+        "size": 57361360
+      },
+      "mtime_epoch": 1795942453.4348528,
+      "path": "/Users/devin/dsh-fleet50-runtime/dsh",
+      "sha256": "d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370",
+      "sha256_matches": true,
+      "size": 57361360,
+      "size_matches": true
+    },
+    "dsh-gpui": {
+      "manifest": {
+        "mtime": "2026-11-29T08:54:13.474275+00:00",
+        "sha256": "80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f",
+        "size": 59251584
+      },
+      "mtime_epoch": 1795942453.4742754,
+      "path": "/Users/devin/dsh-fleet50-runtime/dsh-gpui",
+      "sha256": "80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f",
+      "sha256_matches": true,
+      "size": 59251584,
+      "size_matches": true
+    },
+    "exact_commit_matches": true,
+    "manifest_built_at": "2026-11-29T08:54:13.563823+00:00",
+    "manifest_candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+    "verified_at": "2026-11-29T09:03:14.460097Z"
+  },
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "defect_count": 2,
+  "defects": [
+    {
+      "classification": "residual from fleet45; unchanged at exact central2af",
+      "exact_candidate_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:625-631 correctly records object-state prompt_error on cancellation failure",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:787-805 can render facts.toast, but rust/apps/dsh-gpui/src/main.rs:18843-18844 hardcodes notice/toast to None",
+        "rust/apps/dsh-gpui/src/main.rs:13518-13520 stores cancellation failure in runtime.error",
+        "rust/apps/dsh-gpui/src/main.rs:19745-19749 renders runtime.error as transcript Row::Error",
+        "mechanical grep recorded zero prompt_error references under rust/apps at exact candidate in static-analysis.json"
+      ],
+      "fleet45_overlap": "residual",
+      "id": "SCC-1",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71 reads session.promptError",
+        "InputBar.tsx:131-141 derives localized toast copy",
+        "InputBar.tsx:437-447 renders keyed Toast",
+        "packages/client/ui-conversation/src/client/apply.ts:262-266 swallows cancel rejection because promptError is the surface",
+        "packages/api/session-controller/src/client/sessions/session.ts:371-388 stores {op:stop,error} in promptError"
+      ],
+      "reproduction": [
+        "Open a live ordinary GPUI session and start a turn.",
+        "Make cancellation fail or be rejected (writer-held/session-in-use or injected host failure).",
+        "Invoke Stop.",
+        "Oracle: transient composer promptError toast; no shell-created transcript error row.",
+        "Candidate exact-source routing: runtime.error becomes a transcript Row::Error while InputBarFacts.toast is always None."
+      ],
+      "severity": "user-visible failure-reporting defect",
+      "status": "open",
+      "title": "Stop/cancel failures still bypass the InputBar promptError toast and are rendered as shell transcript error rows",
+      "validation": "proven statically at exact candidate; runtime failure branch was not injected in this lane"
+    },
+    {
+      "classification": "new at central2af relative to fleet47 runtime evidence; live-validated residual at exact candidate",
+      "exact_candidate_evidence": [
+        "runtime 02-streaming-before-queue.png (2026-11-29T08:57:08.880578Z) shows partial streamed output while the durable journal has turn/start seq1 and no turn/end, yet the composer primary is the pale disabled up-arrow Send affordance",
+        "runtime blue_detection_before_stop recorded circular=[] and components=[]; 03/04 screenshots are byte-identical to 02",
+        "prior working wiring: rust/apps/dsh-gpui/src/remote.rs:1831-1840 at a70f8725f89a66a9ba425bb05e98adaf4003fe28 decoded api-session/status and called sessions.handle_session_status",
+        "exact candidate rust/apps/dsh-gpui/src/remote.rs has no api-session/status branch; its replacement session_control_generation at remote.rs:1715-1800 only decodes SessionControlFrame and calls sessions.handle_control_frame",
+        "exact candidate manager.rs:743-760 applies only projection baselines/changes and never updates Session.running; manager.rs:847-861/service.rs:628-630 handle_session_status remains but has no rust/apps caller"
+      ],
+      "fleet45_overlap": "new/no-overlap",
+      "id": "SCC-2",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:72 reads session.running",
+        "InputBar.tsx:376 requires running && subagent === null && !sending && (empty || blocked !== undefined) for primaryStops",
+        "InputBar.tsx:381-397 makes that primary the Stop action",
+        "packages/api/session-controller/src/client/sessions/session.ts:371-388 owns cancel",
+        "packages/api/session-controller/src/index.ts:210-212 emits api-session/status on every agent/status transition",
+        "packages/api/session-controller/src/client/index.ts:127-129 subscribes api-session/status and calls sessions.handleSessionStatus",
+        "packages/api/session-controller/src/client/sessions/manager.ts:707 owns oracle client running-state application"
+      ],
+      "reproduction": [
+        "Launch exact fleet50 dsh-gpui binary for 2af33fae601a4cfcadca2582fa313f4737286564.",
+        "Submit a prompt that streams a long numbered response.",
+        "Observe the composer while output is visibly partial and the session journal has no turn/end.",
+        "Expected oracle behavior: running=true makes the primary circular control a saturated blue square Stop.",
+        "Actual: composer remains the pale disabled up-arrow Send control; no circular blue Stop is present, so cancellation cannot be initiated from the primary surface."
+      ],
+      "severity": "primary user-visible cancellation availability regression",
+      "status": "open",
+      "title": "Live running state no longer reaches the GPUI session/composer, so an in-flight streaming turn shows disabled Send instead of Stop",
+      "validation": "pass statically and live at exact candidate for absence/failure; normal stop-click, queue-preservation, and UI-reset runtime paths are unreachable because the Stop affordance is missing"
+    }
+  ],
+  "files": {
+    "binary_verification": "binary-verification.json",
+    "binary_verification_prelaunch": "binary-verification-prelaunch.json",
+    "commands": "commands.txt",
+    "focused_static_excerpts": [
+      "static/candidate-remote-control-stream.txt",
+      "static/prior-a70-remote-status-wiring.txt",
+      "static/candidate-manager-control-and-orphaned-status.txt"
+    ],
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "runtime_actions": "runtime-actions.jsonl",
+    "runtime_summary": "runtime-summary.json",
+    "screenshots": [
+      "01-initial.png",
+      "02-streaming-before-queue.png",
+      "03-after-queue-submit-streaming.png",
+      "04-immediately-after-stop-click.png"
+    ],
+    "session_analysis": "session-analysis.json",
+    "session_events": "session-events-excerpt.txt",
+    "static_analysis": "static-analysis.json"
+  },
+  "fleet45_overlap": {
+    "SCC-1": "residual",
+    "SCC-2": "new; not a fleet45 defect, but a post-fleet47 regression now residual at central2af",
+    "fleet45 normal cancellation/queue/UI-reset pass": "superseded at exact candidate because SCC-2 prevents the live Stop path"
+  },
+  "generated_at": "2026-11-29T09:03:14.511242Z",
+  "lane": "stop-click-cancel-residual",
+  "pass_fail_matrix": [
+    {
+      "check": "runtime binary manifest exactness and sha256/mtime freshness",
+      "evidence": "binary-verification.json; manifest candidate exactly 2af33fae601a4cfcadca2582fa313f4737286564; dsh/dsh-gpui sha256 and size match current exact manifest; built_at 2026-11-29T08:54:13.563823+00:00",
+      "result": "pass"
+    },
+    {
+      "check": "Rust InputBar primary-stop derivation mechanically matches oracle shape",
+      "evidence": "candidate input_bar.rs:175-196 vs oracle InputBar.tsx:376-384; static-analysis.json",
+      "result": "pass-static"
+    },
+    {
+      "check": "Rust primary click emits Stop and reaches session.cancel",
+      "evidence": "candidate input_bar.rs:640-641 and main.rs:5068; runtime could not expose the control because SCC-2 kept running=false",
+      "result": "pass-static, runtime-unreachable"
+    },
+    {
+      "check": "Cancel operation preserves queued inbox work",
+      "evidence": "candidate session.rs:608-633, commands.rs:837-860, live.rs:268-272, agent/live.rs:995-1023; oracle commands.ts:540 and agent.ts:189-199. Runtime queue insertion failed because the first harness focus click was below the composer, before any valid queue measurement; SCC-2 independently prevents Stop-path runtime validation.",
+      "result": "pass-static, runtime-inconclusive"
+    },
+    {
+      "check": "Live running state exposes square Stop during an in-flight streaming turn",
+      "defect": "SCC-2",
+      "evidence": "02-streaming-before-queue.png at 2026-11-29T08:57:08.880578Z shows partial streamed assistant output and pale disabled up-arrow Send; blue_detection_before_stop circular=[]; exact candidate deleted/omitted api-session/status client handling while replacement control stream applies projections only",
+      "result": "fail"
+    },
+    {
+      "check": "Live streaming Stop click cancellation",
+      "defect": "SCC-2",
+      "evidence": "No Stop control existed to click; no cancellation/turn-end occurred before timeout. This is a product absence, but the old fallback click coordinates are not treated as proof of a hit.",
+      "result": "fail-blocked-by-defect"
+    },
+    {
+      "check": "Live queue preservation after Stop",
+      "evidence": "No queued message inserted due harness coordinate mismatch, and no Stop control existed due SCC-2; static cancellation semantics are correct",
+      "result": "inconclusive"
+    },
+    {
+      "check": "Live UI reset after cancellation/queued completion",
+      "evidence": "Cancellation never occurred because Stop was absent; final reset path unreachable",
+      "result": "inconclusive"
+    },
+    {
+      "check": "Cancellation failure uses composer promptError toast rather than shell transcript error row",
+      "defect": "SCC-1",
+      "evidence": "main.rs:13518-13520 writes failure to runtime.error; main.rs:18843-18844 hardcodes notice/toast None; main.rs:19745-19749 renders runtime.error as Row::Error; no prompt_error consumer under rust/apps",
+      "result": "fail"
+    }
+  ],
+  "runtime": {
+    "backend_ready_at": "2026-11-29T08:57:00.474492Z",
+    "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+    "binary_verified_at": "2026-11-29T09:03:14.460097Z",
+    "blue_detection_before_stop": {
+      "action": "blue_detection_before_stop",
+      "circular": [],
+      "components": [],
+      "height": 820,
+      "utc": "2026-11-29T08:57:10.767120Z",
+      "width": 1280
+    },
+    "event_summary": {
+      "assistant_interrupted": false,
+      "collected_at": "2026-11-29T08:57:45.592483Z",
+      "collected_files": [
+        {
+          "chars": 3797,
+          "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-88931f22-df05-439f-a044-8fc4bcb109a2/session.v4.jsonl.zstd"
+        }
+      ],
+      "files": [
+        {
+          "bytes": 3797,
+          "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-88931f22-df05-439f-a044-8fc4bcb109a2/session.v4.jsonl.zstd"
+        }
+      ],
+      "first_turn_end_seq": null,
+      "primary_inserted": true,
+      "queue_insert_seq": null,
+      "queue_remove_seq": null,
+      "queued_inserted": false,
+      "queued_removed": false,
+      "queued_user_message": false,
+      "turn1_end_before_queue_insert": null,
+      "turn2_start": false,
+      "turn_end_reasons": [],
+      "turn_start": 1
+    },
+    "interpretation": "The partial assistant transcript (visible integers 21-43) existed while the durable journal had turn/start seq1 and no turn/end. Despite that in-flight turn, 02/03/04 screenshots are pixel-identical and show the pale disabled up-arrow Send affordance rather than the oracle-required square Stop. This is valid evidence of SCC-2. The later click attempts are not evidence that a real Stop control was hit, because no such control existed; queue behavior remains runtime-inconclusive.",
+    "launch_time": "2026-11-29T08:56:40.240249Z",
+    "lock_acquired_at": "2026-11-29T08:56:40.237131Z",
+    "process_cleanup": "driver interrupted after timeout; kill_tree action at 2026-11-29T08:57:44.384032Z targeted pids [88218,93899,88180]; runtime lock released at 2026-11-29T08:57:45.592867Z; another lane acquired it afterwards",
+    "process_id": 88180,
+    "screenshot_times": {
+      "01-initial.png": "2026-11-29T08:57:05.796230Z",
+      "02-streaming-before-queue.png": "2026-11-29T08:57:08.880578Z",
+      "03-after-queue-submit-streaming.png": "2026-11-29T08:57:10.336775Z",
+      "04-immediately-after-stop-click.png": "2026-11-29T08:57:27.476249Z"
+    },
+    "stop_click_hit": false,
+    "valid_measurement": "limited-valid for the running-state/Stop-affordance failure; invalid for queue preservation because the first harness composer-focus coordinate was below the docked composer and no queued message was inserted"
+  },
+  "status": "fail",
+  "typescript_oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

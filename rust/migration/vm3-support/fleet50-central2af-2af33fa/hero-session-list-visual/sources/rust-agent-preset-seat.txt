@@ -1,0 +1,175 @@
+# git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-agent-preset/src/units/u154a/views.rs
+
+# lines 415-586
+   415	impl Render for AgentPresetSeatView {
+   416	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   417	        let p = cx.theme().palette;
+   418	        let mut root = div().relative().flex().flex_col();
+   419	        if let Some((_, SeatError::Refused { preset, reason })) = &self.toast {
+   420	            let name = preset_display_text(
+   421	                &preset.id,
+   422	                preset.name.as_deref(),
+   423	                preset.description.as_deref(),
+   424	                &self.copy,
+   425	            )
+   426	            .name;
+   427	            root = root.child(
+   428	                div()
+   429	                    .absolute()
+   430	                    .bottom(relative(1.0))
+   431	                    .flex()
+   432	                    .items_center()
+   433	                    .gap(px(8.0))
+   434	                    .px(px(16.0))
+   435	                    .py(px(10.0))
+   436	                    .rounded(px(radius::MD))
+   437	                    .bg(p.alias_toast_bg)
+   438	                    .text_color(p.alias_toast_label)
+   439	                    .text_size(px(14.0))
+   440	                    .child(
+   441	                        icon("warning-outline")
+   442	                            .size(16.0)
+   443	                            .color(p.alias_toast_label),
+   444	                    )
+   445	                    .child(
+   446	                        self.copy
+   447	                            .t_with("switchRefused", &[("name", &name), ("reason", reason)]),
+   448	                    ),
+   449	            );
+   450	        }
+   451	        if !self.main || !seat_ready(&self.state) {
+   452	            return root;
+   453	        }
+   454	        let options = seat_options(&self.state, self.developer_tools);
+   455	        let expanded = self.open && !options.is_empty();
+   456	        let disabled = self.state.busy || options.is_empty();
+   457	        let label = seat_label(&self.state, &self.copy);
+   458	        let mut glyph = div().flex_none().child(
+   459	            icon("agent-preset-outline")
+   460	                .size(style::seat::ICON)
+   461	                .color(p.alias_label_primary),
+   462	        );
+   463	        if let Some(run) = self.introducing {
+   464	            let glyph_box = glyph;
+   465	            glyph = div().child(
+   466	                glyph_box.with_animation(
+   467	                    ("seat-icon", run as usize),
+   468	                    Animation::new(Duration::from_millis(intro::TEXT_DELAY_MS))
+   469	                        .with_easing(|t| motion::cubic_bezier(intro::ICON_EASE, t)),
+   470	                    |el, t| el.opacity(t),
+   471	                ),
+   472	            );
+   473	        }
+   474	        let chip = div()
+   475	            .id("agent-preset-seat")
+   476	            .track_focus(&self.focus)
+   477	            .focus_ring(cx)
+   478	            .flex()
+   479	            .items_center()
+   480	            .gap(px(style::seat::GAP))
+   481	            .min_w(px(style::seat::ANCHOR_MIN))
+   482	            .max_w(px(style::seat::MAX_WIDTH))
+   483	            .min_h(px(style::seat::MIN_HEIGHT))
+   484	            .px(px(style::seat::PAD_X))
+   485	            .rounded(px(radius::SM))
+   486	            .text_size(px(style::seat::FONT))
+   487	            .line_height(px(style::seat::LINE))
+   488	            .font_weight(gpui::FontWeight::MEDIUM)
+   489	            .whitespace_nowrap()
+   490	            .text_color(if disabled {
+   491	                p.alias_label_dimmed
+   492	            } else {
+   493	                p.alias_label_primary
+   494	            })
+   495	            .when(expanded, |el| el.bg(p.alias_interactive_bg_hover))
+   496	            .tooltip(tooltip(seat_title(&self.state, &self.copy)))
+   497	            .child(glyph)
+   498	            .child(self.label_element(label))
+   499	            .child(
+   500	                icon("chevron-down-outline")
+   501	                    .size(style::seat::CHEVRON)
+   502	                    .color(p.alias_label_caption),
+   503	            );
+   504	        let chip = if disabled {
+   505	            chip.cursor_default()
+   506	        } else {
+   507	            chip.cursor_pointer()
+   508	                .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+   509	                .on_click(cx.listener(|this, _, _, cx| {
+   510	                    this.open = !this.open;
+   511	                    cx.notify();
+   512	                }))
+   513	        };
+   514	        root = root.child(chip);
+   515	        if expanded {
+   516	            let current = self.state.current.clone();
+   517	            let menu =
+   518	                div()
+   519	                    .id("agent-preset-menu")
+   520	                    .absolute()
+   521	                    .top(relative(1.0))
+   522	                    .left_0()
+   523	                    .mt(px(4.0))
+   524	                    .p(px(4.0))
+   525	                    .flex()
+   526	                    .flex_col()
+   527	                    .rounded(px(radius::MD))
+   528	                    .bg(p.alias_bg_layer_3)
+   529	                    .shadow(cx.theme().elevation_panel(p.alias_border_l2))
+   530	                    .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+   531	                        this.open = false;
+   532	                        cx.notify();
+   533	                    }))
+   534	                    .children(options.into_iter().map(|option| {
+   535	                        let text = preset_display_text(
+   536	                            &option.id,
+   537	                            option.name.as_deref(),
+   538	                            option.description.as_deref(),
+   539	                            &self.copy,
+   540	                        );
+   541	                        let selected = option.id == current;
+   542	                        let id = option.id.clone();
+   543	                        div()
+   544	                            .id(SharedString::from(format!("preset-{}", option.id)))
+   545	                            .flex()
+   546	                            .flex_col()
+   547	                            .gap(px(2.0))
+   548	                            .max_w(px(style::seat::ITEM_MAX))
+   549	                            .px(px(8.0))
+   550	                            .py(px(6.0))
+   551	                            .rounded(px(radius::SM))
+   552	                            .cursor_pointer()
+   553	                            .when(selected, |el| el.bg(p.alias_interactive_bg_active))
+   554	                            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+   555	                            .child(
+   556	                                div()
+   557	                                    .text_size(px(13.0))
+   558	                                    .line_height(px(20.0))
+   559	                                    .text_color(p.alias_label_primary)
+   560	                                    .child(text.name),
+   561	                            )
+   562	                            .child(
+   563	                                div()
+   564	                                    .text_size(px(style::seat::ITEM_DESC_FONT))
+   565	                                    .line_height(px(style::seat::ITEM_DESC_LINE))
+   566	                                    .text_color(p.alias_label_caption)
+   567	                                    .whitespace_normal()
+   568	                                    .child(text.description.unwrap_or_else(|| {
+   569	                                        self.copy.t("noDescription").to_string()
+   570	                                    })),
+   571	                            )
+   572	                            .on_click(cx.listener(move |this, _, window, cx| {
+   573	                                this.open = false;
+   574	                                (this.actions.select)(&id, window, cx);
+   575	                                cx.notify();
+   576	                            }))
+   577	                    }));
+   578	            root = root.child(gpui::deferred(menu));
+   579	        }
+   580	        root.on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+   581	            if this.open && event.keystroke.key == "escape" {
+   582	                this.open = false;
+   583	                cx.notify();
+   584	            }
+   585	        }))
+   586	    }

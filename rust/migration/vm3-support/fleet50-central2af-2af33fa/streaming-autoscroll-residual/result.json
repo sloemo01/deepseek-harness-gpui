@@ -1,0 +1,162 @@
+{
+  "lane": "streaming-autoscroll-residual",
+  "status": "fail",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/streaming-autoscroll-residual",
+  "generated_at": "2026-11-29T08:50:00Z",
+  "defect_count": 7,
+  "binary_built_at": "",
+  "runtime": {
+    "status": "blocked-static-only",
+    "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+    "manifest_present": false,
+    "binary_verified": false,
+    "launched": false,
+    "lock_acquired": false,
+    "launch_time": "",
+    "screenshot_time": "",
+    "evidence": "runtime-status.json"
+  },
+  "artifacts": {
+    "matrix": "pass-fail-matrix.json",
+    "evidence": "evidence.md",
+    "static_checks_json": "static-checks.json",
+    "static_checks_log": "static-checks.log",
+    "commands": "commands.txt",
+    "runtime_status": "runtime-status.json",
+    "generator": "generate_static_evidence.py"
+  },
+  "defects": [
+    {
+      "id": "SA-1",
+      "status": "fail-static",
+      "fleet45_classification": "residual",
+      "summary": "streaming reasoning running state is still dropped before production rendering",
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:91-95",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:273-277",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:554-560",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1628"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:100-107",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:64-72,90-101"
+      ]
+    },
+    {
+      "id": "SA-2",
+      "status": "fail-static",
+      "fleet45_classification": "residual-changed-mechanism",
+      "summary": "assistant streaming state is projected but ignored by production rendering",
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:548-552",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1916-1925",
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:393-410",
+        "rust/crates/ui-prelude/src/markdown.rs:29-31",
+        "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1221-1265"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:86-94,149",
+        "packages/client/ui-primitives/src/markdown/MarkdownText.tsx:201-217"
+      ]
+    },
+    {
+      "id": "SA-3",
+      "status": "fail-static",
+      "fleet45_classification": "residual",
+      "summary": "new transcript rows still forcibly re-pin after reader release",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19761-19764",
+        "gpui-0.2.2 crate src/elements/list.rs:241-255,539-550"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:87-108",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1702-1726,1958-1989"
+      ]
+    },
+    {
+      "id": "SA-5",
+      "status": "fail-static",
+      "fleet45_classification": "residual",
+      "summary": "pin release has no oracle 25 px bottom tolerance",
+      "candidate_refs": [
+        "gpui-0.2.2 crate src/elements/list.rs:502-520",
+        "rust/apps/dsh-gpui/src/main.rs:19787-19796"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts:7,277",
+        "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts:67,90-94"
+      ]
+    },
+    {
+      "id": "SA-6",
+      "status": "fail-static",
+      "fleet45_classification": "residual",
+      "summary": "Back-to-bottom visibility underreports released tail ownership",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19787-19796",
+        "rust/apps/dsh-gpui/src/main.rs:20033-20064"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx:306-317"
+      ]
+    },
+    {
+      "id": "SA-7",
+      "status": "fail-static",
+      "fleet45_classification": "residual",
+      "summary": "Back-to-bottom click does not restore bottom-owned following for continued growth",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20049-20056",
+        "gpui-0.2.2 crate src/elements/list.rs:359-389"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:193-197",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1719-1726,1974-1989"
+      ]
+    },
+    {
+      "id": "SA-8",
+      "status": "fail-static",
+      "fleet45_classification": "new-central2af-regression",
+      "summary": "assistant/reasoning Markdown regressed from the shared primitive surface to a simplified local settled renderer",
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:222-410",
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:207-208"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/markdown/render.tsx:451-465,689-731,779-835",
+        "packages/client/ui-chat/src/client/chat/ReasoningContent.tsx:14-17"
+      ],
+      "fleet45_refs": [
+        "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:392-455",
+        "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:219-221"
+      ]
+    }
+  ],
+  "fixed_or_passing": [
+    {
+      "id": "SA-4",
+      "status": "fixed-presence-only",
+      "summary": "Back-to-bottom control exists in production, but visibility/click behavior remains defective as SA-6/SA-7"
+    },
+    {
+      "id": "P-1",
+      "status": "pass-negative-space",
+      "summary": "exact grep confirms no hidden production integration of the oracle-ported ChatReading/ScrollFollow architecture"
+    }
+  ],
+  "fleet45_overlap": {
+    "SA-1": "residual",
+    "SA-2": "residual-changed-mechanism",
+    "SA-3": "residual",
+    "SA-4": "fixed-in-presence-only",
+    "SA-5": "residual",
+    "SA-6": "residual",
+    "SA-7": "residual",
+    "SA-8": "new-central2af-regression"
+  },
+  "summary": "FAIL: all six fleet45 streaming/autoscroll defects remain residual at exact central2af 2af33fae; central2af also regressed assistant/reasoning Markdown to a simplified local settled renderer. Runtime validation was blocked because the fleet50 manifest/runtime directory was absent, but exact static production data-flow and gpui ListState evidence is decisive."
+}

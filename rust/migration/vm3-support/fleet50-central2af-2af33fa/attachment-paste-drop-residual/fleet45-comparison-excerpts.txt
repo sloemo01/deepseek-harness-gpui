@@ -1,0 +1,144 @@
+===== fleet45 composer_view.rs:288-318 (image clipboard handling existed) =====
+   288	                        if key == "x" {
+   289	                            changed = self.draft.delete(Motion::Left);
+   290	                        }
+   291	                    }
+   292	                    false
+   293	                }
+   294	                "v" if shortcut && !mods.alt && !mods.shift => {
+   295	                    if let Some(item) = cx.read_from_clipboard() {
+   296	                        let images = item
+   297	                            .entries()
+   298	                            .iter()
+   299	                            .filter_map(|entry| match entry {
+   300	                                ClipboardEntry::Image(image) => Some(ComposerClipboardImage {
+   301	                                    media_type: image.format.mime_type().to_owned(),
+   302	                                    bytes: image.bytes.clone(),
+   303	                                }),
+   304	                                ClipboardEntry::String(_) => None,
+   305	                            })
+   306	                            .collect::<Vec<_>>();
+   307	                        if !images.is_empty() {
+   308	                            cx.emit(ComposerInputEvent::PasteImages(images));
+   309	                        }
+   310	                        if let Some(text) = item.text() {
+   311	                            changed = self.draft.insert(&text);
+   312	                        }
+   313	                    }
+   314	                    false
+   315	                }
+   316	                _ => return,
+   317	            };
+   318	            if !vertical {
+
+===== fleet45 input_bar.rs:1026-1038 (drop gated by decision.can_accept_drop) =====
+  1026	            .when(decision.workspace_trigger, |card| {
+  1027	                card.on_click(cx.listener(|this, _, window, cx| {
+  1028	                    window.focus(&this.workspace_focus);
+  1029	                    cx.emit(InputBarEvent::RequestWorkspace);
+  1030	                }))
+  1031	            })
+  1032	            .when(decision.can_accept_drop, |card| {
+  1033	                card.on_drop(cx.listener(|_, paths: &ExternalPaths, _, cx| {
+  1034	                    cx.emit(InputBarEvent::ExternalFiles(paths.paths().to_vec()));
+  1035	                    cx.stop_propagation();
+  1036	                }))
+  1037	            });
+  1038	        if decision.workspace_trigger {
+
+===== fleet45 main.rs:1446-1464 (upload reason extraction existed) =====
+  1446	fn upload_failure_text(failure: UploadStoreFailure) -> UploadFailure {
+  1447	    let (code, message, reason) = match failure {
+  1448	        UploadStoreFailure::Remote(error) => {
+  1449	            let reason = error
+  1450	                .details
+  1451	                .get("reason")
+  1452	                .and_then(Value::as_str)
+  1453	                .map(str::to_owned);
+  1454	            (error.code, error.message, reason)
+  1455	        }
+  1456	        UploadStoreFailure::Attachment { code, message } => (code, message, None),
+  1457	        UploadStoreFailure::Internal(message) => ("gateway/internal".to_owned(), message, None),
+  1458	    };
+  1459	    UploadFailure {
+  1460	        code,
+  1461	        message,
+  1462	        reason,
+  1463	    }
+  1464	}
+
+===== fleet45 main.rs:18660-18732 (failure/refusal projection existed) =====
+ 18660	                Some(DraftFileUpload::Uploading { loaded, total }) => {
+ 18661	                    projection_key.push_str(&format!("u{loaded}/{total:?};"))
+ 18662	                }
+ 18663	                Some(DraftFileUpload::Ready { receipt_id, .. }) => {
+ 18664	                    projection_key.push_str(&format!("r{receipt_id};"))
+ 18665	                }
+ 18666	                Some(DraftFileUpload::Error { message, reason }) => {
+ 18667	                    projection_key.push_str(&format!("e{message}/{reason:?};"))
+ 18668	                }
+ 18669	                None => projection_key.push_str("n;"),
+ 18670	            }
+ 18671	            let upload_state = match upload {
+ 18672	                Some(DraftFileUpload::Uploading { loaded, total }) => {
+ 18673	                    RailUpload::Loading(total.and_then(|total| {
+ 18674	                        (total > 0).then_some((*loaded as f32 / total as f32).clamp(0.0, 1.0))
+ 18675	                    }))
+ 18676	                }
+ 18677	                Some(DraftFileUpload::Ready { .. }) => RailUpload::Ready,
+ 18678	                Some(DraftFileUpload::Error { reason, .. }) => RailUpload::Failed {
+ 18679	                    retryable: !attachment.is_image() || reason.is_none(),
+ 18680	                },
+ 18681	                None if attachment.is_image() => RailUpload::Ready,
+ 18682	                None => RailUpload::Loading(None),
+ 18683	            };
+ 18684	            let refusal = match upload {
+ 18685	                Some(DraftFileUpload::Error {
+ 18686	                    reason: Some(reason),
+ 18687	                    ..
+ 18688	                }) if attachment.is_image() => Some(
+ 18689	                    dsh_client_ui_conversation::units::u119c::input_bar::attachment_error_text(
+ 18690	                        &language, reason, limits,
+ 18691	                    ),
+ 18692	                ),
+ 18693	                _ => None,
+ 18694	            };
+ 18695	            let mut item = match attachment {
+ 18696	                ComposerAttachment::Image(image) => {
+ 18697	                    let source =
+ 18698	                        gpui::ImageFormat::from_mime_type(&image.file.media_type).map(|format| {
+ 18699	                            gpui::ImageSource::Image(Arc::new(gpui::Image::from_bytes(
+ 18700	                                format,
+ 18701	                                image.file.bytes.clone(),
+ 18702	                            )))
+ 18703	                        });
+ 18704	                    if let Some(source) = source {
+ 18705	                        let mut item = RailAttachment::image(
+ 18706	                            id.clone(),
+ 18707	                            name.clone(),
+ 18708	                            source.clone(),
+ 18709	                            source,
+ 18710	                            upload_state,
+ 18711	                        );
+ 18712	                        item.width = image.width;
+ 18713	                        item.height = image.height;
+ 18714	                        item
+ 18715	                    } else {
+ 18716	                        RailAttachment::file(
+ 18717	                            id.clone(),
+ 18718	                            name.clone(),
+ 18719	                            image.file.bytes.len() as f64,
+ 18720	                            upload_state,
+ 18721	                        )
+ 18722	                    }
+ 18723	                }
+ 18724	                ComposerAttachment::File(file) => RailAttachment::file(
+ 18725	                    id.clone(),
+ 18726	                    name.clone(),
+ 18727	                    file.file.bytes.len() as f64,
+ 18728	                    upload_state,
+ 18729	                ),
+ 18730	            };
+ 18731	            item.refusal = refusal;
+ 18732	            items.push(item);
+

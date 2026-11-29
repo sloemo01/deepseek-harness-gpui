@@ -1,0 +1,15 @@
+    25	export function filesDefinition(t: TranslateNS<'sidebarFiles'>): SidebarRightTabDefinition {
+    26	  return {
+    27	    id: FILES_ID,
+    28	    kind: FILES_KIND,
+    29	    priority: 'builtin',
+    30	    title: () => t('type.label'),
+    31	    guide: [{
+    32	      id: 'workspace',
+    33	      commandId: 'workspace.files' as ShortcutCommandId,
+    34	      order: 10,
+    35	      title: () => t('guide.title'),
+    36	      description: () => t('guide.description'),
+    37	      icon: GuideArtworkFiles,
+    38	    }],
+    39	  }

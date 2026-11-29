@@ -1,0 +1,627 @@
+{
+  "input": {
+    "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "lines": 1451,
+    "hits": [
+      {
+        "line": 605,
+        "pattern": "set_accessory_renderer",
+        "text": "pub fn set_accessory_renderer("
+      },
+      {
+        "line": 674,
+        "pattern": "alias_button_info_fill",
+        "text": "palette.alias_button_info_fill"
+      },
+      {
+        "line": 685,
+        "pattern": "if sending { 1.0 } else { 0.4 }",
+        "text": "if sending { 1.0 } else { 0.4 }"
+      },
+      {
+        "line": 691,
+        "pattern": "cursor_pointer",
+        "text": "button.cursor_pointer().hover(move |style| {"
+      },
+      {
+        "line": 869,
+        "pattern": "cursor_pointer",
+        "text": ".cursor_pointer()"
+      },
+      {
+        "line": 881,
+        "pattern": "input = input.child(div().text_color",
+        "text": "input = input.child(div().text_color(palette.alias_label_caption).child(hint));"
+      },
+      {
+        "line": 886,
+        "pattern": "placeholder_box",
+        "text": "let mut placeholder_box = div()"
+      },
+      {
+        "line": 894,
+        "pattern": "placeholder_box",
+        "text": "placeholder_box = if hero {"
+      },
+      {
+        "line": 895,
+        "pattern": "placeholder_box",
+        "text": "placeholder_box.max_h(px(composer_text.line_height * 2.0))"
+      },
+      {
+        "line": 897,
+        "pattern": "placeholder_box",
+        "text": "placeholder_box.whitespace_nowrap().text_ellipsis()"
+      },
+      {
+        "line": 899,
+        "pattern": "placeholder_box",
+        "text": "grow = grow.child(placeholder_box);"
+      },
+      {
+        "line": 905,
+        "pattern": "max_h(px(composer_metrics::TEXT_MAX_HEIGHT))",
+        "text": ".max_h(px(composer_metrics::TEXT_MAX_HEIGHT))"
+      },
+      {
+        "line": 927,
+        "pattern": "cursor_pointer",
+        "text": ".when(decision.workspace_trigger, |card| card.cursor_pointer())"
+      },
+      {
+        "line": 996,
+        "pattern": "InputBarSlot::Plan",
+        "text": "self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx)"
+      },
+      {
+        "line": 1012,
+        "pattern": "InputBarSlot::Model",
+        "text": "InputBarSlot::Model,"
+      },
+      {
+        "line": 1030,
+        "pattern": "composer_card_max_width <= 560",
+        "text": "let control_gap = if axis.composer_card_max_width <= 560.0 {"
+      },
+      {
+        "line": 1109,
+        "pattern": "stop-fill",
+        "text": ".child(icon(\"stop-fill\").size(16.0));"
+      },
+      {
+        "line": 1116,
+        "pattern": "stop-fill",
+        "text": "icon(\"stop-fill\").size(16.0).into_any_element()"
+      },
+      {
+        "line": 1120,
+        "pattern": "composer-sending-exact",
+        "text": "\"composer-sending-exact\","
+      },
+      {
+        "line": 1126,
+        "pattern": "Duration::from_millis",
+        "text": "Animation::new(Duration::from_millis(800)).repeat(),"
+      },
+      {
+        "line": 1138,
+        "pattern": "Transformation::scale",
+        "text": ".with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size("
+      },
+      {
+        "line": 1143,
+        "pattern": "composer-send-exact",
+        "text": "icon(\"composer-send-exact\").size(16.0).into_any_element()"
+      },
+      {
+        "line": 1162,
+        "pattern": "flex_wrap",
+        "text": ".flex_wrap()"
+      },
+      {
+        "line": 1164,
+        "pattern": "justify_between",
+        "text": ".justify_between()"
+      },
+      {
+        "line": 1179,
+        "pattern": "dock_row",
+        "text": "let mut dock_row = div()"
+      },
+      {
+        "line": 1188,
+        "pattern": "min_h(px(22.0))",
+        "text": ".min_h(px(22.0));"
+      },
+      {
+        "line": 1190,
+        "pattern": "dock_row",
+        "text": "dock_row = dock_row.child(dock);"
+      },
+      {
+        "line": 1210,
+        "pattern": "dock_row",
+        "text": "dock_row = dock_row.child(meter);"
+      },
+      {
+        "line": 1213,
+        "pattern": "dock_row",
+        "text": "root.child(dock_row)"
+      }
+    ]
+  },
+  "main": {
+    "path": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": 22731,
+    "hits": [
+      {
+        "line": 4976,
+        "pattern": "render_slot",
+        "text": "render_slot: None,"
+      },
+      {
+        "line": 5911,
+        "pattern": "PermissionSurface::Session",
+        "text": "PermissionSurface::Session {"
+      },
+      {
+        "line": 5914,
+        "pattern": "compact: false",
+        "text": "compact: false,"
+      },
+      {
+        "line": 5914,
+        "pattern": "compact:",
+        "text": "compact: false,"
+      },
+      {
+        "line": 6757,
+        "pattern": "PermissionSurface::Session",
+        "text": "PermissionSurface::Session {"
+      },
+      {
+        "line": 6760,
+        "pattern": "compact: false",
+        "text": "compact: false,"
+      },
+      {
+        "line": 6760,
+        "pattern": "compact:",
+        "text": "compact: false,"
+      },
+      {
+        "line": 18931,
+        "pattern": "render_slot",
+        "text": "render_slot: Some(Box::new(move |slot, locked, viewport, cx| {"
+      },
+      {
+        "line": 18943,
+        "pattern": "InputBarSlot::Model",
+        "text": "if slot == InputBarSlot::Model {"
+      },
+      {
+        "line": 19502,
+        "pattern": "agent_preset_seat.clone",
+        "text": ".child(self.agent_preset_seat.clone())"
+      },
+      {
+        "line": 20299,
+        "pattern": "reduced_motion: false",
+        "text": "reduced_motion: false,"
+      }
+    ]
+  },
+  "model_picker": {
+    "path": "rust/apps/dsh-gpui/src/model_picker.rs",
+    "lines": 742,
+    "hits": [
+      {
+        "line": 641,
+        "pattern": "trigger_icon",
+        "text": "let trigger_icon = icon(trigger.icon).size(16.0);"
+      },
+      {
+        "line": 659,
+        "pattern": "trigger_icon",
+        "text": ".child(trigger_icon)"
+      },
+      {
+        "line": 659,
+        "pattern": "child(trigger_icon)",
+        "text": ".child(trigger_icon)"
+      },
+      {
+        "line": 665,
+        "pattern": "trigger.model_label",
+        "text": ".child(trigger.model_label.clone()),"
+      },
+      {
+        "line": 687,
+        "pattern": "chevron-down-outline",
+        "text": "icon(\"chevron-down-outline\")"
+      }
+    ]
+  },
+  "permission_view": {
+    "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+    "lines": 837,
+    "hits": [
+      {
+        "line": 23,
+        "pattern": "compact",
+        "text": "compact: bool,"
+      },
+      {
+        "line": 396,
+        "pattern": "Surface::Session { compact: true",
+        "text": "let compact = matches!(self.surface, Surface::Session { compact: true, .. });"
+      },
+      {
+        "line": 396,
+        "pattern": "compact",
+        "text": "let compact = matches!(self.surface, Surface::Session { compact: true, .. });"
+      },
+      {
+        "line": 430,
+        "pattern": "compact",
+        "text": ".when(!has_trigger_glyph || !compact, |row| {"
+      }
+    ]
+  },
+  "skeleton_model": {
+    "path": "rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs",
+    "lines": 642,
+    "hits": [
+      {
+        "line": 353,
+        "pattern": "ControlRowObserver",
+        "text": "/// font-loading notification calls [`ControlRowObserver::measure`]"
+      },
+      {
+        "line": 355,
+        "pattern": "ControlRowObserver",
+        "text": "pub struct ControlRowObserver {"
+      },
+      {
+        "line": 360,
+        "pattern": "ControlRowObserver",
+        "text": "impl ControlRowObserver {"
+      },
+      {
+        "line": 372,
+        "pattern": "data-model-compact",
+        "text": "/// `data-model-compact` before measuring."
+      },
+      {
+        "line": 372,
+        "pattern": "model-compact",
+        "text": "/// `data-model-compact` before measuring."
+      },
+      {
+        "line": 395,
+        "pattern": "observe_control_row",
+        "text": "pub fn observe_control_row(initial: &ControlRowMeasurement) -> ControlRowObserver {"
+      },
+      {
+        "line": 395,
+        "pattern": "ControlRowObserver",
+        "text": "pub fn observe_control_row(initial: &ControlRowMeasurement) -> ControlRowObserver {"
+      },
+      {
+        "line": 396,
+        "pattern": "ControlRowObserver",
+        "text": "ControlRowObserver::observe(initial)"
+      },
+      {
+        "line": 634,
+        "pattern": "observe_control_row",
+        "text": "let mut observer = observe_control_row(&narrow);"
+      }
+    ]
+  },
+  "icons": {
+    "path": "rust/crates/ui-prelude/src/generated/icons.rs",
+    "lines": 879,
+    "hits": [
+      {
+        "line": 99,
+        "pattern": "plus-outline",
+        "text": "glyph: \"plus-outline\","
+      },
+      {
+        "line": 337,
+        "pattern": "stop-fill",
+        "text": "glyph: \"stop-fill\","
+      },
+      {
+        "line": 477,
+        "pattern": "data-outline",
+        "text": "glyph: \"data-outline\","
+      },
+      {
+        "line": 771,
+        "pattern": "composer-send-exact",
+        "text": "glyph: \"composer-send-exact\","
+      },
+      {
+        "line": 778,
+        "pattern": "composer-sending-exact",
+        "text": "glyph: \"composer-sending-exact\","
+      },
+      {
+        "line": 785,
+        "pattern": "composer-stop-exact",
+        "text": "glyph: \"composer-stop-exact\","
+      }
+    ]
+  },
+  "icon_renderer": {
+    "path": "rust/crates/ui-prelude/src/icons.rs",
+    "lines": 186,
+    "hits": [
+      {
+        "line": 72,
+        "pattern": "pub fn icon",
+        "text": "pub fn icon_symbol_id(glyph: &str, weight: IconWeight) -> String {"
+      },
+      {
+        "line": 77,
+        "pattern": "pub fn icon",
+        "text": "pub fn icon_asset_path(glyph: &str, weight: IconWeight) -> SharedString {"
+      },
+      {
+        "line": 78,
+        "pattern": "icons/{glyph}",
+        "text": "format!(\"icons/{glyph}-{}.svg\", weight.as_str()).into()"
+      },
+      {
+        "line": 90,
+        "pattern": "pub fn icon",
+        "text": "pub fn icon(glyph: &'static str) -> Icon {"
+      },
+      {
+        "line": 91,
+        "pattern": "debug_assert",
+        "text": "debug_assert!(artwork(glyph).is_some(), \"unknown icon glyph {glyph}\");"
+      }
+    ]
+  },
+  "model_domain": {
+    "path": "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs",
+    "lines": 3757,
+    "hits": [
+      {
+        "line": 1639,
+        "pattern": "DATA_OUTLINE",
+        "text": "pub const DATA_OUTLINE: &str = \"data-outline/regular\";"
+      },
+      {
+        "line": 1655,
+        "pattern": "MODEL_COMMAND_ICON_GLYPH",
+        "text": "pub const MODEL_COMMAND_ICON_GLYPH: &str = \"data-outline\";"
+      },
+      {
+        "line": 2214,
+        "pattern": "MODEL_COMMAND_ICON_GLYPH",
+        "text": "icon: MODEL_COMMAND_ICON_GLYPH,"
+      },
+      {
+        "line": 2214,
+        "pattern": "icon: MODEL_COMMAND_ICON_GLYPH",
+        "text": "icon: MODEL_COMMAND_ICON_GLYPH,"
+      },
+      {
+        "line": 3384,
+        "pattern": "assert_eq!(trigger.icon",
+        "text": "assert_eq!(trigger.icon, \"data-outline\");"
+      }
+    ]
+  },
+  "layout": {
+    "path": "rust/crates/client/ui-conversation/src/units/u119c/layout.rs",
+    "lines": 207,
+    "hits": [
+      {
+        "line": 47,
+        "pattern": "content_width",
+        "text": "pub content_width: f32,"
+      },
+      {
+        "line": 49,
+        "pattern": "composer_card_max_width",
+        "text": "pub composer_card_max_width: f32,"
+      },
+      {
+        "line": 64,
+        "pattern": "content_width",
+        "text": "let content_width = (column_width - 32.0)"
+      },
+      {
+        "line": 68,
+        "pattern": "content_width",
+        "text": "content_width,"
+      },
+      {
+        "line": 69,
+        "pattern": "composer_card_max_width",
+        "text": "composer_card_max_width: (column_width - 16.0).min(912.0).max(0.0),"
+      },
+      {
+        "line": 79,
+        "pattern": "content_width",
+        "text": "let content_width = crate::units::u117c::resolve_content_width(column_width, user_width);"
+      },
+      {
+        "line": 81,
+        "pattern": "content_width",
+        "text": "content_width,"
+      },
+      {
+        "line": 82,
+        "pattern": "composer_card_max_width",
+        "text": "composer_card_max_width: content_width + 32.0,"
+      },
+      {
+        "line": 82,
+        "pattern": "content_width",
+        "text": "composer_card_max_width: content_width + 32.0,"
+      },
+      {
+        "line": 105,
+        "pattern": "content_width",
+        "text": "content_width: f32,"
+      },
+      {
+        "line": 109,
+        "pattern": "content_width",
+        "text": "left_center_offset: end_inset / 2.0 + content_width / 2.0 + 24.0,"
+      },
+      {
+        "line": 110,
+        "pattern": "content_width",
+        "text": "right_center_offset: -end_inset / 2.0 + content_width / 2.0 + 24.0,"
+      },
+      {
+        "line": 111,
+        "pattern": "content_width",
+        "text": "left_width: ((column_width - end_inset - content_width) / 2.0 - 48.0)"
+      },
+      {
+        "line": 114,
+        "pattern": "content_width",
+        "text": "right_width: ((column_width + end_inset - content_width) / 2.0 - 48.0)"
+      },
+      {
+        "line": 151,
+        "pattern": "composer_card_max_width",
+        "text": "width: (axis.composer_card_max_width + 2.0 * axis.side_clearance).max(0.0),"
+      },
+      {
+        "line": 164,
+        "pattern": "content_width",
+        "text": "assert_eq!(axis.content_width, 640.0_f32.clamp(680.0, 880.0));"
+      },
+      {
+        "line": 165,
+        "pattern": "composer_card_max_width",
+        "text": "assert_eq!(axis.composer_card_max_width, axis.content_width + 32.0);"
+      },
+      {
+        "line": 165,
+        "pattern": "content_width",
+        "text": "assert_eq!(axis.composer_card_max_width, axis.content_width + 32.0);"
+      },
+      {
+        "line": 167,
+        "pattern": "content_width",
+        "text": "assert_eq!(wide.content_width, 880.0);"
+      },
+      {
+        "line": 173,
+        "pattern": "content_width",
+        "text": "conversation_width_axis(1_000.0, Some(720.0), false).content_width,"
+      },
+      {
+        "line": 189,
+        "pattern": "content_width",
+        "text": "conversation_width_axis(900.0, Some(930.0), false).content_width,"
+      },
+      {
+        "line": 193,
+        "pattern": "content_width",
+        "text": "conversation_width_axis(500.0, Some(10.0), false).content_width,"
+      },
+      {
+        "line": 197,
+        "pattern": "content_width",
+        "text": "conversation_width_axis(500.0, None, false).content_width,"
+      }
+    ]
+  },
+  "width": {
+    "path": "rust/crates/client/ui-conversation/src/units/u117c/width.rs",
+    "lines": 478,
+    "hits": [
+      {
+        "line": 51,
+        "pattern": "content_width",
+        "text": "pub fn resolve_content_width(column_width: f32, preference: Option<f32>) -> f32 {"
+      },
+      {
+        "line": 56,
+        "pattern": "max(680.0)",
+        "text": "(column_width * 0.64).min(880.0).max(680.0)"
+      },
+      {
+        "line": 173,
+        "pattern": "content_width",
+        "text": ".map(|preference| resolve_content_width(column_width, Some(preference))),"
+      },
+      {
+        "line": 215,
+        "pattern": "content_width",
+        "text": "resolve_content_width(self.column_width.unwrap_or(0.0), self.preference())"
+      },
+      {
+        "line": 219,
+        "pattern": "content_width",
+        "text": "resolve_content_width(self.column_width.unwrap_or(0.0), Some(width))"
+      },
+      {
+        "line": 257,
+        "pattern": "content_width",
+        "text": "assert_eq!(resolve_content_width(1600.0, None), 880.0);"
+      },
+      {
+        "line": 258,
+        "pattern": "content_width",
+        "text": "assert_eq!(resolve_content_width(1600.0, Some(930.0)), 930.0);"
+      },
+      {
+        "line": 259,
+        "pattern": "content_width",
+        "text": "assert_eq!(resolve_content_width(900.0, Some(930.0)), 724.0);"
+      },
+      {
+        "line": 260,
+        "pattern": "content_width",
+        "text": "assert_eq!(resolve_content_width(500.0, Some(10.0)), 640.0);"
+      },
+      {
+        "line": 315,
+        "pattern": "content_width",
+        "text": "content_width: f32,"
+      },
+      {
+        "line": 318,
+        "pattern": "content_width",
+        "text": "let left_width = ((container_width - end_inset - content_width) / 2.0 - 48.0).min(10.0);"
+      },
+      {
+        "line": 319,
+        "pattern": "content_width",
+        "text": "let right_width = ((container_width + end_inset - content_width) / 2.0 - 48.0).min(10.0);"
+      },
+      {
+        "line": 321,
+        "pattern": "content_width",
+        "text": "container_width - (container_width / 2.0 + end_inset / 2.0 + content_width / 2.0 + 24.0);"
+      },
+      {
+        "line": 322,
+        "pattern": "content_width",
+        "text": "let right_left_edge = container_width / 2.0 - end_inset / 2.0 + content_width / 2.0 + 24.0;"
+      },
+      {
+        "line": 371,
+        "pattern": "content_width",
+        "text": "content_width: f32,"
+      },
+      {
+        "line": 385,
+        "pattern": "content_width",
+        "text": "for metrics in width_handle_metrics(container_width, content_width, end_inset) {"
+      }
+    ]
+  }
+}

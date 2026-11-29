@@ -1,0 +1,72 @@
+   200	    fn binding(&self, session_id: &str) -> Option<Arc<dyn HubSessionBinding>>;
+   201	    fn retained_session_ids(&self) -> Vec<String>;
+   202	    fn retained_by_draft(&self, session_id: &str) -> usize;
+   203	}
+   204	
+   205	/// The input shell seam owned by the neighboring facade/editor unit.
+   206	pub trait InputShellFace: Send {
+   207	    fn input_state(&self) -> InputState;
+   208	    fn request_draft_initialization(
+   209	        &mut self,
+   210	        options: DraftInitializationOptions,
+   211	    ) -> DraftInitializationResult;
+   212	    fn submit(&mut self, mode: InputSubmitMode, source: SubmissionClickSource, allow_empty: bool);
+   213	    fn notify(&mut self, level: NoticeLevel, text: &str);
+   214	    fn can_pick_files(&self) -> bool;
+   215	    fn pick_files(&mut self);
+   216	    fn set_draft(&mut self, text: &str);
+   217	    fn dispose_attachments(&mut self) -> Vec<DraftAttachmentId>;
+   218	}
+   219	
+   220	/// Factory creating one resident shell for one retained binding.
+   221	pub trait InputShellFactory: Send + Sync {
+   222	    fn create(&self, binding: Arc<dyn HubSessionBinding>) -> Arc<Mutex<dyn InputShellFace>>;
+   223	}
+   224	
+   225	/// Queue/update face for the host session.
+   455	            || inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+   456	            || conversation.composer_block_present(session_id)
+   457	        {
+   458	            return Ok(());
+   459	        }
+   460	        shell.lock().expect("input shell poisoned").submit(
+   461	            InputSubmitMode::Queue,
+   462	            SubmissionClickSource::Click,
+   463	            true,
+   464	        );
+   465	        Ok(())
+   466	    }
+   467	
+   468	    /// Query file intake without creating a session input.
+   469	    pub fn can_pick_files(&self, session_id: &str) -> bool {
+   470	        let Some(binding) = self.sessions.binding(session_id) else {
+   471	            return false;
+   472	        };
+   473	        self.shells
+   474	            .lock()
+   475	            .expect("input hub shells poisoned")
+   476	            .get(binding.session_id())
+   477	            .is_some_and(|shell| shell.lock().expect("input shell poisoned").can_pick_files())
+   478	    }
+   479	
+   480	    /// Open the target composer's file dialog under its live intake policy.
+   481	    pub fn pick_files(&self, session_id: &str) {
+   482	        let Some(binding) = self.sessions.binding(session_id) else {
+   483	            return;
+   484	        };
+   485	        if let Some(shell) = self
+   486	            .shells
+   487	            .lock()
+   488	            .expect("input hub shells poisoned")
+   489	            .get(binding.session_id())
+   490	            .cloned()
+   491	        {
+   492	            shell.lock().expect("input shell poisoned").pick_files();
+   493	        }
+   494	    }
+   495	
+   496	    /// Default sink: an empty composer uses the session's ordinary empty-prompt
+   497	    /// path; content/attachments use ConversationController.sendSession.
+   498	    pub async fn sink(
+   499	        &self,
+   500	        session_id: &str,

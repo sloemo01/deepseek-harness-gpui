@@ -1,0 +1,7 @@
+{"checked_at": "2026-11-29T08:40:06Z", "label": "initial", "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json", "present": false, "note": "directory absent"}
+{"checked_at": "2026-11-29T08:43:21Z", "label": "poll-1", "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json", "present": false, "note": "directory absent"}
+{"checked_at": "2026-11-29T08:47:13Z", "label": "poll-2", "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json", "present": false, "note": "manifest absent"}
+{"checked_at": "2026-11-29T08:48:21Z", "label": "poll-3", "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json", "present": false, "note": "manifest absent"}
+{"checked_at": "2026-11-29T08:49:25Z", "label": "poll-4", "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json", "present": false, "note": "manifest absent"}
+{"checked_at": "2026-11-29T08:51:09Z", "label": "poll-5", "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json", "present": false, "note": "manifest absent"}
+{"checked_at": "2026-11-29T08:55:11.920038Z", "label": "poll-6", "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json", "present": true, "note": "manifest observed present before this byte-verification timestamp; candidate_commit exactly 2af33fae601a4cfcadca2582fa313f4737286564; built_at 2026-11-29T08:51:23.639205+00:00"}

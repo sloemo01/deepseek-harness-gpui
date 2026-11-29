@@ -1,0 +1,460 @@
+{
+  "lane": "composer-icons-geometry-residual",
+  "generated_at": "2026-11-29T08:47:49.453579Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "comparison_mode": "static mechanical exact-git-object comparison; no runtime binary was available for exact fleet50 candidate when generated",
+  "checks": [
+    {
+      "id": "pass-round-button-diameter",
+      "status": "pass",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:332-340,392-408",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:668; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:654",
+      "oracle_expected": "32x32 circular centered add/primary control",
+      "rust_observed": "w/h composer_metrics::ROUND_BUTTON, half-radius, centered flex remain exact",
+      "impact": "Outer circular geometry matches.",
+      "reproduction": "Static token comparison.",
+      "mechanical_evidence": [
+        "round_button_32_geometry"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "pass-plus-artwork",
+      "status": "pass",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.tsx:508-520; artwork.ts:36",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1044; rust/crates/ui-prelude/src/generated/icons.rs:99-103",
+      "oracle_expected": "14px medium plus with oracle path data",
+      "rust_observed": "same glyph/weight/size and exact M8 2V14/M2 8H14 path data present",
+      "impact": "Command glyph geometry matches.",
+      "reproduction": "Canonical SVG path comparison.",
+      "mechanical_evidence": [
+        "plus_exact_path_and_medium_14",
+        "oracle_plus_exact_path"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "pass-send-and-spinner-artwork",
+      "status": "pass",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.tsx:580-590",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1143; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1126; rust/crates/ui-prelude/src/generated/icons.rs:771-782",
+      "oracle_expected": "send arrow and spinner circle/arc at 16px",
+      "rust_observed": "composer-send-exact and composer-sending-exact assets are exact and used",
+      "impact": "Static send/spinner artwork parity remains.",
+      "reproduction": "Canonical SVG path comparison.",
+      "mechanical_evidence": [
+        "send_exact_asset_used",
+        "oracle_send_exact_path",
+        "spinner_exact_asset_used",
+        "oracle_spinner_exact_path"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "pass-primary-fill-token",
+      "status": "pass",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:392-408,415-419",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:654",
+      "oracle_expected": "primary buttons use button-info fill/hover",
+      "rust_observed": "candidate uses palette.alias_button_info_fill/hover",
+      "impact": "Fleet45 fill parity remains.",
+      "reproduction": "Inspect enabled send/stop fill in either theme.",
+      "mechanical_evidence": [
+        "primary_fill_and_hover_info_tokens"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "pass-disabled-opacity",
+      "status": "pass",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:353-356,421-430",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:685",
+      "oracle_expected": "add disabled .5; primary disabled .4; sending primary opacity 1",
+      "rust_observed": "candidate implements those opacity branches",
+      "impact": "Opacity parity remains.",
+      "reproduction": "Disable the bar and enter sending; inspect alpha.",
+      "mechanical_evidence": [
+        "exact_opacity_branches"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "pass-continue-icon-scale",
+      "status": "pass",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.tsx:585-587; InputBar.module.css:410-413",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1138",
+      "oracle_expected": "triangle-right at 16px is scaled 1.5x",
+      "rust_observed": "candidate applies Transformation::scale(size(1.5,1.5))",
+      "impact": "Small continuation glyph defect remains fixed.",
+      "reproduction": "Create retryable continuation state.",
+      "mechanical_evidence": [
+        "continue_scale_1_5"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "pass-toolbar-layout-algorithm",
+      "status": "pass",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:273-321,458-463; InputBar.tsx:506-547",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1162",
+      "oracle_expected": "wrapping row, space-between, intrinsic groups, right+model in standardControls",
+      "rust_observed": "candidate uses flex_wrap, justify_between, standard_controls, hidden groups, and trailing flex_1 while expanded",
+      "impact": "Basic row structure matches; compact triggering is separately defective.",
+      "reproduction": "Narrow/crowded composer row inspection.",
+      "mechanical_evidence": [
+        "row_wrap_space_between_groups",
+        "activity_expanded_layout"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "pass-input-scrollport-cap",
+      "status": "pass",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:142-151,182-202",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:905",
+      "oracle_expected": "outer scrollport alone is capped at 336px and padded input lives inside it",
+      "rust_observed": "input_surface owns max_h(TEXT_MAX_HEIGHT), overflow_y_scroll, margin-right, and contains grow/input",
+      "impact": "340px-cap geometry defect remains fixed.",
+      "reproduction": "Paste a draft over 14 lines and measure total text surface.",
+      "mechanical_evidence": [
+        "input_scrollport_cap"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "pass-accessory-row-renderer",
+      "status": "pass",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.tsx:470; InputBar.module.css:127-132",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:605",
+      "oracle_expected": "optional owner accessory row above draft, gap 8, padding 10px 12px 0",
+      "rust_observed": "InputBar exposes an accessory renderer and lays it out with those measurements",
+      "impact": "Component-level accessory seam remains present.",
+      "reproduction": "Install an accessory renderer in the resident InputBar.",
+      "mechanical_evidence": [
+        "accessory_renderer_exists"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "pass-notice-width-alignment",
+      "status": "pass",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:2-11,42-52",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:774",
+      "oracle_expected": "centered root; notice width 100%, max card width, mb6, padding 4px 8px",
+      "rust_observed": "candidate matches centering, width, margin, and padding facts",
+      "impact": "Notice-width defect remains fixed.",
+      "reproduction": "Emit an info notice in a wide conversation.",
+      "mechanical_evidence": [
+        "notice_width_alignment"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "pass-placeholder-clamp-and-color",
+      "status": "pass",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:231-269",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:895",
+      "oracle_expected": "absolute caption-colored placeholder; docked single-line ellipsis; hero two-line clamp",
+      "rust_observed": "candidate overlays an absolute caption-colored box with docked nowrap/ellipsis and hero max-height of two line heights",
+      "impact": "Placeholder color/layout remains fixed in ordinary use.",
+      "reproduction": "Use long docked and hero placeholders.",
+      "mechanical_evidence": [
+        "placeholder_overlay_clamp"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "pass-model-seat-wiring",
+      "status": "pass",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.tsx:538-544",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:18943",
+      "oracle_expected": "conversation.input.model is rendered inside standardControls for every session",
+      "rust_observed": "production returns model_seat for InputBarSlot::Model; InputBar places it in standard_controls",
+      "impact": "The earlier missing-model-seat defect remains fixed. Trigger/compaction geometry is separately defective.",
+      "reproduction": "Open/create a session and inspect the right side of the composer control row.",
+      "mechanical_evidence": [
+        "model_slot_requested_and_rendered"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "pass-model-icon-asset-resolution-partial-fix",
+      "status": "pass",
+      "fleet45_overlap": "fixed",
+      "oracle_ref": "ModelSelect.tsx:521; ui-primitives data-outline artwork",
+      "rust_ref": "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:2214; rust/crates/ui-prelude/src/generated/icons.rs:477-481",
+      "oracle_expected": "when the model glyph is shown, it must resolve to data-outline artwork",
+      "rust_observed": "2af33fa now uses MODEL_COMMAND_ICON_GLYPH=\"data-outline\", and that exact glyph exists; the fleet45 invalid data-outline/regular lookup is fixed",
+      "impact": "The icon no longer renders as an empty box when shown. Visibility/compaction remains defective below.",
+      "reproduction": "Inspect normal and compact model triggers.",
+      "mechanical_evidence": [
+        "model_icon_glyph_now_resolves"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "defect-sending-progress-cursor-residual",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.module.css:421-431",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:685; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:691",
+      "oracle_expected": "a disabled sending primary keeps opacity 1 and uses cursor: progress",
+      "rust_observed": "opacity branches remain correct, but no progress cursor branch exists; only enabled controls receive cursor_pointer",
+      "impact": "Sending still lacks the oracle progress mouse affordance.",
+      "reproduction": "Enter InputPhase::Sending and hover the primary button; inspect cursor.",
+      "mechanical_evidence": [
+        "no_cursor_progress_anywhere",
+        "only_enabled_buttons_get_pointer"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "defect-spinner-reduced-motion-residual",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.module.css:433-445",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1126; rust/apps/dsh-gpui/src/main.rs:20268",
+      "oracle_expected": "spinner duration 800ms normally and 2400ms under prefers-reduced-motion",
+      "rust_observed": "normal duration remains hardcoded at 800ms; InputBar has no reduced-motion branch and shell motion facts are hardcoded false",
+      "impact": "Reduced-motion users still receive full-speed rotation.",
+      "reproduction": "Enable reduced motion, enter InputPhase::Sending, and measure rotation cadence.",
+      "mechanical_evidence": [
+        "spinner_800ms",
+        "no_reduced_motion_in_composer",
+        "shell_hardcodes_reduced_motion_false"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "defect-compact-row-gap-container-residual",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.module.css:323-330",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1030; rust/crates/client/ui-conversation/src/units/u119c/layout.rs:82; rust/crates/client/ui-conversation/src/units/u117c/width.rs:56",
+      "oracle_expected": "the row container itself compacts tools/modes/trailing gaps to 8px at inline width <=560px",
+      "rust_observed": "candidate chooses 8px from axis.composer_card_max_width <=560, but the nonembedded adaptive content width has a 680px floor, making the nominal card maximum 712px even when the actual row is narrower",
+      "impact": "Narrow windows can retain 12px gaps exactly where the oracle switches to 8px.",
+      "reproduction": "Resize a conversation so the actual card row is <=560px while resolve_content_width remains at its 680px floor; compare gaps.",
+      "mechanical_evidence": [
+        "compact_gap_basis_is_max_width_not_row",
+        "width_model_680_floor",
+        "layout_card_width_content_plus_32",
+        "oracle_compact_container_query"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "defect-empty-hero-dock-height",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.module.css:13-33",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1179; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1188",
+      "oracle_expected": "hero dock is display:none when empty; docked row reserves 22px plus secondary font delta",
+      "rust_observed": "dock_row is unconditional, always min_h(22px), has no hero-empty suppression, and omits the font-delta term; it also uses axis.content_width rather than max-width:100%",
+      "impact": "Empty hero composers still keep an extra strip below the card and vertical centering shifts.",
+      "reproduction": "Open an empty hero composer with no dock/context-meter occupant and measure space beneath the card.",
+      "mechanical_evidence": [
+        "dock_row_unconditional_min22",
+        "oracle_hero_empty_dock_hidden",
+        "oracle_docked_minheight_font_delta"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "defect-claim-hint-placement",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.tsx:489-505; InputBar.module.css:210-220",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:881",
+      "oracle_expected": "claim hint is generated inline after the last draft paragraph and hidden while composing",
+      "rust_observed": "candidate still appends hint as a separate sibling div after the editor inside input",
+      "impact": "Command ghost hints align as another block/run rather than inline after the command token.",
+      "reproduction": "Type a bare claiming command such as /goal and compare ghost-hint position.",
+      "mechanical_evidence": [
+        "claim_hint_is_sibling_block",
+        "oracle_claim_hint_generated_inline"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "defect-plan-seat-unwired",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.tsx:530-533",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:996; rust/apps/dsh-gpui/src/main.rs:18931-18967",
+      "oracle_expected": "conversation.input.plan is rendered beside permission in the modes group when active",
+      "rust_observed": "InputBar requests InputBarSlot::Plan, but production render_slot still has no Plan branch and falls through to None",
+      "impact": "Plan-mode state/control cannot appear in the composer mode row.",
+      "reproduction": "Enable plan mode in a session and inspect mode chips beside Workspace Write.",
+      "mechanical_evidence": [
+        "plan_requested_but_no_main_branch",
+        "oracle_plan_rendered"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "defect-hero-agent-preset-row-split",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "ConversationContent.tsx:123-147; ConversationRoot.module.css:690-700; oracle hero screenshot",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:19502",
+      "oracle_expected": "workspace chip/menu, agent preset, and options are children of one flex row",
+      "rust_observed": "candidate places workspace chip/menu in one row but appends agent_preset_seat as the next vertical flex-column sibling before the composer",
+      "impact": "Standard mode/agent preset drops to its own line, adding vertical space and shifting the composer down.",
+      "reproduction": "Open the blank-session hero and compare the workspace/Standard mode row with the oracle screenshot.",
+      "mechanical_evidence": [
+        "hero_agent_preset_column_sibling",
+        "oracle_hero_agent_same_row"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "defect-control-row-model-compaction-not-driven",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.tsx:145-149; control-row-layout.ts:10-29; InputBar.module.css:288-291; ModelSelect.module.css:69-80",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:395; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1162; rust/apps/dsh-gpui/src/model_picker.rs:659",
+      "oracle_expected": "expanded tools/trailing demand is measured synchronously and data-model-compact collapses model text to icon only when needed",
+      "rust_observed": "the observer has no production caller, InputBar exposes no compact fact, and ModelPicker has no compact text/icon branch",
+      "impact": "Long model names cannot switch text/icon form using the oracle crowding rule and will crowd or wrap incorrectly.",
+      "reproduction": "Use a long model name in a narrowing row and compare the text-to-icon collapse point.",
+      "mechanical_evidence": [
+        "control_observer_exists_only_platform_neutral",
+        "control_observer_not_used_in_inputbar",
+        "oracle_control_measurement_exact",
+        "model_picker_no_compact_fact_or_branch"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "defect-permission-compact-hardcoded-off",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "PermissionSelect.module.css:87-97",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:6760; rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396",
+      "oracle_expected": "permission label collapses to its mode glyph in a narrow composer row",
+      "rust_observed": "production projects PermissionSurface::Session with compact:false even though the view implements compact:true rendering",
+      "impact": "Narrow composers keep long permission labels visible, consuming row width the oracle relinquishes.",
+      "reproduction": "Narrow the composer row below 460px with a glyph-bearing permission mode and compare label visibility.",
+      "mechanical_evidence": [
+        "permission_compact_false_constructor",
+        "permission_view_compact_branch_exists",
+        "oracle_permission_container_rule"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "defect-model-trigger-icon-always-visible-and-uncompacted",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "ModelSelect.tsx:521-528; ModelSelect.module.css:69-80",
+      "rust_ref": "rust/apps/dsh-gpui/src/model_picker.rs:659; rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:2214",
+      "oracle_expected": "the data/model glyph is display:none in the normal trigger and replaces model/effort text only when the composer row sets compact display variables",
+      "rust_observed": "the invalid blank glyph lookup is fixed at 2af33fa, but ModelPicker still unconditionally inserts the now-visible data-outline icon before the always-visible model label/effort",
+      "impact": "Even a wide composer shows/reserves a leading icon the oracle hides, shifting model text and changing row width/alignment; compact replacement still cannot occur.",
+      "reproduction": "Open a session with a model selection and compare the normal-width model trigger with oracle; inspect the leading data icon before the label.",
+      "mechanical_evidence": [
+        "model_icon_unconditionally_inserted",
+        "model_icon_glyph_now_resolves",
+        "oracle_model_icon_hidden_by_default",
+        "oracle_model_text_visible_by_default",
+        "model_picker_no_compact_fact_or_branch"
+      ],
+      "missing_mechanical_evidence": []
+    },
+    {
+      "id": "defect-stop-glyph-wrong-asset",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.tsx:548-579 (rect x=3 y=3 width=10 height=10 rx=3)",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1109; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1116; rust/crates/ui-prelude/src/generated/icons.rs:337 versus unused rust/crates/ui-prelude/src/generated/icons.rs:785",
+      "oracle_expected": "both independent-stop and primary-stop use the oracle rounded rectangle x/y=3,size=10,rx=3",
+      "rust_observed": "InputBar uses generic stop-fill (an 11x11-radius-1-style rounded square) even though composer-stop-exact exists and is unused",
+      "impact": "Stop artwork remains larger and less rounded than oracle.",
+      "reproduction": "Put the composer in interruptible or primary-stop state and compare glyph bounding box/radius.",
+      "mechanical_evidence": [
+        "stop_uses_generic_asset",
+        "exact_stop_asset_unused",
+        "generic_stop_asset_differs",
+        "oracle_stop_exact_rect"
+      ],
+      "missing_mechanical_evidence": []
+    }
+  ],
+  "defect_count": 11,
+  "pass_count": 13,
+  "fleet45_overlap_counts": {
+    "fixed": 1,
+    "residual": 11,
+    "unchanged-pass": 12
+  },
+  "facts": {
+    "candidate_input_exact_nonempty": true,
+    "oracle_input_exact_nonempty": true,
+    "round_button_32_geometry": true,
+    "primary_fill_and_hover_info_tokens": true,
+    "exact_opacity_branches": true,
+    "no_cursor_progress_anywhere": true,
+    "only_enabled_buttons_get_pointer": true,
+    "spinner_800ms": true,
+    "no_reduced_motion_in_composer": true,
+    "shell_hardcodes_reduced_motion_false": true,
+    "plus_exact_path_and_medium_14": true,
+    "oracle_plus_exact_path": true,
+    "send_exact_asset_used": true,
+    "oracle_send_exact_path": true,
+    "spinner_exact_asset_used": true,
+    "oracle_spinner_exact_path": true,
+    "continue_scale_1_5": true,
+    "row_wrap_space_between_groups": true,
+    "compact_gap_basis_is_max_width_not_row": true,
+    "width_model_680_floor": true,
+    "layout_card_width_content_plus_32": true,
+    "oracle_compact_container_query": true,
+    "input_scrollport_cap": true,
+    "accessory_renderer_exists": true,
+    "activity_expanded_layout": true,
+    "notice_width_alignment": true,
+    "placeholder_overlay_clamp": true,
+    "model_slot_requested_and_rendered": true,
+    "dock_row_unconditional_min22": true,
+    "oracle_hero_empty_dock_hidden": true,
+    "oracle_docked_minheight_font_delta": true,
+    "claim_hint_is_sibling_block": true,
+    "oracle_claim_hint_generated_inline": true,
+    "plan_requested_but_no_main_branch": true,
+    "oracle_plan_rendered": true,
+    "hero_agent_preset_column_sibling": true,
+    "oracle_hero_agent_same_row": true,
+    "control_observer_exists_only_platform_neutral": true,
+    "control_observer_not_used_in_inputbar": true,
+    "oracle_control_measurement_exact": true,
+    "model_picker_no_compact_fact_or_branch": true,
+    "model_icon_unconditionally_inserted": true,
+    "model_icon_glyph_now_resolves": true,
+    "oracle_model_icon_hidden_by_default": true,
+    "oracle_model_text_visible_by_default": true,
+    "permission_compact_false_constructor": true,
+    "permission_view_compact_branch_exists": true,
+    "oracle_permission_container_rule": true,
+    "stop_uses_generic_asset": true,
+    "exact_stop_asset_unused": true,
+    "generic_stop_asset_differs": true,
+    "oracle_stop_exact_rect": true
+  },
+  "facts_false": [],
+  "rows_with_missing_evidence": {}
+}

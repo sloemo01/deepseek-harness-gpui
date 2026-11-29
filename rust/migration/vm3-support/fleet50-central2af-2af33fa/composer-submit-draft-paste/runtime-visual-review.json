@@ -1,0 +1,25 @@
+{
+  "reviewed_at": "2026-11-29T09:07:30Z",
+  "screenshots": {
+    "05-freeze-180ms.png": {
+      "transcript_visible_user_message": "FLEET50 freeze probe",
+      "composer_visible_text": "FLEET50 freeze probedrift",
+      "turn_status_visible": "Failed",
+      "interpretation": "Post-Enter drift keystrokes mutated the composer while the submission transaction was in flight or before settlement. Because the isolated profile had no model credential, failure preservation of the original draft is expected; inclusion of the drift suffix is the immutable-sent-state violation."
+    },
+    "06-freeze-1580ms.png": {
+      "transcript_visible_user_message": "FLEET50 freeze probe",
+      "composer_visible_text": "FLEET50 freeze probedrift",
+      "turn_status_visible": "Failed",
+      "interpretation": "Same mutation persisted after settlement."
+    },
+    "02-paste-line-endings.png": {
+      "interpretation": "Inconclusive probe artifact: pasted text is not visible; screenshot is byte-identical to boot screenshot. Treated as focus/input-routing limitation rather than product evidence."
+    },
+    "03-unicode-before-submit.png": {
+      "interpretation": "Inconclusive probe artifact: unicode pasted text is not visible; no unicode user message was submitted. Static exact-source evidence is authoritative for placeholder sanitization."
+    }
+  },
+  "visual_noise": "A workspace/file picker panel is visible in the freeze screenshots. It does not obscure the transcript bubble or composer text used above, but it is a reason not to overinterpret the failed paste-focus probes.",
+  "durable_session_user_texts": ["FLEET50 freeze probe"]
+}

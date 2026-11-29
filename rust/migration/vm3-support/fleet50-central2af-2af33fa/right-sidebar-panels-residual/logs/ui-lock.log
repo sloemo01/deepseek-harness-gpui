@@ -1,0 +1,13 @@
+manifest_initially_absent=true first_observed_absent=2026-11-29T08:43:40Z
+manifest_present_at=2026-11-29T08:53:23Z
+binary_verified_at=2026-11-29T08:53:40Z binary_built_at=2026-11-29T08:51:23.639205+00:00
+lock=/tmp/dsh50-runtime-lock
+wait_begin_first=2026-11-29T08:53:54Z pid=31174
+first_waiter_replaced_at=2026-11-29T08:56:55Z reason=mkdir retry interval initially too slow; no lock acquired
+wait_begin_second=2026-11-29T08:56:55Z pid=92746 fast mkdir retry
+wait_abandoned=2026-11-29T08:58:51Z pid=92746 reason=continuous contention by other fleet50 lanes; lane had not acquired lock and launched no process
+lock_acquired=false
+lock_stolen_or_removed=false
+launched_process=false
+runtime_state_removed=true
+recorded_at=2026-11-29T08:59:17.436927Z

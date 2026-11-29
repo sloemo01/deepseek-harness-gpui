@@ -1,0 +1,37 @@
+  1364	/// One composer draft attachment retained by the native shell. `path` remains
+  1365	/// available for exact retry, while the Host receipt is the only prompt authority.
+  1366	#[derive(Clone, Debug)]
+  1367	struct NativeComposerAttachment {
+  1368	    id: String,
+  1369	    path: std::path::PathBuf,
+  1370	    name: String,
+  1371	    bytes: u64,
+  1372	    media_type: Option<String>,
+  1373	    image: bool,
+  1374	    receipt_id: Option<String>,
+  1375	    inline: bool,
+  1376	    uploading: bool,
+  1377	    progress: Option<f32>,
+  1378	    failure: Option<String>,
+  1379	}
+  1380	
+  1381	impl NativeComposerAttachment {
+  1382	    fn ready(&self) -> bool {
+  1383	        (self.inline || self.receipt_id.is_some()) && !self.uploading && self.failure.is_none()
+  1384	    }
+  1385	
+  1386	    fn upload_state(&self) -> ComposerUploadState {
+  1387	        if self.uploading {
+  1388	            ComposerUploadState::Loading(self.progress)
+  1389	        } else if self.failure.is_some() {
+  1390	            ComposerUploadState::Failed { retryable: true }
+  1391	        } else {
+  1392	            ComposerUploadState::Ready
+  1393	        }
+  1394	    }
+  1395	}
+  1396	
+  1397	struct UnusableUploadRemote;
+  1398	
+  1399	#[async_trait]
+  1400	impl FileUploadRemoteFacade for UnusableUploadRemote {

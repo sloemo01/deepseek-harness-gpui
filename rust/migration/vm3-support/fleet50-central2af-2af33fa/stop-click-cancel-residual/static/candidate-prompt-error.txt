@@ -1,0 +1,24 @@
+--- rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:52-74
+   52	/// Exact InputBar promptError toast text. Operation identity deliberately
+   53	/// does not alter copy in the oracle; it remains useful diagnostic ownership
+   54	/// for the caller.
+   55	pub fn prompt_error_text(
+   56	    language: &str,
+   57	    error: &PromptErrorSurface,
+   58	    limits: Option<ImageAttachmentLimits>,
+   59	) -> String {
+   60	    if error.code == "session/writer-held" {
+   61	        return l10n::t(language, "error.sessionInUse", &[]);
+   62	    }
+   63	    if matches!(
+   64	        error.code.as_str(),
+   65	        "session/attachment-invalid" | "subagent/attachment-invalid"
+   66	    ) {
+   67	        return attachment_error_text(
+   68	            language,
+   69	            error.attachment_reason.as_deref().unwrap_or(""),
+   70	            limits,
+   71	        );
+   72	    }
+   73	    format!("{} ({})", error.message, error.code)
+   74	}

@@ -1,0 +1,64 @@
+  5942	async function handleInvokeCommand(params) {
+  5943	  const { callbackId, invocationId, facts } = params;
+  5944	  const definition = commandCallbacks.get(callbackId);
+  5945	  if (!definition) {
+  5946	    throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  5947	  }
+  5948	  if (typeof definition.handler !== 'function') {
+  5949	    throw new Error(`command callback ${callbackId} has no handler`);
+  5950	  }
+  5951	  const controller = new AbortController();
+  5952	  if (invocationId) activeInvocations.set(invocationId, controller);
+  5953	  try {
+  5954	    const commandFacts = facts ?? {};
+  5955	    const invocation = {
+  5956	      commandId: commandFacts.commandId,
+  5957	      agent: commandFacts.agent,
+  5958	      rawInput: commandFacts.rawInput ?? '',
+  5959	      attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
+  5960	      signal: controller.signal,
+  5961	    };
+  5962	    const result = await definition.handler(invocation);
+  5963	    return sanitizeJson(result);
+  5964	  } finally {
+  5965	    if (invocationId) activeInvocations.delete(invocationId);
+  5966	  }
+  5967	}
+  5968	
+  5969	// ---------------------------------------------------------------------------
+  5970	// Web route invocation (Rust -> JS direction).
+  5971	//
+  5972	// Mirrors the oracle's serveResource exchange: the request becomes a Fetch
+  5973	// `Request` whose URL is the request target resolved against a placeholder
+  5974	// origin, and the resource's Fetch `Response` is serialized back. Raw handler
+  5975	// routes run against a synthetic node request/response pair whose buffered
+  5976	// completion is the exchange outcome; streaming responses never finish and
+  5977	// therefore cannot cross the bridge, exactly the migration host facade's
+  5978	// buffered-response shape.
+  5979	// ---------------------------------------------------------------------------
+  5980	
+  5981	async function serializeWebRouteResponse(response) {
+  5982	  const headers = [];
+  5983	  if (response.headers && typeof response.headers.forEach === 'function') {
+  5984	    response.headers.forEach((value, name) => {
+  5985	      // Fetch Headers join set-cookie; the oracle keeps each line separate.
+  5986	      if (name === 'set-cookie' && typeof response.headers.getSetCookie === 'function') return;
+  5987	      headers.push([name, value]);
+  5988	    });
+  5989	    if (typeof response.headers.getSetCookie === 'function') {
+  5990	      for (const cookie of response.headers.getSetCookie()) {
+  5991	        headers.push(['set-cookie', cookie]);
+  5992	      }
+  5993	    }
+  5994	  }
+  5995	  let bodyBase64;
+  5996	  if (response.body !== null && response.body !== undefined) {
+  5997	    const buffer = Buffer.from(await response.arrayBuffer());
+  5998	    if (buffer.length > 0) bodyBase64 = buffer.toString('base64');
+  5999	  }
+  6000	  return {
+  6001	    status: response.status ?? 200,
+  6002	    statusText: typeof response.statusText === 'string' && response.statusText.length > 0 ? response.statusText : undefined,
+  6003	    headers,
+  6004	    bodyBase64,
+  6005	  };

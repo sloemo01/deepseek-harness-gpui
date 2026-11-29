@@ -1,0 +1,62 @@
+{
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "objects": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "git_blob": "b27fb4dcdc8e1c590b6f26800f80cd6ade0f85e5",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs"
+    },
+    "rust/apps/dsh-gpui/src/model_picker.rs": {
+      "git_blob": "2fe37a24790d834f7db9df0edbc36551decb2583",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/model_picker.rs"
+    },
+    "rust/apps/dsh-gpui/src/models_host.rs": {
+      "git_blob": "e432184340819b1a9d8a38834d44e3e407b97d49",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/models_host.rs"
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "git_blob": "3959d17a23977bc097f5b113131bdd0982f20dfa",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/remote.rs"
+    },
+    "rust/apps/web/src/backend.rs": {
+      "git_blob": "6fd0440d82e342865a4549c5df35b1c6fcfdb3d0",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/web/src/backend.rs"
+    },
+    "rust/crates/api/session-controller/src/units/u003/assistant_stream.rs": {
+      "git_blob": "eab04e47b0b988bee5d0ac646cf7bac06313ec6f",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/session-controller/src/units/u003/assistant_stream.rs"
+    },
+    "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+      "git_blob": "f7ab825369fea7d87d908c266be81b6ce1cced6a",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/session-controller/src/units/u003/manager.rs"
+    },
+    "rust/crates/api/session-controller/src/units/u003/session.rs": {
+      "git_blob": "276a13ea85424493066c8b1541e7940af58a6602",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/session-controller/src/units/u003/session.rs"
+    },
+    "rust/crates/api/session-controller/src/units/u003/wire.rs": {
+      "git_blob": "06c8415936b14c02f23e9d08ae3ff0d5debd22fe",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/session-controller/src/units/u003/wire.rs"
+    },
+    "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs": {
+      "git_blob": "82133660cf63e82668b6978e8a8961c4d2bebfa0",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs"
+    },
+    "rust/crates/api/terminal-controller/src/units/u004c/model.rs": {
+      "git_blob": "2386c0e1cadc295ba92fb035c9ca73c140035971",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/terminal-controller/src/units/u004c/model.rs"
+    },
+    "rust/crates/api/terminal-controller/src/units/u004c/reconnect.rs": {
+      "git_blob": "6303bc0eb4d3ba66fa6f7805e761d9937147f085",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/terminal-controller/src/units/u004c/reconnect.rs"
+    },
+    "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs": {
+      "git_blob": "1d45fd7592e43c7ffb4481f5f11b6651fbc3f067",
+      "source_command": "git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs"
+    }
+  },
+  "oracle_repo": {
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "path": "/Users/devin/repos/deepseek-harness"
+  },
+  "recorded_at": "2026-11-29T08:49:51.708362+00:00"
+}

@@ -1,0 +1,38 @@
+{
+  "mode": "static-only; runtime blocked/unused because manifest was absent at both polls",
+  "required_manifest": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+  "required_candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "polls": [
+    {
+      "label": "initial-before-static-extraction",
+      "checked_at": "2026-11-29T08:49:14Z",
+      "runtime_dir": "/Users/devin/dsh-fleet50-runtime",
+      "runtime_dir_exists": false,
+      "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+      "manifest_present": false,
+      "manifest_candidate_commit": null,
+      "manifest_candidate_exact": false,
+      "manifest_built_at": null,
+      "binaries": {}
+    },
+    {
+      "label": "second-after-static-extraction-one-minute-later",
+      "checked_at": "2026-11-29T08:50:15Z",
+      "runtime_dir": "/Users/devin/dsh-fleet50-runtime",
+      "runtime_dir_exists": false,
+      "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+      "manifest_present": false,
+      "manifest_candidate_commit": null,
+      "manifest_candidate_exact": false,
+      "manifest_built_at": null,
+      "binaries": {}
+    }
+  ],
+  "binary_built_at": "",
+  "binary_sha256_verified": false,
+  "launch_time": null,
+  "screenshot_time": null,
+  "runtime_lock_acquired": false,
+  "runtime_lock_path": "/tmp/dsh50-runtime-lock",
+  "reason_not_launched": "Every lane question is mechanically decidable from exact embedded SVG assets and branch/event source. Runtime cannot transform stop-fill into composer-stop-exact, add stopKeys to a one-field ComposerTooltip, add absent button focus/key/ARIA semantics, or change hardcoded access/blocked facts. No dsh/dsh-gpui/app process was launched, so the runtime lock was neither needed nor acquired."
+}

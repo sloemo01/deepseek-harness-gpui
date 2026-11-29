@@ -1,0 +1,100 @@
+    69	struct MirroredCommandHandler {
+    70	    callback_id: String,
+    71	    bridge: Arc<dyn JsBridge>,
+    72	}
+    73	
+    74	#[async_trait]
+    75	impl CommandHandler for MirroredCommandHandler {
+    76	    async fn invoke(
+    77	        &self,
+    78	        invocation: CommandInvocation,
+    79	    ) -> Result<CommandResult, Box<dyn Error + Send + Sync>> {
+    80	        if let Some(message) = invocation.signal.cancellation() {
+    81	            return Err(command_error(message));
+    82	        }
+    83	        let scope_identity = invocation.agent.scope_key().as_str().to_owned();
+    84	        // `CommandAgent` deliberately exposes only scoped identity and the log
+    85	        // sink across migration lanes. The identity string is the session-scoped
+    86	        // identity used by production adapters, so project it in every oracle
+    87	        // position legacy plugins read (`agent.sessionId` and `agent.session.id`).
+    88	        let agent = Value::Object(serde_json::Map::from_iter([
+    89	            ("id".to_owned(), Value::String(scope_identity.clone())),
+    90	            (
+    91	                "sessionId".to_owned(),
+    92	                Value::String(scope_identity.clone()),
+    93	            ),
+    94	            (
+    95	                "session".to_owned(),
+    96	                Value::Object(serde_json::Map::from_iter([(
+    97	                    "id".to_owned(),
+    98	                    Value::String(scope_identity),
+    99	                )])),
+   100	            ),
+   101	        ]));
+   102	        let attachments = serde_json::to_value(&invocation.attachments).map_err(|error| {
+   103	            command_error(format!("command attachments cannot serialize: {error}"))
+   104	        })?;
+   105	        let facts = JsCommandInvocationFacts {
+   106	            command_id: invocation.command_id.as_str().to_owned(),
+   107	            raw_input: invocation.raw_input.clone(),
+   108	            attachments,
+   109	            agent,
+   110	        };
+   111	        let invocation_id = dsh_prelude::uuid::Uuid::new_v4().to_string();
+   112	        let invoke = self
+   113	            .bridge
+   114	            .invoke_command(&self.callback_id, &invocation_id, facts);
+   115	        let outcome = tokio::select! {
+   116	            outcome = invoke => outcome.map_err(|error| command_error(error.to_string()))?,
+   117	            _ = invocation.signal.wait() => {
+   118	                let bridge = self.bridge.clone();
+   119	                let invocation_id = invocation_id.clone();
+   120	                tokio::spawn(async move {
+   121	                    let _ = bridge.abort_invocation(&invocation_id, None).await;
+   122	                });
+   123	                return Err(command_error(
+   124	                    invocation.signal.cancellation().unwrap_or_else(|| "command aborted".to_owned()),
+   125	                ));
+   126	            }
+   127	        };
+   128	        serde_json::from_value::<CommandResult>(outcome)
+   129	            .map_err(|error| command_error(format!("malformed command result: {error}")))
+   130	    }
+   131	}
+   132	
+   133	impl JsCommandMirror for CommandRuntimeMirror {
+   134	    fn mirror_command(
+   135	        &self,
+   136	        capture: &JsCommandCapture,
+   137	        bridge: Arc<dyn JsBridge>,
+   138	    ) -> Result<(), String> {
+   139	        let input = capture
+   140	            .input
+   141	            .clone()
+   142	            .filter(|value| !value.is_null())
+   143	            .map(|value| {
+   144	                serde_json::from_value::<CommandInputDescriptor>(value)
+   145	                    .map_err(|error| format!("malformed command input descriptor: {error}"))
+   146	            })
+   147	            .transpose()?;
+   148	        let definition = CommandDefinition {
+   149	            definition_id: capture.definition_id.clone().map(CommandDefinitionId::new),
+   150	            name: capture.name.clone(),
+   151	            description: capture.description.clone(),
+   152	            input,
+   153	            record_input: capture.record_input,
+   154	            handler: Arc::new(MirroredCommandHandler {
+   155	                callback_id: capture.callback_id.clone(),
+   156	                bridge,
+   157	            }),
+   158	        };
+   159	        let registration = self
+   160	            .runtime
+   161	            .register(definition, None)
+   162	            .map_err(|error| error.to_string())?;
+   163	        self.registrations
+   164	            .lock()
+   165	            .expect("command mirror poisoned")
+   166	            .push(registration);
+   167	        Ok(())
+   168	    }

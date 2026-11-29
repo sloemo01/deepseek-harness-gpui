@@ -1,0 +1,96 @@
+[
+  {
+    "id": "RSVP-001",
+    "fleet45_overlap": "residual",
+    "severity": "high",
+    "title": "Preview notice still clips the second paragraph and Continue button at the oracle default 1280x820 geometry",
+    "expected": "Oracle WelcomeNotice renders both newline-separated welcomeBody paragraphs and the primary Continue button in a min(600px,100%) card; at 1280x820 the full notice should fit without hiding the acknowledgement control.",
+    "actual": "Exact-candidate runtime screenshots 00c-paint-early-ac.png and 04-settled-preview-modal.png show the card ending immediately after the first paragraph. Neither the second paragraph nor Continue is visible. Captures 00c through 07 are byte-identical, so this is stable layout rather than transient paint. Copy extraction is exact, so this is a GPUI layout/clipping failure rather than missing strings.",
+    "evidence": [
+      "screenshots/00c-paint-early-ac.png",
+      "screenshots/04-settled-preview-modal.png",
+      "screenshots/04c-settled-preview-modal-center.png",
+      "runtime-capture-analysis.json",
+      "static-analysis.json"
+    ],
+    "reproduction": [
+      "Verify /Users/devin/dsh-fleet50-runtime/dsh-gpui against build-manifest.json sha256/size/mtime.",
+      "Acquire /tmp/dsh50-runtime-lock, seed ui-settings-general without welcomeNoticeVersion and disable later credential onboarding as run_validation.py does.",
+      "Launch /Users/devin/dsh-fleet50-runtime/dsh-gpui and observe the first-run Preview Notice at 1280x820."
+    ],
+    "oracle_refs": [
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:57-75",
+      "packages/client/ui-settings-models/src/client/locales.ts:168-170",
+      "packages/client/ui-settings-models/src/client/OnboardingModal.module.css:1-33",
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.module.css:22-35"
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:241-293",
+      "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:316-325"
+    ],
+    "fleet50_revalidation": "welcome_view.rs/copy.rs are byte-identical to fleet45/fleet48, but central main.rs changed. Fresh exact runtime reproduced identical clipping at candidate 2af33fae."
+  },
+  {
+    "id": "RSVP-002",
+    "fleet45_overlap": "residual",
+    "severity": "high",
+    "title": "Blocking preview modal does not hold keyboard focus/inert the underlay; Enter activates sidebar chrome instead of Continue",
+    "expected": "Oracle OnboardingModal marks the application root inert and the primitive modal layer owns Tab/Escape focus traversal, so keyboard interaction stays inside the blocking dialog and Enter/Space can activate Continue.",
+    "actual": "Escape, backdrop click, and Tab left pixels unchanged. Enter changed the underlay: the expanded sidebar collapsed to the narrow rail while the Preview Notice remained mounted. The hidden Continue control was not activated; the estimated click and composer probe produced byte-identical screenshots 08/09/10. Exact gpui 0.2.2 dispatch evidence shows global key actions are dispatched before bubble key listeners, while .occlude() is mouse-only; the shell has no welcome is_visible consumer for inertness.",
+    "evidence": [
+      "screenshots/05-after-escape.png",
+      "screenshots/06-after-backdrop-click.png",
+      "screenshots/07-after-tab.png",
+      "screenshots/08-after-enter.png",
+      "screenshots/09-after-continue-click.png",
+      "screenshots/10-after-composer-probe.png",
+      "logs/runtime-actions.jsonl",
+      "excerpts/gpui-key-dispatch-order.txt",
+      "excerpts/gpui-occlude-mouse-only.txt",
+      "static-analysis.json"
+    ],
+    "reproduction": [
+      "With the clipped Preview Notice visible, press Tab.",
+      "Press Enter.",
+      "Observe screenshots/08-after-enter.png: the sidebar collapses while the modal remains open."
+    ],
+    "oracle_refs": [
+      "packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50",
+      "packages/client/ui-primitives/src/useModalLayer.ts:37-110",
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:59-75"
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:95-190",
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:327",
+      "rust/apps/dsh-gpui/src/main.rs:9333-9338",
+      "rust/apps/dsh-gpui/src/main.rs:21001-21062"
+    ],
+    "fleet50_revalidation": "Residual and now mechanically sharper than fleet45: exact candidate still lacks shell inert integration; global Tab/Shift-Tab/Escape key bindings at main.rs:21001-21062 are action-dispatched before the overlay bubble handler; fresh runtime reproduced underlay activation."
+  },
+  {
+    "id": "RSVP-003",
+    "fleet45_overlap": "residual",
+    "severity": "medium",
+    "title": "Reduced-motion users still get the preview notice opacity animation because the shell hardcodes reduce_motion=false",
+    "expected": "Oracle ui-primitives Modal.module.css:55-57 removes mask/dialog animation under prefers-reduced-motion: reduce.",
+    "actual": "Exact candidate rust/apps/dsh-gpui/src/main.rs:8651 constructs the welcome overlay with reduce_motion: false unconditionally, so welcome_view.rs:300-314 always takes the opacity animation path.",
+    "evidence": [
+      "excerpts/rust-main-onboarding-mount.txt",
+      "excerpts/rust-welcome-view.txt",
+      "excerpts/oracle-Modal-css.txt",
+      "static-analysis.json"
+    ],
+    "reproduction": [
+      "Enable the operating-system Reduce Motion preference.",
+      "Launch an unacknowledged first-run profile and open the Preview Notice."
+    ],
+    "oracle_refs": [
+      "packages/client/ui-primitives/src/Modal.module.css:55-57"
+    ],
+    "rust_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:8651",
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:300-314"
+    ],
+    "fleet50_revalidation": "Residual static oracle mismatch; not separately runtime-toggled in this lane."
+  }
+]

@@ -1,0 +1,27 @@
+{
+  "observations": [
+    {
+      "utc": "2026-11-29T08:56:13.806537Z",
+      "lock_exists": true,
+      "owner": "lane=sync-session-multiclient-residual\npid=51375\nacquired=2026-11-29T08:55:34Z\n",
+      "pid_file": "51375\n"
+    },
+    {
+      "utc": "2026-11-29T09:01:20.408613Z",
+      "lock_exists": true,
+      "owner": "lane=double-escape-cancel-residual\npid=45573\nacquired_at=2026-11-29T09:01:18.162524Z\n",
+      "pid_file": "45573"
+    },
+    {
+      "utc": "2026-11-29T09:02:04.070930Z",
+      "lock_exists": true,
+      "owner": "lane=composer-submit-draft-paste\npid=43769\nacquired=2026-11-29T09:02:03.535022Z\n",
+      "pid_file": "43769"
+    },
+    {
+      "utc": "2026-11-29T09:11:19.759476Z",
+      "lock_exists": false
+    }
+  ],
+  "final_lane_state": "this lane acquired and released the lock at 2026-11-29T09:04:48.101796Z/2026-11-29T09:05:09.390033Z; any owner shown afterward belongs to another lane"
+}

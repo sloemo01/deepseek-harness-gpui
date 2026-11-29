@@ -1,0 +1,10 @@
+post-cleanup verification at 2026-11-29T08:56:47Z
+ps -p 26300,26308,26315,26324,26438,30675 -o pid,ppid,stat,rss,command
+  PID  PPID STAT    RSS COMMAND
+(header only: no measured process remains alive)
+isolated root:
+ls: /tmp/dsh50-memory-payload-node-attribution-profile: No such file or directory
+runtime lock owner after handoff (not ours):
+lane=stop-click-cancel-residual
+pid=25827
+acquired_at=2026-11-29T08:56:40.236876Z

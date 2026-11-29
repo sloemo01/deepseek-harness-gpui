@@ -1,0 +1,92 @@
+[
+  {
+    "surface": "trigger token detection (slash boundary, URLs, whitespace)",
+    "status": "pass-static",
+    "evidence": "candidate u141b/mod.rs:471-515 mirrors oracle detect.ts:48-76 for slash scanning/guard shape; production problem is the hard-coded Plain tier, not token grammar."
+  },
+  {
+    "surface": "inline position hides host input commands",
+    "status": "pass-static-with-defect",
+    "evidence": "main.rs:12743-12746 filters input-bearing rows outside leading position, but fabricated input Some on skills makes SLASH-CATALOG-005 worse."
+  },
+  {
+    "surface": "empty-query usage ordering for rows that exist",
+    "status": "partial",
+    "evidence": "main.rs:12788-12804 implements file/goal/plan/feedback then compact/permission/model/export ordering, but file/model cannot be produced and canonical renamed rows do not follow oracle identity semantics."
+  },
+  {
+    "surface": "typed query searches name/label and excludes description",
+    "status": "partial",
+    "evidence": "main.rs:12778-12786 key selection matches service.ts:251 structurally, but ranking fails SLASH-CATALOG-006."
+  },
+  {
+    "surface": "empty/no-match menu closure and keyboard arbitration",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-012; unfiltered catalog nonempty keeps menu logically open and keys are swallowed."
+  },
+  {
+    "surface": "loading skeleton presence",
+    "status": "partial",
+    "evidence": "Skeleton bars exist at main.rs:12821-12832 but are aggregate rather than per-source."
+  },
+  {
+    "surface": "catalog contents: host + skill + client contributions",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-001 and SLASH-CATALOG-005."
+  },
+  {
+    "surface": "canonical built-in typed resolution",
+    "status": "fail-regressed",
+    "evidence": "definitionId/resolver deleted from production main; see SLASH-CATALOG-003 and fleet48-to-fleet50-regression-hunks.diff."
+  },
+  {
+    "surface": "canonical built-in menu presentation/ordering",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-003."
+  },
+  {
+    "surface": "icons",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-007."
+  },
+  {
+    "surface": "blocked/frozen state handling",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-008."
+  },
+  {
+    "surface": "popupSelect product integration and states",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-002. Expanded u144b/u142b support is unused by the app."
+  },
+  {
+    "surface": "popupSelect filtering core algorithm shape",
+    "status": "pass-unused",
+    "evidence": "SLASH-CATALOG-011 remains structurally fixed: u144b/mod.rs:225-242 groups options then uses shared TextSearchIndex fuzzy label + substring detail like oracle popup.ts:99-101. It is unreachable in product, and shared ranking remains SLASH-CATALOG-006."
+  },
+  {
+    "surface": "plus launcher draft preservation",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-009."
+  },
+  {
+    "surface": "stale/failure cache semantics",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-004."
+  },
+  {
+    "surface": "independent command/skill source generations",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-010; correct u141b reducer exists but is unused."
+  },
+  {
+    "surface": "parallel wasm browser_app slash implementation",
+    "status": "out-of-scope-note",
+    "evidence": "rust/crates/client/web/src/browser_app.rs is cfg(target_arch=\"wasm32\") library code, not the native GPUI production path evaluated by this lane. Its presence does not satisfy or clear the native GPUI defects; no wasm runtime was validated because the fleet50 manifest was absent."
+  },
+  {
+    "surface": "runtime visual comparison",
+    "status": "blocked",
+    "evidence": "/Users/devin/dsh-fleet50-runtime/build-manifest.json absent at every poll in manifest-poll.log; no old binary substituted, no process launched, no screenshot captured."
+  }
+]

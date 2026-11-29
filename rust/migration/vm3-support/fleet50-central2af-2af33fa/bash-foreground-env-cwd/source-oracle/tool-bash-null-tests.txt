@@ -1,0 +1,49 @@
+   955	    })
+   956	    expect((result.value as { sandbox: object }).sandbox).not.toHaveProperty('enforcement')
+   957	    expect((result.value as { sandbox: object }).sandbox).not.toHaveProperty('runnerFailed')
+   958	  })
+   959	
+   960	  it('stamps the resolved sandbox mode on a preparation timeout of a confined foreground job', async () => {
+   961	    const { ctx, bash } = await setupSandboxed()
+   962	    // Confinement that only ends with the job's own cancellation: the wait
+   963	    // expires with no process, so the call ends as the deadline's
+   964	    // preparation timeout carrying the mode it resolved.
+   965	    vi.spyOn(bash, 'execute').mockImplementation(spec => new Promise((_resolve, reject) => {
+   966	      spec.signal?.addEventListener('abort', () => { reject(new Error('fixture preparation aborted')) }, { once: true })
+   967	    }))
+   968	    const result = await call(ctx, 'bash', { command: 'true', description: 'confined preparation', timeoutMs: 100 })
+   969	    if (result.isError) throw new Error('expected a foreground result')
+   970	    expect(result.value).toMatchObject({ kind: 'foreground', timedOut: true, exitCode: null, sandbox: { mode: 'read-only', denied: false } })
+   971	    expect(text(result)).toBe('(no output)\n[timed out after 100ms]\n[exit code: null]')
+   972	    expect(ctx.jobs.list()).toEqual([])
+   973	  })
+   974	
+   975	  it('keeps the exhaustiveness backstop for a rogue approval implementation', async () => {
+  1138	  })
+  1139	
+  1140	  it('appends exit-code markers after a newline for unterminated output', () => {
+  1141	    expect(renderResult({ ...base, exitCode: 7, stdout: { text: 'x', truncated: false } }))
+  1142	      .toBe('x\n[exit code: 7]')
+  1143	  })
+  1144	
+  1145	  it('renders signal kills without the timeout marker when not timed out', () => {
+  1146	    expect(renderResult({ ...base, exitCode: null, signal: 'SIGKILL' }))
+  1147	      .toBe('(no output)\n[killed by signal: SIGKILL]')
+  1148	  })
+  1149	
+  1150	  it('reports a timeout that exited 0 (trapped signal) without a kill marker', () => {
+  1151	    expect(renderResult({ ...base, exitCode: 0, signal: null, timedOut: true }))
+  1152	      .toBe('(no output)\n[timed out after 1000ms]')
+  1153	  })
+  1154	
+  1155	  it('orders the timeout marker before a kill marker', () => {
+  1156	    expect(renderResult({ ...base, exitCode: null, signal: 'SIGTERM', timedOut: true }))
+  1157	      .toBe('(no output)\n[timed out after 1000ms]\n[killed by signal: SIGTERM]')
+  1158	  })
+  1159	
+  1160	  it('reports an outside stop by its reason, ahead of the signal marker the exit pill parses', () => {
+  1161	    expect(renderResult({ ...base, exitCode: null, signal: 'SIGTERM', stopped: 'cancelled by the user' }))
+  1162	      .toBe('(no output)\n[stopped: cancelled by the user]\n[killed by signal: SIGTERM]')
+  1163	  })
+  1164	
+  1165	  it('notes truncation with a fallback when the spill path is missing', () => {

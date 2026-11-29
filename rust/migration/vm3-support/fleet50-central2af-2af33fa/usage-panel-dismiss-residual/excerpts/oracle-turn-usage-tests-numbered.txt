@@ -1,0 +1,107 @@
+     1	// @vitest-environment jsdom
+     2	
+     3	import { afterEach, describe, expect, it } from 'vitest'
+     4	import { cleanup, fireEvent, render } from '@testing-library/react'
+     5	import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+     6	import { en as commonEn } from '@deepseek-ai/dsh-client-locale/src/locales/en.ts'
+     7	import { TurnUsagePanel } from '../src/client/chat/TurnUsagePanel.tsx'
+     8	import type { TurnTokenUsage } from '../src/client/contract/chat-nodes.ts'
+     9	import { en } from '../src/client/locale.ts'
+    10	
+    11	const t = makeTranslate(en, commonEn)
+    12	
+    13	afterEach(cleanup)
+    14	
+    15	describe('TurnUsagePanel', () => {
+    16	  it('shows an icon-and-total pill and opens the usage dialog on click', () => {
+    17	    const usage: TurnTokenUsage = {
+    18	      uncachedInputTokens: 5_060,
+    19	      cacheReadTokens: 4_940,
+    20	      cacheWriteTokens: 0,
+    21	      outputTokens: 5_800,
+    22	      reasoningTokens: 42,
+    23	      totalTokens: 15_800,
+    24	      routes: [{ provider: 'deepseek', model: 'deepseek-chat' }],
+    25	    }
+    26	    const view = render(<TurnUsagePanel usage={usage} t={t} />)
+    27	
+    28	    const trigger = view.getByRole('button')
+    29	    expect(trigger.textContent).toBe('Usage 15.8K tok')
+    30	    expect(trigger.querySelector('svg')).not.toBeNull()
+    31	    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
+    32	    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    33	    expect(view.queryByRole('dialog')).toBeNull()
+    34	
+    35	    fireEvent.click(trigger)
+    36	    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    37	    const dialog = view.getByRole('dialog')
+    38	    expect(dialog.getAttribute('aria-label')).toBe('Turn usage')
+    39	    // Portaled out of the trigger's row, with a heading row carrying the total.
+    40	    expect(dialog.parentElement).toBe(document.body)
+    41	    expect(dialog.firstChild?.textContent).toBe('Turn usage15,800 tok')
+    42	    const details = dialog.querySelector('[data-turn-usage-details]') as HTMLElement
+    43	    expect(details).toBeTruthy()
+    44	    expect(details.textContent).toContain('Provider / modeldeepseek/deepseek-chat')
+    45	    expect(details.textContent).toContain('Cache hit49.4%')
+    46	    expect(details.textContent).toContain('Uncached input5,060 tok')
+    47	    expect(details.textContent).toContain('Cached input4,940 tok')
+    48	    expect(details.textContent).toContain('Cache write0 tok')
+    49	    expect(details.textContent).toContain('Output5,800 tok (42 tok reasoning)')
+    50	    expect(details.textContent).not.toContain('Total')
+    51	  })
+    52	
+    53	  it('omits unavailable optional facts instead of inventing values', () => {
+    54	    const usage: TurnTokenUsage = {
+    55	      uncachedInputTokens: 120,
+    56	      outputTokens: 30,
+    57	      totalTokens: 150,
+    58	    }
+    59	    const view = render(<TurnUsagePanel usage={usage} t={t} />)
+    60	
+    61	    const trigger = view.getByRole('button')
+    62	    expect(trigger.textContent).toBe('Usage 150 tok')
+    63	    fireEvent.click(trigger)
+    64	    expect(view.queryByText('Provider / model')).toBeNull()
+    65	    expect(view.queryByText('Cache hit')).toBeNull()
+    66	    expect(view.queryByText('Cached input')).toBeNull()
+    67	    expect(view.queryByText('Cache write')).toBeNull()
+    68	    expect(view.queryByText(/reasoning/)).toBeNull()
+    69	  })
+    70	
+    71	  it('keeps a partial cache hit below 100 in the dialog and closes on Escape or outside pointerdown', () => {
+    72	    const usage: TurnTokenUsage = {
+    73	      uncachedInputTokens: 1,
+    74	      cacheReadTokens: 999,
+    75	      outputTokens: 100,
+    76	      totalTokens: 1_100,
+    77	    }
+    78	    const view = render(<TurnUsagePanel usage={usage} t={t} />)
+    79	    const trigger = view.getByRole('button')
+    80	    // The pill carries the compact total; cache-hit rate and exact token
+    81	    // counts stay in the dialog.
+    82	    expect(trigger.textContent).toBe('Usage 1.1K tok')
+    83	
+    84	    fireEvent.click(trigger)
+    85	    const dialog = view.getByRole('dialog')
+    86	    expect(dialog.textContent).toContain('Cache hit99.9%')
+    87	    fireEvent.keyDown(document, { key: 'Escape' })
+    88	    expect(view.queryByRole('dialog')).toBeNull()
+    89	    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    90	
+    91	    fireEvent.click(trigger)
+    92	    // A pointerdown inside the panel keeps it open; one outside closes it.
+    93	    fireEvent.pointerDown(view.getByRole('dialog'))
+    94	    expect(view.queryByRole('dialog')).toBeTruthy()
+    95	    fireEvent.pointerDown(document.body)
+    96	    expect(view.queryByRole('dialog')).toBeNull()
+    97	  })
+    98	
+    99	  it('closes on an outside click without pointerdown, as keyboard activation elsewhere fires', () => {
+   100	    const view = render(<TurnUsagePanel usage={{ uncachedInputTokens: 1, outputTokens: 1, totalTokens: 2 }} t={t} />)
+   101	    fireEvent.click(view.getByRole('button'))
+   102	    fireEvent.click(view.getByRole('dialog'))
+   103	    expect(view.queryByRole('dialog')).toBeTruthy()
+   104	    fireEvent.click(document.body)
+   105	    expect(view.queryByRole('dialog')).toBeNull()
+   106	  })
+   107	})

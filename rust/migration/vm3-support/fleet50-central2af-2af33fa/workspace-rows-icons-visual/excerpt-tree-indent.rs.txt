@@ -1,0 +1,109 @@
+        };
+        let p = cx.theme().palette;
+        let copy = self.copy;
+        let watermark = self.watermarks.watermark_for(&group.key);
+        let baseline = SESSION_WATERMARK_BASE as f64;
+        let collapsed = watermark_rows(&group.sessions, baseline);
+        let visible: WatermarkedRows = watermark_rows(&group.sessions, watermark);
+        let sessions_expanded = visible.sessions_expanded();
+        let mut section =
+            div()
+                .flex()
+                .flex_col()
+                .relative()
+                .mt(px(if depth == 0 { 4.0 } else { ROW_GAP }));
+        // Workspace header row.
+        section = section.child(self.render_workspace_row(
+            group,
+            depth,
+            tree,
+            current_ancestors.contains(&group.key),
+            cx,
+        ));
+        // Workspace insertion zones across the whole section (header +
+        // descendants + sessions), matching the web drop target.
+        if let Some(active) = self.workspace_drag.clone() {
+            let compatible = active.workspace_id != group.key
+                && tree.parents.get(&active.workspace_id).cloned().flatten()
+                    == tree.parents.get(&group.key).cloned().flatten();
+            if compatible && group.workspace_id.is_some() {
+                let workspace_id = group.workspace_id.clone().unwrap_or_default();
+                let marker = active
+                    .over
+                    .as_ref()
+                    .filter(|over| over.id == workspace_id)
+                    .map(|over| over.half);
+                section = section.children(self.drop_zones(
+                    marker,
+                    DropZoneTarget::Workspace { workspace_id },
+                    cx,
+                ));
+            }
+        }
+        if group.expanded {
+            // Descendant workspaces first, then own session rows.
+            let child_keys = tree
+                .children
+                .get(&Some(group.key.clone()))
+                .cloned()
+                .unwrap_or_default();
+            if !child_keys.is_empty() {
+                let mut children_frame = div().flex().flex_col();
+                for child in &child_keys {
+                    children_frame = children_frame.child(self.render_group(
+                        child,
+                        depth + 1,
+                        tree,
+                        current,
+                        current_ancestors,
+                        reveal,
+                        reveal_group,
+                        cx,
+                    ));
+                }
+                section = section.child(children_frame);
+            }
+            for node in &visible.rows {
+                section = section.child(self.render_session_row(
+                    node,
+                    depth + 1,
+                    current,
+                    reveal.filter(|id| reveal_group == Some(group.key.as_str()) && *id == &node.id),
+                    &group.key,
+                    cx,
+                ));
+            }
+            if collapsed.hidden_count > 0 {
+                let label = if sessions_expanded {
+                    copy.t("sessions.collapse")
+                } else {
+                    copy.t_with(
+                        "sessions.expand",
+                        &[("n", visible.hidden_count.to_string().as_str())],
+                    )
+                };
+                let key_owned = group.key.clone();
+                let indent = sidebar::ROW_PADDING
+                    + 16.0
+                    + sidebar::LABEL_GAP
+                    + TREE_INDENT * (depth + 1) as f32;
+                section = section.child(
+                    div()
+                        .id(SharedString::from(format!("overflow:{}", group.key)))
+                        .w_full()
+                        .h(px(28.0))
+                        .flex()
+                        .items_center()
+                        .rounded(px(radius::SM))
+                        .pl(px(indent))
+                        .pr(px(sidebar::ROW_PADDING))
+                        .cursor_pointer()
+                        .text_size(px(12.0))
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |s| s.text_color(p.alias_label_secondary))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let tree = this.derive_tree();
+                            let groups = Self::group_map(&tree.groups);
+                            if let Some(group) = groups.get(key_owned.as_str()) {
+                                let watermark = this.watermarks.watermark_for(&group.key);
+                                let visible = watermark_rows(&group.sessions, watermark);

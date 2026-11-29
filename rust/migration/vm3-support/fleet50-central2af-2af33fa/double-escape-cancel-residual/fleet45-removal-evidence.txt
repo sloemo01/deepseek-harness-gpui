@@ -1,0 +1,216 @@
+===== fleet45 production escape forwarding that is absent at candidate =====
+  4918	                InputBarEvent::CommandMenuKey(key) => {
+  4919	                    this.handle_command_menu_key(key, cx);
+  4920	                }
+  4921	                InputBarEvent::Escape(escape) => {
+  4922	                    let key_event = KeyDownEvent {
+  4923	                        keystroke: gpui::Keystroke {
+  4924	                            key: "escape".into(),
+  4925	                            key_char: None,
+  4926	                            modifiers: gpui::Modifiers {
+  4927	                                control: escape.control,
+  4928	                                alt: escape.alt,
+  4929	                                shift: escape.shift,
+  4930	                                platform: escape.platform,
+  4931	                                function: false,
+  4932	                            },
+  4933	                        },
+  4934	                        is_held: escape.held,
+  4935	                    };
+  4936	                    this.escape_key_down(&key_event, window, cx);
+  4937	                }
+  4938	                InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
+  4939	            },
+  4940	        );
+  4941	        let workspace_view_store = WorkspaceViewStore::new();
+  4942	        let workspace_snapshot = BrowserSnapshot {
+  4943	            wide: true,
+  4944	            group_by: SessionGroupBy::Workspace,
+  4945	            order_by: workspace_view_store.state().order_by,
+
+===== git diff removal evidence (filtered hunks) =====
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 2029d100d..b27fb4dcd 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -9,18 +9,20 @@ mod remote;
+ mod resilience;
+ mod settings_integrations;
+ mod shortcuts;
+-mod stop_sequence;
+ mod terminal;
+ mod workspace_files;
+ 
+ use std::cell::{Cell, RefCell};
+-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
++use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+ use std::rc::Rc;
+ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+--
+-    remote_access_state: Arc<dsh_api_remote_access::units::u009a::ClientAccessState>,
+-    remote_access_ready: bool,
+-    remote_access_started: bool,
+-    remote_access_uplink: Option<tokio::sync::mpsc::UnboundedSender<Value>>,
+-    composer_claim: Option<NativeCommandDescriptor>,
+     composer_stats_open: ComposerStatsOpen,
+     composer_stats_mode: PerformanceUsageMode,
+     composer_stats_dispatch: StatsPillDispatch,
+-    stop_sequence: stop_sequence::StopSequence,
+-    stop_sequence_ms: Arc<AtomicU64>,
++    composer_attachments: Vec<NativeComposerAttachment>,
++    composer_attachment_view: Entity<AttachmentView>,
++    composer_attachment_session: Option<String>,
+     command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
+     command_catalog_loading: BTreeSet<String>,
+     skill_catalog: BTreeMap<String, Vec<NativeSkillEntry>>,
+@@ -4463,6 +4591,7 @@ struct HarnessShell {
+--
++                            this.execute_command_line(line, true, cx);
+                             return;
+                         }
+                     }
+@@ -4918,26 +5075,37 @@ impl HarnessShell {
+                 InputBarEvent::CommandMenuKey(key) => {
+                     this.handle_command_menu_key(key, cx);
+                 }
+-                InputBarEvent::Escape(escape) => {
+-                    let key_event = KeyDownEvent {
+-                        keystroke: gpui::Keystroke {
+-                            key: "escape".into(),
+-                            key_char: None,
+-                            modifiers: gpui::Modifiers {
+-                                control: escape.control,
+-                                alt: escape.alt,
+-                                shift: escape.shift,
+--
+-            )),
+-            remote_access_ready: false,
+-            remote_access_started: false,
+-            remote_access_uplink: None,
+-            composer_claim: None,
+             composer_stats_open: ComposerStatsOpen::default(),
+             composer_stats_mode: PerformanceUsageMode::default(),
+             composer_stats_dispatch,
+-            stop_sequence: stop_sequence::StopSequence::new(
+-                Arc::new(move || stop_sequence_interval.load(Ordering::Acquire)),
+-                Arc::new(|| {}),
+-            ),
+-            stop_sequence_ms,
++            composer_attachments: Vec::new(),
++            composer_attachment_view,
++            composer_attachment_session: None,
+             command_catalog: BTreeMap::new(),
+--
++                } else if name.starts_with("plugin-manager/") {
+                     self.plugin_manager_surface.update(cx, |surface, cx| {
+                         surface.host_event(name, &args, cx);
+                     });
+@@ -6884,51 +7150,53 @@ impl HarnessShell {
+             }
+             return;
+         }
+-        if event.method == "session/cancel-request" {
+-            if let Ok(value) = event.result {
+-                if let Some(generation) = value.get("generation").and_then(Value::as_u64) {
+-                    stop_trace(format!(
+-                        "host cancel request delivered generation={generation}"
+-                    ));
+-                    self.cancel_active_session(generation, cx);
+-                } else {
+-                    stop_trace("host cancel request missing generation");
+-                }
+-            } else {
+-                stop_trace("host cancel request carried an error result");
+-            }
+-            return;
+-        }
+--
+-        self.terminal_shell_menu_open
+-            || self.settings_state.open
+-            || self.sidebar_state.more_open
+-            || (SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+-                == SidebarPresentation::Drawer
+-                && self.sidebar_open)
+-    }
+-
+     fn escape_key_down(
+         &mut self,
+         event: &KeyDownEvent,
+         window: &mut Window,
+         cx: &mut Context<Self>,
+     ) {
+-        let identity = gpui_key_identity(&event.keystroke);
+-        if identity.code != "Escape" {
+-            return;
+--
+-            self.close_drawer_surface(window, cx);
+-            cx.stop_propagation();
+-            return;
+-        };
+-        let events = self.host_events.clone();
+-        let cancel = Arc::new(move || {
+-            let delivered = events
+-                .send(HostEvent {
+-                    method: "session/cancel-request",
+-                    result: Ok(json!({ "generation": generation })),
+-                })
+-                .is_ok();
+-            stop_trace(format!(
+-                "double escape matched; host cancel enqueue generation={generation} delivered={delivered}"
+-            ));
+-        }) as Arc<dyn Fn() + Send + Sync>;
+-        let composer_focused = self
+--
+-                    this.composer_claim = None;
+-                }
+                 cx.notify();
+             });
+         })
+         .detach();
+     }
+ 
+-    fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
++    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+         let Some(session) = self.runtime.read(cx).session.clone() else {
+-            stop_trace("cancel dropped: no installed session");
+             return;
+         };
+-        if !self.runtime.read(cx).owns_session_generation(generation) {
+-            stop_trace(format!(
+-                "cancel dropped: stale generation={generation} current={}",
+--
+         .detach();
+     }
+ 
+-    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+-        let generation = self.runtime.read(cx).session_generation;
+-        stop_trace(format!(
+-            "composer Stop event received generation={generation}"
+-        ));
+-        self.cancel_active_session(generation, cx);
+-    }
+-
+     fn retry_composer_continuation(&mut self, _cx: &mut Context<Self>) {
+         // Exact retry is owned by the input object model's empty submission path.
+         // Until that shell is installed the native bar does not advertise retry
+@@ -13552,19 +13533,15 @@ impl HarnessShell {
+ 
+     fn toggle_composer_command_menu(&mut self, cx: &mut Context<Self>) {
+--
+-                Some("workspace-hint"),
+-            ),
+-            Some("workspace-picked".to_owned())
+-        );
+-    }
+-}
+-
+-#[cfg(test)]
+-mod stop_sequence_configuration_tests {
+-    use super::*;
+-
+-    #[test]
+-    fn stop_interval_reads_the_host_schema_value_or_falls_back_to_default() {
+-        assert_eq!(stop_sequence_interval_ms(Some(&json!(1250))), 1250);
+-        assert_eq!(stop_sequence_interval_ms(Some(&json!(1))), 1);
+-        assert_eq!(
+-            stop_sequence_interval_ms(Some(&json!(2_147_483_646_u64))),

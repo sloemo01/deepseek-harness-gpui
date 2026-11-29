@@ -1,0 +1,256 @@
+{
+  "generated_at": "2026-11-29T08:53:16.971028+00:00",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "anchors": {
+    "candidate": {
+      "backend_options_legacy_default": {
+        "path": "rust/apps/web/src/backend.rs",
+        "lines": [
+          1774,
+          1799
+        ]
+      },
+      "backend_native_bash_renderer_schema_execute": {
+        "path": "rust/apps/web/src/backend.rs",
+        "lines": [
+          1864,
+          2085
+        ]
+      },
+      "backend_production_tool_registry_composition": {
+        "path": "rust/apps/web/src/backend.rs",
+        "lines": [
+          2460,
+          2505
+        ]
+      },
+      "desktop_booted_service_extraction": {
+        "path": "rust/apps/dsh/src/desktop.rs",
+        "lines": [
+          164,
+          190
+        ]
+      },
+      "desktop_remote_backend_options": {
+        "path": "rust/apps/dsh/src/desktop_remote.rs",
+        "lines": [
+          755,
+          770
+        ]
+      },
+      "web_dispatcher_backend_options": {
+        "path": "rust/apps/web/src/backend.rs",
+        "lines": [
+          4614,
+          4632
+        ]
+      },
+      "native_shell_schema": {
+        "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+        "lines": [
+          779,
+          870
+        ]
+      },
+      "native_shell_render": {
+        "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+        "lines": [
+          1060,
+          1115
+        ]
+      },
+      "native_bash_job_source_outcome": {
+        "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+        "lines": [
+          1438,
+          1515
+        ]
+      },
+      "native_timeout_promotion": {
+        "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+        "lines": [
+          1690,
+          1810
+        ]
+      },
+      "native_shell_execute_background_cwd_env": {
+        "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+        "lines": [
+          1868,
+          2075
+        ]
+      },
+      "native_shell_plugin_registration": {
+        "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+        "lines": [
+          2208,
+          2292
+        ]
+      },
+      "jobs_facade_error_identity": {
+        "path": "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs",
+        "lines": [
+          338,
+          405
+        ]
+      },
+      "tool_jobs_plugin_notice_wiring": {
+        "path": "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs",
+        "lines": [
+          459,
+          620
+        ]
+      },
+      "job_output_tool": {
+        "path": "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs",
+        "lines": [
+          635,
+          710
+        ]
+      },
+      "job_kill_tool": {
+        "path": "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs",
+        "lines": [
+          757,
+          815
+        ]
+      },
+      "tool_jobs_wait_release": {
+        "path": "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs",
+        "lines": [
+          184,
+          249
+        ]
+      },
+      "registry_kill_wait": {
+        "path": "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs",
+        "lines": [
+          771,
+          881
+        ]
+      },
+      "bash_local_process_group_spill_escalation": {
+        "path": "rust/crates/shell/bash-local/src/units/u110b/process.rs",
+        "lines": [
+          215,
+          470
+        ]
+      },
+      "bash_sandbox_no_spill_projection": {
+        "path": "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs",
+        "lines": [
+          660,
+          700
+        ]
+      },
+      "shell_env_collect": {
+        "path": "rust/crates/shell/shell-env/src/units/u114a/mod.rs",
+        "lines": [
+          331,
+          370
+        ]
+      }
+    },
+    "oracle": {
+      "bash_schema_render_execute": {
+        "path": "packages/shell/tool-bash/src/index.ts",
+        "lines": [
+          414,
+          580
+        ]
+      },
+      "bash_promotion_wait": {
+        "path": "packages/shell/tool-bash/src/index.ts",
+        "lines": [
+          383,
+          413
+        ]
+      },
+      "bash_renderer_spill": {
+        "path": "packages/shell/tool-bash/src/render.ts",
+        "lines": [
+          11,
+          118
+        ]
+      },
+      "bash_background_outcome_sources_cancel": {
+        "path": "packages/shell/tool-bash/src/background.ts",
+        "lines": [
+          43,
+          144
+        ]
+      },
+      "tool_jobs_prompt_notice_output_kill": {
+        "path": "packages/jobs/tool-jobs/src/index.ts",
+        "lines": [
+          313,
+          614
+        ]
+      },
+      "jobs_error_kill_wait_settlement": {
+        "path": "packages/jobs/jobs-local/src/index.ts",
+        "lines": [
+          412,
+          544
+        ]
+      },
+      "jobs_settlement_exactly_once": {
+        "path": "packages/jobs/jobs-local/src/index.ts",
+        "lines": [
+          619,
+          654
+        ]
+      },
+      "shell_env_collect": {
+        "path": "packages/shell/shell-env/src/index.ts",
+        "lines": [
+          159,
+          200
+        ]
+      },
+      "working_directory_ensure": {
+        "path": "packages/session/working-directory/src/index.ts",
+        "lines": [
+          155,
+          189
+        ]
+      },
+      "bash_local_spill_env": {
+        "path": "packages/shell/bash-local/src/index.ts",
+        "lines": [
+          90,
+          174
+        ]
+      },
+      "subprocess_tree_escalation": {
+        "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+        "lines": [
+          126,
+          157
+        ]
+      },
+      "subprocess_grace_sigterm_sigkill": {
+        "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+        "lines": [
+          360,
+          390
+        ]
+      },
+      "subprocess_detached_spawn": {
+        "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+        "lines": [
+          456,
+          500
+        ]
+      },
+      "subprocess_spec_grace": {
+        "path": "packages/subprocess/subprocess/src/types.ts",
+        "lines": [
+          77,
+          105
+        ]
+      }
+    }
+  }
+}

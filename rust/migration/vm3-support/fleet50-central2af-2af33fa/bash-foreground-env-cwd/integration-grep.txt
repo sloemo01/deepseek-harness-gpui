@@ -1,0 +1,16 @@
+$ git grep -n "workingDirectory\\|working_directory\\|WorkingDirectory" 2af33fae... -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs rust/crates/sandbox/sandbox-policy/src/units/u106c/service.rs
+
+$ git grep -n "maxSpillBytes\\|spill_path\\|spillPath" candidate bash/sandbox/subprocess production files
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:830:            "spillPath": { "type": "string" }
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:983:            stdout_spill: result.stdout.spill_path,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:986:            stderr_spill: result.stderr.spill_path,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1006:            stream["spillPath"] = spill
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1009:            if stream["spillPath"].is_null() {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1013:                    .remove("spillPath");
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1016:            stream["spillPath"] = json!(path.to_string_lossy());
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1062:        .get("spillPath")
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1442:            spill_path: None,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1635:    spill_paths: &[String],
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1642:            if spill_paths.is_empty() {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1645:                spill_paths.join(", ")
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1779:            read.job.output.spill_paths.as_deref().unwrap_or(&[]),

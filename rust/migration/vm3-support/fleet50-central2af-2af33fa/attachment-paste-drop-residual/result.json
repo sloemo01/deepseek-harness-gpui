@@ -1,0 +1,183 @@
+{
+  "lane": "attachment-paste-drop-residual",
+  "status": "fail",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/attachment-paste-drop-residual",
+  "generated_at": "2026-11-29T08:52:14.166714+00:00",
+  "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+  "runtime": {
+    "performed": false,
+    "status": "blocked",
+    "reason": "fresh manifest appeared at 08:53:48Z and both binaries hash/match-verified at 08:54:04Z, but the shared runtime lock was continuously owned by other lanes; no process was launched and no stale binary was used",
+    "manifest_poll": "manifest-poll.jsonl",
+    "lock_acquired": false,
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "lock_owner_observed": [
+      "memory-payload-node-attribution pid 25604 at 08:54:51Z",
+      "sync-session-multiclient-residual pid 51375 at 08:56:06Z"
+    ]
+  },
+  "checkouts": {
+    "rust_repo": "/Users/devin/repos/deepseek-harness-gpui",
+    "rust_evidence_method": "git show exact candidate only; no branch switch/worktree/edit",
+    "typescript_oracle": "/Users/devin/repos/deepseek-harness",
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "fleet45_overlap_classification": {
+    "AP-1_clipboard_file_directory_paste": "residual-worsened/regressed: generic files/directories still unsupported and even focused image paste was removed",
+    "AP-2_document_paste_routing": "residual",
+    "AP-3_document_drop_overlay": "residual-narrowed/changed: larger composer-seat drop wrappers exist, document overlay/recognition still absent",
+    "AP-4_path_reference_classification": "residual",
+    "AP-5_refusal_pinning": "residual latent component defect; production refusal projection now broken by AP-9",
+    "AP-6_file_dedup_storage": "residual-narrowed: file aliases/rehash/sanitizer mostly fixed; image object publication and home durability remain",
+    "AP-7_rail_horizontal_wheel": "residual",
+    "D1_composer_integration_absent": "changed/regressed: drop integration exists but focused clipboard attachment paste regressed",
+    "D4_text_only_submission": "fixed-with-caveats: attachment submission exists, but echo refs/failure semantics are defective",
+    "D5_static_indeterminate_progress": "fixed-with-caveats: progress rendering exists",
+    "new_defects": "AP-8 drop gate bypass, AP-9 failure/refusal reason loss, AP-10 durable echo file reference loss"
+  },
+  "defect_count": 10,
+  "defects": [
+    {
+      "id": "AP-1",
+      "severity": "critical",
+      "classification": "fleet45 residual-worsened / regression at 2af33fae",
+      "title": "Composer clipboard paste ignores every attachment payload, including images",
+      "evidence": [
+        "rust/crates/ui-prelude/src/composer_view.rs:203-206",
+        "gpui-0.2.2/src/platform.rs:1551-1564,1578-1585",
+        "gpui-0.2.2/src/platform/mac/platform.rs:1127-1136",
+        "fleet45-comparison-excerpts.txt:1-20 (former image handling)",
+        "oracle packages/client/ui-conversation/src/client/input/editor/keymap.ts:342-358",
+        "oracle packages/client/ui-conversation/src/client/input/file-intake.ts:21-34"
+      ],
+      "reproduction": "Copy image data, a PDF, or a folder. Focus the composer and press Cmd+V. Expected: image/file/folder enters intake and produces the proper chip or path reference. Actual: only ClipboardItem.text() is read; image entries are never inspected, file payloads are not represented by gpui, and no attachment event/chip is produced. This is broader than fleet45, where focused image paste existed."
+    },
+    {
+      "id": "AP-2",
+      "severity": "major",
+      "classification": "fleet45 residual",
+      "title": "No document-level paste routing to the main/most-recent composer",
+      "evidence": [
+        "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:56-164",
+        "usage-grep.txt: ComposerFileIntake/PasteEvent occurrences are definitions/tests/exports only",
+        "oracle packages/client/ui-conversation/src/client/input/file-intake.ts:41-99"
+      ],
+      "reproduction": "Copy an image, focus the transcript or another non-editable region, then press Cmd+V. Expected: the document router targets the most recently focused accepting composer or main composer. Actual: no production document adapter constructs ComposerFileIntake or listens for paste, so nothing is routed."
+    },
+    {
+      "id": "AP-3",
+      "severity": "major",
+      "classification": "fleet45 residual-narrowed/changed",
+      "title": "Document-wide drop recognition, full overlay, and blocked feedback remain unwired",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:19503-19516,20071-20084",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:230-264,768-833,1367-1384",
+        "usage-grep.txt: drag_enter/drop_items have no GPUI production call sites",
+        "oracle packages/client/ui-attachment/src/client/drop-events.ts:32-94",
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:45-61"
+      ],
+      "reproduction": "Drag a file over the transcript or window chrome without releasing exactly in the composer seat. Expected immediate document-wide accept overlay, or a blocked overlay/dropEffect none when intake is unavailable. Actual only two composer-seat wrappers register GPUI ExternalPaths drag_over/on_drop and merely tint the seat; the attachment surface state machine and overlay are never driven, and transcript/window drops are ignored."
+    },
+    {
+      "id": "AP-4",
+      "severity": "major",
+      "classification": "fleet45 residual",
+      "title": "Desktop path-reference classification is bypassed; directories silently vanish",
+      "evidence": [
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565-630",
+        "usage-grep.txt: classify_file_intake occurs only at definition/test",
+        "rust/apps/dsh-gpui/src/main.rs:13071-13156",
+        "oracle packages/client/ui-conversation/src/client/apply.ts:496-538"
+      ],
+      "reproduction": "Drop /tmp/report.pdf and /tmp/folder onto the composer. Expected: non-image host paths and directories become absolute @path file/folder reference chips. Actual: the production loop uploads every regular file as bytes and skips path.is_dir() entries without a chip or rejection; classify_file_intake remains dead production code."
+    },
+    {
+      "id": "AP-5",
+      "severity": "minor",
+      "classification": "fleet45 residual, now latent behind AP-9",
+      "title": "Host-refusal explanation still cannot be click/tap pinned",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:703-712,1240-1243",
+        "gpui-0.2.2/src/elements/div.rs:538-553,2279-2315,2819-2844",
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:87-109"
+      ],
+      "reproduction": "If a refusal projection is present, click/tap the refused image and move the pointer away. Expected: refusal explanation pins open as the only explanation. Actual the owner attaches only GPUI hover tooltip behavior and no click handler/pinned state; GPUI hides non-hoverable tooltips when hover ends. At 2af33fae production additionally never populates refusal (AP-9), making this exact path latent but still a component defect."
+    },
+    {
+      "id": "AP-6",
+      "severity": "major",
+      "classification": "fleet45 residual-narrowed",
+      "title": "Attachment object publication still lacks oracle-grade integrity/immutability/durability",
+      "evidence": [
+        "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:104-148,171-198,316-373,438-496,725-779",
+        "rust/apps/web/src/command_plane.rs:842-849",
+        "oracle packages/attachment/attachment-local/src/file-store.ts:47-85,93-140",
+        "oracle packages/attachment/attachment-local/src/store.ts:125-182,203-227,264-301,349-381"
+      ],
+      "reproduction": "File layout/aliases and existing-file rehash are now implemented, narrowing fleet45. Remaining reproductions: corrupt an existing image object then save identical image bytes; publish_object returns success from metadata existence without rehashing. Also save into a fresh attachments tree and crash before unrelated syncs: candidate sync_ancestors_below_root stops before the v1 root and never performs the oracle ensureDurableHome/ancestor boundary synchronization, so newly created parent entries are not proven durable. Image objects also miss read-only/fsynced staged publication."
+    },
+    {
+      "id": "AP-7",
+      "severity": "minor",
+      "classification": "fleet45 residual",
+      "title": "Pure-horizontal wheel pans over the chip rail are consumed",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1284-1312",
+        "rust/crates/client/ui-attachment/src/units/u146a/mod.rs:477-502",
+        "oracle packages/client/ui-attachment/src/AttachmentRail.tsx:100-122"
+      ],
+      "reproduction": "Use a pure horizontal trackpad pan at either end of an overflowing attachment rail. Expected: deltaY === 0 stays native. Actual the GPUI view special-cases it to Some(delta_x), scrolls, stops propagation, and consumes the gesture, bypassing the correct platform-neutral helper."
+    },
+    {
+      "id": "AP-8",
+      "severity": "major",
+      "classification": "new regression versus fleet45",
+      "title": "Composer drop no longer honors the can_accept_drop/machine-busy gate",
+      "evidence": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:159-166,242-246",
+        "rust/apps/dsh-gpui/src/main.rs:18811-18817,19507-19515,20075-20083,13034-13156",
+        "fleet45-comparison-excerpts.txt:22-34 (former .when(decision.can_accept_drop))",
+        "oracle packages/client/ui-conversation/src/client/apply.ts:498-503",
+        "oracle packages/client/ui-attachment/src/client/drop-events.ts:57-80"
+      ],
+      "reproduction": "Submit a prompt so composer_submitting projects InputPhase::Sending (or otherwise make the input machine adjudicating/submitting/sending), then drag a file onto the composer. Expected: drop is refused/blocked before intake. Actual both wrappers unconditionally advertise and accept ExternalPaths and intake_composer_paths never checks the input phase/can_accept_drop; it starts uploads and adds chips. fleet45 attached on_drop only under decision.can_accept_drop."
+    },
+    {
+      "id": "AP-9",
+      "severity": "major",
+      "classification": "new regression versus fleet45",
+      "title": "Upload failure reasons/host refusals are discarded and failure copy is wrong",
+      "evidence": [
+        "rust/crates/client/file-upload/src/units/u167a/error.rs:13-37",
+        "rust/apps/dsh-gpui/src/main.rs:1485-1488,7177-7195,1386-1393,12978-12996,18841-18842",
+        "fleet45-comparison-excerpts.txt:36-104 (reason extraction/refusal projection existed)",
+        "oracle packages/client/ui-conversation/src/client/service.ts:423-428",
+        "oracle packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:118-141",
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:87-123"
+      ],
+      "reproduction": "Drop an image the Host refuses (for example an admission failure with details.reason such as IMAGE_TOO_LARGE or UNSUPPORTED_IMAGE_TYPE), or cause any upload failure and press Enter. Expected: coded refusal becomes a nonretryable warning with localized pinned explanation; ordinary failures show file.uploadFailed; Enter explains the first failed draft using attachmentErrorText. Actual upload_composer_path reduces the typed RemoteError to error.message, the shell stores only an opaque string, upload_state marks every failure retryable, projection.refusal is unconditionally None, and uploads_held_text is always file.stillUploading."
+    },
+    {
+      "id": "AP-10",
+      "severity": "major",
+      "classification": "new regression versus fleet45",
+      "title": "Submitted file echo uses the transient receipt id as attachmentId and drops the durable returned file reference",
+      "evidence": [
+        "rust/crates/client/file-upload/src/units/u167a/types.rs:145-179",
+        "rust/apps/dsh-gpui/src/main.rs:7187-7195,13132-13144,13400-13419",
+        "rust/crates/client/ui-chat/src/units/u120b/message.rs:303-324",
+        "oracle packages/client/ui-conversation/src/client/service.ts:259-275,405-420"
+      ],
+      "reproduction": "Drop a text/PDF file, wait for upload ready, and submit. Expected: the local pending file echo carries the upload receipt's durable file object (sha256 attachmentId, sanitized name, byte count), while the receipt id is used only in the prompt File part. Actual the shell retains only receipt_id; the echo constructs FileAttachmentRef with id=receipt_id and local pre-upload metadata. The echo therefore names no valid durable attachment and diverges whenever the Host sanitizes the stored file reference."
+    }
+  ],
+  "summary": "FAIL: exact static candidate/oracle comparison finds 10 defects. Central 2af33fae narrowed the canonical file-store defect and enlarged composer-local drop handling, but regressed focused clipboard attachment paste (even images), removed the can_accept_drop gate, and discarded upload refusal reasons plus durable file echo references. Document paste/drop routing, path-reference classification, refusal pinning, image/publication durability, and horizontal rail-wheel behavior remain residual. Fresh binaries were hash-verified; runtime interaction was not performed because the shared lock was occupied. No stale binary was used.",
+  "binary_sha256_verified": {
+    "verified_at": "2026-11-29T08:54:04.924560+00:00",
+    "matches_manifest": true,
+    "dsh": "d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370",
+    "dsh_gpui": "80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f"
+  }
+}

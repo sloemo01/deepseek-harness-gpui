@@ -1,0 +1,90 @@
+{
+  "tree_peak_kib": 951856,
+  "tree_peak_mib": 929.5,
+  "tree_peak_at": "2026-11-29T08:53:42.876882Z",
+  "tree_steady_kib": 368720,
+  "tree_steady_mib": 360.1,
+  "steady_multiple_of_150_mib_budget": 2.4,
+  "dsh_gpui_steady_mib": 92.5,
+  "dsh_host_steady_mib": 62.0,
+  "node_worker_steady_kib": 210448,
+  "node_worker_steady_mib": 205.5,
+  "node_worker_share_steady_percent": 57.1,
+  "node_materializer_peak_mib": 485.7,
+  "npm_install_peak_mib": 628.3,
+  "requested_materializer_entries": 172,
+  "requested_client_ui_entries": 60,
+  "payload_package_count": 614,
+  "scanned_files": 1306,
+  "compiled_files": 2612,
+  "external_count": 59,
+  "missing_count": 0,
+  "node_worker_pids": [
+    30675
+  ],
+  "simultaneous_node_worker_peak": 1,
+  "final45_growth_kb": 64,
+  "dsh_home_logical_bytes": 664343946,
+  "dsh_home_logical_mib": 633.6,
+  "legacy_payload_logical_bytes": 664160033,
+  "legacy_payload_logical_mib": 633.4,
+  "isolated_root_logical_bytes": 955934534,
+  "isolated_root_logical_mib": 911.7,
+  "npm_cache_logical_bytes": 291590588,
+  "npm_cache_logical_mib": 278.1,
+  "launch_at": "2026-11-29T08:53:28.129847Z",
+  "screenshot_at": "2026-11-29T08:54:03.801070Z",
+  "measure_end_at": "2026-11-29T08:55:13.584700Z",
+  "fleet45_comparison": {
+    "tree_peak_mib": {
+      "fleet45": 945.3,
+      "candidate": 929.5,
+      "delta": -15.8
+    },
+    "npm_install_peak_mib": {
+      "fleet45": 648.1,
+      "candidate": 628.3,
+      "delta": -19.8
+    },
+    "node_materializer_peak_mib": {
+      "fleet45": 476.3,
+      "candidate": 485.7,
+      "delta": 9.4
+    },
+    "tree_steady_mib": {
+      "fleet45": 305.5,
+      "candidate": 360.1,
+      "delta": 54.6
+    },
+    "node_worker_steady_mib": {
+      "fleet45": 168.3,
+      "candidate": 205.5,
+      "delta": 37.2
+    },
+    "requested_entries": {
+      "fleet45": 129,
+      "candidate": 172,
+      "delta": 43
+    },
+    "client_ui_entries": {
+      "fleet45": 17,
+      "candidate": 60,
+      "delta": 43
+    },
+    "dsh_home_logical_bytes": {
+      "fleet45": 664346102,
+      "candidate": 664343946,
+      "delta": -2156
+    },
+    "legacy_payload_logical_bytes": {
+      "fleet45": 664158493,
+      "candidate": 664160033,
+      "delta": 1540
+    },
+    "isolated_root_logical_bytes": {
+      "fleet45": 955932474,
+      "candidate": 955934534,
+      "delta": 2060
+    }
+  }
+}

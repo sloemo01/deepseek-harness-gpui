@@ -1,0 +1,86 @@
+[
+  {
+    "surface": "oracle catalog metadata",
+    "expected": "six exact first-party rows",
+    "actual": "all oracle registration literals found in TypeScript oracle",
+    "status": "pass"
+  },
+  {
+    "surface": "oracle ordering",
+    "expected": "compact, export, feedback, goal, permission, plan from name sort",
+    "actual": "expected array is exactly name-sorted and candidate runtime sorts by name",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list route registration",
+    "expected": "desktop Host exposes implemented dispatcher unary endpoints, preventing 404",
+    "actual": "dispatcher inventory is captured and every endpoint is registered on router",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list catalog population",
+    "expected": "endpoint reads the same canonical registry receiving first-party command registrations",
+    "actual": "endpoint reads BrowserBackend-owned empty CommandRuntime while profile mirror uses a distinct CommandsFactory-owned CommandRuntime; runtime confirms []",
+    "status": "fail"
+  },
+  {
+    "surface": "exact six-command runtime result",
+    "expected": "six oracle rows",
+    "actual": "fresh runtime returned HTTP 200 result.ok=true but value=[] at 2026-11-29T08:56:40.118321Z",
+    "status": "fail"
+  },
+  {
+    "surface": "regression coverage",
+    "expected": "commands/list regression test pins exact oracle catalog, not merely array type",
+    "actual": "desktop_remote test only asserts result.value.is_array(), so the empty-array defect passes coverage",
+    "status": "fail"
+  },
+  {
+    "surface": "wire optional metadata shape",
+    "expected": "absent input/definition/attachments omitted; camelCase descriptor",
+    "actual": "types.rs retains skip_serializing_if and camelCase shape",
+    "status": "pass"
+  },
+  {
+    "surface": "runtime binary freshness",
+    "expected": "fleet50 build-manifest candidate_commit exactly 2af33fae601a4cfcadca2582fa313f4737286564 with sha256/mtime verified before launch",
+    "actual": "manifest republished before launch; candidate/validation head exact; dsh and dsh-gpui sha256/size match; built_at 2026-11-29T08:54:13.563823+00:00",
+    "status": "pass"
+  },
+  {
+    "surface": "runtime serialization",
+    "expected": "mkdir lock /tmp/dsh50-runtime-lock held for any runtime measurement",
+    "actual": "mkdir lock acquired by owner pid 83972 at 08:56:38Z, held through shutdown, released at 08:56:40Z; never stolen",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list runtime no 404",
+    "expected": "fresh exact-candidate HTTP response not 404",
+    "actual": "HTTP 200 OK at 2026-11-29T08:56:40.118321Z; not_404=true",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list runtime exact catalog",
+    "expected": "fresh exact-candidate decoded result.value exactly oracle-catalog.expected.json",
+    "actual": "HTTP 200 result.ok=true but exact_oracle_catalog_equal=false; actual value [] and actual_names []",
+    "status": "fail"
+  },
+  {
+    "surface": "desktop host startup",
+    "expected": "production desktop-host ready through fd-3 control channel",
+    "actual": "ready at 2026-11-29T08:56:40.112369Z",
+    "status": "pass"
+  },
+  {
+    "surface": "session setup",
+    "expected": "session/create HTTP 200 result.ok=true",
+    "actual": "HTTP 200 at 2026-11-29T08:56:40.117684Z",
+    "status": "pass"
+  },
+  {
+    "surface": "cleanup",
+    "expected": "controlled shutdown, lock released, temp runtime root removed",
+    "actual": "shutdown rc 0; lock released 08:56:40Z; no /tmp/dsh50-commands-catalog-* remains",
+    "status": "pass"
+  }
+]

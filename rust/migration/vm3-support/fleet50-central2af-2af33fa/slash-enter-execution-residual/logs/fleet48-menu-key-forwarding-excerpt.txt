@@ -1,0 +1,101 @@
+--- fleet48 composer_view.rs menu forwarding ---
+   138	    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+   139	        let key = event.keystroke.key.as_str();
+   140	        let mods = event.keystroke.modifiers;
+   141	        // Trigger/completion overlays are rendered by the InputBar owner, outside
+   142	        // this editor entity. GPUI key propagation does not cross that entity
+   143	        // boundary into the owner, so the focused editor publishes their owned
+   144	        // keys explicitly instead of relying on bubble propagation.
+   145	        let menu_open = (self.menu_open)(&self.draft) && !self.draft.composition_guard();
+   146	        if menu_open {
+   147	            let menu_key = match key {
+   148	                "up" | "down" | "escape" => Some(key),
+   149	                "tab" if mods.shift || (self.claim_enter)(&self.draft) => {
+   150	                    Some(if mods.shift { "tabBack" } else { "tab" })
+   151	                }
+   152	                _ => None,
+   153	            };
+   154	            if let Some(menu_key) = menu_key {
+   155	                cx.emit(ComposerInputEvent::CommandKey(menu_key.to_owned()));
+   156	                window.prevent_default();
+   157	                cx.stop_propagation();
+   158	                return;
+   159	            }
+   160	        }
+   174	        let mut overlay_claimed_enter = false;
+   175	        if key == "enter" {
+   176	            let mut gesture = EnterGesture {
+   177	                shift: mods.shift,
+   178	                control: mods.control,
+   179	                command: mods.platform,
+   180	                alt: mods.alt,
+   181	                composing: self.draft.composition_guard(),
+   182	                repeat: event.is_held,
+   183	                ..EnterGesture::default()
+   184	            };
+   185	            if gesture.resolve() == EnterAction::Consume {
+   186	                gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);
+   187	                overlay_claimed_enter = gesture.claimed_by_overlay;
+   188	                if !gesture.claimed_by_overlay && !gesture.repeat {
+   189	                    gesture.can_submit = (self.can_submit)(&self.draft);
+   190	                }
+   191	            }
+   192	            match gesture.resolve() {
+   193	                EnterAction::Pass => return,
+   194	                EnterAction::Consume => {
+   195	                    if overlay_claimed_enter {
+   196	                        cx.emit(ComposerInputEvent::CommandKey("enter".to_owned()));
+   197	                    }
+   198	                }
+   199	                EnterAction::Newline => {
+   200	                    let changed = self.draft.insert("\n");
+--- fleet48 input_bar.rs CommandKey subscription ---
+   620	        let can_submit = Rc::new(Cell::new(decision.editable));
+   621	        let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+   622	        let menu_open = Rc::new(Cell::new(props.facts.command_menu_open));
+   623	        let editor = cx.new(|cx| {
+   624	            let mut input = ComposerInput::new(Draft::new(&props.facts.draft), "", cx);
+   625	            let submit_gate = Rc::clone(&can_submit);
+   626	            input.set_can_submit(move |_| submit_gate.get());
+   627	            let enter_gate = Rc::clone(&enter_claimed);
+   628	            input.set_enter_arbitration(move |_| enter_gate.get());
+   629	            let menu_gate = Rc::clone(&menu_open);
+   630	            input.set_menu_open(move |_| menu_gate.get());
+   631	            input
+   632	        });
+   633	        let subscription =
+   634	            cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
+   635	                ComposerInputEvent::DraftChanged => {
+   636	                    let text = editor.read(cx).draft().text().to_owned();
+   637	                    this.props.facts.draft = text.clone();
+   638	                    cx.emit(InputBarEvent::DraftChanged(text));
+   639	                    cx.notify();
+   640	                }
+   641	                ComposerInputEvent::Submit { modified } => {
+   642	                    let decision = derive_input_bar(&this.props.facts);
+   643	                    match enter_submission_effect(&this.props.facts, &decision, *modified) {
+   644	                        EnterSubmissionEffect::Ignore => {}
+   645	                        EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+   646	                        EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld(
+   647	                            this.props.facts.uploads_held_text.clone(),
+   648	                        )),
+   649	                        EnterSubmissionEffect::Submit { mode } => {
+   650	                            let draft = editor.read(cx).draft().text().to_owned();
+   651	                            cx.emit(InputBarEvent::Submit {
+   652	                                draft,
+   653	                                mode,
+   654	                                source: SubmissionSource::Enter,
+   655	                            });
+   656	                        }
+   657	                    }
+   658	                }
+   659	                ComposerInputEvent::PasteImages(images) => {
+   660	                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+   661	                }
+   662	                ComposerInputEvent::CommandKey(key) => {
+   663	                    cx.emit(InputBarEvent::CommandMenuKey(key.clone()));
+   664	                }
+   665	                ComposerInputEvent::Escape(escape) => {
+   666	                    cx.emit(InputBarEvent::Escape(*escape));
+   667	                }
+   668	            });

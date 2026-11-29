@@ -1,0 +1,115 @@
+{
+  "generated_at": "2026-11-29T08:45Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "method": "oracle executed with existing tsx install; Rust behavior is a small faithful transcription of exact u110a because cargo builds are forbidden. Exact u110a sha256 1fd502c523d80bed1108e505a33b746fee25888ecc9bc8081e109fe578c71ace and line excerpts are in candidate-excerpts.txt.",
+  "overcap_sample": {
+    "oracle": {
+      "items": [
+        "a/1",
+        "a/2",
+        "b/1"
+      ],
+      "shown": 2,
+      "total": 2
+    },
+    "rust_static_model": {
+      "items": [
+        "a/1",
+        "b/1",
+        "a/2"
+      ],
+      "shown": 2,
+      "total": 2
+    },
+    "equal": false
+  },
+  "unicode_glob_argv": {
+    "oracle": [
+      "--files",
+      "--glob=é/*.ts",
+      "--sort=modified",
+      "--no-ignore",
+      "--hidden",
+      "--glob=!**/.git",
+      "--glob=!**/.git/**",
+      "--glob=!**/.svn",
+      "--glob=!**/.svn/**",
+      "--glob=!**/.hg",
+      "--glob=!**/.hg/**",
+      "--glob=!**/.bzr",
+      "--glob=!**/.bzr/**",
+      "--glob=!**/.jj",
+      "--glob=!**/.jj/**",
+      "--glob=!**/.sl",
+      "--glob=!**/.sl/**"
+    ],
+    "rust_static_model": [
+      "--files",
+      "--glob=!**",
+      "--glob={é}/",
+      "--glob=é/*.ts",
+      "--sort=modified",
+      "--no-ignore",
+      "--hidden",
+      "--glob=!**/.git",
+      "--glob=!**/.git/**",
+      "--glob=!**/.svn",
+      "--glob=!**/.svn/**",
+      "--glob=!**/.hg",
+      "--glob=!**/.hg/**",
+      "--glob=!**/.bzr",
+      "--glob=!**/.bzr/**",
+      "--glob=!**/.jj",
+      "--glob=!**/.jj/**",
+      "--glob=!**/.sl",
+      "--glob=!**/.sl/**"
+    ],
+    "equal": false
+  },
+  "scalar_record": {
+    "oracle": {
+      "ok": false,
+      "error": "grep received malformed ripgrep --json output (a record is not an object)"
+    },
+    "rust_static_model": {
+      "ok": true,
+      "value": []
+    },
+    "equal": false
+  },
+  "fractional_line": {
+    "oracle": {
+      "ok": true,
+      "value": [
+        {
+          "path": "a",
+          "lineNumber": 1.5,
+          "line": "x"
+        }
+      ]
+    },
+    "rust_static_model": {
+      "ok": false,
+      "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+    },
+    "equal": false
+  },
+  "negative_line": {
+    "oracle": {
+      "ok": true,
+      "value": [
+        {
+          "path": "a",
+          "lineNumber": -2,
+          "line": "x"
+        }
+      ]
+    },
+    "rust_static_model": {
+      "ok": false,
+      "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+    },
+    "equal": false
+  }
+}

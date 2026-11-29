@@ -1,0 +1,76 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:58-132
+    58	/// First line of the latest paragraph whose first line has completed.
+    59	///
+    60	/// This is the streaming preview rule in the TypeScript row. Paragraph
+    61	/// separators are two or more line breaks and may carry horizontal whitespace
+    62	/// on their blank lines. Only non-empty trimmed first lines advance the summary.
+    63	pub fn latest_completed_paragraph_first_line(text: &str) -> String {
+    64	    let mut summary = String::new();
+    65	    let mut paragraph_start = 0usize;
+    66	    let mut search_from = 0usize;
+    67	    loop {
+    68	        let next = blank_paragraph_separator(text, search_from);
+    69	        let paragraph_end = match next {
+    70	            Some((start, _end)) => {
+    71	                // The source regex asks for the first `\n` inside the matched
+    72	                // separator; for CRLF that index is one after the `\r`.
+    73	                start + usize::from(text.as_bytes().get(start) == Some(&b'\r'))
+    74	            }
+    75	            None => text.len(),
+    76	        };
+    77	        if let Some(relative_newline) = text[paragraph_start..].find('\n') {
+    78	            let newline = paragraph_start + relative_newline;
+    79	            if newline <= paragraph_end {
+    80	                let candidate = text[paragraph_start..newline].trim();
+    81	                if !candidate.is_empty() {
+    82	                    summary.clear();
+    83	                    summary.push_str(candidate);
+    84	                }
+    85	            }
+    86	        }
+    87	        let Some((_start, end)) = next else {
+    88	            return summary;
+    89	        };
+    90	        paragraph_start = end;
+    91	        search_from = end;
+    92	    }
+    93	}
+    94	
+    95	/// Prepared reasoning-row state independent of the widget toolkit.
+    96	#[derive(Clone, Debug, PartialEq, Eq)]
+    97	pub struct ReasoningRowModel {
+    98	    pub raw_text: String,
+    99	    pub text: String,
+   100	    pub running: bool,
+   101	    pub expanded: bool,
+   102	    pub hidden: bool,
+   103	    pub summary: String,
+   104	    pub preview: bool,
+   105	}
+   106	
+   107	/// Apply the exact preparation, hidden-signature, summary, and preview rules.
+   108	pub fn reasoning_row_model(
+   109	    raw_text: impl Into<String>,
+   110	    running: bool,
+   111	    expanded: bool,
+   112	    settled_reasoning_preview: bool,
+   113	) -> ReasoningRowModel {
+   114	    let raw_text = raw_text.into();
+   115	    let text = reasoning_text(&raw_text).to_owned();
+   116	    let hidden = text != raw_text && text.trim().is_empty();
+   117	    let summary_text = if running {
+   118	        latest_completed_paragraph_first_line(&text)
+   119	    } else {
+   120	        first_line(&text).to_owned()
+   121	    };
+   122	    let summary = summary_text.replace("**", "");
+   123	    let preview = !expanded && !summary.is_empty() && (running || settled_reasoning_preview);
+   124	    ReasoningRowModel {
+   125	        raw_text,
+   126	        text,
+   127	        running,
+   128	        expanded,
+   129	        hidden,
+   130	        summary,
+   131	        preview,
+   132	    }

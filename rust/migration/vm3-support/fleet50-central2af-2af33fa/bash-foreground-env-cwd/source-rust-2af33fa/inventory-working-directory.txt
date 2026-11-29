@@ -1,0 +1,36 @@
+   700	        reason: "first-party product compatibility admission pending native factory implementation",
+   701	    },
+   702	    LegacyAdmission {
+   703	        name: "@deepseek-ai/dsh-web-deepseek-api",
+   704	        reason: "first-party product compatibility admission pending native factory implementation",
+   705	    },
+   706	    LegacyAdmission {
+   707	        name: "@deepseek-ai/dsh-web-fetch-http",
+   708	        reason: "first-party product compatibility admission pending native factory implementation",
+   709	    },
+   710	    LegacyAdmission {
+   711	        name: "@deepseek-ai/dsh-web-search-deepseek",
+   712	        reason: "first-party product compatibility admission pending native factory implementation",
+   713	    },
+   714	    LegacyAdmission {
+   715	        name: "@deepseek-ai/dsh-workflow-ptc",
+   716	        reason: "first-party product compatibility admission pending native factory implementation",
+   717	    },
+   718	    LegacyAdmission {
+   719	        name: "@deepseek-ai/dsh-working-directory",
+   720	        reason: "first-party product compatibility admission pending native factory implementation",
+   721	    },
+   722	    LegacyAdmission {
+   723	        name: "@deepseek-ai/dsh-workspace",
+   724	        reason: "first-party product compatibility admission pending native factory implementation",
+   725	    },
+   726	    LegacyAdmission {
+   727	        name: "@deepseek-ai/dsh-workspace-changes",
+   728	        reason: "first-party product compatibility admission pending native factory implementation",
+   729	    },
+   730	];
+   731	
+   732	pub fn legacy_admission(name: &str) -> Option<&'static LegacyAdmission> {
+   733	    EXPLICIT_LEGACY_ADMISSIONS
+   734	        .iter()
+   735	        .find(|admission| admission.name == name)

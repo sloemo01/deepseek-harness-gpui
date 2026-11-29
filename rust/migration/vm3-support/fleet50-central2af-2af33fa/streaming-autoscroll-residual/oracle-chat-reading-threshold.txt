@@ -1,0 +1,10 @@
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-chat/src/client/chat/use-chat-reading.ts:1-9
+     1	/** Follow-tail ownership, saved-position restoration, and sampled reader movement. */
+     2	import { useLayoutEffect, useState } from 'react'
+     3	import type { ChatScrollPosition, ChatViewSlotProps } from '../contract/slots.ts'
+     4	import type { ChatViewport, ViewportLanding, ViewportScroll } from './use-chat-viewport.ts'
+     5	import { useScrollFollow, type ScrollFollow } from './use-scroll-follow.ts'
+     6	
+     7	const FOLLOW_THRESHOLD = 24
+     8	const SCROLL_SAMPLE_INTERVAL_MS = 500
+     9	

@@ -1,0 +1,13 @@
+--- packages/client/ui-model-selection/src/client/ModelSelect.module.css:69-80 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+69: /* The Models glyph replaces the text when the composer row cannot fit it. */
+70: .triggerIcon {
+71:   display: var(--dsh-composer-model-icon-display, none);
+72:   flex: 0 0 auto;
+73: }
+74: 
+75: /* The composer measures expanded row demand and owns these display variables.
+76:    Outside a composer, the trigger retains its text. */
+77: .triggerLabel,
+78: .triggerEffort {
+79:   display: var(--dsh-composer-model-text-display, block);
+80: }

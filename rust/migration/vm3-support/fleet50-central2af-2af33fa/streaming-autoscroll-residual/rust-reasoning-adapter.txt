@@ -1,0 +1,23 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1618-1639
+  1618	fn reasoning_row(
+  1619	    seq: u64,
+  1620	    text: &str,
+  1621	    language: &str,
+  1622	    interaction: Option<&ProcessRowInteraction>,
+  1623	    cx: &App,
+  1624	) -> gpui::AnyElement {
+  1625	    let open = interaction.is_some_and(|state| state.open);
+  1626	    let noop: RowCallback = Rc::new(|_, _| {});
+  1627	    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+  1628	    let model = reasoning_row_model(text, false, open, true);
+  1629	    let locale = Locale::from_tag(language).unwrap_or_default();
+  1630	    render_reasoning_row(
+  1631	        &format!("flat-{seq}"),
+  1632	        &model,
+  1633	        false,
+  1634	        None,
+  1635	        toggle,
+  1636	        locale,
+  1637	        cx,
+  1638	    )
+  1639	}

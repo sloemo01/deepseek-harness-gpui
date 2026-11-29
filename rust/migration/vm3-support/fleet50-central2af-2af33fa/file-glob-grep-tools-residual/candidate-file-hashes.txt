@@ -1,0 +1,15 @@
+SHA256 exact candidate files at 2af33fae601a4cfcadca2582fa313f4737286564
+rust/crates/cordis/src/js_bridge/node_worker.rs cf93fda383f84d11ffb29bb329a5d5ed93a3a0cfc4202b85a793a698c08e846c
+rust/crates/cordis/src/js_bridge/mod.rs 4347da316cf982a59037359a157fe1b62827cc98fadbbaf67cf60d21fef2724d
+rust/crates/core/tools/src/units/u022a/js_mirror.rs 3dfa04b14aeb0ab58e9c37af3afd3b99ad964f358c4b38ea02356b00369477a3
+rust/crates/core/tools/src/units/u022b/pipeline.rs 699b5c58de97af99864de96fc2de502c55375d97a99cd25fa57e4352de6d60ad
+rust/crates/core/tools/src/units/u022b/batch.rs 2924af56704bd7ca266f6f4ad01c90bee4b8c589d72fce4d56d97ac0f546a069
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs 96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032
+rust/crates/boot/app-boot/src/units/u093a/mod.rs 94d862f73336f2cbe7b84076888691204e324a5e0d3e311239bc7a32cf26ba8d
+rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs 1fd502c523d80bed1108e505a33b746fee25888ecc9bc8081e109fe578c71ace
+rust/crates/client/ui-tool/src/units/u127a/render.rs f6f7f1f785f5d81b72b7cf0a3ea187658947671efb8acc4173d5a95120d986ea
+rust/crates/client/ui-tool/src/units/u127a/cards.rs f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded
+rust/crates/session/working-directory/src/units/u030c/service.rs a29bc43f761ea5c50e95bb020d39d680b82e88223b15e00aab60c97a83f888ff
+rust/apps/web/src/backend.rs ecb0fc34ff33ac4fce981497e607000ce859e68687120f7df852bae69a4188b7
+
+fleet45 hash comparison: u110a and cards unchanged; pipeline unchanged; render/js_mirror/node_worker/inventory/mod changed; backend narrow execute_glob/execute_grep registration absent at candidate

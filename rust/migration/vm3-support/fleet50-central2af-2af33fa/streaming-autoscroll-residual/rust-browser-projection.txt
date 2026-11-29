@@ -1,0 +1,23 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:542-563
+   542	fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+   543	    match row {
+   544	        BrowserTranscriptRow::Assistant(row) => {
+   545	            for block in &row.blocks {
+   546	                match block {
+   547	                    BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
+   548	                        out(Row::Assistant {
+   549	                            seq: browser_seq(row.anchor_seq),
+   550	                            text: text.clone(),
+   551	                            streaming: row.status == "running",
+   552	                        });
+   553	                    }
+   554	                    BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
+   555	                        out(Row::Reasoning {
+   556	                            seq: browser_seq(row.anchor_seq),
+   557	                            text: text.clone(),
+   558	                            language: lang.to_owned(),
+   559	                        });
+   560	                    }
+   561	                    _ => {}
+   562	                }
+   563	            }

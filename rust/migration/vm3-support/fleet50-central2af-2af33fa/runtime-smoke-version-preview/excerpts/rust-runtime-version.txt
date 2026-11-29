@@ -1,0 +1,9 @@
+--- lines 182-189 ---
+   182	/// Runtime version published by the TypeScript oracle package. Release
+   183	/// embedders can override the value explicitly without weakening the default.
+   184	pub fn dsh_runtime_version() -> String {
+   185	    std::env::var("DSH_RUNTIME_VERSION")
+   186	        .ok()
+   187	        .filter(|value| !value.trim().is_empty())
+   188	        .unwrap_or_else(|| "0.2.3-alpha.2".to_owned())
+   189	}

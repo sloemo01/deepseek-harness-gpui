@@ -1,0 +1,18 @@
+# Exact validation command/operation record (UTC timestamps appear in JSONL/runtime summaries)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-relaunch-autoselect
+# exact-candidate static source is always read through git show/git grep at 2af33fae601a4cfcadca2582fa313f4737286564, never the mutable checkout:
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'dsh\.sessions\.current|restoreSelection|restorationNavigation|UiWorkspaceNavigator|RestorationPlan' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/workspace/navigation.rs
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-workspace/src/client/navigation.ts
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-workspace/tests/workspaces-service.client.spec.ts
+# runtime, once /Users/devin/dsh-fleet50-runtime/build-manifest.json exists and verifies:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-relaunch-autoselect/relaunch_runtime.py
+# manifest polling/runtime watcher actually used by this lane (one existence check per minute, maximum 25):
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-relaunch-autoselect/watch_and_run.sh
+# exact whole-product absence check:
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'dsh.sessions.current' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps rust/crates
+# restarted watcher after patching relaunch_runtime lock polling from 0.2s to 0.001s to avoid starvation; no lock was held or stolen
+# corrected restart: only runtime_lock_wait inner sleep patched to .001; backend readiness sleep remains .2; previous attempts did not hold the lock
+python3 analyze_runtime.py
+python3 finalize_evidence.py

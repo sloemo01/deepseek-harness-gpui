@@ -1,0 +1,23 @@
+  9288	        _ => static_fallback.as_slice(),
+  9289	    };
+  9290	    let file_label = copy_value(locale, "conversation:input.file");
+  9291	    let mut rows = Vec::new();
+  9292	    if query.is_empty() || slash_query_matches(&query, "file", &file_label) {
+  9293	        rows.push(ComposerMenuItem {
+  9294	            name: "file".to_owned(),
+  9295	            label: file_label,
+  9296	            description: String::new(),
+  9297	            insert: String::new(),
+  9298	            section: None,
+  9299	            kind: "file",
+  9300	            action: "pick-file",
+  9301	        });
+  9302	    }
+  9303	    for descriptor in descriptors {
+  9304	        let row = slash_catalog_row(descriptor, locale);
+  9305	        if !query.is_empty() && !slash_query_matches(&query, &row.name, &row.label) {
+  9306	            continue;
+  9307	        }
+  9308	        rows.push(row);
+  9309	    }
+  9310	    // `/model` is a client contribution in the oracle, never a host catalog row.

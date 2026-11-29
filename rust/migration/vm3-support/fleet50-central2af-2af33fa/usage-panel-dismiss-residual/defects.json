@@ -1,0 +1,121 @@
+{
+  "generated_at": "2026-11-29T08:45:33.694708+00:00",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": "blocked_static_only_no_fleet50_manifest",
+  "defect_count": 5,
+  "defects": [
+    {
+      "id": "F50-D1",
+      "severity": "major",
+      "status": "open",
+      "classification": "new-regression-at-candidate",
+      "fleet45_overlap": "fleet45 outside-dismissal PASS is stale; fleet40 D1 has returned because the fleet45 outside-close gesture machine was removed",
+      "title": "Open TurnUsagePanel is not dismissed by outside pointerdown or outside click",
+      "oracle_evidence": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-33 installs useDismissOnOutsidePointer",
+        "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31 closes on pointerdown outside root and portal",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:39-47 capture-phase click also closes outside clicks",
+        "packages/client/ui-chat/tests/turn-usage-panel.client.spec.tsx:91-96 and 99-105 assert both forms"
+      ],
+      "candidate_evidence": [
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:244-250 only renders a deferred absolutely positioned panel; no on_mouse_down_out or outside-click listener",
+        "rust/apps/dsh-gpui/src/main.rs:19924-19940 usage state is mutated only by the trigger toggle in the interaction path",
+        "mechanical_compare.json: usage_has_on_mouse_down_out=false, usage_has_close_outside_gesture=false, central_removed_outside_gesture_machine=true"
+      ],
+      "reproduction": [
+        "Open a completed-turn usage pill.",
+        "Pointer-down/click in the transcript body, composer, sidebar, or another non-panel surface.",
+        "Oracle closes the dialog; candidate leaves it open."
+      ],
+      "runtime_verification": "not run: no exact fleet50 manifest/binary; source wiring is decisive because no candidate code path closes usage_open_turns for outside input"
+    },
+    {
+      "id": "F50-D2",
+      "severity": "major",
+      "status": "open",
+      "classification": "residual-worsened",
+      "fleet45_overlap": "fleet45 D7 was residual for filtered/modifier/region Escape paths; candidate removed the usage-clearing branch entirely, so even plain Escape fails",
+      "title": "Escape no longer closes an open TurnUsagePanel",
+      "oracle_evidence": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-47 document keydown listener closes whenever e.key is Escape while open",
+        "packages/client/ui-chat/tests/turn-usage-panel.client.spec.tsx:84-89 asserts Escape dismissal"
+      ],
+      "candidate_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:9554-9564 escape_key_down only closes drawer surfaces and stops propagation",
+        "rust/apps/dsh-gpui/src/main.rs:7637-7644 close_stats_popover_on_escape now checks only composer_stats_open and contains no usage_open_turns clear",
+        "mechanical_compare.json: main_escape_clears_usage_open_turns=false; main_close_stats_popover_clears_usage_open_turns=false; close_stats_popover_on_escape has only its definition reference"
+      ],
+      "reproduction": [
+        "Open a completed-turn usage pill.",
+        "Press plain unmodified Escape.",
+        "Oracle closes the dialog; candidate leaves it open."
+      ],
+      "runtime_verification": "not run: no exact fleet50 manifest/binary; source wiring is decisive because no Escape path clears usage_open_turns"
+    },
+    {
+      "id": "F50-D3",
+      "severity": "moderate",
+      "status": "open",
+      "classification": "residual-worsened",
+      "fleet45_overlap": "fleet45 D3 residual for keyboard sibling activation; candidate regression in outside dismissal makes ordinary mouse sibling activation stack panels too",
+      "title": "Multiple turn-usage panels can remain open; sibling activation does not swap/exclude",
+      "oracle_evidence": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-47 outside pointerdown and capture click close the existing dialog before a sibling opens",
+        "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:326-356 documents the same one-dialog swap invariant for stat dialogs"
+      ],
+      "candidate_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:19928-19936 inserts each turn into usage_open_turns and evicts only when MAX_RESIDENT_TURN_TAILS is exceeded, never because a sibling opened",
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:244-250 has no outside close/capture click analogue",
+        "rust/apps/dsh-gpui/src/main.rs:19958 passes per-turn membership in the multi-member set"
+      ],
+      "reproduction": [
+        "Open the usage panel on turn 1.",
+        "Activate the usage pill on turn 2 (mouse or keyboard).",
+        "Oracle closes turn 1 and shows only turn 2; candidate can display both."
+      ],
+      "runtime_verification": "not run: no exact fleet50 manifest/binary; state container and lack of eviction are source-proven"
+    },
+    {
+      "id": "F50-D4",
+      "severity": "moderate",
+      "status": "open",
+      "classification": "residual-unchanged",
+      "fleet45_overlap": "fleet45 D4 residual",
+      "title": "Panel placement remains fixed without viewport clamping, flip fallbacks, maximum height, or scrolling",
+      "oracle_evidence": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:24-34 clamps within viewport and enables overflow-y auto",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:106-149 defines position-try fallbacks for window/opposite/wide/tall/viewport placements"
+      ],
+      "candidate_evidence": [
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:245-250 uses fixed absolute bottom(px(36.0)) left(px(0.0)) deferred placement",
+        "mechanical_compare.json: panel_has_viewport_clamp=false; panel_has_max_height_or_scroll=false"
+      ],
+      "reproduction": [
+        "Open a usage panel near the top/side of a small viewport or use a long route list.",
+        "Oracle flips/clamps and scrolls within the viewport; candidate can clip or overflow because placement is fixed and unbounded."
+      ],
+      "runtime_verification": "not run: no exact fleet50 manifest/binary; absence of clamp/scroll/fallback code is source-proven"
+    },
+    {
+      "id": "F50-D5",
+      "severity": "minor",
+      "status": "open",
+      "classification": "residual-newly-identified",
+      "fleet45_overlap": "fleet45 keyboard timing PASS is stale/incorrect; the same keydown activation existed there but was not counted",
+      "title": "Space activates the usage trigger on keydown rather than browser-native keyup timing",
+      "oracle_evidence": [
+        "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx:42-48 is a native HTML button with only onClick; it has no custom keydown activation, so keyboard activation timing is browser-native (Enter keydown, Space keyup)"
+      ],
+      "candidate_evidence": [
+        "rust/crates/client/ui-chat/src/units/u116b/controls.rs:30-34 invokes the action immediately in on_key_down for both enter and space when not held"
+      ],
+      "reproduction": [
+        "Focus a usage trigger.",
+        "Press and hold Space without releasing.",
+        "Oracle does not toggle until keyup; candidate toggles immediately at keydown. Canceling the press before release therefore cannot match browser behavior."
+      ],
+      "runtime_verification": "not run: no exact fleet50 manifest/binary; event-phase mismatch is explicit in immutable source"
+    }
+  ]
+}

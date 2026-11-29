@@ -1,0 +1,118 @@
+{
+  "lane": "plugin-invoke-registry-residual",
+  "status": "fail",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T08:52:15Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/plugin-invoke-registry-residual",
+  "defect_count": 7,
+  "binary_built_at": "",
+  "summary": "Exact-candidate static revalidation at 2af33fae confirms seven failing surfaces: production command registry remains disjoint/empty, the formerly passing first-party command catalog regressed, commands/execute is now explicitly not composed while GPUI posts to it, plugin tools and plugin_manager remain absent from the active model registry, plugin_manager authorization is unimplemented, and live command rows still bypass oracle disclosure rendering. commands/list endpoint existence, all 15 pluginManager Remote method names, and basic running/ok/error state mapping pass static comparison. Runtime was blocked because the fleet50 build manifest did not exist; no stale binary was used.",
+  "runtime": {
+    "status": "blocked_manifest_absent_static_only",
+    "manifest": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+    "polls": [
+      "2026-11-29T08:39:59Z missing",
+      "2026-11-29T08:43:06Z missing",
+      "2026-11-29T08:46:40Z missing",
+      "2026-11-29T08:48:23Z missing",
+      "2026-11-29T08:51:37Z missing",
+      "2026-11-29T08:52:08Z missing"
+    ],
+    "launch_attempted": false,
+    "launch_time": "",
+    "screenshot_time": "",
+    "lock": "not acquired; no fresh binary/process was launched"
+  },
+  "defects": [
+    {
+      "id": "PIR-D1",
+      "classification": "residual",
+      "title": "plugin command registrations mirror only into booted profile runtime, not GPUI/Host backend registry",
+      "evidence": [
+        "static-analysis.json",
+        "excerpts/candidate_backend_composition.txt",
+        "excerpts/candidate_profile_registries.txt",
+        "excerpts/candidate_command_mirror.txt",
+        "excerpts/oracle_commands_runtime.txt"
+      ]
+    },
+    {
+      "id": "PIR-N1",
+      "classification": "new-regression",
+      "title": "first-party command catalog regressed to zero production rows after command_handlers.rs deletion",
+      "evidence": [
+        "static-analysis.json",
+        "excerpts/oracle_first_party_command_registrations.txt",
+        "fleet48-to-candidate-relevant-files.txt"
+      ]
+    },
+    {
+      "id": "PIR-N2",
+      "classification": "new-regression",
+      "title": "commands/execute endpoint absent although GPUI posts to it",
+      "evidence": [
+        "mechanical-grep.txt",
+        "excerpts/candidate_backend_contract_note.txt",
+        "excerpts/candidate_gpui_command_client.txt",
+        "excerpts/candidate_gpui_command_invocation.txt",
+        "excerpts/oracle_commands_runtime.txt"
+      ]
+    },
+    {
+      "id": "PIR-D2",
+      "classification": "residual",
+      "fleet45_id": "PIR-D2",
+      "title": "plugin ctx.tools.register registrations do not reach production model registry",
+      "evidence": [
+        "excerpts/candidate_backend_composition.txt",
+        "excerpts/candidate_tool_mirror.txt",
+        "excerpts/candidate_turn_composer_tools.txt",
+        "excerpts/oracle_core_tools_registry.txt"
+      ]
+    },
+    {
+      "id": "PIR-D3",
+      "classification": "residual",
+      "fleet45_id": "PIR-D3",
+      "title": "plugin_manager absent from active GPUI model registry despite profile-boot factory progress",
+      "evidence": [
+        "mechanical-grep.txt",
+        "excerpts/candidate_profile_boot.txt",
+        "excerpts/candidate_plugin_manager_tool.txt",
+        "excerpts/oracle_standard_preset_plugins.txt"
+      ]
+    },
+    {
+      "id": "PIR-D4",
+      "classification": "residual",
+      "fleet45_id": "PIR-D4",
+      "title": "plugin_manager authorization adapter missing; every invocation would fail authorization",
+      "evidence": [
+        "mechanical-grep.txt",
+        "excerpts/candidate_plugin_manager_tool.txt",
+        "excerpts/oracle_plugin_manager_tool.txt"
+      ]
+    },
+    {
+      "id": "PIR-D5",
+      "classification": "residual",
+      "fleet45_id": "PIR-D5",
+      "title": "live chat command rows bypass oracle disclosure renderer and always expand multiline body",
+      "evidence": [
+        "excerpts/candidate_chat_command_live.txt",
+        "excerpts/candidate_chat_command_correct_unused.txt",
+        "excerpts/candidate_gpui_live_row_wiring.txt",
+        "excerpts/oracle_chat_command.txt"
+      ]
+    }
+  ],
+  "passes": [
+    "commands/list endpoint exists and is route-inventory derived",
+    "15 pluginManager Remote method names exact-order match oracle",
+    "command lifecycle state projection running/ok/error matches oracle semantics"
+  ],
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "evidence_file": "evidence.md"
+}

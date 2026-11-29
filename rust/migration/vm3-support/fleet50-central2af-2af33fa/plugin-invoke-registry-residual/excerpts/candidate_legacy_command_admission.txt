@@ -1,0 +1,26 @@
+--- candidate rust/crates/boot/app-boot/src/units/u093a/inventory.rs lines 342-357
+  342	    LegacyAdmission {
+  343	        name: "@deepseek-ai/dsh-command-compact",
+  344	        reason: "first-party product compatibility admission pending native factory implementation",
+  345	    },
+  346	    LegacyAdmission {
+  347	        name: "@deepseek-ai/dsh-command-feedback",
+  348	        reason: "first-party product compatibility admission pending native factory implementation",
+  349	    },
+  350	    LegacyAdmission {
+  351	        name: "@deepseek-ai/dsh-command-goal",
+  352	        reason: "first-party product compatibility admission pending native factory implementation",
+  353	    },
+  354	    LegacyAdmission {
+  355	        name: "@deepseek-ai/dsh-commands",
+  356	        reason: "first-party product compatibility admission pending native factory implementation",
+  357	    },
+--- candidate rust/crates/boot/app-boot/src/units/u093a/inventory.rs lines 478-485
+  478	    LegacyAdmission {
+  479	        name: "@deepseek-ai/dsh-permission-presets",
+  480	        reason: "first-party product compatibility admission pending native factory implementation",
+  481	    },
+  482	    LegacyAdmission {
+  483	        name: "@deepseek-ai/dsh-plan-mode",
+  484	        reason: "first-party product compatibility admission pending native factory implementation",
+  485	    },

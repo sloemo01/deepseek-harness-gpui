@@ -1,0 +1,23 @@
+# Exact command trail (run from host shell; artifact paths abbreviated as $ART)
+mkdir -p "$ART"
+ls -la /Users/devin/dsh-fleet50-runtime
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89 -maxdepth 2 -type d -iname '*attach*' -o -iname '*paste*' -o -iname '*drop*'
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/attachment-paste-drop-residual/result.json
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/attachment-paste-drop-residual/evidence.md
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 2af33fae601a4cfcadca2582fa313f4737286564^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 94dca89161d346718661593dcac0d0b06be36273^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- <relevant rust files>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=80 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- <relevant rust files> > "$ART/scoped-diff-94dca-to-2af33.txt"
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git show 2af33fae601a4cfcadca2582fa313f4737286564:<path> | nl -ba | sed -n <evidence ranges>  # repeated only for files/ranges preserved in rust-excerpts.txt and fleet45-comparison-excerpts.txt
+git grep -n <patterns> 2af33fae601a4cfcadca2582fa313f4737286564 -- rust  # patterns and output preserved in usage-grep.txt
+nl -ba packages/client/ui-conversation/src/client/input/file-intake.ts | sed -n '21,99p'  # oracle excerpts; complete list in oracle-excerpts.txt headers
+nl -ba packages/client/ui-attachment/src/client/drop-events.ts | sed -n '32,94p'
+nl -ba packages/client/ui-conversation/src/client/apply.ts | sed -n '496,538p'
+nl -ba packages/client/ui-conversation/src/client/service.ts | sed -n '247,283p;405,428p'
+nl -ba packages/client/ui-attachment/src/client/ComposerAttachments.tsx | sed -n '45,61p;87,153p'
+nl -ba packages/attachment/attachment-local/src/file-store.ts | sed -n '47,85p;93,140p;149,181p'
+nl -ba packages/attachment/attachment-local/src/store.ts | sed -n '203,227p;264,301p;349,381p'
+# gpui dependency exact source read from /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2
+# No product files were edited; no cargo builds/tests/dependency installs/worktrees/branch switches were run.

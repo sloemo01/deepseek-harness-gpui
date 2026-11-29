@@ -1,0 +1,25 @@
+{
+  "generated_at": "2026-11-29T08:45:12.520770Z",
+  "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+  "runtime_dir": "/Users/devin/dsh-fleet50-runtime",
+  "required_candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "manifest_exists": false,
+  "runtime_dir_exists": false,
+  "binary_sha256_verified": false,
+  "stale_or_old_binary_used": false,
+  "status": "blocked: exact fleet50 manifest/runtime directory absent; no binary was launched",
+  "polls": [
+    {
+      "utc": "2026-11-29T08:41:50Z",
+      "result": "missing; runtime directory absent"
+    },
+    {
+      "utc": "2026-11-29T08:45:00Z",
+      "result": "missing; runtime directory absent"
+    },
+    {
+      "utc": "2026-11-29T08:47:58Z",
+      "result": "missing; runtime directory absent"
+    }
+  ]
+}

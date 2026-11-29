@@ -1,0 +1,198 @@
+{
+  "lane": "file-glob-grep-tools-residual",
+  "status": "fail",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "binary_built_at": "",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/file-glob-grep-tools-residual",
+  "generated_at": "2026-11-29T08:47Z",
+  "oracle": {
+    "path": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+    "status": "blocked",
+    "checks": [
+      {
+        "at": "2026-11-29T08:39Zapprox",
+        "result": "manifest missing"
+      },
+      {
+        "at": "2026-11-29T08:42:11Z",
+        "result": "manifest missing; /tmp/dsh50-runtime-lock absent"
+      },
+      {
+        "at": "2026-11-29T08:45:05Z",
+        "result": "manifest missing; /Users/devin/dsh-fleet50-runtime missing"
+      },
+      {
+        "at": "2026-11-29T08:47:37Z",
+        "result": "manifest missing; runtime lock absent"
+      }
+    ],
+    "candidate_commit_required": "2af33fae601a4cfcadca2582fa313f4737286564",
+    "binary_built_at": "",
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "runtime_lock": "not acquired because no candidate runtime process was launched; no lock existed and no stale/old binary was used",
+    "note": "Runtime evidence is blocked by absent fleet50 build manifest. Static/mechanical evidence does not depend on runtime binaries."
+  },
+  "defect_count": 10,
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "JS tool capture/mirror drops presentationMeta, presenters, and concurrency; glob/grep tool/result cannot carry oracle search metadata",
+      "key_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2788-2797",
+        "rust/crates/cordis/src/js_bridge/mod.rs:419-431",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:273-289",
+        "oracle packages/fs/tool-fs-search/src/glob.ts:322-370",
+        "oracle packages/fs/tool-fs-search/src/grep.ts:287-344"
+      ]
+    },
+    {
+      "id": "D2",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "worker-local tools/post-execute listeners are isolated from the native waterfall and no spillStore projection exists, preventing over-cap spill/recovery locators",
+      "key_refs": [
+        "rust/crates/core/tools/src/units/u022b/pipeline.rs:462-471",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2169-2185",
+        "node_worker.rs:2221-2236",
+        "node_worker.rs:2554-2559",
+        "oracle packages/fs/tool-fs-search/src/glob.ts:373-385",
+        "oracle packages/fs/tool-fs-search/src/grep.ts:347-370"
+      ]
+    },
+    {
+      "id": "D3",
+      "severity": "critical",
+      "classification": "residual-changed",
+      "summary": "production still legacy-admits tool-fs-search with no native factory; fleet45 narrow web-backend hand registration is absent at this candidate",
+      "key_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:622-625",
+        "rust/crates/boot/app-boot/src/units/u093a/mod.rs:93-104",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692"
+      ]
+    },
+    {
+      "id": "D4",
+      "severity": "major",
+      "classification": "residual",
+      "summary": "native over-cap glob sampling returns interleaved round-robin selections rather than oracle grouped-by-entry page",
+      "key_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:201-243",
+        "oracle packages/fs/tool-fs-search/src/glob.ts:185-216",
+        "mechanical-comparison.json overcap_sample equal=false"
+      ]
+    },
+    {
+      "id": "D5",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "native run_ripgrep lacks signal/timeout/grace/bounded-capture/packaged-binary semantics and blocks in Command::output()",
+      "key_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:599-652",
+        "oracle packages/fs/tool-fs-search/src/search-core.ts:203-250",
+        "oracle packages/util/ripgrep/src/index.ts:14-40"
+      ]
+    },
+    {
+      "id": "D6",
+      "severity": "minor",
+      "classification": "residual",
+      "summary": "Unicode literal directory prefixes produce different rg argv because Rust char::is_alphanumeric is broader than oracle ASCII \\w",
+      "key_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:118-125",
+        "oracle packages/fs/tool-fs-search/src/glob.ts:93-103",
+        "mechanical-comparison.json unicode_glob_argv equal=false"
+      ]
+    },
+    {
+      "id": "D7",
+      "severity": "minor",
+      "classification": "residual",
+      "summary": "malformed rg --json scalar and non-u64 line-number edge behavior differs from oracle",
+      "key_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:385-403",
+        "oracle packages/fs/tool-fs-search/src/grep.ts:136-153",
+        "mechanical-comparison.json scalar/fractional/negative equal=false"
+      ]
+    },
+    {
+      "id": "D8",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "GPUI search-card renderer lacks oracle summary/copy/collapse/head-tail interactions and uses file count rather than matched-line count for grep shown",
+      "key_refs": [
+        "rust/crates/client/ui-tool/src/units/u127a/render.rs:769-912",
+        "oracle packages/client/ui-primitives/src/SearchBlock.tsx:91-155",
+        "oracle SearchBlock.tsx:177-281"
+      ]
+    },
+    {
+      "id": "D9",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "legacy worker has no functional subprocess projection; ctx.subprocess is absent or a methodless {} so oracle glob/grep cannot spawn ripgrep",
+      "key_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:4708-4786",
+        "node_worker.rs:4798-4810",
+        "oracle packages/fs/tool-fs-search/src/index.ts:70-71",
+        "oracle packages/fs/tool-fs-search/src/search-core.ts:211-221",
+        "oracle packages/util/ripgrep/src/index.ts:38-40"
+      ]
+    },
+    {
+      "id": "D10",
+      "severity": "major",
+      "classification": "residual",
+      "summary": "mirror/native working-directory access bypasses worktree cleanup coordination and drops cancellation",
+      "key_refs": [
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:49-69",
+        "js_mirror.rs:91-112",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3498-3511",
+        "rust/crates/session/working-directory/src/units/u030c/service.rs:227-252",
+        "service.rs:486-512",
+        "oracle packages/experimental/worktree/src/archive.ts:85-93",
+        "oracle packages/session/working-directory/src/index.ts:168-210"
+      ]
+    }
+  ],
+  "pass_static": [
+    "tool batch session writer preserves an existing result.meta into root data.meta at rust/crates/core/tools/src/units/u022b/batch.rs:505-507",
+    "u127a/cards.rs search metadata narrowing is close to oracle at rust/crates/client/ui-tool/src/units/u127a/cards.rs:460-509"
+  ],
+  "changed_since_fleet45": [
+    "D3 scope changed: exact-candidate execute_glob/execute_grep references occur only in their defining u110a module; the fleet45 narrow web backend hand registration is absent",
+    "render.rs/js_mirror.rs/node_worker.rs/inventory.rs/mod.rs hashes differ from fleet45, but the relevant defect mechanisms remain as cited; u110a, cards.rs, pipeline.rs are unchanged by sha256"
+  ],
+  "fixed_fleet45_defects": [],
+  "mechanical_failures": [
+    "overcap_sample",
+    "unicode_glob_argv",
+    "scalar_record",
+    "fractional_line",
+    "negative_line"
+  ],
+  "artifacts": [
+    "candidate-excerpts.txt",
+    "candidate-file-hashes.txt",
+    "commands.log",
+    "evidence.md",
+    "mechanical-comparison.json",
+    "oracle-excerpts.txt",
+    "oracle-probe-output.json",
+    "oracle-probe-stderr.txt",
+    "probe-oracle.ts",
+    "probe-rust-static-model.py",
+    "result.json",
+    "runtime-status.json",
+    "rust-static-model-output.json",
+    "static-grep-evidence.txt"
+  ],
+  "constraints": "validation only; no product edit, commit, push, PR, branch switch, cargo build, dependency install, or use of stale binaries"
+}

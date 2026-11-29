@@ -1,0 +1,86 @@
+{
+  "candidate_commit_exists": true,
+  "fleet48_file_comparison": {
+    "rust/apps/dsh-gpui/src/main.rs": "changed",
+    "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs": "changed",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "changed",
+    "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs": "unchanged",
+    "rust/crates/client/ui-conversation/src/units/u125a/stores.rs": "unchanged",
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": "unchanged",
+    "rust/crates/ui-prelude/src/composer_view.rs": "changed"
+  },
+  "generated_utc": "2026-11-29T08:49:37.569648Z",
+  "negative_patterns": {
+    "composer_view_has_paste_images_event": false,
+    "composer_view_mentions_clipboard_entries": false,
+    "composer_view_mentions_editable": false,
+    "main_has_execute_claimed_command": false,
+    "main_uses_conversation_store": false,
+    "main_uses_input_facade": false
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "patterns": {
+    "command_immediate_clear_lines": [
+      10794,
+      12123,
+      13502
+    ],
+    "composer_delete_line": [
+      172,
+      198
+    ],
+    "composer_paste_lines": [
+      204
+    ],
+    "composer_platform_replace_line": [
+      319
+    ],
+    "composer_undo_line": [
+      183
+    ],
+    "draft_insert_line": [
+      174
+    ],
+    "draft_insert_normalizes_only_cr_lines": [
+      38,
+      176
+    ],
+    "facts_phase_sending_lines": [
+      18812
+    ],
+    "inputbar_can_submit_update_lines": [
+      620
+    ],
+    "inputbar_editable_derivation_lines": [
+      166
+    ],
+    "ordinary_clear_exact_equality_lines": [
+      13497
+    ],
+    "ordinary_submitting_early_return_lines": [
+      13381,
+      18811
+    ],
+    "ordinary_submitting_set_lines": [
+      13440
+    ],
+    "session_command_error_only_lines": [
+      12129
+    ],
+    "u121b_placeholder_filter_line": [
+      24
+    ],
+    "u121b_sanitizer_lines": [
+      22
+    ]
+  },
+  "source_sha256": {
+    "rust/apps/dsh-gpui/src/main.rs": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc",
+    "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs": "b69407dfad1e903447d53be4b8c605a33f01962cb14c6e264f1adfef8a3970a4",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+    "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs": "3f3aa38a4a1d52de36e4dab3c92e0a61bb1b0029ad17941ea6f0e33735cb8078",
+    "rust/crates/client/ui-conversation/src/units/u125a/stores.rs": "f6cf1f2b538afebad63249443cec5890a1e2e7368304e4312a470f8a86977b71",
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+    "rust/crates/ui-prelude/src/composer_view.rs": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e"
+  }
+}

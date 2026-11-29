@@ -1,0 +1,24 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:78-100
+    78	#[derive(Clone, Debug, PartialEq)]
+    79	pub enum Row {
+    80	    User {
+    81	        seq: u64,
+    82	        text: String,
+    83	        attachments: Vec<String>,
+    84	        actions_visible: bool,
+    85	    },
+    86	    Assistant {
+    87	        seq: u64,
+    88	        text: String,
+    89	        streaming: bool,
+    90	    },
+    91	    Reasoning {
+    92	        seq: u64,
+    93	        text: String,
+    94	        language: String,
+    95	    },
+    96	    Process {
+    97	        seq: u64,
+    98	        title: String,
+    99	        running: Option<String>,
+   100	        calls: usize,

@@ -1,0 +1,7 @@
+{
+  "error": "manifest absent at probe time; fleet48 or older binaries were not used",
+  "generated_at": "2026-11-29T08:45:39.952171Z",
+  "manifest_exists": false,
+  "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+  "verified": false
+}

@@ -1,0 +1,295 @@
+{
+  "backend_kill": {
+    "killed_at": "2026-11-29T09:02:53.697838Z",
+    "pid": 60463
+  },
+  "binaries": {
+    "dsh": {
+      "expected_mtime": "2026-11-29T08:54:13.434853+00:00",
+      "expected_sha256": "d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370",
+      "expected_size": 57361360,
+      "mtime_epoch": 1795942453.4348528,
+      "mtime_match": true,
+      "path": "/Users/devin/dsh-fleet50-runtime/dsh",
+      "sha256": "d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370",
+      "sha256_match": true,
+      "size": 57361360,
+      "size_match": true
+    },
+    "dsh-gpui": {
+      "expected_mtime": "2026-11-29T08:54:13.474275+00:00",
+      "expected_sha256": "80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f",
+      "expected_size": 59251584,
+      "mtime_epoch": 1795942453.4742754,
+      "mtime_match": true,
+      "path": "/Users/devin/dsh-fleet50-runtime/dsh-gpui",
+      "sha256": "80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f",
+      "sha256_match": true,
+      "size": 59251584,
+      "size_match": true
+    }
+  },
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "cli_version": {
+    "exit_code": 0,
+    "ran_at": "2026-11-29T09:02:41.912758Z",
+    "stderr": "",
+    "stdout": "0.2.3-alpha.2\n"
+  },
+  "finished_at": "2026-11-29T09:03:03.697942Z",
+  "gui": {
+    "backend_ready": true,
+    "backend_ready_at": "2026-11-29T09:02:43.793242Z",
+    "final_exit": -15,
+    "launched_at": "2026-11-29T09:02:41.921385Z",
+    "panic_in_stderr": false,
+    "pid": 60453,
+    "process_alive_after_interactions": true,
+    "screenshots": [
+      {
+        "bytes": 73549,
+        "file": "screenshots/00-early.png",
+        "mode": "window-944",
+        "sha256": "dcab10aef8fe48f63fc73b76a81e6c4ca54ffeb47d363cab9faf782e93d18c96",
+        "utc": "2026-11-29T09:02:42.410603Z",
+        "window": {
+          "h": "820",
+          "id": "944",
+          "owner": "dsh-gpui",
+          "pid": "60453",
+          "raw": "944|60453|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 101804,
+        "file": "screenshots/01-paint.png",
+        "mode": "window-944",
+        "sha256": "f8998cf4c9b6fdb63510a9144a70e6b9d4f6ff7d43f9501a38dfb2d490429c84",
+        "utc": "2026-11-29T09:02:43.677500Z",
+        "window": {
+          "h": "820",
+          "id": "944",
+          "owner": "dsh-gpui",
+          "pid": "60453",
+          "raw": "944|60453|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 101804,
+        "file": "screenshots/02-ready-preview.png",
+        "mode": "window-944",
+        "sha256": "f8998cf4c9b6fdb63510a9144a70e6b9d4f6ff7d43f9501a38dfb2d490429c84",
+        "utc": "2026-11-29T09:02:44.869861Z",
+        "window": {
+          "h": "820",
+          "id": "944",
+          "owner": "dsh-gpui",
+          "pid": "60453",
+          "raw": "944|60453|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 89707,
+        "file": "screenshots/03-after-preview-keyboard.png",
+        "mode": "window-944",
+        "sha256": "c3ce9b5629d71461d8de0261caf3d15dab9b9afe747bfe88d3846ca9e1dc7266",
+        "utc": "2026-11-29T09:02:46.660086Z",
+        "window": {
+          "h": "820",
+          "id": "944",
+          "owner": "dsh-gpui",
+          "pid": "60453",
+          "raw": "944|60453|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 89707,
+        "file": "screenshots/04-after-preview-click.png",
+        "mode": "window-944",
+        "sha256": "c3ce9b5629d71461d8de0261caf3d15dab9b9afe747bfe88d3846ca9e1dc7266",
+        "utc": "2026-11-29T09:02:48.213238Z",
+        "window": {
+          "h": "820",
+          "id": "944",
+          "owner": "dsh-gpui",
+          "pid": "60453",
+          "raw": "944|60453|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 88905,
+        "file": "screenshots/05-after-cmd-n-session.png",
+        "mode": "window-944",
+        "sha256": "4d1624aadbe62c062806cba545a04b21325e405337272b76a8535fb2f8584e8d",
+        "utc": "2026-11-29T09:02:50.072368Z",
+        "window": {
+          "h": "820",
+          "id": "944",
+          "owner": "dsh-gpui",
+          "pid": "60453",
+          "raw": "944|60453|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 93782,
+        "file": "screenshots/06-after-cmd-t-terminal.png",
+        "mode": "window-944",
+        "sha256": "9764a67616fa90efbb48b54332e13ce0579d4f800e75d20182a081445d7a7b5e",
+        "utc": "2026-11-29T09:02:52.421684Z",
+        "window": {
+          "h": "820",
+          "id": "944",
+          "owner": "dsh-gpui",
+          "pid": "60453",
+          "raw": "944|60453|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 99753,
+        "file": "screenshots/07-terminal-before-kill.png",
+        "mode": "window-944",
+        "sha256": "269d9cc8f69ee115de8c09a589d52056f2e94e4cc2736073362e5e6bc88ddc58",
+        "utc": "2026-11-29T09:02:53.671243Z",
+        "window": {
+          "h": "820",
+          "id": "944",
+          "owner": "dsh-gpui",
+          "pid": "60453",
+          "raw": "944|60453|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 98062,
+        "file": "screenshots/08-after-backend-kill-1s.png",
+        "mode": "window-944",
+        "sha256": "a97842c5b2eefce40f32ad5a91e93caf1057f70ed219376f951755e7a0c12794",
+        "utc": "2026-11-29T09:02:54.763914Z",
+        "window": {
+          "h": "820",
+          "id": "944",
+          "owner": "dsh-gpui",
+          "pid": "60453",
+          "raw": "944|60453|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 98062,
+        "file": "screenshots/09-after-backend-kill-3s.png",
+        "mode": "window-944",
+        "sha256": "a97842c5b2eefce40f32ad5a91e93caf1057f70ed219376f951755e7a0c12794",
+        "utc": "2026-11-29T09:02:56.831686Z",
+        "window": {
+          "h": "820",
+          "id": "944",
+          "owner": "dsh-gpui",
+          "pid": "60453",
+          "raw": "944|60453|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 98062,
+        "file": "screenshots/10-after-backend-kill-7s.png",
+        "mode": "window-944",
+        "sha256": "a97842c5b2eefce40f32ad5a91e93caf1057f70ed219376f951755e7a0c12794",
+        "utc": "2026-11-29T09:03:00.898718Z",
+        "window": {
+          "h": "820",
+          "id": "944",
+          "owner": "dsh-gpui",
+          "pid": "60453",
+          "raw": "944|60453|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 98062,
+        "file": "screenshots/11-terminal-after-restart-type.png",
+        "mode": "window-944",
+        "sha256": "a97842c5b2eefce40f32ad5a91e93caf1057f70ed219376f951755e7a0c12794",
+        "utc": "2026-11-29T09:03:02.671045Z",
+        "window": {
+          "h": "820",
+          "id": "944",
+          "owner": "dsh-gpui",
+          "pid": "60453",
+          "raw": "944|60453|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      }
+    ],
+    "window_metrics": {
+      "h": 820,
+      "w": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "host_children_after_kill": [],
+  "host_children_before_kill": [
+    {
+      "args": "/Users/devin/dsh-fleet50-runtime/dsh desktop-host /tmp/dsh50-sync-terminal-settings-residual/runtime /tmp/dsh50-sync-terminal-settings-residual/project",
+      "pid": 60463,
+      "ppid": 60453
+    },
+    {
+      "args": "node --experimental-loader /tmp/dsh50-sync-terminal-settings-residual/home/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from \u2026<truncated>",
+      "args_sha256": "26ab1a01031f00371f2fae09e23f9d6e6b138750e591fbfd695284c7e625614e",
+      "args_truncated_bytes": 272487,
+      "pid": 60471,
+      "ppid": 60463
+    }
+  ],
+  "lane": "sync-terminal-settings-residual",
+  "lock_released_at": "2026-11-29T09:03:03.697957Z",
+  "manifest": {
+    "built_at": "2026-11-29T08:54:13.563823+00:00",
+    "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+    "candidate_match": true,
+    "central_commit": "2af33fae6"
+  },
+  "runtime_interpretation": {
+    "backend_kill": "the supervised dsh desktop-host child pid 60463 was SIGKILLed at 2026-11-29T09:02:53.697838Z",
+    "control_stream": "dsh-gpui stderr records one initial websocket reset then repeated session control stream generation failures with connection refused while the backend stayed dead",
+    "scope_limitation": "the whole supervised backend was killed, matching the oracle backend-controller manual retry model; this probe does not prove websocket-only terminal replacement reconnect or multi-client session journal repair",
+    "terminal_after_kill": "screenshots/08/09/10/11 show Disconnected plus a manual Reconnect control; no panic and the GPUI process stayed alive",
+    "terminal_before_kill": "screenshots/07-terminal-before-kill.png shows a bash terminal and the echoed marker FLEET50_SYNC_BEFORE_KILL, proving terminal create/attach/output input round-trip in the exact binary"
+  },
+  "runtime_state_removed": true,
+  "started_at": "2026-11-29T09:00:50.006364Z",
+  "status": "completed",
+  "stderr_tail": "u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-secret-mask: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-secret-mask\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183630Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-jobs: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-jobs\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183632Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-schedule: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-schedule\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183634Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-session-panel: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-session-panel\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183641Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-goal: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-goal\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183642Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-message-feedback: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-message-feedback\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183643Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-model-selection: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-model-selection\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183645Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-permission: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-permission-presets\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183646Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-agent-preset: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-agent-preset\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183647Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m entry-customization: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-entry-customization\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183648Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-settings-session-log: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-settings-session-log\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183650Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-settings-shell: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-settings-shell\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183653Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-settings-agent-loop: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-settings-agent-loop\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183656Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-settings-subagent: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-settings-subagent\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183657Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-settings-web-search: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-settings-web-search\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183659Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-plan: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-plan\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183660Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-user-questions: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-user-questions\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183661Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m ui-trajectory: cannot resolve product plugin package \\\"@deepseek-ai/dsh-client-ui-trajectory\\\" from /tmp/dsh50-sync-terminal-settings-residual/runtime or /tmp/dsh50-sync-terminal-settings-residual/project\\n\\u{1b}[2m2026-11-29T09:02:42.183662Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m session-checkpoint-policy: mount plugin session-checkpoint-policy: session-checkpoint-policy requires injected service sessions\\n\\u{1b}[2m2026-11-29T09:02:42.183678Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m typert-gateway: missing required services: typert\\n\\u{1b}[2m2026-11-29T09:02:42.183678Z\\u{1b}[0m \\u{1b}[33m WARN\\u{1b}[0m \\u{1b}[2mdsh::desktop\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m api-remotes: missing required services: typertGateway\\n\\u{1b}[2m2026-11-29T09:02:42.183680Z\\u{1b}[0m \\u{1b}[32m INFO\\u{1b}[0m \\u{1b}[2mdsh::runtime_boot\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m profile composition activation diff \\u{1b}[3mcomposed_rows\\u{1b}[0m\\u{1b}[2m=\\u{1b}[0m215 \\u{1b}[3mnative\\u{1b}[0m\\u{1b}[2m=\\u{1b}[0m44 \\u{1b}[3mgroups\\u{1b}[0m\\u{1b}[2m=\\u{1b}[0m0 \\u{1b}[3mintentional_legacy\\u{1b}[0m\\u{1b}[2m=\\u{1b}[0m0 \\u{1b}[3munexpected_legacy\\u{1b}[0m\\u{1b}[2m=\\u{1b}[0m0 \\u{1b}[3minactive\\u{1b}[0m\\u{1b}[2m=\\u{1b}[0m171\\n\\u{1b}[2m2026-11-29T09:02:42.185344Z\\u{1b}[0m \\u{1b}[32m INFO\\u{1b}[0m \\u{1b}[2mdsh_host::server\\u{1b}[0m\\u{1b}[2m:\\u{1b}[0m dsh host ready \\u{1b}[3mbind\\u{1b}[0m\\u{1b}[2m=\\u{1b}[0m127.0.0.1:62636 \\u{1b}[3mprotocol\\u{1b}[0m\\u{1b}[2m=\\u{1b}[0m\\\"http:\\\"\" }\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: IO error: Connection refused (os error 61)\n"
+}

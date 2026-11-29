@@ -1,0 +1,11 @@
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/controller.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/screen.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/stream.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/types.rs
+M	rust/crates/api/terminal-controller/src/units/u004c/client.rs
+M	rust/crates/api/terminal-controller/src/units/u004c/model.rs
+M	rust/crates/api/terminal-controller/src/units/u004c/retention.rs
+M	rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs

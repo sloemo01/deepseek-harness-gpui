@@ -1,0 +1,315 @@
+{
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "central_at_completion": "ce834061a",
+  "defect_total": 317,
+  "direct_central": true,
+  "generated_at": "2026-11-29T09:13:42.615160+00:00",
+  "important_runtime_evidence": {
+    "memory_base_light": "startup peak 933.3 MiB; quiescent base 359.8 MiB; light-use peak 371.3 MiB",
+    "memory_payload": "cold payload launch peak 929.5 MiB; 633.6 MiB logical payload; steady tree 360.1 MiB with 205.5 MiB Node worker",
+    "runtime_smoke": "clean boot/paint, modal compositing, implicit-dismissal blocking, and dsh --version pass",
+    "sync_multiclient": "duplicate follow events fixed; restart projection token aliasing remains"
+  },
+  "lanes": 40,
+  "rows": [
+    {
+      "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+      "defect_count": 10,
+      "lane": "attachment-paste-drop-residual",
+      "status": "fail",
+      "summary": "FAIL: exact static candidate/oracle comparison finds 10 defects. Central 2af33fae narrowed the canonical file-store defect and enlarged composer-local drop handling, but regressed focused clipboard attachment paste (even images), removed the can_accept_drop gate, and discarded upload refusal reasons plus durable file echo references. Document paste/drop routing, path-reference classification, refusal pinning, image/publication durability, and horizontal rail-wheel behavior remain residual. Fresh binaries were hash-verified; runtime interaction was not performed because the shared lock was occupied. No stale binary was used."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 12,
+      "lane": "attachment-picker-chips",
+      "status": "fail",
+      "summary": "Static exact-source comparison fails: GPUI has no File picker contribution, misclassifies pathful files/directories, bypasses live intake gates, lacks operation-token retry/removal cancellation and echo abandon/retire ownership, omits Session access decisions, loses refusal reason/retryability/exact admission copy, and mismatches refusal/lightbox UI. Fleet45 APC-003/APC-004/APC-006/APC-013 are fixed; APC-002/APC-009 are stale because the picker row vanished; APC-001/APC-005/APC-007/APC-008/APC-010/APC-011/APC-012 remain residual. Runtime was blocked by the continuously owned shared lock after freshness verification; no old binary was used."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 5,
+      "lane": "bash-foreground-env-cwd",
+      "status": "fail",
+      "summary": "Exact-candidate mechanical comparison at 2af33fae601a4cfcadca2582fa313f4737286564 revalidates five foreground bash defects as residual: no workingDirectory.ensure/current projection integration for cwd or the sandbox boundary, missing profile/install/Node managed environment facts, no production truncation spill path, contradictory timeout/background schema oracle text, and null exitCode rendered as exit code 0. The decisive bash-sandbox/subprocess/shell-env files are byte-identical to fleet45/fleet48; sandbox_factories.rs changed only in unrelated justification normalization and disabled-background error text. Runtime validation is blocked because the mandated fleet50 manifest/binary does not yet exist; no stale binary was used."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 12,
+      "lane": "bash-jobs-lifecycle-residual",
+      "status": "fail",
+      "summary": "Exact-candidate static comparison is decisive: the production GPUI BrowserBackend command plane uses a fresh registry containing only a primitive foreground bash fallback, with no run_in_background and no job_output/job_list/job_kill. The central native shell/jobs implementation contains real fleet45 remediations, but it is not composed into production and still has direct residual defects in schema/ack text, job_output concurrency, waiter cleanup, error identity, spill projection, cwd projection, and managed environment facts. Production also lacks timeout promotion, process-group/graceful-tree termination, oracle spill behavior, cwd projection, and managed env collection."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 19,
+      "lane": "choose-workspace-picker",
+      "status": "fail",
+      "summary": "FAIL: exact candidate 2af33fa retains all 14 fleet45 workspace-picker defects; it also regresses live open-picker updates, omits seeded non-active workspaces at runtime, and exhibits 3 additional latent lane mismatches; 7 comparisons pass. Runtime binaries were manifest-hash verified at 2026-11-29T08:54:13.563823+00:00; runtime status completed."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 2,
+      "lane": "commands-catalog-residual",
+      "status": "fail",
+      "summary": ""
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 8,
+      "lane": "commands-compact-export-feedback-residual",
+      "status": "fail",
+      "summary": "Static exact-candidate validation fails: commands/execute is not composed and command registries are disconnected; compact/feedback remain nonfunctional through hollow legacy mirroring; unmatched admission, export download hook/menu, archive service/streaming, and desktop export auth defects remain. Runtime validation was blocked because the fleet50 manifest/binary directory was absent; no stale binary was used."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 5,
+      "lane": "commands-goal-plan-permission-residual",
+      "status": "fail",
+      "summary": "FAIL at exact candidate 2af33fae: five static-confirmed goal/plan/permission defects. commands/execute is consumed but uncomposed, commands/list reads an isolated empty registry, permissionPresets/set remains uncomposed, GPUI goal direct remotes are unserved, and U+FEFF parsing remains non-oracle. Fleet50 runtime validation was blocked because the required build manifest was absent; no old binary was used."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 11,
+      "lane": "composer-icons-geometry-residual",
+      "status": "fail",
+      "summary": "FAIL at exact candidate 2af33fae601a4cfcadca2582fa313f4737286564: exact-object static comparison finds 11 residual composer icon/geometry/model/mode-row defects. The fleet45 blank model-icon asset lookup is fixed (data-outline now resolves), but the icon remains unconditionally visible and uncompacted. Runtime visual capture is blocked because /Users/devin/dsh-fleet50-runtime/build-manifest.json was absent in repeated probes; no stale binary or process was used."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 6,
+      "lane": "composer-submit-draft-paste",
+      "status": "fail",
+      "summary": "fail: fleet45 D1/D2/D3 remain residual; command transaction regressed (D4); clipboard image/file paste regressed (D5); per-session draft persistence is absent (D6)."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 4,
+      "lane": "double-escape-cancel-residual",
+      "status": "fail",
+      "summary": "Exact-candidate validation fails: 2af33fae deletes the production double-Escape StopSequence path, leaving Escape as only a drawer-close fallback. stopSequenceMs/reset/generation machinery is absent or orphaned and internally incomplete; response.stop metadata and composer cancellation-failure surfacing remain residual. Runtime status: completed_oracle_mismatch_confirmed."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 10,
+      "lane": "file-glob-grep-tools-residual",
+      "status": "fail",
+      "summary": ""
+    },
+    {
+      "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+      "defect_count": 4,
+      "lane": "file-rwe-tools-residual",
+      "status": "fail",
+      "summary": "FAIL at exact 2af33fae: critical NEW defect RWE-09 \u2014 read/write/edit are entirely absent from the production desktop tool wire (runtime-proven: request/header tools=[bash] only, hallucinated unknown 'file' tool, zero file effects). Root cause: native registrations removed, desktop never wires legacy mirror, and the oracle activation chain is starved in-worker (fs-sandbox inject sandboxPolicy unsatisfiable -> no ctx.fs -> tool-fs never activates). RWE-03 residual-broadened (mirror drops all presentationMeta), RWE-04 residual (empty system prompt runtime-confirmed; prompt captures never consumed natively), RWE-08 residual (sandbox chain broken, runtime-confirmed via permission plugin failure). Fleet45 RWE-01/02/05/06/07 are stale: the defective native reimplementation no longer exists in the production path."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+      "defect_count": 7,
+      "lane": "hero-session-list-visual",
+      "status": "fail",
+      "summary": "FAIL: exact candidate 2af33fa retains six fleet45 visual defect surfaces (HSLG-001/002/003/005/006 unchanged, HSLG-004 worsened) and adds HSLG-007, a new workspace-row hover-action regression. Exact SVG artwork, timestamp bucketing/resting pin, activity precedence, and chip internals pass. Fresh exact-manifest runtime was preverified and captured resting hero/sidebar evidence; hover automation was partially blocked by a repaired harness ctypes bug and then by continuous foreign runtime-lock ownership, but exact static evidence is decisive."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 2,
+      "lane": "memory-base-light",
+      "status": "fail",
+      "summary": "FAIL: exact-candidate serialized fresh boot startup peak 933.3 MiB; quiescent base 359.8 MiB and light-use peak 371.3 MiB versus the 150 MiB budget. fleet45 MEM-BASE-1 classification=residual; MEM-BASE-2 classification=residual. Quiescent growth 0.0 MiB; cleanup remaining 0."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+      "defect_count": 3,
+      "lane": "memory-payload-node-attribution",
+      "status": "fail",
+      "summary": "Exact candidate 2af33fae fails memory/payload validation. A serialized cold isolated launch of the hash-verified exact binary peaked at 929.5 MiB process-tree RSS during system node/npm payload materialization and wrote 633.6 MiB logical payload bytes into DSH_HOME (911.7 MiB including cold npm cache), effectively identical to fleet45 disk and boot-spike class. Steady memory regressed: 360.1 MiB tree versus 305.5 MiB at fleet45, with one process-lifetime Node worker at 205.5 MiB (57.1%) versus 168.3 MiB. Desktop dead-plane exclusions were deleted; runtime materializer entries rose exactly 129 to 172 and client-ui entries 17 to 60. The worker has no metadata retirement, idle reaping, heap bound, or dispose-triggered reap. No worker restart loop or idle leak was observed, and cleanup passed."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 17,
+      "lane": "plugin-install-activate-residual",
+      "status": "fail",
+      "summary": "Static exact-candidate validation failed: 15 of 16 fleet45 defects remain residual, PIM-006 removal lifecycle is fixed, and 2 additional activation/install mismatches were found. Runtime validation was blocked because the fleet50 manifest/binary directory was absent; no stale binary or process was used."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 7,
+      "lane": "plugin-invoke-registry-residual",
+      "status": "fail",
+      "summary": "Exact-candidate static revalidation at 2af33fae confirms seven failing surfaces: production command registry remains disjoint/empty, the formerly passing first-party command catalog regressed, commands/execute is now explicitly not composed while GPUI posts to it, plugin tools and plugin_manager remain absent from the active model registry, plugin_manager authorization is unimplemented, and live command rows still bypass oracle disclosure rendering. commands/list endpoint existence, all 15 pluginManager Remote method names, and basic running/ok/error state mapping pass static comparison. Runtime was blocked because the fleet50 build manifest did not exist; no stale binary was used."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 1,
+      "lane": "prompt-error-cancel-surface",
+      "status": "fail",
+      "summary": "Residual fleet45 defect at exact candidate 2af33fae: object-layer Session.cancel records prompt_error op=stop, but GPUI never consumes it, hardcodes composer toast to None, and routes cancel failures into runtime.error rendered as transcript Row::Error with reversed code: message copy. Relevant blobs changed since fleet48, so this was revalidated from exact source rather than copied. Runtime was blocked because the exact fleet50 manifest/runtime directory was absent; no stale binary was used."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+      "defect_count": 8,
+      "lane": "right-sidebar-panels-residual",
+      "status": "fail",
+      "summary": "Exact-source validation at fleet50 candidate finds all 8 fleet45 right-sidebar panel defects residual: Browser access and carrier, missing-terminal recovery, unknown-tab fallback, files shortcut, unsafe guide centering, guide close-on-reveal, and terminal startup coalescing. Adjacent central browser visual and terminal close/dispose remediation landed but does not close these defects. Fresh exact binaries were verified, but runtime driving was blocked by continuous fleet50 lock contention; no stale binary was used."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 4,
+      "lane": "right-sidebar-start-cards-residual",
+      "status": "fail",
+      "summary": "FAIL: exact candidate source confirms all four fleet45 Start-card defects remain residual: Browser card missing, Workspace files shortcut chip hardcoded to web binding, unsafe overflow centering, and existing-page guide close bypass. Runtime validation was blocked because the exact fleet50 build manifest was absent; no stale binary or GUI process was used."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 3,
+      "lane": "runtime-smoke-version-preview",
+      "status": "fail",
+      "summary": "FAIL: fresh exact-candidate boot/paint, modal compositing, implicit-dismissal blocking, and dsh --version now pass; fleet45 RSVP-004 is fixed. Three high/medium fleet45 defects remain residual: clipped preview content/Continue, broken keyboard isolation/positive acknowledgement, and hardcoded reduced-motion=false. No new lane defect found."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 17,
+      "lane": "settings-chat-effects-popovers",
+      "status": "fail",
+      "summary": {
+        "failures": [
+          "17 open defects; inherited fleet45/47 defect areas remain residual or changed-but-residual",
+          "newly identified fleet50 defects: cycle-only link/performance controls, custom popover keyboard/focus gaps, Enter outside-dismissal gap, read-only font-family rows"
+        ],
+        "passes": [
+          "0 direct copy diffs across scoped locale surfaces",
+          "oracle General row order",
+          "revisioned appearance/theme/font persistence helper",
+          "exact runtime binary freshness",
+          "runtime-visible permission menu open/outside dismissal/risk confirmation"
+        ],
+        "runtime": "partial-pass; risk acknowledgement/persistence interactions inconclusive"
+      }
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 11,
+      "lane": "slash-catalog-residual",
+      "status": "fail",
+      "summary": "Fail: 10 fleet45 slash-catalog defects remain residual at exact candidate 2af33fae601a4cfcadca2582fa313f4737286564, with two of them materially worsened by the central rewrite (/file is now absent entirely rather than a partial hard-coded row, and production definitionId typed alias resolution was deleted), plus one newly identified high-severity no-match empty-menu keyboard trap. Expanded wave26/central support cores for canonical catalogs, independent menu groups, skills, popupSelect, and model popup behavior exist but remain unwired in rust/apps/dsh-gpui. Catalogs still permanently cache failures, skills merge/deduplicate into commands, fuzzy ranking mechanically mismatches oracle fuzzysort, icons/canonical presentation are wrong, frozen/blocked handling is wrong, plus mutates drafts, and loading is aggregate. Runtime was blocked because the required fleet50 manifest/runtime directory was absent at every poll; no stale binary was used."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 6,
+      "lane": "slash-enter-execution-residual",
+      "status": "fail",
+      "summary": "fail: 6 defects revalidated at exact central 2af33fae (D1-D4 residual/changed, D5-D6 new); exact binaries hash-verified, but GUI runtime interaction was blocked by serialized lock contention."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 6,
+      "lane": "stats-pills-elapsed-residual",
+      "status": "fail",
+      "summary": "Exact-candidate static/mechanical oracle comparison passes labels/copy, compact-duration formatting, cache-hit rounding, normal context occupancy fallback/clamping, and production fallback selection. Six defects are present at 2af33fae601a4cfcadca2582fa313f4737286564: the two fleet45 fallback accounting defects remain residual; the two ContextMeter popover dismissal defects remain residual; and the previously fixed StatsPills own-trigger toggle and document-level Escape dismissal have regressed because the suppression workaround was removed and close_stats_popover_on_escape is now dead. Runtime GUI validation is blocked because /Users/devin/dsh-fleet50-runtime/build-manifest.json is absent; no old binary was used."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 2,
+      "lane": "stop-click-cancel-residual",
+      "status": "fail",
+      "summary": ""
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 5,
+      "lane": "stop-render-oracle-residual",
+      "status": "fail",
+      "summary": ""
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 7,
+      "lane": "streaming-autoscroll-residual",
+      "status": "fail",
+      "summary": "FAIL: all six fleet45 streaming/autoscroll defects remain residual at exact central2af 2af33fae; central2af also regressed assistant/reasoning Markdown to a simplified local settled renderer. Runtime validation was blocked because the fleet50 manifest/runtime directory was absent, but exact static production data-flow and gpui ListState evidence is decisive."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 4,
+      "lane": "sync-session-multiclient-residual",
+      "status": "fail",
+      "summary": "fail: 4 residual/changed defects. Runtime at exact candidate confirms SMC-001 duplicate follow events fixed, normal same-process control projection ownership fixed, title projection publication fixed, unary session/events available, duplicate prompt requestId admitted once logically, and rename normalization correct. However restart cold/live projection token aliasing is runtime-confirmed: reading non-activated B returned live A title/workdir/turn state. Static exact-source comparison confirms native follow carrier-loss supervision and native control reconnect mutex-reentry deadlock remain; session/rename still bypasses SessionTitleService supersession."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 8,
+      "lane": "sync-terminal-settings-residual",
+      "status": "fail",
+      "summary": "FAIL at exact 2af33fae: 8 synchronization defects. STS-005 close/create ordering is fixed, terminal carrier reconnect is improved, and settings invalidation shape is present, but session/follow reconnect and journal repair remain absent, assistant stream restart regressed, remote waterfalls are unanswered, terminal cleanup remains non-quiescent, Drop omits controller broadcast, model catalog generation/reset remains wrong, and selectModel emits reasoningEffort:null. Fresh exact-binary runtime smoke proved terminal input/output and backend-crash disconnected surfacing but did not contradict the static defects."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 12,
+      "lane": "terminal-basic-lifecycle-residual",
+      "status": "fail",
+      "summary": ""
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 9,
+      "lane": "thinking-rows-residual",
+      "status": "fail",
+      "summary": "Static exact-commit revalidation confirms all 9 fleet45 thinking/running-row defects remain residual at 2af33fae; wave/candidate changes removed shimmer call sites rather than implementing oracle shimmer. Pure paragraph/signature and closed-duration helpers still pass mechanical corpus comparison. Runtime validation blocked because the fleet50 build manifest/binaries are absent; no stale binary was used."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+      "defect_count": 14,
+      "lane": "tool-rows-residual",
+      "status": "fail",
+      "summary": "All 9 fleet45 tool/activity-row defects remain residual at exact central2af 2af33fae, including critical production bypass of process/activity groups. central2af also introduced 5 regressions in u127a assembly/render: terminal failure promotion, single-file body suppression, AutoReviewDenied presentation, ask_user_question row composition, and running shimmer. Runtime validation was blocked because the serialized runtime lock is held by a live sibling memory lane; the fresh exact binary was verified but not launched."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 10,
+      "lane": "upload-gates-retry-residual",
+      "status": "fail",
+      "summary": "Revalidated mechanically at exact candidate 2af33fae601a4cfcadca2582fa313f4737286564. The active GPUI composer was rewritten to NativeComposerAttachment rather than u119a ConversationController, so fleet45 conclusions were not copied. Fixed: low-level host/HTTP upload gates remain intact; non-continuable subagent intake is refused; continuable subagent images inline; active non-ready attachments no longer inline; upload-held send and acceptance racing remain present. Fail: 10 defects \u2014 hardcoded prompt/cancel access; intake ignores upload-access/locked/machineBusy; File picker command regression; retry supersession lacks operation identity/cancellation; removal/session-switch does not abort uploads; echo-retirement ownership absent; inline-image serialization failure can orphan the echo; FIFO/maxConcurrentFileUploads is bypassed; acceptance can clear ready attachments never captured in the prompt; cross-session attachments are cleared instead of moved/rebound. Runtime validation: the manifest appeared before final execution; the exact verified dsh-gpui binary launched and reached backend Ready with no panic. The scripted input probe did not visibly reach the composer, so it neither confirms nor refutes the static picker defect."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 5,
+      "lane": "usage-panel-dismiss-residual",
+      "status": "fail",
+      "summary": "Static immutable-source validation at exact candidate found 5 open TurnUsagePanel divergences: outside dismissal regression, total Escape dismissal regression/worsening, sibling panel stacking, missing viewport clamp/scroll/flip behavior, and Space keydown-vs-browser-keyup activation timing. fleet45 D6 press-drag behavior is fixed; content/projection rows and session clearing pass. Runtime interaction was blocked because no fleet50 runtime directory/build manifest/build log existed; no stale binary was used."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+      "defect_count": 5,
+      "lane": "workspace-ownership-race",
+      "status": "fail",
+      "summary": "Exact candidate runtime passes no-fault duplicate prevention, foreign-write rejection, and SIGKILL/relaunch blank recovery, but four fleet45 ownership/write-handle defects remain residual and runtime newly exposed projection-token aliasing that copies the held session title onto the minted replacement."
+    },
+    {
+      "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+      "defect_count": 11,
+      "lane": "workspace-relaunch-autoselect",
+      "status": "fail",
+      "summary": "FAIL: exact-binary runtime shows the candidate neither writes nor reads oracle persisted session selection; a seeded nonblank selection is ignored and round2 creates a new session. Static exact-source comparison confirms residual startup cancellation/create/retry/blank/error parity defects plus a new fixed 1.6s unready-catalog regression."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 10,
+      "lane": "workspace-rows-icons-visual",
+      "status": "fail",
+      "summary": "Exact candidate 2af33fae static/mechanical revalidation found 4 passes and 10 row-parity defects: the 9 fleet45 defects remain residual, and workspace hover folder/chevron/action reveal is a new regression caused by replacing working visibility/state handling with display:none plus visibility-only GPUI refinement. Icon artwork, folder open/close selection, base row height/slot, and resting time/pin baseline pass. Runtime was blocked because /Users/devin/dsh-fleet50-runtime/build-manifest.json and its directory were absent at all recorded polls; no stale binary was used. Static failures are exact source/oracle mismatches independent of runtime."
+    },
+    {
+      "binary_built_at": "",
+      "defect_count": 15,
+      "lane": "workspace-search-locale-residual",
+      "status": "fail",
+      "summary": "fail: exact-candidate static/oracle comparison confirms 15 workspace file-search defects remain residual or changed-residual at 2af33fae: Unicode/IME input, empty-state omission wiring, incomplete/failure/pending state integration, localization, count/collation/highlight semantics, row geometry, backend ripgrep contract, noWorkspace, and refresh loading. sidebarFiles dictionaries and currently renderable raw-key coverage pass. fleet45 two-second polling remains fixed, but refresh-loading residual remains. Exact fleet50 runtime manifest/binaries were absent during validation, so no runtime was launched; static evidence is deterministic."
+    }
+  ],
+  "staleness_note": "central advanced 9 commits to ce834061a during validation; exact post-candidate fixes include transcript folding/bash grouping, workspace Files path, tool inspection opening, filesystem skills, session titles, and bridge runtime context. Results exactly validate 2af33fae and stale positive/negative claims on those surfaces must be rechecked.",
+  "status": "complete",
+  "status_counts": {
+    "fail": 40
+  },
+  "workflow": "wfr-bf100760225b4146822d06dee67adc66"
+}

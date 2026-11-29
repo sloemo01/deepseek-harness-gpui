@@ -1,0 +1,21 @@
+  1670	        attachments: Vec<api::PendingSubmissionAttachment>,
+  1671	        attachment_parts: Vec<NativePromptAttachmentPart>,
+  1672	        on_accept: Option<api::session::AcceptCallback>,
+  1673	    ) -> Option<ComposerPromptSubmission> {
+  1674	        let Some(session) = self.session.clone() else {
+  1675	            self.error = Some("Host session is not connected".into());
+  1676	            return None;
+  1677	        };
+  1678	        let submission = session.begin_submission(BeginSubmissionInput {
+  1679	            mode,
+  1680	            text: text.clone(),
+  1681	            attachments,
+  1682	            on_accept,
+  1683	            on_retire: None,
+  1684	        });
+  1685	        Some(ComposerPromptSubmission {
+  1686	            session,
+  1687	            request_id: submission.request_id,
+  1688	            generation: self.session_generation,
+  1689	            mode,
+  1690	            text,

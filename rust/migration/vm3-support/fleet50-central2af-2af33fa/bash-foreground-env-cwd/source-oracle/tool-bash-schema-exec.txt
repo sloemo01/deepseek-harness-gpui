@@ -1,0 +1,166 @@
+   360	        // abort: the model's call is over, so the command goes with it, as
+   361	        // under the deadline kill.
+   362	        await stop('tool call aborted')
+   363	        throw toolAborted()
+   364	      }
+   365	      if ((view.status === 'running' || view.status === 'stopping') && attached.process() === undefined) {
+   366	        // The wait expired while preparation still ran: nothing is running
+   367	        // to keep, so this is the deadline's preparation timeout, with the
+   368	        // settled empty result the executor's own deadline would have given.
+   369	        await stop('timed out during preparation')
+   370	        return {
+   371	          kind: 'foreground' as const,
+   372	          cwd: spec.workdir,
+   373	          exitCode: null,
+   374	          signal: null,
+   375	          timedOut: true,
+   376	          aborted: false,
+   377	          timeoutMs,
+   378	          stdout: { text: '', truncated: false },
+   379	          stderr: { text: '', truncated: false },
+   380	          ...spec.sandboxPolicy !== undefined ? { sandbox: { mode: spec.sandboxPolicy.mode, denied: false } } : {},
+   381	        }
+   382	      }
+   383	      if (view.status === 'running' || view.status === 'stopping') {
+   384	        // The wait timed out: the job keeps running. One consuming read seeds
+   385	        // the result with the output so far, so `job_output` continues exactly
+   386	        // where this result stops.
+   387	        const read = registry.read(attached.id, owner)
+   388	        return {
+   389	          kind: 'promoted' as const,
+   390	          cwd: spec.workdir,
+   391	          jobId: attached.id,
+   392	          timeoutMs,
+   393	          output: renderJobRead(
+   394	            ringDelta(read.chunks), read.lossy, read.job.output.spillPaths ?? [], attached.process()?.sandbox, escalationModes,
+   395	          ),
+   396	        }
+   397	      }
+   398	      // Settled while the call waited: the model never saw the id, so the
+   399	      // record leaves the registry with this result. The process handle keeps
+   400	      // the split streams and classification the foreground result needs.
+   401	      registry.remove(attached.id, owner)
+   402	      const process = attached.process()
+   403	      // No process was published: the starter failed before the spawn. The
+   404	      // original error keeps its class and code, exactly as the foreground
+   405	      // projection would have rejected; a kill before the spawn has only its detail.
+   406	      if (process === undefined) {
+   407	        const failure = attached.failure()
+   408	        throw failure === undefined ? new Error(view.detail) : launchFailure(failure.error, exec.signal)
+   409	      }
+   410	      const result = await process.result().catch((error: unknown) => { throw launchFailure(error, exec.signal) })
+   411	      const stopped = attached.stopped()
+   412	      return { kind: 'foreground' as const, ...canonicalBashResult(result, spec.workdir), ...stopped !== undefined ? { stopped } : {} }
+   413	    }
+   414	    return defineTool({
+   415	      name: 'bash',
+   416	      description: bashDescription(),
+   417	      parameters: {
+   418	        description: {
+   419	          type: 'string',
+   420	          required: true,
+   421	          description: 'Clear, concise description of what this command does in active voice, '
+   422	            + '5-10 words (shown in the UI). Examples: "ls" → "List files in current directory"; '
+   423	            + '"git status" → "Show working tree status"; "npm install" → "Install package dependencies".',
+   424	        },
+   425	        command: { type: 'string', required: true, description: 'The bash command to execute.' },
+   426	        timeoutMs: {
+   427	          type: 'number',
+   428	          description: promote
+   429	            ? 'Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.'
+   430	            : 'Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry.',
+   431	        },
+   432	        workdir: { type: 'string', description: 'Working directory for this command. Defaults to the session workspace; a relative path is resolved against it.' },
+   433	        ...background ? {
+   434	          run_in_background: { type: 'boolean' as const, description: 'Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.' },
+   435	        } : {},
+   436	        ...escalationModes.length > 0 ? {
+   437	          sandbox_permissions: {
+   438	            type: 'string' as const,
+   439	            enum: [...escalationModes],
+   440	            description: sandboxPermissionsDescription('command'),
+   441	          },
+   442	          justification: {
+   443	            type: 'string' as const,
+   444	            description: 'Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. '
+   445	              + 'Use the language of the user’s current request.',
+   446	          },
+   447	        } : {},
+   448	      },
+   449	      output: {
+   450	        schema: {
+   451	          oneOf: [
+   452	            {
+   453	              type: 'object',
+   454	              additionalProperties: false,
+   455	              properties: BACKGROUND_OUTPUT_PROPERTIES,
+   456	            },
+   457	            {
+   458	              type: 'object',
+   459	              additionalProperties: false,
+   460	              properties: {
+   461	                kind: { type: 'string', required: true, const: 'promoted' },
+   462	                cwd: { type: 'string', required: true },
+   463	                jobId: { type: 'string', required: true },
+   464	                timeoutMs: { type: 'number', required: true },
+   465	                output: { type: 'string', required: true },
+   466	              },
+   467	            },
+   468	            {
+   469	              type: 'object',
+   470	              additionalProperties: false,
+   471	              properties: {
+   472	                kind: { type: 'string', required: true, const: 'foreground' },
+   473	                cwd: { type: 'string', required: true },
+   474	                exitCode: { required: true, oneOf: [{ type: 'integer' }, { type: 'null' }] },
+   475	                signal: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
+   476	                timedOut: { type: 'boolean', required: true },
+   477	                aborted: { type: 'boolean', required: true },
+   478	                stopped: { type: 'string' },
+   479	                timeoutMs: { type: 'number', required: true },
+   480	                stdout: {
+   481	                  type: 'object',
+   482	                  additionalProperties: false,
+   483	                  required: true,
+   484	                  properties: {
+   485	                    text: { type: 'string', required: true },
+   486	                    truncated: { type: 'boolean', required: true },
+   487	                    spillPath: { type: 'string' },
+   488	                  },
+   489	                },
+   490	                stderr: {
+   491	                  type: 'object',
+   492	                  additionalProperties: false,
+   493	                  required: true,
+   494	                  properties: {
+   495	                    text: { type: 'string', required: true },
+   496	                    truncated: { type: 'boolean', required: true },
+   497	                    spillPath: { type: 'string' },
+   498	                  },
+   499	                },
+   500	                sandbox: {
+   501	                  type: 'object',
+   502	                  additionalProperties: false,
+   503	                  properties: {
+   504	                    mode: { type: 'string', required: true },
+   505	                    denied: { type: 'boolean', required: true },
+   506	                    enforcement: { type: 'string' },
+   507	                    runnerFailed: { type: 'boolean' },
+   508	                  },
+   509	                },
+   510	              },
+   511	            },
+   512	          ],
+   513	        },
+   514	        render: (_args, value) => [{
+   515	          type: 'text',
+   516	          text: value.kind === 'background'
+   517	            ? `started background job ${value.jobId}`
+   518	            : value.kind === 'promoted'
+   519	              ? renderPromoted(value)
+   520	              : renderResult(value as { kind: 'foreground' } & ShellRunResult, escalationModes),
+   521	        }],
+   522	        presentationMeta: (_args, value) => ({ cwd: value.cwd }),
+   523	      },
+   524	      async execute(args: BashToolArgs, exec) {
+   525	        // Description is display metadata; workdir defaults to the caller's session.

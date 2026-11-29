@@ -1,0 +1,407 @@
+{
+ "locale": {
+  "total_diffs": 0,
+  "locales": {
+   "en": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "zh": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   }
+  }
+ },
+ "chat-settings": {
+  "total_diffs": 0,
+  "locales": {
+   "en": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "zh": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   }
+  }
+ },
+ "theme": {
+  "total_diffs": 0,
+  "locales": {
+   "en": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "zh": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   }
+  }
+ },
+ "shortcuts": {
+  "total_diffs": 0,
+  "locales": {
+   "en": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "zh": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   }
+  }
+ },
+ "actioncards": {
+  "total_diffs": 0,
+  "locales": {
+   "en": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "zh": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   }
+  }
+ },
+ "sessionlog": {
+  "total_diffs": 0,
+  "locales": {
+   "en": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "zh": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   }
+  }
+ },
+ "permission": {
+  "total_diffs": 0,
+  "locales": {
+   "en": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "zh": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   }
+  }
+ },
+ "permission-access": {
+  "total_diffs": 0,
+  "locales": {
+   "en": {
+    "oracle_count": 17,
+    "rust_count": 17,
+    "diff_count": 0
+   },
+   "zh": {
+    "oracle_count": 17,
+    "rust_count": 17,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 17,
+    "rust_count": 17,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 17,
+    "rust_count": 17,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 17,
+    "rust_count": 17,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 17,
+    "rust_count": 17,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 17,
+    "rust_count": 17,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 17,
+    "rust_count": 17,
+    "diff_count": 0
+   }
+  }
+ },
+ "enterbehavior": {
+  "total_diffs": 0,
+  "locales": {
+   "en": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "zh": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   }
+  }
+ }
+}

@@ -1,0 +1,53 @@
+# static mechanical checks
+2026-11-29T08:45:52Z
+## commit
+2af33fae601a4cfcadca2582fa313f4737286564 2026-11-29T00:37:51-08:00 Keep browser resize observers safe across session navigation
+## access-path grep: browser.new/NewBrowser/guide-entry-browser in GPUI main (empty means absent)
+(no matches)
+## browser open/menu/key references in GPUI main
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:89:use dsh_client_ui_chat::browser::{
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:251:use dsh_client_ui_sidebar_browser::units::u169b::{
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:756:                        dsh_client_ui_chat::browser::BrowserAssistantBlock::Text { text } => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:1296:    facts: &[dsh_client_ui_chat::browser::BrowserTurnFacts],
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:4587:    workspace_browser: Entity<WorkspaceBrowser>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:13917:    fn open_browser_page(&mut self) -> String {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:16527:                                    } else if id.starts_with("browser:") {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:16528:                                        this.open_browser_page();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:21008:            KeyBinding::new("secondary-t", NewTerminal, None),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:21009:            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:21065:            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+## production web carrier symbols across rust (targeted; empty means no GPUI consumer)
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:171:    pub fn handle_loaded(&mut self, revision: u64) {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:172:        self.frame.handle_loaded(revision);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:177:    pub fn handle_load_failed(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:183:        self.frame.handle_load_failed(revision, code, description);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121:    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:177:    pub fn handle_loaded(&mut self, revision: u64) {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:185:    pub fn handle_load_failed(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:238:        assert_eq!(frame.pending_requests().len(), 1);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:240:        assert_eq!(frame.pending_requests().len(), 2);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:241:        assert!(!frame.pending_requests()[1].sandboxed);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:249:        let revision = frame.pending_requests()[0].revision;
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:250:        frame.handle_load_failed(revision + 1, Some(1), None);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:252:        frame.handle_load_failed(revision, Some(-3), Some("failed".into()));
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:287:                    .id("browser-native-viewport")
+## TerminalBodyView/MissingTerminal use in integrated main (empty means absent)
+(no matches)
+## safe centering in candidate right sidebar/main (empty means absent)
+(no matches)
+## unavailable fallback occurrences in integrated main
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:16138:                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:16150:                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+## exact files shortcut hardcoding and keys
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:16363:            let files_shortcut_keys: Vec<&str> = if platform == Platform::MacOs {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:16428:                        .child(render_shortcut_keys(&files_shortcut_keys, false, cx)),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:21008:            KeyBinding::new("secondary-t", NewTerminal, None),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:21009:            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:21064:            KeyBinding::new("ctrl-`", NewTerminal, None),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:21065:            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+## BrowserRenderRequest all rust occurrences (proves no consumer outside frame/module)
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:58:pub struct BrowserRenderRequest {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:77:    pending_requests: Vec<BrowserRenderRequest>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121:    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:217:        self.pending_requests.push(BrowserRenderRequest {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-browser/src/units/u169b/mod.rs:22:    BrowserAddressState, BrowserFrameState, BrowserLoadError, BrowserRenderRequest,

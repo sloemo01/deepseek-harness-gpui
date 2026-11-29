@@ -1,0 +1,51 @@
+{
+  "candidate": {
+    "click_action_line": 29,
+    "commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+    "controls_rs_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+    "keyboard_action_line": 31,
+    "main_close_stats_popover_clears_usage_open_turns": false,
+    "main_close_stats_popover_references": 1,
+    "main_escape_clears_usage_open_turns": false,
+    "main_rs_sha256": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc",
+    "panel_absolute_bottom_36_left_0": true,
+    "panel_absolute_line": 246,
+    "panel_deferred_line": 250,
+    "panel_has_max_height_or_scroll": false,
+    "panel_has_viewport_clamp": false,
+    "panel_radius_px_12": true,
+    "usage_has_click_suppression_state": false,
+    "usage_has_close_outside_gesture": false,
+    "usage_has_on_mouse_down_out": false,
+    "usage_rs_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+    "usage_toggle_insert_remove_line": 19928
+  },
+  "fleet45_comparison": {
+    "central_removed_outside_gesture_machine": true,
+    "central_removed_usage_escape_clear": true,
+    "commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "fleet45_escape_region_clears_usage_open_turns": true,
+    "fleet45_usage_has_on_mouse_down_out": true,
+    "usage_rs_byte_identical_to_candidate": false,
+    "usage_rs_sha256": "5d9f7f10c340e12d19cc6c9cc64a2646cd40e26a3f65399a8da4d4552c49c0b5"
+  },
+  "oracle_files": {
+    "TurnUsagePanel.tsx": {
+      "trigger_onclick_line": 47,
+      "uses_useStatDialog_line": 32
+    },
+    "stat-dialog.module.css": {
+      "clamp_scroll_lines": "24-34",
+      "fallback_lines": "106-149",
+      "radius_line": 15
+    },
+    "stat-dialog.ts": {
+      "capture_click_lines": "39-47",
+      "escape_line": 37,
+      "outside_pointer_line": 33
+    },
+    "useDismissOnOutsidePointer.ts": {
+      "pointerdown_close_lines": "24-31"
+    }
+  }
+}

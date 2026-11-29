@@ -1,0 +1,71 @@
+[
+  {
+    "utc": "2026-11-29T08:47:10Z",
+    "event": "manifest-poll",
+    "result": "absent",
+    "path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json"
+  },
+  {
+    "utc": "2026-11-29T08:49:47Z",
+    "event": "manifest-poll",
+    "result": "absent",
+    "path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json"
+  },
+  {
+    "utc": "2026-11-29T08:51:23.639205Z",
+    "event": "binary-built",
+    "source": "fleet50 manifest",
+    "binary": "dsh-gpui"
+  },
+  {
+    "utc": "2026-11-29T08:52:58Z",
+    "event": "central-release-build-log-observed-complete",
+    "result": "exit 0"
+  },
+  {
+    "utc": "2026-11-29T08:53:15.425266Z",
+    "event": "binary-verified",
+    "result": "commit sha256 size mtime matched fleet50 manifest"
+  },
+  {
+    "utc": "2026-11-29T08:53:15Z",
+    "event": "first-serialized-lock-wait-started"
+  },
+  {
+    "utc": "2026-11-29T08:53:08.794249Z",
+    "event": "lock-owner-observed",
+    "owner": "hero-session-list-visual"
+  },
+  {
+    "utc": "2026-11-29T08:53:28Z",
+    "event": "lock-owner-observed",
+    "owner": "memory-payload-node-attribution"
+  },
+  {
+    "utc": "2026-11-29T08:54:45Z",
+    "event": "first-serialized-lock-wait-result",
+    "result": "blocked-shared-runtime-lock-active"
+  },
+  {
+    "utc": "2026-11-29T08:55:16Z",
+    "event": "second-serialized-lock-wait-started",
+    "timeout_seconds": 300
+  },
+  {
+    "utc": "2026-11-29T08:55:20.103810Z",
+    "event": "binary-verified-retry",
+    "result": "commit sha256 size mtime matched refreshed fleet50 manifest",
+    "binary_built_at": "2026-11-29T08:54:13.563823+00:00"
+  },
+  {
+    "utc": "2026-11-29T09:00:20Z",
+    "event": "second-serialized-lock-wait-result",
+    "result": "blocked-shared-runtime-lock-active",
+    "exitcode": 3
+  },
+  {
+    "utc": "2026-11-29T09:00:43.603988Z",
+    "event": "runtime-final",
+    "result": "blocked; no process launched; no screenshots; temp state removed"
+  }
+]

@@ -1,0 +1,65 @@
+[
+  {
+    "check": "Exact square stop SVG rect x3/y3/w10/h10/rx3 in both stop seats",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:558-560,577-579",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1109,1116; rust/crates/ui-prelude/src/generated/icons.rs:337-341,785-789",
+    "result": "FAIL",
+    "fleet45_overlap": "residual; generated icons blob is byte-identical and both input_bar stop seats still consume stop-fill even though input_bar was refactored"
+  },
+  {
+    "check": "primaryStops derivation",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:376",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:175",
+    "result": "PASS",
+    "fleet45_overlap": "still passing"
+  },
+  {
+    "check": "interruptible independent-stop derivation",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:383",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:192-193",
+    "result": "PASS",
+    "fleet45_overlap": "still passing"
+  },
+  {
+    "check": "Stop/Send hidden when session access excludes cancel/prompt",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:63-65,548,564; packages/client/ui-conversation/README.md:103; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:1419-1445",
+    "candidate_ref": "rust/apps/dsh-gpui/src/main.rs:18837-18839; rust/crates/api/remote-access/src/units/u009a/mod.rs:556-561; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:237-241,1100",
+    "result": "FAIL",
+    "fleet45_overlap": "residual and slightly expanded: prompt/cancel remain hardcoded false; unlike the fleet45 excerpt, current main.rs has no fileUploads/upload access projection either"
+  },
+  {
+    "check": "primaryDisabled stop availability",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:66,381-382; packages/client/ui-conversation/src/client/apply.ts:469-480,559",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:187-191",
+    "result": "PASS-WITH-CAVEAT",
+    "fleet45_overlap": "same caveat as fleet45: expression is observably equivalent in Session-backed states; hardwired access facts are the defect"
+  },
+  {
+    "check": "Stop tooltip renders stopKeys keycaps and joined tooltip name",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:59,549,565; packages/client/ui-conversation/src/client/apply.ts:286-295; packages/client/ui-primitives/src/Tooltip.tsx:217-224; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:1161-1178",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:520-536,700-703,1100-1112,1146-1156",
+    "result": "FAIL",
+    "fleet45_overlap": "residual; exact ComposerTooltip region is unchanged from fleet45"
+  },
+  {
+    "check": "Native button aria/keyboard semantics: focusable, Enter/Space activation, aria-label/aria-busy",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:550-556,566-574; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:822-828,1163-1174",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:654-704,1100-1112,1146-1156",
+    "result": "FAIL",
+    "fleet45_overlap": "residual; exact circular-button region is unchanged from fleet45 even though input_bar.rs as a whole changed"
+  },
+  {
+    "check": "Mouse-down editor-focus preservation and click-to-Stop event",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:328,555,572-574",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:635-650,925-936,1100-1112,1146-1156",
+    "result": "PASS-WITH-CAVEAT",
+    "fleet45_overlap": "changed at this candidate; fleet45 had direct on_mouse_down propagation stop on the stop seats, while 2af33fae removes it. Static click emitters remain and the card mouse-down refocuses the editor, but runtime click cancellation impact is owned by the stop-click-cancel lane"
+  },
+  {
+    "check": "Running blocked composer keeps Stop primary with a retained draft",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx:153-173; packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:158,376; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:1396-1408",
+    "candidate_ref": "rust/apps/dsh-gpui/src/main.rs:18820; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:155-157,175",
+    "result": "FAIL",
+    "fleet45_overlap": "newly identified in fleet50; the same hardcoded blocked=false existed in fleet45/fleet48 but was outside their reported matrix"
+  }
+]

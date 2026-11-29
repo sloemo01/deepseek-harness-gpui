@@ -1,0 +1,10 @@
+# exact candidate metadata
+commit=2af33fae601a4cfcadca2582fa313f4737286564
+parents=e624e1da6d101c4751744d1e4449d404f885d935
+author_date=2026-11-29T00:37:50-08:00
+subject=Keep browser resize observers safe across session navigation
+
+# oracle metadata
+commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+author_date=2026-11-22T16:50:28+08:00
+subject=Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2

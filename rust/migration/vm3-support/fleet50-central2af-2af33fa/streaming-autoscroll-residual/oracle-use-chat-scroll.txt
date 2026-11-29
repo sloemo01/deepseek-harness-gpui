@@ -1,0 +1,36 @@
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:75-109
+    75	      && current.steeringId !== previous?.submissionId
+    76	    const submissionInput = current.submissionId !== null && current.submissionId !== previous?.submissionId
+    77	      && current.submissionId !== previous?.steeringId
+    78	    const ownInput = (current.lastIsUser && current.lastKey !== previous?.lastKey) || steeringInput || submissionInput
+    79	    if (reading.pending && !ownInput) return
+    80	    content.current.applied = current
+    81	    if (current.isOpen && !content.current.opened) {
+    82	      content.current.opened = true
+    83	      navigation.reset()
+    84	      reading.restore()
+    85	      return
+    86	    }
+    87	    if (ownInput) {
+    88	      navigation.cancel()
+    89	      if (current.deferCompletedTurns && reading.followInputFold(true)) return
+    90	      // Steering lands at once: the running Turn keeps streaming above its echo, and that growth would push
+    91	      // the echo down under a native animation.
+    92	      const steering = steeringInput || (submissionInput && current.submissionSteers)
+    93	      reading.followTail(current.deferCompletedTurns && !steering ? 'smooth' : 'instant')
+    94	      return
+    95	    }
+    96	    if (navigation.contentCommitted()) {
+    97	      navigation.reconcile()
+    98	      return
+    99	    }
+   100	    const tipChanged = previous === null || current.isOpen !== previous.isOpen
+   101	      || current.firstSeq !== previous.firstSeq || current.lastKey !== previous.lastKey
+   102	      || current.order.length !== previous.order.length || current.running !== previous.running
+   103	      || current.steeringId !== previous.steeringId || current.submissionId !== previous.submissionId
+   104	    if (tipChanged && reading.followingTail) {
+   105	      navigation.cancel()
+   106	      if (current.deferCompletedTurns && reading.followInputFold(false)) return
+   107	      reading.followTail()
+   108	    } else navigation.reconcile()
+   109	  }, [reading, navigation])

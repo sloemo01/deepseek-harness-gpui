@@ -1,0 +1,60 @@
+{
+ "total_diffs": 0,
+ "locales": {
+  "en": {
+   "oracle_count": 56,
+   "rust_count": 56,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "zh": {
+   "oracle_count": 56,
+   "rust_count": 56,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "ja": {
+   "oracle_count": 56,
+   "rust_count": 56,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "es": {
+   "oracle_count": 56,
+   "rust_count": 56,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "fr": {
+   "oracle_count": 56,
+   "rust_count": 56,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "de": {
+   "oracle_count": 56,
+   "rust_count": 56,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "ru": {
+   "oracle_count": 56,
+   "rust_count": 56,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "pt": {
+   "oracle_count": 56,
+   "rust_count": 56,
+   "diff_count": 0,
+   "diffs": []
+  }
+ },
+ "oracle_path": "packages/client/ui-shortcuts/src/client/locales.ts",
+ "rust_path": "rust/crates/client/ui-shortcuts/src/units/u142c/copy.rs",
+ "prefix": "",
+ "oracle_sha256": "cdca3894ed33cffd9ac1ff0b5a5036a87983861ece01e518ea467cb6ed0f2338",
+ "rust_sha256": "d31215f83b4081f59316e57c56e829a3cb3fdfb5ad2b5856f18b20195092806e",
+ "oracle_blob": "6261df423a9834f7a3105bb2680ee5add9cd13a0",
+ "rust_blob": "de6ea5e94f3925897c239c4627de66654c29d563"
+}

@@ -1,0 +1,150 @@
+# exact candidate 2af33fae601a4cfcadca2582fa313f4737286564 rust/crates/goal/command-goal/src/units/u035b/mod.rs
+# sha256 1da5a5629e8d92becce201d6f853b0082de5921b1fafc3192306194cc7d3a79d
+
+## lines 150-170
+  150	    }
+  151	}
+  152	
+  153	impl std::error::Error for GoalError {}
+  154	
+  155	/// The goal-domain seam the command drives. One instance is bound to one agent;
+  156	/// the native goal service adapter implements this against its durable store.
+  157	///
+  158	/// Every method may fail with a typed [`GoalError`]. The command converts all
+  159	/// expected rejections into command errors and rethrows `GOAL_STATE_CORRUPT`.
+  160	pub trait GoalDomain {
+  161	    fn get(&mut self) -> Result<Option<GoalView>, GoalError>;
+  162	    fn create(&mut self, objective: &str) -> Result<GoalView, GoalError>;
+  163	    fn edit(&mut self, reference: &GoalRef, objective: &str) -> Result<GoalView, GoalError>;
+  164	    fn pause(&mut self, reference: &GoalRef) -> Result<GoalView, GoalError>;
+  165	    fn resume(&mut self, reference: &GoalRef) -> Result<GoalView, GoalError>;
+  166	    fn clear(&mut self, reference: &GoalRef) -> Result<(), GoalError>;
+  167	}
+  168	
+  169	/// Human command result kind, mirroring `CommandResult['kind']`.
+  170	#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+
+## lines 258-305
+  258	/// Case-insensitive exact match against one ASCII control word.
+  259	fn is_control(input: &str, word: &str) -> bool {
+  260	    input.eq_ignore_ascii_case(word)
+  261	}
+  262	
+  263	/// Match the oracle regex `/^edit(?=\s)/iu`: the first four characters fold to
+  264	/// ASCII `edit` and a whitespace character follows. Returns the untrimmed rest.
+  265	fn edit_rest(input: &str) -> Option<&str> {
+  266	    let mut chars = input.char_indices();
+  267	    let mut folded = String::new();
+  268	    for _ in 0..4 {
+  269	        match chars.next() {
+  270	            Some((_, c)) => folded.push(c.to_ascii_lowercase()),
+  271	            None => return None,
+  272	        }
+  273	    }
+  274	    if folded != "edit" {
+  275	        return None;
+  276	    }
+  277	    match chars.next() {
+  278	        Some((_, c)) if c.is_whitespace() => {
+  279	            // The first four characters are ASCII, so the rest starts at byte 4.
+  280	            Some(&input[4..])
+  281	        }
+  282	        _ => None,
+  283	    }
+  284	}
+  285	
+  286	/// Parse only the grammar owned by `/goal`; arbitrary other input is an objective.
+  287	///
+  288	/// `raw_input` is the verbatim text after the command name, exactly as the
+  289	/// command runtime's `parseCommand` split provides it.
+  290	pub fn parse_goal_command(raw_input: &str) -> GoalCommand {
+  291	    let input = raw_input.trim();
+  292	    if input.is_empty() {
+  293	        return GoalCommand::Show;
+  294	    }
+  295	    if is_control(input, "clear") {
+  296	        return GoalCommand::Clear;
+  297	    }
+  298	    if is_control(input, "pause") {
+  299	        return GoalCommand::Pause;
+  300	    }
+  301	    if is_control(input, "resume") {
+  302	        return GoalCommand::Resume;
+  303	    }
+  304	    if is_control(input, "edit") {
+  305	        return GoalCommand::InvalidEdit;
+
+## lines 418-490
+  418	pub fn execute_goal_command(
+  419	    domain: &mut dyn GoalDomain,
+  420	    invocation: &CommandInvocation,
+  421	    followup: &mut dyn FnMut(ObjectiveFollowup),
+  422	) -> Result<CommandResult, GoalError> {
+  423	    let command = parse_goal_command(&invocation.raw_input);
+  424	    if !invocation.attachments.is_empty()
+  425	        && !matches!(
+  426	            command,
+  427	            GoalCommand::Create { .. } | GoalCommand::Edit { .. }
+  428	        )
+  429	    {
+  430	        return Ok(CommandResult::error(ATTACHMENTS_REQUIRE_OBJECTIVE_TEXT));
+  431	    }
+  432	
+  433	    /// Submit the invocation's admitted composer attachments as one
+  434	    /// model-visible user message ahead of the goal's next round.
+  435	    fn submit_objective_attachments(
+  436	        invocation: &CommandInvocation,
+  437	        followup: &mut dyn FnMut(ObjectiveFollowup),
+  438	    ) {
+  439	        if let Some(message) = objective_followup(&invocation.attachments) {
+  440	            followup(message);
+  441	        }
+  442	    }
+  443	
+  444	    // The oracle wraps the whole dispatch in one try/catch: typed domain
+  445	    // rejections convert to a single invalid-state command error, while
+  446	    // corruption rethrows. `dispatch` below is that try body.
+  447	    fn dispatch(
+  448	        domain: &mut dyn GoalDomain,
+  449	        invocation: &CommandInvocation,
+  450	        command: &GoalCommand,
+  451	        followup: &mut dyn FnMut(ObjectiveFollowup),
+  452	    ) -> Result<CommandResult, GoalError> {
+  453	        let current = domain.get()?;
+  454	        match command {
+  455	            GoalCommand::Show => Ok(match current {
+  456	                None => CommandResult::success(format!("No goal is currently set.\n{USAGE}")),
+  457	                Some(goal) => render_goal("Goal", &goal),
+  458	            }),
+  459	            GoalCommand::InvalidEdit => Ok(CommandResult::error(format!(
+  460	                "Goal editing requires a replacement objective.\n{USAGE}"
+  461	            ))),
+  462	            GoalCommand::Create { objective } => {
+  463	                if let Some(current) = &current {
+  464	                    if current.phase != GoalPhase::Complete {
+  465	                        return Ok(CommandResult::error(format!(
+  466	                            "A goal is already {}. Use /goal edit <objective> to change it or /goal clear before replacing it.",
+  467	                            phase_label(current.phase)
+  468	                        )));
+  469	                    }
+  470	                }
+  471	                let created = domain.create(objective)?;
+  472	                submit_objective_attachments(invocation, followup);
+  473	                Ok(render_goal("Goal created", &created))
+  474	            }
+  475	            GoalCommand::Edit { objective } => {
+  476	                let Some(current) = current else {
+  477	                    return Ok(missing_goal("edit"));
+  478	                };
+  479	                if current.phase == GoalPhase::Complete {
+  480	                    let replaced = domain.create(objective)?;
+  481	                    submit_objective_attachments(invocation, followup);
+  482	                    return Ok(render_goal("Goal created", &replaced));
+  483	                }
+  484	                let edited = domain.edit(&goal_ref(&current), objective)?;
+  485	                submit_objective_attachments(invocation, followup);
+  486	                Ok(render_goal("Goal updated", &edited))
+  487	            }
+  488	            GoalCommand::Pause => {
+  489	                let Some(current) = current else {
+  490	                    return Ok(missing_goal("pause"));

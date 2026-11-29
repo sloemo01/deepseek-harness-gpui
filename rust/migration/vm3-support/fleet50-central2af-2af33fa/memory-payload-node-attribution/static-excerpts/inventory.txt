@@ -1,0 +1,187 @@
+### inventory.rs 1-21 contract
+     1	//! Explicit composition and compatibility inventory for shipped profiles.
+     2	//!
+     3	//! The inventory is deliberately data-only and static: lookup adds no heap
+     4	//! allocation, network access, package inspection, or background work to boot.
+     5	//! Rows enter this list only as an intentional compatibility admission. A
+     6	//! first-party row absent from both the native factory registry and this list
+     7	//! fails closed instead of silently reaching Node.
+     8	
+     9	use crate::units::u093a::Composition;
+    10	use dsh_vendor_loader::units::u101b::Registry;
+    11	
+    12	/// One exact module name admitted to the legacy JavaScript boundary.
+    13	#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    14	pub struct LegacyAdmission {
+    15	    pub name: &'static str,
+    16	    pub reason: &'static str,
+    17	}
+    18	
+    19	/// Exact legacy admissions covering rows present in shipped composition data.
+    20	/// Linear lookup over this small static table is allocation-free and bounded.
+    21	pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
+### inventory.rs 630-736 tail/lookup
+   630	    LegacyAdmission {
+   631	        name: "@deepseek-ai/dsh-tool-office",
+   632	        reason: "first-party product compatibility admission pending native factory implementation",
+   633	    },
+   634	    LegacyAdmission {
+   635	        name: "@deepseek-ai/dsh-tool-present",
+   636	        reason: "first-party product compatibility admission pending native factory implementation",
+   637	    },
+   638	    LegacyAdmission {
+   639	        name: "@deepseek-ai/dsh-tool-pwsh-persistent",
+   640	        reason: "first-party product compatibility admission pending native factory implementation",
+   641	    },
+   642	    LegacyAdmission {
+   643	        name: "@deepseek-ai/dsh-tool-schedule",
+   644	        reason: "first-party product compatibility admission pending native factory implementation",
+   645	    },
+   646	    LegacyAdmission {
+   647	        name: "@deepseek-ai/dsh-tool-session-control",
+   648	        reason: "first-party product compatibility admission pending native factory implementation",
+   649	    },
+   650	    LegacyAdmission {
+   651	        name: "@deepseek-ai/dsh-tool-skill",
+   652	        reason: "first-party product compatibility admission pending native factory implementation",
+   653	    },
+   654	    LegacyAdmission {
+   655	        name: "@deepseek-ai/dsh-tool-subagent",
+   656	        reason: "first-party product compatibility admission pending native factory implementation",
+   657	    },
+   658	    LegacyAdmission {
+   659	        name: "@deepseek-ai/dsh-tool-subagent-control",
+   660	        reason: "first-party product compatibility admission pending native factory implementation",
+   661	    },
+   662	    LegacyAdmission {
+   663	        name: "@deepseek-ai/dsh-tool-subagent/model-selection-settings",
+   664	        reason: "first-party product compatibility admission pending native factory implementation",
+   665	    },
+   666	    LegacyAdmission {
+   667	        name: "@deepseek-ai/dsh-tool-todo",
+   668	        reason: "first-party product compatibility admission pending native factory implementation",
+   669	    },
+   670	    LegacyAdmission {
+   671	        name: "@deepseek-ai/dsh-tool-web",
+   672	        reason: "first-party product compatibility admission pending native factory implementation",
+   673	    },
+   674	    LegacyAdmission {
+   675	        name: "@deepseek-ai/dsh-tool-workflow",
+   676	        reason: "first-party product compatibility admission pending native factory implementation",
+   677	    },
+   678	    LegacyAdmission {
+   679	        name: "@deepseek-ai/dsh-tool-workspace-dependencies",
+   680	        reason: "first-party product compatibility admission pending native factory implementation",
+   681	    },
+   682	    LegacyAdmission {
+   683	        name: "@deepseek-ai/dsh-typert-loader",
+   684	        reason: "first-party product compatibility admission pending native factory implementation",
+   685	    },
+   686	    LegacyAdmission {
+   687	        name: "@deepseek-ai/dsh-typert-registry",
+   688	        reason: "first-party product compatibility admission pending native factory implementation",
+   689	    },
+   690	    LegacyAdmission {
+   691	        name: "@deepseek-ai/dsh-upstream-skills",
+   692	        reason: "first-party product compatibility admission pending native factory implementation",
+   693	    },
+   694	    LegacyAdmission {
+   695	        name: "@deepseek-ai/dsh-user-questions",
+   696	        reason: "first-party product compatibility admission pending native factory implementation",
+   697	    },
+   698	    LegacyAdmission {
+   699	        name: "@deepseek-ai/dsh-web",
+   700	        reason: "first-party product compatibility admission pending native factory implementation",
+   701	    },
+   702	    LegacyAdmission {
+   703	        name: "@deepseek-ai/dsh-web-deepseek-api",
+   704	        reason: "first-party product compatibility admission pending native factory implementation",
+   705	    },
+   706	    LegacyAdmission {
+   707	        name: "@deepseek-ai/dsh-web-fetch-http",
+   708	        reason: "first-party product compatibility admission pending native factory implementation",
+   709	    },
+   710	    LegacyAdmission {
+   711	        name: "@deepseek-ai/dsh-web-search-deepseek",
+   712	        reason: "first-party product compatibility admission pending native factory implementation",
+   713	    },
+   714	    LegacyAdmission {
+   715	        name: "@deepseek-ai/dsh-workflow-ptc",
+   716	        reason: "first-party product compatibility admission pending native factory implementation",
+   717	    },
+   718	    LegacyAdmission {
+   719	        name: "@deepseek-ai/dsh-working-directory",
+   720	        reason: "first-party product compatibility admission pending native factory implementation",
+   721	    },
+   722	    LegacyAdmission {
+   723	        name: "@deepseek-ai/dsh-workspace",
+   724	        reason: "first-party product compatibility admission pending native factory implementation",
+   725	    },
+   726	    LegacyAdmission {
+   727	        name: "@deepseek-ai/dsh-workspace-changes",
+   728	        reason: "first-party product compatibility admission pending native factory implementation",
+   729	    },
+   730	];
+   731	
+   732	pub fn legacy_admission(name: &str) -> Option<&'static LegacyAdmission> {
+   733	    EXPLICIT_LEGACY_ADMISSIONS
+   734	        .iter()
+   735	        .find(|admission| admission.name == name)
+   736	}
+### inventory_composition 755-810
+   755	/// Inventory the actual composed tree, including rows later disabled by an
+   756	/// expression. The vec is bounded by the patch input and dropped with boot
+   757	/// diagnostics; no cache or process-global state is retained.
+   758	pub fn inventory_composition(
+   759	    composition: &Composition,
+   760	    registry: &Registry,
+   761	) -> Vec<CompositionInventoryRow> {
+   762	    fn rows(
+   763	        values: &[dsh_prelude::serde_json::Value],
+   764	        registry: &Registry,
+   765	        output: &mut Vec<CompositionInventoryRow>,
+   766	    ) {
+   767	        for value in values {
+   768	            let Some(name) = value["name"].as_str() else {
+   769	                continue;
+   770	            };
+   771	            let id = value["id"].as_str().unwrap_or("<anonymous>").to_owned();
+   772	            if value["group"].as_bool() == Some(true) {
+   773	                output.push(CompositionInventoryRow {
+   774	                    id,
+   775	                    name: name.to_owned(),
+   776	                    resolution: CompositionResolution::DeclarativeGroup,
+   777	                    admission_reason: None,
+   778	                });
+   779	                if let Some(children) = value["config"].as_array() {
+   780	                    rows(children, registry, output);
+   781	                }
+   782	                continue;
+   783	            }
+   784	            let (resolution, admission_reason) = if registry.has_native(name) {
+   785	                (CompositionResolution::NativeFactory, None)
+   786	            } else if let Some(admission) = legacy_admission(name) {
+   787	                (
+   788	                    CompositionResolution::AdmittedLegacy,
+   789	                    Some(admission.reason),
+   790	                )
+   791	            } else {
+   792	                (CompositionResolution::UnadmittedLegacy, None)
+   793	            };
+   794	            output.push(CompositionInventoryRow {
+   795	                id,
+   796	                name: name.to_owned(),
+   797	                resolution,
+   798	                admission_reason,
+   799	            });
+   800	        }
+   801	    }
+   802	    let mut output = Vec::new();
+   803	    rows(&composition.tree.entries, registry, &mut output);
+   804	    output
+   805	}
+   806	
+   807	/// Activation outcome used by the boot diff.
+   808	#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+   809	pub enum BootDiffResolution {
+   810	    NativeFactory,

@@ -1,0 +1,21 @@
+ 19500	                                }),
+ 19501	                        )
+ 19502	                        .child(self.agent_preset_seat.clone())
+ 19503	                        .child({
+ 19504	                            let shell = cx.weak_entity();
+ 19505	                            div()
+ 19506	                                .size_full()
+ 19507	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+ 19508	                                    style.bg(gpui::blue().opacity(0.08))
+ 19509	                                })
+ 19510	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+ 19511	                                    let paths = paths.paths().to_vec();
+ 19512	                                    let _ = shell.update(cx, |this, cx| {
+ 19513	                                        this.intake_composer_paths(&paths, cx);
+ 19514	                                    });
+ 19515	                                })
+ 19516	                                .child(self.composer(true, column, &snapshot, window, cx))
+ 19517	                        }),
+ 19518	                )
+ 19519	                .into_any_element()
+ 19520	        } else if self.session_view == NativeSessionView::Trajectory {

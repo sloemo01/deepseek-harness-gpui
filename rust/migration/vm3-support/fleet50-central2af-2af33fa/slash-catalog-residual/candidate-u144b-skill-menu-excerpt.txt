@@ -1,0 +1,110 @@
+--- rust/crates/client/ui-commands/src/units/u144b/skill_menu.rs:57-80 at 2af33fae601a4cfcadca2582fa313f4737286564
+    57	/// One skill row plus the exact plain-text payload its pick inserts.
+    58	#[derive(Clone, Debug, Eq, PartialEq)]
+    59	pub struct SkillCandidate {
+    60	    /// Serializable input-trigger row. Oracle skill rows carry no label,
+    61	    /// icon, hint, section, value, or drill affordance.
+    62	    pub row: InputTriggerCandidate,
+    63	    /// Literal replacement text (`/name `) inserted by a settling pick.
+    64	    pub insertion: String,
+    65	}
+    66	
+    67	/// The exact text payload returned by the oracle skill source's `onPick`.
+    68	pub fn skill_insertion_text(name: &str) -> String {
+    69	    format!("/{name} ")
+    70	}
+    71	
+    72	/// The input-trigger outcome of picking a skill: plain text, with completion
+    73	/// closed. Skills never claim command mode and never enter host command
+    74	/// execution client-side; the Host pre-step boundary expands the literal line.
+    75	pub fn skill_pick_outcome(name: &str) -> PickOutcome {
+    76	    PickOutcome::Text {
+    77	        text: skill_insertion_text(name),
+    78	        continue_completion: false,
+    79	    }
+    80	}
+
+--- rust/crates/client/ui-commands/src/units/u144b/skill_menu.rs:82-112 at 2af33fae601a4cfcadca2582fa313f4737286564
+    82	/// Project a settled skill catalog into menu rows. The oracle indexes only
+    83	/// skill names through the shared text-search ranker; descriptions affect
+    84	/// display but never matching. User-only entries prefix their description
+    85	/// with the already-localized user-only marker supplied by the skill plugin.
+    86	pub fn skill_candidates(
+    87	    catalog: &[SkillCatalogEntry],
+    88	    query: &str,
+    89	    user_only_label: &str,
+    90	) -> Vec<SkillCandidate> {
+    91	    let index = TextSearchIndex::new(catalog.to_vec(), |skill| SearchKeys {
+    92	        fuzzy: vec![Some(skill.name.clone())],
+    93	        substring: Vec::new(),
+    94	    });
+    95	    index
+    96	        .search(query)
+    97	        .into_iter()
+    98	        .map(|skill| {
+    99	            let description = if skill.model_invocable {
+   100	                skill.description.clone()
+   101	            } else {
+   102	                format!("{user_only_label} · {}", skill.description)
+   103	            };
+   104	            let mut row = InputTriggerCandidate::new(skill.name.clone());
+   105	            row.description = Some(description);
+   106	            SkillCandidate {
+   107	                row,
+   108	                insertion: skill_insertion_text(&skill.name),
+   109	            }
+   110	        })
+   111	        .collect()
+   112	}
+
+--- rust/crates/client/ui-commands/src/units/u144b/skill_menu.rs:125-174 at 2af33fae601a4cfcadca2582fa313f4737286564
+   125	/// Compose the complete slash surface from the effective command catalog,
+   126	/// client command registry, and settled skill catalog. `query` is the text
+   127	/// after `/`; command position filtering applies only to command rows because
+   128	/// the oracle skill source has no leading-input concept.
+   129	pub fn slash_menu_projection(
+   130	    catalog: &[HostDescriptor],
+   131	    registry: &CommandUiRegistry,
+   132	    session: &ClientSessionContext,
+   133	    skills: &[SkillCatalogEntry],
+   134	    query: &str,
+   135	    position: TriggerPosition,
+   136	    locale: CommandLocale,
+   137	    user_only_label: &str,
+   138	) -> Result<SlashMenuProjection, CandidateCollision> {
+   139	    Ok(SlashMenuProjection {
+   140	        commands: candidates_detailed(catalog, registry, session, query, position, locale)?,
+   141	        skills: skill_candidates(skills, query, user_only_label),
+   142	    })
+   143	}
+   144	
+   145	/// Project the settled surface as oracle input-trigger groups. Both groups
+   146	/// use their source-default title behavior: sectioned empty-query command
+   147	/// rows suppress the command heading visually, while unsectioned typed rows
+   148	/// and the skill group render localized `slash.menu` source titles. Empty
+   149	/// ready groups remain in the roster; the trigger view drops them exactly as
+   150	/// the browser reducer does.
+   151	pub fn slash_menu_groups(projection: &SlashMenuProjection) -> Vec<MenuGroup> {
+   152	    vec![
+   153	        MenuGroup {
+   154	            source: COMMAND_SOURCE_NAME.to_string(),
+   155	            show_group_title: true,
+   156	            status: MenuGroupStatus::Ready,
+   157	            items: projection
+   158	                .commands
+   159	                .iter()
+   160	                .map(|detail| detail.row.clone())
+   161	                .collect(),
+   162	        },
+   163	        MenuGroup {
+   164	            source: SKILL_SOURCE_NAME.to_string(),
+   165	            show_group_title: true,
+   166	            status: MenuGroupStatus::Ready,
+   167	            items: projection
+   168	                .skills
+   169	                .iter()
+   170	                .map(|detail| detail.row.clone())
+   171	                .collect(),
+   172	        },
+   173	    ]
+   174	}

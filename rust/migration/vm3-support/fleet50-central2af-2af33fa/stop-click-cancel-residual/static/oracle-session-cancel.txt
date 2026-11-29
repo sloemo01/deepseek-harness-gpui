@@ -1,0 +1,25 @@
+--- packages/api/session-controller/src/client/sessions/session.ts:371-388
+  371	  /**
+  372	   * Stop the active turn while the Host preserves pending inbox work; failures
+  373	   * land in promptError (same error-strip display slot). A subagent address
+  374	   * routes through `subagents.interruptByUser`, authorized on the target Session
+  375	   * without requiring a live parent Agent.
+  376	   * @returns the cancel result.
+  377	   */
+  378	  async cancel(): Promise<RemoteResult<{ accepted: true }>> {
+  379	    const address = this.address
+  380	    const result = address !== undefined
+  381	      ? await this.remote.subagents.interruptByUser(address.childSessionId)
+  382	      : await this.remote.session.cancel({ sessionId: this.sessionId })
+  383	    if (!result.ok) {
+  384	      this.promptError = { op: 'stop', error: result.error }
+  385	      this.notifier.markDirty()
+  386	    }
+  387	    return result
+  388	  }
+--- packages/api/session-controller/src/client/sessions/session.ts:1063-1067
+ 1063	      historyWasPartial: this.historyWasPartial,
+ 1064	      loadingOlder: this.loadingOlder,
+ 1065	      historyLoadStatus: this.historyLoadStatus,
+ 1066	      promptError: this.promptError,
+ 1067	      blank: this.blankBit,

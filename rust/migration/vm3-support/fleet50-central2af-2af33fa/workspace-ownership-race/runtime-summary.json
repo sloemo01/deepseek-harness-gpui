@@ -1,0 +1,110 @@
+{
+  "generated_at": "2026-11-29T09:00:04.349668+00:00",
+  "runtime_status": "completed",
+  "started_at": "2026-11-29T08:53:46Z",
+  "finished_at": "2026-11-29T08:56:38Z",
+  "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+  "binary_verified_at": "2026-11-29T08:53:46Z",
+  "binary_sha256": "d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370",
+  "manifest_candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "runtime_lock": {
+    "acquired": true,
+    "checked_at": "2026-11-29T08:56:19Z",
+    "owner_observed_or_written": "lane=workspace-ownership-race\npid=28644\nacquired=2026-11-29T08:56:19Z\n",
+    "path": "/tmp/dsh50-runtime-lock",
+    "waited_seconds": 153.11420488357544
+  },
+  "launches": {
+    "launch_a": {
+      "launched_at": "2026-11-29T08:56:19Z",
+      "ready_at": "2026-11-29T08:56:33Z",
+      "url": "http://127.0.0.1:61199"
+    },
+    "launch_b": {
+      "launched_at": "2026-11-29T08:56:33Z",
+      "ready_at": "2026-11-29T08:56:35Z",
+      "url": "http://127.0.0.1:61211"
+    },
+    "launch_c": {
+      "launched_at": "2026-11-29T08:56:35Z",
+      "ready_at": "2026-11-29T08:56:38Z",
+      "url": "http://127.0.0.1:61241"
+    }
+  },
+  "host_a_killed_at": "2026-11-29T08:56:35Z",
+  "same_process_concurrent_create": {
+    "all_initial_id": true,
+    "distinct_ids": [
+      "wo-held-1795942579"
+    ],
+    "errors": [],
+    "ids": [
+      "wo-held-1795942579",
+      "wo-held-1795942579",
+      "wo-held-1795942579",
+      "wo-held-1795942579",
+      "wo-held-1795942579",
+      "wo-held-1795942579",
+      "wo-held-1795942579",
+      "wo-held-1795942579"
+    ],
+    "response_count": 8
+  },
+  "cross_process_create_assessment": {
+    "error_code": null,
+    "is_error": false,
+    "minted_replacement_expected": true,
+    "returned_session_id": "session-dd8b897c-3331-4fe8-b5a2-f2f7a3b2bcee",
+    "reused_held_session": false
+  },
+  "cross_process_rename_assessment": {
+    "error_code": "session/unavailable",
+    "oracle_expected_error_code": "session/writer-held",
+    "succeeded": false
+  },
+  "cross_process_rename_while_writer_held": {
+    "__remote_error__": {
+      "code": "session/unavailable",
+      "details": {},
+      "message": "session \"wo-held-1795942579\" is already owned by an active write handle"
+    }
+  },
+  "owner_rename": {
+    "seq": 0,
+    "title": "owner rename"
+  },
+  "relaunch_reclaim_assessment": {
+    "error_code": null,
+    "is_error": false,
+    "returned_session_id": "wo-held-1795942579",
+    "reused_prior_blank": true
+  },
+  "events_assessment": {
+    "cross_process_rename_occurrences": 0,
+    "owner_rename_occurrences": 1,
+    "turn_start_occurrences": 0
+  },
+  "session_list_assessment": {
+    "held_occurrences": 1,
+    "ids_containing_suffix": [
+      "wo-held-1795942579"
+    ]
+  },
+  "session_list_projection_identity": [
+    {
+      "sessionId": "wo-held-1795942579",
+      "outer_title": null,
+      "projection_title": "owner rename",
+      "projection_asOfSeq": 0,
+      "agentAvailable": true
+    },
+    {
+      "sessionId": "session-dd8b897c-3331-4fe8-b5a2-f2f7a3b2bcee",
+      "outer_title": null,
+      "projection_title": "owner rename",
+      "projection_asOfSeq": -1,
+      "agentAvailable": false
+    }
+  ],
+  "host_log_note": "host stderr artifacts were redacted for local web auth tokens after copying"
+}

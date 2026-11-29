@@ -1,0 +1,168 @@
+{
+  "lane": "stats-pills-elapsed-residual",
+  "status": "fail",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_checkout_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "validated_at": "2026-11-29T08:47:55.862674Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/stats-pills-elapsed-residual",
+  "summary": "Exact-candidate static/mechanical oracle comparison passes labels/copy, compact-duration formatting, cache-hit rounding, normal context occupancy fallback/clamping, and production fallback selection. Six defects are present at 2af33fae601a4cfcadca2582fa313f4737286564: the two fleet45 fallback accounting defects remain residual; the two ContextMeter popover dismissal defects remain residual; and the previously fixed StatsPills own-trigger toggle and document-level Escape dismissal have regressed because the suppression workaround was removed and close_stats_popover_on_escape is now dead. Runtime GUI validation is blocked because /Users/devin/dsh-fleet50-runtime/build-manifest.json is absent; no old binary was used.",
+  "defect_count": 6,
+  "defects": [
+    {
+      "id": "defect.fallback-decode-missing-start",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "candidate_classification": "residual",
+      "surface": "windowed stats fallback decode accounting when stepStartTime is absent",
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:73-81",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:219-228; rust/apps/dsh-gpui/src/main.rs:18759-18762",
+      "reproduction_steps": [
+        "Ensure durable sessionStats projection is absent so production GPUI selects derive_stats_from_browser_rows at main.rs:18759-18762.",
+        "Use a settled assistant browser row with stepStartTime=null, firstTokenTime=1800, completedTime=4800, outputTokens=60.",
+        "Observe activity/decode-speed accounting in the stats popover."
+      ],
+      "expected": "Oracle computes decodeMs=3000 and decodeTokens=60 from firstTokenTime alone.",
+      "actual": "Candidate nests decode accumulation inside the stepStartTime+firstTokenTime tuple, so decodeMs=0 and decodeTokens=0.",
+      "mechanical_expected": {
+        "llm_ms": 0,
+        "tool_ms": 0,
+        "ttft_ms": 0,
+        "ttft_steps": 0,
+        "decode_ms": 3000,
+        "decode_tokens": 60
+      },
+      "mechanical_actual": {
+        "llm_ms": 0,
+        "tool_ms": 0,
+        "ttft_ms": 0,
+        "ttft_steps": 0,
+        "decode_ms": 0,
+        "decode_tokens": 0,
+        "decode_nested_in_source": true
+      }
+    },
+    {
+      "id": "defect.fallback-recursive-tool-time",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "candidate_classification": "residual",
+      "surface": "windowed stats fallback recursive nested tool time",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:197-205,231-233; candidate unit expectation at stats_pills.rs:990 is 3500",
+      "reproduction_steps": [
+        "Ensure durable sessionStats projection is absent.",
+        "Use one root browser tool row with callTime=4000/resultTime=7000 and a nested subcall with callTime=5000/resultTime=5500.",
+        "Observe tool time in the activity statistics popover."
+      ],
+      "expected": "Oracle counts only direct compatibility tool-result nodes: 3000 ms.",
+      "actual": "Candidate recursively adds nested subcalls through tool_wall_ms: 3500 ms; its own unit test now explicitly expects 3500.",
+      "mechanical_expected": {
+        "llm_ms": 3800,
+        "tool_ms": 3000,
+        "ttft_ms": 800,
+        "ttft_steps": 1,
+        "decode_ms": 3000,
+        "decode_tokens": 60
+      },
+      "mechanical_actual": {
+        "llm_ms": 3800,
+        "tool_ms": 3500,
+        "ttft_ms": 800,
+        "ttft_steps": 1,
+        "decode_ms": 3000,
+        "decode_tokens": 60,
+        "recursive_tool_source": true
+      }
+    },
+    {
+      "id": "defect.stats-popover-trigger-toggle",
+      "status": "fail",
+      "fleet45_overlap": "stale",
+      "candidate_classification": "new regression at candidate",
+      "surface": "StatsPills popover dismissal by its own trigger",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-47",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:562-578,703,786; rust/crates/client/ui-chat/src/units/u116b/controls.rs no longer carries click_mouse_down_position; gpui 0.2.2 src/elements/div.rs:221-235",
+      "reproduction_steps": [
+        "Open the activity or usage stats popover by pressing its pill.",
+        "Press the same pill again."
+      ],
+      "expected": "Oracle treats the trigger as inside the root, so the second trigger activation toggles the popover closed.",
+      "actual": "Candidate removed the fleet45/fleet48 ToggleAt/CloseOutside/suppressed_toggle workaround. GPUI on_mouse_down_out is capture-phase outside the panel; the capture close is followed by the same click bubble Toggle, reopening the popover."
+    },
+    {
+      "id": "defect.stats-popover-escape-scope",
+      "status": "fail",
+      "fleet45_overlap": "stale",
+      "candidate_classification": "new regression at candidate",
+      "surface": "StatsPills popover Escape dismissal scope",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-47",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:7637-7644 (dead close method),9554-9564,20480-20481; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:786-791",
+      "reproduction_steps": [
+        "Open a stats popover.",
+        "Move keyboard focus away from the stats pill without causing an outside pointer dismissal (for example Tab).",
+        "Press Escape."
+      ],
+      "expected": "Oracle document-level keydown listener closes the popover regardless of focus while open.",
+      "actual": "Candidate still defines close_stats_popover_on_escape but never invokes it (`self.close_stats_popover_on_escape(` absent). Root escape_key_down only calls close_drawer_surface, which does not close composer stats; trigger-local Escape cannot fire after focus leaves the trigger."
+    },
+    {
+      "id": "defect.context-popover-trigger-toggle",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "candidate_classification": "residual",
+      "surface": "ContextMeter popover dismissal by its own trigger",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324,479; gpui 0.2.2 src/elements/div.rs:221-235",
+      "reproduction_steps": [
+        "Open the ContextMeter popover by pressing the context trigger.",
+        "Press the same context trigger again."
+      ],
+      "expected": "Oracle treats the trigger as inside the root, so the second trigger activation toggles the popover closed; this is explicitly tested.",
+      "actual": "Candidate uses plain Toggle on the trigger and panel-only capture-phase on_mouse_down_out Close. The outside close is followed by the trigger click toggle, reopening the popover."
+    },
+    {
+      "id": "defect.context-popover-escape-scope",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "candidate_classification": "residual",
+      "surface": "ContextMeter popover Escape dismissal scope",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:325-329; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1194-1200; rust/apps/dsh-gpui/src/main.rs:9554-9564",
+      "reproduction_steps": [
+        "Open the ContextMeter popover.",
+        "Move keyboard focus away from the trigger without causing an outside pointer dismissal (for example Tab).",
+        "Press Escape."
+      ],
+      "expected": "Oracle document-level keydown listener closes the popover regardless of focus while open.",
+      "actual": "Candidate Escape handler remains attached to the trigger. InputBar dispatch only applies explicit Toggle/Close gestures, and shell escape_key_down/close_stats_popover_on_escape does not close context_meter."
+    }
+  ],
+  "mechanical_summary": {
+    "pass": 9,
+    "fail": 6,
+    "warning": 4,
+    "counted_defects": 6
+  },
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "binary_built_at": "",
+  "binary": null,
+  "runtime": {
+    "status": "blocked",
+    "reason": "build manifest absent; runtime directory absent",
+    "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+    "launch_time": null,
+    "screenshot_time": null,
+    "lock_acquired": false
+  },
+  "artifacts": [
+    "mechanical_compare.json",
+    "pass-fail-matrix.json",
+    "defects.json",
+    "evidence.md",
+    "rust-candidate-excerpts.txt",
+    "oracle-excerpts.txt",
+    "commands.txt",
+    "runtime-manifest-checks.log"
+  ]
+}

@@ -1,0 +1,91 @@
+   820	    pub turn_window: Option<SessionTurnWindow>,
+   821	}
+   822	
+   823	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   824	#[serde(rename_all = "camelCase")]
+   825	pub struct SessionFollowRequest {
+   826	    pub address: SessionAddress,
+   827	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   828	    pub activate: Option<bool>,
+   829	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   830	    pub assistant_stream: Option<bool>,
+   831	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   832	    pub max_messages: Option<usize>,
+   833	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   834	    pub turn_window: Option<SessionTurnWindow>,
+   835	}
+   836	
+   837	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   838	#[serde(rename_all = "camelCase")]
+   839	pub struct SessionAssistantStreamAttempt {
+   840	    pub attempt_id: LlmAttemptId,
+   841	    pub started_after_seq: SessionSeqCursor,
+   842	    pub turn: u32,
+   843	    pub step: u32,
+   844	    pub next_index: u64,
+   845	    #[serde(default)]
+   846	    pub stream: Vec<JsonValue>,
+   847	}
+   848	
+   849	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   850	#[serde(rename_all = "camelCase")]
+   851	pub struct SessionAssistantStreamBaseline {
+   852	    pub revision: u64,
+   853	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   854	    pub active_attempt: Option<SessionAssistantStreamAttempt>,
+   855	}
+   856	
+   857	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   858	#[serde(
+   859	    tag = "kind",
+   860	    rename_all = "camelCase",
+   861	    rename_all_fields = "camelCase"
+   862	)]
+   863	pub enum AssistantStreamOutcome {
+   864	    Committed {
+   865	        event_type: AssistantCommitEventType,
+   866	        seq: i64,
+   867	    },
+   868	    Abandoned,
+   869	}
+   870	
+   871	#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   872	pub enum AssistantCommitEventType {
+   873	    #[serde(rename = "assistant/message")]
+   874	    Message,
+   875	    #[serde(rename = "assistant/attempt")]
+   876	    Attempt,
+   877	}
+   878	
+   879	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   880	#[serde(
+   881	    tag = "type",
+   882	    rename_all = "camelCase",
+   883	    rename_all_fields = "camelCase"
+   884	)]
+   885	pub enum SessionAssistantStreamFrame {
+   886	    Start {
+   887	        attempt_id: LlmAttemptId,
+   888	        revision: u64,
+   889	        started_after_seq: SessionSeqCursor,
+   890	        turn: u32,
+   891	        step: u32,
+   892	    },
+   893	    Chunk {
+   894	        attempt_id: LlmAttemptId,
+   895	        revision: u64,
+   896	        index: u64,
+   897	        time: i64,
+   898	        chunk: JsonValue,
+   899	    },
+   900	    End {
+   901	        attempt_id: LlmAttemptId,
+   902	        revision: u64,
+   903	        index: u64,
+   904	        outcome: AssistantStreamOutcome,
+   905	    },
+   906	}
+   907	
+   908	/// One contiguous backwards page of a Session log.
+   909	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   910	#[serde(rename_all = "camelCase")]

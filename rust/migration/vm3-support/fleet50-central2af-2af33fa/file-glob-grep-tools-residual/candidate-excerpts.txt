@@ -1,0 +1,1207 @@
+Exact candidate excerpts; lines produced by git show 2af33fae601a4cfcadca2582fa313f4737286564:path | nl -ba
+
+=== rust/crates/cordis/src/js_bridge/node_worker.rs: tool capture drops behavior ===
+  2769	function makeToolsProjection() {
+  2770	  const registrations = new Map();
+  2771	  return {
+  2772	    __bridgeProjection: 'tools',
+  2773	    register(definition, options) {
+  2774	      if (!definition || typeof definition !== 'object') {
+  2775	        throw new TypeError('tools.register expects a tool definition object');
+  2776	      }
+  2777	      if (typeof definition.name !== 'string' || definition.name.length === 0) {
+  2778	        throw new TypeError('tools.register definition requires a name');
+  2779	      }
+  2780	      if (registrations.has(definition.name)) {
+  2781	        throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+  2782	      }
+  2783	      const callbackId = `tool-cb-${nextCallbackId++}`;
+  2784	      toolCallbacks.set(callbackId, definition);
+  2785	      registrations.set(definition.name, { definition, callbackId });
+  2786	      const activation = activationContext.getStore();
+  2787	      if (activation) {
+  2788	        activation.toolCaptures.push({
+  2789	          callbackId,
+  2790	          name: definition.name,
+  2791	          description: typeof definition.description === 'string' ? definition.description : '',
+  2792	          parameters: sanitizeJson(definition.parameters ?? {}),
+  2793	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+  2794	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+  2795	          deferLoading: definition.deferLoading === true ? true : undefined,
+  2796	          hasRender: typeof definition.output?.render === 'function',
+  2797	        });
+  2798	        activation.disposers.push(() => {
+  2799	          toolCallbacks.delete(callbackId);
+  2800	          registrations.delete(definition.name);
+  2801	        });
+  2802	      }
+  2803	      return () => {
+  2804	        toolCallbacks.delete(callbackId);
+  2805	        registrations.delete(definition.name);
+  2806	      };
+  2807	    },
+  2808	    get(name, scope) {
+  2809	      return registrations.get(name)?.definition;
+  2810	    },
+  2811	    has(name) {
+  2812	      return registrations.has(name);
+  2813	    },
+  2814	    *entries() {
+  2815	      for (const [name, record] of registrations) {
+  2816	        yield [name, record.definition];
+  2817	      }
+  2818	    },
+  2819	  };
+  2820	}
+
+=== rust/crates/cordis/src/js_bridge/mod.rs: serializable capture shape ===
+   416	/// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+   417	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   418	#[serde(rename_all = "camelCase")]
+   419	pub struct JsToolCapture {
+   420	    pub callback_id: String,
+   421	    pub name: String,
+   422	    pub description: String,
+   423	    pub parameters: Map<String, Value>,
+   424	    pub output_schema: Value,
+   425	    #[serde(default)]
+   426	    pub timeout_ms: Option<f64>,
+   427	    #[serde(default)]
+   428	    pub defer_loading: Option<bool>,
+   429	    #[serde(default)]
+   430	    pub has_render: bool,
+   431	}
+
+=== rust/crates/core/tools/src/units/u022a/js_mirror.rs: private cwd service, dropped metadata/presenters ===
+    43	pub struct ToolRegistryMirror {
+    44	    registry: ToolRegistry,
+    45	    registrations: Mutex<Vec<ToolRegistration>>,
+    46	    working_directory: Arc<WorkingDirectoryService>,
+    47	}
+    48	
+    49	impl ToolRegistryMirror {
+    50	    pub fn new(registry: ToolRegistry) -> Arc<Self> {
+    51	        let launch_directory = std::env::current_dir()
+    52	            .expect("launch directory must resolve for the working-directory service")
+    53	            .to_string_lossy()
+    54	            .into_owned();
+    55	        let service_directory = launch_directory.clone();
+    56	        let working_directory = WorkingDirectoryService::new(
+    57	            Arc::new(HostFsFacade),
+    58	            WorkingDirectoryConfig {
+    59	                default_directory: Some(service_directory),
+    60	            },
+    61	            move || launch_directory,
+    62	            None,
+    63	        )
+    64	        .expect("absolute launch directory constructs the working-directory service");
+    65	        Arc::new(Self {
+    66	            registry,
+    67	            registrations: Mutex::new(Vec::new()),
+    68	            working_directory,
+    69	        })
+    70	    }
+    71	
+    72	    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    73	    pub fn mirrored_count(&self) -> usize {
+    74	        self.registrations.lock().expect("mirror poisoned").len()
+    75	    }
+    76	}
+    77	
+    78	struct MirrorToolInvocationHost {
+    79	    working_directory: Arc<WorkingDirectoryService>,
+    80	    agent: Arc<dyn AgentFacade>,
+    81	}
+    82	
+    83	#[async_trait]
+    84	impl JsToolInvocationHost for MirrorToolInvocationHost {
+    85	    async fn invoke_service(
+    86	        &self,
+    87	        service: &str,
+    88	        method: &str,
+    89	        args: Value,
+    90	    ) -> Result<Value, String> {
+    91	        if service != "workingDirectory" {
+    92	            return Err(format!("unsupported native service projection {service}"));
+    93	        }
+    94	        match method {
+    95	            "ensure" => self
+    96	                .working_directory
+    97	                .ensure(self.agent.clone(), None)
+    98	                .await
+    99	                .map(Value::String)
+   100	                .map_err(|error| error.message),
+   101	            "set" => {
+   102	                let Some(path) = args.get("path").and_then(Value::as_str) else {
+   103	                    return Err("workingDirectory.set requires a string path".to_owned());
+   104	                };
+   105	                self.working_directory
+   106	                    .set(self.agent.clone(), path, None)
+   107	                    .await
+   108	                    .map(Value::String)
+   109	                    .map_err(|error| error.message)
+   110	            }
+   111	            _ => Err(format!(
+   112	                "unsupported workingDirectory method projection {method}"
+   113	            )),
+   114	        }
+   115	    }
+   116	}
+   273	        let definition = ToolDefinition {
+   274	            name: capture.name.clone(),
+   275	            description: capture.description.clone(),
+   276	            parameters: capture.parameters.clone(),
+   277	            defer_loading: capture.defer_loading,
+   278	            timeout_ms: capture.timeout_ms,
+   279	            output: ToolOutputDefinition {
+   280	                schema: capture.output_schema.clone(),
+   281	                render: Arc::new(render),
+   282	                presentation_meta: None,
+   283	            },
+   284	            execute: Arc::new(execute),
+   285	            project_content: None,
+   286	            finalize_content: None,
+   287	            is_concurrency_safe: None,
+   288	            present_call: None,
+   289	            present_result: None,
+   290	        };
+   291	        let registration = self
+   292	            .registry
+   293	            .register(Arc::new(definition))
+   294	            .map_err(|error| error.message)?;
+   295	        self.registrations
+   296	            .lock()
+   297	            .expect("mirror poisoned")
+   298	            .push(registration);
+   299	        Ok(())
+
+=== rust/crates/cordis/src/js_bridge/node_worker.rs: worker-local lifecycle waterfall ===
+  2147	function resolveEventDispatch(type, args) {
+  2148	  const thisArg = typeof args[0] === 'object' || typeof args[0] === 'function' ? args.shift() : null;
+  2149	  const name = args.shift();
+  2150	  if ((typeof name !== 'string' || !name.startsWith('internal/')) && lifecycleListeners.get('internal/dispatch')?.length) {
+  2151	    workerEvents.emit('internal/dispatch', type, name, args, thisArg);
+  2152	  }
+  2153	  const filter = thisArg?.[CORDIS_FILTER_SYMBOL];
+  2154	  const callbacks = [...(lifecycleListeners.get(name) ?? [])]
+  2155	    .filter((hook) => hook.global || !filter || filter.call(thisArg, hook.ctx))
+  2156	    .map((hook) => {
+  2157	      if (hook.activation === undefined) return hook.callback;
+  2158	      // Oracle listener execution resumes the registering fiber. Registrations
+  2159	      // made by a lazy `internal/service` listener therefore belong to that
+  2160	      // listener's activation, not to whichever provider activation emitted
+  2161	      // the service binding.
+  2162	      return function (...args) {
+  2163	        return activationContext.run(hook.activation, () => Reflect.apply(hook.callback, this, args));
+  2164	      };
+  2165	    });
+  2166	  return [thisArg, callbacks, name];
+  2167	}
+  2168	
+  2169	function registerEventListener(name, listener, options, ctx) {
+  2170	  if (typeof listener !== 'function') return () => false;
+  2171	  const normalized = normalizeListenerOptions(options);
+  2172	  const hook = { ctx, callback: listener, activation: activationContext.getStore(), ...normalized };
+  2173	  const hooks = lifecycleListeners.get(name) ?? [];
+  2174	  if (!lifecycleListeners.has(name)) lifecycleListeners.set(name, hooks);
+  2175	  if (normalized.prepend) hooks.unshift(hook);
+  2176	  else hooks.push(hook);
+  2177	  return () => {
+  2178	    const current = lifecycleListeners.get(name);
+  2179	    if (!current) return false;
+  2180	    const index = current.indexOf(hook);
+  2181	    if (index < 0) return false;
+  2182	    current.splice(index, 1);
+  2183	    if (current.length === 0) lifecycleListeners.delete(name);
+  2184	    return true;
+  2185	  };
+  2186	}
+  2187	
+  2188	const workerEvents = {
+  2189	  dispatch(type, args) {
+  2190	    const [thisArg, callbacks] = resolveEventDispatch(type, args);
+  2191	    return callbacks.map((callback) => callback.bind(thisArg));
+  2192	  },
+  2193	  async parallel(...args) {
+  2194	    const [thisArg, callbacks, name] = resolveEventDispatch('parallel', args);
+  2195	    const results = await Promise.allSettled(callbacks.map(async (callback) => Reflect.apply(callback, thisArg, args)));
+  2196	    const errors = results.filter((result) => result.status === 'rejected');
+  2197	    if (!errors.length) return;
+  2198	    const label = typeof name === 'symbol' ? String(name) : `"${name}"`;
+  2199	    throw new AggregateError(errors.map((error) => error.reason), `one or more listeners of event ${label} failed`);
+  2200	  },
+  2201	  emit(...args) {
+  2202	    const [thisArg, callbacks] = resolveEventDispatch('emit', args);
+  2203	    for (const callback of callbacks) Reflect.apply(callback, thisArg, args);
+  2204	  },
+  2205	  async serial(...args) {
+  2206	    const [thisArg, callbacks] = resolveEventDispatch('serial', args);
+  2207	    for (const callback of callbacks) {
+  2208	      const result = await Reflect.apply(callback, thisArg, args);
+  2209	      if (isBailed(result)) return result;
+  2210	    }
+  2211	    return undefined;
+  2212	  },
+  2213	  bail(...args) {
+  2214	    const [thisArg, callbacks] = resolveEventDispatch('bail', args);
+  2215	    for (const callback of callbacks) {
+  2216	      const result = Reflect.apply(callback, thisArg, args);
+  2217	      if (isBailed(result)) return result;
+  2218	    }
+  2219	    return undefined;
+  2220	  },
+  2221	  waterfall(...args) {
+  2222	    const [thisArg, callbacks] = resolveEventDispatch('waterfall', args);
+  2223	    const inner = args.pop() ?? (() => undefined);
+  2224	    const pending = [...callbacks];
+  2225	    const dispatch = () => {
+  2226	      const callback = pending.shift();
+  2227	      if (!callback) return inner();
+  2228	      let called = false;
+  2229	      const next = () => {
+  2230	        if (called) throw new Error('next() called multiple times');
+  2231	        called = true;
+  2232	        return dispatch();
+  2233	      };
+  2234	      return Reflect.apply(callback, thisArg, [...args, next]);
+  2235	    };
+  2236	    return dispatch();
+  2237	  },
+  2238	  on(name, listener, options) {
+  2239	    const dispose = registerEventListener(name, listener, options, activationContext.getStore()?.ctx ?? null);
+  2240	    if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
+  2241	    return dispose;
+  2242	  },
+  2243	  once(name, listener, options) {
+  2244	    let dispose = () => false;
+  2245	    dispose = this.on(name, function (...args) {
+  2246	      dispose();
+  2247	      return listener.apply(this, args);
+  2248	    }, options);
+  2249	    return dispose;
+  2250	  },
+
+=== rust/crates/core/tools/src/units/u022b/pipeline.rs: native post-execute listener set ===
+   462	    async fn run_post_execute(&self, input: &PostExecuteInput) -> PostExecuteOutput {
+   463	        let listeners = self
+   464	            .post_execute_listeners
+   465	            .lock()
+   466	            .expect("post-execute listeners poisoned")
+   467	            .clone();
+   468	        let fallback = move || -> BoxFuture<'_, PostExecuteOutput> {
+   469	            Box::pin(async move { Ok(PostToolDecision::default()) })
+   470	        };
+   471	        dispatch_waterfall(&listeners, input, Next::new(fallback)).await
+   472	    }
+   652	    async fn post_execute(
+   653	        &self,
+   654	        exec: &ToolRunContext,
+   655	        result: ToolExecutionResult,
+   656	    ) -> Result<ToolExecutionResult, HarnessError> {
+   657	        let input = PostExecuteInput {
+   658	            exec: exec.clone(),
+   659	            result: result.clone(),
+   660	        };
+   661	        let decision = self.run_post_execute(&input).await?;
+   662	        match decision {
+   663	            PostToolDecision::Block {
+   664	                feedback,
+   665	                info,
+   666	                additional_contexts,
+   667	            } => {
+   668	                let message = failure_message_from_content(&feedback);
+   669	                let mut blocked = ToolExecutionResult {
+   670	                    is_error: true,
+   671	                    value: None,
+   672	                    error: Some(super::contracts::ToolFailure { message, info }),
+   673	                    content: feedback,
+   674	                    meta: None,
+   675	                    additional_contexts,
+   676	                    concludes_turn: None,
+   677	                    canonical_token: None,
+   678	                };
+   679	                blocked = self.materialize_final_result(blocked);
+   680	                Ok(self.mark_canonical(exec, blocked))
+   681	            }
+   682	            PostToolDecision::Accept {
+   683	                content,
+   684	                value,
+   685	                additional_contexts,
+   686	            } => {
+   687	                if content.is_some() && value.is_some() {
+   688	                    return Err(HarnessError::type_error(
+   689	                        "tools/post-execute accept decision cannot replace both value and content",
+   690	                    ));
+   691	                }
+   692	                let mut contexts = result.additional_contexts.clone();
+   693	                contexts.extend(additional_contexts);
+   694	                if let Some(value) = value {
+   695	                    if result.is_error {
+   696	                        return Err(HarnessError::type_error(
+   697	                            "tools/post-execute cannot replace the value of a failed result",
+   698	                        ));
+   699	                    }
+   700	                    let Some(tool) = self.resolve_execution(
+   701	                        &exec.name,
+   702	                        exec.agent.as_deref(),
+   703	                        exec.parent.is_some(),
+   704	                        exec.tool_set.as_ref(),
+   705	                    ) else {
+   706	                        return Err(tool_not_found_error(&exec.name, None));
+   707	                    };
+   708	                    let mut replaced = self.create_success_result(exec, &tool, value)?;
+   709	                    if !contexts.is_empty() {
+   710	                        replaced.additional_contexts = contexts;
+   711	                    }
+   712	                    return Ok(self.mark_canonical(exec, replaced));
+   713	                }
+   714	                let mut accepted = result;
+   715	                if let Some(content) = content {
+   716	                    accepted.content = content;
+   717	                }
+   718	                if !contexts.is_empty() {
+   719	                    accepted.additional_contexts = contexts;
+   720	                }
+   721	                Ok(self.mark_canonical(exec, accepted))
+   722	            }
+   723	        }
+   724	    }
+   899	    fn create_success_result(
+   900	        &self,
+   901	        exec: &ToolRunContext,
+   902	        tool: &ToolDefinition,
+   903	        value: Value,
+   904	    ) -> Result<ToolExecutionResult, HarnessError> {
+   905	        let violations = validate_json_schema_value(&tool.output.schema, &value, "value");
+   906	        if !violations.is_empty() {
+   907	            return Err(tool_output_error(&tool.name, &violations));
+   908	        }
+   909	        let content = (tool.output.render)(&exec.arguments, &value)
+   910	            .map_err(|error| projection_error(&tool.name, "render", error))?;
+   911	        let meta = match &tool.output.presentation_meta {
+   912	            Some(projector) => Some(
+   913	                projector(&exec.arguments, &value)
+   914	                    .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+   915	            ),
+   916	            None => None,
+   917	        };
+   918	        let mut result = ToolExecutionResult::success(value, content);
+   919	        result.meta = meta;
+   920	        if exec.concludes_turn() {
+   921	            result.concludes_turn = Some(true);
+   922	        }
+   923	        Ok(self.mark_canonical(exec, self.materialize_final_result(result)))
+   924	    }
+
+=== rust/crates/cordis/src/js_bridge/node_worker.rs: pushEvent accepted names ===
+  2554	function applyPushEvent(event) {
+  2555	  if (!event || typeof event.name !== 'string') return;
+  2556	  if (event.name === 'agents/snapshot') applyAgentSnapshot(event.args);
+  2557	  else if (event.name === 'subagents/snapshot') applySubagentSnapshot(event.args);
+  2558	  else if (event.name === 'webUpgradeSocket') deliverUpgradeSocketEvent(event.args);
+  2559	}
+  4708	function installBridgeProjections(scope, scopeServices) {
+  4709	  const startupHost = scope?.services?.webStartup?.host;
+  4710	  if (typeof startupHost === 'string' && startupHost.length > 0) {
+  4711	    bridgeBindHost = startupHost;
+  4712	  }
+  4713	  const names = scope?.serviceNames ?? [];
+  4714	  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+  4715	    serviceRegistry.tools = makeToolsProjection();
+  4716	    serviceOwners.set('tools', 'bridge-projection');
+  4717	  }
+  4718	  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+  4719	    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+  4720	    serviceOwners.set('systemPrompt', 'bridge-projection');
+  4721	  }
+  4722	  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+  4723	    serviceRegistry.commands = makeCommandsProjection();
+  4724	    serviceOwners.set('commands', 'bridge-projection');
+  4725	  }
+  4726	  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+  4727	    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+  4728	    serviceOwners.set('sessionProjections', 'bridge-projection');
+  4729	  }
+  4730	  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+  4731	    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+  4732	    serviceOwners.set('workingDirectory', 'bridge-projection');
+  4733	  }
+  4734	  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+  4735	    serviceRegistry.connection = makeConnectionProjection();
+  4736	    serviceOwners.set('connection', 'bridge-projection');
+  4737	  }
+  4738	  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+  4739	    serviceRegistry['connection.authentication'] = {};
+  4740	    serviceOwners.set('connection.authentication', 'bridge-projection');
+  4741	  }
+  4742	  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+  4743	    serviceRegistry.webServer = makeWebServerProjection(scope);
+  4744	    serviceOwners.set('webServer', 'bridge-projection');
+  4745	  }
+  4746	  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+  4747	    serviceRegistry.connection = makeConnectionProjection();
+  4748	    serviceOwners.set('connection', 'bridge-projection');
+  4749	  }
+  4750	  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+  4751	    serviceRegistry.llm = makeLlmProjection();
+  4752	    serviceOwners.set('llm', 'bridge-projection');
+  4753	  }
+  4754	  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+  4755	    serviceRegistry.approval = makeApprovalProjection();
+  4756	    serviceOwners.set('approval', 'bridge-projection');
+  4757	  }
+  4758	  if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+  4759	    serviceRegistry.credentials = makeCredentialsProjection();
+  4760	    serviceOwners.set('credentials', 'bridge-projection');
+  4761	  }
+  4762	  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+  4763	    serviceRegistry.loader = getWorkerRootContext().loader;
+  4764	    serviceOwners.set('loader', 'bridge-projection');
+  4765	  }
+  4766	  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+  4767	    serviceRegistry.agents = makeAgentsProjection();
+  4768	    serviceOwners.set('agents', 'bridge-projection');
+  4769	  }
+  4770	  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+  4771	    serviceRegistry.subagents = makeSubagentsProjection();
+  4772	    serviceOwners.set('subagents', 'bridge-projection');
+  4773	  }
+  4774	  // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+  4775	  // host pushes afterwards; this pull covers everything admitted before the
+  4776	  // worker spawned.
+  4777	  if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined) && !mirrorHydrationRequested) {
+  4778	    mirrorHydrationRequested = true;
+  4779	    void hostServiceCall('mirror/snapshot', {}).then((snapshot) => {
+  4780	      if (snapshot && typeof snapshot === 'object') {
+  4781	        applyAgentSnapshot(snapshot.agents);
+  4782	        applySubagentSnapshot(snapshot.subagents);
+  4783	      }
+  4784	    }).catch(() => undefined);
+  4785	  }
+  4786	}
+
+=== rust/crates/boot/app-boot/src/units/u093a/inventory.rs + mod.rs: legacy admission and factory registration ===
+   618	    LegacyAdmission {
+   619	        name: "@deepseek-ai/dsh-tool-fs",
+   620	        reason: "first-party product compatibility admission pending native factory implementation",
+   621	    },
+   622	    LegacyAdmission {
+   623	        name: "@deepseek-ai/dsh-tool-fs-search",
+   624	        reason: "first-party product compatibility admission pending native factory implementation",
+   625	    },
+    93	/// Register every factory shipped by the composition root. Registrations are
+    94	/// defaults so an embedding launcher can install a narrower test double first.
+    95	pub fn register_builtin_factories(registry: &mut Registry) {
+    96	    register_preset_declarations(registry);
+    97	    register_persistence_backends(registry);
+    98	    register_core_factories(registry);
+    99	    jobs_factories::register_jobs_factories(registry);
+   100	    register_host_factories(registry);
+   101	    dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
+   102	    dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
+   103	    dsh_bundle_web_app::units::u099c::register_web_startup(registry);
+   104	}
+
+=== rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs: unicode argv, sampling, parser, subprocess ===
+     1	//! Migration unit `u110a`: native glob/grep search tool behavior.
+     2	//!
+     3	//! The TypeScript product runs the packaged ripgrep binary with a plain argv
+     4	//! vector. The native implementation preserves that process contract, using
+     5	//! `DSH_RG_PATH` when supplied and otherwise the `rg` executable resolved by
+     6	//! the host platform. All parsing, retention, sampling, display relativization,
+     7	//! and model-facing recovery wording are implemented here rather than through
+     8	//! a shell or JavaScript bridge.
+     9	
+    10	use serde::{Deserialize, Serialize};
+    11	use std::collections::BTreeMap;
+    12	use std::env;
+    13	use std::fmt;
+    14	use std::path::{Path, PathBuf};
+    15	use std::process::{Command, Stdio};
+    16	
+    17	pub const GLOB_MAX_RESULTS: usize = 100;
+    18	pub const GREP_MAX_MATCHES: usize = 250;
+    19	pub const GREP_MAX_LINE_BYTES: usize = 2_000;
+    20	pub const RAW_OUTPUT_MAX_BYTES: usize = 20_000_000;
+    21	pub const SEARCH_TIMEOUT_MS: u64 = 30_000;
+    22	pub const SEARCH_STDERR_MAX_BYTES: usize = 64 * 1024;
+    23	pub const SEARCH_GRACE_MS: u64 = 3_000;
+    24	pub const SEARCH_META_MAX_BYTES: usize = 65_536;
+    25	pub const GLOB_VCS_EXCLUDES: [&str; 6] = [".git", ".svn", ".hg", ".bzr", ".jj", ".sl"];
+    60	#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    61	pub struct SearchCaps {
+    62	    pub sample_over_cap_glob_results: bool,
+    63	    pub glob_max_results: usize,
+    64	    pub grep_max_matches: usize,
+    65	    pub grep_max_line_bytes: usize,
+    66	    pub meta_max_bytes: usize,
+    67	    pub raw_output_max_bytes: usize,
+    68	    pub grace_ms: u64,
+    69	    pub stderr_max_bytes: usize,
+    70	    pub timeout_ms: u64,
+    71	}
+    72	impl Default for SearchCaps {
+    73	    fn default() -> Self {
+    74	        Self {
+    75	            sample_over_cap_glob_results: true,
+    76	            glob_max_results: GLOB_MAX_RESULTS,
+    77	            grep_max_matches: GREP_MAX_MATCHES,
+    78	            grep_max_line_bytes: GREP_MAX_LINE_BYTES,
+    79	            meta_max_bytes: SEARCH_META_MAX_BYTES,
+    80	            raw_output_max_bytes: RAW_OUTPUT_MAX_BYTES,
+    81	            grace_ms: SEARCH_GRACE_MS,
+    82	            stderr_max_bytes: SEARCH_STDERR_MAX_BYTES,
+    83	            timeout_ms: SEARCH_TIMEOUT_MS,
+    84	        }
+    85	    }
+   107	/// Build the exact fixed `rg --files` argv. Model-controlled values are argv
+   108	/// elements, never shell text; the search root follows `--`.
+   109	pub fn build_glob_command(input: &GlobInput) -> Vec<String> {
+   110	    let directories: Vec<&str> = input
+   111	        .pattern
+   112	        .split('/')
+   113	        .collect::<Vec<_>>()
+   114	        .split_at(input.pattern.split('/').count().saturating_sub(1))
+   115	        .0
+   116	        .to_vec();
+   117	    let mut pruning = Vec::new();
+   118	    if input.path.is_none()
+   119	        && !directories.is_empty()
+   120	        && directories.iter().all(|part| {
+   121	            !part.is_empty()
+   122	                && part
+   123	                    .chars()
+   124	                    .all(|ch| ch.is_alphanumeric() || matches!(ch, '_' | ' ' | '.' | '-'))
+   125	                && *part != "."
+   126	                && *part != ".."
+   127	                && !GLOB_VCS_EXCLUDES.contains(part)
+   128	        })
+   129	    {
+   130	        let mut unique = Vec::new();
+   201	/// Round-robin an over-cap result across distinct top-level entries. Every
+   202	/// entry receives one slot before any receives a second; group and item order
+   203	/// preserve ripgrep's modification-time ordering.
+   204	pub fn sample_across_top_level(paths: &[String], max_items: usize, root: &str) -> GlobSample {
+   205	    let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
+   206	    let mut order = Vec::new();
+   207	    for path in paths {
+   208	        let key = top_level_segment(&relative_to_search_root(path, root));
+   209	        if !groups.contains_key(&key) {
+   210	            order.push(key.clone());
+   211	        }
+   212	        groups.entry(key).or_default().push(path.clone());
+   213	    }
+   214	    let mut indices: BTreeMap<String, usize> = BTreeMap::new();
+   215	    let mut taken: Vec<(String, String)> = Vec::new();
+   216	    while taken.len() < max_items {
+   217	        let mut progressed = false;
+   218	        for key in &order {
+   219	            if taken.len() >= max_items {
+   220	                break;
+   221	            }
+   222	            let index = indices.get(key).copied().unwrap_or(0);
+   223	            if let Some(path) = groups[key].get(index) {
+   224	                taken.push((key.clone(), path.clone()));
+   225	                indices.insert(key.clone(), index + 1);
+   226	                progressed = true;
+   227	            }
+   228	        }
+   229	        if !progressed {
+   230	            break;
+   231	        }
+   232	    }
+   233	    let shown = taken
+   234	        .iter()
+   235	        .map(|(key, _)| key)
+   236	        .collect::<std::collections::BTreeSet<_>>()
+   237	        .len();
+   238	    GlobSample {
+   239	        items: taken.into_iter().map(|(_, path)| path).collect(),
+   240	        shown,
+   241	        total: groups.len(),
+   242	    }
+   243	}
+   385	fn parse_record(line: &str) -> SearchResult<Option<GrepMatch>> {
+   386	    let parsed: serde_json::Value =
+   387	        serde_json::from_str(line).map_err(|_| malformed_record("a line is not JSON"))?;
+   388	    if parsed.get("type").and_then(|value| value.as_str()) != Some("match") {
+   389	        return Ok(None);
+   390	    }
+   391	    let data = parsed
+   392	        .get("data")
+   393	        .filter(|value| value.is_object())
+   394	        .ok_or_else(|| malformed_record("a match record has no data"))?;
+   395	    let path = data
+   396	        .get("path")
+   397	        .and_then(|value| value.get("text"))
+   398	        .and_then(|value| value.as_str())
+   399	        .ok_or_else(|| malformed_record("a match record has no path text"))?;
+   400	    let line_number =
+   401	        data.get("line_number")
+   402	            .and_then(|value| value.as_u64())
+   403	            .ok_or_else(|| malformed_record("a match record has no line number"))? as usize;
+   404	    let lines = data
+   405	        .get("lines")
+   406	        .filter(|value| value.is_object())
+   407	        .ok_or_else(|| malformed_record("a match record has no line content"))?;
+   408	    if let Some(text) = lines.get("text").and_then(|value| value.as_str()) {
+   409	        return Ok(Some(GrepMatch {
+   410	            path: path.into(),
+   599	/// Run ripgrep without a shell. `--no-config` prevents host configuration from
+   600	/// injecting preprocessors. Exit 0 means results; exit 1 means a successful
+   601	/// zero-result search. Oversized stdout is never parsed as a partial result.
+   602	pub fn run_ripgrep(
+   603	    tool: &str,
+   604	    argv: &[String],
+   605	    workdir: &Path,
+   606	    caps: SearchCaps,
+   607	) -> SearchResult<RipgrepRun> {
+   608	    let program = env::var_os("DSH_RG_PATH").unwrap_or_else(|| "rg".into());
+   609	    let output = Command::new(program)
+   610	        .arg("--no-config")
+   611	        .args(argv)
+   612	        .current_dir(workdir)
+   613	        .stdin(Stdio::null())
+   614	        .stdout(Stdio::piped())
+   615	        .stderr(Stdio::piped())
+   616	        .output()
+   617	        .map_err(|error| {
+   618	            SearchError::new(
+   619	                "SEARCH_FAILED",
+   620	                format!(
+   621	                    "{tool} could not start its search command (ripgrep launch failed): {error}"
+   622	                ),
+   623	            )
+   624	        })?;
+   625	    if output.stdout.len() > caps.raw_output_max_bytes {
+   626	        return Err(SearchError::new(
+   627	            "SEARCH_RAW_OUTPUT_OVERFLOW",
+   628	            format!(
+   629	                "{tool} produced {} bytes of raw output, over the {}-byte cap; narrow pattern, path, or include and retry",
+   630	                output.stdout.len(),
+   631	                caps.raw_output_max_bytes
+   632	            ),
+   633	        ));
+   634	    }
+   635	    let (stderr, _) = stderr_tail(&output.stderr, caps.stderr_max_bytes);
+   636	    let code = output.status.code();
+   637	    if code.is_none() {
+   638	        return Err(SearchError::new(
+   639	            "SEARCH_FAILED",
+   640	            format!("{tool} search command was killed by signal (unknown)"),
+   641	        ));
+   642	    }
+   643	    let code = code.unwrap();
+   644	    if code != 0 && code != 1 {
+   645	        return Err(classify_run_failure(tool, code, &stderr));
+   646	    }
+   647	    Ok(RipgrepRun {
+   648	        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+   649	        no_matches: code == 1,
+   650	        workdir: workdir.to_path_buf(),
+   651	    })
+   652	}
+   660	pub fn execute_glob(
+   661	    input: &GlobInput,
+   662	    workdir: &Path,
+   663	    caps: SearchCaps,
+   664	) -> SearchResult<GlobValue> {
+   665	    let run = run_ripgrep("glob", &build_glob_command(input), workdir, caps)?;
+   666	    let root = input
+   667	        .path
+   668	        .as_deref()
+   669	        .map_or(".".into(), |path| to_workdir_relative(path, &run.workdir));
+   670	    if run.no_matches {
+   671	        return Ok(GlobValue {
+   672	            root,
+   673	            paths: vec![],
+   674	        });
+   675	    }
+   676	    Ok(GlobValue {
+   677	        root,
+   678	        paths: run
+   679	            .stdout
+   680	            .lines()
+   681	            .filter(|line| !line.is_empty())
+   682	            .map(|line| to_workdir_relative(line, &run.workdir))
+   683	            .collect(),
+   684	    })
+   685	}
+   686	
+   687	#[derive(Debug, Clone, PartialEq, Eq)]
+   688	pub struct GrepValue {
+   689	    pub matches: Vec<GrepMatch>,
+   690	}
+   691	
+   692	pub fn execute_grep(
+   693	    input: &GrepInput,
+   694	    workdir: &Path,
+   695	    caps: SearchCaps,
+   696	) -> SearchResult<GrepValue> {
+   697	    let run = run_ripgrep("grep", &build_grep_command(input), workdir, caps)?;
+   698	    if run.no_matches {
+   699	        return Ok(GrepValue { matches: vec![] });
+   700	    }
+   701	    Ok(GrepValue {
+   702	        matches: parse_grep_matches(&run.stdout)?
+   703	            .into_iter()
+   704	            .map(|mut found| {
+   705	                found.path = to_workdir_relative(&found.path, &run.workdir);
+   706	                found
+   707	            })
+   708	            .collect(),
+   709	    })
+   710	}
+
+=== rust/crates/client/ui-tool/src/units/u127a/render.rs: search card renderer ===
+   769	/// Render a grep/glob result card and its capped-search recovery footer.
+   770	pub fn search_card(model: &SearchCardModel, t: &TranslateFn<'_>, cx: &App) -> Div {
+   771	    let p = cx.theme().palette;
+   772	    let mut root = div().flex().flex_col();
+   773	    let mut card = div()
+   774	        .flex()
+   775	        .flex_col()
+   776	        .m(px(4.0))
+   777	        .ml(px(4.0))
+   778	        .border(px(0.5))
+   779	        .border_color(p.alias_border_l1)
+   780	        .rounded(px(radius::LG))
+   781	        .bg(p.alias_markdown_code_block)
+   782	        .overflow_hidden();
+   783	    match &model.card {
+   784	        SearchCardProps::Matches {
+   785	            files,
+   786	            truncated,
+   787	            total,
+   788	        } => {
+   789	            let mut body = div()
+   790	                .flex()
+   791	                .flex_col()
+   792	                .p(px(8.0))
+   793	                .max_h(px(260.0))
+   794	                .overflow_hidden();
+   795	            if files.is_empty() {
+   796	                body = body.child(label_text(
+   797	                    tr(t, "search.noResults"),
+   798	                    p.alias_label_tertiary,
+   799	                    12.0,
+   800	                ));
+   801	            }
+   802	            for file in files {
+   803	                body = body.child(
+   804	                    div()
+   805	                        .mt(px(4.0))
+   806	                        .text_size(px(12.0))
+   807	                        .font_weight(FontWeight::MEDIUM)
+   808	                        .text_color(p.alias_label_caption)
+   809	                        .child(SharedString::from(file.path.clone())),
+   810	                );
+   811	                for found in &file.matches {
+   812	                    body = body.child(
+   813	                        div()
+   814	                            .flex()
+   815	                            .gap(px(8.0))
+   816	                            .child(
+   817	                                div()
+   818	                                    .w(px(42.0))
+   819	                                    .text_right()
+   820	                                    .text_size(px(11.0))
+   821	                                    .font_family("monospace")
+   822	                                    .text_color(p.alias_label_caption)
+   823	                                    .child(SharedString::from(found.line_number.to_string())),
+   824	                            )
+   825	                            .child(
+   826	                                div()
+   827	                                    .flex_1()
+   828	                                    .text_size(px(12.0))
+   829	                                    .line_height(px(18.0))
+   830	                                    .font_family("monospace")
+   831	                                    .text_color(p.alias_label_secondary)
+   832	                                    .child(SharedString::from(found.line.clone())),
+   833	                            ),
+   834	                    );
+   835	                }
+   836	            }
+   837	            if *truncated {
+   838	                body = body.child(label_text(
+   839	                    trp(
+   840	                        t,
+   841	                        "search.matches.truncated",
+   842	                        &[
+   843	                            ("shown", files.len().to_string()),
+   844	                            ("total", total.to_string()),
+   845	                            ("files", files.len().to_string()),
+   846	                        ],
+   847	                    ),
+   848	                    p.alias_label_tertiary,
+   849	                    11.0,
+   850	                ));
+   851	            }
+   852	            card = card.child(body);
+   853	        }
+   854	        SearchCardProps::Paths {
+   855	            paths,
+   856	            truncated,
+   857	            total,
+   858	        } => {
+   859	            let mut body = div()
+   860	                .flex()
+   861	                .flex_col()
+   862	                .p(px(8.0))
+   863	                .max_h(px(260.0))
+   864	                .overflow_hidden();
+   865	            if paths.is_empty() {
+   866	                body = body.child(label_text(
+   867	                    tr(t, "search.noResults"),
+   868	                    p.alias_label_tertiary,
+   869	                    12.0,
+   870	                ));
+   871	            }
+   872	            for path in paths {
+   873	                body = body.child(
+   874	                    div()
+   875	                        .text_size(px(12.0))
+   876	                        .line_height(px(18.0))
+   877	                        .font_family("monospace")
+   878	                        .text_color(p.alias_label_secondary)
+   879	                        .child(SharedString::from(path.clone())),
+   880	                );
+   881	            }
+   882	            if *truncated {
+   883	                body = body.child(label_text(
+   884	                    trp(
+   885	                        t,
+   886	                        "search.paths.truncated",
+   887	                        &[
+   888	                            ("shown", paths.len().to_string()),
+   889	                            ("total", total.to_string()),
+   890	                        ],
+   891	                    ),
+   892	                    p.alias_label_tertiary,
+   893	                    11.0,
+   894	                ));
+   895	            }
+   896	            card = card.child(body);
+   897	        }
+   898	    }
+   899	    root = root.child(card);
+   900	    if let Some(recovery) = &model.recovery {
+   901	        root = root.child(
+   902	            div()
+   903	                .m(px(4.0))
+   904	                .ml(px(4.0))
+   905	                .text_size(px(12.0))
+   906	                .line_height(px(18.0))
+   907	                .text_color(p.alias_label_tertiary)
+   908	                .child(SharedString::from(recovery.clone())),
+   909	        );
+   910	    }
+   911	    root
+   912	}
+
+=== rust/crates/client/ui-tool/src/units/u127a/cards.rs: metadata narrowing ===
+   460	/// Derive a settled root grep/glob card from persisted metadata.
+   461	pub fn search_card_model(block: &ToolCallBlock) -> Option<SearchCardModel> {
+   462	    if block.parent_call_id().is_some() {
+   463	        return None;
+   464	    }
+   465	    let result = block.result()?;
+   466	    if result.is_error {
+   467	        return None;
+   468	    }
+   469	    let tool = valid_search_call(block)?;
+   470	    let meta = result.meta.as_ref()?.as_object()?;
+   471	    let truncated = meta.get("truncated")?.as_bool()?;
+   472	    let total = meta.get("total")?.as_u64()? as usize;
+   473	    let recovery = if truncated {
+   474	        flatten_content(&result.content)
+   475	    } else {
+   476	        None
+   477	    };
+   478	    if tool == "grep" {
+   479	        if meta.get("shape").and_then(Value::as_str) != Some("matches") {
+   480	            return None;
+   481	        }
+   482	        let files = search_files(meta.get("files")?)?;
+   483	        return Some(SearchCardModel {
+   484	            recovery,
+   485	            card: SearchCardProps::Matches {
+   486	                files,
+   487	                truncated,
+   488	                total,
+   489	            },
+   490	        });
+   491	    }
+   492	    if meta.get("shape").and_then(Value::as_str) != Some("paths") {
+   493	        return None;
+   494	    }
+   495	    let paths = meta
+   496	        .get("paths")?
+   497	        .as_array()?
+   498	        .iter()
+   499	        .map(|path| path.as_str().map(ToOwned::to_owned))
+   500	        .collect::<Option<Vec<_>>>()?;
+   501	    Some(SearchCardModel {
+   502	        recovery,
+   503	        card: SearchCardProps::Paths {
+   504	            paths,
+   505	            truncated,
+   506	            total,
+   507	        },
+   508	    })
+   509	}
+
+=== rust/crates/core/tools/src/units/u022b/batch.rs: session wire meta preservation ===
+   492	            let message = create_tool_result_message(ToolResultMessageInput {
+   493	                call_id: block.id.clone(),
+   494	                content: result.content.clone(),
+   495	                is_error: result.is_error,
+   496	            });
+   497	            let mut data = json!({
+   498	                "turn": log.turn,
+   499	                "step": log.step,
+   500	                "message": message,
+   501	            });
+   502	            if let Some(info) = result.error.as_ref().and_then(|error| error.info.as_ref()) {
+   503	                data["error"] = json!(info);
+   504	            }
+   505	            if let Some(meta) = &result.meta {
+   506	                data["meta"] = meta.clone();
+   507	            }
+   508	            agent
+   509	                .append_surface_event(
+   510	                    "tool/result",
+   511	                    data,
+   512	                    json!("append"),
+   513	                    Some(json!([call_seq.ok_or_else(|| {
+   514	                        anyhow::anyhow!("tool batch result logging requires a tool/call seq")
+   515	                    })?])),
+   516	                )
+   517	                .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+
+=== rust/crates/session/working-directory/src/units/u030c/service.rs: access waterfall exists on a service instance ===
+   227	    /// Register a `working-directory/access` waterfall listener; the returned
+   228	    /// disposer removes it, mirroring cordis effect disposal.
+   229	    pub fn on_access(self: &Arc<Self>, listener: AccessListener) -> impl FnOnce() + Send + 'static {
+   230	        let id = {
+   231	            let mut table = self
+   232	                .access_listeners
+   233	                .write()
+   234	                .expect("access listeners poisoned");
+   235	            table.0 += 1;
+   236	            let id = table.0;
+   237	            let mut listeners = (*table.1).clone();
+   238	            listeners.push((id, listener));
+   239	            table.1 = Arc::new(listeners);
+   240	            id
+   241	        };
+   242	        let service = Arc::clone(self);
+   243	        move || {
+   244	            let mut table = service
+   245	                .access_listeners
+   246	                .write()
+   247	                .expect("access listeners poisoned");
+   248	            let mut listeners = (*table.1).clone();
+   249	            listeners.retain(|(existing, _)| *existing != id);
+   250	            table.1 = Arc::new(listeners);
+   251	        }
+   252	    }
+   296	    pub async fn ensure(
+   297	        self: &Arc<Self>,
+   298	        agent: Arc<dyn AgentFacade>,
+   299	        signal: Option<CancellationToken>,
+   300	    ) -> Result<String, HarnessError> {
+   301	        let service = Arc::clone(self);
+   302	        self.serialize(agent.clone(), signal, move |control| {
+   303	            let service = service.clone();
+   304	            let agent = agent.clone();
+   305	            Box::pin(async move {
+   306	                let terminal_service = service.clone();
+   307	                service
+   308	                    .access_waterfall(agent.clone(), None, control.clone(), move || {
+   309	                        let service = terminal_service.clone();
+   310	                        let agent = agent.clone();
+   311	                        let control = control.clone();
+   312	                        Box::pin(async move { service.ensure_validated(agent, control).await })
+   313	                    })
+   314	                    .await
+   315	            })
+   316	        })
+   317	        .await
+   318	    }
+   319	
+   320	    /// Move one Session's directory to `path`. Existing processes keep their
+   321	    /// directories. Callers are Host operations that chose the directory; a
+   322	    /// model-supplied path would move the workspace-write boundary with it.
+   323	    ///
+   324	    /// `path` is absolute or relative to the Session's current directory.
+   325	    /// Returns the canonical absolute directory, committed before fulfillment.
+   326	    /// A notice failure is warned; the next request still receives the
+   327	    /// committed directory. Rejects with `WORKING_DIRECTORY_INVALID` for an
+   328	    /// empty path and `WORKING_DIRECTORY_NOT_FOUND` when the path is not an
+   329	    /// existing directory, or with the rejection of a
+   330	    /// `working-directory/access` listener.
+   331	    pub async fn set(
+   332	        self: &Arc<Self>,
+   333	        agent: Arc<dyn AgentFacade>,
+   334	        path: impl Into<String>,
+   335	        signal: Option<CancellationToken>,
+   336	    ) -> Result<String, HarnessError> {
+   337	        let path = path.into();
+   338	        let service = Arc::clone(self);
+   339	        self.serialize(agent.clone(), signal, move |control| {
+   340	            let service = service.clone();
+   341	            let agent = agent.clone();
+   342	            Box::pin(async move {
+   343	                let terminal_service = service.clone();
+   344	                service
+   345	                    .access_waterfall(
+   346	                        agent.clone(),
+   347	                        Some(path.clone()),
+   348	                        control.clone(),
+   349	                        move || {
+   350	                            let service = terminal_service.clone();
+   486	    /// Run the `working-directory/access` waterfall: listeners in registration
+   487	    /// order delegate through `next`; the innermost step validates and commits.
+   488	    async fn access_waterfall(
+   489	        &self,
+   490	        agent: Arc<dyn AgentFacade>,
+   491	        path: Option<String>,
+   492	        control: CancellationToken,
+   493	        terminal: impl FnOnce() -> BoxFuture<'static, Result<String, HarnessError>> + Send + 'static,
+   494	    ) -> Result<String, HarnessError> {
+   495	        let listeners = self
+   496	            .access_listeners
+   497	            .read()
+   498	            .expect("access listeners poisoned")
+   499	            .1
+   500	            .clone();
+   501	        let chain = AccessChain {
+   502	            listeners,
+   503	            index: 0,
+   504	            request: AccessRequest {
+   505	                agent,
+   506	                path,
+   507	                signal: control,
+   508	            },
+   509	            terminal: Some(Box::new(terminal)),
+   510	        };
+   511	        chain.next().await
+   512	    }
+
+=== rust/crates/cordis/src/js_bridge/node_worker.rs: workingDirectory/subprocess projections ===
+  3490	function makeWorkingDirectoryProjection(scope) {
+  3491	  const defaultDirectory = scope?.cwd ?? process.cwd();
+  3492	  return {
+  3493	    __bridgeProjection: 'workingDirectory',
+  3494	    defaultDirectory,
+  3495	    get(session) {
+  3496	      return session?.workingDirectory ?? session?.header?.cwd ?? defaultDirectory;
+  3497	    },
+  3498	    async ensure(agent, signal) {
+  3499	      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+  3500	      if (agent === undefined || agent === null) {
+  3501	        throw new TypeError('workingDirectory.ensure requires an agent');
+  3502	      }
+  3503	      return await hostInvoke('workingDirectory', 'ensure', { agent });
+  3504	    },
+  3505	    async set(agent, path, signal) {
+  3506	      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+  3507	      if (agent === undefined || agent === null) {
+  3508	        throw new TypeError('workingDirectory.set requires an agent');
+  3509	      }
+  3510	      return await hostInvoke('workingDirectory', 'set', { agent, path });
+  3511	    },
+  3512	  };
+  4708	function installBridgeProjections(scope, scopeServices) {
+  4709	  const startupHost = scope?.services?.webStartup?.host;
+  4710	  if (typeof startupHost === 'string' && startupHost.length > 0) {
+  4711	    bridgeBindHost = startupHost;
+  4712	  }
+  4713	  const names = scope?.serviceNames ?? [];
+  4714	  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+  4715	    serviceRegistry.tools = makeToolsProjection();
+  4716	    serviceOwners.set('tools', 'bridge-projection');
+  4717	  }
+  4718	  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+  4719	    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+  4720	    serviceOwners.set('systemPrompt', 'bridge-projection');
+  4721	  }
+  4722	  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+  4723	    serviceRegistry.commands = makeCommandsProjection();
+  4724	    serviceOwners.set('commands', 'bridge-projection');
+  4725	  }
+  4726	  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+  4727	    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+  4728	    serviceOwners.set('sessionProjections', 'bridge-projection');
+  4729	  }
+  4730	  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+  4731	    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+  4732	    serviceOwners.set('workingDirectory', 'bridge-projection');
+  4733	  }
+  4734	  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+  4735	    serviceRegistry.connection = makeConnectionProjection();
+  4736	    serviceOwners.set('connection', 'bridge-projection');
+  4737	  }
+  4738	  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+  4739	    serviceRegistry['connection.authentication'] = {};
+  4740	    serviceOwners.set('connection.authentication', 'bridge-projection');
+  4741	  }
+  4742	  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+  4743	    serviceRegistry.webServer = makeWebServerProjection(scope);
+  4744	    serviceOwners.set('webServer', 'bridge-projection');
+  4745	  }
+  4746	  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+  4747	    serviceRegistry.connection = makeConnectionProjection();
+  4748	    serviceOwners.set('connection', 'bridge-projection');
+  4749	  }
+  4750	  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+  4751	    serviceRegistry.llm = makeLlmProjection();
+  4752	    serviceOwners.set('llm', 'bridge-projection');
+  4753	  }
+  4754	  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+  4755	    serviceRegistry.approval = makeApprovalProjection();
+  4756	    serviceOwners.set('approval', 'bridge-projection');
+  4757	  }
+  4758	  if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+  4759	    serviceRegistry.credentials = makeCredentialsProjection();
+  4760	    serviceOwners.set('credentials', 'bridge-projection');
+  4761	  }
+  4762	  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+  4763	    serviceRegistry.loader = getWorkerRootContext().loader;
+  4764	    serviceOwners.set('loader', 'bridge-projection');
+  4765	  }
+  4766	  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+  4767	    serviceRegistry.agents = makeAgentsProjection();
+  4768	    serviceOwners.set('agents', 'bridge-projection');
+  4769	  }
+  4770	  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+  4771	    serviceRegistry.subagents = makeSubagentsProjection();
+  4772	    serviceOwners.set('subagents', 'bridge-projection');
+  4773	  }
+  4774	  // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+  4775	  // host pushes afterwards; this pull covers everything admitted before the
+  4776	  // worker spawned.
+  4777	  if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined) && !mirrorHydrationRequested) {
+  4778	    mirrorHydrationRequested = true;
+  4779	    void hostServiceCall('mirror/snapshot', {}).then((snapshot) => {
+  4780	      if (snapshot && typeof snapshot === 'object') {
+  4781	        applyAgentSnapshot(snapshot.agents);
+  4782	        applySubagentSnapshot(snapshot.subagents);
+  4783	      }
+  4784	    }).catch(() => undefined);
+  4785	  }
+  4786	}
+  4798	  const lookup = (name) => {
+  4799	    // Every projected service is method-based in the oracle; a sanitized
+  4800	    // scope copy is methodless transport data (loader entry hydration, child
+  4801	    // scope snapshots) and can never be the oracle service value. Live worker
+  4802	    // provisions and bridge projections therefore always win over it; the
+  4803	    // scope copy remains the fallback for data-only services, which have no
+  4804	    // bridge projection. Deliberate shadows still win through own properties
+  4805	    // on injected child contexts, never through this lookup.
+  4806	    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+  4807	    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+  4808	    if (serviceNames.has(name)) return {};
+  4809	    return undefined;
+  4810	  };

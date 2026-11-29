@@ -1,0 +1,113 @@
+{
+  "generated_utc": "2026-11-29T08:55:04.190416Z",
+  "rows": [
+    {
+      "area": "File picker row contribution and exact Add/icon presentation",
+      "oracle": "pass",
+      "candidate": "fail",
+      "result": "F50-APC-001 open; changed APC-002/APC-009"
+    },
+    {
+      "area": "Live file picker/intake availability and machine-busy gate",
+      "oracle": "pass",
+      "candidate": "fail",
+      "result": "F50-APC-002 plus APC-012 open"
+    },
+    {
+      "area": "Pathful desktop non-image/directory reference insertion",
+      "oracle": "pass",
+      "candidate": "fail",
+      "result": "APC-001 residual"
+    },
+    {
+      "area": "Continuable-subagent inline image drafts",
+      "oracle": "pass",
+      "candidate": "pass",
+      "result": "APC-003 fixed"
+    },
+    {
+      "area": "Non-continuable subagent owner admission refusal",
+      "oracle": "pass",
+      "candidate": "pass",
+      "result": "APC-013 fixed for implemented ExternalPaths intake"
+    },
+    {
+      "area": "Upload progress/ready/error repaint invalidation",
+      "oracle": "pass",
+      "candidate": "pass",
+      "result": "APC-004 fixed by host listener drain + cx.notify"
+    },
+    {
+      "area": "Retry operation identity/stale callback guard",
+      "oracle": "pass",
+      "candidate": "fail",
+      "result": "APC-005 residual"
+    },
+    {
+      "area": "Pending echo/admission retirement lifecycle",
+      "oracle": "pass",
+      "candidate": "fail",
+      "result": "APC-007 residual/changed"
+    },
+    {
+      "area": "Session prompt/cancel exact access chrome",
+      "oracle": "pass",
+      "candidate": "fail",
+      "result": "APC-008 residual"
+    },
+    {
+      "area": "Session-scoped fileUploads/upload access",
+      "oracle": "pass",
+      "candidate": "fail",
+      "result": "APC-012 residual/changed"
+    },
+    {
+      "area": "Host refusal exact chip state/retryability/explanation",
+      "oracle": "pass",
+      "candidate": "fail",
+      "result": "F50-APC-003 new"
+    },
+    {
+      "area": "Refusal click/tap pinned explanation",
+      "oracle": "pass",
+      "candidate": "fail",
+      "result": "APC-010 residual"
+    },
+    {
+      "area": "Preview close-control initial focus and Tab trap",
+      "oracle": "pass",
+      "candidate": "fail",
+      "result": "APC-011 residual"
+    },
+    {
+      "area": "Preview Escape/backdrop close and opener focus restore",
+      "oracle": "pass",
+      "candidate": "pass",
+      "result": "implemented at u146a/view.rs:326-336,1402-1408"
+    },
+    {
+      "area": "Chip removal immediate UI update",
+      "oracle": "pass",
+      "candidate": "pass",
+      "result": "remove_composer_attachment repaints"
+    },
+    {
+      "area": "Chip removal aborts upload",
+      "oracle": "pass",
+      "candidate": "fail",
+      "result": "F50-APC-004 new"
+    },
+    {
+      "area": "Uploading/failed non-ready rows hold submit admission",
+      "oracle": "pass",
+      "candidate": "pass",
+      "result": "APC-006 fixed/changed"
+    },
+    {
+      "area": "Upload-held submit explains failed/refused upload exactly",
+      "oracle": "pass",
+      "candidate": "fail",
+      "result": "F50-APC-005 new"
+    }
+  ]
+}

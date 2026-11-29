@@ -1,0 +1,29 @@
+ 18830	            plan_active,
+ 18831	            has_goal,
+ 18832	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 18833	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 18834	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 18835	            workspace_trigger_available: true,
+ 18836	            workspace_picker_open: self.workspace_picker_open,
+ 18837	            prompt_denied: false,
+ 18838	            cancel_denied: false,
+ 18839	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 18840	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 18841	            uploads_pending: composer_uploads_pending,
+ 18842	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 18843	            notice: None,
+ 18844	            toast: None,
+ 18845	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 18846	            session_present,
+ 18847	            column_width: column,
+ 18848	            user_width: None,
+ 18849	            activity_expanded: false,
+ 18850	            context_pressure: projections.context_pressure,
+ 18851	            context_breakdown: projections.context_breakdown,
+ 18852	        };
+ 18853	        let model_label = composer_model_label(&projections, self.composer_model_catalog.as_ref())
+ 18854	            .unwrap_or_else(|| cx.t("model", "trigger.fallback").to_string());
+ 18855	        let permission_current = self.permission_session_current(cx);
+ 18856	        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+ 18857	        self.project_model_picker(derive_input_bar(&facts).locked, cx);
+ 18858	        let permission_seat = self.permission_session_picker.clone();

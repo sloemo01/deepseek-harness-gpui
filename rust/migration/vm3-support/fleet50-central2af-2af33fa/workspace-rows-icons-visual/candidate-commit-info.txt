@@ -1,0 +1,4 @@
+2af33fae601a4cfcadca2582fa313f4737286564
+2026-11-29 00:37:51 -0800
+origin/gpui-rust-rewrite
+Keep browser resize observers safe across session navigation

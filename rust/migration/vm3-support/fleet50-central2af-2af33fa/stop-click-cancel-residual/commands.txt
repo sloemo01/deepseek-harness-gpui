@@ -1,0 +1,19 @@
+# exact commands (chronological summary; all product-source access was read-only)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/stop-click-cancel-residual/static
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet50-runtime/dsh /Users/devin/dsh-fleet50-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet50-runtime/dsh /Users/devin/dsh-fleet50-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/remote.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/remote.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n handle_session_status 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui rust/crates/api/remotes rust/crates/api/session-controller
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/session-controller/src/units/u003/manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/session-controller/src/units/u003/session.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/session.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/commands.ts
+NVIDIA_NIM_API_KEY=<bound-secret> python3 run-runtime.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log
+# Runtime lock protocol: mkdir /tmp/dsh50-runtime-lock, write owner/pid, hold during GUI interaction, remove after kill_tree.

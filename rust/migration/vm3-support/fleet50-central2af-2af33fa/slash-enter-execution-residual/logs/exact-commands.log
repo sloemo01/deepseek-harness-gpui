@@ -1,0 +1,19 @@
+2026-11-29T08:57:49.341182+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+2026-11-29T08:57:49.364813+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs
+2026-11-29T08:57:49.381068+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+2026-11-29T08:57:49.397402+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/ui-prelude/src/composer_view.rs
+2026-11-29T08:57:49.413001+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/composer/draft_state.rs
+2026-11-29T08:57:49.429108+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/session-controller/src/units/u003/session.rs
+2026-11-29T08:57:49.444884+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+2026-11-29T08:57:49.464581+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs
+2026-11-29T08:57:49.481353+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+2026-11-29T08:57:49.500267+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/ui-prelude/src/composer_view.rs
+2026-11-29T08:57:49.519646+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/composer/draft_state.rs
+2026-11-29T08:57:49.543515+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/session-controller/src/units/u003/session.rs
+2026-11-29T08:57:49.559931+00:00 $ git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/input/machine.ts
+2026-11-29T08:57:49.588546+00:00 $ git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-commands/src/client/service.ts
+2026-11-29T08:57:49.606290+00:00 $ git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/input/facade.ts
+2026-11-29T08:57:49.621576+00:00 $ git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-input-trigger/src/client/controller.ts
+2026-11-29T08:57:49.637299+00:00 $ git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-input-trigger/src/core/menu.ts
+2026-11-29T08:57:49.652450+00:00 $ git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/input/editor/keymap.ts
+2026-11-29T08:57:49.671216+00:00 $ git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs

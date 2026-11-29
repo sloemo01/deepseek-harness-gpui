@@ -1,0 +1,118 @@
+{
+  "created_at": "2026-11-29T08:57:49.340984+00:00",
+  "rows": [
+    {
+      "id": "P1",
+      "behavior": "warm typed input command with whitespace-separated args dispatches canonical command rather than literal",
+      "oracle": "pass",
+      "candidate": "pass-shaped statically",
+      "status": "pass",
+      "notes": "the trigger scanner stops at the argument whitespace, so Enter can reach submit; cache hit reaches execute_command_line at main.rs:5033-5055"
+    },
+    {
+      "id": "F0",
+      "behavior": "warm typed bare command or exact input token dispatches/picks on first Enter",
+      "oracle": "required",
+      "candidate": "slash menu remains trigger-open; editor consumes Enter without forwarding it, so no submit/pick occurs",
+      "status": "fail",
+      "defect": "D6"
+    },
+    {
+      "id": "P2",
+      "behavior": "unknown slash may be ordinary prompt text when no menu trigger is open (for example a genuinely empty ready catalog)",
+      "oracle": "pass",
+      "candidate": "narrow pass-shaped statically only in that no-menu case",
+      "status": "pass",
+      "notes": "with a nonempty catalog, filtered-empty menu capture is a D3/D6 failure rather than correct ordinary submission"
+    },
+    {
+      "id": "F1",
+      "behavior": "typed slash Enter strong-waits catalog readiness and reports adjudication failure",
+      "oracle": "required",
+      "candidate": "cache-only synchronous lookup",
+      "status": "fail",
+      "defect": "D1"
+    },
+    {
+      "id": "F2",
+      "behavior": "commands/list failure must reject adjudication, not cache empty forever",
+      "oracle": "required",
+      "candidate": "Err inserts Vec::new permanently",
+      "status": "fail",
+      "defect": "D1"
+    },
+    {
+      "id": "F3",
+      "behavior": "claimed input-command mode suppresses slash trigger in arguments",
+      "oracle": "guard tier claimed",
+      "candidate": "detection guard hardcoded Plain",
+      "status": "fail",
+      "defect": "D2"
+    },
+    {
+      "id": "F3b",
+      "behavior": "ready slash menu Enter reaches owner and picks highlighted row",
+      "oracle": "required",
+      "candidate": "ComposerInput consumes Enter with no CommandKey/menu-key event; parent bubble handler is stopped behind it",
+      "status": "fail",
+      "defect": "D6"
+    },
+    {
+      "id": "F3c",
+      "behavior": "ready slash menu up/down/home/end reach owner highlight navigation",
+      "oracle": "required",
+      "candidate": "ComposerInput handles those as caret keys and stops propagation; no menu-key event exists",
+      "status": "fail",
+      "defect": "D6"
+    },
+    {
+      "id": "F4",
+      "behavior": "ready filtered-empty menu auto-closes or Enter passes according to arbitration",
+      "oracle": "required",
+      "candidate": "menu remains open because catalog nonempty; even if a key reaches owner, empty handler drops it",
+      "status": "fail",
+      "defect": "D3"
+    },
+    {
+      "id": "F5",
+      "behavior": "Escape/navigation on empty menu are not swallowed forever",
+      "oracle": "auto-close/pass semantics",
+      "candidate": "empty candidates return before escape handling",
+      "status": "fail",
+      "defect": "D3"
+    },
+    {
+      "id": "P4",
+      "behavior": "ordinary prompt admission freezes one in-flight transaction and surfaces non-admission",
+      "oracle": "required",
+      "candidate": "pass-shaped statically",
+      "status": "pass",
+      "notes": "main.rs:13381-13515"
+    },
+    {
+      "id": "F6",
+      "behavior": "claimed commands occupy same frozen in-flight slot; repeat Enter/edit cannot overlap",
+      "oracle": "required",
+      "candidate": "execute_command_line detaches with no composer_submitting/gate/attempt",
+      "status": "fail",
+      "defect": "D4"
+    },
+    {
+      "id": "F7",
+      "behavior": "command failure or admission miss retains draft/attachments and produces notice",
+      "oracle": "required",
+      "candidate": "draft is cleared before execution; Ok(false) and handler result discarded",
+      "status": "fail",
+      "defect": "D4"
+    },
+    {
+      "id": "F8",
+      "behavior": "input command attachments are validated and submitted in order, or refused before execution",
+      "oracle": "required",
+      "candidate": "execute path always calls attachmentless session.command(line)",
+      "status": "fail",
+      "defect": "D5"
+    }
+  ],
+  "overall": "fail"
+}

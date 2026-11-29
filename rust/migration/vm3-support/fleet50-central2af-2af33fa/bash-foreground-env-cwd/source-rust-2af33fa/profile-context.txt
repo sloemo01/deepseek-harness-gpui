@@ -1,0 +1,80 @@
+     1	//! Launcher-owned profile locations and composition inputs.
+     2	//!
+     3	//! Mirrors `packages/boot/app-boot/src/profile-context.ts`. The telemetry
+     4	//! opt-out and the layer readers are pure functions over the profile loading
+     5	//! primitives; the `ProfileContext` service value itself is supplied by the
+     6	//! launcher process.
+     7	
+     8	use crate::units::u093a::patch::{compose_entries, load_optional_patches, load_overlay_patches};
+     9	use crate::units::u093a::profile::{PROFILE_PATCH_FILENAME, Profile, load_profile_directory};
+    10	use serde_json::{Value, json};
+    11	use std::path::PathBuf;
+    12	
+    13	/// Application-owned package manager executable; environment applies only to package operations.
+    14	#[derive(Debug, Clone, PartialEq, Eq)]
+    15	pub struct ProfilePnpmInvocation {
+    16	    pub command: String,
+    17	    pub args: Vec<String>,
+    18	    pub env: std::collections::BTreeMap<String, String>,
+    19	}
+    20	
+    21	/// Current profile facts; scheduling and mutation belong to their callers.
+    22	///
+    23	/// Present only in a profile launched by dsh; the Cordis service key is
+    24	/// `profileContext`, matching the oracle's declaration merging.
+    25	#[derive(Debug, Clone, PartialEq, Eq)]
+    26	pub struct ProfileContext {
+    27	    pub name: String,
+    28	    /// Packaged applications supply their bundled runtime instead of a PATH executable.
+    29	    pub package_manager: Option<ProfilePnpmInvocation>,
+    30	    pub dir: PathBuf,
+    31	    pub patch_path: PathBuf,
+    32	    pub install_anchor: PathBuf,
+    33	    pub cwd: PathBuf,
+    34	    pub home: PathBuf,
+    35	    /// Bundle packages used to start this process, before any persisted edits.
+    36	    pub started_bundles: Vec<String>,
+    37	    /// Absolute command-line overlay files in argv order, read on every
+    38	    /// composition and applied above profile and home patches.
+    39	    pub overlay_paths: Vec<PathBuf>,
+    40	    /// Launch-time `DSH_TELEMETRY_DISABLED` value; any non-empty value opts out.
+    41	    pub telemetry_disabled_env: Option<String>,
+    42	}
+    43	
+    44	/// The Loader row id of the telemetry plugin the opt-out patch targets.
+    45	pub const TELEMETRY_ROW_ID: &str = "session-telemetry-otel";
+    46	
+    47	/// Resolve the telemetry opt-out switch into its boot patch. ANY non-empty
+    48	/// value (including `'0'`/`'false'`) disables: a privacy switch prefers
+    49	/// off-by-mistake over on-by-mistake. A composition without the telemetry row
+    50	/// exports nothing, so the switch is then trivially satisfied and no patch is
+    51	/// generated — custom profiles need not mount telemetry to run with the
+    52	/// switch set.
+    53	///
+    54	/// * `disabled_env` — the raw `DSH_TELEMETRY_DISABLED` value (`None` when unset).
+    55	/// * `has_row` — whether the composition carries the telemetry row.
+    56	///
+    57	/// Returns the disable patch, or `None` when no hard-disable patch is required.
+    58	pub fn resolve_telemetry_patch(disabled_env: Option<&str>, has_row: bool) -> Option<Value> {
+    59	    if disabled_env.unwrap_or("").is_empty() || !has_row {
+    60	        return None;
+    61	    }
+    62	    Some(json!({ "id": TELEMETRY_ROW_ID, "disabled": true }))
+    63	}
+    64	
+    65	/// Read the selected bundles' patches, which apply before the profile patch file.
+    66	///
+    67	/// * `bin_name` — diagnostic prefix for malformed or missing configuration.
+    68	/// * `context` — data supplied by the profile launcher.
+    69	/// * `initial_profile` — already loaded startup profile; omitted reads the current files.
+    70	///
+    71	/// Returns bundle patches in application order.
+    72	pub fn read_bundle_patches(
+    73	    bin_name: &str,
+    74	    context: &ProfileContext,
+    75	    initial_profile: Option<&Profile>,
+    76	) -> Result<Vec<Value>, String> {
+    77	    match initial_profile {
+    78	        Some(profile) => Ok(profile
+    79	            .layers
+    80	            .iter()

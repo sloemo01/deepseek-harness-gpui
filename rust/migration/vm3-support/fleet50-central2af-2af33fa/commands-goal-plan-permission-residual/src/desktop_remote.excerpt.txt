@@ -1,0 +1,138 @@
+# exact candidate 2af33fae601a4cfcadca2582fa313f4737286564 rust/apps/dsh/src/desktop_remote.rs
+# sha256 ee12981ba84f2d8fd713609ebb402ef67d1e0eae1fca3dd7824105122c12035e
+
+## lines 680-730
+  680	                code: "agent-preset/invalid".into(),
+  681	                message: error.to_string(),
+  682	                details: Default::default(),
+  683	            })
+  684	    }
+  685	}
+  686	
+  687	struct CatalogLiveSessions;
+  688	
+  689	impl LiveSessions for CatalogLiveSessions {
+  690	    fn get(&self, _id: &dsh_core::ids::SessionId) -> Option<Arc<dyn PermissionSession>> {
+  691	        None
+  692	    }
+  693	}
+  694	
+  695	struct PermissionCatalogEndpoint {
+  696	    service: Arc<PermissionPresetService>,
+  697	}
+  698	
+  699	#[async_trait]
+  700	impl RemoteEndpoint for PermissionCatalogEndpoint {
+  701	    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+  702	        empty_arguments("permissionPresets/catalog", &payload)?;
+  703	        let catalog = self.service.catalog().map_err(|error| RemoteFailure {
+  704	            code: "gateway/bad-request".into(),
+  705	            message: error.to_string(),
+  706	            details: Default::default(),
+  707	        })?;
+  708	        serde_json::to_value(catalog)
+  709	            .map(Some)
+  710	            .map_err(|error| RemoteFailure {
+  711	                code: "gateway/internal".into(),
+  712	                message: error.to_string(),
+  713	                details: Default::default(),
+  714	            })
+  715	    }
+  716	}
+  717	
+  718	fn permission_service(
+  719	    composition: PermissionPresetComposition,
+  720	    backend: Arc<dsh_app_web::backend::BrowserBackend>,
+  721	) -> anyhow::Result<Arc<PermissionPresetService>> {
+  722	    let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
+  723	    let configured_default = file.default_preset.clone();
+  724	    let config =
+  725	        PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
+  726	            backend
+  727	                .permission_default_preset()
+  728	                .or_else(|| configured_default.clone())
+  729	        }));
+  730	    let sandbox = match composition.shell_sandbox_mode.as_deref() {
+
+## lines 750-830
+  750	/// installed as the `/api/remote.mux` stream owner.
+  751	pub async fn install_desktop_remote(
+  752	    router: &mut RpcRouter,
+  753	    state_root: &Path,
+  754	    llm_runtime: Option<Arc<LlmRuntime>>,
+  755	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+  756	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+  757	    permission_presets: Option<PermissionPresetComposition>,
+  758	    plugin_manager: Option<Arc<PluginManager>>,
+  759	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+  760	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+  761	        state_root,
+  762	        dsh_app_web::backend::BrowserBackendOptions {
+  763	            compose_plugin_manager: false,
+  764	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+  765	        },
+  766	    )
+  767	    .await
+  768	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+  769	    if let Some(manager) = plugin_manager {
+  770	        backend.install_plugin_manager(manager);
+  771	    }
+  772	    let events = RemoteEventBroker::new(None);
+  773	    backend.install_settings_event_broker(events.clone());
+  774	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+  775	        backend.clone(),
+  776	        llm_runtime,
+  777	        default_model,
+  778	    );
+  779	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+  780	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+  781	
+  782	    if let Some(registry) = agent_presets {
+  783	        register(
+  784	            router,
+  785	            "agentPresets/list",
+  786	            Arc::new(AgentPresetListEndpoint {
+  787	                registry: registry.clone(),
+  788	            }),
+  789	        )?;
+  790	        register(
+  791	            router,
+  792	            "agentPresets/read",
+  793	            Arc::new(AgentPresetReadEndpoint { registry }),
+  794	        )?;
+  795	    }
+  796	    if let Some(composition) = permission_presets {
+  797	        register(
+  798	            router,
+  799	            "permissionPresets/catalog",
+  800	            Arc::new(PermissionCatalogEndpoint {
+  801	                service: permission_service(composition, backend)?,
+  802	            }),
+  803	        )?;
+  804	    }
+  805	
+  806	    // The desktop owner client may name every unary endpoint the composed
+  807	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+  808	    // full gateway surface to the owner. Deriving the route set from the
+  809	    // dispatcher inventory — instead of a second handwritten copy — is the
+  810	    // durable fix for the missing-route defect class (`commands/list`,
+  811	    // `terminal/create` 404s): an implemented endpoint can never again be
+  812	    // left unregistered. The inventory is bounded by the dispatcher's
+  813	    // registered method set, and each registration is an Arc-owned endpoint
+  814	    // dropped with the router.
+  815	    for endpoint in dispatcher_unary_endpoints {
+  816	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+  817	            endpoint: endpoint.clone(),
+  818	            gateway: gateway.clone(),
+  819	        });
+  820	        register(router, &endpoint, target)?;
+  821	    }
+  822	
+  823	    Ok(gateway)
+  824	}
+  825	
+  826	#[cfg(test)]
+  827	mod tests {
+  828	    use super::*;
+  829	    use axum::body::{Body, to_bytes};
+  830	    use axum::http::{Method, Request, StatusCode, header};

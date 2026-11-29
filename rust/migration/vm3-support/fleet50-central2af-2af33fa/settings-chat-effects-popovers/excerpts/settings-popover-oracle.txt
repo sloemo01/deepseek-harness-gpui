@@ -1,0 +1,297 @@
+-- packages/client/ui-chat/src/client/settings/PreferenceRow.tsx:1-59 at HEAD
+     1	/** Localized two-column selector shared by Chat preference rows. */
+     2	import { useRef, useState } from 'react'
+     3	import { IconChevronDownOutlineRegular, Menu } from '@deepseek-ai/dsh-client-ui-primitives'
+     4	import css from './PreferenceRow.module.css'
+     5	
+     6	/**
+     7	 * Render a preference label and its menu; selection restores focus before publishing the new value.
+     8	 * @param props - localized copy, selected value, choices, and mutation callback.
+     9	 * @returns the settings row.
+    10	 */
+    11	export function PreferenceRow({ title, description, value, selectedLabel, options, onSelect }: {
+    12	  title: string
+    13	  description: string
+    14	  value: string
+    15	  selectedLabel: string
+    16	  options: readonly { id: string; label: string }[]
+    17	  onSelect: (value: string) => void
+    18	}) {
+    19	  const [open, setOpen] = useState(false)
+    20	  const selectorRef = useRef<HTMLButtonElement>(null)
+    21	  const closeMenu = () => { setOpen(false) }
+    22	  const selectMode = (id: string) => {
+    23	    selectorRef.current?.focus({ preventScroll: true })
+    24	    closeMenu()
+    25	    onSelect(id)
+    26	  }
+    27	  const selector = (
+    28	    <button
+    29	      ref={selectorRef}
+    30	      type="button"
+    31	      className={css.selector}
+    32	      aria-haspopup="menu"
+    33	      aria-expanded={open}
+    34	      onClick={() => { setOpen(value => !value) }}
+    35	    >
+    36	      {selectedLabel}
+    37	      <IconChevronDownOutlineRegular className={css.chevron} />
+    38	    </button>
+    39	  )
+    40	
+    41	  return (
+    42	    <div className={css.row}>
+    43	      <div className={css.rowText}>
+    44	        <div className={css.title}>{title}</div>
+    45	        <div className={css.desc}>{description}</div>
+    46	      </div>
+    47	      <Menu
+    48	        open={open}
+    49	        onClose={closeMenu}
+    50	        items={options}
+    51	        selectedId={value}
+    52	        onSelect={selectMode}
+    53	        align="end"
+    54	        portal
+    55	        anchor={selector}
+    56	      />
+    57	    </div>
+    58	  )
+    59	}
+
+-- packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx:28-47 at HEAD
+    28	 * @returns The preference row.
+    29	 */
+    30	export function LinkOpeningRow({ useLinkOpening, useBrowserAvailable, setLinkOpening, t }: LinkOpeningRowProps) {
+    31	  const destination = useLinkOpening(value => value)
+    32	  const browserAvailable = useBrowserAvailable(value => value)
+    33	  if (!browserAvailable) return null
+    34	  return (
+    35	    <PreferenceRow
+    36	      title={t('settings.links.title')}
+    37	      description={t('settings.links.description')}
+    38	      value={destination}
+    39	      selectedLabel={t(destination === 'sidebar' ? 'settings.links.sidebar' : 'settings.links.newTab')}
+    40	      options={[
+    41	        { id: 'sidebar', label: t('settings.links.sidebar') },
+    42	        { id: 'new-tab', label: t('settings.links.newTab') },
+    43	      ]}
+    44	      onSelect={(value) => { setLinkOpening(value as LinkOpening) }}
+    45	    />
+    46	  )
+    47	}
+
+-- packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx:28-46 at HEAD
+    28	 * @param props - composed Settings slot props.
+    29	 * @returns the preference row.
+    30	 */
+    31	export function PerformanceUsageRow({ usePerformanceUsage, setPerformanceUsage, t }: PerformanceUsageRowProps) {
+    32	  const mode = usePerformanceUsage(value => value)
+    33	  const selectedLabel = mode === 'detailed'
+    34	    ? 'settings.performance.detailed'
+    35	    : 'settings.performance.compact'
+    36	  return (
+    37	    <PreferenceRow
+    38	      title={t('settings.performance.title')}
+    39	      description={t('settings.performance.description')}
+    40	      value={mode}
+    41	      selectedLabel={t(selectedLabel)}
+    42	      options={OPTIONS.map(option => ({ id: option.id, label: t(option.label) }))}
+    43	      onSelect={(value) => { setPerformanceUsage(value as PerformanceUsageMode) }}
+    44	    />
+    45	  )
+    46	}
+
+-- packages/client/locale/src/client/LanguageRow.tsx:26-67 at HEAD
+    26	 * Render the Language row.
+    27	 * @param props - composed slot props.
+    28	 * @returns the row element tree.
+    29	 */
+    30	export function LanguageRow({ t, setLocale, useStore }: LanguageRowComponentProps) {
+    31	  const active = useStore(s => s.active)
+    32	  const options = useStore(s => s.options)
+    33	  const [open, setOpen] = useState(false)
+    34	  const activeLabel = options.find(o => o.id === active)?.label ?? active
+    35	
+    36	  return (
+    37	    <div className={css.row}>
+    38	      <div className={css.rowText}>
+    39	        <div className={css.title}>{t('language.title')}</div>
+    40	      </div>
+    41	      <Menu
+    42	        open={open}
+    43	        onClose={() => { setOpen(false) }}
+    44	        items={options.map(o => ({ id: o.id, label: o.label }))}
+    45	        selectedId={active}
+    46	        onSelect={(id) => {
+    47	          setLocale(id)
+    48	          setOpen(false)
+    49	        }}
+    50	        align="end"
+    51	        portal
+    52	        anchor={(
+    53	          <button
+    54	            type="button"
+    55	            className={css.selector}
+    56	            aria-haspopup="menu"
+    57	            aria-expanded={open}
+    58	            onClick={() => { setOpen(v => !v) }}
+    59	          >
+    60	            {activeLabel}
+    61	            <IconChevronDownOutlineRegular className={css.chevron} />
+    62	          </button>
+    63	        )}
+    64	      />
+    65	    </div>
+    66	  )
+    67	}
+
+-- packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx:35-82 at HEAD
+    35	 * Render the busy-state Enter behavior selector.
+    36	 * @param props - composed Settings slot props.
+    37	 * @returns the preference row.
+    38	 */
+    39	export function EnterBehaviorRow({ useBusyEnter, setBusyEnter, t }: EnterBehaviorRowProps) {
+    40	  const behavior = useBusyEnter(value => value)
+    41	  const [open, setOpen] = useState(false)
+    42	  const selectedLabel = behavior === 'queue' ? 'settings.enter.queue' : 'settings.enter.steer'
+    43	
+    44	  return (
+    45	    <div className={css.row}>
+    46	      <div className={css.rowText}>
+    47	        <div className={css.title}>{t('settings.enter.title')}</div>
+    48	        <div className={css.desc}>{t('settings.enter.description')}</div>
+    49	      </div>
+    50	      <Menu
+    51	        open={open}
+    52	        onClose={() => { setOpen(false) }}
+    53	        items={OPTIONS.map(option => ({ id: option.id, label: t(option.label) }))}
+    54	        selectedId={behavior}
+    55	        onSelect={(id) => {
+    56	          setOpen(false)
+    57	          setBusyEnter(id as BusyEnterBehavior)
+    58	        }}
+    59	        align="end"
+    60	        portal
+    61	        anchor={(
+    62	          <button
+    63	            type="button"
+    64	            className={css.selector}
+    65	            aria-haspopup="menu"
+    66	            aria-expanded={open}
+    67	            onClick={() => { setOpen(value => !value) }}
+    68	          >
+    69	            {t(selectedLabel)}
+    70	            <IconChevronDownOutlineRegular className={css.chevron} />
+    71	          </button>
+    72	        )}
+    73	      />
+    74	    </div>
+    75	  )
+    76	}
+
+-- packages/client/ui-primitives/src/Menu.tsx:338-382 at HEAD
+   338	  const { arm: armClose, cancel: cancelClose } = usePointerGrace(onClose)
+   339	
+   340	  // Opening remembers where the keyboard was, so closing can hand it back to
+   341	  // that control — an anchor wrapping several (a split button) cannot be asked
+   342	  // for it by position. Declared before the autoFocus effect so the capture
+   343	  // sees the trigger, not the row autoFocus is about to focus.
+   344	  useEffect(() => {
+   345	    if (!open) return
+   346	    openedByTouch.current = touchModality()
+   347	    const active = document.activeElement
+   348	    triggerRef.current = active instanceof HTMLElement && active !== document.body
+   349	      && (anchorRef !== undefined || anchorPoint !== undefined || rootRef.current?.contains(active) === true)
+   350	      ? active : null
+   351	  }, [open])
+   352	
+   353	  useEffect(() => {
+   354	    if (open && positioned && exiting === undefined && hasSearch
+   355	      && !(skipAutoFocusOnTouch && openedByTouch.current)
+   356	      && !isBehindModal(triggerRef.current ?? rootRef.current)) {
+   357	      searchRef.current?.focus({ preventScroll: true })
+   358	    }
+   359	  }, [open, positioned, exiting, hasSearch, skipAutoFocusOnTouch])
+   360	
+   361	  useEffect(() => {
+   362	    if (!open || !positioned || exiting !== undefined || !autoFocus || hasSearch
+   363	      || listRef.current?.contains(document.activeElement) || submenu.contains(document.activeElement)) return
+   364	    const first = menuButtons(listRef.current)[0]
+   365	    walkIndex.current = first === undefined ? null : 0
+   366	    if (first !== undefined) focusWithoutRing(first)
+   367	  }, [open, autoFocus, hasSearch, items.length, footer?.length, positioned, exiting])
+   368	
+   369	  useEffect(() => {
+   370	    if (!open || exiting !== undefined) {
+   371	      walkIndex.current = null
+   372	      return
+   373	    }
+   374	    const composition = observeComposition(document)
+   375	    const onPointerDown = (e: PointerEvent) => {
+   376	      if (!(e.target instanceof Node) || (contextual && e.button === 2)) return
+   377	      // The portaled list is outside the anchor subtree; check both.
+   378	      if (rootRef.current?.contains(e.target) === true || anchorRef?.current?.contains(e.target) === true) return
+   379	      if (isExternalTrigger?.(e.target) === true) return
+   380	      if (listRef.current?.contains(e.target) === true || submenuEvents.current.contains(e.target)) return
+   381	      onClose()
+   382	    }
+
+-- packages/client/ui-primitives/src/Menu.tsx:394-450 at HEAD
+   394	    const onKeyDown = (e: KeyboardEvent) => {
+   395	      if (composition.guards(e) || isBehindModal(triggerRef.current ?? rootRef.current)
+   396	        || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return
+   397	      // Where the keyboard is, computed once: the menu owns it when it holds a
+   398	      // row or sits on its anchor region.
+   399	      const focused = document.activeElement
+   400	      const inSearch = focused !== null && focused === searchRef.current
+   401	      const onClearSearch = !inSearch && searchFieldRef.current?.contains(focused) === true
+   402	      const insideList = listRef.current?.contains(focused) === true || submenuEvents.current.contains(focused)
+   403	      const anchored = focused === returnFocus?.() || anchorRef?.current?.contains(focused) === true
+   404	        || rootRef.current?.contains(focused) === true || insideList || (hasSearch && focused === triggerRef.current)
+   405	      if (inSearch && e.key === 'Enter' && !e.shiftKey) {
+   406	        e.preventDefault()
+   407	        if (!e.repeat) menuButtons(viewportRef.current).find(button =>
+   408	          button.getAttribute('role') === 'menuitem' && button.getAttribute('aria-disabled') !== 'true')?.click()
+   409	        return
+   410	      }
+   411	      if (e.key === 'Escape' && !e.shiftKey) {
+   412	        e.preventDefault()
+   413	        if (e.repeat) return
+   414	        if (submenuEvents.current.returnToParent()) return
+   415	        // Closing hands the keyboard back when the menu had it — and, as this
+   416	        // primitive always did for autoFocus menus, when it held the keyboard
+   417	        // and lost it again (a row that unmounted under it).
+   418	        onClose()
+   419	        if (anchored || autoFocus) refocusAnchor()
+   420	      }
+   421	      if (e.key === 'ArrowLeft' && anchored && submenuEvents.current.returnToParent()) {
+   422	        e.preventDefault()
+   423	        return
+   424	      }
+   425	      if (e.key === 'ArrowRight' && insideList && focused instanceof HTMLButtonElement
+   426	        && focused.getAttribute('aria-haspopup') === 'menu') {
+   427	        e.preventDefault()
+   428	        focused.click()
+   429	        return
+   430	      }
+   431	      // Tab settles like Enter and Shift+Tab leaves like Escape, so a menu's
+   432	      // keys mean what they mean in the composer. Only a keyboard already on
+   433	      // the trigger or inside the list is intercepted: Tab elsewhere on the
+   434	      // page keeps the browser's traversal even while a menu is open.
+   435	      if (e.key === 'Tab') {
+   436	        const list = submenuEvents.current.activeList(focused)
+   437	        if (list === null || !anchored) return
+   438	        if ((!e.shiftKey && inSearch && hasSearchClear) || (e.shiftKey && onClearSearch)) return
+   439	        if (e.shiftKey) {
+   440	          e.preventDefault()
+   441	          onClose()
+   442	          refocusAnchor(true)
+   443	          return
+   444	        }
+   445	        // Tab settles a focused row. Other controls inside the list keep
+   446	        // native traversal unless they belong to the search field.
+   447	        if (insideList && !inSearch && !onClearSearch) {
+   448	          if (focused instanceof Element && focused.getAttribute('role') === 'menuitem') {
+   449	            e.preventDefault()
+   450	            if (focused.getAttribute('aria-disabled') === 'true') {

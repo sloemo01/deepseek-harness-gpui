@@ -1,0 +1,461 @@
+--- packages/client/ui-conversation/src/client/input/machine.ts:1-10 frozen in-flight contract ---
+     1	/**
+     2	 * SubmitMachine: the pure per-session submit-plane state machine.
+     3	 * Events in, effects out; zero React / DOM / cordis. Package-private; the
+     4	 * SessionInput shell owns editor state and executes the returned effects.
+     5	 *
+     6	 * Claimed commands and ordinary messages occupy the one frozen in-flight
+     7	 * slot. A message stays in the read-only editor until the Host accepts it;
+     8	 * only then does the editor clear, and a refusal or failure returns it to
+     9	 * editing unchanged.
+    10	 */
+
+--- packages/client/ui-conversation/src/client/input/machine.ts:106-153 attempt freeze and Enter adjudication ---
+   106	  /** Occupy the frozen slot with the draft, references, quotes, and attachments the user sent. */
+   107	  private beginAttempt(
+   108	    mode: InputSubmitMode,
+   109	    draft: string,
+   110	    occurrences: readonly Occurrence[],
+   111	    quotes: readonly DraftQuote[],
+   112	    attachmentIds: readonly DraftAttachmentId[],
+   113	    submission?: MessageSubmission,
+   114	  ): SubmitAttempt {
+   115	    const controller = new AbortController()
+   116	    this.seq += 1
+   117	    const attempt: SubmitAttempt = {
+   118	      seq: this.seq,
+   119	      signal: controller.signal,
+   120	      draftSnapshot: draft,
+   121	      occurrences,
+   122	      quotes,
+   123	      attachmentIds,
+   124	      mode,
+   125	      ...submission === undefined ? {} : { submission },
+   126	    }
+   127	    this.inflight = { attempt, controller }
+   128	    return attempt
+   129	  }
+   130	
+   131	  /** Send the frozen message; the editor stays read-only until the Host accepts it. */
+   132	  private send(attempt: SubmitAttempt): readonly InputEffect[] {
+   133	    this.claim = undefined
+   134	    this.phase = 'sending'
+   135	    return [{ type: 'default-sink', attempt, draft: attempt.draftSnapshot, mode: attempt.mode }]
+   136	  }
+   137	
+   138	  private onEnter(ev: Extract<InputEvent, { type: 'enter' }>): readonly InputEffect[] {
+   139	    if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []
+   140	    const { mode, draft, occurrences, quotes, attachmentIds, submission } = ev
+   141	    if (this.phase === 'claimed' && this.claim !== undefined) {
+   142	      const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+   143	      this.phase = 'submitting'
+   144	      return [{ type: 'begin-submit', attempt, claim: this.claim, args: argsAfter(draft, this.claim.token) }]
+   145	    }
+   146	    const trimmed = draft.trim()
+   147	    if (trimmed === '' && attachmentIds.length === 0 && ev.allowEmpty !== true) return []
+   148	    const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+   149	    if (trimmed.startsWith('/')) {
+   150	      this.phase = 'adjudicating'
+   151	      return [{ type: 'adjudicate', attempt, draft }]
+   152	    }
+   153	    return this.send(attempt)
+
+--- packages/client/ui-conversation/src/client/input/machine.ts:156-203 adjudication/submit settlement retention ---
+   156	  private onAdjudicated(
+   157	    attempt: SubmitAttempt,
+   158	    outcome: Extract<InputEvent, { type: 'adjudicated' }>['outcome'],
+   159	  ): readonly InputEffect[] {
+   160	    const flight = this.inflight
+   161	    if (this.phase !== 'adjudicating' || flight === undefined || flight.attempt.seq !== attempt.seq) return []
+   162	    if (outcome !== undefined && outcome !== 'handled' && 'claim' in outcome) {
+   163	      this.claim = outcome.claim
+   164	      this.phase = 'submitting'
+   165	      return [{
+   166	        type: 'begin-submit',
+   167	        attempt,
+   168	        claim: outcome.claim,
+   169	        args: argsAfter(attempt.draftSnapshot, outcome.claim.token),
+   170	      }]
+   171	    }
+   172	    if (outcome === undefined) return this.send(attempt)
+   173	    this.inflight = undefined
+   174	    this.phase = 'plain'
+   175	    return []
+   176	  }
+   177	
+   178	  private onAdjudicationFailed(attempt: SubmitAttempt, message: string): readonly InputEffect[] {
+   179	    if (this.phase !== 'adjudicating' || this.inflight?.attempt.seq !== attempt.seq) return []
+   180	    this.inflight = undefined
+   181	    this.phase = 'plain'
+   182	    return [{ type: 'notice', level: 'error', text: message }]
+   183	  }
+   184	
+   185	  /** Claimed command settlement; after a failure the claim follows the leading command chip again. */
+   186	  private onSubmitSettled(ev: Extract<InputEvent, { type: 'submit-settled' }>): readonly InputEffect[] {
+   187	    const flight = this.inflight
+   188	    if (this.phase !== 'submitting' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+   189	    this.inflight = undefined
+   190	    if (ev.ok) {
+   191	      this.phase = 'plain'
+   192	      this.claim = undefined
+   193	      const effects: InputEffect[] = [{ type: 'commit-draft', retainSuffixOf: flight.attempt.draftSnapshot }]
+   194	      if (ev.outcome?.text !== undefined) {
+   195	        effects.push({ type: 'notice', level: ev.outcome.kind === 'error' ? 'error' : 'info', text: ev.outcome.text })
+   196	      }
+   197	      return effects
+   198	    }
+   199	    const text = ev.message ?? ev.outcome?.text
+   200	    this.claim = ev.command
+   201	    this.phase = ev.command === undefined ? 'plain' : 'claimed'
+   202	    return text === undefined ? [] : [{ type: 'notice', level: 'error', text }]
+   203	  }
+
+--- packages/client/ui-commands/src/client/service.ts:305-367 matchEnter strong wait, attachment refusal, bare execution ---
+   305	  /**
+   306	   * Decision table, enter column. Strong-waits the session's catalog (a
+   307	   * warmup failure rejects — never a silent downgrade). Contributions and
+   308	   * bare host commands act on the bare token only; leadingInput claims
+   309	   * args-tolerant.
+   310	   *
+   311	   * Envelope policy: an enter submission carrying attachments resolves only
+   312	   * through a command declaring attachment acceptance. Every other submitting
+   313	   * route — popup, non-accepting claim, bare detached execute — throws the
+   314	   * refusal so the machine surfaces one composer notice and the draft and
+   315	   * attachments stay in place; nothing executes and nothing is dropped. An
+   316	   * action submits nothing and runs regardless.
+   317	   *
+   318	   * A typed token is resolved through the localized claim tokens, so a line
+   319	   * written as `/计划` reaches the `plan` descriptor and executes as `/plan`.
+   320	   */
+   321	  private async matchEnter(
+   322	    session: ClientSessionContext,
+   323	    line: string,
+   324	    signal: AbortSignal,
+   325	    envelope: SubmitEnvelope,
+   326	  ): Promise<PickOutcome> {
+   327	    const trimmed = line.trim()
+   328	    if (!trimmed.startsWith('/')) return undefined
+   329	    const ws = trimmed.search(/\s/)
+   330	    const token = ws === -1 ? trimmed : trimmed.slice(0, ws)
+   331	    const bare = ws === -1
+   332	    const typedName = token.slice(1)
+   333	    if (typedName === '') return undefined
+   334	    const refuseAttachments = (): never => {
+   335	      throw new Error(this.t('notice.attachmentsUnsupported', { command: typedName }))
+   336	    }
+   337	    const contribution = this.live.contributions.get(typedName)
+   338	    if (contribution !== undefined && contribution.available(session)) {
+   339	      if (!bare) return undefined
+   340	      if (envelope.attachments > 0 && contribution.ui.kind !== 'action') refuseAttachments()
+   341	      this.invoke(typedName, contribution.ui, session, { via: 'enter', token })
+   342	      return 'handled'
+   343	    }
+   344	    await this.directory.ensureReady(session.sessionId, signal)
+   345	    const desc = this.directory.resolve(session.sessionId, typedName)
+   346	    if (desc === undefined) return undefined
+   347	    const name = desc.name
+   348	    const canonical = `/${name}${trimmed.slice(token.length)}`
+   349	    // Bare enter on a decorated host command opens its popup; an argued line
+   350	    // never consults the decoration (the claim/detached paths below own it).
+   351	    if (bare) {
+   352	      const decoration = this.live.decorations.get(name)
+   353	      if (decoration !== undefined && decoration.available(session)) {
+   354	        if (envelope.attachments > 0 && decoration.ui.kind !== 'action') refuseAttachments()
+   355	        this.invoke(name, decoration.ui, session, { via: 'enter', token })
+   356	        return 'handled'
+   357	      }
+   358	    }
+   359	    if (desc.input !== undefined) {
+   360	      if (envelope.attachments > 0 && desc.input.attachments !== true) refuseAttachments()
+   361	      return { claim: this.leadingClaim(desc, session, token.slice(1)) }
+   362	    }
+   363	    if (!bare) return undefined
+   364	    if (envelope.attachments > 0) refuseAttachments()
+   365	    this.consumeVia(session.sessionId, { via: 'enter', token })
+   366	    this.runDetached(desc, session, canonical)
+   367	    return 'handled'
+
+--- packages/client/ui-commands/src/client/service.ts:390-435 leadingClaim and command.execute admission semantics ---
+   390	  /**
+   391	   * Build the leadingInput claim. The composer keeps the claimed token in
+   392	   * the draft and reads the arguments after it, so the token is the spelling
+   393	   * the draft will carry: the locale's token for a menu pick, the typed
+   394	   * spelling for Space and Enter. The command.execute submit transaction
+   395	   * always sends the catalog name.
+   396	   */
+   397	  private leadingClaim(desc: CommandDescriptor, session: ClientSessionContext, shown: string): CommandClaim {
+   398	    const token = `/${shown} `
+   399	    const line = `/${desc.name} `
+   400	    return {
+   401	      name: desc.name,
+   402	      token,
+   403	      ...(desc.input !== undefined ? { hint: desc.input.hint } : {}),
+   404	      ...(desc.input?.attachments === true ? { attachments: true } : {}),
+   405	      submit: (args, _actx, attachments) => this.execute(session, line + args, attachments),
+   406	    }
+   407	  }
+   408	
+   409	  /**
+   410	   * The command.execute transaction, addressed to the session's agent — pure
+   411	   * admission semantics. An unmatched line reports an error outcome (the
+   412	   * composer's immediate admission feedback); an admitted command reports
+   413	   * plain success regardless of its handler outcome, because the host
+   414	   * executor durably logged the lifecycle (`command/run`/`command/done`) and
+   415	   * the outcome renders as a persistent flow node — the composer never
+   416	   * echoes it. A handler error result reports an error outcome so the
+   417	   * composer keeps the draft and attachments for correction.
+   418	   * A refused call throws.
+   419	   */
+   420	  private async execute(
+   421	    session: ClientSessionContext,
+   422	    line: string,
+   423	    attachments: readonly SubmitAttachment[] = [],
+   424	  ): Promise<SubmitOutcome> {
+   425	    const result = await this.ctx.remote.commands.execute(session.sessionId, line, attachments)
+   426	    if (!result.ok) throw new Error(`command.execute failed: ${result.error.code}: ${result.error.message}`)
+   427	    if (result.value === undefined) return { kind: 'error', text: `unknown or malformed command: ${line}` }
+   428	    this.notifyExecuted(session.sessionId, submittedCommandName(line), result.value.result)
+   429	    // A submission consumes its attachments only after handler success; an
+   430	    // error outcome keeps the draft and attachments in the composer.
+   431	    if (attachments.length > 0 && result.value.result.kind === 'error') {
+   432	      return { kind: 'error', text: result.value.result.text }
+   433	    }
+   434	    return { kind: 'success' }
+   435	  }
+
+--- packages/client/ui-commands/src/client/service.ts:460-478 detached admission failure notice ---
+   460	  /**
+   461	   * Fire-and-forget execute for the internal ('handled') paths. Outcomes are
+   462	   * NOT surfaced here: the host executor durably logs the command lifecycle
+   463	   * (`command/run`/`command/done`), and the mux-broadcast events render as a
+   464	   * persistent flow node on every tab. Only an admission failure — which never
+   465	   * entered a handler and therefore never logged — falls back to the composer
+   466	   * notice as immediate feedback.
+   467	   */
+   468	  private runDetached(desc: CommandDescriptor, session: ClientSessionContext, line: string): void {
+   469	    void this.execute(session, line).then(
+   470	      (outcome) => {
+   471	        // matched:false maps to an error outcome with no logged lifecycle.
+   472	        if (outcome.kind === 'error') this.noticeFor(session.sessionId, 'error', outcome.text ?? `/${desc.name} failed`)
+   473	      },
+   474	      (error: unknown) => {
+   475	        this.noticeFor(session.sessionId, 'error', error instanceof Error ? error.message : String(error))
+   476	      },
+   477	    )
+   478	  }
+
+--- packages/client/ui-conversation/src/client/input/facade.ts:96-108 guard tier and frozen phase mapping ---
+    96	/** Guard tier from the machine phase. */
+    97	function guardOf(phase: InputState['phase']): 'plain' | 'claimed' | 'frozen' {
+    98	  switch (phase) {
+    99	    case 'plain': return 'plain'
+   100	    case 'claimed': return 'claimed'
+   101	    default: return 'frozen' // adjudicating / submitting / sending
+   102	  }
+   103	}
+   104	
+   105	/** Whether an attempt owns the draft: the editor and attachments are read-only until it settles. */
+   106	function frozen(phase: InputState['phase']): boolean {
+   107	  return phase === 'adjudicating' || phase === 'submitting' || phase === 'sending'
+   108	}
+
+--- packages/client/ui-conversation/src/client/input/facade.ts:245-260 phase-derived trigger tracking ---
+   245	  /** Re-project, sync the claim with the leading command chip, publish, and feed trigger tracking after every editor commit. */
+   246	  private onEditorUpdate(): void {
+   247	    const prev = this.draftEditor.refreshProjection()
+   248	    // Selection-only commits advance neither the revision nor the published
+   249	    // state: menus still track the caret below, while draftRev moves only
+   250	    // with content so a snapshot-built span (apply.ts) stays CAS-valid across
+   251	    // caret motion and subscribers do not re-render per caret move.
+   252	    if (projectionContentChanged(prev, this.projection)) {
+   253	      this.rev += 1
+   254	      this.dispatchRun(({ type: 'draft-changed', command: this.projection.command }))
+   255	    }
+   256	    const caret = this.projection.caret
+   257	    if (caret !== null) {
+   258	      this.deps.inputTriggers?.()?.track(
+   259	        this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev,
+   260	      )
+
+--- packages/client/ui-conversation/src/client/input/facade.ts:469-501 submit pre-gate and frozen trigger tracking ---
+   469	  submit(mode: InputSubmitMode = 'queue', source?: 'click' | 'enter', allowEmpty = false): void {
+   470	    if (this.disposed) return
+   471	    const timestamp = Date.now()
+   472	    let state: MessageSubmissionState | undefined
+   473	    if (this.snapshot.phase === 'plain' && (this.snapshot.draft.trim() !== '' || this.attachmentIds.length > 0)) {
+   474	      try { state = this.deps.submissionState?.() } catch (_error) { /* Optional Session observations cannot interrupt submission. */ }
+   475	    }
+   476	    const submission: MessageSubmission = Object.freeze({
+   477	      timestamp, mode, ...source === undefined ? {} : { source }, ...state === undefined ? {} : { state },
+   478	    })
+   479	    // Claimed pre-gate: a claim that does not declare attachment acceptance never
+   480	    // submits while attachments are present — one notice, everything retained.
+   481	    // Enter-time adjudication applies the same policy for unclaimed lines
+   482	    // inside the command source itself.
+   483	    const before = this.snapshot
+   484	    if (before.phase === 'claimed' && this.attachmentIds.length > 0 && before.claim?.attachments !== true) {
+   485	      this.notify('error', this.deps.commandAttachments.unsupportedNotice(before.claim?.token ?? before.draft))
+   486	      return
+   487	    }
+   488	    this.dispatchRun({
+   489	      type: 'enter',
+   490	      ...allowEmpty ? { allowEmpty: true } : {},
+   491	      mode,
+   492	      draft: this.projection.clipboardText,
+   493	      occurrences: [...this.projection.occurrences],
+   494	      quotes: [...this.projection.quotes],
+   495	      attachmentIds: [...this.attachmentIds],
+   496	      submission,
+   497	    })
+   498	    if (frozen(this.snapshot.phase)) {
+   499	      this.deps.popup?.()?.dismiss()
+   500	      this.deps.inputTriggers?.()?.track(this.projection.detectText, 0, { tier: 'frozen' }, this.rev)
+   501	    }
+
+--- packages/client/ui-input-trigger/src/client/controller.ts:126-145 track closes trigger when guard suppresses it ---
+   126	  track(draft: string, caret: number, guard: TriggerGuard, draftRev: number): void {
+   127	    if (this.disposed) return
+   128	    const launched = this.launcher.getSnapshot() !== null
+   129	    this.clearLauncher()
+   130	    const raw = detectTrigger(draft, caret, guard)
+   131	    if (raw === null) {
+   132	      // A launcher-opened menu is opened by a gesture, not by a typed token:
+   133	      // the focus it takes to drive it with the keyboard re-tracks an empty
+   134	      // draft right away, and that track must not close what the gesture
+   135	      // opened. The launcher flag is cleared here, so this holds for that one
+   136	      // follow-up track only; typing or picking takes over from there.
+   137	      if (launched) return
+   138	      this.hit = null
+   139	      // A frozen-tier track is the submit gesture's own bookkeeping, not a new
+   140	      // intent from the user: a command submitted after a dismissal must not
+   141	      // re-arm the menu the dismissal closed.
+   142	      if (guard.tier !== 'frozen') this.dismissed = null
+   143	      this.stopFetch()
+   144	      this.reduce({ type: 'close' })
+   145	      return
+
+--- packages/client/ui-input-trigger/src/client/controller.ts:275-310 keyboard arbitration including Enter ---
+   275	        this.reduce({ type: 'move', dir: 1 })
+   276	        return 'consumed'
+   277	      }
+   278	      case 'escape':
+   279	      case 'tabBack': {
+   280	        // Escape leaves, and Shift+Tab leaves with it: the exit gesture never
+   281	        // settles a candidate, so it cannot consume or rewrite the draft.
+   282	        this.rememberDismissed()
+   283	        this.stopFetch()
+   284	        this.reduce({ type: 'close' })
+   285	        return 'consumed'
+   286	      }
+   287	      case 'enter': {
+   288	        if (state.highlight === null) return 'pass'
+   289	        // Refinement keeps the previous rows and highlight visible while the
+   290	        // next fetch is pending; Enter then neither picks the stale row nor
+   291	        // falls through to submit — an explicit no-op until the group is ready.
+   292	        const group = state.groups.find(g => g.source === state.highlight?.source)
+   293	        if (group === undefined || group.status !== 'ready') return 'consumed'
+   294	        this.pick(state.highlight.source, state.highlight.index)
+   295	        return 'pick-highlighted'
+   296	      }
+   297	      case 'tab': {
+   298	        if (state.highlight === null) return 'pass'
+   299	        const group = state.groups.find(g => g.source === state.highlight?.source)
+   300	        // Pending refinement keeps the stale highlight visible: consume the
+   301	        // gesture rather than pick a stale row or let Tab move focus away.
+   302	        if (group === undefined || group.status !== 'ready') return 'consumed'
+   303	        const item = group.items[state.highlight.index]
+   304	        if (item === undefined) return 'pass'
+   305	        if (item.drill === true) {
+   306	          this.pick(state.highlight.source, state.highlight.index, 'drill')
+   307	          return 'consumed'
+   308	        }
+   309	        this.pick(state.highlight.source, state.highlight.index)
+   310	        return 'pick-highlighted'
+
+--- packages/client/ui-input-trigger/src/core/menu.ts:1-15 empty ready groups auto-close contract ---
+     1	/**
+     2	 * Menu reduction pure core. One group per source;
+     3	 * generation-gated settlement; empty ready groups auto-close. Zero React /
+     4	 * DOM / cordis. Stale or no-op events return the same state reference so
+     5	 * store subscribers skip re-renders.
+     6	 *
+     7	 * Roster protocol: the frozen `hit` event carries no source roster, so the
+     8	 * reducer cannot invent groups. Opening from a closed state, the shell seeds
+     9	 * the roster with {@link seedGroups} and then dispatches `hit`; a `hit`
+    10	 * while open (query refinement) resets the existing groups to pending under
+    11	 * a new generation while keeping their items on screen until the new fetch
+    12	 * settles (stale-while-revalidate — the render layer shows skeletons only
+    13	 * for a pending group with no items). Auto-close and explicit close drop
+    14	 * the groups.
+    15	 */
+
+--- packages/client/ui-input-trigger/src/core/menu.ts:77-120 allReadyEmpty and reducer auto-close ---
+    77	/** True when every group is ready with zero items (the auto-close condition). */
+    78	const allReadyEmpty = (groups: MenuState['groups']): boolean =>
+    79	  groups.every(g => g.status === 'ready' && g.items.length === 0)
+    80	
+    81	/**
+    82	 * Pure menu reducer. `hit` opens a new generation over the seeded roster
+    83	 * (null hit closes); `source-settled` outside the current generation, the
+    84	 * open menu, or the roster is dropped; a settlement or failure leaving every
+    85	 * group ready-and-empty (or no groups) auto-closes; `source-failed` silently
+    86	 * removes the group (the shell logs); `move` cycles the highlight across
+    87	 * ready items; `hover` parks it on one ready item (pointer and keyboard
+    88	 * share the single highlight — last input wins).
+    89	 *
+    90	 * @param state - Current menu state.
+    91	 * @param ev - Menu event.
+    92	 * @returns Next state; the same reference when stale or a no-op.
+    93	 */
+    94	export const menuReduce: MenuReduce = (state, ev) => {
+    95	  switch (ev.type) {
+    96	    case 'hit': {
+    97	      if (ev.hit === null) return closed(state)
+    98	      return {
+    99	        open: true,
+   100	        hit: ev.hit,
+   101	        generation: state.generation + 1,
+   102	        // Items and highlight survive the refinement (stale-while-revalidate):
+   103	        // the previous query's candidates stay rendered with the highlight
+   104	        // parked where it was while the new fetch runs, and the settled
+   105	        // generation replaces the items and revalidates the highlight
+   106	        // wholesale. Pending status still fences picks off the stale rows.
+   107	        groups: state.groups.map(g => ({ ...g, status: 'pending' })),
+   108	        highlight: state.highlight,
+   109	      }
+   110	    }
+   111	    case 'source-settled': {
+   112	      if (!state.open || ev.generation !== state.generation) return state
+   113	      const idx = state.groups.findIndex(g => g.source === ev.source)
+   114	      if (idx < 0) return state
+   115	      const items: readonly InputTriggerCandidate[] = ev.items ?? []
+   116	      const groups = state.groups.map((g, i) =>
+   117	        i === idx ? { ...g, status: 'ready' as const, items } : g)
+   118	      if (allReadyEmpty(groups)) return closed(state)
+   119	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   120	      return { ...state, groups, highlight }
+
+--- packages/client/ui-conversation/src/client/input/editor/keymap.ts:318-340 Enter menu arbitration before submit ---
+   318	    editor.registerCommand(KEY_ENTER_COMMAND, (event) => {
+   319	      // Returning true stops Lexical's fallback line break without consuming
+   320	      // the DOM event that application shortcuts need.
+   321	      if (event !== null && (event.altKey || event.getModifierState('AltGraph')
+   322	        || (event.ctrlKey && event.metaKey) || (event.shiftKey && (event.ctrlKey || event.metaKey)))) return true
+   323	      // Plain Shift+Enter keeps its native line break, including during composition.
+   324	      if (event?.shiftKey === true) return false
+   325	      if (event !== null && isComposingEvent(event, recentlyComposing)) {
+   326	        // The IME consumes this Enter (candidate pick); neither submit nor
+   327	        // break the line. No preventDefault: the browser owns the gesture.
+   328	        return true
+   329	      }
+   330	      // Menu-open Enter picks the highlight through arbitration; a
+   331	      // no-highlight menu passes down to the submit gesture.
+   332	      if (handlers.arbitrate('enter', false) !== 'pass') {
+   333	        event?.preventDefault()
+   334	        return true
+   335	      }
+   336	      event?.preventDefault()
+   337	      if (event?.repeat === true) return true // held-down Enter must not machine-gun sends
+   338	      if (!handlers.canSubmit()) return true
+   339	      handlers.submit(event?.ctrlKey === true || event?.metaKey === true)
+   340	      return true

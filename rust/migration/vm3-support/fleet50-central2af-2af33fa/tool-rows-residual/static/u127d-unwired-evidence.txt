@@ -1,0 +1,43 @@
+Exact-candidate u127d integration probe
+commit: 2af33fae601a4cfcadca2582fa313f4737286564
+
+`rust/crates/client/ui-tool/src/units/u127d/mod.rs`:
+     1  //! Specialized native tool-view rows.
+     3  //! This unit ports the keyed toolview assemblies: generic fallback dispatch,
+     4  //! ask-user-question pairing/state, Bash's standalone disclosure row, ...
+    12  pub mod ask;
+    13  pub mod plan;
+    14  pub mod rows;
+    15  pub mod terminal;
+    17  // The deepened u127a implementation owns the native GPUI row renderer. The
+    18  // additive fallback adapter in view.rs was written against the narrower u127b/c
+    19  // row API, so it stays as migration evidence rather than compiling a duplicate
+    20  // render surface.
+
+`u127d/rows.rs` does contain oracle-shaped model logic. Hash comparison shows `u127d/mod.rs`, `u127d/rows.rs`, and `u127d/ask.rs` are byte-identical across fleet45, fleet48, and this candidate, so this is pre-existing unwired migration evidence rather than a central2af fix:
+   257  /// Generic fallback row assembly (`GenericToolCard`).
+   258  pub fn generic_tool_row_spec(
+   280      let terminal = terminal_card_model(block, cwd);
+   281      let state = if model.state == ToolRowState::Ok && terminal.as_ref().is_some_and(terminal_failed)
+   283          ToolRowState::Error
+   287      let auto = model.auto_review_denial ...
+   291      let single_file = model.file_path.is_some();
+   301      spec.body_raw = if single_file || auto.is_some() { None } ...
+   306      if let Some((summary, output)) = auto ...
+  1052  pub fn bash_row_model(
+  1067      let state = if model.state == ToolRowState::Ok && terminal_model.as_ref().is_some_and(terminal_failed)
+  1070          ToolRowState::Error
+  1126  pub fn ask_row_spec(
+  1134      let ask = ask_question_row_model(...)
+  1152      spec.card = ask.transcript.map(ToolCardMaterial::AskQuestion)
+  1317  pub const TOOLVIEW_REGISTRATIONS ...
+
+Exact repository-wide usage grep for production composition symbols:
+  generic_tool_row_spec: no non-definition matches
+  bash_row_model(: no non-definition matches
+  ask_row_spec(: no non-definition matches
+  TOOLVIEW_REGISTRATIONS: no non-definition matches
+  SpecializedToolviewKind: only u127d/rows.rs definition/registration entries
+  u127d outside itself: rust/crates/client/ui-chat/src/browser_detail.rs imports only u127d::terminal
+
+Production relevance: `rust/crates/client/ui-chat/src/units/u115a/transcript.rs:24-27` imports u127a and line 1778 calls `render_assembled_tool_row`; there is no production call into u127d rows. Therefore the existence of oracle-shaped but unwired u127d model logic does not fix the production u127a assembly regressions.

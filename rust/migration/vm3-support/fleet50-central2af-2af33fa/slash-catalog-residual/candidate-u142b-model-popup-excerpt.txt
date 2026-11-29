@@ -1,0 +1,195 @@
+--- rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:1652-1845 at 2af33fae601a4cfcadca2582fa313f4737286564
+  1652	/// `/model` command name in the oracle command registry.
+  1653	pub const MODEL_COMMAND_NAME: &str = "model";
+  1654	/// `/model` command and composer trigger glyph (`IconDataOutlineRegular`).
+  1655	pub const MODEL_COMMAND_ICON_GLYPH: &str = "data-outline";
+  1656	/// Composer model locale namespace.
+  1657	pub const MODEL_LOCALE_NAMESPACE: &str = "model";
+  1658	
+  1659	/// One selectable `/model` popup row id. Row ids are opaque to every caller:
+  1660	/// resolution is a lookup over the same catalog snapshot that produced them.
+  1661	pub fn popup_row_id(provider_id: &str, model_id: &str) -> String {
+  1662	    format!("{provider_id}/{model_id}")
+  1663	}
+  1664	
+  1665	fn display_provider_name<'a>(id: &str, name: &'a str, account_provider_name: &'a str) -> &'a str {
+  1666	    if id == "deepseek-account" {
+  1667	        account_provider_name
+  1668	    } else {
+  1669	        name
+  1670	    }
+  1671	}
+  1672	
+  1673	/// Flatten the shared directory into `/model` popup rows exactly as the oracle
+  1674	/// contribution does. Provider-local failure rows remain visible but carry no
+  1675	/// group and are never resolvable through [`popup_selection_of`].
+  1676	///
+  1677	/// `account_provider_name` is `t('provider.account')`; `load_error` receives
+  1678	/// the provider failure message and returns `t('option.loadError', { message })`.
+  1679	pub fn popup_options(
+  1680	    directory: &ModelDirectoryState,
+  1681	    account_provider_name: &str,
+  1682	    load_error: impl Fn(&str) -> String,
+  1683	) -> Vec<SelectOption> {
+  1684	    let mut rows = Vec::new();
+  1685	    for group in order_model_providers(&directory.groups) {
+  1686	        let provider_name = display_provider_name(&group.id, &group.name, account_provider_name);
+  1687	        for model in &group.models {
+  1688	            let mut row = SelectOption::new(popup_row_id(&group.id, &model.id), model.name.clone());
+  1689	            row.group = Some(SelectOptionGroup {
+  1690	                name: group.id.clone(),
+  1691	                label: provider_name.to_string(),
+  1692	            });
+  1693	            row.active = directory
+  1694	                .current
+  1695	                .as_ref()
+  1696	                .is_some_and(|current| current.provider == group.id && current.model == model.id);
+  1697	            rows.push(row);
+  1698	        }
+  1699	    }
+  1700	    for failure in &directory.failures {
+  1701	        let mut row = SelectOption::new(
+  1702	            format!("failure/{}", failure.id),
+  1703	            display_provider_name(&failure.id, &failure.name, account_provider_name),
+  1704	        );
+  1705	        row.detail = Some(load_error(&failure.message));
+  1706	        rows.push(row);
+  1707	    }
+  1708	    rows
+  1709	}
+  1710	
+  1711	/// Resolve a picked `/model` row back to its complete selection by lookup in
+  1712	/// the same loaded directory snapshot. Unlike the composer's drilled model
+  1713	/// rows, popup selection preserves the current effort on the same route and
+  1714	/// otherwise applies the newly picked model's adapter default effort.
+  1715	pub fn popup_selection_of(state: &ModelDirectoryState, id: &str) -> Option<ModelSelection> {
+  1716	    for group in &state.groups {
+  1717	        for model in &group.models {
+  1718	            if popup_row_id(&group.id, &model.id) != id {
+  1719	                continue;
+  1720	            }
+  1721	            let same_route = state
+  1722	                .current
+  1723	                .as_ref()
+  1724	                .is_some_and(|current| current.provider == group.id && current.model == model.id);
+  1725	            let reasoning_effort = if same_route {
+  1726	                state
+  1727	                    .current
+  1728	                    .as_ref()
+  1729	                    .and_then(|current| current.reasoning_effort.clone())
+  1730	                    .or_else(|| {
+  1731	                        model
+  1732	                            .reasoning
+  1733	                            .as_ref()
+  1734	                            .and_then(|reasoning| reasoning.default_effort.clone())
+  1735	                    })
+  1736	            } else {
+  1737	                model
+  1738	                    .reasoning
+  1739	                    .as_ref()
+  1740	                    .and_then(|reasoning| reasoning.default_effort.clone())
+  1741	            };
+  1742	            return Some(ModelSelection {
+  1743	                provider: group.id.clone(),
+  1744	                model: model.id.clone(),
+  1745	                reasoning_effort,
+  1746	            });
+  1747	        }
+  1748	    }
+  1749	    None
+  1750	}
+  1751	
+  1752	/// Oracle error thrown when a `/model` popup failure row or stale row id is picked.
+  1753	pub const POPUP_UNRESOLVABLE_SELECTION_ERROR: &str =
+  1754	    "this provider's catalog failed to load — pick a model from a loaded group";
+  1755	
+  1756	/// Filter one provider group with the oracle `TextSearchIndex` semantics:
+  1757	/// name/id are fuzzy keys, description is substring-only, every whitespace
+  1758	/// term must match, and equal scores keep provider catalog order.
+  1759	pub fn filter_model_group(group: &ModelProviderGroup, query: &str) -> Vec<ModelCatalogModel> {
+  1760	    let index = TextSearchIndex::new(group.models.clone(), |model| SearchKeys {
+  1761	        fuzzy: vec![Some(model.name.clone()), Some(model.id.clone())],
+  1762	        substring: vec![model.description.clone()],
+  1763	    });
+  1764	    index.search(query).into_iter().cloned().collect()
+  1765	}
+  1766	
+  1767	/// Remote code whose only correct popup/copy surface is ownership guidance.
+  1768	pub const MODEL_SELECTION_WRITER_HELD_CODE: &str = "session/writer-held";
+  1769	
+  1770	/// `/model` popup business adapter. The generic popup shell owns loading,
+  1771	/// applying, focus restoration, key handling, and footer chrome; this adapter
+  1772	/// owns exact model rows and submits selections through the per-session directory.
+  1773	pub struct ModelPopupBehavior {
+  1774	    directory: Rc<RefCell<ModelDirectory>>,
+  1775	    catalog: Rc<RefCell<ModelCatalogDirectory>>,
+  1776	    projection: Rc<dyn Fn() -> Option<ModelSelectionProjection>>,
+  1777	    labels: PopupSearchLabels,
+  1778	    account_provider_name: String,
+  1779	    load_error: Rc<dyn Fn(&str) -> String>,
+  1780	    session_in_use: String,
+  1781	}
+  1782	
+  1783	impl ModelPopupBehavior {
+  1784	    /// Construct the `/model` behavior. `projection` is evaluated at each open
+  1785	    /// and selection so a live session never applies a stale picker snapshot.
+  1786	    #[allow(clippy::too_many_arguments)]
+  1787	    pub fn new(
+  1788	        directory: Rc<RefCell<ModelDirectory>>,
+  1789	        catalog: Rc<RefCell<ModelCatalogDirectory>>,
+  1790	        projection: impl Fn() -> Option<ModelSelectionProjection> + 'static,
+  1791	        labels: PopupSearchLabels,
+  1792	        account_provider_name: impl Into<String>,
+  1793	        load_error: impl Fn(&str) -> String + 'static,
+  1794	        session_in_use: impl Into<String>,
+  1795	    ) -> Self {
+  1796	        Self {
+  1797	            directory,
+  1798	            catalog,
+  1799	            projection: Rc::new(projection),
+  1800	            labels,
+  1801	            account_provider_name: account_provider_name.into(),
+  1802	            load_error: Rc::new(load_error),
+  1803	            session_in_use: session_in_use.into(),
+  1804	        }
+  1805	    }
+  1806	}
+  1807	
+  1808	#[async_trait(?Send)]
+  1809	impl PopupSelectBehavior for ModelPopupBehavior {
+  1810	    fn search_labels(&self) -> Option<PopupSearchLabels> {
+  1811	        Some(self.labels.clone())
+  1812	    }
+  1813	
+  1814	    async fn options(&self, _context: &Rc<dyn std::any::Any>) -> Result<Vec<SelectOption>, String> {
+  1815	        let projection = (self.projection)();
+  1816	        let state = {
+  1817	            let mut directory = self.directory.borrow_mut();
+  1818	            let mut catalog = self.catalog.borrow_mut();
+  1819	            directory.load(&mut catalog, projection.as_ref()).await?
+  1820	        };
+  1821	        Ok(popup_options(
+  1822	            &state,
+  1823	            &self.account_provider_name,
+  1824	            |message| (self.load_error)(message),
+  1825	        ))
+  1826	    }
+  1827	
+  1828	    async fn on_select(
+  1829	        &self,
+  1830	        option: &SelectOption,
+  1831	        _context: &Rc<dyn std::any::Any>,
+  1832	    ) -> Result<(), String> {
+  1833	        let selection = {
+  1834	            let directory = self.directory.borrow();
+  1835	            popup_selection_of(directory.state(), &option.id)
+  1836	        }
+  1837	        .ok_or_else(|| POPUP_UNRESOLVABLE_SELECTION_ERROR.to_string())?;
+  1838	        let projection = (self.projection)();
+  1839	        let result = {
+  1840	            let mut directory = self.directory.borrow_mut();
+  1841	            let catalog = self.catalog.borrow();
+  1842	            directory
+  1843	                .select(selection, &catalog, projection.as_ref())
+  1844	                .await
+  1845	        };

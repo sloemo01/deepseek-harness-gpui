@@ -1,0 +1,239 @@
+   410	            .ok()
+   411	            .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+   412	            .and_then(|manifest| manifest.get("name")?.as_str().map(str::to_owned))
+   413	            .unwrap_or_else(|| "@deepseek-ai/dsh".to_owned());
+   414	    let config = serde_json::json!({
+   415	        "sourceRoot": install_directory,
+   416	        "outputParent": output_parent,
+   417	        "entries": entries,
+   418	        "installationPackage": installation_package,
+   419	    });
+   420	    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+   421	    std::fs::write(&config_path, serde_json::to_vec(&config)?)
+   422	        .with_context(|| format!("write {}", config_path.display()))?;
+   423	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   424	        .filter(|value| !value.is_empty())
+   425	        .map(PathBuf::from)
+   426	        .unwrap_or_else(|| PathBuf::from("node"));
+   427	    let output = Command::new(&node)
+   428	        .arg(&script_path)
+   429	        .arg(&config_path)
+   430	        .output()
+   431	        .with_context(|| format!("spawn {}", node.display()))?;
+   432	    if !output.status.success() {
+   433	        return Err(anyhow!(
+   434	            "legacy payload materialization failed: {}",
+   435	            String::from_utf8_lossy(&output.stderr)
+   436	        ));
+   437	    }
+   438	    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+   439	    let line = stdout
+   440	        .lines()
+   441	        .rev()
+   442	        .find(|line| !line.trim().is_empty())
+   443	        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
+   444	    let report: serde_json::Value = serde_json::from_str(line)
+   445	        .with_context(|| format!("parse legacy payload materializer report {line:?}"))?;
+   446	    if let Some(missing) = report
+   447	        .get("missing")
+   448	        .and_then(serde_json::Value::as_array)
+   449	        .filter(|missing| !missing.is_empty())
+   450	    {
+   451	        return Err(anyhow!(
+   452	            "legacy payload materialization could not resolve source modules: {}",
+   453	            serde_json::to_string(missing)?
+   454	        ));
+   455	    }
+   456	    let packages = report
+   457	        .get("packages")
+   458	        .and_then(serde_json::Value::as_array)
+   459	        .ok_or_else(|| anyhow!("legacy payload materializer report has no packages"))?
+   460	        .iter()
+   990	  const linked = linkedRootInterception(specifier, parent);
+   991	  if (linked) return linked;
+   992	  return nextResolve(specifier, context);
+   993	}
+   994	"#.replace("__RUNTIME_RESOLUTION_JSON__", &resolution_json);
+   995	    let path = home.join("legacy-runtime-resolution-loader.mjs");
+   996	    std::fs::write(&path, source).with_context(|| format!("write {}", path.display()))?;
+   997	    Ok(path)
+   998	}
+   999	
+  1000	fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
+  1001	    let mut config = NodeJsBridgeConfig::default();
+  1002	    if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
+  1003	        config.node_bin = PathBuf::from(node);
+  1004	    }
+  1005	    if let Some(loader) = loader {
+  1006	        config.node_args.push("--experimental-loader".into());
+  1007	        config.node_args.push(loader.to_string_lossy().into_owned());
+  1008	    }
+  1009	    Arc::new(NodeJsBridge::new(config))
+  1010	}
+  1011	
+  1012	#[cfg(test)]
+  1013	fn bridge() -> Arc<NodeJsBridge> {
+  1014	    bridge_with_loader(None)
+  1015	}
+  1025	    let composition = compose(&options)?;
+  1026	    tracing::info!(
+  1027	        profile = %options.profile_name,
+  1028	        entries = composition.tree.entries.len(),
+  1029	        "profile boot: composition settled"
+  1030	    );
+  1031	    let (environment, mut warnings) = launch_environment(&options)?;
+  1032	    let scope = EvalScope {
+  1033	        env: environment.values(),
+  1034	        cwd: Some(options.cwd.clone()),
+  1035	        dsh_home: Some(options.home.clone()),
+  1036	        ..EvalScope::default()
+  1037	    }
+  1038	    .with_service(
+  1039	        "profileContext",
+  1040	        serde_json::json!({
+  1041	            "name": composition.name.clone(),
+  1042	            "dir": composition.directory.clone(),
+  1043	        }),
+  1044	    );
+  1045	    warnings.extend(composition.warnings.iter().cloned());
+  1046	
+  1047	    let mut registry = Registry::default();
+  1048	    app_boot::register_builtin_factories(&mut registry);
+  1049	    registry.register_default(
+  1050	        "@deepseek-ai/dsh-plugin-manager",
+  1051	        Arc::new(PluginManagerNativeFactory::default()),
+  1052	    );
+  1053	    registry.register_default(
+  1054	        "@deepseek-ai/dsh-plugin-manager/tools",
+  1055	        Arc::new(PluginManagerToolNativeFactory::default()),
+  1056	    );
+  1057	    let inventory = app_boot::inventory_composition(&composition, &registry);
+  1058	    let mut legacy_entry_names = BTreeSet::new();
+  1059	    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+  1060	    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+  1061	    tracing::info!(
+  1062	        legacy_entries = legacy_entries.len(),
+  1063	        "profile boot: materializing legacy payload"
+  1064	    );
+  1065	    let materialized =
+  1066	        materialize_legacy_payload(&options.install_directory, &options.home, &legacy_entries)?;
+  1067	    tracing::info!(
+  1068	        packages = materialized.as_ref().map_or(0, Vec::len),
+  1069	        "profile boot: legacy payload settled"
+  1070	    );
+  1071	
+  1072	    let install_anchor = install_anchor(&options.install_directory);
+  1073	    let resolution_profile = app_boot::profile::load_profile_directory(
+  1074	        "dsh",
+  1075	        &composition.directory,
+  1076	        &install_anchor,
+  1077	        true,
+  1078	    )
+  1079	    .map_err(|message| anyhow!(message))?;
+  1080	    let mut resolution = app_boot::profile::create_runtime_resolution(
+  1081	        &install_anchor,
+  1082	        Some(&resolution_profile),
+  1083	        &options.home,
+  1084	    )
+  1085	    .map_err(|message| anyhow!(message))?;
+  1086	    if let Some(materialized) = &materialized {
+  1087	        overlay_materialized_payload(&mut resolution, &install_anchor, materialized);
+  1088	    }
+  1089	    let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
+  1090	        dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
+  1091	            resolution: Some(resolution.clone()),
+  1092	        },
+  1093	    );
+  1094	    let packages = resolution
+  1095	        .entries
+  1096	        .iter()
+  1097	        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
+  1098	        .collect();
+  1099	    let resolution_loader = write_resolution_loader(&options.home, &resolution)?;
+  1100	    let node_bridge = bridge_with_loader(Some(&resolution_loader));
+  1101	    let bridge: Arc<dyn JsBridge> = node_bridge.clone();
+  1102	    let facade = JsCompatFacade::new(bridge.clone());
+  1103	    let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
+  1104	
+  1105	    let profile_directory = composition.directory.clone();
+  1106	    registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
+  1107	        install_directory: options.install_directory.clone(),
+  1108	        profile_directory,
+  1109	        packages,
+  1110	    }));
+  1111	
+  1112	    let (exit_sender, exit_requests) = watch::channel(None::<u8>);
+  1113	    let exit = Arc::new(AppExit(Arc::new(move |code| {
+  1114	        exit_sender.send_replace(Some(code));
+  1115	    })));
+  1116	    let ready = Arc::new(AppReady::default());
+  1117	    let launcher = Launcher {
+  1118	        args: options.args.clone(),
+  1119	        exit,
+  1120	        ready: Some(ready.clone()),
+  1121	    };
+  1122	    let required = options.required_entries.unwrap_or_else(|| {
+  1123	        required_startup_entry_ids()
+  1124	            .into_iter()
+  1125	            .map(str::to_owned)
+  1126	            .collect()
+  1127	    });
+  1128	    let profile_context_provider = PluginManagerProfileContextProvider {
+  1129	        context: PluginManagerProfileContext {
+  1130	            name: options.profile_name.clone(),
+  1131	            dir: composition.directory.clone(),
+  1132	            patch_path: resolution_profile.patch_path.clone(),
+  1133	            install_anchor: install_anchor.clone(),
+  1134	            started_bundles: resolution_profile
+  1135	                .layers
+  1136	                .iter()
+  1137	                .map(|layer| layer.package_name.clone())
+  1138	                .collect(),
+  1139	            cwd: options.cwd.clone(),
+  1140	            home: options.home.clone(),
+  1141	            overlay_paths: options
+  1142	                .overlays
+  1143	                .iter()
+  1144	                .map(|path| options.cwd.join(path))
+  1145	                .collect(),
+  1146	            telemetry_disabled_env: std::env::var("DSH_TELEMETRY_DISABLED").ok(),
+  1147	        },
+  1148	    };
+  1149	    tracing::info!(
+  1150	        required_entries = required.len(),
+  1585	
+  1586	#[cfg(test)]
+  1587	mod tests {
+  1588	    use super::*;
+  1589	    use dsh_cordis::js_bridge::JsServiceValue;
+  1590	
+  1591	    #[tokio::test]
+  1592	    async fn profile_context_provider_publishes_oracle_json() {
+  1593	        let mut runtime = dsh_cordis::Runtime::new();
+  1594	        let provider = PluginManagerProfileContextProvider {
+  1595	            context: PluginManagerProfileContext {
+  1596	                name: "desktop".into(),
+  1597	                dir: PathBuf::from("/profile"),
+  1598	                patch_path: PathBuf::from("/profile/cordis.patch.yml"),
+  1599	                install_anchor: PathBuf::from("/install"),
+  1600	                started_bundles: vec!["@deepseek-ai/dsh-base".into()],
+  1601	                cwd: PathBuf::from("/work"),
+  1602	                home: PathBuf::from("/home"),
+  1603	                overlay_paths: vec![PathBuf::from("/work/overlay.yml")],
+  1604	                telemetry_disabled_env: Some("1".into()),
+  1605	            },
+  1606	        };
+  1607	        runtime.mount(&provider).await.unwrap();
+  1608	        let value = runtime
+  1609	            .get::<JsServiceValue>("profileContext")
+  1610	            .expect("profileContext service");
+  1611	        assert_eq!(
+  1612	            value.0,
+  1613	            dsh_prelude::serde_json::json!({
+  1614	                "name": "desktop",
+  1615	                "dir": "/profile",
+  1616	                "patchPath": "/profile/cordis.patch.yml",
+  1617	                "installAnchor": "/install",
+  1618	                "startedBundles": ["@deepseek-ai/dsh-base"],
+  1619	                "cwd": "/work",
+  1620	                "home": "/home",

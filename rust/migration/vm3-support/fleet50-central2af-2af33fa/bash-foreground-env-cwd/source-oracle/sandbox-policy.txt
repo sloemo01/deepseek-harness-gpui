@@ -1,0 +1,68 @@
+    96	export interface Config {
+    97	  /** File-sandbox mode a session starts from (default: `read-only`). */
+    98	  mode?: SandboxMode
+    99	  /**
+   100	   * Absolute fallback root for agentless calls and, without the working-directory
+   101	   * service, sessions without a header directory (default: `process.cwd()`).
+   102	   * Normal agent calls use their session's working directory instead.
+   103	   */
+   104	  workspaceRoot?: string
+   105	  /**
+   106	   * Extra physical absolute directories that `workspace-write` may also write under
+   107	   * (default: none). The supervisor names them explicitly; there is no
+   108	   * automatic repository or gitfile discovery. Entries are execution-world
+   109	   * paths: this service validates absoluteness and detaches the list, while
+   110	   * the enforcing host rejects missing, non-directory, or symlinked paths. They grant nothing under
+   111	   * `read-only`. Windows process confinement ignores them; harness file tools honor them.
+   112	   */
+   113	  additionalWritableRoots?: string[]
+   114	}
+   115	
+   116	/** Inputs that select the sandbox policy for one capability call. */
+   117	export interface SandboxPolicyRequest {
+   118	  /** Calling session; its immutable cwd becomes the workspace boundary. */
+   119	  session?: Session
+   120	  /** Explicit approved mode override, which outranks session policy. */
+   121	  mode?: SandboxMode
+   122	}
+   198	  /**
+   199	   * Resolve the complete policy for one capability call. An approved explicit
+   200	   * mode outranks the session's last `sandbox/mode` event, which outranks the
+   201	   * deployment default. A session's working directory is its workspace-write
+   202	   * boundary, so a Host move of the Session moves the boundary; the configured
+   203	   * root is the fallback for agentless calls and, without the working-directory
+   204	   * service, sessions without a header directory. Configured extra roots and
+   205	   * this Session's active registrations are snapshotted together; existing
+   206	   * operations and processes keep their policy.
+   207	   * @param request - optional session and approved mode override.
+   208	   * @returns the fully resolved per-call mode and absolute workspace root.
+   209	   * @throws `SandboxInvalidRootError` (`SANDBOX_INVALID_ROOT`) when the session's directory is
+   210	   *   relative or contains a NUL byte.
+   211	   */
+   212	  resolve(request: SandboxPolicyRequest = {}): SandboxExecutionPolicy {
+   213	    const { session } = request
+   214	    const registrations = session === undefined ? undefined : this.writableRootRegistrations.get(session)
+   215	    const additionalWritableRoots = registrations === undefined
+   216	      ? this.additionalWritableRoots
+   217	      : resolveAdditionalWritableRoots([...(this.additionalWritableRoots ?? []), ...registrations.values()])
+   218	    return {
+   219	      mode: request.mode ?? (session === undefined ? undefined : this.overrideOf(session)) ?? this.defaultMode,
+   220	      workspaceRoot: this.sessionWorkspaceRoot(session),
+   221	      ...additionalWritableRoots === undefined ? {} : { additionalWritableRoots },
+   222	      ...session === undefined ? {} : { sessionId: session.id },
+   223	    }
+   224	  }
+   225	
+   226	  /**
+   227	   * The workspace-write boundary: the session's directory from the working-directory service; without
+   228	   * that service its header directory, else the configured root.
+   229	   */
+   230	  private sessionWorkspaceRoot(session: Session | undefined): string {
+   231	    if (session === undefined) return this.workspaceRoot
+   232	    const cwd = this.ctx.get('workingDirectory')?.get(session) ?? session.header.cwd
+   233	    if (cwd === undefined) return this.workspaceRoot
+   234	    if (!isExecutionWorldPath(cwd)) {
+   235	      throw new SandboxInvalidRootError(cwd, 'the Session working directory must be an absolute execution-world path without NUL bytes', 'sandbox workspace root')
+   236	    }
+   237	    return cwd
+   238	  }

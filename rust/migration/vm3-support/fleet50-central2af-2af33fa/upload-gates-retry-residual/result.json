@@ -1,0 +1,60 @@
+{
+  "lane": "upload-gates-retry-residual",
+  "status": "fail",
+  "summary": "Revalidated mechanically at exact candidate 2af33fae601a4cfcadca2582fa313f4737286564. The active GPUI composer was rewritten to NativeComposerAttachment rather than u119a ConversationController, so fleet45 conclusions were not copied. Fixed: low-level host/HTTP upload gates remain intact; non-continuable subagent intake is refused; continuable subagent images inline; active non-ready attachments no longer inline; upload-held send and acceptance racing remain present. Fail: 10 defects \u2014 hardcoded prompt/cancel access; intake ignores upload-access/locked/machineBusy; File picker command regression; retry supersession lacks operation identity/cancellation; removal/session-switch does not abort uploads; echo-retirement ownership absent; inline-image serialization failure can orphan the echo; FIFO/maxConcurrentFileUploads is bypassed; acceptance can clear ready attachments never captured in the prompt; cross-session attachments are cleared instead of moved/rebound. Runtime validation: the manifest appeared before final execution; the exact verified dsh-gpui binary launched and reached backend Ready with no panic. The scripted input probe did not visibly reach the composer, so it neither confirms nor refutes the static picker defect.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/upload-gates-retry-residual",
+  "defect_count": 10,
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+  "fleet45_classification": {
+    "D1 prompt/cancel access": "residual as F50-D1",
+    "D2 image non-ready service rejection": "fixed in active GPUI path; unconsumed u119a implementation remains divergent",
+    "D3 stale retry progress": "residual/changed as F50-D4",
+    "D4 echo retirement ownership": "residual as F50-D6",
+    "D5 disposal quiescence": "residual/changed as F50-D5",
+    "D6 continuable-subagent image staging": "fixed",
+    "D7 non-continuable/picker intake gates": "changed: noncontinuable fixed; access/locked/busy residual as F50-D2; picker regression new as F50-D3",
+    "fixed fileUploads/upload access": "regressed inside F50-D2",
+    "fixed upload concurrency": "regressed as F50-D8",
+    "new at fleet50": [
+      "F50-D3 File picker missing",
+      "F50-D7 serialization failure orphan echo",
+      "F50-D8 concurrency bypass",
+      "F50-D9 acceptance clears uncaptured ready attachments",
+      "F50-D10 cross-session attachments cleared"
+    ],
+    "fixed cross-session draft movement": "regressed as F50-D10"
+  },
+  "runtime": {
+    "status": "completed-limited-smoke",
+    "manifest_built_at": "2026-11-29T08:54:13.563823+00:00",
+    "binary_sha256": "80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f",
+    "lock_acquired": true,
+    "binary_launched": true,
+    "launched_at": "2026-11-29T09:03:23.682707Z",
+    "backend_ready": true,
+    "backend_ready_at": "2026-11-29T09:03:24.039902Z",
+    "finished_at": "2026-11-29T09:03:31.173245Z",
+    "process_alive_after_interactions": true,
+    "panic_in_stderr": false,
+    "runtime_state_removed": true,
+    "screenshot_hashes_identical": true,
+    "input_probe": "inconclusive: /file did not visibly enter composer",
+    "note": "Exact verified dsh-gpui binary launched, backend became ready, process stayed alive through interactions, and no panic appeared in stderr. The scripted keyboard probe did not visibly change the composer: all four window screenshots have the same sha256 and /file does not appear in the captured composer. Therefore the runtime probe neither confirms nor refutes the static File-picker defect; static exact-commit control flow is decisive."
+  },
+  "timestamps": {
+    "artifact_created_utc": "2026-11-29T08:40:34Z",
+    "static_analysis_completed_utc": "2026-11-29T08:50:10Z",
+    "runtime_final_poll_utc": "2026-11-29T09:03:31Z",
+    "result_written_utc": "2026-11-29T09:04:58.962474Z"
+  },
+  "key_files": {
+    "defects": "defects.json",
+    "matrix": "pass-fail-matrix.json",
+    "evidence": "evidence.md",
+    "static_checks": "static-mechanical-checks.json",
+    "oracle_checks": "oracle-mechanical-checks.json",
+    "runtime": "runtime-summary.json",
+    "commands": "commands.log"
+  }
+}

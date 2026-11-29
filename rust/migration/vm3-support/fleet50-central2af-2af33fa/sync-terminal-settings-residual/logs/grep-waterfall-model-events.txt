@@ -1,0 +1,104 @@
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:1://! Forwarded Remote Event frames (`$events` stream and `$events/result` RPC).
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:12:pub const REMOTE_EVENT_RESULT_ENDPOINT: &str = "$events/result";
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:173:/// `$events/result` arguments.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:189:    /// Parse a `$events/result` payload of exactly `{ args: {...} }`.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/unary.rs:444:            endpoint_from_path(API_PATH, "/api/$events/result"),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/unary.rs:445:            Some("$events/result")
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/README.md:7:- Exact `/api/remote.mux` logical-stream frames, strict object-key validation, omitted-versus-null `value` handling, `$events` ready/emit/waterfall/cancel frames, and `$events/result` envelopes.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/gateway.rs:386:        endpoint == "$events/result"
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_api.rs:66:    /// Invoke one unary carrier request. `$events/result` is Gateway-internal and
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:382:    /// Validate and dispatch one `$events/result` payload for its Peer.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/protocol.rs:18:pub const REMOTE_EVENT_RESULT_ENDPOINT: &str = "$events/result";
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/protocol.rs:80:/// Parse one result sent through the Client's `$events/result` HTTP RPC.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/interaction.rs:109:/// Build the unary `$events/result` args object. `value` is absent exactly
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/web/src/browser_app.rs:3482:    unary_call_with_signal("$events/result", args, generation_signal.as_ref())
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/web/src/webclient/transport/wire.rs:536:        validate_target(API_PATH, "$events/result").unwrap();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/test-support/remote-mock/src/units/u078a/tests.rs:148:            "$events/result",
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/test-support/remote-mock/src/units/u078a/tests.rs:166:        .call("/api", "$events/result", object_args, Some(idle()))
+2af33fae601a4cfcadca2582fa313f4737286564:rust/migration/fusion/protocol-persistence-audit.md:90:### 2.3 Gateway Forwarded Cordis Events (`$events` / `$events/result`)
+2af33fae601a4cfcadca2582fa313f4737286564:rust/migration/fusion/protocol-persistence-audit.md:97:- **Uplink Result:** Client sends unary POST `/api/$events/result` with strict keys `{ clientId, eventId, outcome }`, where `outcome` is `{ kind: 'next' }`, `{ kind: 'result', value? }`, or `{ kind: 'rejected', error: { name, message, code?, details? } }`.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/migration/fusion/rust-gpui-integration-plan.md:40:**Host ↔ client.** Port the original unary request/result and error envelopes from [Gateway](../../../packages/api/gateway/src/index.ts) and HTTP dispatch from [Connection](../../../packages/client/connection/src/index.ts), rather than treating the scaffold's `POST /api/remote` as the specification. Port [`/api/remote.mux`](../../../packages/api/gateway/src/stream-protocol.ts), correlation IDs, payload/attachment semantics, stream ordering, backlog and cancellation from its [server](../../../packages/api/gateway/src/stream-server.ts) and client adapters. Test the `$events` ready generation and `$events/result` relationship, initial snapshot plus journal catch-up, disconnect/reconnect, multiplexed failure isolation, and unary/upgrade auth separately. Keep the native client's transport honest by using the same protocol on its first vertical slice; do not make an in-process shortcut the only tested path.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/migration/ts2rust/V12-browser-interactive-transcript-controls/evidence/oracle-comparison.md:7:| Remote Events stream | `packages/api/gateway/src/stream-protocol.ts` (`$events`, `$events/result`, `{args:{}}`, ready/emit/waterfall/cancel frames) | `rust/crates/client/ui-core/src/interaction.rs` (`parse_remote_event_downlink`, result/rejection builders); `rust/crates/client/web/src/browser_app.rs` (`spawn_remote_event_listener`) |
+2af33fae601a4cfcadca2582fa313f4737286564:rust/migration/ts2rust/V12-browser-interactive-transcript-controls/evidence/oracle-comparison.md:8:| Waterfall result lifecycle | `packages/api/gateway/src/client/remote-events.ts` | bounded pending interactions plus unary `$events/result` posts in `browser_app.rs` |
+2af33fae601a4cfcadca2582fa313f4737286564:rust/migration/ts2rust/V13-browser-transcript-controls-completion/evidence/oracle-comparison.md:10:- **Continued answers**: non-waterfall continued cards submit through unary `userQuestions/answer` (`agentId`, `callId`, `answer`) rather than `$events/result`.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:11:/// Gateway-owned unary endpoint for a Client waterfall result.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:28:pub enum RemoteEventDownlinkFrame {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:48:impl RemoteEventDownlinkFrame {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:62:                "type": "waterfall", "event": event, "eventId": event_id, "agentId": agent_id, "request": request,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:70:pub fn emit_frame(event: &str, args: Vec<Value>) -> Result<RemoteEventDownlinkFrame, RemoteError> {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:82:    Ok(RemoteEventDownlinkFrame::Emit {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:88:/// Error fields retained when a Client listener rejects a Host waterfall.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:251:        let frame = RemoteEventDownlinkFrame::Waterfall {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/events.rs:259:            r#"{"type":"waterfall","event":"interaction/ask","eventId":"e","agentId":"a","request":{}}"#
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/README.md:7:- Exact `/api/remote.mux` logical-stream frames, strict object-key validation, omitted-versus-null `value` handling, `$events` ready/emit/waterfall/cancel frames, and `$events/result` envelopes.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/README.md:12:- Forwarded Host events on both sides: one event source, ready generation facts, owner-only waterfall answers, first-result settlement, `next` delegation, cancellation frames, access-filtered broadcasts, event-result correlation, and pending-event introspection.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:5://! trimming payloads, and scoped waterfalls form a chain whose listeners either
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:25:/// Shared failure type used inside the Client waterfall chain.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:30:    /// Listener claimed the waterfall. `None` is the absent optional result value.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:38:/// Continuation invoking the remainder of a waterfall listener chain.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:42:/// One scoped waterfall listener.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:62:    waterfall: Mutex<HashMap<String, Vec<usize>>>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:63:    waterfall_listeners: Mutex<HashMap<usize, ClientWaterfallListener>>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:96:    /// Subscribe to a scoped waterfall.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:97:    pub fn on_waterfall(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:103:        if let Ok(mut listeners) = self.waterfall_listeners.lock() {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:106:        if let Ok(mut table) = self.waterfall.lock() {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:112:            registry.remove_waterfall(&event, id);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:135:    fn remove_waterfall(&self, event: &str, id: usize) {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:136:        if let Ok(mut table) = self.waterfall.lock() {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:141:        if let Ok(mut listeners) = self.waterfall_listeners.lock() {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:163:    fn waterfall_listeners(&self, event: &str) -> Vec<ClientWaterfallListener> {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:165:            .waterfall
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:170:        let listeners = self.waterfall_listeners.lock().ok();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:194:    /// Dispatch one scoped waterfall through listener order.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:195:    pub fn waterfall(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:201:        dispatch_waterfall(self.waterfall_listeners(event), 0, request, signal)
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:205:fn dispatch_waterfall(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:219:            dispatch_waterfall(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:239:    /// Resolve one direct Agent identity. `None` delegates the waterfall.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:267:/// Own generation pumping, waterfall dispatch, cancellation, and HTTP replies.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:328:                    // Reap finished waterfall deliveries as they complete. The oracle
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:494:                    .waterfall(&event, request, signal.clone())
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:588:        registry.on_waterfall(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:589:            "test/waterfall",
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:596:                    "type":"waterfall",
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/client_events.rs:597:                    "event":"test/waterfall",
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:5://! scoped waterfall delivery, first-result settlement, delegation through
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:44:    /// Client listener claimed the waterfall with this result. `None` is the absent optional value.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:78:    /// Resume the Host waterfall with a Client result or delegation.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:85:    /// Reject the Host waterfall after cancellation, transport failure, or Client rejection.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:98:/// One scoped waterfall yielded by the application event source.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:124:/// Notification or scoped waterfall accepted from the sole Remote Event source.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:128:    /// Scoped waterfall invocation.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:183:    /// Pending waterfall insertion order, mirroring JavaScript `Map` iteration.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:212:    /// Check for an active owner Client event stream, the only kind that can answer waterfalls.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:674:            // Initial waterfall delivery is part of the same atomic admission
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:805:        "type": "waterfall",
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:996:    async fn reconnect_replays_pending_waterfalls_in_source_order_across_sessions() {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/host_events.rs:1063:            let frame = reconnected.next().await.expect("replayed waterfall");
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/protocol.rs:43:/// Error fields retained when a Client listener rejects a Host waterfall.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/protocol.rs:61:    /// Delegate back to the Host waterfall chain.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/protocol.rs:211:/// Remove direct Agent and cancellation fields from one waterfall request.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/protocol.rs:526:    /// Scoped waterfall invocation.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/protocol.rs:533:    /// Cancellation of a delivered waterfall.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/protocol.rs:566:        Some("waterfall")
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/types.rs:156:    /// May answer scoped waterfalls and receive all admitted broadcasts.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/gateway/src/units/u001/types.rs:158:    /// May not answer scoped waterfalls.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/cordis_host_events.rs:5://! waterfall composition, and short-circuit behavior live in `dsh-cordis`.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/cordis_host_events.rs:82:    fn on_waterfall(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/cordis_host_events.rs:89:            .shared_waterfall::<WaterfallCall, HostWaterfallOutput>(event)
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/cordis_host_events.rs:91:            .expect("Host waterfall registration outside its owning Cordis activation");
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/cordis_host_events.rs:134:    async fn adapter_registers_scoped_emit_and_waterfall_listeners() {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/cordis_host_events.rs:166:        let waterfall_disposer = registry.on_waterfall("fixture/waterfall", Arc::new(Delegate));
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/cordis_host_events.rs:169:            .shared_waterfall::<WaterfallCall, HostWaterfallOutput>("fixture/waterfall")
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/cordis_host_events.rs:179:        waterfall_disposer.dispose();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/units/u010b/README.md:5:- the exact 31-entry forwarded-Host-event allowlist, including emit/waterfall modes and the five session resource readers;
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/units/u010b/README.md:7:- scoped waterfall forwarding, including scope-carrier detection, direct Agent identity validation, reverse delegation through `next`, Client result settlement, rejection propagation, cancellation cleanup, and listener removal;
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/units/u010b/README.md:18:- `HostEventRegistry` is the portion of `ctx.on` needed here: positional JSON emit listeners and owned waterfall listeners. The core/event migration lane must implement it with real Cordis listener ordering and scope lifetime.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/units/u010b/README.md:20:- `WaterfallNext` is the one-shot Cordis waterfall continuation. Dropping it short-circuits the chain, as in Cordis.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/units/u010b/README.md:26:- JSON data is `serde_json::Value` with insertion-order preservation enabled. Rust's typed boundary already excludes most non-JSON host values; the adapter still performs the oracle's runtime negative-zero recursion before enqueueing ordinary events or forwarding waterfall fields, so wire object order and JSON round-trip behavior remain stable.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/units/u010b/README.md:27:- JavaScript `undefined` in a waterfall result is `None`; JSON `null` is `Some(Value::Null)`.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/units/u010b/README.md:34:`cargo test -p dsh-api-remotes` covers allowlist order, session resource readers, listener attachment/cleanup, waterfall result resumption, direct-agent validation, uncarried-scope delegation, exact Client mount order, reverse disposal, and reverse rollback after a mount failure.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/units/u010b/events.rs:34:/// Future returned by a Host waterfall continuation or listener.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/remotes/src/units/u010b/events.rs:45:/// in-flight scoped waterfall.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:7091:                        | "llm/models-updated"

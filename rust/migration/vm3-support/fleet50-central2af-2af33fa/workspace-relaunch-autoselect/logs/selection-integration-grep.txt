@@ -1,0 +1,10 @@
+$ git grep -n -E "client_storage|main_selection|snapshot_store" 2af33fae... -- rust/apps/dsh-gpui/src/main.rs
+exit=1
+$ git grep -n MainSelection 2af33fae... -- rust/apps rust/crates/client
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:21:pub struct MainSelection {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:165:    selection: MainSelection,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:176:            selection: MainSelection::default(),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:184:    pub fn selection(&self) -> &MainSelection {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:214:        self.selection = MainSelection {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:229:        self.selection = MainSelection::default();
+exit=0

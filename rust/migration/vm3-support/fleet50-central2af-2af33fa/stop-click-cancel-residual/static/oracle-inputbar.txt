@@ -1,0 +1,86 @@
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:63-72
+   63	  const promptDenied = useAccess('session/prompt') === false
+   64	  const cancelDenied = useAccess('session/cancel') === false
+   65	  const uploadDenied = useAccess('fileUploads/upload') === false
+   66	  const stopAction = cancelDenied ? undefined : stop
+   67	  void useLexicon // hook seat stays bound by the inject compartment; text-ref decoration rides the shell's editor transforms
+   68	  const commandMenuOpen = useMenuLauncher(source => source === 'command')
+   69	  const [activity, setActivity] = useState(false)
+   70	  useEffect(() => { setActivity(false) }, [sessionId])
+   71	  const promptError = useSession(s => s.promptError) ?? null
+   72	  const running = useSession(s => s.running) ?? false
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141
+  123	  // Prompt failures are ordinary failures (no create/attach transaction exists
+  124	  // anymore): the toast announces promptError, the draft stays in the machine,
+  125	  // and the user resubmits. A remount over a session whose machine still holds
+  126	  // an unresolved promptError deliberately re-announces it once — the failure
+  127	  // is still pending, and a transient banner is its only surface. Attachment
+  128	  // rejections show product copy keyed by the wire reason — whichever domain
+  129	  // refused them. Writer contention has localized recovery guidance; other
+  130	  // failures retain the diagnostic message and code.
+  131	  useEffect(() => {
+  132	    if (promptError === null) return
+  133	    const { error } = promptError
+  134	    if (error.code === 'session/writer-held') {
+  135	      showToast(t('error.sessionInUse'))
+  136	      return
+  137	    }
+  138	    showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+  139	      ? attachmentErrorText(t, error.details.reason, imageLimits)
+  140	      : `${error.message} (${error.code})`)
+  141	  }, [promptError, showToast, t, imageLimits])
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:366-407
+  366	  // An ordinary running session keeps Stop while the composer is empty or
+  367	  // owner-blocked; an actionable draft gets the busy Send action, delivered
+  368	  // through the same mode plain Enter resolves to. The label names that mode
+  369	  // only when the click would deliver a plain message right now — an enabled
+  370	  // button (no pending upload) over a non-empty draft that is neither a
+  371	  // claimed command nor a `/` line headed for adjudication — so it never
+  372	  // describes a delivery the click cannot or does not perform; every other
+  373	  // state keeps plain Send. A continuable child keeps Send primary and
+  374	  // exposes Stop independently, and so does a running session while a
+  375	  // message waits for the Host.
+  376	  const primaryStops = running && subagent === null && !sending && (empty || blocked !== undefined)
+  377	  const primaryRetries = !running && subagent === null && empty && retryableFailure !== undefined
+  378	    && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0
+  379	    && input.phase === 'plain' && retry !== undefined
+  380	  // Disabled native buttons may omit mouseleave; their tooltip must close from state.
+  381	  const primaryDisabled = primaryStops ? stopAction === undefined
+  382	    : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending
+  383	  const interruptible = running && (continuable || (sending && subagent === null))
+  384	  const primarySubmitMode = resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)
+  385	  const plainMessageDraft = !empty && input?.phase === 'plain' && !draft.trimStart().startsWith('/')
+  386	  const primaryLabel = primaryStops
+  387	    ? t('input.stop')
+  388	    : sending
+  389	      ? t('input.sending')
+  390	      : primaryRetries
+  391	        ? t('input.continue')
+  392	        : running && steeringAvailable && !disabled && !uploadsPending && plainMessageDraft
+  393	          ? t(primarySubmitMode === 'steer' ? 'input.send.steer' : 'input.send.queue')
+  394	          : t('input.send')
+  395	  const onPrimary = (): void => {
+  396	    if (primaryStops) {
+  397	      stopAction?.()
+  398	      return
+  399	    }
+  400	    if (primaryRetries) {
+  401	      retry(retryableFailure)
+  402	      return
+  403	    }
+  404	    if (keyboard === undefined) return // absent machine: the button is disabled
+  405	    /* v8 ignore next -- defensive: the primary button is disabled for empty, disabled, and pending-upload states. */
+  406	    if (!empty && !disabled && !machineBusy && !uploadsPending) keyboard.submit(primarySubmitMode, 'click')
+  407	  }
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447
+  437	  return (
+  438	    <div className={clsx(css.root, variant === 'hero' && css.hero)}>
+  439	      {toast !== null && (
+  440	        <Toast
+  441	          key={toast.seq}
+  442	          text={toast.text}
+  443	          icon={<IconWarningOutlineRegular />}
+  444	          anchor={cardRef.current}
+  445	          onDone={dismissToast}
+  446	        />
+  447	      )}

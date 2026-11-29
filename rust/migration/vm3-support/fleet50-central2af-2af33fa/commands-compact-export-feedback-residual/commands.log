@@ -1,0 +1,12 @@
+# commands.log
+generated_at=2026-11-29T08:48:29Z
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+commit
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+ls -la /Users/devin/dsh-fleet50-runtime
+ls: /Users/devin/dsh-fleet50-runtime: No such file or directory
+git grep command execute composition
+git grep production compact crate use
+git grep command/executed production gpui
+git grep authentication-desktop composition

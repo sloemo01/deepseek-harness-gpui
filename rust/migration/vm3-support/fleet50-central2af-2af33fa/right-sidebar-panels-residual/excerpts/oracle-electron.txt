@@ -1,0 +1,51 @@
+   145	    this.workspaceKey ??= await this.workspace(attachmentSignal)
+   146	    if (attachmentSignal.aborted) return
+   147	    const reservation = await this.bridge.acquire(this.workspaceKey)
+   148	    // oxlint-disable-next-line typescript/no-unnecessary-condition -- The signal can abort while acquire is pending.
+   149	    if (attachmentSignal.aborted) { await this.release(reservation.lease); return }
+   150	    this.lease = reservation.lease
+   151	    this.guestLifetime = new AbortController()
+   152	    const signal = AbortSignal.any([attachmentSignal, this.guestLifetime.signal])
+   153	    const element = this.presentation.createElement(reservation)
+   154	    this.element = element
+   155	    const unsubscribeOpen = this.bridge.onOpenRequested(reservation.lease, (url) => {
+   156	      if (this.element === element && !signal.aborted) this.options.openRequested(url)
+   157	    })
+   158	    signal.addEventListener('abort', unsubscribeOpen, { once: true })
+   159	    element.addEventListener('dom-ready', () => {
+   160	      this.ready = true
+   161	      this.observe(this.store.getSnapshot().address !== 'requested')
+   162	      this.loadPending()
+   163	    }, { signal })
+   164	    element.addEventListener('did-navigate', () => { this.observe(true) }, { signal })
+   165	    element.addEventListener('did-navigate-in-page', (event) => {
+   166	      if ((event as NavigationEvent).isMainFrame) this.observe(true)
+   167	    }, { signal })
+   168	    element.addEventListener('did-start-navigation', (event) => {
+   169	      if ((event as NavigationEvent).isMainFrame) {
+   170	        this.store.set({ ...this.store.getSnapshot(), loading: true, error: undefined })
+   171	      }
+   172	    }, { signal })
+   173	    for (const name of ['did-start-loading', 'did-stop-loading', 'page-title-updated']) {
+   174	      element.addEventListener(name, () => {
+   175	        this.observe(name === 'page-title-updated' && this.store.getSnapshot().address === 'observed')
+   176	      }, { signal })
+   177	    }
+   178	    element.addEventListener('did-fail-load', (event) => {
+   179	      const failure = event as LoadFailureEvent
+   180	      if (failure.isMainFrame && failure.errorCode !== -3) {
+   181	        this.failed({ code: failure.errorCode, description: failure.errorDescription })
+   182	      }
+   183	    }, { signal })
+   184	    for (const name of ['render-process-gone', 'destroyed']) {
+   185	      element.addEventListener(name, () => { void this.dropGuest(); this.failed() }, { signal })
+   186	    }
+   187	    this.presentation.present(element)
+   188	  }
+   189	
+   190	  private loadPending(): void {
+   191	    const target = this.pending
+   192	    const element = this.element
+   193	    if (!this.ready || target === undefined || element === undefined) return
+   194	    const revision = this.revision
+   195	    this.pending = undefined

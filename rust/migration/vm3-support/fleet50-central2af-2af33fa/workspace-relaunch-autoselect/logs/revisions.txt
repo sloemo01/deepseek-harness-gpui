@@ -1,0 +1,2 @@
+rust_candidate=2af33fae601a4cfcadca2582fa313f4737286564 2026-11-29T00:37:51-08:00 Keep browser resize observers safe across session navigation
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96 2026-11-22T16:50:28+08:00 Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2

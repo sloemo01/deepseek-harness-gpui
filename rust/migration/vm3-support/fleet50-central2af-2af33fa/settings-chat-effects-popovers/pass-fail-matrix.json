@@ -1,0 +1,143 @@
+{
+ "generated_at": "2026-11-29T09:08:01Z",
+ "entries": [
+  {
+   "check": "localized copy: settings general/chat/theme/shortcuts/action cards/session log/permission/settings access/enter",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json: 0 diffs; direct exact-candidate parsers; permission-access popup 17/17 keys per locale also 0 diffs"
+  },
+  {
+   "check": "settings General row order",
+   "status": "pass",
+   "evidence": "row-order.json: permission, language, appearance, font, transcript, developerTools, shortcut, linkOpening, enterBehavior, performanceUsage, actionCards, sessionLog, desktopChannel, currentVersion; monotonic and oracle order match"
+  },
+  {
+   "check": "appearance/font/theme persistence path",
+   "status": "pass",
+   "evidence": "rust-main-settings-chat-effects.txt lines 7895-7945: immediate local theme application plus settings/mutate through revisioned persist_settings_ops"
+  },
+  {
+   "check": "transcript detail/collapse/folded-replies production effect",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D1",
+    "F50-SCE-D2",
+    "F50-SCE-D3"
+   ],
+   "evidence": "defect-probes.json presentation_policy_not_referenced_by_shell=true; main.rs production open/filter logic manual/latest-only"
+  },
+  {
+   "check": "content/code font effects and fallback preservation",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D4",
+    "F50-SCE-D5",
+    "F50-SCE-D6"
+   ],
+   "evidence": "transcript.rs/markdown.rs fixed sizes/families; configured_family split comma first"
+  },
+  {
+   "check": "linkOpening effect on assistant Markdown links",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D7"
+   ],
+   "evidence": "assistant markdown_document(text, None, cx)"
+  },
+  {
+   "check": "font-family edit controls",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D17"
+   ],
+   "evidence": "rows.rs family_row is static value/placeholder only; oracle uses Input with blur/Enter commit"
+  },
+  {
+   "check": "oracle-optimistic shared settings publication",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D8"
+   ],
+   "evidence": "direct callbacks only spawn RPC; consumers read authoritative settings_values"
+  },
+  {
+   "check": "expectedRevision fencing on transcript/Enter writes",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D9"
+   ],
+   "evidence": "direct positional writers omit revision; helper/wire support it"
+  },
+  {
+   "check": "slash /permission popupSelect surface",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D10"
+   ],
+   "evidence": "static grep has no popupSelect/command.decorate; generic slash menu only"
+  },
+  {
+   "check": "permission menu static outside dismissal and glyph/copy parity",
+   "status": "pass",
+   "evidence": "u147b/view.rs:528-530 on_mouse_down_out; permission copy/permission-access copy zero diff; vector excerpt present"
+  },
+  {
+   "check": "permission risk modal focus semantics",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D11"
+   ],
+   "evidence": "no autofocus/containment/restoration layer"
+  },
+  {
+   "check": "compact narrow-composer permission trigger",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D12"
+   ],
+   "evidence": "compact:false at both projection sites"
+  },
+  {
+   "check": "settings permission error placement",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D13"
+   ],
+   "evidence": "error appended below row"
+  },
+  {
+   "check": "Link opening/performance settings option popovers",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D14"
+   ],
+   "evidence": "click cycles/persists immediately rather than opening oracle Menu"
+  },
+  {
+   "check": "language/transcript/Enter popover keyboard/focus behavior",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D15"
+   ],
+   "evidence": "click-only custom controls; no oracle Menu keyboard/focus lifetime"
+  },
+  {
+   "check": "Enter popover outside dismissal",
+   "status": "fail",
+   "defects": [
+    "F50-SCE-D16"
+   ],
+   "evidence": "enter_behavior.rs menu lacks on_mouse_down_out"
+  },
+  {
+   "check": "exact runtime binary freshness",
+   "status": "pass",
+   "evidence": "runtime/binary-verification.json: sha256/size match manifest, candidate exact, built_at 2026-11-29T08:54:13.563823+00:00"
+  },
+  {
+   "check": "runtime GUI interaction",
+   "status": "partial-pass",
+   "evidence": "runtime/runtime-observations.json: settings visible, permission menu open/outside-close/risk-modal pass; acknowledgement and mutation persistence inconclusive because attempt2 coordinates missed checkbox"
+  }
+ ]
+}

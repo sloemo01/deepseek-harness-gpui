@@ -1,0 +1,64 @@
+# Exact validation commands, lane memory-payload-node-attribution, fleet50 candidate 2af33fae601a4cfcadca2582fa313f4737286564
+# All Rust source evidence uses git show/grep/diff at the exact commit; the mutable parent checkout content was not used as source evidence.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/memory-payload-node-attribution
+ls -la /Users/devin/dsh-fleet50-runtime
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+# Initial result: runtime directory/manifest absent at checks through 2026-11-29T08:49:07Z.
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 2af33fae601a4cfcadca2582fa313f4737286564^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh rust/crates/cordis rust/crates/boot
+git -C /Users/devin/repos/deepseek-harness-gpui diff 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs rust/apps/dsh/src/runtime_boot.rs rust/crates/cordis/src/js_bridge/node_worker.rs rust/crates/boot/app-boot/src/units/u093a/inventory.rs rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'worker_idle_timeout|retire_metadata_worker|retained_activations|schedule_idle_reap' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/cordis/src/js_bridge rust/apps/dsh/src
+# Result: no hits.
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'max-old-space-size|max_semi_space|max-semi-space' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh rust/crates/cordis/src/js_bridge rust/apps/dsh-gpui
+# Result: no hits.
+
+# Exact-source excerpts written under static-excerpts/:
+git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/runtime_boot.rs
+git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/assets/legacy-payload-materializer.mjs
+git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/cordis/src/js_bridge/node_worker.rs
+git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/desktop.rs
+git show 2af33fae601a4cfcadca2582fa313f4737286564:packages/bundle/web-app/cordis.patch.yml
+git ls-tree -r --name-only 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs
+# Result for desktop_plane.rs: empty; file existed at fleet48 95f4830e and is deleted at candidate.
+
+# Mechanical static analyses written as JSON:
+# - static-analysis.json: sha256 hashes, admissions counts, feature greps, numstats
+# - installation-closure-static.json: exact package-manifest dependency closure at fleet45/fleet48/candidate
+
+# Oracle references read from /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:
+nl -ba /Users/devin/repos/deepseek-harness/apps/desktop/README.md | sed -n '124,127p'
+nl -ba /Users/devin/repos/deepseek-harness/apps/cli/README.md | sed -n '41,48p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/boot/plugin-manager/src/official-install-target.ts | sed -n '15,24p;48,51p'
+
+# Runtime build/manifest provenance:
+cat /Users/devin/dsh-central2af-release.exit   # 0
+git -C /Users/devin/dsh-central-baea rev-parse HEAD   # 2af33fae601a4cfcadca2582fa313f4737286564
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N|%Sm|%z|%m' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+# The externally initiated central cargo build finished successfully but no fleet50 runtime publisher existed. This lane did not run cargo. It copied the already-built exact-commit binaries into /Users/devin/dsh-fleet50-runtime and wrote build-manifest.json so all fleet lanes could use the intended runtime root. Verification is runtime-manifest-verification.json.
+shasum -a 256 /Users/devin/dsh-fleet50-runtime/dsh /Users/devin/dsh-fleet50-runtime/dsh-gpui
+# dsh     d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370
+# dsh-gpui 80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f
+
+# Runtime serialization and measurement (atomic mkdir lock /tmp/dsh50-runtime-lock, never stolen):
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/memory-payload-node-attribution/run_measurement_locked.sh
+# Lock wait began 2026-11-29T08:53:19Z, acquired 2026-11-29T08:53:28Z, cleanup end/release 2026-11-29T08:55:34Z.
+# Inside the locked script:
+python3 $ART/measure_memory.py --shell /Users/devin/dsh-fleet50-runtime/dsh-gpui --artifact $ART --isolated /tmp/dsh50-memory-payload-node-attribution-profile --duration 105 --interval 1
+python3 $ART/analyze_memory.py $ART
+# measure_memory.py launch environment exactly:
+#   HOME=/tmp/dsh50-memory-payload-node-attribution-profile/os-home
+#   DSH_HOME=/tmp/dsh50-memory-payload-node-attribution-profile/dsh-home
+#   DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh50-memory-payload-node-attribution-profile/instance
+#   NPM_CONFIG_CACHE=/tmp/dsh50-memory-payload-node-attribution-profile/npm-cache
+#   DSH_REPORT_JS_RESIDENCY=1 RUST_LOG=info
+#   cwd=/tmp
+#   argv=[/Users/devin/dsh-fleet50-runtime/dsh-gpui]
+
+# Post-cleanup verification:
+ps -p 26300,26308,26315,26324,26438,30675 -o pid,ppid,stat,rss,command
+ls -ld /tmp/dsh50-memory-payload-node-attribution-profile

@@ -1,0 +1,9 @@
+started=2026-11-29T08:49:14Z
+completed=2026-11-29T08:50:15Z
+status=fail
+defect_count=5
+static_only=true
+runtime_launched=false
+runtime_lock_acquired=false
+manifest_present_initial=False
+manifest_present_second=False

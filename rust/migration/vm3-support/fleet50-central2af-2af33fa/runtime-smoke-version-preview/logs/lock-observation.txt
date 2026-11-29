@@ -1,0 +1,22 @@
+2026-11-29T08:56:14Z lane=sync-session-multiclient-residual;pid=51375;acquired=2026-11-29T08:55:34Z;
+2026-11-29T08:56:19Z lane=workspace-ownership-race;pid=28644;acquired=2026-11-29T08:56:19Z;
+2026-11-29T08:56:38Z lane=commands-catalog-residual;pid=83972;acquired=2026-11-29T08:56:38Z;
+2026-11-29T08:56:40Z lane=stop-click-cancel-residual;pid=25827;acquired_at=2026-11-29T08:56:40.236876Z;
+2026-11-29T08:57:46Z lane=memory-base-light;pid=96793;acquired=2026-11-29T08:57:45.593Z;
+2026-11-29T09:00:30Z lane=workspace-relaunch-autoselect;pid=33695;acquired=2026-11-29T09:00:30.805036Z;
+2026-11-29T09:00:58Z lane=settings-chat-effects-popovers;pid=18205;acquired=2026-11-29T09:00:57Z;
+2026-11-29T09:01:18Z lane=double-escape-cancel-residual;pid=45573;acquired_at=2026-11-29T09:01:18.162524Z;
+2026-11-29T09:01:51Z lane=runtime-smoke-version-preview;pid=33419;acquired=2026-11-29T09:01:51.058389Z;
+2026-11-29T09:02:03Z lane=composer-submit-draft-paste;pid=43769;acquired=2026-11-29T09:02:03.535022Z;
+2026-11-29T09:02:18Z lane=file-rwe-tools-residual;pid=26506;acquired_at=2026-11-29T09:02:17Z;
+2026-11-29T09:02:41Z lane=sync-terminal-settings-residual;pid=42037;acquired=2026-11-29T09:02:41.867152Z;
+2026-11-29T09:03:04Z lane=terminal-basic-lifecycle-residual;pid=46272;acquired=2026-11-29T09:03:03Z;
+2026-11-29T09:03:23Z no-lock
+2026-11-29T09:03:24Z lane=upload-gates-retry-residual;pid=61572;acquired=2026-11-29T09:03:23.654223Z;
+2026-11-29T09:03:31Z no-lock
+2026-11-29T09:03:32Z lane=choose-workspace-picker pid=39784 token=1795942838977084000;acquired=2026-11-29T09:03:31.760083Z;
+2026-11-29T09:03:44Z lane=double-escape-cancel-residual;pid=61860;acquired_at=2026-11-29T09:03:44.324050Z;
+2026-11-29T09:04:27Z lane=settings-chat-effects-popovers;pid=62237;acquired=2026-11-29T09:04:27Z;
+2026-11-29T09:04:48Z lane=choose-workspace-picker pid=62510 token=1795943067936828000;acquired=2026-11-29T09:04:48.101193Z;
+2026-11-29T09:05:09Z no-lock
+2026-11-29T09:05:53Z lane=settings-chat-effects-popovers;pid=63384;acquired=2026-11-29T09:05:53Z;

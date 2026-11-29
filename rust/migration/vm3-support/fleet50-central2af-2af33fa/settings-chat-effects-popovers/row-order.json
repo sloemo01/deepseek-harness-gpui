@@ -1,0 +1,39 @@
+{
+ "generated_at": "2026-11-29T08:48:39Z",
+ "method": "exact-candidate static inspection via git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs; no checkout mutation",
+ "candidate_order": [
+  "permission",
+  "language",
+  "appearance",
+  "font",
+  "transcript",
+  "developerTools",
+  "shortcut",
+  "linkOpening",
+  "enterBehavior",
+  "performanceUsage",
+  "actionCards",
+  "sessionLog",
+  "desktopChannel",
+  "currentVersion"
+ ],
+ "line_anchors": {
+  "permission": 17810,
+  "language": 17851,
+  "appearance": 17951,
+  "font": 17952,
+  "transcript": 17953,
+  "developerTools": 17969,
+  "shortcut": 17992,
+  "linkOpening": 18029,
+  "enterBehavior": 18049,
+  "performanceUsage": 18067,
+  "actionCards": 18102,
+  "sessionLog": 18124,
+  "desktopChannel": 18144,
+  "currentVersion": 18153
+ },
+ "monotonic_order": true,
+ "oracle_expected": "permission -20, language 0, appearance 10, font-size 11, transcript-view 12, developer-tools 15, shortcuts 16, link-opening 17, composer-enter 20, performance-usage 30, action-cards 40, session-log-deepseek 90, desktop-update-channel 95, current-version 100",
+ "status": "pass"
+}

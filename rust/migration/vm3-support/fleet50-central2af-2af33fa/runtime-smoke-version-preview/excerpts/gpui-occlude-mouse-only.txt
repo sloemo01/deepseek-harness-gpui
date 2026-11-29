@@ -1,0 +1,26 @@
+--- gpui-0.2.2 src/elements/div.rs occlusion is mouse-only
+   568	        });
+   569	    }
+   570	
+   571	    /// Block the mouse from all interactions with elements behind this element's hitbox. Typically
+   572	    /// `block_mouse_except_scroll` should be preferred.
+   573	    ///
+   574	    /// The imperative API equivalent to [`InteractiveElement::occlude`]
+   575	    pub fn occlude_mouse(&mut self) {
+   576	        self.hitbox_behavior = HitboxBehavior::BlockMouse;
+   577	    }
+   578	
+   579	    /// Set the bounds of this element as a window control area for the platform window.
+   990	        self.interactivity().can_drop(predicate);
+   991	        self
+   992	    }
+   993	
+   994	    /// Block the mouse from all interactions with elements behind this element's hitbox. Typically
+   995	    /// `block_mouse_except_scroll` should be preferred.
+   996	    /// The fluent API equivalent to [`Interactivity::occlude_mouse`]
+   997	    fn occlude(mut self) -> Self {
+   998	        self.interactivity().occlude_mouse();
+   999	        self
+  1000	    }
+  1001	
+  1002	    /// Set the bounds of this element as a window control area for the platform window.

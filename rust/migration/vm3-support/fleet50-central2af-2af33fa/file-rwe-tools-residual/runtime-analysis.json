@@ -1,0 +1,42 @@
+{
+  "status": "completed",
+  "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+  "binary_sha256": {
+    "dsh": "d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370",
+    "dsh_gpui": "80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f"
+  },
+  "lock": "/tmp/dsh50-runtime-lock acquired atomically at 2026-11-29T09:02:17Z after waiting since 08:53:51; released by driver exit ~09:03:2x; no foreign lock removed",
+  "launch_at": "2026-11-29T09:02:17Z",
+  "host_ready_at": "2026-11-29T09:02:33Z",
+  "turn_settled_at": "2026-11-29T09:02:35Z",
+  "probe_complete_at": "2026-11-29T09:02:35Z",
+  "model_wire": {
+    "tool_count": 1,
+    "tools": [
+      "bash"
+    ],
+    "evidence": "tool-chain-trace.jsonl model_request position=1/1 tools array contains exactly one function 'bash'; durable request/header event tools=[bash] only (runtime-events.jsonl session-events-page)",
+    "admitted_tools": [
+      "bash"
+    ],
+    "no_system_prompt": "durable system/message seq=4 content=[] source={kind:system-prompt,sections:[]} \u2014 completely empty system prompt"
+  },
+  "turn_behavior": {
+    "model_hallucinated_tool": "model emitted tool-call name='file' arguments={operation:write,path:probe.py,content:alpha\\nbeta\\ngamma\\n} because no file tools are on the wire",
+    "dispatch_outcome": "tool_outcome is_error=true error='unknown tool \"file\"'; admitted_tools=[bash]",
+    "file_effect": "probe.py NEVER created (probe-complete workspace_file_exists=false)",
+    "followup": "model stopped after the error; no read/write/edit ever executed"
+  },
+  "boot_activation_evidence": {
+    "legacy_entries": 172,
+    "active_plugins": 171,
+    "tool_fs_absent": "host-stderr.log legacy activation report lists fs-sandbox but NOT tool-fs, fs-local, or fs-observation-policy \u2014 the oracle file-tool plugin chain never activated even in the boot runtime",
+    "sandbox_broken": "host-stderr.log WARN: permission plugin failed during apply: 'the mounted bash executor does not confine (no sandboxMode) \u2014 presets bundle a sandbox mode, so composing this plugin over an unconfined executor is a misconfiguration'",
+    "other_inject_starvation": "session-checkpoint-policy requires injected service sessions (same inject-starvation pattern)"
+  },
+  "confirmations": {
+    "RWE-09-critical": "read/write/edit entirely absent from production desktop wire: request/header tools=[bash] only; no file effects possible",
+    "RWE-04-runtime": "system/message sections=[] content=[] \u2014 no file-tool guidance (empty system prompt overall)",
+    "RWE-08-runtime": "permission plugin failure proves sandbox chain broken; fs-sandbox legacy activation cannot confine"
+  }
+}

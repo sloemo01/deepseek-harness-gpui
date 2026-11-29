@@ -1,0 +1,65 @@
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:apps/web/tests/chat-scroll-contract.e2e.ts:1673-1736
+  1673	  it.skipIf(MODE === 'record')('keeps streaming ownership and tool disclosure state across a long scroll-away cycle', async () => {
+  1674	    await withScrollWorld({
+  1675	      failureShot: 'web-e2e-chat-scroll-live-tool',
+  1676	      replay: [
+  1677	        replayEntry(toolStream()),
+  1678	        replayEntry(textStream(LIVE_TOOL_FIRST, LIVE_TOOL_DONE, 84)),
+  1679	      ],
+  1680	      seeds: [{ fixture: TOOL_FIXTURE, id: TOOL_SESSION_ID }],
+  1681	    }, async (world) => {
+  1682	      const readyPath = join(world.scaffold.workspaceCwd, TOOL_READY_FILE)
+  1683	      const releasePath = join(world.scaffold.workspaceCwd, TOOL_RELEASE_FILE)
+  1684	      await openSeed(world.page, TOOL_FIXTURE, TOOL_FIXTURE.markers.assistant(TOOL_FIXTURE.turns))
+  1685	      const resolved = await world.scaffold.ctx.sessionController.resolveAgent(TOOL_SESSION_ID)
+  1686	      if ('error' in resolved) throw resolved.error
+  1687	      world.scaffold.ctx.permissionPresets.set(resolved.agent.session, 'danger-full-access')
+  1688	      const settled = world.scaffold.whenTurnSettled(60_000)
+  1689	      let released = false
+  1690	      try {
+  1691	        const composer = world.page.locator('[data-composer-input][contenteditable="true"]').last()
+  1692	        await composer.fill(LIVE_TOOL_PROMPT)
+  1693	        await world.page.getByRole('button', { name: 'Send message', exact: true }).click()
+  1694	        await expect.poll(() => fileExists(readyPath), { timeout: 15_000 }).toBe(true)
+  1695	        const liveRow = world.page.locator(`[data-chat-call-id="${LIVE_TOOL_CALL_ID}"] [data-sample="bash"]`)
+  1696	        await expandOwningTurnProcess(world.page, liveRow)
+  1697	        await liveRow.waitFor({ timeout: 15_000 })
+  1698	        expect(await liveRow.getAttribute('data-state')).toBe('running')
+  1699	        await expectBottom(world.page)
+  1700	        expect(await world.page.getByRole('button', { name: 'Back to bottom', exact: true }).count()).toBe(0)
+  1701	
+  1702	        await wheelTranscript(world.page, -1_200)
+  1703	        await world.page.getByRole('button', { name: 'Back to bottom', exact: true }).waitFor({ timeout: 10_000 })
+  1704	        const awayAnchor = await visibleFlowAnchor(world.page)
+  1705	        const chunksBeforeRelease = world.assistantFrames.filter(frame => frame.type === 'chunk').length
+  1706	        await writeFile(releasePath, 'release\n')
+  1707	        released = true
+  1708	        await expect.poll(
+  1709	          () => world.assistantFrames.filter(frame => frame.type === 'chunk').length,
+  1710	          { timeout: 15_000 },
+  1711	        ).toBeGreaterThan(chunksBeforeRelease + 5)
+  1712	        await nextPaint(world.page)
+  1713	        // The loop appends tool/result before starting the next model request;
+  1714	        // these synchronous Host listeners therefore observe it before later chunks.
+  1715	        expect(world.events.some(event => event.type === 'tool/result')).toBe(true)
+  1716	        expect(Math.abs((await flowTop(world.page, awayAnchor.key)) - awayAnchor.top))
+  1717	          .toBeLessThanOrEqual(GEOMETRY_TOLERANCE)
+  1718	
+  1719	        const chunksAtRepin = world.assistantFrames.filter(frame => frame.type === 'chunk').length
+  1720	        await world.page.getByRole('button', { name: 'Back to bottom', exact: true }).click()
+  1721	        await expect.poll(
+  1722	          () => world.assistantFrames.filter(frame => frame.type === 'chunk').length,
+  1723	          { timeout: 15_000 },
+  1724	        ).toBeGreaterThan(chunksAtRepin + 5)
+  1725	        await nextPaint(world.page)
+  1726	        expect(Math.abs((await scrollGeometry(world.page)).distanceFromBottom)).toBeLessThanOrEqual(1)
+  1727	      } finally {
+  1728	        if (!released) await writeFile(releasePath, 'release\n').catch(() => {})
+  1729	      }
+  1730	
+  1731	      await settled
+  1732	      expect(world.events.some(event => eventCarries(event, LIVE_TOOL_FIRST))).toBe(true)
+  1733	      await expect.poll(() => world.page.locator('[data-streaming="true"]').count(), { timeout: 15_000 }).toBe(0)
+  1734	      await world.page.getByText(LIVE_TOOL_DONE, { exact: false }).last().waitFor({ timeout: 15_000 })
+  1735	      await expectBottom(world.page)
+  1736	      await expectMarkerAboveComposer(world.page, LIVE_TOOL_DONE)

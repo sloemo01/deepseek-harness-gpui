@@ -1,0 +1,37 @@
+$ cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'dsh-client-ui-plugin-market\|DiscoverView\|DiscoverController' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui rust/crates/client/ui-plugin-manager || true
+exit=0
+
+$ cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'PLUGIN_MANAGER_INSTALL_LOG_EVENT\|PLUGIN_MANAGER_UPDATE_STATE_EVENT\|ChangeApplication::Overridden\|choose_git_transport\|checkGithubConnection\|checkGitConnection' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/plugin-manager/src rust/apps/dsh-gpui/src/plugin_manager.rs || true
+exit=0
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs:52:pub async fn choose_git_transport_with<F, Fut>(spec: &ParsedInstallSpec, mut readable: F) -> String
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094a/mod.rs:25:pub use git_transport::{choose_git_transport_with, ssh_git_spec};
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1906:pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1908:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:113:        ChangeApplication::Overridden => Some("Saved, but a higher-priority layer such as the agent preset overrides it; tell the user it is not in effect.".to_owned()),
+
+$ cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'activate_new_bundles' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/plugin-manager/src/units || true
+exit=0
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1442:            package_options.activate_new_bundles = Some(false);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:92:    pub activate_new_bundles: Option<bool>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:113:            activate_new_bundles: None,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:1079:    } else if exit_code == 0 && !stalled && options.activate_new_bundles != Some(false) {
+
+$ cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'AlreadyInstalled\|already-installed' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/plugin-manager/src/units/u094b rust/crates/boot/plugin-manager/src/units/u094c || true
+exit=0
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:875:                        PluginInspectProblem::AlreadyInstalled,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:905:                        PluginInspectProblem::AlreadyInstalled,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:31:        ManagementErrorCode::AlreadyInstalled => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/types.rs:42:    AlreadyInstalled,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/types.rs:395:    AlreadyInstalled,
+
+$ cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'HmrPlugin' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps rust/crates/boot rust/crates/extensions || true
+exit=0
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/hmr/src/units/u100a/README.md:5:Mount `HmrPlugin` after the launcher provides `appReady`. Set watch roots and the polling interval in the application’s profile configuration. Profile, home, and command-line patches use exact paths, including paths whose parent directories do not exist at launch.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/hmr/src/units/u100a/README.zh.md:5:启动器提供 `appReady` 后，挂载 `HmrPlugin`。在应用的配置档中设置监听根目录和轮询间隔。配置档补丁、主目录补丁和命令行补丁均按确切路径监听，包括启动时父目录尚不存在的路径。
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/hmr/src/units/u100a/mod.rs:401:pub struct HmrPlugin {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/hmr/src/units/u100a/mod.rs:407:impl Plugin for HmrPlugin {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/hmr/src/units/u100a/mod.rs:475:        tree.mount(&HmrPlugin {
+
+$ cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'refresh()' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs || true
+exit=0
+

@@ -1,0 +1,123 @@
+--- candidate rust/crates/client/ui-chat/src/units/u115a/transcript.rs lines 337-390
+  337	                    ConversationNode::Command {
+  338	                        command_id: _,
+  339	                        name,
+  340	                        outcome,
+  341	                        compaction,
+  342	                        ..
+  343	                    } => {
+  344	                        if let Some(compaction) = compaction {
+  345	                            out.push(Row::Compaction {
+  346	                                seq,
+  347	                                summary_event_seq: compaction.summary_event_seq,
+  348	                                shadowed_item_count: compaction.shadowed_item_count,
+  349	                                shadowed_token_count: compaction.shadowed_token_count,
+  350	                                progress: None,
+  351	                                manual: true,
+  352	                                fallback_summary: outcome
+  353	                                    .as_ref()
+  354	                                    .and_then(|outcome| outcome.text.clone()),
+  355	                            });
+  356	                        } else {
+  357	                            let running = name.as_deref() == Some("compact");
+  358	                            let summary = match outcome {
+  359	                                None => {
+  360	                                    if running {
+  361	                                        t(lang, "message.compaction.running", &[])
+  362	                                    } else {
+  363	                                        t(lang, "command.running", &[])
+  364	                                    }
+  365	                                }
+  366	                                Some(outcome) => outcome.text.clone().unwrap_or_else(|| {
+  367	                                    if outcome.success {
+  368	                                        t(lang, "command.done", &[])
+  369	                                    } else {
+  370	                                        t(lang, "command.failed", &[])
+  371	                                    }
+  372	                                }),
+  373	                            };
+  374	                            let body = outcome
+  375	                                .as_ref()
+  376	                                .and_then(|outcome| outcome.text.clone())
+  377	                                .filter(|text| text.contains('\n'));
+  378	                            out.push(Row::Command {
+  379	                                seq,
+  380	                                title: name
+  381	                                    .clone()
+  382	                                    .unwrap_or_else(|| t(lang, "command.title", &[])),
+  383	                                summary,
+  384	                                state: match outcome {
+  385	                                    None => "running".into(),
+  386	                                    Some(outcome) if outcome.success => "ok".into(),
+  387	                                    Some(_) => "error".into(),
+  388	                                },
+  389	                                body,
+  390	                            });
+--- candidate rust/crates/client/ui-chat/src/units/u115a/transcript.rs lines 1147-1199
+ 1147	fn render_command_status_row(
+ 1148	    title: &str,
+ 1149	    summary: &str,
+ 1150	    state: &str,
+ 1151	    body: Option<&str>,
+ 1152	    cx: &App,
+ 1153	) -> gpui::AnyElement {
+ 1154	    let c = cx.theme().palette;
+ 1155	    let color = match state {
+ 1156	        "error" => c.alias_state_error_primary,
+ 1157	        "ok" => c.alias_state_success_primary,
+ 1158	        _ => c.alias_label_tertiary,
+ 1159	    };
+ 1160	    let mut card = div().flex().flex_col().py(px(2.0)).child(
+ 1161	        div()
+ 1162	            .flex()
+ 1163	            .flex_row()
+ 1164	            .items_center()
+ 1165	            .h(px(24.0))
+ 1166	            .rounded(px(6.0))
+ 1167	            .text_size(px(13.0))
+ 1168	            .child(div().flex_none().child(title.to_owned()))
+ 1169	            .child(
+ 1170	                div()
+ 1171	                    .flex_none()
+ 1172	                    .size(px(2.0))
+ 1173	                    .mx(px(8.0))
+ 1174	                    .rounded(px(1.0))
+ 1175	                    .bg(c.alias_label_caption),
+ 1176	            )
+ 1177	            .child(
+ 1178	                div()
+ 1179	                    .flex_1()
+ 1180	                    .min_w_0()
+ 1181	                    .overflow_hidden()
+ 1182	                    .whitespace_nowrap()
+ 1183	                    .text_ellipsis()
+ 1184	                    .text_color(color)
+ 1185	                    .child(summary.to_owned()),
+ 1186	            ),
+ 1187	    );
+ 1188	    if let Some(body) = body {
+ 1189	        card = card.child(
+ 1190	            div()
+ 1191	                .mt(px(4.0))
+ 1192	                .pl(px(24.0))
+ 1193	                .text_size(px(12.0))
+ 1194	                .text_color(c.alias_label_secondary)
+ 1195	                .child(body.to_owned()),
+ 1196	        );
+ 1197	    }
+ 1198	    card.into_any_element()
+ 1199	}
+--- candidate rust/crates/client/ui-chat/src/units/u115a/transcript.rs lines 378-390
+  378	                            out.push(Row::Command {
+  379	                                seq,
+  380	                                title: name
+  381	                                    .clone()
+  382	                                    .unwrap_or_else(|| t(lang, "command.title", &[])),
+  383	                                summary,
+  384	                                state: match outcome {
+  385	                                    None => "running".into(),
+  386	                                    Some(outcome) if outcome.success => "ok".into(),
+  387	                                    Some(_) => "error".into(),
+  388	                                },
+  389	                                body,
+  390	                            });

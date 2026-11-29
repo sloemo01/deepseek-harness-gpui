@@ -1,0 +1,43 @@
+  1719	async fn submit_composer_prompt(
+  1720	    submission: &ComposerPromptSubmission,
+  1721	) -> api::RemoteResult<api::SessionPromptValue> {
+  1722	    let mut content = Vec::new();
+  1723	    for attachment in &submission.attachment_parts {
+  1724	        match attachment {
+  1725	            NativePromptAttachmentPart::Receipt(receipt_id) => {
+  1726	                content.push(api::PromptContentPart::File {
+  1727	                    receipt_id: api::FileUploadReceiptId::new(receipt_id.clone()),
+  1728	                });
+  1729	            }
+  1730	            NativePromptAttachmentPart::InlineImage {
+  1731	                path,
+  1732	                media_type,
+  1733	                name,
+  1734	            } => {
+  1735	                let bytes = tokio::fs::read(path).await.map_err(|error| {
+  1736	                    api::RemoteFailure::internal(format!("File read failed: {error}"))
+  1737	                })?;
+  1738	                use base64::Engine as _;
+  1739	                content.push(api::PromptContentPart::Image {
+  1740	                    media_type: media_type.clone(),
+  1741	                    data: base64::engine::general_purpose::STANDARD.encode(bytes),
+  1742	                    name: name.clone(),
+  1743	                });
+  1744	            }
+  1745	        }
+  1746	    }
+  1747	    if !submission.text.is_empty() {
+  1748	        content.push(api::PromptContentPart::Text {
+  1749	            text: submission.text.clone(),
+  1750	        });
+  1751	    }
+  1752	    submission
+  1753	        .session
+  1754	        .prompt(
+  1755	            content,
+  1756	            submission.mode,
+  1757	            None,
+  1758	            Some(submission.request_id.clone()),
+  1759	        )
+  1760	        .await
+  1761	}

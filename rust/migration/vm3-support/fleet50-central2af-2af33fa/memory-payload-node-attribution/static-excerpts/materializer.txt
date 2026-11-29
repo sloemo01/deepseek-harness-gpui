@@ -1,0 +1,152 @@
+### legacy-payload-materializer.mjs 136-151
+   136	function ensureTypescript() {
+   137	  const toolsDir = path.join(outputParent, '.build-tools');
+   138	  const moduleDir = path.join(toolsDir, 'node_modules/typescript');
+   139	  if (!fs.existsSync(path.join(moduleDir, 'package.json'))) {
+   140	    fs.mkdirSync(toolsDir, { recursive: true });
+   141	    fs.writeFileSync(path.join(toolsDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   142	    const rootManifest = readJson(path.join(sourceRoot, 'package.json'));
+   143	    const typescriptSpec = lockedVersion('.', 'typescript') || rootManifest.devDependencies?.typescript || rootManifest.dependencies?.typescript || '6.0.3';
+   144	    const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   145	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', `typescript@${typescriptSpec}`], { cwd: toolsDir });
+   146	  }
+   147	  return createRequire(import.meta.url)(moduleDir);
+   148	}
+   149	
+   150	fs.mkdirSync(outputParent, { recursive: true });
+   151	const ts = ensureTypescript();
+### 248-285
+   248	function packageDependencyNames(pkg) {
+   249	  return [
+   250	    ...Object.keys(pkg.manifest.dependencies ?? {}),
+   251	    ...Object.keys(pkg.manifest.peerDependencies ?? {}),
+   252	    ...Object.keys(pkg.manifest.optionalDependencies ?? {}),
+   253	  ];
+   254	}
+   255	
+   256	// Mirror the oracle installation dependency closure in source checkouts. Peer
+   257	// dependencies are part of that closure because service packages are often
+   258	// peers of implementations while remaining direct imports of out-of-tree
+   259	// plugins. Binary-only workspace packages may have no TypeScript entrypoint;
+   260	// they are still copied into the payload, but there is no module graph to scan.
+   261	function scanInstallationDependencyClosure() {
+   262	  const installationName = config.installationPackage || '@deepseek-ai/dsh';
+   263	  const installation = workspacePackages.get(installationName);
+   264	  if (!installation) return;
+   265	  const queued = [installation];
+   266	  const visited = new Set([installation.name]);
+   267	  while (queued.length) {
+   268	    const pkg = queued.shift();
+   269	    for (const dependency of packageDependencyNames(pkg)) {
+   270	      const dependencyPackage = workspacePackages.get(dependency);
+   271	      if (!dependencyPackage) {
+   272	        noteExternal(dependency, pkg);
+   273	        continue;
+   274	      }
+   275	      if (visited.has(dependency)) continue;
+   276	      visited.add(dependency);
+   277	      neededPackages.set(dependency, dependencyPackage);
+   278	      queued.push(dependencyPackage);
+   279	      const resolved = resolvePackageSource(dependency);
+   280	      if (resolved) scanFile(resolved.file);
+   281	    }
+   282	  }
+   283	}
+   284	
+   285	scanInstallationDependencyClosure();
+### 344-350,383-389
+   344	const generationKey = hashInputs();
+   345	const outDir = path.join(outputParent, generationKey);
+   346	const markerPath = path.join(outDir, '.dsh-payload-complete.json');
+   347	if (fs.existsSync(markerPath)) {
+   348	  const existing = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+   349	  await new Promise((resolve) => process.stdout.write(`${JSON.stringify({ ...existing, cached: true })}\n`, resolve));
+   350	  process.exit(0);
+   383	try {
+   384	  fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   385	  const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   386	  const installs = [...externalInstalls.entries()].map(([dep, version]) => `${dep}@${version}`);
+   387	  if (installs.length) {
+   388	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', ...installs], { cwd: tmpDir });
+   389	  }
+### 417-496
+   417	  const compiledFiles = [];
+   418	  for (const file of [...scannedFiles].sort()) {
+   419	    const pkg = packageForFile(file);
+   420	    if (!pkg || !/\.tsx?$/.test(file)) continue;
+   421	    const relative = path.relative(path.join(pkg.dir, 'src'), file);
+   422	    if (relative.startsWith('..')) continue;
+   423	    const outputRelative = relative.replace(/\.tsx?$/, '.js');
+   424	    const output = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+   425	      fileName: file,
+   426	      compilerOptions: {
+   427	        target: ts.ScriptTarget.ES2024,
+   428	        module: ts.ModuleKind.ESNext,
+   429	        moduleResolution: ts.ModuleResolutionKind.Bundler,
+   430	        jsx: ts.JsxEmit.ReactJSX,
+   431	        esModuleInterop: true,
+   432	        verbatimModuleSyntax: false,
+   433	        allowImportingTsExtensions: true,
+   434	        rewriteRelativeImportExtensions: true,
+   435	        sourceMap: false,
+   436	      },
+   437	    }).outputText;
+   438	    for (const target of [
+   439	      path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', outputRelative),
+   440	      path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib/types', outputRelative),
+   441	    ]) {
+   442	      fs.mkdirSync(path.dirname(target), { recursive: true });
+   443	      fs.writeFileSync(target, output);
+   444	      compiledFiles.push(path.relative(tmpDir, target));
+   445	    }
+   446	  }
+   447	
+   448	  const copyAliasedOutput = (pkg, target) => {
+   449	    if (typeof target !== 'string' || !target.startsWith('./lib/') || !/\.(mjs|js)$/.test(target)) return;
+   450	    const relative = target.slice('./lib/'.length).replace(/\.(mjs|js)$/, '.js');
+   451	    const candidates = [relative];
+   452	    if (relative.startsWith('types/')) candidates.push(`${relative.slice('types/'.length)}`);
+   453	    const destination = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), target.slice(2));
+   454	    for (const candidate of candidates) {
+   455	      const source = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', candidate);
+   456	      if (fs.existsSync(source) && !fs.existsSync(destination)) {
+   457	        fs.mkdirSync(path.dirname(destination), { recursive: true });
+   458	        fs.copyFileSync(source, destination);
+   459	        break;
+   460	      }
+   461	    }
+   462	  };
+   463	  const walkExportTargets = (pkg, value) => {
+   464	    if (typeof value === 'string') copyAliasedOutput(pkg, value);
+   465	    else if (Array.isArray(value)) for (const item of value) walkExportTargets(pkg, item);
+   466	    else if (value && typeof value === 'object') for (const item of Object.values(value)) walkExportTargets(pkg, item);
+   467	  };
+   468	
+   469	  const materializedPackages = [];
+   470	  for (const pkg of [...neededPackages.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+   471	    const destination = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'));
+   472	    fs.mkdirSync(destination, { recursive: true });
+   473	    copyPackageAssets(pkg, destination);
+   474	    walkExportTargets(pkg, pkg.manifest.exports);
+   475	    copyAliasedOutput(pkg, pkg.manifest.module);
+   476	    materializedPackages.push({ name: pkg.name, dir: destination, version: pkg.manifest.version });
+   477	  }
+   478	
+   479	  const report = {
+   480	    key: generationKey,
+   481	    root: tmpDir,
+   482	    packages: [...materializedPackages, ...installedPackages],
+   483	    externals: Object.fromEntries(externalInstalls),
+   484	    scannedFiles: scannedFiles.size,
+   485	    compiledFiles: compiledFiles.length,
+   486	    missing,
+   487	  };
+   488	  fs.writeFileSync(markerPath.replace(outDir, tmpDir), JSON.stringify(report, null, 2));
+   489	  const finalMarker = path.join(tmpDir, '.dsh-payload-complete.json');
+   490	  if (!fs.existsSync(finalMarker)) fs.writeFileSync(finalMarker, JSON.stringify(report, null, 2));
+   491	  if (fs.existsSync(outDir)) fs.rmSync(outDir, { recursive: true, force: true });
+   492	  fs.renameSync(tmpDir, outDir);
+   493	  report.root = outDir;
+   494	  for (const pkg of report.packages) pkg.dir = pkg.dir.replace(tmpDir, outDir);
+   495	  fs.writeFileSync(path.join(outDir, '.dsh-payload-complete.json'), JSON.stringify(report, null, 2));
+   496	  console.log(JSON.stringify(report));

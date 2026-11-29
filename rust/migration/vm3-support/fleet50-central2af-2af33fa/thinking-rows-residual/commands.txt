@@ -1,0 +1,12 @@
+# fleet50 thinking-rows-residual exact commands (representative; scripts contain full implementations)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/thinking-rows-residual
+ls /Users/devin/dsh-fleet50-runtime/build-manifest.json  # absent at 2026-11-29T08:40:02Z and 2026-11-29T08:45:57Z
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/crates/client/ui-core rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/crates/client/ui-core rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=80 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/client/ui-chat/src/units/u126a/running.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs
+git show 2af33fae601a4cfcadca2582fa313f4737286564:<path>  # through static_revalidate.py and candidate-key-sections generation
+python3 mechanical_compare.py
+python3 static_revalidate.py
+# No dsh/dsh-gpui/app process was launched; /tmp/dsh50-runtime-lock was therefore not acquired.

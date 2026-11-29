@@ -1,0 +1,16 @@
+### controller.rs empty-dock guide seeding 135-143 and resize 223-228
+   135	    pub fn toggle_expanded(&mut self) {
+   136	        self.layout.expanded = !self.layout.expanded;
+   137	        self.hidden = !self.layout.expanded;
+   138	        // Dockkit expansion seeds an empty column with the default page. The
+   139	        // native product has multiple guide entries, so that seed is the
+   140	        // guide doorway rather than one tool page.
+   141	        if self.layout.expanded && self.layout.primary.tabs.is_empty() {
+   142	            self.open_guide();
+   143	        }
+   223	    pub fn resize(&mut self, width: f32, container: f32) {
+   224	        self.layout.width = clamp_sidebar_width(width, container);
+   225	        self.layout.width_customized = true;
+   226	        self.layout.primary.width = self.layout.width;
+   227	        self.layout.revision += 1;
+   228	    }

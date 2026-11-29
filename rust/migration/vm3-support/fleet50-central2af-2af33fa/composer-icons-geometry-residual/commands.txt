@@ -1,0 +1,31 @@
+# fleet50 composer-icons-geometry-residual exact validation commands
+# All candidate/oracle source comparisons read immutable git objects, not mutable checkout files.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/composer-icons-geometry-residual
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %ci %s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness show -s --format='%H %ci %s' HEAD
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-conversation/src/units/u119c rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/model_picker.rs rust/crates/client/ui-permission-presets/src/units/u147b/view.rs rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs rust/crates/ui-prelude/src/generated/icons.rs rust/crates/ui-prelude/src/icons.rs rust/crates/client/ui-model-selection/src/units/u142b/mod.rs rust/crates/client/ui-conversation/src/units/u117c/width.rs > fleet45-to-fleet50-relevant-diffstat.txt
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=60 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs > input-bar-fleet45-to-2af.diff.txt
+
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'observe_control_row\|ControlRowObserver' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'reduced_motion\|prefers-reduced-motion\|reduce_motion' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-conversation rust/apps/dsh-gpui/src
+
+# Immutable-object examples used by validate_static.py; the script performs these reads for all files:
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/model_picker.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.module.css
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-model-selection/src/client/ModelSelect.module.css
+
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/composer-icons-geometry-residual && python3 validate_static.py 2>&1 | tee static-validate.log
+
+# Runtime freshness probes (no exact runtime existed; no process was launched):
+ls -la /Users/devin/dsh-fleet50-runtime/build-manifest.json
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json

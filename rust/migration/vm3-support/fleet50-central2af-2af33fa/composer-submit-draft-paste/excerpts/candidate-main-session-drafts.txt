@@ -1,0 +1,500 @@
+# rust/apps/dsh-gpui/src/main.rs @ 2af33fae601a4cfcadca2582fa313f4737286564
+
+# lines 1793-1860
+  1793	fn install_session_runtime(
+  1794	    runtime_entity: Entity<ChatRuntime>,
+  1795	    sessions: std::sync::Arc<ClientSessions>,
+  1796	    terminals: Arc<ClientTerminals>,
+  1797	    session_id: api::SessionId,
+  1798	    workspace_hint: Option<WorkspaceSessionHint>,
+  1799	    cx: &mut App,
+  1800	) {
+  1801	    let Ok(reference) = sessions.retain(
+  1802	        SessionTarget::Session(session_id.clone()),
+  1803	        "mainView",
+  1804	        vec!["conversation".into()],
+  1805	        Some(true),
+  1806	        None,
+  1807	    ) else {
+  1808	        let _ = runtime_entity.update(cx, |runtime, cx| {
+  1809	            runtime.error = Some("Unable to retain session".into());
+  1810	            cx.notify();
+  1811	        });
+  1812	        return;
+  1813	    };
+  1814	    let reference = Arc::new(reference);
+  1815	    let entity = runtime_entity.clone();
+  1816	    let generation = entity.update(cx, |runtime, cx| {
+  1817	        let generation = runtime.session_generation.wrapping_add(1);
+  1818	        runtime.session_generation = generation;
+  1819	        let previous_session = runtime.active_session_id.clone();
+  1820	        if previous_session.as_ref() != Some(&session_id) {
+  1821	            // One bounded native recent view: evict the prior holder (or drop
+  1822	            // the current target's helper reference because mainView owns it now).
+  1823	            runtime.recent_session_view = None;
+  1824	            runtime.recent_session_view = previous_session.and_then(|previous| {
+  1825	                retain_recent_session_view(&sessions, runtime.workspaces.as_ref(), &previous)
+  1826	                    .map(|reference| (previous, reference))
+  1827	            });
+  1828	        }
+  1829	        if let Some(previous) = runtime.session_runtime.take() {
+  1830	            drop(previous);
+  1831	        }
+  1832	        runtime.session_runtime =
+  1833	            Some(SessionRuntimeOwner::new(generation, Arc::clone(&reference)));
+  1834	        runtime.active_session_id = Some(session_id.clone());
+  1835	        runtime.active_session_blank = if workspace_hint.is_some() {
+  1836	            Some(true)
+  1837	        } else {
+  1838	            sessions
+  1839	                .list_snapshot()
+  1840	                .by_id
+  1841	                .get(&session_id)
+  1842	                .map(|summary| summary.blank)
+  1843	        };
+  1844	        runtime.session = None;
+  1845	        runtime.sessions = Some(sessions.clone());
+  1846	        runtime.terminals = Some(terminals.clone());
+  1847	        let replace_hint = workspace_hint.is_some()
+  1848	            || runtime
+  1849	                .active_workspace_hint
+  1850	                .as_ref()
+  1851	                .map(|hint| &hint.session_id)
+  1852	                != Some(&session_id);
+  1853	        if replace_hint {
+  1854	            runtime.active_workspace_hint = workspace_hint;
+  1855	        }
+  1856	        runtime.error = None;
+  1857	        runtime.replace_window(Vec::new(), ComposerProjectionValues::default());
+  1858	        cx.notify();
+  1859	        generation
+  1860	    });
+
+# lines 10740-10889
+ 10740	    /// Shared workspace-session starter. `draft_prompt` models
+ 10741	    /// `startSession(undefined, { prompt, whenDraftExists: 'append' })`: the
+ 10742	    /// current text is retained and the localized Creator instructions are
+ 10743	    /// appended as new paragraphs after the target blank session is installed.
+ 10744	    fn start_session_with_options(
+ 10745	        &mut self,
+ 10746	        agent_preset: Option<String>,
+ 10747	        draft_prompt: Option<String>,
+ 10748	        cx: &mut Context<Self>,
+ 10749	    ) {
+ 10750	        self.sidebar_state.active_panel_id = None;
+ 10751	        self.usage_open_turns.clear();
+ 10752	        self.copied_turn = None;
+ 10753	        let previous_draft = if draft_prompt.is_some() {
+ 10754	            Some(self.composer_draft_text(cx))
+ 10755	        } else {
+ 10756	            None
+ 10757	        };
+ 10758	        self.composer_stats_open = ComposerStatsOpen::default();
+ 10759	        self.reset_session_with_preset(agent_preset, true, draft_prompt, previous_draft, cx);
+ 10760	    }
+ 10761	
+ 10762	    /// Enter the self-referential authoring flow. When navigation will reuse
+ 10763	    /// the visible blank, stage `cordis` so the chip announces it; when that
+ 10764	    /// blank already carries another preset, session creation owns the new
+ 10765	    /// composition and the stage stays untouched, as in the oracle.
+ 10766	    fn start_creator_session(&mut self, cx: &mut Context<Self>) {
+ 10767	        let main_blank = self
+ 10768	            .sync_agent_preset_current_session(cx)
+ 10769	            .filter(|session| session.blank);
+ 10770	        let stage_for_reused_blank = main_blank.as_ref().is_none_or(|session| {
+ 10771	            session
+ 10772	                .agent_preset
+ 10773	                .as_deref()
+ 10774	                .is_none_or(|preset| preset == "cordis")
+ 10775	        });
+ 10776	        if stage_for_reused_blank {
+ 10777	            self.agent_preset_seat_controller.stage("cordis", true);
+ 10778	        }
+ 10779	        self.reset_session_with_preset(Some("cordis".to_owned()), false, None, None, cx);
+ 10780	    }
+ 10781	
+ 10782	    fn reset_session_with_preset(
+ 10783	        &mut self,
+ 10784	        agent_preset: Option<String>,
+ 10785	        clear_previous_draft: bool,
+ 10786	        draft_prompt: Option<String>,
+ 10787	        previous_draft: Option<String>,
+ 10788	        cx: &mut Context<Self>,
+ 10789	    ) {
+ 10790	        if clear_previous_draft {
+ 10791	            self.composer_placeholder_mode = ComposerPlaceholderMode::Hero;
+ 10792	            self.composer.update(cx, |bar, cx| {
+ 10793	                bar.editor().update(cx, |input, cx| {
+ 10794	                    input.set_draft(Draft::new(""), cx);
+ 10795	                });
+ 10796	            });
+ 10797	        }
+ 10798	        let (sessions, workspaces, active_session, terminals) = {
+ 10799	            let runtime = self.runtime.read(cx);
+ 10800	            (
+ 10801	                runtime.sessions.clone(),
+ 10802	                runtime.workspaces.clone(),
+ 10803	                runtime.active_session_id.clone(),
+ 10804	                runtime.terminals.clone(),
+ 10805	            )
+ 10806	        };
+ 10807	        let (Some(sessions), Some(workspaces), Some(terminals)) = (sessions, workspaces, terminals)
+ 10808	        else {
+ 10809	            return;
+ 10810	        };
+ 10811	        let runtime_entity = self.runtime.clone();
+ 10812	        let composer_entity = self.composer.clone();
+ 10813	        cx.spawn(async move |_, cx| {
+ 10814	            let target = {
+ 10815	                let workspace_snapshot = workspaces.snapshot();
+ 10816	                let session_list = sessions.list_snapshot();
+ 10817	                active_session
+ 10818	                    .as_ref()
+ 10819	                    .and_then(|session| {
+ 10820	                        workspace_snapshot
+ 10821	                            .items
+ 10822	                            .iter()
+ 10823	                            .find(|workspace| {
+ 10824	                                workspace
+ 10825	                                    .session_ids
+ 10826	                                    .iter()
+ 10827	                                    .any(|id| id == session.as_str())
+ 10828	                            })
+ 10829	                            .map(|workspace| workspace.workspace_id.clone())
+ 10830	                    })
+ 10831	                    .or_else(|| recent_workspace_id(&workspace_snapshot.items, &session_list))
+ 10832	            };
+ 10833	            let mut target = target;
+ 10834	            if target.is_none() {
+ 10835	                let workspace_snapshot = workspaces.snapshot();
+ 10836	                let session_list = sessions.list_snapshot();
+ 10837	                if workspace_snapshot.items.is_empty() && session_list.ids.is_empty() {
+ 10838	                    if let workspace_api::RemoteResult::Ok(Some(value)) =
+ 10839	                        workspaces.initialize_default(None).await
+ 10840	                    {
+ 10841	                        target = Some(value.workspace.workspace_id);
+ 10842	                    }
+ 10843	                }
+ 10844	            }
+ 10845	            let Some(target) = target else {
+ 10846	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 10847	                    runtime.error = Some("no workspace is available for a new session".into());
+ 10848	                    cx.notify();
+ 10849	                });
+ 10850	                return;
+ 10851	            };
+ 10852	            let result =
+ 10853	                connect_workspace_session(sessions.clone(), workspaces, target, agent_preset).await;
+ 10854	            match result {
+ 10855	                Ok(hint) => {
+ 10856	                    let session_id = hint.session_id.clone();
+ 10857	                    let _ = cx.update(|cx| {
+ 10858	                        install_session_runtime(
+ 10859	                            runtime_entity,
+ 10860	                            sessions,
+ 10861	                            terminals,
+ 10862	                            session_id,
+ 10863	                            Some(hint),
+ 10864	                            cx,
+ 10865	                        )
+ 10866	                    });
+ 10867	                    if let Some(prompt) = draft_prompt {
+ 10868	                        let mut draft = previous_draft.unwrap_or_default();
+ 10869	                        if !draft.is_empty() {
+ 10870	                            draft.push('\n');
+ 10871	                        }
+ 10872	                        draft.push_str(&prompt);
+ 10873	                        let _ = composer_entity.update(cx, |bar, cx| {
+ 10874	                            bar.editor().update(cx, |input, cx| {
+ 10875	                                input.set_draft(Draft::new(&draft), cx);
+ 10876	                            });
+ 10877	                        });
+ 10878	                    }
+ 10879	                }
+ 10880	                Err(error) => {
+ 10881	                    let _ = runtime_entity.update(cx, |runtime, cx| {
+ 10882	                        runtime.error = Some(error);
+ 10883	                        cx.notify();
+ 10884	                    });
+ 10885	                }
+ 10886	            }
+ 10887	        })
+ 10888	        .detach();
+ 10889	    }
+
+# lines 18605-18825
+ 18605	        self.ensure_skill_catalog(cx);
+ 18606	        self.reconcile_composer_attachment_session(cx);
+ 18607	        self.sync_goal_surface(column, cx);
+ 18608	        let composer_attachment_count = self.composer_attachments.len();
+ 18609	        let composer_uploads_pending = self.composer_uploads_pending();
+ 18610	        let draft = self.composer_draft_text(cx);
+ 18611	        let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+ 18612	        let trigger_hit = detect_trigger(
+ 18613	            &draft,
+ 18614	            caret,
+ 18615	            TriggerGuard {
+ 18616	                tier: GuardTier::Plain,
+ 18617	            },
+ 18618	        );
+ 18619	        if let Some(hit) = &trigger_hit {
+ 18620	            self.ensure_reference_menu(hit, cx);
+ 18621	        } else {
+ 18622	            self.reference_menu.replace(None);
+ 18623	            self.reference_menu_highlight = 0;
+ 18624	            self.reference_menu_dismissed = None;
+ 18625	            self.reference_menu_drilled = None;
+ 18626	            self.command_menu_dismissed = None;
+ 18627	        }
+ 18628	        let reference_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+ 18629	            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::At
+ 18630	        }) && self.reference_menu.borrow().is_some();
+ 18631	        let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+ 18632	            self.command_menu_dismissed
+ 18633	                .as_ref()
+ 18634	                .is_some_and(|(start, query)| {
+ 18635	                    *start == hit.span.start && hit.query.starts_with(query)
+ 18636	                })
+ 18637	        });
+ 18638	        let slash_trigger_open = !command_menu_dismissed
+ 18639	            && trigger_hit.as_ref().is_some_and(|hit| {
+ 18640	                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+ 18641	            })
+ 18642	            && self
+ 18643	                .runtime
+ 18644	                .read(cx)
+ 18645	                .active_session_id
+ 18646	                .as_ref()
+ 18647	                .is_some_and(|session_id| {
+ 18648	                    let key = session_id.as_str();
+ 18649	                    self.command_catalog_loading.contains(key)
+ 18650	                        || self.skill_catalog_loading.contains(key)
+ 18651	                        || self
+ 18652	                            .command_catalog
+ 18653	                            .get(key)
+ 18654	                            .is_some_and(|commands| !commands.is_empty())
+ 18655	                        || self
+ 18656	                            .skill_catalog
+ 18657	                            .get(key)
+ 18658	                            .is_some_and(|skills| !skills.is_empty())
+ 18659	                });
+ 18660	        let (
+ 18661	            projections,
+ 18662	            session_present,
+ 18663	            running,
+ 18664	            subagent,
+ 18665	            removed,
+ 18666	            open_state,
+ 18667	            pending_submissions,
+ 18668	            queue_len,
+ 18669	            pending_human_input,
+ 18670	            retryable_failure,
+ 18671	            plan_active,
+ 18672	            has_goal,
+ 18673	        ) = {
+ 18674	            let runtime = self.runtime.read(cx);
+ 18675	            let session_facts = runtime.session.as_ref().map(|session| {
+ 18676	                let snapshot = session.snapshot();
+ 18677	                let inbox = session
+ 18678	                    .projections
+ 18679	                    .get("inbox")
+ 18680	                    .map(|inbox| decode_inbox_projection(&inbox));
+ 18681	                let plan_active = session
+ 18682	                    .projections
+ 18683	                    .get("plan")
+ 18684	                    .and_then(|plan| {
+ 18685	                        let active = plan.get("active").and_then(Value::as_bool)?;
+ 18686	                        let pending = plan
+ 18687	                            .get("pending")
+ 18688	                            .and_then(Value::as_bool)
+ 18689	                            .unwrap_or(false);
+ 18690	                        Some(if pending { !active } else { active })
+ 18691	                    })
+ 18692	                    .unwrap_or(false);
+ 18693	                (
+ 18694	                    snapshot.running,
+ 18695	                    snapshot.subagent,
+ 18696	                    snapshot.removed,
+ 18697	                    Some(snapshot.open_state),
+ 18698	                    !snapshot.pending_submissions.is_empty(),
+ 18699	                    inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+ 18700	                    inbox.as_ref().is_some_and(|inbox| {
+ 18701	                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+ 18702	                    }),
+ 18703	                    session
+ 18704	                        .projections
+ 18705	                        .get("conversationContinuation")
+ 18706	                        .is_some(),
+ 18707	                    plan_active,
+ 18708	                    session
+ 18709	                        .projections
+ 18710	                        .get("goal")
+ 18711	                        .is_some_and(|goal| !goal.is_null()),
+ 18712	                )
+ 18713	            });
+ 18714	            match session_facts {
+ 18715	                Some((
+ 18716	                    running,
+ 18717	                    subagent,
+ 18718	                    removed,
+ 18719	                    open_state,
+ 18720	                    submission_pending,
+ 18721	                    queue_len,
+ 18722	                    pending_human_input,
+ 18723	                    retryable_failure,
+ 18724	                    plan_active,
+ 18725	                    has_goal,
+ 18726	                )) => (
+ 18727	                    runtime.composer_projections.clone(),
+ 18728	                    true,
+ 18729	                    running,
+ 18730	                    subagent,
+ 18731	                    removed,
+ 18732	                    open_state,
+ 18733	                    submission_pending,
+ 18734	                    queue_len,
+ 18735	                    pending_human_input,
+ 18736	                    retryable_failure,
+ 18737	                    plan_active,
+ 18738	                    has_goal,
+ 18739	                ),
+ 18740	                None => (
+ 18741	                    runtime.composer_projections.clone(),
+ 18742	                    false,
+ 18743	                    false,
+ 18744	                    None,
+ 18745	                    false,
+ 18746	                    None,
+ 18747	                    false,
+ 18748	                    0,
+ 18749	                    false,
+ 18750	                    false,
+ 18751	                    false,
+ 18752	                    false,
+ 18753	                ),
+ 18754	            }
+ 18755	        };
+ 18756	        let continuable_subagent = subagent
+ 18757	            .as_ref()
+ 18758	            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+ 18759	        let stats: WindowStats = projections
+ 18760	            .session_stats
+ 18761	            .map(Into::into)
+ 18762	            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+ 18763	        let activity = (!hero && session_present)
+ 18764	            .then(|| activity_pill_model(stats, performance_mode, locale))
+ 18765	            .flatten();
+ 18766	        let usage = (!hero && session_present)
+ 18767	            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+ 18768	            .flatten();
+ 18769	        let placeholder_key = match self.composer_placeholder_mode {
+ 18770	            ComposerPlaceholderMode::Hero => "placeholder.hero",
+ 18771	            ComposerPlaceholderMode::Session => "placeholder.default",
+ 18772	        };
+ 18773	        let command_claim = if draft.starts_with('/') {
+ 18774	            self.runtime
+ 18775	                .read(cx)
+ 18776	                .active_session_id
+ 18777	                .as_ref()
+ 18778	                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+ 18779	                .and_then(|commands| {
+ 18780	                    commands.iter().find_map(|command| {
+ 18781	                        let input = command.input.as_ref()?;
+ 18782	                        let shown = if matches!(
+ 18783	                            command.name.as_str(),
+ 18784	                            "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 18785	                        ) {
+ 18786	                            cx.t("command", &format!("token.{}", command.name))
+ 18787	                                .to_string()
+ 18788	                        } else {
+ 18789	                            command.name.clone()
+ 18790	                        };
+ 18791	                        let token = format!("/{shown} ");
+ 18792	                        draft.starts_with(&token).then(|| CommandClaim {
+ 18793	                            name: command.name.clone(),
+ 18794	                            token,
+ 18795	                            hint: Some(input.hint.clone()),
+ 18796	                            attachments: input.attachments.then_some(true),
+ 18797	                        })
+ 18798	                    })
+ 18799	                })
+ 18800	        } else {
+ 18801	            None
+ 18802	        };
+ 18803	        let facts = InputBarFacts {
+ 18804	            live_input: session_present,
+ 18805	            live_keyboard: session_present,
+ 18806	            live_actions: session_present,
+ 18807	            draft: draft.clone(),
+ 18808	            draft_rev: 0,
+ 18809	            attachment_count: composer_attachment_count,
+ 18810	            queue_len,
+ 18811	            phase: if self.composer_submitting {
+ 18812	                InputPhase::Sending
+ 18813	            } else if command_claim.is_some() {
+ 18814	                InputPhase::Claimed
+ 18815	            } else {
+ 18816	                InputPhase::Plain
+ 18817	            },
+ 18818	            claim: command_claim,
+ 18819	            inert: !session_present,
+ 18820	            blocked: false,
+ 18821	            removed,
+ 18822	            running,
+ 18823	            retryable_failure,
+ 18824	            retry_available: false,
+ 18825	            pending_human_input,
+
+# lines 18921-18972
+ 18921	        self.composer.update(cx, |bar, cx| {
+ 18922	            bar.update(
+ 18923	                InputBarProps {
+ 18924	                    facts,
+ 18925	                    variant: if hero {
+ 18926	                        InputBarVariant::Hero
+ 18927	                    } else {
+ 18928	                        InputBarVariant::Docked
+ 18929	                    },
+ 18930	                    language: language.into(),
+ 18931	                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {
+ 18932	                        if slot == InputBarSlot::Overlay && !locked {
+ 18933	                            if let Some(menu) = command_menu.borrow_mut().take() {
+ 18934	                                return Some(menu);
+ 18935	                            }
+ 18936	                        }
+ 18937	                        if slot == InputBarSlot::Attachments {
+ 18938	                            return Some(attachment_seat.clone().into_any_element());
+ 18939	                        }
+ 18940	                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+ 18941	                            return Some(permission_seat.clone().into_any_element());
+ 18942	                        }
+ 18943	                        if slot == InputBarSlot::Model {
+ 18944	                            return Some(model_seat.clone().into_any_element());
+ 18945	                        }
+ 18946	                        if slot == InputBarSlot::Dock {
+ 18947	                            let stats = stats_renderer(slot, locked, viewport, cx);
+ 18948	                            if !goal_visible && stats.is_none() {
+ 18949	                                return None;
+ 18950	                            }
+ 18951	                            let dock = div().flex().flex_col().w_full().gap(px(6.0));
+ 18952	                            let dock = if goal_visible {
+ 18953	                                dock.child(goal_seat.clone())
+ 18954	                            } else {
+ 18955	                                dock
+ 18956	                            };
+ 18957	                            return Some(
+ 18958	                                if let Some(stats) = stats {
+ 18959	                                    dock.child(stats)
+ 18960	                                } else {
+ 18961	                                    dock
+ 18962	                                }
+ 18963	                                .into_any_element(),
+ 18964	                            );
+ 18965	                        }
+ 18966	                        None
+ 18967	                    })),
+ 18968	                },
+ 18969	                cx,
+ 18970	            );
+ 18971	        });
+ 18972	        self.composer.clone()

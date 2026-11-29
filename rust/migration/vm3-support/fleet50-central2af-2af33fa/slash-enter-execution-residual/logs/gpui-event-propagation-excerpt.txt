@@ -1,0 +1,49 @@
+--- gpui 0.2.2 elements/div.rs on_key_down wrapper (bubble-only) ---
+   387	    pub fn on_key_down(
+   388	        &mut self,
+   389	        listener: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static,
+   390	    ) {
+   391	        self.key_down_listeners
+   392	            .push(Box::new(move |event, phase, window, cx| {
+   393	                if phase == DispatchPhase::Bubble {
+   394	                    (listener)(event, window, cx)
+   395	                }
+   396	            }));
+   397	    }
+
+--- gpui 0.2.2 window.rs key dispatch order ---
+  3878	    fn dispatch_key_down_up_event(
+  3879	        &mut self,
+  3880	        event: &dyn Any,
+  3881	        dispatch_path: &SmallVec<[DispatchNodeId; 32]>,
+  3882	        cx: &mut App,
+  3883	    ) {
+  3884	        // Capture phase
+  3885	        for node_id in dispatch_path {
+  3886	            let node = self.rendered_frame.dispatch_tree.node(*node_id);
+  3887	
+  3888	            for key_listener in node.key_listeners.clone() {
+  3889	                key_listener(event, DispatchPhase::Capture, self, cx);
+  3890	                if !cx.propagate_event {
+  3891	                    return;
+  3892	                }
+  3893	            }
+  3894	        }
+  3895	
+  3896	        // Bubble phase
+  3897	        for node_id in dispatch_path.iter().rev() {
+  3898	            // Handle low level key events
+  3899	            let node = self.rendered_frame.dispatch_tree.node(*node_id);
+  3900	            for key_listener in node.key_listeners.clone() {
+  3901	                key_listener(event, DispatchPhase::Bubble, self, cx);
+  3902	                if !cx.propagate_event {
+  3903	                    return;
+  3904	                }
+  3905	            }
+
+--- exact candidate Cargo.lock gpui package ---
+name = "gpui"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"
+dependencies = [

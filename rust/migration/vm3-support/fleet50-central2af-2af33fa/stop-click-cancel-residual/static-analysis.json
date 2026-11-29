@@ -1,0 +1,230 @@
+{
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "candidate_commit_object": "commit",
+  "generated_at": "2026-11-29T08:44:06.829627Z",
+  "mechanical_facts": {
+    "agent_cancel_keep_inbox_preserves_queue_exact": true,
+    "cancel_doc_preserves_inbox_exact": true,
+    "inputbar_can_render_toast_when_fact_present": true,
+    "inputbar_facts_toast_hardcoded_none_exact_line": true,
+    "primary_click_emits_stop_exact": true,
+    "primary_stop_formula_exact": true,
+    "runtime_error_renders_transcript_row_exact": true,
+    "rust_apps_prompt_error_reference_count": 0,
+    "session_cancel_failure_writes_prompt_error_exact": true,
+    "stop_failure_routes_runtime_error_exact": true
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_refs": [
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71 reads session.promptError",
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141 derives promptError toast copy",
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:376-407 primaryStops and click behavior",
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447 renders keyed Toast",
+    "packages/client/ui-conversation/src/client/apply.ts:262-266 swallows cancellation rejection because promptError publishes it",
+    "packages/client/ui-conversation/src/client/service.ts:553-558 documents queue preservation and failure surfacing",
+    "packages/api/session-controller/src/client/sessions/session.ts:371-388 stores op stop promptError on failure",
+    "packages/api/session-controller/src/commands.ts:523-541 cancel uses keepInbox true",
+    "packages/core/agent-loop/src/agent.ts:189-199 clears inbox only when keepInbox is absent and always aborts active work"
+  ],
+  "source_files": [
+    {
+      "lines": 1451,
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "ranges": [
+        [
+          35,
+          92
+        ],
+        [
+          152,
+          240
+        ],
+        [
+          477,
+          496
+        ],
+        [
+          635,
+          650
+        ],
+        [
+          787,
+          805
+        ],
+        [
+          1100,
+          1157
+        ]
+      ],
+      "sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf"
+    },
+    {
+      "lines": 115,
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs",
+      "ranges": [
+        [
+          52,
+          74
+        ]
+      ],
+      "sha256": "892db0681a68dd3ccb3f5e097bb3a03d56addc1b182568b4d3f25d1af111d313"
+    },
+    {
+      "lines": 1987,
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "ranges": [
+        [
+          608,
+          633
+        ],
+        [
+          1007,
+          1028
+        ]
+      ],
+      "sha256": "20cc57c8d252757e8e263a0a22c81a62f42575df13ba21c7f0c9220a1139f283"
+    },
+    {
+      "lines": 1045,
+      "path": "rust/crates/api/session-controller/src/units/u002/commands.rs",
+      "ranges": [
+        [
+          837,
+          860
+        ]
+      ],
+      "sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a"
+    },
+    {
+      "lines": 1779,
+      "path": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "ranges": [
+        [
+          268,
+          272
+        ]
+      ],
+      "sha256": "ad50e483a3259ca9176f2905fc305f9d6113057a08a2edbdda6fce35277d63b3"
+    },
+    {
+      "lines": 22731,
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "ranges": [
+        [
+          5048,
+          5069
+        ],
+        [
+          13512,
+          13526
+        ],
+        [
+          18660,
+          18852
+        ],
+        [
+          19745,
+          19750
+        ]
+      ],
+      "sha256": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc"
+    },
+    {
+      "lines": 606,
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "ranges": [
+        [
+          63,
+          72
+        ],
+        [
+          123,
+          141
+        ],
+        [
+          366,
+          407
+        ],
+        [
+          437,
+          447
+        ]
+      ],
+      "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a"
+    },
+    {
+      "lines": 594,
+      "path": "packages/client/ui-conversation/src/client/apply.ts",
+      "ranges": [
+        [
+          262,
+          266
+        ]
+      ],
+      "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d"
+    },
+    {
+      "lines": 653,
+      "path": "packages/client/ui-conversation/src/client/service.ts",
+      "ranges": [
+        [
+          553,
+          558
+        ]
+      ],
+      "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123"
+    },
+    {
+      "lines": 1101,
+      "path": "packages/api/session-controller/src/client/sessions/session.ts",
+      "ranges": [
+        [
+          371,
+          388
+        ],
+        [
+          1063,
+          1067
+        ]
+      ],
+      "sha256": "2ead090570c0e5d41e27fdca8792a9d1c2c1b8fbb84280804776117f230136de"
+    },
+    {
+      "lines": 604,
+      "path": "packages/api/session-controller/src/commands.ts",
+      "ranges": [
+        [
+          523,
+          541
+        ]
+      ],
+      "sha256": "1369a1cda3a0c8b66b9dd8c0258175afe2ea7ad8a4dbca8bb8cb69ac68c5b43a"
+    },
+    {
+      "lines": 1932,
+      "path": "rust/crates/core/agent/src/live.rs",
+      "ranges": [
+        [
+          995,
+          1023
+        ],
+        [
+          1604,
+          1612
+        ]
+      ],
+      "sha256": "be5e9eae00fda384734abdd029d4c6b038513b6cba17c7c153beaf14a51b5931"
+    },
+    {
+      "lines": 735,
+      "path": "packages/core/agent-loop/src/agent.ts",
+      "ranges": [
+        [
+          189,
+          199
+        ]
+      ],
+      "sha256": "2c4f03c5a18b3c2eca4e0fffd720070bb8c914f89da1d284501fd9f9101b870b"
+    }
+  ]
+}

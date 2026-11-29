@@ -1,0 +1,72 @@
+# exact candidate 2af33fae601a4cfcadca2582fa313f4737286564 rust/apps/web/src/backend.rs
+# sha256 ecb0fc34ff33ac4fce981497e607000ce859e68687120f7df852bae69a4188b7
+
+## lines 2218-2228
+ 2218	    command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+ 2219	    /// Canonical slash-command registry owning the `commands/list` Remote
+ 2220	    /// surface. Command plugins register into this one runtime as their
+ 2221	    /// migration units land; the endpoint reads the live registry, so the
+ 2222	    /// catalog is never a second handwritten copy.
+ 2223	    command_runtime: Arc<CommandRuntime>,
+ 2224	    /// Late-bound profile manager. One Arc cell only; inventory is read live on
+ 2225	    /// every Remote call, never cached into a second growing authority.
+ 2226	    plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
+ 2227	    agent_host: LiveAgentHost,
+ 2228	    default_model: AgentModelSelection,
+
+## lines 2538-2550
+ 2538	            projections,
+ 2539	            projection_tokens: SyncMutex::new(HashMap::new()),
+ 2540	            projection_session_ids,
+ 2541	            next_projection_token: AtomicU64::new(1),
+ 2542	            session_create_lock: AsyncMutex::new(()),
+ 2543	            command_serving: SyncMutex::new(None),
+ 2544	            command_runtime: Arc::new(CommandRuntime::new()),
+ 2545	            plugin_manager: SyncMutex::new(plugin_manager),
+ 2546	            agent_host,
+ 2547	            default_model,
+ 2548	            default_model_service,
+ 2549	            model_registry,
+ 2550	            session_event_objects: SyncMutex::new(HashMap::new()),
+
+## lines 2628-2642
+ 2628	    fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
+ 2629	        self.command_serving.lock().expect("poisoned").clone()
+ 2630	    }
+ 2631	
+ 2632	    /// The backend-owned slash-command registry. Mirrors the oracle
+ 2633	    /// `commands` service: one runtime every command plugin registers into.
+ 2634	    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+ 2635	        self.command_runtime.clone()
+ 2636	    }
+ 2637	
+ 2638	    /// Stable runtime token for one session id. Tokens are never reused across
+ 2639	    /// distinct sessions, so watermark cells of different sessions cannot
+ 2640	    /// alias; the maps grow only with the number of distinct sessions served,
+ 2641	    /// which the durable session set already bounds.
+ 2642	    fn projection_token(&self, session_id: &str) -> u64 {
+
+## lines 5058-5080
+ 5058	        })
+ 5059	    });
+ 5060	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+ 5061	    // name-sorted effective descriptors of the receiving agent's scope after
+ 5062	    // scoped shadowing, read live from the one backend-owned registry.
+ 5063	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+ 5064	        let backend = backend.clone();
+ 5065	        Arc::new(move |args, _invocation| {
+ 5066	            let backend = backend.clone();
+ 5067	            Box::pin(async move {
+ 5068	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+ 5069	                let scope = ScopeKey::new(agent_id);
+ 5070	                encode(backend.command_runtime().list(Some(&scope)))
+ 5071	            })
+ 5072	        })
+ 5073	    });
+ 5074	    register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+ 5075	        let backend = backend.clone();
+ 5076	        Arc::new(move |args, _invocation| {
+ 5077	            let backend = backend.clone();
+ 5078	            Box::pin(async move {
+ 5079	                let request = decode(&args, 0, "session/create request")?;
+ 5080	                backend.session_create(request).await

@@ -1,0 +1,484 @@
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5072-5082
+  5072	                    window.focus(&focus);
+  5073	                    this.toggle_composer_command_menu(cx);
+  5074	                }
+  5075	                InputBarEvent::CommandMenuKey(key) => {
+  5076	                    this.handle_command_menu_key(key, cx);
+  5077	                }
+  5078	                InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
+  5079	            },
+  5080	        );
+  5081	
+  5082	        let goal_projection = Rc::new(RefCell::new(None));
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5282-5292
+  5282	        });
+  5283	        let hero_entity = entity.clone();
+  5284	        let hero_dispatch: Rc<dyn Fn(HeroGesture, &mut Window, &mut App)> =
+  5285	            Rc::new(move |gesture, window, cx| {
+  5286	                let _ = hero_entity.update(cx, |this, cx| match gesture {
+  5287	                    HeroGesture::ToggleWorkspaceMenu => this.toggle_workspace_picker(window, cx),
+  5288	                });
+  5289	            });
+  5290	        let settings_entity = entity;
+  5291	        let settings_dispatch: settings_shell::Dispatch = Rc::new(move |gesture, window, cx| {
+  5292	            let _ = settings_entity.update(cx, |this, cx| {
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:9554-9566
+  9554	    fn escape_key_down(
+  9555	        &mut self,
+  9556	        event: &KeyDownEvent,
+  9557	        window: &mut Window,
+  9558	        cx: &mut Context<Self>,
+  9559	    ) {
+  9560	        if gpui_key_identity(&event.keystroke).code == "Escape" {
+  9561	            self.close_drawer_surface(window, cx);
+  9562	            cx.stop_propagation();
+  9563	        }
+  9564	    }
+  9565	
+  9566	    fn begin_settings_open(&mut self, cx: &mut Context<Self>) {
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:10645-10675
+ 10645	    fn close_drawer(&mut self, _: &CloseDrawer, window: &mut Window, cx: &mut Context<Self>) {
+ 10646	        self.close_drawer_surface(window, cx);
+ 10647	    }
+ 10648	
+ 10649	    fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+ 10650	        if self.terminal_shell_menu_open {
+ 10651	            self.close_terminal_shell_menu();
+ 10652	            cx.notify();
+ 10653	            return;
+ 10654	        }
+ 10655	        if self.settings_state.open {
+ 10656	            self.settings_state.close();
+ 10657	            cx.notify();
+ 10658	            return;
+ 10659	        }
+ 10660	        if self.sidebar_state.more_open {
+ 10661	            self.sidebar_state.more_open = false;
+ 10662	            window.focus(&self.sidebar_more_focus.anchor);
+ 10663	            cx.notify();
+ 10664	            return;
+ 10665	        }
+ 10666	        if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+ 10667	            == SidebarPresentation::Drawer
+ 10668	        {
+ 10669	            self.sidebar_open = false;
+ 10670	            self.sidebar_state.collapsed = true;
+ 10671	            cx.notify();
+ 10672	        }
+ 10673	    }
+ 10674	
+ 10675	    fn start_workspace_session(&mut self, workspace_id: String, cx: &mut Context<Self>) {
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:10891-11170
+ 10891	    fn close_workspace_picker(&mut self, cx: &mut Context<Self>) {
+ 10892	        self.workspace_picker_open = false;
+ 10893	        self.workspace_picker = None;
+ 10894	        self.workspace_picker_subscription = None;
+ 10895	        cx.notify();
+ 10896	    }
+ 10897	
+ 10898	    fn workspace_choice_projection(&self, cx: &App) -> (Vec<WorkspaceChoice>, Option<String>) {
+ 10899	        let runtime = self.runtime.read(cx);
+ 10900	        let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
+ 10901	        let sessions = runtime.sessions.as_ref().map(|model| model.list_snapshot());
+ 10902	        let active = runtime.active_session_id.clone();
+ 10903	        let selected = self.pending_workspace_id.clone().or_else(|| {
+ 10904	            workspaces.as_ref().and_then(|snapshot| {
+ 10905	                sessions.as_ref().and_then(|list| {
+ 10906	                    active.as_ref().and_then(|session| {
+ 10907	                        workspace_location_for_session(snapshot, list, session)
+ 10908	                            .map(|(workspace_id, _)| workspace_id)
+ 10909	                    })
+ 10910	                })
+ 10911	            })
+ 10912	        });
+ 10913	        let choices = workspaces
+ 10914	            .map(|snapshot| {
+ 10915	                snapshot
+ 10916	                    .items
+ 10917	                    .iter()
+ 10918	                    .map(|workspace| WorkspaceChoice {
+ 10919	                        id: workspace.workspace_id.clone(),
+ 10920	                        title: workspace.title.clone(),
+ 10921	                        path: workspace.path.clone(),
+ 10922	                        selected: selected.as_deref() == Some(workspace.workspace_id.as_str()),
+ 10923	                    })
+ 10924	                    .collect()
+ 10925	            })
+ 10926	            .unwrap_or_default();
+ 10927	        (choices, selected)
+ 10928	    }
+ 10929	
+ 10930	    fn toggle_workspace_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+ 10931	        if self.workspace_picker_open {
+ 10932	            self.close_workspace_picker(cx);
+ 10933	            return;
+ 10934	        }
+ 10935	        let (choices, selected) = self.workspace_choice_projection(cx);
+ 10936	        let picker = cx
+ 10937	            .new(|cx| WorkspacePicker::new(choices, selected.as_deref(), true, false, window, cx));
+ 10938	        let subscription = cx.subscribe(&picker, |this, _, event, cx| {
+ 10939	            match event {
+ 10940	                WorkspacePickerEvent::Pick(workspace_id) => {
+ 10941	                    let workspace_id = workspace_id.clone();
+ 10942	                    this.pending_workspace_id = Some(workspace_id.clone());
+ 10943	                    this.close_workspace_picker(cx);
+ 10944	                    this.start_workspace_session(workspace_id, cx);
+ 10945	                }
+ 10946	                WorkspacePickerEvent::AddWorkspace => {
+ 10947	                    this.close_workspace_picker(cx);
+ 10948	                    this.add_workspace(cx);
+ 10949	                }
+ 10950	                WorkspacePickerEvent::Dismiss => this.close_workspace_picker(cx),
+ 10951	            }
+ 10952	            cx.notify();
+ 10953	        });
+ 10954	        self.workspace_picker = Some(picker);
+ 10955	        self.workspace_picker_subscription = Some(subscription);
+ 10956	        self.workspace_picker_open = true;
+ 10957	        cx.notify();
+ 10958	    }
+ 10959	
+ 10960	    fn add_workspace(&mut self, cx: &mut Context<Self>) {
+ 10961	        if self.workspace_action_busy {
+ 10962	            return;
+ 10963	        }
+ 10964	        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+ 10965	            return;
+ 10966	        };
+ 10967	        self.workspace_action_busy = true;
+ 10968	        let picker = self.directory_picker.clone();
+ 10969	        cx.spawn(async move |this, cx| {
+ 10970	            let picked = picker.pick(cx.clone()).await;
+ 10971	            let outcome = match picked {
+ 10972	                Ok(Some(path)) => {
+ 10973	                    match workspaces
+ 10974	                        .create(workspace_api::WorkspaceCreateRequest { path })
+ 10975	                        .await
+ 10976	                    {
+ 10977	                        workspace_api::RemoteResult::Ok(value) => Ok(value.workspace.workspace_id),
+ 10978	                        workspace_api::RemoteResult::Err(error) => {
+ 10979	                            Err(format!("{}: {}", error.code, error.message))
+ 10980	                        }
+ 10981	                    }
+ 10982	                }
+ 10983	                Ok(None) => Ok(String::new()),
+ 10984	                Err(error) => Err(error),
+ 10985	            };
+ 10986	            let _ = this.update(cx, |this, cx| {
+ 10987	                this.workspace_action_busy = false;
+ 10988	                match outcome {
+ 10989	                    Ok(workspace_id) if !workspace_id.is_empty() => {
+ 10990	                        this.start_workspace_session(workspace_id, cx);
+ 10991	                    }
+ 10992	                    Ok(_) => {}
+ 10993	                    Err(error) => {
+ 10994	                        this.show_workspace_message(error, cx);
+ 10995	                    }
+ 10996	                }
+ 10997	                cx.notify();
+ 10998	            });
+ 10999	        })
+ 11000	        .detach();
+ 11001	    }
+ 11002	
+ 11003	    fn sync_workspace_sessions(&mut self, cx: &mut Context<Self>) {
+ 11004	        let (active_session_id, active_workspace_hint, sessions, workspaces_model) = {
+ 11005	            let runtime = self.runtime.read(cx);
+ 11006	            (
+ 11007	                runtime.active_session_id.clone(),
+ 11008	                runtime.active_workspace_hint.clone(),
+ 11009	                runtime.sessions.clone(),
+ 11010	                runtime.workspaces.clone(),
+ 11011	            )
+ 11012	        };
+ 11013	        let Some(sessions) = sessions else {
+ 11014	            return;
+ 11015	        };
+ 11016	        if let Some(workspaces) = workspaces_model.as_ref() {
+ 11017	            self.ensure_workspace_invalidation_pump(&sessions, workspaces, cx);
+ 11018	        }
+ 11019	        let api_list = sessions.list_snapshot();
+ 11020	        let workspace_snapshot = workspaces_model.as_ref().map(|model| model.snapshot());
+ 11021	        let mut snapshot = project_browser_snapshot(
+ 11022	            &api_list,
+ 11023	            workspace_snapshot.as_ref(),
+ 11024	            &self.workspace_view_store,
+ 11025	            sessions.search_result_limit,
+ 11026	            self.workspace_search_request,
+ 11027	        );
+ 11028	        snapshot.wide = self.sidebar_open && !self.sidebar_state.collapsed;
+ 11029	        snapshot.panel_active = self.sidebar_state.active_panel_id.is_some();
+ 11030	        snapshot.list = ui_session_list(&api_list, active_session_id.as_ref());
+ 11031	        snapshot.statuses = snapshot
+ 11032	            .list
+ 11033	            .by_id
+ 11034	            .iter()
+ 11035	            .map(|(id, summary)| {
+ 11036	                (
+ 11037	                    id.clone(),
+ 11038	                    ui_workspace_model::SessionStatus {
+ 11039	                        running: summary.running,
+ 11040	                        ..ui_workspace_model::SessionStatus::default()
+ 11041	                    },
+ 11042	                )
+ 11043	            })
+ 11044	            .collect();
+ 11045	        if snapshot != self.workspace_snapshot {
+ 11046	            let workspaces = snapshot.workspaces.clone();
+ 11047	            self.workspace_snapshot = snapshot;
+ 11048	            self.workspace_dialogs
+ 11049	                .update(cx, |dialog, cx| dialog.set_workspaces(workspaces, cx));
+ 11050	            self.publish_workspace_snapshot(cx);
+ 11051	        }
+ 11052	        self.rebind_file_workspace(
+ 11053	            workspace_snapshot.as_ref(),
+ 11054	            &api_list,
+ 11055	            active_session_id.as_ref(),
+ 11056	            active_workspace_hint.as_ref(),
+ 11057	            cx,
+ 11058	        );
+ 11059	    }
+ 11060	
+ 11061	    fn invalidate_file_workspace(&mut self, cx: &mut Context<Self>) {
+ 11062	        self.file_workspace_generation = self.file_workspace_generation.wrapping_add(1);
+ 11063	        self.scan_generation = self.scan_generation.wrapping_add(1);
+ 11064	        self.document_generation = self.document_generation.wrapping_add(1);
+ 11065	        self.search_generation = self.search_generation.wrapping_add(1);
+ 11066	        self.scan_pending = false;
+ 11067	        self.pending_search = None;
+ 11068	        self.pending_document_load = false;
+ 11069	        self.base_entries = Vec::new();
+ 11070	        self.loaded_dirs.clear();
+ 11071	        self.files_query = String::new();
+ 11072	        self.selected_file = None;
+ 11073	        self.operation = None;
+ 11074	        self.active_preview_id = None;
+ 11075	        self.preview_tab = TextTabState::default();
+ 11076	        self.preview_zoom = ZoomPreference::default();
+ 11077	        self.workspace_truncated = false;
+ 11078	        self.workspace_status = None;
+ 11079	        self.files_navigator.update(cx, |view, cx| {
+ 11080	            view.controller.replace_entries(Vec::new());
+ 11081	            view.controller.set_query("");
+ 11082	            view.controller.clear_selection();
+ 11083	            cx.notify();
+ 11084	        });
+ 11085	        self.update_document_snapshot(cx);
+ 11086	    }
+ 11087	
+ 11088	    fn rebind_file_workspace(
+ 11089	        &mut self,
+ 11090	        workspace_snapshot: Option<&workspace_api::WorkspaceSnapshot>,
+ 11091	        sessions: &api::SessionListState,
+ 11092	        active_session_id: Option<&api::SessionId>,
+ 11093	        workspace_hint: Option<&WorkspaceSessionHint>,
+ 11094	        cx: &mut Context<Self>,
+ 11095	    ) {
+ 11096	        let target = file_workspace_target_with_hint(
+ 11097	            workspace_hint,
+ 11098	            workspace_snapshot,
+ 11099	            sessions,
+ 11100	            active_session_id,
+ 11101	        );
+ 11102	        let key = match &target {
+ 11103	            FileWorkspaceTarget::Manual => MANUAL_FILE_WORKSPACE_KEY.to_owned(),
+ 11104	            FileWorkspaceTarget::Rooted { key, .. } => key.clone(),
+ 11105	            FileWorkspaceTarget::Unresolved => UNRESOLVED_FILE_WORKSPACE_KEY.to_owned(),
+ 11106	        };
+ 11107	        if self.file_workspace_key.as_deref() == Some(key.as_str()) {
+ 11108	            return;
+ 11109	        }
+ 11110	        let binding = match target {
+ 11111	            FileWorkspaceTarget::Manual => Some(self.manual_workspace.clone()),
+ 11112	            FileWorkspaceTarget::Rooted { path, .. } => Some(WorkspaceBackend::for_root(&path)),
+ 11113	            FileWorkspaceTarget::Unresolved => None,
+ 11114	        };
+ 11115	
+ 11116	        self.invalidate_file_workspace(cx);
+ 11117	        self.file_workspace_key = Some(key);
+ 11118	        match binding {
+ 11119	            Some(Ok(backend)) => {
+ 11120	                *self.open_path_cell.borrow_mut() = Some(backend.root().display().to_string());
+ 11121	                *self.session_open_path_cell.borrow_mut() =
+ 11122	                    Some(backend.root().display().to_string());
+ 11123	                self.workspace = Some(backend);
+ 11124	                self.workspace_error = None;
+ 11125	            }
+ 11126	            Some(Err(error)) => {
+ 11127	                *self.open_path_cell.borrow_mut() = None;
+ 11128	                *self.session_open_path_cell.borrow_mut() = None;
+ 11129	                self.workspace = None;
+ 11130	                self.workspace_error = Some(error);
+ 11131	            }
+ 11132	            None => {
+ 11133	                *self.open_path_cell.borrow_mut() = None;
+ 11134	                *self.session_open_path_cell.borrow_mut() = None;
+ 11135	                self.workspace = None;
+ 11136	                self.workspace_error = None;
+ 11137	            }
+ 11138	        }
+ 11139	        self.update_open_target(cx);
+ 11140	        self.sync_workspace_watch(cx);
+ 11141	        if self.workspace.is_some() {
+ 11142	            self.refresh_workspace(cx);
+ 11143	        }
+ 11144	        cx.notify();
+ 11145	    }
+ 11146	
+ 11147	    fn publish_workspace_snapshot(&mut self, cx: &mut Context<Self>) {
+ 11148	        self.workspace_dirty = true;
+ 11149	        cx.notify();
+ 11150	    }
+ 11151	
+ 11152	    /// Show one bounded Workspace notice. A newer gesture replaces the older
+ 11153	    /// string rather than accumulating toast history in the shell.
+ 11154	    fn show_workspace_message(&mut self, message: String, cx: &mut Context<Self>) {
+ 11155	        self.workspace_notice = Some(message);
+ 11156	        self.workspace_notice_generation = self.workspace_notice_generation.wrapping_add(1);
+ 11157	        let generation = self.workspace_notice_generation;
+ 11158	        self.workspace_notice_timer = Some(cx.spawn(async move |this, cx| {
+ 11159	            Timer::after(Duration::from_secs(4)).await;
+ 11160	            let _ = this.update(cx, |this, cx| {
+ 11161	                if this.workspace_notice_generation == generation {
+ 11162	                    this.workspace_notice = None;
+ 11163	                    cx.notify();
+ 11164	                }
+ 11165	            });
+ 11166	        }));
+ 11167	        cx.notify();
+ 11168	    }
+ 11169	
+ 11170	    fn set_workspace_group_expanded(&mut self, key: &str, expanded: bool, cx: &mut Context<Self>) {
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:19417-19505
+ 19417	        let (workspace_choices, selected_workspace_id) = self.workspace_choice_projection(cx);
+ 19418	        let workspace_chip_label = selected_workspace_id.as_deref().and_then(|selected| {
+ 19419	            workspace_choices
+ 19420	                .iter()
+ 19421	                .find(|choice| choice.id == selected)
+ 19422	                .map(|choice| choice.title.clone())
+ 19423	        });
+ 19424	        let workspace_chip = render_workspace_chip(
+ 19425	            workspace_chip_label.as_deref(),
+ 19426	            self.workspace_picker_open,
+ 19427	            chat_language,
+ 19428	            &self.hero_dispatch,
+ 19429	            cx,
+ 19430	        );
+ 19431	        let body = if blank {
+ 19432	            div()
+ 19433	                .flex()
+ 19434	                .flex_1()
+ 19435	                .items_center()
+ 19436	                .justify_center()
+ 19437	                .min_w_0()
+ 19438	                .px(px(conv::HERO_PADDING_X))
+ 19439	                .child(
+ 19440	                    div()
+ 19441	                        .flex()
+ 19442	                        .flex_col()
+ 19443	                        .items_center()
+ 19444	                        .gap(px(8.0))
+ 19445	                        .pb(px(32.0))
+ 19446	                        .w_full()
+ 19447	                        .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+ 19448	                        .child(
+ 19449	                            div()
+ 19450	                                .flex()
+ 19451	                                .flex_wrap()
+ 19452	                                .items_center()
+ 19453	                                .justify_center()
+ 19454	                                .gap(px(conv::HERO_HEADLINE_GAP))
+ 19455	                                .text_size(px(conv::HERO_HEADLINE_SIZE))
+ 19456	                                .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+ 19457	                                .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+ 19458	                                .text_color(p.alias_label_primary)
+ 19459	                                .child(FishLogo::new(34.0))
+ 19460	                                .child(
+ 19461	                                    div()
+ 19462	                                        .flex()
+ 19463	                                        .items_center()
+ 19464	                                        .gap(px(conv::HERO_TITLE_GAP))
+ 19465	                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+ 19466	                                        .child(
+ 19467	                                            div()
+ 19468	                                                .mt(px(2.0))
+ 19469	                                                .pt(px(1.0))
+ 19470	                                                .px(px(7.0))
+ 19471	                                                .border(px(0.5))
+ 19472	                                                .border_color(p.alias_interactive_bg_hover)
+ 19473	                                                .rounded(px(radius::PILL))
+ 19474	                                                .bg(p.alias_state_business_tertiary)
+ 19475	                                                .text_color(p.alias_label_primary_bluish)
+ 19476	                                                .font_family(typography.code_family.clone())
+ 19477	                                                .text_size(px(12.0))
+ 19478	                                                .line_height(px(18.0))
+ 19479	                                                .font_weight(FontWeight::MEDIUM)
+ 19480	                                                .whitespace_nowrap()
+ 19481	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+ 19482	                                        ),
+ 19483	                                ),
+ 19484	                        )
+ 19485	                        .child(
+ 19486	                            div()
+ 19487	                                .relative()
+ 19488	                                .flex()
+ 19489	                                .items_center()
+ 19490	                                .gap(px(2.0))
+ 19491	                                .w_full()
+ 19492	                                .mt(px(4.0))
+ 19493	                                .pl(px(20.0))
+ 19494	                                .pr(px(16.0))
+ 19495	                                .child(workspace_chip)
+ 19496	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+ 19497	                                    row.child(
+ 19498	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+ 19499	                                    )
+ 19500	                                }),
+ 19501	                        )
+ 19502	                        .child(self.agent_preset_seat.clone())
+ 19503	                        .child({
+ 19504	                            let shell = cx.weak_entity();
+ 19505	                            div()
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:20483-20518
+ 20483	            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+ 20484	                if InputModality::set(cx, InputModality::Pointer) {
+ 20485	                    cx.notify();
+ 20486	                }
+ 20487	            }))
+ 20488	            .on_mouse_down(
+ 20489	                MouseButton::Left,
+ 20490	                cx.listener(|this, _, _, cx| {
+ 20491	                    if InputModality::set(cx, InputModality::Pointer) {
+ 20492	                        cx.notify();
+ 20493	                    }
+ 20494	                    if this.language_menu_open {
+ 20495	                        this.language_menu_open = false;
+ 20496	                        cx.notify();
+ 20497	                    }
+ 20498	                }),
+ 20499	            )
+ 20500	            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+ 20501	            .on_mouse_up(
+ 20502	                MouseButton::Left,
+ 20503	                cx.listener(|this, event: &MouseUpEvent, window, cx| {
+ 20504	                    this.sidebar_drag = None;
+ 20505	                    this.right_split_drag = None;
+ 20506	                    this.right_float_drag = None;
+ 20507	                    if let Some(drag) = this.right_tab_drag.take() {
+ 20508	                        let x = f32::from(event.position.x);
+ 20509	                        let y = f32::from(event.position.y);
+ 20510	                        let moved = (x - drag.origin_x).abs() + (y - drag.origin_y).abs();
+ 20511	                        if moved >= 6.0 {
+ 20512	                            let viewport = f32::from(window.viewport_size().width);
+ 20513	                            let terminal_width = if this.terminal_sidebar.layout.fullscreen {
+ 20514	                                viewport + 1.0
+ 20515	                            } else {
+ 20516	                                this.terminal_sidebar.layout.width
+ 20517	                            };
+ 20518	                            let start = (viewport - terminal_width).min(viewport).max(0.0);

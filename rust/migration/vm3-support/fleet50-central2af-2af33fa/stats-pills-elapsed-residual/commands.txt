@@ -1,0 +1,24 @@
+# Exact validation commands/operations (product checkouts were read-only)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/stats-pills-elapsed-residual
+printf 'created %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/stats-pills-elapsed-residual/run.log
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+ls -la /Users/devin/dsh-fleet50-runtime
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support -maxdepth 3 -type d -iname '*stats*' -o -type f -iname '*stats*'
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/stats-pills-elapsed-residual/defects.json
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/stats-pills-elapsed-residual/result.json
+for pat in 'derive_stats_from_browser_rows' 'if let (Some(start), Some(first))' 'for child in &call.sub_calls' 'StatsPillGesture::CloseOutside' 'click_mouse_down_position' 'begin_pointer_sequence' 'ContextMeterGesture::Toggle' 'on_mouse_down_out' 'close_stats_popover_on_escape' 'event.keystroke.key == "escape"' 'context_meter.close'; do git -C /Users/devin/repos/deepseek-harness-gpui grep -n "$pat" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u116b/controls.rs; done
+git -C /Users/devin/repos/deepseek-harness-gpui diff 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs rust/crates/client/ui-chat/src/units/u116b/controls.rs rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/Cargo.toml | grep '^gpui ='
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/Cargo.toml | grep '^gpui ='
+nl -ba /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/div.rs | sed -n '221,235p'
+nl -ba /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/window.rs | sed -n '3691,3714p'
+# Exact-source line excerpts used `git show 2af33fae601a4cfcadca2582fa313f4737286564:<path> | nl -ba | sed -n '<start>,<end>p'` for the paths/ranges enumerated in rust-candidate-excerpts.txt.
+# Oracle excerpts used `nl -ba /Users/devin/repos/deepseek-harness/<path> | sed -n '<start>,<end>p'` for the paths/ranges enumerated in oracle-excerpts.txt.
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/stats-pills-elapsed-residual && python3 mechanical_compare.py
+python3 -m json.tool result.json
+python3 -m json.tool defects.json
+python3 -m json.tool pass-fail-matrix.json
+python3 -m json.tool mechanical_compare.json
+# No dsh/dsh-gui/app process was launched, so the cross-lane mkdir runtime lock was not acquired.

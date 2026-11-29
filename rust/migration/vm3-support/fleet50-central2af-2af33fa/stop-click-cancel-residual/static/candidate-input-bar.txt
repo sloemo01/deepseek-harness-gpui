@@ -1,0 +1,266 @@
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:35-92
+   35	/// Reactive facts projected by the owner. They intentionally mirror the
+   36	/// useInput/useSession/useProjection reads in `InputBar.tsx`; all branching is
+   37	/// pure and testable through [`derive_input_bar`].
+   38	#[derive(Clone, Debug, Default)]
+   39	pub struct InputBarFacts {
+   40	    pub live_input: bool,
+   41	    pub live_keyboard: bool,
+   42	    pub live_actions: bool,
+   43	    pub draft: String,
+   44	    pub draft_rev: u64,
+   45	    pub attachment_count: usize,
+   46	    pub queue_len: usize,
+   47	    pub phase: InputPhase,
+   48	    pub claim: Option<CommandClaim>,
+   49	    pub inert: bool,
+   50	    pub blocked: bool,
+   51	    pub removed: bool,
+   52	    pub running: bool,
+   53	    pub retryable_failure: bool,
+   54	    /// Whether the owner can execute the retry continuation. The oracle tests
+   55	    /// `retry !== undefined`; retryable failure alone does not offer Continue.
+   56	    pub retry_available: bool,
+   57	    pub pending_human_input: bool,
+   58	    pub history_open: bool,
+   59	    pub submission_pending: bool,
+   60	    pub subagent: bool,
+   61	    pub continuable_subagent: bool,
+   62	    pub plan_active: bool,
+   63	    pub has_goal: bool,
+   64	    pub command_menu_open: bool,
+   65	    /// Live result of the trigger/menu arbitration for Enter. The owner computes
+   66	    /// highlight-sensitive arbitration; the native input consumes Enter when set.
+   67	    pub enter_claimed: bool,
+   68	    pub busy_enter: InputSubmitMode,
+   69	    pub workspace_trigger_available: bool,
+   70	    pub workspace_picker_open: bool,
+   71	    pub prompt_denied: bool,
+   72	    pub cancel_denied: bool,
+   73	    pub upload_denied: bool,
+   74	    /// Whether the owner has an add-files operation. The oracle includes
+   75	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+   76	    /// not enough to accept files.
+   77	    pub file_intake_available: bool,
+   78	    pub uploads_pending: bool,
+   79	    /// Exact localized explanation shown when Enter is held by pending uploads.
+   80	    pub uploads_held_text: SharedString,
+   81	    pub notice: Option<(NoticeKind, SharedString, u64)>,
+   82	    pub toast: Option<(SharedString, u64)>,
+   83	    pub owner_placeholder: Option<SharedString>,
+   84	    pub session_present: bool,
+   85	    pub column_width: f32,
+   86	    pub user_width: Option<f32>,
+   87	    pub activity_expanded: bool,
+   88	    /// Canonical `contextPressure` projection consumed by the oracle meter.
+   89	    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+   90	    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+   91	    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
+   92	}
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:152-240
+  152	/// Derive every boolean branch and primary-button mode exactly as the TSX does.
+  153	pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+  154	    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+  155	    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+  156	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+  157	    let locked = disabled;
+  158	    let model_seat_locked = facts.removed || facts.inert || !live;
+  159	    let machine_busy = matches!(
+  160	        facts.phase,
+  161	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+  162	    );
+  163	    let sending = facts.phase == InputPhase::Sending;
+  164	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+  165	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+  166	    let editable = live && !locked && !machine_busy;
+  167	    let steering_available = !facts.subagent || facts.continuable_subagent;
+  168	    let can_steer_queue = !locked
+  169	        && !machine_busy
+  170	        && !facts.command_menu_open
+  171	        && empty
+  172	        && facts.running
+  173	        && steering_available
+  174	        && facts.queue_len > 0;
+  175	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+  176	    let primary_retries = !facts.running
+  177	        && !facts.subagent
+  178	        && empty
+  179	        && facts.retryable_failure
+  180	        && facts.retry_available
+  181	        && !facts.pending_human_input
+  182	        && facts.history_open
+  183	        && !facts.submission_pending
+  184	        && !disabled
+  185	        && facts.queue_len == 0
+  186	        && facts.phase == InputPhase::Plain;
+  187	    let primary_disabled = if primary_stops {
+  188	        facts.cancel_denied
+  189	    } else {
+  190	        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+  191	    };
+  192	    let interruptible =
+  193	        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+  194	    let primary_submit_mode =
+  195	        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+  196	    let plain_message_draft =
+  197	        !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+  198	    let primary_label_key = if primary_stops {
+  199	        "input.stop"
+  200	    } else if sending {
+  201	        "input.sending"
+  202	    } else if primary_retries {
+  203	        "input.continue"
+  204	    } else if facts.running
+  205	        && steering_available
+  206	        && !disabled
+  207	        && !facts.uploads_pending
+  208	        && plain_message_draft
+  209	    {
+  210	        match primary_submit_mode {
+  211	            InputSubmitMode::Steer => "input.send.steer",
+  212	            InputSubmitMode::Queue => "input.send.queue",
+  213	        }
+  214	    } else {
+  215	        "input.send"
+  216	    };
+  217	    InputBarDecision {
+  218	        live,
+  219	        empty,
+  220	        disabled,
+  221	        locked,
+  222	        model_seat_locked,
+  223	        machine_busy,
+  224	        sending,
+  225	        workspace_trigger,
+  226	        editor_disabled,
+  227	        editable,
+  228	        steering_available,
+  229	        can_steer_queue,
+  230	        primary_stops,
+  231	        primary_retries,
+  232	        primary_disabled,
+  233	        interruptible,
+  234	        primary_submit_mode,
+  235	        plain_message_draft,
+  236	        primary_label_key,
+  237	        show_primary: !(if primary_stops {
+  238	            facts.cancel_denied
+  239	        } else {
+  240	            facts.prompt_denied
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:477-496
+  477	/// User-visible events emitted by the native composer.
+  478	#[derive(Clone, Debug, PartialEq)]
+  479	pub enum InputBarEvent {
+  480	    DraftChanged(String),
+  481	    Submit {
+  482	        draft: String,
+  483	        mode: InputSubmitMode,
+  484	        source: SubmissionSource,
+  485	    },
+  486	    /// Empty-draft accelerated Enter asks the owner to steer every pending queue row.
+  487	    SteerQueue,
+  488	    /// Enter is held by unfinished/failed uploads; payload is the exact localized explanation.
+  489	    UploadsHeld(SharedString),
+  490	    Stop,
+  491	    RetryContinuation,
+  492	    ToggleCommandMenu,
+  493	    /// Keyboard navigation while a trigger menu owns the composer.
+  494	    CommandMenuKey(String),
+  495	    RequestWorkspace,
+  496	}
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:635-650
+  635	    fn emit_primary(&mut self, cx: &mut Context<Self>) {
+  636	        let decision = derive_input_bar(&self.props.facts);
+  637	        if decision.primary_disabled {
+  638	            return;
+  639	        }
+  640	        if decision.primary_stops {
+  641	            cx.emit(InputBarEvent::Stop);
+  642	        } else if decision.primary_retries {
+  643	            cx.emit(InputBarEvent::RetryContinuation);
+  644	        } else {
+  645	            let draft = self.editor.read(cx).draft().text().to_owned();
+  646	            cx.emit(InputBarEvent::Submit {
+  647	                draft,
+  648	                mode: decision.primary_submit_mode,
+  649	                source: SubmissionSource::Click,
+  650	            });
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:787-805
+  787	        if let Some((text, seq)) = &facts.toast {
+  788	            root = root.child(
+  789	                div()
+  790	                    .id(SharedString::from(format!("input-toast-{seq}")))
+  791	                    .mb(px(6.0))
+  792	                    .flex()
+  793	                    .items_center()
+  794	                    .gap(px(6.0))
+  795	                    .px(px(10.0))
+  796	                    .py(px(5.0))
+  797	                    .rounded(px(radius::MD))
+  798	                    .bg(palette.alias_state_error_secondary)
+  799	                    .text_size(px(12.0))
+  800	                    .line_height(px(18.0))
+  801	                    .text_color(palette.alias_state_error_primary)
+  802	                    .child(icon("warning-outline").size(14.0))
+  803	                    .child(text.clone()),
+  804	            );
+  805	        }
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1100-1157
+ 1100	        if decision.interruptible && !facts.cancel_denied {
+ 1101	            let mut stop = Self::circular_button(
+ 1102	                "composer-independent-stop",
+ 1103	                stop_label.clone(),
+ 1104	                false,
+ 1105	                true,
+ 1106	                false,
+ 1107	                cx,
+ 1108	            )
+ 1109	            .child(icon("stop-fill").size(16.0));
+ 1110	            stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+ 1111	            trailing = trailing.child(stop);
+ 1112	        }
+ 1113	
+ 1114	        if decision.show_primary {
+ 1115	            let icon_element: AnyElement = if decision.primary_stops {
+ 1116	                icon("stop-fill").size(16.0).into_any_element()
+ 1117	            } else if decision.sending {
+ 1118	                svg()
+ 1119	                    .path(icon_asset_path(
+ 1120	                        "composer-sending-exact",
+ 1121	                        IconWeight::Regular,
+ 1122	                    ))
+ 1123	                    .size(px(16.0))
+ 1124	                    .with_animation(
+ 1125	                        "composer-send-spin",
+ 1126	                        Animation::new(Duration::from_millis(800)).repeat(),
+ 1127	                        |element, progress| {
+ 1128	                            element.with_transformation(Transformation::rotate(radians(
+ 1129	                                progress * std::f32::consts::TAU,
+ 1130	                            )))
+ 1131	                        },
+ 1132	                    )
+ 1133	                    .into_any_element()
+ 1134	            } else if decision.primary_retries {
+ 1135	                svg()
+ 1136	                    .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+ 1137	                    .size(px(16.0))
+ 1138	                    .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
+ 1139	                        1.5, 1.5,
+ 1140	                    )))
+ 1141	                    .into_any_element()
+ 1142	            } else {
+ 1143	                icon("composer-send-exact").size(16.0).into_any_element()
+ 1144	            };
+ 1145	            let mut primary = Self::circular_button(
+ 1146	                "composer-primary",
+ 1147	                primary_label,
+ 1148	                decision.primary_disabled,
+ 1149	                true,
+ 1150	                decision.sending,
+ 1151	                cx,
+ 1152	            )
+ 1153	            .child(icon_element);
+ 1154	            if !decision.primary_disabled {
+ 1155	                primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+ 1156	            }
+ 1157	            trailing = trailing.child(primary);

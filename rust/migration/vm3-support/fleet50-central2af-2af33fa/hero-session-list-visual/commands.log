@@ -1,0 +1,56 @@
+# fleet50 hero-session-list-visual evidence commands (validation only)
+# All candidate source reads used git show at exact commit 2af33fae601a4cfcadca2582fa313f4737286564.
+# No product source was edited; no branch was switched; no commit/push/PR occurred; no cargo build/test or dependency install was run by this lane.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/hero-session-list-visual/{logs,screenshots,sources}
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %ci %s' 2af33fae601a4cfcadca2582fa313f4737286564
+# output: commit; 2026-11-29 00:37:51 -0800 Keep browser resize observers safe across session navigation
+
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# oracle working tree/read-only HEAD: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat \
+  94dca89161d346718661593dcac0d0b06be36273 \
+  2af33fae601a4cfcadca2582fa313f4737286564 -- \
+  rust/crates/client/ui-workspace/src/units/u165c \
+  rust/crates/client/ui-agent-preset \
+  rust/crates/client/ui-conversation \
+  rust/apps/dsh-gpui/src/main.rs \
+  rust/crates/client/ui-core \
+  > logs/relevant-diffstat.log
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=30 \
+  94dca89161d346718661593dcac0d0b06be36273 \
+  2af33fae601a4cfcadca2582fa313f4737286564 -- \
+  rust/crates/client/ui-workspace/src/units/u165c/view.rs \
+  > logs/ui-workspace-view-fleet45-to-candidate.diff
+
+python3 extract-static-evidence.py
+# writes the numbered exact-commit/oracle excerpts under sources/
+
+python3 <icon-comparison-inline-script> > logs/icon-comparison.json
+# compares exact SVG strings from oracle packages/client/ui-primitives/src/icons/artwork.ts
+# against `git show 2af33fae...:rust/crates/ui-prelude/assets/icons/<glyph>-regular.svg`
+
+python3 <static-check-inline-script> > logs/static-checks.json
+# machine pattern/line checks using only git show at exact candidate; no mutable Rust checkout source
+
+shasum -a 256 screenshots/oracle-reference-workspace-row.png
+# 0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909
+sips -g pixelWidth -g pixelHeight screenshots/oracle-reference-workspace-row.png
+# 1440x900
+
+# runtime freshness polling (one-minute cadence; see logs/runtime-manifest-poll.log)
+for i in $(seq 1 25); do
+  test -f /Users/devin/dsh-fleet50-runtime/build-manifest.json && python3 -m json.tool /Users/devin/dsh-fleet50-runtime/build-manifest.json
+  sleep 60
+done
+
+# prepared runtime validation entry (never launches before its own sha256/mtime verification and /tmp/dsh50-runtime-lock acquisition):
+python3 runtime_validate.py
+
+# finalization 2026-11-29T08:58Z
+Second runtime_validate.py rerun was terminated before lock acquisition because /tmp/dsh50-runtime-lock remained continuously owned by other lanes; it launched no process and stole no lock.
+No product source edits/commits/pushes; runtime temp absent; artifact contains only screenshots/logs/JSON/small excerpts/scripts.

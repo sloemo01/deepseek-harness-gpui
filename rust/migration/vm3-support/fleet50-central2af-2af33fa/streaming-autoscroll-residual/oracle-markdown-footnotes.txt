@@ -1,0 +1,57 @@
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-primitives/src/markdown/render.tsx:779-835
+   779	  const seen = context.footnoteCounts.get(id)
+   780	  if (seen === undefined) context.footnoteOrder.push(id)
+   781	  context.footnoteCounts.set(id, (seen ?? 0) + 1)
+   782	  // The in-page anchor is not an absolute URL, so only the numbered
+   783	  // superscript renders (matching the replaced pipeline's unwrapped link).
+   784	  return <sup key={key}>{String(context.footnoteOrder.indexOf(id) + 1)}</sup>
+   785	}
+   786	
+   787	/**
+   788	 * Render the trailing footnote section for every footnote referenced during
+   789	 * the pass, in first-reference order, with one plain-text back-reference
+   790	 * marker per rendered reference.
+   791	 * @param context - The pass state after all blocks rendered.
+   792	 * @returns The section, or null when no referenced footnote has a definition.
+   793	 */
+   794	export function renderFootnoteSection(context: MarkdownRenderContext): ReactNode | null {
+   795	  const items: ReactNode[] = []
+   796	  for (const id of context.footnoteOrder) {
+   797	    const definition = context.targets.footnotes.get(id)
+   798	    if (definition === undefined) continue
+   799	    const count = context.footnoteCounts.get(id) ?? 0
+   800	    const backrefs: ReactNode[] = []
+   801	    for (let reference = 1; reference <= count; reference++) {
+   802	      if (backrefs.length > 0) backrefs.push(' ')
+   803	      backrefs.push('↩')
+   804	      if (reference > 1) backrefs.push(<sup key={`re-${reference}`}>{String(reference)}</sup>)
+   805	    }
+   806	    const entries = renderBlockEntries(definition.children, context)
+   807	    const tail = entries[entries.length - 1]
+   808	    const body: ReactNode[] = entries.map((entry, index) => (
+   809	      'paragraph' in entry
+   810	        ? (
+   811	          <p key={`p-${index}`}>
+   812	            {entry.paragraph}
+   813	            {entry === tail && <>{' '}{backrefs}</>}
+   814	          </p>
+   815	        )
+   816	        : entry.element
+   817	    ))
+   818	    // Without a trailing paragraph the back-references join the block list
+   819	    // itself (and pick up the wrap newlines), as in the replaced pipeline.
+   820	    if (tail === undefined || !('paragraph' in tail)) body.push(...backrefs)
+   821	    items.push(
+   822	      <li key={id} id={`user-content-fn-${normalizeUri(id.toLowerCase())}`}>
+   823	        {wrapBlockChildren(body, true)}
+   824	      </li>,
+   825	    )
+   826	  }
+   827	  if (items.length === 0) return null
+   828	  return (
+   829	    <section key="footnotes" data-footnotes className="footnotes">
+   830	      <h2 id="footnote-label" className="sr-only">{context.labels.footnotes}</h2>
+   831	      <ol>{items}</ol>
+   832	    </section>
+   833	  )
+   834	}

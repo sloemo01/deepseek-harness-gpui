@@ -1,0 +1,219 @@
+{
+  "lane": "sync-session-multiclient-residual",
+  "status": "fail",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+  "binary_verified_at": "2026-11-29T08:54:56.586485+00:00",
+  "runtime_lock": {
+    "path": "/tmp/dsh50-runtime-lock",
+    "acquired": "2026-11-29T08:55:34Z",
+    "released": "2026-11-29T08:56:19Z",
+    "owner": "sync-session-multiclient-residual pid=51375"
+  },
+  "runtime": {
+    "first_launch": {
+      "launched_at": "2026-11-29T08:55:34Z",
+      "ready_at": "2026-11-29T08:55:52Z",
+      "url": "http://127.0.0.1:61095",
+      "cookie_present": true
+    },
+    "finished_at": "2026-11-29T08:56:19Z",
+    "probe": "desktop-host unary /api/<endpoint> plus websocket /api/remote.mux session/control and session/follow; no GUI screenshot was part of this API-synchronization probe",
+    "temp_state_cleaned": true
+  },
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "SMC-002",
+      "classification": "residual-changed",
+      "severity": "high",
+      "title": "Cold backend projection token aliases the first live attachment after Host restart",
+      "fleet45_overlap": "residual: the same independent numeric token-space ownership defect remains, although the fleet45 live dual-drive/wrong-label path is now fixed for ordinary same-process control updates",
+      "evidence": {
+        "static_exact_candidate": [
+          "rust/crates/session/session-projection/src/integration.rs:181 initializes live next_token at 1 and line 260 fetch_adds it",
+          "rust/apps/web/src/backend.rs:2541 initializes backend next_projection_token at 1 and line 2647 fetch_adds it",
+          "rust/crates/session/session-projection/src/units/u038a/mod.rs:1302 keys projection cells only by session.token().to_string()",
+          "rust/apps/web/src/backend.rs:2682-2685 prefers live facades only when one exists; cold reads still construct backend facades"
+        ],
+        "runtime": "runtime-result.json cold_projection_b_after_restart / runtime-interpretation.json cold_projection_collision",
+        "oracle_refs": [
+          "packages/api/session-controller/src/control.ts:22-29",
+          "packages/api/session-controller/src/control.ts:55-79"
+        ]
+      },
+      "runtime_reproduction": [
+        "create sessions A and B in one desktop Host; initially read session/projections for B and observe title=null, turns=0, work-b",
+        "shut down the Host and relaunch it against the same profile/persistence root",
+        "rename A so A becomes the first live projection attachment/token in the new process",
+        "read session/projections for non-activated B",
+        "observed: B projection contains A title \"collision owner title\", canonical A working directory, A turnOutline prompt \"sync duplicate probe\", turns=1 and A token/model state"
+      ],
+      "impact": "projection values, including title, working directory, turn outline, token/model/session metadata, cross session ownership boundaries after restart; desktop/web clients can render or synchronize the wrong session state"
+    },
+    {
+      "id": "SMC-003",
+      "classification": "residual",
+      "severity": "high",
+      "title": "Native GPUI session/follow still has no oracle-equivalent carrier-loss supervision or failure callback",
+      "fleet45_overlap": "residual",
+      "evidence": {
+        "static_exact_candidate": [
+          "rust/apps/dsh-gpui/src/remote.rs:683-698 stores failed: StreamFailureListener",
+          "rust/apps/dsh-gpui/src/remote.rs:870-875 spawns one follow task",
+          "rust/apps/dsh-gpui/src/remote.rs:857-859 returns gateway/internal on carrier disconnect, but exact-source grep finds no invocation of self.failed",
+          "rust/apps/dsh-gpui/src/remote.rs:900-916 restart sends true to self.stop then uses a subscription of that already-true channel rather than the fresh replacement channel"
+        ],
+        "oracle_refs": [
+          "packages/api/gateway/src/client/remote-stream.ts:34-69",
+          "packages/api/gateway/src/client/remote-stream.ts:98-151",
+          "packages/api/gateway/src/client/journal-stream.ts:222-225",
+          "packages/api/session-controller/src/client/sessions/session.ts:748-775"
+        ]
+      },
+      "reproduction": "static exact-source oracle comparison: drop the native follow carrier; unlike RemoteStream, no carrierFailed callback/outer supervisor creates a replacement generation, while restart() cannot produce a fresh logical stop generation",
+      "impact": "native session pages can silently stop receiving cross-client prompt/event/title updates after carrier loss"
+    },
+    {
+      "id": "SMC-004",
+      "classification": "residual",
+      "severity": "high",
+      "title": "Native control reconnect can deadlock through synchronous projection-store listeners while clearing stores",
+      "fleet45_overlap": "residual",
+      "evidence": {
+        "static_exact_candidate": [
+          "rust/crates/api/session-controller/src/units/u003/manager.rs:396-407 subscribes a listener that calls manager.lock()",
+          "rust/crates/api/session-controller/src/units/u003/manager.rs:880-884 handle_connected holds the same non-reentrant manager mutex while calling store.clear()",
+          "rust/crates/api/session-controller/src/units/u003/projections.rs:222-230 clear() synchronously invokes changed listeners for keys"
+        ],
+        "oracle_refs": [
+          "packages/api/session-controller/src/client/sessions/manager.ts:731-751"
+        ]
+      },
+      "reproduction": "static exact-source trace: native control reconnect calls handle_connected; if any projection store has keys, clear() synchronously emits change notifications; the subscription reenters manager.lock() while handle_connected still holds it",
+      "impact": "control projection/session synchronization can freeze exactly during reconnect realignment"
+    },
+    {
+      "id": "SMC-008",
+      "classification": "residual-changed",
+      "severity": "medium",
+      "title": "session/rename is normalized but still bypasses the SessionTitleService owner and automatic-generation supersession",
+      "fleet45_overlap": "residual-changed: fleet45 raw control/invisible text acceptance is fixed; service ownership bypass remains",
+      "evidence": {
+        "runtime": "rename_malformed input ESC/control/invisible/multiline text returned oracle-normalized \"evil title\" (runtime-interpretation.json)",
+        "static_exact_candidate": [
+          "rust/apps/web/src/backend.rs:4041-4072 normalizes then directly append_events()s a session/title item",
+          "rust/apps/web/src/backend.rs:5100-5106 registers that direct backend endpoint",
+          "rust/crates/api/session-controller/src/units/u002/commands.rs:396-403 contains the correct command-plane titles.rename path but the endpoint does not use it",
+          "rust/crates/session/session-title/src/units/u037c/mod.rs:444-454 service rename normalizes, supersede()s automatic generation, then appends user title"
+        ],
+        "oracle_refs": [
+          "packages/api/session-controller/src/commands.ts:18-42",
+          "packages/session/session-title/src/index.ts:409-429",
+          "packages/session/session-title/src/normalize.ts:21-31",
+          "packages/session/session-title/src/normalize.ts:53-61"
+        ]
+      },
+      "reproduction": "static exact-source comparison; a user rename racing automatic title generation can be overwritten because the direct endpoint never calls supersede()",
+      "impact": "cross-client title ownership is not oracle-equivalent even though wire normalization now matches"
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "check": "SMC-001 duplicate live follow events / ordered follow stream",
+      "result": "pass-fixed",
+      "evidence": "two follow clients each received exactly one session/title event seq 0 after rename; append path is observer-only at backend.rs:2918-2953"
+    },
+    {
+      "check": "concurrent duplicate prompt requestId admission",
+      "result": "pass",
+      "evidence": "two accepted responses but one distinct durable user-message id 1ef9441a-88b8-4813-8587-11662ad80ea4; rpcId appears once in agent/inbox/spliced and once in user/message as expected"
+    },
+    {
+      "check": "multi-client control/follow opening streams",
+      "result": "pass",
+      "evidence": "both control clients opened baseline; both follow clients opened snapshot"
+    },
+    {
+      "check": "same-process control projection labels after rename/prompt",
+      "result": "pass-fixed",
+      "evidence": "rename correct=1 wrong=0; prompt correct=6 wrong=0 on client1; no websocket errors"
+    },
+    {
+      "check": "SMC-002 cold/live projection ownership after restart",
+      "result": "fail-residual-changed",
+      "evidence": "cold B projection inherited live A title/workdir/turn state"
+    },
+    {
+      "check": "SMC-003 native follow carrier-loss supervision",
+      "result": "fail-residual-static",
+      "evidence": "stored failure listener never invoked; no outer supervisor; restart uses already-true stop channel"
+    },
+    {
+      "check": "SMC-004 native control reconnect mutex reentry",
+      "result": "fail-residual-static",
+      "evidence": "handle_connected holds manager lock while clear synchronously invokes listener that relocks"
+    },
+    {
+      "check": "SMC-005 native reconnect generation/event repair",
+      "result": "pass-fixed-static",
+      "evidence": "owned reconnect generation chains exist and handle_connected realigns before baseline consumption; separate SMC-004 mutex defect remains"
+    },
+    {
+      "check": "SMC-006 unary session/events availability",
+      "result": "pass-fixed-runtime",
+      "evidence": "session/events returned 11 durable records"
+    },
+    {
+      "check": "SMC-007 title/titleInput projection registration and publication",
+      "result": "pass-fixed-runtime",
+      "evidence": "rename produced one correct projection frame on each of two control clients"
+    },
+    {
+      "check": "SMC-008 rename normalization and owner behavior",
+      "result": "fail-residual-changed",
+      "evidence": "normalization passes at runtime, but endpoint bypasses SessionTitleService.rename/supersede"
+    }
+  ],
+  "fixed_since_fleet45": [
+    "SMC-001",
+    "SMC-007",
+    "SMC-005",
+    "SMC-006",
+    "raw unnormalized half of SMC-008",
+    "ordinary same-process live projection wrong-label portion of SMC-002"
+  ],
+  "residual_or_changed": [
+    "SMC-002",
+    "SMC-003",
+    "SMC-004",
+    "SMC-008"
+  ],
+  "stale": [],
+  "new": [],
+  "artifact_files": [
+    "static-results.json",
+    "candidate-static-excerpts.txt",
+    "oracle-excerpts.txt",
+    "runtime-result.json",
+    "runtime-interpretation.json",
+    "binary-verification.json",
+    "build-manifest.json",
+    "runtime-lock-status.txt",
+    "desktop-host.stderr.log",
+    "commands.txt",
+    "manifest-poll.jsonl",
+    "evidence.md",
+    "result.json"
+  ],
+  "notes": [
+    "Static comparison used exact candidate blobs via git show, not mutable parent checkout HEAD 57a22bc1c9747bb065bf72aa8a7435697f503641.",
+    "Initial fleet50 manifest was absent during compliant static work. This lane briefly materialized hard links/manifest from the already completed exact external cargo build but did not launch any binary from that interim state; an official copier then replaced the runtime root. The runtime probe launched only after reverifying the official final manifest hashes/mtimes. Both binary sha256 values were identical across the interim and final manifests.",
+    "No GUI screenshot was taken because this lane validates host API/websocket synchronization; screenshot time is therefore not applicable. Launch, verification, lock and finish timestamps are recorded.",
+    "Temporary runtime state /tmp/sync-session-multiclient-residual-f50-runtime was removed by the probe; no binaries, target dirs, node_modules, payload caches, or extraction trees were copied into the artifact directory."
+  ],
+  "generated_at": "2026-11-29T08:59:04.035294+00:00",
+  "summary": "fail: 4 residual/changed defects. Runtime at exact candidate confirms SMC-001 duplicate follow events fixed, normal same-process control projection ownership fixed, title projection publication fixed, unary session/events available, duplicate prompt requestId admitted once logically, and rename normalization correct. However restart cold/live projection token aliasing is runtime-confirmed: reading non-activated B returned live A title/workdir/turn state. Static exact-source comparison confirms native follow carrier-loss supervision and native control reconnect mutex-reentry deadlock remain; session/rename still bypasses SessionTitleService supersession.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/sync-session-multiclient-residual"
+}

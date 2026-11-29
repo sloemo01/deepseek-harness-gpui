@@ -1,0 +1,86 @@
+  1552	fn exact_tool_block(
+  1553	    seq: u64,
+  1554	    call_id: &str,
+  1555	    name: &str,
+  1556	    phase: &str,
+  1557	    args_raw: &str,
+  1558	    result_content: &[serde_json::Value],
+  1559	    is_error: bool,
+  1560	    metadata: Option<&str>,
+  1561	) -> ExactToolCallBlock {
+  1562	    let durable_seq = (seq / 1024) as i64;
+  1563	    if phase == "result" {
+  1564	        ExactToolCallBlock::Result(ToolResultNode {
+  1565	            kind: "tool-result".into(),
+  1566	            seq: durable_seq,
+  1567	            time: durable_seq,
+  1568	            call_id: call_id.into(),
+  1569	            parent_call_id: None,
+  1570	            name: name.into(),
+  1571	            args: ToolArgs::from_text(args_raw),
+  1572	            call: Some(ToolCallHead {
+  1573	                name: name.into(),
+  1574	                args_raw: args_raw.into(),
+  1575	            }),
+  1576	            call_time: Some(durable_seq),
+  1577	            content: result_content
+  1578	                .iter()
+  1579	                .filter_map(ToolContentBlock::from_value)
+  1580	                .collect(),
+  1581	            is_error,
+  1582	            error: exact_error_from_metadata(metadata),
+  1583	            meta: exact_meta_from_metadata(metadata),
+  1584	            sub_calls: Vec::new(),
+  1585	        })
+  1586	    } else {
+  1587	        ExactToolCallBlock::Running(RunningToolCall {
+  1588	            phase: if phase == "preparing" {
+  1589	                RunningPhase::Preparing
+  1590	            } else {
+  1591	                RunningPhase::Start
+  1592	            },
+  1593	            call_id: call_id.into(),
+  1594	            parent_call_id: None,
+  1595	            name: name.into(),
+  1596	            args: ToolArgs::streaming(args_raw),
+  1597	            args_raw: Some(args_raw.into()),
+  1598	            sub_calls: Vec::new(),
+  1599	        })
+  1600	    }
+  1601	}
+  1602	
+  1603	fn translate_conversation<'a>(cx: &'a App) -> impl Fn(&str, &[(&str, String)]) -> String + 'a {
+  1604	    let locale = render_locale(cx);
+  1605	    move |key, args| {
+  1606	        let pairs = args
+  1607	            .iter()
+  1608	            .map(|(name, value)| (*name, value.as_str()))
+  1609	            .collect::<Vec<_>>();
+  1610	        MessageCatalog::new(locale).text_with("conversation", key, &pairs)
+  1611	    }
+  1612	}
+  1613	
+  1614	fn translate_skill(cx: &App, key: &str) -> String {
+  1615	    MessageCatalog::new(render_locale(cx)).text("skill", key)
+  1616	}
+  1617	
+  1618	fn reasoning_row(
+  1619	    seq: u64,
+  1620	    text: &str,
+  1621	    language: &str,
+  1622	    interaction: Option<&ProcessRowInteraction>,
+  1623	    cx: &App,
+  1624	) -> gpui::AnyElement {
+  1625	    let open = interaction.is_some_and(|state| state.open);
+  1626	    let noop: RowCallback = Rc::new(|_, _| {});
+  1627	    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+  1628	    let model = reasoning_row_model(text, false, open, true);
+  1629	    let locale = Locale::from_tag(language).unwrap_or_default();
+  1630	    render_reasoning_row(
+  1631	        &format!("flat-{seq}"),
+  1632	        &model,
+  1633	        false,
+  1634	        None,
+  1635	        toggle,
+  1636	        locale,
+  1637	        cx,

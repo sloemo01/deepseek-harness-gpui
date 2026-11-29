@@ -1,0 +1,18 @@
+git diff --name-status 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/client/ui-primitives/src/units/u130c/markdown.rs rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/browser.rs rust/apps/web/src/backend.rs    # cwd=/Users/devin/repos/deepseek-harness-gpui
+git grep -n StreamingMarkdownRenderer 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client rust/apps/dsh-gpui    # cwd=/Users/devin/repos/deepseek-harness-gpui
+git grep -n -E u115b|SCROLL_FOLLOW_THRESHOLD|ScrollFollow|ChatReading|follow_tail|following_tail|returnToBottom 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs    # cwd=/Users/devin/repos/deepseek-harness-gpui
+git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/Cargo.lock    # cwd=/Users/devin/repos/deepseek-harness-gpui
+
+# Lane-level commands actually executed (timestamps in runtime-status.json/static-provenance.txt):
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/streaming-autoscroll-residual
+ls -la /Users/devin/dsh-fleet50-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+find /Users/devin/.cargo/registry/src -maxdepth 2 -type d -name 'gpui-0.2.2'
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/streaming-autoscroll-residual/generate_static_evidence.py
+# The generator performs the exact `git show <commit>:<path>` extractions recorded in each excerpt header.
+# Runtime freshness probes, all absent:
+if [ -f /Users/devin/dsh-fleet50-runtime/build-manifest.json ]; then echo present; else echo absent; fi
+ls -la /Users/devin/dsh-fleet50-runtime
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/streaming-autoscroll-residual/pass-fail-matrix.json

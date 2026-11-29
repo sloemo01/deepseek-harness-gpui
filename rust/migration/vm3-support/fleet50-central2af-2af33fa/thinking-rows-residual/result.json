@@ -1,0 +1,19 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/thinking-rows-residual",
+  "binary_built_at": "",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "classification_counts": {
+    "fixed": 0,
+    "new": 0,
+    "residual": 9,
+    "stale": 0
+  },
+  "defect_count": 9,
+  "generated_at": "2026-11-29T08:47:20.334177Z",
+  "lane": "thinking-rows-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_count": 4,
+  "runtime_status": "blocked-manifest-absent",
+  "status": "fail",
+  "summary": "Static exact-commit revalidation confirms all 9 fleet45 thinking/running-row defects remain residual at 2af33fae; wave/candidate changes removed shimmer call sites rather than implementing oracle shimmer. Pure paragraph/signature and closed-duration helpers still pass mechanical corpus comparison. Runtime validation blocked because the fleet50 build manifest/binaries are absent; no stale binary was used."
+}

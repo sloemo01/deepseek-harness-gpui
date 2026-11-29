@@ -1,0 +1,63 @@
+{
+  "production_backend": {
+    "mentions_run_in_background_anywhere": false,
+    "mentions_job_output_anywhere": false,
+    "mentions_job_list_anywhere": false,
+    "mentions_job_kill_anywhere": false,
+    "schema_has_workdir": false,
+    "schema_has_run_in_background": false,
+    "output_schema_is_open_additional_properties_true": true,
+    "uses_process_current_dir_not_session_projection": true,
+    "uses_tokio_command_bin_bash": true,
+    "has_process_group_or_setsid": false,
+    "has_sigterm_or_sigkill_logic": false,
+    "legacy_tools_default_none": true,
+    "production_constructs_fresh_tool_registry": true,
+    "production_registers_native_bash_before_optional_legacy": true,
+    "turn_composition_uses_that_fresh_registry": true
+  },
+  "desktop_composition": {
+    "desktop_extracts_booted_tools_service": false,
+    "desktop_extracts_booted_jobs_service": false,
+    "desktop_extracts_only_llm_default_presets_permissions_plugin_manager_relevant_slice": true,
+    "desktop_remote_passes_legacy_tools": false,
+    "desktop_remote_uses_default_options": true
+  },
+  "native_shell_composition_unwired_in_gpui": {
+    "schema_has_run_in_background": true,
+    "schema_background_description_oracle_exact": false,
+    "schema_timeout_promotion_description_oracle_exact": false,
+    "output_schema_has_background_and_promoted": true,
+    "render_ack_oracle_exact": false,
+    "render_ack_actual_bracketed_running_variant": true,
+    "foreground_timeout_promotion_branch_exists": true,
+    "job_output_source_spill_hardcoded_none": true,
+    "bash_run_result_streams_have_no_spill_field": true,
+    "cwd_uses_agent_header_not_working_directory_ensure": true,
+    "execution_facts_profile_none": true,
+    "execution_facts_node_none": true
+  },
+  "native_jobs_composition_unwired_in_gpui": {
+    "job_output_marked_concurrency_safe": true,
+    "job_list_marked_concurrency_safe": true,
+    "facade_read_error_maps_to_bare_message": true,
+    "facade_kill_error_collapses_to_already_finished": true,
+    "user_steered_branch_drops_wait_future_before_cleanup": true,
+    "registry_waiter_cleanup_is_inside_wait_future": true,
+    "completion_notice_subscription_exists_in_native_plugin": true,
+    "system_prompt_section_exists_in_native_plugin": true
+  },
+  "native_process_support": {
+    "bash_local_process_group_zero": true,
+    "bash_local_negative_pgid_signal": true,
+    "bash_local_sigterm_then_sigkill_escalation": true,
+    "bash_local_spill_collector_exists": true
+  },
+  "oracle_reference_strings": {
+    "oracle_background_description_exact_present": true,
+    "oracle_timeout_promotion_text_present": true,
+    "oracle_ack_exact_source_present": true,
+    "oracle_job_output_not_marked_concurrency_safe": true,
+    "oracle_job_list_marked_concurrency_safe": true
+  }
+}

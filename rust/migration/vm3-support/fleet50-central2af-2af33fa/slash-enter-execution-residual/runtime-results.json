@@ -1,0 +1,18 @@
+{
+  "lane": "slash-enter-execution-residual",
+  "commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "runtime_status": "blocked_lock_contention",
+  "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+  "binary_verified": true,
+  "launched": false,
+  "launch_time": "",
+  "screenshot_time": "",
+  "screenshots": [],
+  "notes": [
+    "exact-candidate manifest appeared and binaries hash/size-verified",
+    "three serialized mkdir-lock acquisition attempts did not acquire /tmp/dsh50-runtime-lock",
+    "no screenshots or session probes were produced",
+    "static exact-source evidence is decisive independently of runtime confirmation"
+  ],
+  "see": "runtime-status.json"
+}

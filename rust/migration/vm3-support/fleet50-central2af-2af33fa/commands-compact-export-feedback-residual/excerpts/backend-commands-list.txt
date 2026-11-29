@@ -1,0 +1,18 @@
+  5058	        })
+  5059	    });
+  5060	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5061	    // name-sorted effective descriptors of the receiving agent's scope after
+  5062	    // scoped shadowing, read live from the one backend-owned registry.
+  5063	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5064	        let backend = backend.clone();
+  5065	        Arc::new(move |args, _invocation| {
+  5066	            let backend = backend.clone();
+  5067	            Box::pin(async move {
+  5068	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5069	                let scope = ScopeKey::new(agent_id);
+  5070	                encode(backend.command_runtime().list(Some(&scope)))
+  5071	            })
+  5072	        })
+  5073	    });
+  5074	    register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+  5075	        let backend = backend.clone();

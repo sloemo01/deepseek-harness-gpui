@@ -1,0 +1,306 @@
+### GPUI app dependencies: no ui-plugin-market dependency
+# rust/apps/dsh-gpui/Cargo.toml:1-95
+1: [package]
+2: name = "dsh-gpui"
+3: version = "0.0.0"
+4: edition = "2024"
+5: license = "MIT"
+6: publish = false
+7: 
+8: [[bin]]
+9: name = "dsh-gpui"
+10: path = "src/main.rs"
+11: 
+12: [dependencies]
+13: dsh-client-web = { path = "../../crates/client/web" }
+14: dsh-client-ui-settings = { path = "../../crates/client/ui-settings" }
+15: dsh-ui-prelude = { path = "../../crates/ui-prelude" }
+16: dsh-prelude = { path = "../../crates/prelude" }
+17: dsh-client-central-workflows = { path = "../../crates/client/central-workflows" }
+18: dsh-client-ui-workflow-run = { path = "../../crates/client/ui-workflow-run" }
+19: dsh-client-ui-chat = { path = "../../crates/client/ui-chat" }
+20: dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
+21: dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
+22: dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+23: dsh-util-text-search = { path = "../../crates/util/text-search" }
+24: dsh-util-workspace-path = { path = "../../crates/util/workspace-path" }
+25: dsh-client-ui-skill = { path = "../../crates/client/ui-skill" }
+26: dsh-client-ui-workspace = { path = "../../crates/client/ui-workspace" }
+27: dsh-client-ui-directory-picker-native = { path = "../../crates/client/ui-directory-picker-native" }
+28: dsh-client-ui-sidebar-right = { path = "../../crates/client/ui-sidebar-right" }
+29: dsh-client-ui-sidebar = { path = "../../crates/client/ui-sidebar" }
+30: dsh-client-ui-entry-customization = { path = "../../crates/client/ui-entry-customization" }
+31: dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-general" }
+32: dsh-client-ui-settings-account = { path = "../../crates/client/ui-settings-account" }
+33: dsh-client-ui-account-notifications = { path = "../../crates/client/ui-account-notifications" }
+34: dsh-client-ui-settings-models = { path = "../../crates/client/ui-settings-models" }
+35: dsh-client-ui-settings-session-log = { path = "../../crates/client/ui-settings-session-log" }
+36: dsh-client-ui-action-cards = { path = "../../crates/client/ui-action-cards" }
+37: dsh-client-ui-theme = { path = "../../crates/client/ui-theme" }
+38: dsh-client-ui-primitives = { path = "../../crates/client/ui-primitives" }
+39: dsh-client-ui-permission-presets = { path = "../../crates/client/ui-permission-presets" }
+40: dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset" }
+41: dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
+42: dsh-client-ui-settings-agent-loop = { path = "../../crates/client/ui-settings-agent-loop" }
+43: dsh-client-ui-settings-shell = { path = "../../crates/client/ui-settings-shell" }
+44: dsh-client-ui-settings-subagent = { path = "../../crates/client/ui-settings-subagent" }
+45: dsh-client-ui-settings-web-search = { path = "../../crates/client/ui-settings-web-search" }
+46: dsh-client-ui-schedule = { path = "../../crates/client/ui-schedule" }
+47: gpui = { workspace = true }
+48: dsh-host = { path = "../../crates/host", default-features = false }
+49: tokio = { workspace = true }
+50: dsh-api-session-controller = { path = "../../crates/api/session-controller" }
+51: dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
+52: dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
+53: serde = { workspace = true }
+54: serde_json = { workspace = true }
+55: async-trait = { workspace = true }
+56: futures = { workspace = true }
+57: reqwest = { workspace = true }
+58: tokio-tungstenite = { workspace = true }
+59: uuid = { workspace = true }
+60: chrono = { workspace = true }
+61: dsh-api-workspace-files = { path = "../../crates/api/workspace-files" }
+62: dsh-client-ui-sidebar-files = { path = "../../crates/client/ui-sidebar-files" }
+63: dsh-client-ui-sidebar-documentpreview = { path = "../../crates/client/ui-sidebar-documentpreview" }
+64: dsh-client-ui-open-in-app = { path = "../../crates/client/ui-open-in-app" }
+65: dsh-client-ui-reference = { path = "../../crates/client/ui-reference" }
+66: dsh-client-ui-file-drag = { path = "../../crates/client/ui-file-drag" }
+67: dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
+68: dsh-fs-fs = { path = "../../crates/fs/fs" }
+69: dsh-fs-fs-local = { path = "../../crates/fs/fs-local" }
+70: dsh-host-open-in-app = { path = "../../crates/host/open-in-app" }
+71: vt100 = "0.18.1"
+72: dsh-client-ui-sidebar-terminal = { path = "../../crates/client/ui-sidebar-terminal" }
+73: dsh-client-ui-sidebar-browser = { path = "../../crates/client/ui-sidebar-browser" }
+74: dsh-client-shortcuts = { path = "../../crates/client/shortcuts" }
+75: dsh-client-ui-shortcuts = { path = "../../crates/client/ui-shortcuts" }
+76: dsh-client-store = { path = "../../crates/client/store" }
+77: dsh-client-remote-connection = { path = "../../crates/client/remote-connection" }
+78: dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory" }
+79: dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
+80: dsh-client-ui-subagent = { path = "../../crates/client/ui-subagent" }
+81: dsh-client-ui-goal = { path = "../../crates/client/ui-goal" }
+82: dsh-client-ui-dockkit = { path = "../../crates/client/ui-dockkit" }
+83: dsh-client-ui-context-menu = { path = "../../crates/client/ui-context-menu" }
+84: notify = "8"
+85: dsh-client-ui-attachment = { path = "../../crates/client/ui-attachment" }
+86: dsh-client-file-upload = { path = "../../crates/client/file-upload" }
+87: bytes = { workspace = true }
+88: base64 = "0.22"
+89: 
+90: [target.'cfg(unix)'.dependencies]
+91: libc = "0.2"
+92: 
+93: [target.'cfg(target_os = "macos")'.dependencies]
+94: cocoa = "0.26.0"
+95: objc = "0.2"
+
+### GPUI ledger state and official-only population
+# rust/apps/dsh-gpui/src/plugin_manager.rs:480-555
+480:         let mut this = Self {
+481:             host_bridge,
+482:             host_events,
+483:             manager,
+484:             navigation: Navigation::default(),
+485:             ledger: ConfigLedger::default(),
+486:             tabs: Vec::new(),
+487:             locale,
+488:             dispatch,
+489:             settings_writable: false,
+490:             settings_served: BTreeSet::new(),
+491:             agent_loop: agent_loop_card::Controller::default(),
+492:             shell: shell_card::ShellCardController::default(),
+493:             subagent_limits: subagent_card::SubagentLimitsController::default(),
+494:             subagent_models: subagent_card::SubagentModelSelectionController::default(),
+495:             web_search: web_search_card::WebSearchCardController::default(),
+496:             settings_inputs: HashMap::new(),
+497:             settings_input_subscriptions: HashMap::new(),
+498:             web_provider_read: 0,
+499:             web_providers_loading: false,
+500:             web_credential_read: 0,
+501:             web_credential_loading: false,
+502:             web_credential_ref: web_search_card::DEFAULT_API_KEY_REF.into(),
+503:             subagent_catalog_read: 0,
+504:             subagent_catalog_loading: false,
+505:             install_spec_editor: None,
+506:             install_spec_subscription: None,
+507:             install_registry_editor: None,
+508:             install_registry_subscription: None,
+509:             row_filter_editors: HashMap::new(),
+510:             row_filter_subscriptions: HashMap::new(),
+511:             row_filters: HashMap::new(),
+512:             version_disclosures: HashMap::new(),
+513:             install_guide_open: false,
+514:             notice_started: None,
+515:             refresh_toast: RefreshToast::default(),
+516:             activated: None,
+517:             viewport_width,
+518:         };
+519:         let effects = this.manager.act(Action::Load, now_ms());
+520:         this.run_effects(effects, cx);
+521:         this.refresh_settings_remotes(cx);
+522:         this
+523:     }
+524: 
+525:     /// Replace the complete served-settings directory, the same ownership
+526:     /// boundary as the oracle's config-forms `whileServed` mirror.
+527:     pub fn apply_settings_directory(
+528:         &mut self,
+529:         namespaces: &[Value],
+530:         writable: bool,
+531:         cx: &mut Context<Self>,
+532:     ) {
+533:         self.settings_writable = writable;
+534:         self.settings_served = namespaces
+535:             .iter()
+536:             .filter_map(|view| view.get("ns").and_then(Value::as_str).map(str::to_owned))
+537:             .collect();
+538:         for ns in [
+539:             agent_loop_card::NAMESPACE,
+540:             shell_card::BASH_NS,
+541:             shell_card::PWSH_NS,
+542:             subagent_card::SUBAGENT_NS,
+543:             subagent_card::SUBAGENT_MODEL_SELECTION_NS,
+544:             web_search_card::WEB_NS,
+545:             web_search_card::WEB_API_NS,
+546:             web_search_card::WEB_SEARCH_NS,
+547:         ] {
+548:             let view = namespaces
+549:                 .iter()
+550:                 .find(|candidate| candidate.get("ns").and_then(Value::as_str) == Some(ns));
+551:             self.publish_settings_namespace(ns, view);
+552:         }
+553:         self.rebuild_official_items();
+554:         self.refresh_settings_remotes(cx);
+555:         cx.notify();
+
+### GPUI hard-coded official items
+# rust/apps/dsh-gpui/src/plugin_manager.rs:777-827
+777:     fn rebuild_official_items(&mut self) {
+778:         let locale = self.locale;
+779:         let label = |lookup: fn(Locale, &str) -> Option<&'static str>, key| {
+780:             lookup(locale, key).unwrap_or(key).to_owned()
+781:         };
+782:         let mut items = Vec::new();
+783:         if self.settings_served.contains(subagent_card::SUBAGENT_NS)
+784:             || self
+785:                 .settings_served
+786:                 .contains(subagent_card::SUBAGENT_MODEL_SELECTION_NS)
+787:         {
+788:             items.push((
+789:                 10,
+790:                 OfficialItem {
+791:                     id: subagent_card::ENTRY_ID.into(),
+792:                     label: label(subagent_card::locales::lookup, "subagentTitle"),
+793:                 },
+794:             ));
+795:         }
+796:         if self.settings_served.contains(web_search_card::WEB_NS) {
+797:             items.push((
+798:                 20,
+799:                 OfficialItem {
+800:                     id: web_search_card::ENTRY_ID.into(),
+801:                     label: label(web_search_card::locales::lookup, "title"),
+802:                 },
+803:             ));
+804:         }
+805:         if self.settings_served.contains(agent_loop_card::NAMESPACE) {
+806:             items.push((
+807:                 30,
+808:                 OfficialItem {
+809:                     id: agent_loop_card::NAMESPACE.into(),
+810:                     label: label(agent_loop_card::locales::lookup, "title"),
+811:                 },
+812:             ));
+813:         }
+814:         if self.settings_served.contains(shell_card::BASH_NS)
+815:             || self.settings_served.contains(shell_card::PWSH_NS)
+816:         {
+817:             items.push((
+818:                 40,
+819:                 OfficialItem {
+820:                     id: shell_card::ENTRY_ID.into(),
+821:                     label: label(shell_card::locales::lookup, "title"),
+822:                 },
+823:             ));
+824:         }
+825:         items.sort_by_key(|(order, _)| *order);
+826:         self.ledger.items = items.into_iter().map(|(_, item)| item).collect();
+827:     }
+
+### GPUI plugin manager event subscriptions
+# rust/apps/dsh-gpui/src/plugin_manager.rs:1076-1092
+1076:     pub fn host_event(&mut self, name: &str, args: &Value, cx: &mut Context<Self>) {
+1077:         let first = args.as_array().and_then(|values| values.first()).cloned();
+1078:         let event = match (name, first) {
+1079:             ("plugin-manager/install-state", Some(value)) => {
+1080:                 wire::install_progress(value).ok().map(Event::Progress)
+1081:             }
+1082:             ("plugin-manager/install-log", Some(value)) => {
+1083:                 wire::install_log(value).ok().map(Event::Log)
+1084:             }
+1085:             ("plugin-manager/update-state", Some(value)) => wire::update_progress(value)
+1086:                 .ok()
+1087:                 .map(|(request, step)| Event::UpdateProgress(request, step)),
+1088:             ("plugin-manager/changed", _) => {
+1089:                 let effects = self.manager.host_changed();
+1090:                 self.run_effects(effects, cx);
+1091:                 return;
+1092:             }
+
+### app-boot inventory legacy HMR admission
+# rust/crates/boot/app-boot/src/units/u093a/inventory.rs:430-438
+430:     LegacyAdmission {
+431:         name: "@deepseek-ai/dsh-headless/startup",
+432:         reason: "first-party product compatibility admission pending native factory implementation",
+433:     },
+434:     LegacyAdmission {
+435:         name: "@deepseek-ai/dsh-hmr",
+436:         reason: "first-party product compatibility admission pending native factory implementation",
+437:     },
+438:     LegacyAdmission {
+
+### runtime registers native plugin manager factories
+# rust/apps/dsh/src/runtime_boot.rs:1047-1062
+1047:     let mut registry = Registry::default();
+1048:     app_boot::register_builtin_factories(&mut registry);
+1049:     registry.register_default(
+1050:         "@deepseek-ai/dsh-plugin-manager",
+1051:         Arc::new(PluginManagerNativeFactory::default()),
+1052:     );
+1053:     registry.register_default(
+1054:         "@deepseek-ai/dsh-plugin-manager/tools",
+1055:         Arc::new(PluginManagerToolNativeFactory::default()),
+1056:     );
+1057:     let inventory = app_boot::inventory_composition(&composition, &registry);
+1058:     let mut legacy_entry_names = BTreeSet::new();
+1059:     collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+1060:     let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+1061:     tracing::info!(
+1062:         legacy_entries = legacy_entries.len(),
+
+### runtime profile context carries started bundles
+# rust/apps/dsh/src/runtime_boot.rs:1128-1148
+1128:     let profile_context_provider = PluginManagerProfileContextProvider {
+1129:         context: PluginManagerProfileContext {
+1130:             name: options.profile_name.clone(),
+1131:             dir: composition.directory.clone(),
+1132:             patch_path: resolution_profile.patch_path.clone(),
+1133:             install_anchor: install_anchor.clone(),
+1134:             started_bundles: resolution_profile
+1135:                 .layers
+1136:                 .iter()
+1137:                 .map(|layer| layer.package_name.clone())
+1138:                 .collect(),
+1139:             cwd: options.cwd.clone(),
+1140:             home: options.home.clone(),
+1141:             overlay_paths: options
+1142:                 .overlays
+1143:                 .iter()
+1144:                 .map(|path| options.cwd.join(path))
+1145:                 .collect(),
+1146:             telemetry_disabled_env: std::env::var("DSH_TELEMETRY_DISABLED").ok(),
+1147:         },
+1148:     };
+

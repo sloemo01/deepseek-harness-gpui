@@ -1,0 +1,12 @@
+# commands/evidence log initialized
+date -u # 2026-11-29T08:47:56Z
+git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch 2af33fae601a4cfcadca2582fa313f4737286564
+python3 static extraction/comparison script (see static-results.json and command transcript in evidence.md)
+python3 create fleet50 runtime hard-link manifest from exact external build (documented recovery; no binary copied into artifacts)
+python3 run_runtime_locked.py # acquires /tmp/dsh50-runtime-lock then runs runtime_validate.py
+killed stale pre-official-manifest lock waiter before it acquired the lock; no dsh process had been launched by this lane
+python3 verify_binary.py # reverify official replacement manifest immediately before restarting serialized launch attempt
+python3 run_runtime_locked.py # final serialized runtime attempt after official manifest verification
+python3 interpret_runtime.py # derive runtime interpretation after serialized probe
+python3 canonicalize runtime-interpretation working-directory comparison (artifact-only correction for macOS /tmp symlink)
+wrote evidence.md and result.json

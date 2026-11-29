@@ -1,0 +1,25 @@
+2026-11-29T08:41:42Z attempt=1 absent
+2026-11-29T08:42:42Z attempt=2 absent
+2026-11-29T08:43:42Z attempt=3 absent
+2026-11-29T08:44:42Z attempt=4 absent
+2026-11-29T08:45:42Z attempt=5 absent
+2026-11-29T08:46:42Z attempt=6 absent
+2026-11-29T08:47:42Z attempt=7 absent
+2026-11-29T08:48:42Z attempt=8 absent
+2026-11-29T08:49:42Z attempt=9 absent
+2026-11-29T08:50:42Z attempt=10 absent
+2026-11-29T08:51:42Z attempt=11 absent
+2026-11-29T08:52:42Z attempt=12 absent
+2026-11-29T08:53:42Z attempt=13 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,published_from,validation_head
+2026-11-29T08:54:42Z attempt=14 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,validation_head
+2026-11-29T08:55:42Z attempt=15 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,validation_head
+2026-11-29T08:56:42Z attempt=16 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,validation_head
+2026-11-29T08:57:42Z attempt=17 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,validation_head
+2026-11-29T08:58:42Z attempt=18 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,validation_head
+2026-11-29T08:59:42Z attempt=19 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,validation_head
+2026-11-29T09:00:42Z attempt=20 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,validation_head
+2026-11-29T09:01:42Z attempt=21 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,validation_head
+2026-11-29T09:02:42Z attempt=22 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,validation_head
+2026-11-29T09:03:42Z attempt=23 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,validation_head
+2026-11-29T09:04:42Z attempt=24 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,validation_head
+2026-11-29T09:05:42Z attempt=25 present candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564 keys=binaries,built_at,candidate_commit,central_commit,direct_central,validation_head

@@ -1,0 +1,83 @@
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:60-75
+    60	    pub subagent: bool,
+    61	    pub continuable_subagent: bool,
+    62	    pub plan_active: bool,
+    63	    pub has_goal: bool,
+    64	    pub command_menu_open: bool,
+    65	    /// Live result of the trigger/menu arbitration for Enter. The owner computes
+    66	    /// highlight-sensitive arbitration; the native input consumes Enter when set.
+    67	    pub enter_claimed: bool,
+    68	    pub busy_enter: InputSubmitMode,
+    69	    pub workspace_trigger_available: bool,
+    70	    pub workspace_picker_open: bool,
+    71	    pub prompt_denied: bool,
+    72	    pub cancel_denied: bool,
+    73	    pub upload_denied: bool,
+    74	    /// Whether the owner has an add-files operation. The oracle includes
+    75	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:155-170
+   155	    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+   156	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+   157	    let locked = disabled;
+   158	    let model_seat_locked = facts.removed || facts.inert || !live;
+   159	    let machine_busy = matches!(
+   160	        facts.phase,
+   161	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+   162	    );
+   163	    let sending = facts.phase == InputPhase::Sending;
+   164	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+   165	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+   166	    let editable = live && !locked && !machine_busy;
+   167	    let steering_available = !facts.subagent || facts.continuable_subagent;
+   168	    let can_steer_queue = !locked
+   169	        && !machine_busy
+   170	        && !facts.command_menu_open
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:850-878
+   850	
+   851	        let mut input = div()
+   852	            .w_full()
+   853	            .min_h(px(if hero {
+   854	                composer_metrics::INPUT_MIN_HERO
+   855	            } else {
+   856	                composer_metrics::INPUT_MIN_DOCKED
+   857	            }))
+   858	            .pt(px(4.0))
+   859	            .pr(px(8.0))
+   860	            .pl(px(14.0))
+   861	            .text_color(if decision.editor_disabled {
+   862	                palette.alias_label_tertiary
+   863	            } else {
+   864	                palette.alias_label_primary
+   865	            });
+   866	        if decision.workspace_trigger {
+   867	            input = input
+   868	                .track_focus(&self.workspace_focus)
+   869	                .cursor_pointer()
+   870	                .on_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
+   871	                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+   872	                        window.prevent_default();
+   873	                        cx.stop_propagation();
+   874	                        cx.emit(InputBarEvent::RequestWorkspace);
+   875	                    }
+   876	                }));
+   877	        } else {
+   878	            input = input.child(self.editor.clone());
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:930-944
+   930	                    dsh_ui_prelude::gpui::MouseButton::Left,
+   931	                    cx.listener(|this, _, window, _cx| {
+   932	                        if derive_input_bar(&this.props.facts).editable {
+   933	                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+   934	                        }
+   935	                    }),
+   936	                )
+   937	            })
+   938	            .when(decision.workspace_trigger, |card| {
+   939	                card.on_click(cx.listener(|this, _, window, cx| {
+   940	                    window.focus(&this.workspace_focus);
+   941	                    cx.emit(InputBarEvent::RequestWorkspace);
+   942	                }))
+   943	            });
+   944	        if decision.workspace_trigger {

@@ -1,0 +1,46 @@
+     1	//! Host file-upload service: streamed intake and Session-owned staged receipts.
+     2	//!
+     3	//! The Cordis Agent, attachment, command, Connection, and Session services are
+     4	//! being migrated in other lanes.  The traits in this file are deliberately
+     5	//! narrow facades over exactly the behavior this oracle consumes.  In
+     6	//! particular, an Agent registry facade must return the same `Arc` for the same
+     7	//! live Agent because receipt publication checks exact receiver identity, and
+     8	//! `SessionKey` must be unique to one Session object (not merely one Session id).
+     9	
+    10	use std::collections::HashMap;
+    11	use std::fmt;
+    12	use std::future::Future;
+    13	use std::sync::{Arc, Mutex};
+    14	
+    15	use async_trait::async_trait;
+    16	use bytes::Bytes;
+    17	use futures::StreamExt;
+    18	use serde_json::json;
+    19	use uuid::Uuid;
+    20	
+    21	use crate::units::u167a::error::{
+    22	    CancellationToken, RemoteError, RemoteResult, StoreFailure, detail_object,
+    23	};
+    24	use crate::units::u167a::stream::ByteStream;
+    25	use crate::units::u167a::types::{
+    26	    EncodedFileUploadRequest, FileAttachmentRef, FileUploadReceiptId, FileUploadValue,
+    27	    ImageAttachmentLimits, ImageAttachmentRef, ImageMediaType, ImageUploadValue,
+    28	    SaveImageAttachment, SessionId, StagedAttachment,
+    29	};
+    30	
+    31	/// Opaque identity of one exact Session object.
+    32	#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+    33	pub struct SessionKey(pub String);
+    34	
+    35	/// Narrow Agent facade consumed by file upload staging.
+    36	pub trait AgentFacade: Send + Sync {
+    37	    fn session_id(&self) -> SessionId;
+    38	    fn session_key(&self) -> SessionKey;
+    39	    fn is_subagent(&self) -> bool;
+    40	}
+    41	
+    42	/// Live-Agent registry facade.  `get` must preserve object identity for one
+    43	/// live Agent by returning the same `Arc` on every lookup.
+    44	pub trait AgentRegistryFacade: Send + Sync {
+    45	    fn get(&self, session_id: &SessionId) -> Option<Arc<dyn AgentFacade>>;
+    46	}

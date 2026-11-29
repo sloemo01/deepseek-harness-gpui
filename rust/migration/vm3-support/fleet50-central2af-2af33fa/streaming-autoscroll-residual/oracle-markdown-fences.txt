@@ -1,0 +1,38 @@
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-primitives/src/markdown/render.tsx:430-466
+   430	  const lang = language === undefined ? undefined : /^[\w-]+/.exec(language)?.[0]
+   431	  // Streaming keys are source offsets, stable while the fence grows, so the
+   432	  // block instance (and its incremental highlight session) survives every
+   433	  // chunk. A fence whose info string is still mid-chunk has no content yet and
+   434	  // took the empty-fence arm above, so `lang` here is final.
+   435	  if (lang === undefined) {
+   436	    return <FenceCodeBlock key={key} code={node.value} streaming={context.streaming} labels={context.labels.code} />
+   437	  }
+   438	  return (
+   439	    <MarkdownFenceSeat
+   440	      key={key} lang={lang} meta={node.meta ?? undefined} code={node.value} streaming={context.streaming} labels={context.labels.code}
+   441	    />
+   442	  )
+   443	}
+   444	
+   445	/**
+   446	 * One fence whose language is final: the delegate's renderer when the owner
+   447	 * supplies one, otherwise the built-in math and code blocks. Reading the
+   448	 * delegate in this Component rather than in the render pass lets cached
+   449	 * streaming elements follow a provider change.
+   450	 */
+   451	function MarkdownFenceSeat({ lang, meta, code, streaming, labels }: {
+   452	  readonly lang: string
+   453	  readonly meta: string | undefined
+   454	  readonly code: string
+   455	  readonly streaming: boolean
+   456	  readonly labels: MarkdownCodeLabels
+   457	}): ReactNode {
+   458	  const { renderCode } = useMarkdownDelegate()
+   459	  if (renderCode !== undefined) {
+   460	    // The seat box spaces the fence among its siblings, so the delegate's blocks carry no margins of their own.
+   461	    return <div className={css.fenceSeat}>{renderCode({ lang: lang.toLowerCase(), code, streaming, meta })}</div>
+   462	  }
+   463	  // ```math fences render as display TeX once settled; while streaming they stay literal.
+   464	  if (!streaming && lang === 'math') return <FenceMathBlock code={code} />
+   465	  return <FenceCodeBlock lang={lang} code={code} streaming={streaming} labels={labels} />
+   466	}

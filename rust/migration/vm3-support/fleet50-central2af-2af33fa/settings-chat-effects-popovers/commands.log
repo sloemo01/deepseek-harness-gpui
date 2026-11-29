@@ -1,0 +1,15 @@
+# Exact commands/operations (representative; timestamps in runtime/actions.jsonl and artifact mtimes)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/settings-chat-effects-popovers/{excerpts,static,logs,runtime}
+ls /Users/devin/dsh-fleet50-runtime/build-manifest.json  # absent in early polls, present 08:53:49Z
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+python3 generate_static.py  # uses git show exact candidate/oracle blobs; writes all static evidence
+python3 - <<'PY' ... PY  # sha256/size verification of /Users/devin/dsh-fleet50-runtime/dsh{,-gpui}
+python3 runtime/validate_runtime.py  # atomic mkdir /tmp/dsh50-runtime-lock; launch only after acquiring
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:<path>
+git -C /Users/devin/repos/deepseek-harness show HEAD:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E <pattern> 2af33fae601a4cfcadca2582fa313f4737286564 -- <scope>
+python3 runtime/validate_runtime.py > runtime/runner.out 2> runtime/runner.err  # manifest/hash verification, mkdir runtime lock, exact-binary GUI launch/capture, cleanup
+python3 -m json.tool result.json >/dev/null
+python3 -m json.tool defects.json >/dev/null
+python3 -m json.tool pass-fail-matrix.json >/dev/null
+python3 -m json.tool runtime/runtime-observations.json >/dev/null

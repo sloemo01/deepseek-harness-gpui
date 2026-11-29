@@ -1,0 +1,199 @@
+--- lines 1027-1092 ---
+  1027	#[derive(Clone, Debug, PartialEq, Eq)]
+  1028	struct WorkspaceSessionHint {
+  1029	    session_id: api::SessionId,
+  1030	    workspace_id: String,
+  1031	    path: String,
+  1032	}
+  1033	
+  1034	/// Composer placeholder posture. `Hero` is only the new/blank-session home
+  1035	/// posture; any evidence that the active conversation already exists uses the
+  1036	/// ordinary session prompt even if transcript replay is still catching up.
+  1037	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+  1038	enum ComposerPlaceholderMode {
+  1039	    #[default]
+  1040	    Hero,
+  1041	    Session,
+  1042	}
+  1043	
+  1044	/// Oracle Conversation shell phase. `Hero` is the only state that may show
+  1045	/// home copy; `Settling` keeps the existing-session composer mounted but
+  1046	/// invisible while history replay makes blankness unknowable.
+  1047	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+  1048	enum ConversationShellPhase {
+  1049	    Hero,
+  1050	    Settling,
+  1051	    Active,
+  1052	}
+  1053	
+  1054	/// Port of `conversationPhase` plus the hero/settling decision in the
+  1055	/// TypeScript `ConversationMainPanel`. Catalog blank evidence stands in for
+  1056	/// the blank state the oracle's lazily materialized Session object already
+  1057	/// carries before its open round-trip settles.
+  1058	#[allow(clippy::too_many_arguments)]
+  1059	fn conversation_shell_phase(
+  1060	    session_present: bool,
+  1061	    live_session_blank: Option<bool>,
+  1062	    live_awaiting_first_turn: Option<bool>,
+  1063	    live_prompt_attempted: Option<bool>,
+  1064	    live_running: bool,
+  1065	    live_open_state: Option<api::OpenState>,
+  1066	    binding_pending: bool,
+  1067	    selected_session_blank: Option<bool>,
+  1068	    conversation_active: bool,
+  1069	) -> ConversationShellPhase {
+  1070	    if !session_present {
+  1071	        return ConversationShellPhase::Hero;
+  1072	    }
+  1073	    let blank = live_session_blank.or(selected_session_blank);
+  1074	    let nonblank_active = blank == Some(false) && live_awaiting_first_turn != Some(true);
+  1075	    let active = conversation_active || live_running || nonblank_active;
+  1076	    let shell_blank = !active && live_prompt_attempted != Some(true);
+  1077	    if !shell_blank {
+  1078	        return ConversationShellPhase::Active;
+  1079	    }
+  1080	    // A reference starts opening as soon as it is retained. Before the native
+  1081	    // binding is installed there is no live open state, which is the same
+  1082	    // replay-settling window rather than evidence of a blank home session.
+  1083	    let loading = binding_pending || live_open_state == Some(api::OpenState::Loading);
+  1084	    if loading && selected_session_blank != Some(true) {
+  1085	        return ConversationShellPhase::Settling;
+  1086	    }
+  1087	    if live_open_state == Some(api::OpenState::Open) || selected_session_blank == Some(true) {
+  1088	        ConversationShellPhase::Hero
+  1089	    } else {
+  1090	        ConversationShellPhase::Active
+  1091	    }
+  1092	}
+--- lines 1793-1845 ---
+  1793	fn install_session_runtime(
+  1794	    runtime_entity: Entity<ChatRuntime>,
+  1795	    sessions: std::sync::Arc<ClientSessions>,
+  1796	    terminals: Arc<ClientTerminals>,
+  1797	    session_id: api::SessionId,
+  1798	    workspace_hint: Option<WorkspaceSessionHint>,
+  1799	    cx: &mut App,
+  1800	) {
+  1801	    let Ok(reference) = sessions.retain(
+  1802	        SessionTarget::Session(session_id.clone()),
+  1803	        "mainView",
+  1804	        vec!["conversation".into()],
+  1805	        Some(true),
+  1806	        None,
+  1807	    ) else {
+  1808	        let _ = runtime_entity.update(cx, |runtime, cx| {
+  1809	            runtime.error = Some("Unable to retain session".into());
+  1810	            cx.notify();
+  1811	        });
+  1812	        return;
+  1813	    };
+  1814	    let reference = Arc::new(reference);
+  1815	    let entity = runtime_entity.clone();
+  1816	    let generation = entity.update(cx, |runtime, cx| {
+  1817	        let generation = runtime.session_generation.wrapping_add(1);
+  1818	        runtime.session_generation = generation;
+  1819	        let previous_session = runtime.active_session_id.clone();
+  1820	        if previous_session.as_ref() != Some(&session_id) {
+  1821	            // One bounded native recent view: evict the prior holder (or drop
+  1822	            // the current target's helper reference because mainView owns it now).
+  1823	            runtime.recent_session_view = None;
+  1824	            runtime.recent_session_view = previous_session.and_then(|previous| {
+  1825	                retain_recent_session_view(&sessions, runtime.workspaces.as_ref(), &previous)
+  1826	                    .map(|reference| (previous, reference))
+  1827	            });
+  1828	        }
+  1829	        if let Some(previous) = runtime.session_runtime.take() {
+  1830	            drop(previous);
+  1831	        }
+  1832	        runtime.session_runtime =
+  1833	            Some(SessionRuntimeOwner::new(generation, Arc::clone(&reference)));
+  1834	        runtime.active_session_id = Some(session_id.clone());
+  1835	        runtime.active_session_blank = if workspace_hint.is_some() {
+  1836	            Some(true)
+  1837	        } else {
+  1838	            sessions
+  1839	                .list_snapshot()
+  1840	                .by_id
+  1841	                .get(&session_id)
+  1842	                .map(|summary| summary.blank)
+  1843	        };
+  1844	        runtime.session = None;
+  1845	        runtime.sessions = Some(sessions.clone());
+--- lines 1862-1938 ---
+  1862	    let weak = entity.downgrade();
+  1863	    let ready_reference = Arc::clone(&reference);
+  1864	    let task = cx.spawn(async move |cx| match ready_reference.ready().await {
+  1865	        Ok(binding) => {
+  1866	            let source = binding.event_source.clone();
+  1867	            let initial_window = source.snapshot();
+  1868	            let initial_revision = initial_window.revision;
+  1869	            let initial_entries = initial_window.entries;
+  1870	            let initial_projections = composer_projection_values(&binding.session);
+  1871	            let Some(entity) = weak.upgrade() else {
+  1872	                return;
+  1873	            };
+  1874	            let published = entity
+  1875	                .update(cx, |runtime, cx| {
+  1876	                    if !runtime.owns_session_generation(generation) {
+  1877	                        return false;
+  1878	                    }
+  1879	                    runtime.session = Some(binding.session.clone());
+  1880	                    runtime.sessions = Some(sessions.clone());
+  1881	                    runtime.terminals = Some(terminals.clone());
+  1882	                    runtime.replace_window(initial_entries, initial_projections.clone());
+  1883	                    cx.notify();
+  1884	                    true
+  1885	                })
+  1886	                .unwrap_or(false);
+  1887	            if !published {
+  1888	                return;
+  1889	            }
+  1890	            drop(entity);
+  1891	
+  1892	            let session = binding.session.clone();
+  1893	            let watched_session_id = session_id.clone();
+  1894	            cx.spawn(async move |cx| {
+  1895	                // Coalesce synchronous event/projection publication into one
+  1896	                // bounded notification. The latest window is reread once per
+  1897	                // generation instead of cloning it on a fixed polling timer.
+  1898	                let (notice_tx, mut notice_rx) = tokio::sync::mpsc::channel::<()>(1);
+  1899	                let event_notice = notice_tx.clone();
+  1900	                let unsubscribe_events = source.subscribe(Arc::new(move || {
+  1901	                    let _ = event_notice.try_send(());
+  1902	                }));
+  1903	                let projection_notice = notice_tx.clone();
+  1904	                let unsubscribe_projections =
+  1905	                    session.projections.subscribe_any(Arc::new(move || {
+  1906	                        let _ = projection_notice.try_send(());
+  1907	                    }));
+  1908	                let _ = notice_tx.try_send(());
+  1909	                drop(notice_tx);
+  1910	                let mut revision = initial_revision;
+  1911	                let mut last_projections = Some(initial_projections);
+  1912	                loop {
+  1913	                    tokio::select! {
+  1914	                        notice = notice_rx.recv() => {
+  1915	                            if notice.is_none() {
+  1916	                                break;
+  1917	                            }
+  1918	                        }
+  1919	                        _ = gpui::Timer::after(std::time::Duration::from_secs(1)) => {}
+  1920	                    }
+  1921	                    while notice_rx.try_recv().is_ok() {}
+  1922	                    let Some(entity) = weak.upgrade() else {
+  1923	                        break;
+  1924	                    };
+  1925	                    let session_still_active = entity
+  1926	                        .update(cx, |runtime, _| runtime.owns_session_generation(generation))
+  1927	                        .unwrap_or(false);
+  1928	                    if !session_still_active {
+  1929	                        break;
+  1930	                    }
+  1931	                    let window = source.snapshot();
+  1932	                    let projections = composer_projection_values(&session);
+  1933	                    let events_changed = window.revision != revision;
+  1934	                    let projections_changed = last_projections.as_ref() != Some(&projections);
+  1935	                    if !events_changed && !projections_changed {
+  1936	                        continue;
+  1937	                    }
+  1938	                    revision = window.revision;

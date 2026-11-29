@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/stop-click-cancel-residual/run-runtime.py", line 387, in <module>
+    if __name__=='__main__': sys.exit(main())
+                                      ^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/stop-click-cancel-residual/run-runtime.py", line 350, in main
+    t2=wait_event(lambda s:s['turn2_start'] or s['queued_removed'],8.0,'turn2-started-or-queue-consumed')
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/stop-click-cancel-residual/run-runtime.py", line 249, in wait_event
+    time.sleep(.15)
+KeyboardInterrupt

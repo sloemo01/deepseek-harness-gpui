@@ -1,0 +1,100 @@
+{
+  "lane": "file-rwe-tools-residual",
+  "status": "fail",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+  "binary_sha256": {
+    "dsh": "d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370",
+    "dsh_gpui": "80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f"
+  },
+  "defects": [
+    {
+      "id": "RWE-09",
+      "severity": "critical",
+      "fleet45_classification": "absent",
+      "fleet50_classification": "new",
+      "title": "read/write/edit are entirely absent from the production desktop tool wire",
+      "areas": [
+        "wire",
+        "results",
+        "durable effects",
+        "presentation"
+      ],
+      "runtime_evidence": "Serialized real-NIM desktop-host probe (lock /tmp/dsh50-runtime-lock, launch 09:02:17Z binary sha256 d2f7da81...): durable request/header event tools array contains exactly one entry 'bash'; DSH_TOOL_TRACE_LOG model_request tool_count=1; the model, instructed to use file tools, hallucinated a 'file' tool call which failed 'unknown tool \"file\"' (admitted_tools=[bash]); probe.py was never created; turn settled in 2s with zero file effects.",
+      "static_root_cause": [
+        "2af33fae:rust/apps/web/src/backend.rs:2557 _builtin_tool_registrations=vec![bash_registration]; the fleet45 native read/write/edit registrations (94dca89 backend.rs:2053-2075 register_native_file_tools) are removed",
+        "2af33fae:rust/apps/web/src/backend.rs:1794 legacy_tools defaults None; the only production backend construction (rust/apps/dsh/src/desktop_remote.rs:762-765) never sets it; no other production caller exists",
+        "even the boot-mirror path cannot supply file tools: oracle composition mounts fs-sandbox INSTEAD of fs-local (oracle packages/bundle/base/cordis.patch.yml:553-554), fs-sandbox inject ['sandboxPolicy'] (oracle fs-sandbox/src/index.ts:56) is unsatisfiable in-worker because sandbox-policy is a NATIVE factory (sandbox_factories.rs:669, native wins) with no worker bridge projection (node_worker.rs: zero sandboxPolicy hits), so ctx.fs never exists in-worker and tool-fs inject (oracle tool-fs/src/index.ts:27) never fires",
+        "runtime confirmation: host-stderr.log legacy activation report lists fs-sandbox but NOT tool-fs/fs-local/fs-observation-policy among 171 active plugins"
+      ],
+      "reproduction": "Launch the fleet50 dsh desktop-host against any profile; create a session; inspect the durable request/header or DSH_TOOL_TRACE_LOG model_request: tools=[bash] only. Any prompt requiring file tools either hallucinates unknown tool names or falls back to bash."
+    },
+    {
+      "id": "RWE-03",
+      "severity": "major",
+      "fleet45_classification": "residual",
+      "fleet50_classification": "residual-broadened",
+      "title": "Mirror drops presentationMeta entirely: no durable read/write/edit metadata is possible",
+      "areas": [
+        "durable effects",
+        "presentation"
+      ],
+      "static_evidence": "2af33fae:rust/crates/core/tools/src/units/u022a/js_mirror.rs:282 hard-codes presentation_meta:None for every mirrored tool; worker capture (node_worker.rs toolCaptures) carries no presentationMeta fact at all; pipeline.rs:911-917 emits meta only via presentation_meta. GPUI client u127a/cards.rs:153-224 still requires meta.diffs for settled edit cards and read meta lines/lang. Broader than fleet45 (which persisted partial keys path/offset/lines): now zero metadata even in a correctly wired mirror.",
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/read.ts:122-133 presentationMeta persists path/offset/lines/totalLines/lang",
+        "packages/fs/tool-fs/src/edit.ts:113-119 persists path/diffs via computeHunkDiffs",
+        "packages/fs/tool-fs/src/write.ts:104-110 persists operation/path/diffs"
+      ],
+      "reproduction": "Once RWE-09 is fixed, run any read/write/edit and reload the session: durable tool/result meta absent; edit diff card missing, read card loses lines/lang."
+    },
+    {
+      "id": "RWE-04",
+      "severity": "major",
+      "fleet45_classification": "residual",
+      "fleet50_classification": "residual",
+      "title": "File-tool system-prompt guidance never reaches the native prompt; runtime system prompt is empty",
+      "areas": [
+        "wire/model-visible prompt"
+      ],
+      "runtime_evidence": "durable system/message seq=4: content=[] source={kind:system-prompt,sections:[]} \u2014 completely empty system prompt in the real model request",
+      "static_evidence": "oracle guidance registers via ctx.systemPrompt.section in-worker; captures land in activation.promptSectionCaptures (node_worker.rs:3367) but grep across the rust tree shows no consumer of prompt_section_captures outside rust/crates/cordis/src/js_bridge itself; native SystemPrompt service never receives them",
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/read.ts:68-76",
+        "packages/fs/tool-fs/src/write.ts:62-72",
+        "packages/fs/tool-fs/src/edit.ts:76-84"
+      ]
+    },
+    {
+      "id": "RWE-08",
+      "severity": "major",
+      "fleet45_classification": "residual",
+      "fleet50_classification": "residual",
+      "title": "Sandbox escalation wire and enforcement chain broken: fs-sandbox cannot activate in the worker",
+      "areas": [
+        "wire",
+        "results",
+        "security"
+      ],
+      "runtime_evidence": "host-stderr.log: permission plugin failed during apply: 'the mounted bash executor does not confine (no sandboxMode) \u2014 presets bundle a sandbox mode, so composing this plugin over an unconfined executor is a misconfiguration'",
+      "static_evidence": "fs-sandbox inject ['sandboxPolicy'] cannot resolve in-worker (native-only service, no projection); oracle escalation schema gated on ctx.fs.sandboxMode (oracle tool-fs/src/sandbox.ts:43-48) would be undefined even if tools activated; mutations would be unfenced",
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/write.ts:77-85 escalation schema fields spread when confining",
+        "packages/sandbox/sandbox/src/escalation.ts:77 ESCALATION_TARGETS"
+      ]
+    }
+  ],
+  "stale_or_fixed_fleet45": {
+    "RWE-01": "stale \u2014 native Rust reimplementation removed from production path; cannot reproduce (tools absent); oracle JS semantics would apply in a wired mirror",
+    "RWE-02": "stale \u2014 same mechanism removal",
+    "RWE-05": "stale \u2014 per-call native providers removed",
+    "RWE-06": "stale/not-reproducing \u2014 oracle ships fs-observation-policy disabled:true in base composition (base/cordis.patch.yml:298-300); latent worker risk noted: fresh Object.assign session identity per invocation (node_worker.rs:5902-5907) breaks cross-call observation ownership if the policy is ever enabled",
+    "RWE-07": "stale \u2014 mechanism removed"
+  },
+  "runtime": "runtime-analysis.json \u2014 completed serialized probe with exact-candidate binary",
+  "defect_count": 4,
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/file-rwe-tools-residual",
+  "generated_at": "2026-11-29T09:05:00Z",
+  "summary": "FAIL at exact 2af33fae: critical NEW defect RWE-09 \u2014 read/write/edit are entirely absent from the production desktop tool wire (runtime-proven: request/header tools=[bash] only, hallucinated unknown 'file' tool, zero file effects). Root cause: native registrations removed, desktop never wires legacy mirror, and the oracle activation chain is starved in-worker (fs-sandbox inject sandboxPolicy unsatisfiable -> no ctx.fs -> tool-fs never activates). RWE-03 residual-broadened (mirror drops all presentationMeta), RWE-04 residual (empty system prompt runtime-confirmed; prompt captures never consumed natively), RWE-08 residual (sandbox chain broken, runtime-confirmed via permission plugin failure). Fleet45 RWE-01/02/05/06/07 are stale: the defective native reimplementation no longer exists in the production path."
+}

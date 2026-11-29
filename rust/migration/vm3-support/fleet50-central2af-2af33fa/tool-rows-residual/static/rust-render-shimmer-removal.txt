@@ -1,0 +1,76 @@
+  1228	            }),
+  1229	    );
+  1230	    header = header.child(
+  1231	        div()
+  1232	            .flex_none()
+  1233	            .text_size(px(13.0))
+  1234	            .line_height(px(24.0))
+  1235	            .font_weight(
+  1236	                if model
+  1237	                    .tool_name
+  1238	                    .as_deref()
+  1239	                    .is_some_and(|name| name.starts_with("cordis_"))
+  1240	                {
+  1241	                    FontWeight::MEDIUM
+  1242	                } else {
+  1243	                    FontWeight::NORMAL
+  1244	                },
+  1245	            )
+  1246	            .child(SharedString::from(model.title.clone())),
+  1247	    );
+  1248	    if !summary_text.is_empty() {
+  1249	        header = header.child(
+  1250	            div()
+  1251	                .flex_none()
+  1252	                .w(px(2.0))
+  1253	                .h(px(2.0))
+  1254	                .rounded(px(1.0))
+  1255	                .mx(px(8.0))
+  1256	                .bg(p.alias_label_caption),
+  1257	        );
+  1258	        let can_open_file = model.file_path.is_some()
+  1259	            && actions.open_file.is_some()
+  1260	            && !settled_with_cue
+  1261	            && exit_label.is_none();
+  1262	        let can_open_url = model.href.is_some() && actions.open_url.is_some() && !settled_with_cue;
+  1263	        if can_open_file || can_open_url {
+  1264	            let link_body = || {
+  1265	                div()
+
+--- summary render ---
+  1340	                } else {
+  1341	                    links = links.child(SharedString::from(target.label.clone()));
+  1342	                }
+  1343	            }
+  1344	            header = header.child(links);
+  1345	        } else {
+  1346	            header = header.child(
+  1347	                div()
+  1348	                    .flex_1()
+  1349	                    .min_w_0()
+  1350	                    .truncate()
+  1351	                    .text_size(px(13.0))
+  1352	                    .line_height(px(24.0))
+  1353	                    .text_color(row_color)
+  1354	                    .child(SharedString::from(summary_text.clone())),
+  1355	            );
+  1356	        }
+  1357	        if let Some(exit_label) = &exit_label {
+  1358	            header = header.child(exit_code_badge(exit_label, cx));
+  1359	        }
+  1360	        if let Some(suffix) = suffix.filter(|suffix| !suffix.is_empty()) {
+  1361	            header = header.child(
+  1362	                div()
+  1363	                    .flex_none()
+  1364	                    .ml(px(4.0))
+  1365	                    .text_size(px(13.0))
+  1366	                    .line_height(px(24.0))
+  1367	                    .child(SharedString::from(suffix)),
+  1368	            );
+  1369	        }
+  1370	        if let Some((added, removed)) = totals {
+  1371	            header = header.child(
+  1372	                div()
+  1373	                    .flex_none()
+  1374	                    .ml(px(10.0))
+  1375	                    .font_family("monospace")

@@ -1,0 +1,29 @@
+{
+  "absent_at_polls": true,
+  "probes": [
+    {
+      "label": "initial-before-static-extraction",
+      "checked_at": "2026-11-29T08:49:14Z",
+      "runtime_dir": "/Users/devin/dsh-fleet50-runtime",
+      "runtime_dir_exists": false,
+      "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+      "manifest_present": false,
+      "manifest_candidate_commit": null,
+      "manifest_candidate_exact": false,
+      "manifest_built_at": null,
+      "binaries": {}
+    },
+    {
+      "label": "second-after-static-extraction-one-minute-later",
+      "checked_at": "2026-11-29T08:50:15Z",
+      "runtime_dir": "/Users/devin/dsh-fleet50-runtime",
+      "runtime_dir_exists": false,
+      "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+      "manifest_present": false,
+      "manifest_candidate_commit": null,
+      "manifest_candidate_exact": false,
+      "manifest_built_at": null,
+      "binaries": {}
+    }
+  ]
+}

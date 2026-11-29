@@ -1,0 +1,171 @@
+{
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "rows": [
+    {
+      "row": "BG-01",
+      "surface": "run_in_background schema advertisement and output schema",
+      "status": "fail",
+      "classification": "residual-changed",
+      "defect_ids": [
+        "GPUI-JOBS-TOOLING-ABSENT",
+        "BASH-SCHEMA-BACKGROUND"
+      ],
+      "native_library_note": "native schema has the fields but copy/output shape is not oracle-exact"
+    },
+    {
+      "row": "BG-02",
+      "surface": "background start acknowledgement",
+      "status": "fail",
+      "classification": "residual-changed",
+      "defect_ids": [
+        "BASH-BG-ACK-TEXT"
+      ],
+      "native_library_note": "native branch exists but emits wrong text"
+    },
+    {
+      "row": "BG-03",
+      "surface": "job registration, owner, output pump, durable registered/settled records",
+      "status": "fail",
+      "classification": "new production regression",
+      "defect_ids": [
+        "GPUI-JOBS-TOOLING-ABSENT"
+      ],
+      "native_library_note": "native jobs registry/pump exists but is not composed into GPUI production"
+    },
+    {
+      "row": "BG-04",
+      "surface": "job_output consuming cursor/result delivery",
+      "status": "fail",
+      "classification": "new production regression",
+      "defect_ids": [
+        "GPUI-JOBS-TOOLING-ABSENT"
+      ],
+      "native_library_note": "native tool exists but is not composed into GPUI production; see concurrency/wait residuals"
+    },
+    {
+      "row": "BG-05",
+      "surface": "job_output concurrency contract",
+      "status": "fail",
+      "classification": "residual",
+      "defect_ids": [
+        "JOBS-OUTPUT-CONCURRENCY"
+      ],
+      "native_library_note": "directly residual in candidate native tool definition"
+    },
+    {
+      "row": "BG-06",
+      "surface": "wait release and exactly-once completion settlement",
+      "status": "fail",
+      "classification": "residual",
+      "defect_ids": [
+        "JOBS-WAITER-LEAK"
+      ],
+      "native_library_note": "directly residual despite registry cancellation race improvement"
+    },
+    {
+      "row": "BG-07",
+      "surface": "job tool error identity and kill failure propagation",
+      "status": "fail",
+      "classification": "residual",
+      "defect_ids": [
+        "JOBS-ERROR-IDENTITY"
+      ],
+      "native_library_note": "directly residual in facade"
+    },
+    {
+      "row": "BG-08",
+      "surface": "completion notices and jobs system prompt in GPUI production composition",
+      "status": "fail",
+      "classification": "residual-in-gpui",
+      "defect_ids": [
+        "JOBS-PRODUCTION-NOTICE-WIRING",
+        "GPUI-JOBS-TOOLING-ABSENT"
+      ],
+      "native_library_note": "native plugin wiring exists but is unwired in production"
+    },
+    {
+      "row": "BG-09",
+      "surface": "foreground timeout promotion into background job",
+      "status": "fail",
+      "classification": "residual-in-gpui",
+      "defect_ids": [
+        "BASH-TIMEOUT-PROMOTION-MISSING"
+      ],
+      "native_library_note": "native branch implemented but not used by BrowserBackend"
+    },
+    {
+      "row": "BG-10",
+      "surface": "job_kill reaches running process",
+      "status": "fail",
+      "classification": "fixed-in-unwired-native/new-production-absence",
+      "defect_ids": [
+        "GPUI-JOBS-TOOLING-ABSENT"
+      ],
+      "native_library_note": "fleet45 mutex lockout appears fixed in start_bash_job: process mutex is not held across result wait; however no production job exists to kill"
+    },
+    {
+      "row": "BG-11",
+      "surface": "SIGTERM-to-SIGKILL termination escalation",
+      "status": "fail",
+      "classification": "residual-in-gpui",
+      "defect_ids": [
+        "PROC-SIGNAL-TREE-PRODUCTION"
+      ],
+      "native_library_note": "native bash-local implements escalation but production bypasses it"
+    },
+    {
+      "row": "BG-12",
+      "surface": "process-tree/managed-range termination",
+      "status": "fail",
+      "classification": "residual-in-gpui",
+      "defect_ids": [
+        "PROC-SIGNAL-TREE-PRODUCTION"
+      ],
+      "native_library_note": "native bash-local uses process_group(0)/negative pgid but production bypasses it"
+    },
+    {
+      "row": "BG-13",
+      "surface": "background bash terminal outcome detail in job_output/job_list/notices",
+      "status": "fail",
+      "classification": "fixed-in-unwired-native/new-production-absence",
+      "defect_ids": [
+        "GPUI-JOBS-TOOLING-ABSENT"
+      ],
+      "native_library_note": "bash_job_outcome includes exit code zero and signal details; production exposes no jobs"
+    },
+    {
+      "row": "BG-14",
+      "surface": "large-output spill path/drop notices for foreground and job output",
+      "status": "fail",
+      "classification": "residual",
+      "defect_ids": [
+        "BASH-SPILL-LOSS"
+      ],
+      "native_library_note": "collector exists but sandbox/job projections discard paths; production worse"
+    },
+    {
+      "row": "BG-15",
+      "surface": "background/foreground cwd projection feeding bash jobs",
+      "status": "fail",
+      "classification": "residual",
+      "defect_ids": [
+        "BASH-CWD-PROJECTION"
+      ],
+      "native_library_note": "native uses agent header cwd, not workingDirectory.ensure; production uses process cwd"
+    },
+    {
+      "row": "BG-16",
+      "surface": "managed DSH_* environment in bash jobs",
+      "status": "fail",
+      "classification": "residual",
+      "defect_ids": [
+        "BASH-ENV-BUILTINS"
+      ],
+      "native_library_note": "native partial collection omits profile/install/node facts; production no collection"
+    }
+  ],
+  "status_counts": {
+    "fail": 16
+  },
+  "defect_count": 12
+}

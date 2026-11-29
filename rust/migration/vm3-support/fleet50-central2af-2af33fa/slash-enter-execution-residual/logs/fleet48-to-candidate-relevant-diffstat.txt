@@ -1,0 +1,5 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 4153 +++++++++-----------
+ .../session-controller/src/units/u003/session.rs   |  210 +-
+ .../ui-conversation/src/units/u119c/input_bar.rs   |  239 +-
+ rust/crates/ui-prelude/src/composer_view.rs        |  134 +-
+ 4 files changed, 2065 insertions(+), 2671 deletions(-)

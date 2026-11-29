@@ -1,0 +1,65 @@
+{
+  "files": {
+    "commands.log": {
+      "bytes": 6142,
+      "sha256": "dd59a411bf66b39e44e266a45fd79de16564606c7e9790b4239b6b9efb801dd6"
+    },
+    "evidence.md": {
+      "bytes": 8551,
+      "sha256": "26d3201506c4d0ef29d3ecab1c9bcd858f813069b7829b626e8bd475589741db"
+    },
+    "excerpts/oracle.txt": {
+      "bytes": 7038,
+      "sha256": "cadf561b299ec32eb053836680ba6cd2dc578ceffdf1ebe994a3b17046deba76"
+    },
+    "excerpts/rust-candidate.txt": {
+      "bytes": 11140,
+      "sha256": "c76d52f1afd6c2f9aab9801ef9418a82873c1bfbbe11b7936ef96c05130618dd"
+    },
+    "logs/binary-verification.json": {
+      "bytes": 805,
+      "sha256": "46c38092fddb3892ceb744f243749ce4cdba74b6c0d313dd7f93eb94df787547"
+    },
+    "logs/blob-equality.txt": {
+      "bytes": 1533,
+      "sha256": "e8b8059807e7e4e8623d22727bd425118ee3d2cd59c269b3cd19cad865e8014c"
+    },
+    "logs/build-manifest.snapshot.json": {
+      "bytes": 137,
+      "sha256": "46dc96af95d0f997c6c201d887070ddd03c84720aef8c07ad90eef4584a9add3"
+    },
+    "logs/focused-diff.log": {
+      "bytes": 6271,
+      "sha256": "0152ba160b4f5ecde50e64199727a0d13a03e1f6ac5749a71bdc001be5b2ffc5"
+    },
+    "logs/generated-at.txt": {
+      "bytes": 21,
+      "sha256": "42be56e8eed8228580eae4d7326ede59b348eed423d259d910a51ccde74d1f8b"
+    },
+    "logs/manifest-polls.log": {
+      "bytes": 324,
+      "sha256": "c0d80806a390284432c39e22fcf25fdaafa21e9e7d297d4a8ca4b5cfe7c9de4b"
+    },
+    "logs/runtime-lock.log": {
+      "bytes": 166,
+      "sha256": "6e344a123044687bd2718de28591a34e7d0fef7441e6e226529b214dbd7cc364"
+    },
+    "logs/static-grep.log": {
+      "bytes": 10815,
+      "sha256": "f6a689bed66a709e3d1f6b9fa88e06553d5a59b902ad37f375959f6cf35f0aaf"
+    },
+    "pass-fail-matrix.json": {
+      "bytes": 2690,
+      "sha256": "52711d428f2e9816c6a889724dad3c35edc3c9c2aaff0b28d75bccb8dd1314e4"
+    },
+    "result.json": {
+      "bytes": 7191,
+      "sha256": "5ce923fae649e310f9b4eb7f5de8a4c49e0d369b1c2d58d8db734aea6f960ef9"
+    },
+    "runtime/not-run.json": {
+      "bytes": 595,
+      "sha256": "21960f1be3771ec848aeca08802e1a8bc1fada0e03fcf39c90115459defe9809"
+    }
+  },
+  "generated_at": "2026-11-29T08:48:41.933833Z"
+}

@@ -1,0 +1,102 @@
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 5038-5058
+ 5038	                                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 5039	                            ) && trimmed
+ 5040	                                == format!(
+ 5041	                                    "/{}",
+ 5042	                                    cx.t("command", &format!("token.{}", command.name))
+ 5043	                                ));
+ 5044	                        if bare || command.input.is_some() {
+ 5045	                            let separator = trimmed.find(char::is_whitespace);
+ 5046	                            let args = separator
+ 5047	                                .map(|index| trimmed[index..].trim_start())
+ 5048	                                .unwrap_or("");
+ 5049	                            let line = if args.is_empty() {
+ 5050	                                canonical
+ 5051	                            } else {
+ 5052	                                format!("{canonical} {args}")
+ 5053	                            };
+ 5054	                            this.execute_command_line(line, true, cx);
+ 5055	                            return;
+ 5056	                        }
+ 5057	                    }
+ 5058	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 12021-12055
+12021	    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+12022	        let (client, session_id) = {
+12023	            let runtime = self.runtime.read(cx);
+12024	            match (&runtime.session_client, &runtime.active_session_id) {
+12025	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+12026	                _ => return,
+12027	            }
+12028	        };
+12029	        let key = session_id.as_str().to_owned();
+12030	        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+12031	            return;
+12032	        }
+12033	        self.command_catalog_loading.insert(key.clone());
+12034	        cx.spawn(async move |this, cx| {
+12035	            let result = client
+12036	                .unary_args::<Vec<NativeCommandDescriptor>>(
+12037	                    "commands/list",
+12038	                    json!({ "agentId": session_id }),
+12039	                )
+12040	                .await;
+12041	            let _ = this.update(cx, |this, cx| {
+12042	                this.command_catalog_loading.remove(&key);
+12043	                match result {
+12044	                    Ok(commands) => {
+12045	                        this.command_catalog.insert(key, commands);
+12046	                    }
+12047	                    Err(error) => {
+12048	                        this.command_catalog.insert(key, Vec::new());
+12049	                        this.runtime.update(cx, |runtime, cx| {
+12050	                            runtime.error = Some(error.to_string());
+12051	                            cx.notify();
+12052	                        });
+12053	                    }
+12054	                }
+12055	                cx.notify();
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 12116-12136
+12116	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+12117	        let Some(session) = self.runtime.read(cx).session.clone() else {
+12118	            return;
+12119	        };
+12120	        if clear_draft {
+12121	            self.composer.update(cx, |bar, cx| {
+12122	                bar.editor().update(cx, |input, cx| {
+12123	                    input.set_draft(Draft::new(""), cx);
+12124	                });
+12125	            });
+12126	        }
+12127	        let runtime_entity = self.runtime.clone();
+12128	        cx.spawn(async move |_, cx| {
+12129	            if let Err(error) = session.command(line).await {
+12130	                let _ = runtime_entity.update(cx, |runtime, cx| {
+12131	                    runtime.error = Some(error.to_string());
+12132	                    cx.notify();
+12133	                });
+12134	            }
+12135	        })
+12136	        .detach();
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 12209-12229
+12209	    fn pick_command_candidate(
+12210	        &mut self,
+12211	        command: NativeCommandDescriptor,
+12212	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+12213	        cx: &mut Context<Self>,
+12214	    ) {
+12215	        if command.input.is_some() {
+12216	            let shown = if matches!(
+12217	                command.name.as_str(),
+12218	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+12219	            ) {
+12220	                cx.t("command", &format!("token.{}", command.name))
+12221	                    .to_string()
+12222	            } else {
+12223	                command.name.clone()
+12224	            };
+12225	            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+12226	        } else {
+12227	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+12228	            self.execute_command_line(format!("/{}", command.name), false, cx);
+12229	        }

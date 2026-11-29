@@ -1,0 +1,318 @@
+   105	/// A view survives UI unmount; its process only ends on explicit close.
+   106	pub struct TerminalView {
+   107	    pub state: SnapshotStore<TerminalViewState>,
+   108	    session_id: SessionId,
+   109	    remote: Arc<dyn TerminalRemote>,
+   110	    inventory: Arc<TerminalInventory>,
+   111	    storage: Arc<dyn KeyValueStorage>,
+   112	    pub id: WebTerminalId,
+   113	    create_when_missing: Mutex<bool>,
+   114	    shell_path: Option<String>,
+   115	    retain: TerminalRetain,
+   116	    lifetime: CancelToken,
+   117	    mounted: Mutex<bool>,
+   118	    connection: Mutex<Option<CancelToken>>,
+   119	    connector: Mutex<Option<JoinHandle<()>>>,
+   120	    attachment: Mutex<Option<Arc<ActiveAttachment>>>,
+   121	    pending_render: Mutex<Option<u64>>,
+   122	    render_acknowledged: Notify,
+   123	    revision: Mutex<u64>,
+   124	    operation_lock: dsh_prelude::tokio::sync::Mutex<()>,
+   125	    close_lock: dsh_prelude::tokio::sync::Mutex<()>,
+   126	    runtime: dsh_prelude::tokio::runtime::Handle,
+   127	}
+   128	
+   129	impl TerminalView {
+   130	    pub fn new(
+   131	        session_id: SessionId,
+   132	        remote: Arc<dyn TerminalRemote>,
+   133	        inventory: Arc<TerminalInventory>,
+   134	        storage: Arc<dyn KeyValueStorage>,
+   135	        id: WebTerminalId,
+   136	        create_when_missing: bool,
+   137	        shell_path: Option<String>,
+   138	        retain: TerminalRetain,
+   139	    ) -> Arc<Self> {
+   140	        Arc::new(Self {
+   141	            state: SnapshotStore::new(TerminalViewState::default()),
+   142	            session_id,
+   143	            remote,
+   144	            inventory,
+   145	            storage,
+   146	            id,
+   147	            create_when_missing: Mutex::new(create_when_missing),
+   148	            shell_path,
+   149	            retain,
+   150	            lifetime: CancelToken::new(),
+   151	            mounted: Mutex::new(false),
+   152	            connection: Mutex::new(None),
+   153	            connector: Mutex::new(None),
+   154	            attachment: Mutex::new(None),
+   155	            pending_render: Mutex::new(None),
+   156	            render_acknowledged: Notify::new(),
+   157	            revision: Mutex::new(0),
+   158	            operation_lock: dsh_prelude::tokio::sync::Mutex::new(()),
+   159	            close_lock: dsh_prelude::tokio::sync::Mutex::new(()),
+   160	            runtime: dsh_prelude::tokio::runtime::Handle::current(),
+   161	        })
+   162	    }
+   163	
+   164	    /// Attach the UI lifetime, starting the chosen shell or reconnecting the saved process.
+   165	    pub fn mount(self: &Arc<Self>) -> Box<dyn FnOnce() + Send + 'static> {
+   166	        *self.mounted.lock().expect("terminal view mounted poisoned") = true;
+   167	        let state = self.state.get_snapshot();
+   168	        if state.phase == TerminalViewPhase::Idle {
+   169	            let view = Arc::clone(self);
+   170	            self.runtime.spawn(async move {
+   171	                let _ = view.refresh().await;
+   172	            });
+   173	        } else if state.info.is_some()
+   174	            && !matches!(
+   175	                state.phase,
+   176	                TerminalViewPhase::Failed | TerminalViewPhase::Closed
+   177	            )
+   178	        {
+   179	            self.connect();
+   180	        }
+   181	        let view = Arc::clone(self);
+   182	        Box::new(move || {
+   183	            *view.mounted.lock().expect("terminal view mounted poisoned") = false;
+   184	            view.detach();
+   185	        })
+   186	    }
+   187	
+   188	    /// Start or explicitly retry this tab, sharing Session discovery with other views.
+   189	    pub async fn refresh(self: &Arc<Self>) -> Result<(), String> {
+   190	        let _operation = self.operation_lock.lock().await;
+   285	            .remote
+   286	            .create(&self.session_id, request, &self.lifetime)
+   287	            .await
+   288	        {
+   289	            Ok(info) => {
+   290	                if !self.lifetime.is_aborted() {
+   291	                    self.inventory.update(info.clone());
+   292	                    self.adopt(info);
+   293	                }
+   294	                Ok(())
+   295	            }
+   296	            Err(error) => {
+   297	                self.fail(&error);
+   298	                Err(error)
+   299	            }
+   300	        }
+   301	    }
+   302	
+   303	    fn adopt(self: &Arc<Self>, info: WebTerminalInfo) {
+   304	        *self
+   305	            .create_when_missing
+   306	            .lock()
+   307	            .expect("terminal view creation poisoned") = false;
+   308	        self.patch(TerminalViewState {
+   309	            title: Some(info.title.clone()),
+   310	            info: Some(info),
+   311	            ..self.state.get_snapshot()
+   312	        });
+   313	        if !*self.mounted.lock().expect("terminal view mounted poisoned") || self.stopped() {
+   314	            return;
+   315	        }
+   316	        let retain = Arc::clone(&self.retain);
+   317	        let cancellation = self.lifetime.clone();
+   318	        let view = Arc::clone(self);
+   319	        self.runtime.spawn(async move {
+   320	            match retain(cancellation).await {
+   321	                Ok(()) => {
+   322	                    if *view.mounted.lock().expect("terminal view mounted poisoned")
+   323	                        && !view.stopped()
+   324	                    {
+   325	                        view.connect();
+   326	                    }
+   327	                }
+   328	                Err(error) => {
+   329	                    if !view.stopped() {
+   330	                        view.fail(&error);
+   331	                    }
+   332	                }
+   333	            }
+   334	        });
+   335	    }
+   336	
+   337	    /// Reattach with a fresh screen and regain input control.
+   338	    pub fn connect(self: &Arc<Self>) {
+   339	        let state = self.state.get_snapshot();
+   340	        let Some(info) = state.info.clone() else {
+   341	            return;
+   342	        };
+   343	        if !*self.mounted.lock().expect("terminal view mounted poisoned") || self.stopped() {
+   344	            return;
+   345	        }
+   346	        self.detach();
+   347	        let cancellation = CancelToken::new();
+   348	        *self
+   349	            .connection
+   350	            .lock()
+   351	            .expect("terminal view connection poisoned") = Some(cancellation.clone());
+   352	        self.patch(TerminalViewState {
+   353	            phase: TerminalViewPhase::Connecting,
+   354	            writable: false,
+   355	            error: None,
+   356	            issue: None,
+   357	            render: None,
+   358	            ..self.state.get_snapshot()
+   359	        });
+   360	        let view = Arc::clone(self);
+   361	        let attach_cancellation = cancellation.clone();
+   362	        let task = self.runtime.spawn(async move {
+   363	            view.supervise_attachment(info.id, attach_cancellation)
+   364	                .await;
+   365	        });
+   366	        *self
+   367	            .connector
+   368	            .lock()
+   369	            .expect("terminal view connector poisoned") = Some(task);
+   370	    }
+   371	
+   372	    /// Own one logical attachment across physical carrier generations. Input is
+   373	    /// never replayed: every replacement receives a fresh accounting generation,
+   374	    /// and only output written after its snapshot can re-enter the emulator.
+   375	    async fn supervise_attachment(self: Arc<Self>, id: WebTerminalId, connection: CancelToken) {
+   376	        while !connection.is_aborted()
+   377	            && !self.stopped()
+   378	            && *self.mounted.lock().expect("terminal view mounted poisoned")
+   379	        {
+   380	            if let Err(error) = (self.retain)(connection.clone()).await {
+   381	                if connection.is_aborted() || self.stopped() {
+   382	                    return;
+   383	                }
+   384	                self.fail(&error);
+   385	                return;
+   386	            }
+   387	            if connection.is_aborted() || self.stopped() {
+   388	                return;
+   389	            }
+   390	
+   391	            let physical = CancelToken::new();
+   392	            let bridge_physical = physical.clone();
+   393	            let bridge_connection = connection.clone();
+   394	            let bridge_lifetime = self.lifetime.clone();
+   395	            let bridge = self.runtime.spawn(async move {
+   396	                dsh_prelude::tokio::select! {
+   397	                    _ = bridge_connection.cancelled() => bridge_physical.abort("Terminal attachment detached"),
+   398	                    _ = bridge_lifetime.cancelled() => bridge_physical.abort("Terminal view disposed"),
+   399	                }
+   400	            });
+   401	            let stream = Arc::new(self.remote.attach(&self.session_id, &id, physical.clone()));
+   402	            let attachment = Arc::new(ActiveAttachment {
+   403	                stream,
+   404	                cancellation: physical,
+   405	                accounting: Mutex::new(InputAccounting::default()),
+   406	            });
+   407	            *self
+   408	                .attachment
+   409	                .lock()
+   410	                .expect("terminal view attachment poisoned") = Some(Arc::clone(&attachment));
+   411	            let outcome = if let Some(receiver) = attachment.stream.take_receiver() {
+   412	                self.clone()
+   413	                    .consume(receiver, Arc::clone(&attachment))
+   414	                    .await
+   415	            } else {
+   416	                AttachmentOutcome::Ended
+   417	            };
+   418	            attachment
+   419	                .cancellation
+   420	                .abort("Terminal attachment generation ended");
+   421	            bridge.abort();
+   422	            {
+   423	                let mut current = self
+   424	                    .attachment
+   425	                    .lock()
+   426	                    .expect("terminal view attachment poisoned");
+   427	                if current
+   428	                    .as_ref()
+   429	                    .is_some_and(|active| Arc::ptr_eq(active, &attachment))
+   430	                {
+   680	                }
+   681	                state.title = Some(title.trim().into());
+   682	                self.patch(state);
+   683	                Ok(())
+   684	            }
+   685	            Err(error) => {
+   686	                self.fail(&error);
+   687	                Err(error)
+   688	            }
+   689	        }
+   690	    }
+   691	
+   692	    /// Explicitly terminate this view's process independently of its UI lifetime.
+   693	    pub async fn close(&self) -> Result<(), String> {
+   694	        let _close_operation = self.close_lock.lock().await;
+   695	        if self.state.get_snapshot().phase == TerminalViewPhase::Closed {
+   696	            return Ok(());
+   697	        }
+   698	        self.patch(TerminalViewState {
+   699	            phase: TerminalViewPhase::Closing,
+   700	            writable: false,
+   701	            error: None,
+   702	            issue: None,
+   703	            ..self.state.get_snapshot()
+   704	        });
+   705	        self.detach();
+   706	        // Even a refused or lost creation response may leave an allocation to
+   707	        // close. Join the refresh/create critical section before issuing close,
+   708	        // matching the oracle's `await this.creation` ordering.
+   709	        let _creation = self.operation_lock.lock().await;
+   710	        match self.remote.close(&self.session_id, &self.id).await {
+   711	            Ok(()) => {
+   712	                self.inventory.remove(&self.id);
+   713	                self.patch(TerminalViewState {
+   714	                    phase: TerminalViewPhase::Closed,
+   715	                    writable: false,
+   716	                    ..self.state.get_snapshot()
+   717	                });
+   718	                Ok(())
+   719	            }
+   720	            Err(error) => {
+   721	                self.fail(&error);
+   722	                Err(error)
+   723	            }
+   724	        }
+   725	    }
+   726	
+   727	    /// Stop Client work on plugin unload without closing Host terminals.
+   728	    pub async fn dispose(&self) {
+   729	        *self.mounted.lock().expect("terminal view mounted poisoned") = false;
+   730	        self.lifetime.abort("Terminal view disposed");
+   731	        self.detach();
+   732	    }
+   733	
+   734	    fn detach(&self) {
+   735	        if let Some(connection) = self
+   736	            .connection
+   737	            .lock()
+   738	            .expect("terminal view connection poisoned")
+   739	            .take()
+   740	        {
+   741	            connection.abort("Terminal attachment detached");
+   742	        }
+   743	        if let Some(task) = self
+   744	            .connector
+   745	            .lock()
+   746	            .expect("terminal view connector poisoned")
+   747	            .take()
+   748	        {
+   749	            task.abort();
+   750	        }
+   751	        if let Some(attachment) = self
+   752	            .attachment
+   753	            .lock()
+   754	            .expect("terminal view attachment poisoned")
+   755	            .take()
+   756	        {
+   757	            attachment
+   758	                .cancellation
+   759	                .abort("Terminal attachment detached");
+   760	        }
+   761	        self.pending_render
+   762	            .lock()
+   763	            .expect("terminal view render poisoned")
+   764	            .take();
+   765	        self.render_acknowledged.notify_waiters();

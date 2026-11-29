@@ -1,0 +1,92 @@
+{
+  "generated_at": "2026-11-29T08:46:43.115876Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "files": [
+    {
+      "file": "excerpts/candidate-input_bar-key.rs.txt",
+      "sha256": "a3183caca681b038313b5490ae957141aa43148caa8ae38b5a9e0698b6aaab9c",
+      "bytes": 12912
+    },
+    {
+      "file": "excerpts/candidate-main-key.rs.txt",
+      "sha256": "c0c249794f44c7dc7524ae765fbf68a9b05c17b35e50a16bb60c2e68292fb4a6",
+      "bytes": 6408
+    },
+    {
+      "file": "excerpts/candidate-model_picker-key.rs.txt",
+      "sha256": "2ed43dda1aa2538574fb51c7ec07c5c0267b7f8363768c1cac0474b3ec7ba90c",
+      "bytes": 1995
+    },
+    {
+      "file": "excerpts/candidate-model-domain-key.rs.txt",
+      "sha256": "5bec1c364bd346339489ad440e237b3821d42492ec3ad3a4cdd58276618fcf5d",
+      "bytes": 5103
+    },
+    {
+      "file": "excerpts/candidate-permission-view-key.rs.txt",
+      "sha256": "4e7e2b70e8061861ab0ccf2e54977a0f85e546052daad5ab4afe98df3dae0adc",
+      "bytes": 2320
+    },
+    {
+      "file": "excerpts/candidate-control-row-observer.rs.txt",
+      "sha256": "9e5b99ada0f1f2f993c35769d8a5f40284f06e71fd6c3a38c841a3e7f32d1b0f",
+      "bytes": 1726
+    },
+    {
+      "file": "excerpts/candidate-layout-width.rs.txt",
+      "sha256": "22389f308ddf4349bfde986cc54589c41bd81e6a9092838405c59a2a693454f5",
+      "bytes": 1638
+    },
+    {
+      "file": "excerpts/candidate-width-floor.rs.txt",
+      "sha256": "b33f65d0607c8a8f643564ca16772ac6335bc3a3c17465593fbb4b79a21e77cc",
+      "bytes": 517
+    },
+    {
+      "file": "excerpts/candidate-icon-artwork.rs.txt",
+      "sha256": "ac1307f8293623c588955446124a0e45a295c23b7ba049d93c12c0e8ec308bb5",
+      "bytes": 7450
+    },
+    {
+      "file": "excerpts/oracle-InputBar-key.tsx.txt",
+      "sha256": "666f15f2bc8cea57f2e06f89ff98c7ff803b6dd98d1fa4f9c8b33cfb9ca1e451",
+      "bytes": 6573
+    },
+    {
+      "file": "excerpts/oracle-InputBar.module.css.txt",
+      "sha256": "24e9a29f18d4f148e47280f6025135744b84645b2d7a522678e3fa6a33322ab0",
+      "bytes": 7493
+    },
+    {
+      "file": "excerpts/oracle-control-row-layout.ts.txt",
+      "sha256": "a8cec66f717b5af4f0b1ab7f857462e29ee7b66d4d8e40282907f021d489785f",
+      "bytes": 1492
+    },
+    {
+      "file": "excerpts/oracle-ConversationContent.tsx.txt",
+      "sha256": "031be2a149f37a357c73e6b1402e6c8e30c8176c3296e6aeed7c1e3fafe1433c",
+      "bytes": 1260
+    },
+    {
+      "file": "excerpts/oracle-ConversationRoot.module.css.txt",
+      "sha256": "f8a2f86ba01a525b3dd2db15b8b24e808cba8056d9f27c737903cb06cb42bbd0",
+      "bytes": 627
+    },
+    {
+      "file": "excerpts/oracle-PermissionSelect.module.css.txt",
+      "sha256": "4b05e30ee166efb05abc88e7fef03c9baac2ede928d95ccc6d9a714ecab8eb0f",
+      "bytes": 712
+    },
+    {
+      "file": "excerpts/oracle-ModelSelect.tsx.txt",
+      "sha256": "5c85e768c3a88b803151e22188336d081d88e3e98f14ea97c75a9d291db3541b",
+      "bytes": 684
+    },
+    {
+      "file": "excerpts/oracle-ModelSelect.module.css.txt",
+      "sha256": "83af219e471e06a8122fd11edec26a5bbbd9a365661f111f1ba4dde58f7d1229",
+      "bytes": 569
+    }
+  ]
+}

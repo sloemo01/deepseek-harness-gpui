@@ -1,0 +1,12 @@
+--- packages/core/agent-loop/src/agent.ts:189-199
+  189	  cancel(cause: AgentCancelCause, options: CancelOptions = {}): void {
+  190	    try {
+  191	      if (!options.keepInbox) this.inbox.clear()
+  192	    } finally {
+  193	      // Queue persistence must not prevent cancellation of admitted work.
+  194	      if (this.phase.kind !== 'idle') {
+  195	        if (!options.keepInbox) this.phase.wakeRequested = false
+  196	        this.phase.abort.abort(cause)
+  197	      }
+  198	    }
+  199	  }

@@ -1,0 +1,38 @@
+{
+  "binary": {
+    "built_at": "2026-11-29T08:51:23.639205+00:00",
+    "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+    "commit_matches": true,
+    "path": "/Users/devin/dsh-fleet50-runtime/dsh",
+    "sha256": "d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370",
+    "sha256_matches": true,
+    "size_matches": true
+  },
+  "errors": [
+    "runtime lock remained held by other lanes; runtime launch blocked"
+  ],
+  "events": [
+    {
+      "at": "2026-11-29T09:01:28.980580+00:00",
+      "kind": "blocked",
+      "reason": "runtime lock serialization contention"
+    }
+  ],
+  "finished_at": "2026-11-29T09:01:28.980291+00:00",
+  "lane": "bash-jobs-lifecycle-residual",
+  "model_request_analysis": null,
+  "probe_note": "An earlier waiter ran while the manifest/lock state was being checked, was stopped before acquiring the lock, and was restarted at 08:58:18Z with the schema-probe environment correction; neither attempt launched a product process.",
+  "runtime_lock": {
+    "acquired": false,
+    "note": "Probe polled the mkdir lock without stealing it. Other fleet50 lanes continuously reacquired it; no dsh/dsh-gui/app process was launched by this lane.",
+    "owner_observed_or_written": "lane=double-escape-cancel-residual; pid=45573; acquired_at=2026-11-29T09:01:18.162524Z",
+    "path": "/tmp/dsh50-runtime-lock",
+    "waited_seconds": 191.0
+  },
+  "started_at": "2026-11-29T08:58:18+00:00",
+  "status": "blocked",
+  "stopped_waiting_probe_pids": [
+    11330,
+    11338
+  ]
+}

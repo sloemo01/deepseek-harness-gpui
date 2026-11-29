@@ -1,0 +1,22 @@
+--- lines 35-55 ---
+    35	use tokio::sync::oneshot;
+    36	
+    37	#[tokio::main]
+    38	async fn main() -> anyhow::Result<ExitCode> {
+    39	    match config::parse(std::env::args().skip(1))? {
+    40	        config::Command::Help => {
+    41	            print!("{}", dsh_help(&dsh_runtime_version()));
+    42	            Ok(ExitCode::SUCCESS)
+    43	        }
+    44	        config::Command::PluginHelp => {
+    45	            print!("{}", config::PLUGIN_HELP);
+    46	            Ok(ExitCode::SUCCESS)
+    47	        }
+    48	        config::Command::Version => {
+    49	            println!("{}", dsh_runtime_version());
+    50	            Ok(ExitCode::SUCCESS)
+    51	        }
+    52	        config::Command::Serve {
+    53	            profile,
+    54	            args,
+    55	            overlays,

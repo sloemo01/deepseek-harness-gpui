@@ -1,0 +1,29 @@
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+
+ RUN  v4.1.11 /Users/devin/repos/deepseek-harness
+
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: plain > unsubscribes from the Inbox projection when disposed 4ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: plain > enter falls to the default sink; no claim on the currency; the draft clears once accepted 128ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: claimed > publishes the claim currency, renders the command chip, hints while args are blank, and edits stay free 13ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: claimed > enter routes to claim.submit (command lane, never the queue sink) 63ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: claimed > replacing the whole draft removes the chip and releases to plain 7ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: claimed with attachments > a claim without attachment acceptance blocks enter: one notice and the full draft retained 10ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: claimed with attachments > an accepting claim serializes and forwards a mixed batch; success consumes and clears 61ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: claimed with attachments > a handler error keeps a serialized file unreleased beside the notice and draft 66ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: claimed with attachments > a serialize rejection blocks the transaction: notice, no submit call, images kept 61ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: claimed with attachments > a disposed shell never lets a pending serialization reach claim.submit 60ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: claimed with attachments > image removal is refused while a command submit is in flight 5ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: submitting > locks enter, renders pending + read-only, keeps the claim snapshot on the currency 58ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: submitting > rollback with unchanged draft returns to claimed with the notice; drifted draft only notices 233ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: locked (session disabled) > disables the textarea and chrome; the machine currency is untouched 4ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: locked (session disabled) > running does NOT lock: typing and enter-queue stay live 7ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-matrix.client.spec.tsx > matrix row: takeover (orthogonal axis) > the machine state survives outside the render tree (claim lives on the shell, not the DOM) 4ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  00:48:04
+   Duration  4.28s (transform 1.51s, setup 45ms, import 2.58s, tests 784ms, environment 770ms)
+
+EXIT:0

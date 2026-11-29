@@ -1,0 +1,9 @@
+runtime_manifest_path=/Users/devin/dsh-fleet50-runtime/build-manifest.json
+required_candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564
+status=absent_during_static_validation
+binary_built_at=
+binary_sha256_verification=not_performed_no_manifest
+launch_timestamp=
+screenshot_timestamp=
+notes=No stale fleet49/fleet48 binary was used. Runtime validation is blocked unless the exact fleet50 manifest appears; static exact-source evidence is nevertheless deterministic for all reported residuals.
+final_poll=2026-11-29T08:47:22Z result=absent

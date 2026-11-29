@@ -1,0 +1,9 @@
+--- packages/client/ui-model-selection/src/client/ModelSelect.tsx:521-528 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+521:         <IconDataOutlineRegular className={css.triggerIcon} size={16} />
+522:         <span className={css.triggerLabel}>
+523:           {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'trigger', true)}
+524:         </span>
+525:         {effortLabel !== undefined && <span className={css.triggerEffort}>{effortLabel}</span>}
+526:         {busy
+527:           ? <StateDot state="ongoing" />
+528:           : <IconChevronDownOutlineRegular className={clsx(css.chevron, open && css.chevronOpen)} />}

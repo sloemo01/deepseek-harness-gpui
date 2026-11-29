@@ -1,0 +1,29 @@
+# exact candidate grep evidence
+commit=2af33fae601a4cfcadca2582fa313f4737286564
+
+## app ui-commands dependency/imports (empty means absent)
+
+## synthesized file/model slash rows in production main (empty means absent)
+
+## popup select production wiring in app (empty means absent)
+
+## catalog invalidation/removal in production main (empty means absent)
+
+## connection reset occurrences
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:3258:                            "event": "connection/reset",
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:7124:                } else if name == "connection/reset" {
+
+## definition identity in production main (empty means absent)
+
+## popup/canonical implementation exists only in crates
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-commands/src/units/u144b/mod.rs:228:pub fn filter_options(options: &[SelectOption], search: &str) -> Vec<SelectOption> {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-commands/src/units/u144b/mod.rs:260:pub struct PopupSelectController {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-commands/src/units/u144b/surface.rs:66:pub fn builtin_command_name(descriptor: &HostDescriptor) -> Option<BuiltinCommand> {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-commands/src/units/u144b/surface.rs:74:    builtin_command_name(descriptor).map_or_else(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-commands/src/units/u144b/surface.rs:255:        let builtin = builtin_command_name(descriptor);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:1679:pub fn popup_options(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:1773:pub struct ModelPopupBehavior {
+
+## command decision surface consumers outside ui-commands crate (empty means none)
+
+## input-trigger menu reducer usage in production app (empty means none)

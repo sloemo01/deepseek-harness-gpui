@@ -1,0 +1,43 @@
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:49-90
+    49	export const ReasoningRow = memo(function ReasoningRow({
+    50	  text: rawText, running, textInteractionSource = false, usePresentation, useDisclosure, renderSlot, t,
+    51	}: {
+    52	  text: string
+    53	  running: boolean
+    54	  textInteractionSource?: boolean
+    55	  useDisclosure: UseDisclosure
+    56	  usePresentation: UsePresentation
+    57	  t: ChatViewSlotProps['t']
+    58	} & Pick<PropsRenderSlots<'conversation.chat.reasoning.body'>, 'renderSlot'>) {
+    59	  const { expanded, toggle } = useDisclosure()
+    60	  const { text, hidden } = useMemo(() => {
+    61	    const text = reasoningText(rawText)
+    62	    return { text, hidden: text !== rawText && text.trim() === '' }
+    63	  }, [rawText])
+    64	  const summaryText = running ? latestCompletedParagraphFirstLine(text) : firstLine(text)
+    65	  const summary = useMemo(() => summaryText.replaceAll('**', ''), [summaryText])
+    66	  const preview = usePresentation(policy => !expanded && summary !== ''
+    67	    && (running || policy.settledReasoningPreview))
+    68	  const collapsedContent = useMemo(() => (
+    69	    <>
+    70	      <span className={css.separator} data-shimmer-decoration aria-hidden />
+    71	      <span className={css.summary} data-streaming={running || undefined}>
+    72	        <span className={css.summaryText}>
+    73	          <TextShimmer>{summary}</TextShimmer>
+    74	        </span>
+    75	      </span>
+    76	    </>
+    77	  ), [running, summary])
+    78	  const content = useMemo(() => expanded ? (
+    79	    <div className={css.thinkBody} data-text-interaction-source={textInteractionSource && !running ? '' : undefined}>
+    80	      {renderSlot('conversation.chat.reasoning.body', { rawText, text, running })}
+    81	    </div>
+    82	  ) : undefined, [expanded, renderSlot, running, rawText, text, textInteractionSource])
+    83	
+    84	  if (hidden) return null
+    85	
+    86	  return (
+    87	    <div
+    88	      className={css.root}
+    89	      data-variant="think"
+    90	      data-state={running ? 'running' : 'ok'}

@@ -1,0 +1,70 @@
+# packages/client/ui-conversation/src/client/skeleton/InputBar.tsx @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 154-174
+   154	  const continuable = subagent?.address.mode === 'continuable'
+   155	  const disabled = removed || inert || !live || blocked !== undefined
+   156	  const locked = disabled
+   157	  // The model seat is the ONE control a block leaves live: every block this
+   158	  // contract has is cleared by choosing a model, so locking it too would leave
+   159	  // the composer asking for the only thing it prevents. The other reasons to
+   160	  // be disabled do lock it — there is no session to choose a model for.
+   161	  const modelSeatLocked = removed || inert || !live
+   162	  const machineBusy = input?.phase === 'adjudicating' || input?.phase === 'submitting' || input?.phase === 'sending'
+   163	  // The message waits for the Host to accept it; Send shows progress instead of the arrow.
+   164	  const sending = input?.phase === 'sending'
+   165	  // The no-workspace surface remains the resident DOM node but acts as the
+   166	  // existing picker trigger. Message controls stay locked until a Session
+   167	  // exists; the trigger itself is read-only rather than disabled so pointer
+   168	  // and keyboard users can reach the recovery action.
+   169	  const workspaceTrigger = inert && !removed && onRequestWorkspace !== undefined
+   170	  const editorDisabled = removed || (locked && !workspaceTrigger)
+   171	  const editable = live && !locked && !machineBusy
+   172	  const steeringAvailable = subagent === null || subagent.address.mode === 'continuable'
+   173	  const canSteerQueue = !locked && !machineBusy && !commandMenuOpen && empty && running && steeringAvailable
+   174	    && input.queue.length > 0
+
+# lines 300-343
+   300	    return installDraftFilePicker(keyboard, gate, fileInputRef)
+   301	  }, [keyboard])
+   302	
+   303	  useEffect(() => {
+   304	    if (editor === null || keyboard === undefined) return
+   305	    return installDraftKeymap(editor, keyboard, gate)
+   306	  }, [editor, keyboard])
+   307	
+   308	  useEffect(() => {
+   309	    if (editor === null) return
+   310	    return installDraftKeyboardDismissal(editor, cardRef)
+   311	  }, [editor])
+   312	
+   313	  // A document paste outside an editable control addresses at most one
+   314	  // mounted composer; the shared route elects it from focus and the main
+   315	  // occurrence.
+   316	  useEffect(() => registerFileIntake({
+   317	    // The card is an unconditional descendant attached before this effect.
+   318	    card: cardRef.current as HTMLDivElement,
+   319	    occurrence,
+   320	    accepts: () => gate.current.canAcceptDrop,
+   321	    add: (files, directories) => { gate.current.intakeFiles(files, directories) },
+   322	  }), [registerFileIntake, occurrence])
+   323	
+   324	  // Button presses steal focus from the editor; suppress at mousedown so
+   325	  // typing continues seamlessly. Lexical's focus() carries preventScroll and
+   326	  // restores the previous selection, so no reveal is needed: the caret has
+   327	  // not moved, and the next keystroke gets the browser's native one.
+   328	  const keepFocus = (e: MouseEvent<HTMLButtonElement>): void => {
+   329	    keepDraftFocus(e, editor)
+   330	  }
+   331	
+   332	  const onCardMouseDown = (e: MouseEvent<HTMLDivElement>): void => {
+   333	    if (!editable || editor === null || e.button !== 0 || e.defaultPrevented) return
+   334	    const target = e.target
+   335	    if (!(target instanceof Element) || !e.currentTarget.contains(target)) return
+   336	    if (target.closest('[data-composer-overlay]') !== null) return
+   337	    if (scrollRef.current?.contains(target)) return
+   338	    const control = target.closest('button, a, input, select, textarea, [role="button"], [contenteditable], [tabindex]')
+   339	    if (control !== null && control !== e.currentTarget && e.currentTarget.contains(control)) return
+   340	    e.preventDefault()
+   341	    // Lexical's stored selection can lag behind native caret moves, so calling
+   342	    // editor.focus() on a focused editor can restore an older caret.
+   343	    if (document.activeElement !== editor.getRootElement()) focusDraftEditor(editor, revealSelection)

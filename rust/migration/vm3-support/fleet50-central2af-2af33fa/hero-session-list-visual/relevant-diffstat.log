@@ -1,0 +1,18 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 4690 +++++++++-----------
+ rust/crates/client/ui-agent-preset/Cargo.toml      |    9 +
+ .../ui-agent-preset/examples/browser_harness.rs    |   71 +
+ rust/crates/client/ui-agent-preset/src/browser.rs  |  409 ++
+ .../client/ui-agent-preset/src/browser_model.rs    |  277 ++
+ rust/crates/client/ui-agent-preset/src/lib.rs      |    6 +
+ .../ui-agent-preset/src/units/u154a/style.rs       |   26 +
+ .../ui-agent-preset/src/units/u154a/views.rs       |  189 +-
+ .../src/units/u119b/input_facade.rs                |   91 +-
+ .../ui-conversation/src/units/u119c/input_bar.rs   |  239 +-
+ .../client/ui-conversation/src/units/u119c/mod.rs  |    5 +-
+ .../src/units/u119c/prompt_error.rs                |   72 -
+ .../ui-conversation/src/units/u121c/contracts.rs   |   17 -
+ .../client/ui-conversation/src/units/u121c/mod.rs  |   49 +-
+ .../ui-conversation/src/units/u125a/file_intake.rs |   69 -
+ .../client/ui-conversation/src/units/u125a/mod.rs  |    9 +-
+ .../client/ui-workspace/src/units/u165c/view.rs    |  196 +-
+ 17 files changed, 3289 insertions(+), 3135 deletions(-)

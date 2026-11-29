@@ -1,0 +1,620 @@
+--- packages/client/ui-commands/src/client/service.ts:1-15
+     1	/**
+     2	 * CommandUiRuntime (`ctx.commandUi`): the '/' command source over the
+     3	 * session-keyed directory, the client-contribution registry, and the
+     4	 * per-session popupSelect controllers. Candidate synthesis merges the host
+     5	 * catalog with contributions by availability, gives built-in Host rows their
+     6	 * localized face (presentation.ts), then position-filters; an empty query
+     7	 * lists the Add and Commands sections in usage order, a typed query ranks
+     8	 * every row through the shared search filter (`dsh-util-text-search`) over
+     9	 * name and label. Descriptions stay unmatched: this source shares one menu and
+    10	 * its default highlight with other sources, so a description-only hit would
+    11	 * take Enter from a name another group matched. A host/contribution name collision fails loud. Every
+    12	 * execute addresses the session's agent by sessionId — sessions are always
+    13	 * agent-backed.
+    14	 * Catalog RPCs retain an existing Client Session through completion and
+    15	 * wait for its initial history open to succeed before contacting the Host.
+
+--- packages/client/ui-commands/src/client/service.ts:99-132
+    99	    this.directory = new CommandDirectory(async (sessionId) => {
+   100	      const sessions = this.sessions()
+   101	      if (sessions.subagentAddress(sessionId) !== undefined) return []
+   102	      if (sessions.binding(sessionId) === undefined) {
+   103	        throw new Error(`command catalog requires a retained session "${sessionId}"`)
+   104	      }
+   105	      return sessions.using(sessionId, { source: 'commandCatalog' }, async (reference) => {
+   106	        const state = reference.binding.session.getSnapshot()
+   107	        if (state.openState !== 'open') {
+   108	          throw state.openError ?? new Error(`session "${sessionId}" is not open`)
+   109	        }
+   110	        const result = await ctx.remote.commands.list(sessionId)
+   111	        if (!result.ok) throw new Error(`command.list failed: ${result.error.code}: ${result.error.message}`)
+   112	        return result.value
+   113	      })
+   114	    })
+   115	    const inputTriggers = ctx.get('inputTriggers')
+   116	    if (inputTriggers === undefined) throw new Error('ui-commands: slash service unavailable')
+   117	    ctx.effect(() => inputTriggers.registerSource({
+   118	      trigger: '/',
+   119	      name: 'command',
+   120	      candidates: (session, req) => this.candidates(session, req),
+   121	      onPick: pick => this.dispatch(pick),
+   122	      matchSpace: (session, token) => this.matchSpace(session, token),
+   123	      matchClaim: (session, token, signal) => this.matchClaim(session, token, signal),
+   124	      matchEnter: (session, line, signal, envelope) => this.matchEnter(session, line, signal, envelope),
+   125	      warm: (session) => { this.directory.warm(session.sessionId) },
+   126	    }), 'command: slash source')
+   127	    ctx.remote.$on('commands/change', () => { this.directory.invalidateAll() })
+   128	    // A preset switch changes which commands one session's agent resolves and
+   129	    // registers nothing globally. Drop that key's old composition before
+   130	    // prewarming so a newly opened menu waits for the replacement catalog.
+   131	    ctx.remote.$on('agent-preset/selected', (sessionId) => { this.directory.resetSession(sessionId) })
+   132	    ctx.on('connection/reset', () => { this.directory.resetConnected() })
+
+--- packages/client/ui-commands/src/client/service.ts:221-260
+   221	  /**
+   222	   * Menu candidates: host catalog + contribution availability, built-in rows
+   223	   * localized, then position filtering; sections for an empty query, the
+   224	   * shared search filter for a typed one.
+   225	   */
+   226	  private async candidates(session: ClientSessionContext, req: CandidateRequest): Promise<readonly InputTriggerCandidate[]> {
+   227	    const list = await this.directory.ensureReady(session.sessionId, req.signal)
+   228	    const rows: InputTriggerCandidate[] = []
+   229	    const seen = new Set<string>()
+   230	    for (const c of list) {
+   231	      seen.add(c.name)
+   232	      rows.push({
+   233	        name: c.name,
+   234	        ...(builtinRowFace(c, this.t) ?? { description: c.description }),
+   235	        ...(c.input !== undefined ? { hint: c.input.hint } : {}),
+   236	      })
+   237	    }
+   238	    for (const contribution of this.live.contributions.values()) {
+   239	      if (!contribution.available(session)) continue
+   240	      if (seen.has(contribution.name)) {
+   241	        throw new Error(`ui-commands: contribution /${contribution.name} collides with a host command`)
+   242	      }
+   243	      rows.push({
+   244	        name: contribution.name,
+   245	        ...(contribution.label === undefined ? {} : { label: contribution.label() }),
+   246	        ...(contribution.description === undefined ? {} : { description: contribution.description() }),
+   247	        ...(contribution.icon === undefined ? {} : { icon: contribution.icon }),
+   248	      })
+   249	    }
+   250	    const visible = rows.filter(c => req.position === 'leading' || c.hint === undefined)
+   251	    return req.query === '' ? sectionRows(visible, this.t) : new TextSearchIndex(visible, row => ({ fuzzy: [row.name, row.label] })).search(req.query)
+   252	  }
+   253	
+   254	  /** Decision table, menu column: contribution/decorated-host → popup or action; host input → claim; host bare → detached execute. */
+   255	  private dispatch(pick: InputTriggerPick): PickOutcome {
+   256	    const name = pick.candidate.name
+   257	    const contribution = this.live.contributions.get(name)
+   258	    if (contribution !== undefined && contribution.available(pick.session)) {
+   259	      this.invoke(name, contribution.ui, pick.session, { via: 'menu', span: pick.span })
+   260	      return 'handled'
+
+--- packages/client/ui-commands/src/client/directory.ts:55-147
+    55	  resolve(sessionId: SessionId, name: string): CommandDescriptor | undefined {
+    56	    const entry = this.entries.get(sessionId)
+    57	    if (entry === undefined || entry.state !== 'ready') return undefined
+    58	    return resolveCommand(name, entry.commands)
+    59	  }
+    60	
+    61	  /** Soft invalidation (commands-changed): background repull on every touched key; ready snapshots keep serving. */
+    62	  invalidateAll(): void {
+    63	    for (const key of this.entries.keys()) void this.refresh(key)
+    64	  }
+    65	
+    66	  /**
+    67	   * Drop one Session's obsolete composition-specific snapshot and prewarm its replacement.
+    68	   * @param sessionId - Session whose effective command composition changed.
+    69	   */
+    70	  resetSession(sessionId: SessionId): void {
+    71	    const entry = this.entry(sessionId)
+    72	    entry.state = 'cold'
+    73	    entry.commands = []
+    74	    entry.lastError = undefined
+    75	    void this.refresh(sessionId)
+    76	  }
+    77	
+    78	  /**
+    79	   * Hard reset on reconnect: every entry drops its snapshot (the agent world
+    80	   * may have changed shape across the generation) and prewarms.
+    81	   */
+    82	  resetConnected(): void {
+    83	    for (const [key, entry] of this.entries) {
+    84	      entry.state = 'cold'
+    85	      entry.commands = []
+    86	      void this.refresh(key)
+    87	    }
+    88	  }
+    89	
+    90	  /**
+    91	   * Fire-and-forget prewarm of one session (the command source's scope-birth
+    92	   * warm hook lands here).
+    93	   * @param sessionId - session key.
+    94	   */
+    95	  warm(sessionId: SessionId): void {
+    96	    const entry = this.entry(sessionId)
+    97	    if (entry.state === 'cold' || entry.state === 'failed') void this.refresh(sessionId)
+    98	  }
+    99	
+   100	  /**
+   101	   * Start one pull for one session. Publishes ready/failed only while it is
+   102	   * still the key's latest pull (epoch guard); a ready snapshot is not
+   103	   * demoted while the pull flies.
+   104	   * @param sessionId - session key.
+   105	   * @returns settled when this pull's outcome is published or discarded.
+   106	   */
+   107	  async refresh(sessionId: SessionId): Promise<void> {
+   108	    const entry = this.entry(sessionId)
+   109	    const epoch = ++entry.epoch
+   110	    if (entry.state !== 'ready') entry.state = 'pending'
+   111	    try {
+   112	      const commands = await this.fetchCommands(sessionId)
+   113	      if (epoch !== entry.epoch) return
+   114	      entry.commands = commands
+   115	      entry.state = 'ready'
+   116	      entry.lastError = undefined
+   117	    } catch (error) {
+   118	      if (epoch !== entry.epoch) return
+   119	      entry.commands = []
+   120	      entry.state = 'failed'
+   121	      entry.lastError = error
+   122	    } finally {
+   123	      if (epoch === entry.epoch) notifyWaiters(entry)
+   124	    }
+   125	  }
+   126	
+   127	  /**
+   128	   * Strong-wait until one session's catalog is servable (the enter-
+   129	   * adjudication "directory must be reached" rule): ready returns at once;
+   130	   * cold/failed launch a fresh pull; pending joins the flying one. Rejects
+   131	   * when the awaited pull fails or the signal aborts.
+   132	   * @param sessionId - session key.
+   133	   * @param signal - attempt-scoped abort (the SubmitAttempt signal).
+   134	   * @returns the hot command snapshot.
+   135	   */
+   136	  async ensureReady(sessionId: SessionId, signal: AbortSignal): Promise<readonly CommandDescriptor[]> {
+   137	    const entry = this.entry(sessionId)
+   138	    while (true) {
+   139	      if (entry.state === 'ready') return entry.commands
+   140	      if (entry.state !== 'pending') void this.refresh(sessionId)
+   141	      await settled(entry, signal)
+   142	      if (entry.state === 'failed') {
+   143	        throw new Error(`command directory warmup failed: ${entry.lastError instanceof Error ? entry.lastError.message : String(entry.lastError)}`)
+   144	      }
+   145	      // Still pending (the awaited pull was superseded) → wait for the winner.
+   146	    }
+   147	  }
+
+--- packages/client/ui-commands/src/client/presentation.ts:15-22
+    15	/** The menu's two sections. */
+    16	export type MenuSection = 'add' | 'commands'
+    17	
+    18	/** Row names per section, highest usage first; rows outside both lists close the Commands section in catalog order. */
+    19	const SECTION_ROWS: Readonly<Record<MenuSection, readonly string[]>> = {
+    20	  add: ['file', 'goal', 'plan', 'feedback'],
+    21	  commands: ['compact', 'permission', 'model', 'export'],
+    22	}
+
+--- packages/client/ui-commands/src/client/presentation.ts:40-64
+    40	/** Built-in Host commands whose client face this package owns. */
+    41	const HOST_FACES: ReadonlyMap<BuiltinCommandName, HostFace> = new Map([
+    42	  hostFace('goal', IconGoalOutlineRegular),
+    43	  hostFace('plan', IconPlanOutlineRegular),
+    44	  hostFace('feedback', IconPaperPlaneOutlineRegular),
+    45	  hostFace('compact', IconCompactOutlineRegular),
+    46	  hostFace('permission', PermissionIconFullAccessRegular),
+    47	  hostFace('export', IconDownloadOutlineRegular),
+    48	])
+    49	
+    50	/**
+    51	 * The localized menu face of a catalog row.
+    52	 * @param descriptor - effective Host command descriptor.
+    53	 * @param t - the `command` namespace translator.
+    54	 * @returns title, description, and glyph for a built-in command; undefined
+    55	 * for any other row, which keeps its catalog description.
+    56	 */
+    57	export function builtinRowFace(
+    58	  descriptor: CommandDescriptor,
+    59	  t: TranslateNS<'command'>,
+    60	): Pick<InputTriggerCandidate, 'label' | 'description' | 'icon'> | undefined {
+    61	  const name = builtinCommandName(descriptor)
+    62	  const face = name === undefined ? undefined : HOST_FACES.get(name)
+    63	  return face === undefined ? undefined : { label: t(face.label), description: t(face.description), icon: face.icon }
+    64	}
+
+--- packages/client/ui-commands/src/client/presentation.ts:74-86
+    74	export function sectionRows(rows: readonly InputTriggerCandidate[], t: TranslateNS<'command'>): readonly InputTriggerCandidate[] {
+    75	  const listed = new Set([...SECTION_ROWS.add, ...SECTION_ROWS.commands])
+    76	  const byName = new Map(rows.map(row => [row.name, row]))
+    77	  const pick = (names: readonly string[]): InputTriggerCandidate[] =>
+    78	    names.flatMap((name) => {
+    79	      const row = byName.get(name)
+    80	      return row === undefined ? [] : [row]
+    81	    })
+    82	  const add = pick(SECTION_ROWS.add).map(row => ({ ...row, section: t('section.add') }))
+    83	  const commands = [...pick(SECTION_ROWS.commands), ...rows.filter(row => !listed.has(row.name))]
+    84	    .map(row => ({ ...row, section: t('section.commands') }))
+    85	  return [...add, ...commands]
+    86	}
+
+--- packages/client/ui-commands/src/client/popup.ts:92-102
+    92	/**
+    93	 * Filter and rank rows within each group: labels match fuzzily, details as substrings.
+    94	 * Blank search keeps every row; groups keep their order.
+    95	 * @param options - the loaded rows.
+    96	 * @param search - the shell's search text.
+    97	 * @returns the original option objects in the order shown and used for selection.
+    98	 */
+    99	export function filterOptions(options: readonly SelectOption[], search: string): readonly SelectOption[] {
+   100	  return groupOptions(options).flatMap(group =>
+   101	    new TextSearchIndex(group.rows, option => ({ fuzzy: [option.label], substring: [option.detail] })).search(search))
+   102	}
+
+--- packages/client/ui-commands/src/client/popup.ts:132-189
+   132	/**
+   133	 * Headless controller of one session's popupSelect shell. Late settlements
+   134	 * lose their write rights through binding identity: dismiss/dispose/reopen
+   135	 * swap the binding, so a settling options fetch or onSelect that no longer
+   136	 * matches writes nothing and consumes nothing.
+   137	 */
+   138	export class PopupSelectController<TCtx = unknown> {
+   139	  /** Shell state store (the overlay component subscribes here). */
+   140	  readonly state: SnapshotStore<PopupState> = createSnapshotStore<PopupState>(CLOSED)
+   141	  private binding: OpenBinding<TCtx> | null = null
+   142	
+   143	  /**
+   144	   * @param deps - session-wiring callbacks (token consumption + composer focus).
+   145	   */
+   146	  constructor(private readonly deps: PopupSelectDeps) {}
+   147	
+   148	  /**
+   149	   * Open the shell for one command: publish pending state and fetch options
+   150	   * once through the business spec. A reopen supersedes the previous shell
+   151	   * (its options fetch is aborted, its late settlements are dropped).
+   152	   * @param command - command name the shell serves.
+   153	   * @param spec - the registered popupSelect spec.
+   154	   * @param context - open-time context snapshot, handed verbatim to options/onSelect.
+   155	   * @param segment - open-time token segment snapshot for post-select consumption.
+   156	   */
+   157	  open(command: string, spec: PopupSpec<TCtx>, context: TCtx, segment: TokenSegment): void {
+   158	    const searchLabels = spec.searchLabels?.() ?? null
+   159	    this.binding?.abort.abort()
+   160	    const binding: OpenBinding<TCtx> = { command, spec, context, segment, abort: new AbortController() }
+   161	    this.binding = binding
+   162	    this.state.set({ ...CLOSED, open: true, command, searchLabels })
+   163	    this.load(binding)
+   164	  }
+   165	
+   166	  /** Run the one options fetch of a binding; settlement rights die with the binding. */
+   167	  private load(binding: OpenBinding<TCtx>): void {
+   168	    binding.spec.options(binding.context, binding.abort.signal).then(
+   169	      (options) => {
+   170	        if (this.binding !== binding) return
+   171	        const current = this.state.getSnapshot()
+   172	        this.state.set({ ...current, status: 'ready', options, active: currentIndex(options, current.search), error: null })
+   173	      },
+   174	      (error: unknown) => {
+   175	        if (this.binding !== binding) return
+   176	        console.error(`[ui-commands] popupSelect options failed for /${binding.command}:`, error)
+   177	        this.state.set({ ...this.state.getSnapshot(), status: 'failed', options: [], active: 0, error: errorText(error) })
+   178	      },
+   179	    )
+   180	  }
+   181	
+   182	  /** Re-run a failed options fetch (search survives; no-op unless status is 'failed'). */
+   183	  retry(): void {
+   184	    const binding = this.binding
+   185	    const s = this.state.getSnapshot()
+   186	    if (binding === null || !s.open || s.status !== 'failed') return
+   187	    this.state.set({ ...s, status: 'pending', error: null })
+   188	    this.load(binding)
+   189	  }
+
+--- packages/client/ui-conversation/src/client/apply.ts:302-310
+   302	  ctx.inject(['commandUi'], (scope) => {
+   303	    const commands = scope.get('commandUi') as FileCommandRegistry
+   304	    scope.effect(() => commands.register({
+   305	      name: 'file',
+   306	      label: () => t('input.file'),
+   307	      icon: IconPaperclipOutlineRegular,
+   308	      available: session => inputHub.canPickFiles(session.sessionId),
+   309	      ui: { kind: 'action', run: (session) => { inputHub.pickFiles(session.sessionId) } },
+   310	    }), 'ui-conversation: File action')
+
+--- packages/client/ui-conversation/src/client/apply.ts:546-558
+   546	        toggleCommandMenu: inputTriggers === undefined
+   547	          ? undefined
+   548	          : (selection) => {
+   549	            shell.dismissPopup()
+   550	            const snapshot = shell.snapshot
+   551	            inputTriggers.toggleSource('command', {
+   552	              trigger: '/',
+   553	              query: '',
+   554	              quoted: false,
+   555	              position: snapshot.draft.slice(0, selection.start).trim() === '' ? 'leading' : 'inline',
+   556	              span: { ...selection, draftRev: snapshot.draftRev },
+   557	            })
+   558	          },
+
+--- packages/client/ui-model-selection/src/client/index.ts:124-164
+   124	  // Entry 1: the /model popupSelect over the shared directory.
+   125	  ctx.inject(['commandUi', 'modelDirectories'], (scope: ClientContext) => {
+   126	    const command = scope.get('commandUi') as CommandUiContract
+   127	    const models = scope.modelDirectories
+   128	    const sessions = scope.sessions
+   129	    scope.effect(() => command.register({
+   130	      name: 'model',
+   131	      label: () => t('command.label'),
+   132	      description: () => t('command.description'),
+   133	      icon: IconDataOutlineRegular,
+   134	      available: session => sessions.subagentAddress(session.sessionId) === undefined,
+   135	      ui: {
+   136	        kind: 'popupSelect',
+   137	        searchLabels: () => ({
+   138	          placeholder: t('search.placeholder'),
+   139	          empty: t('empty.models'),
+   140	          noResults: t('search.empty'),
+   141	        }),
+   142	        options: async (session) => {
+   143	          if (sessions.subagentAddress(session.sessionId) !== undefined) {
+   144	            throw new Error('model selection is unavailable for addressed subagent sessions')
+   145	          }
+   146	          return optionsOf(await models.directoryFor(session.sessionId).load(), t)
+   147	        },
+   148	        onSelect: async (option, session) => {
+   149	          if (sessions.subagentAddress(session.sessionId) !== undefined) {
+   150	            throw new Error('model selection is unavailable for addressed subagent sessions')
+   151	          }
+   152	          const directory = models.directoryFor(session.sessionId)
+   153	          const selection = selectionOf(directory.store.getSnapshot(), option.id)
+   154	          if (selection === undefined) {
+   155	            throw new Error('this provider\'s catalog failed to load — pick a model from a loaded group')
+   156	          }
+   157	          const result = await directory.select(selection)
+   158	          if (!result.ok) {
+   159	            if (result.error.code === 'session/writer-held') throw new Error(t('error.sessionInUse'))
+   160	            throw result.error
+   161	          }
+   162	        },
+   163	      },
+   164	    }), 'ui-model-selection: /model contribution')
+
+--- packages/client/ui-permission-presets/src/client/index.ts:186-201
+   186	  ctx.effect(() => command.decorate({
+   187	    name: 'permission',
+   188	    // The Session's current value alone decides availability. A missing catalog
+   189	    // surfaces through `options()`, which keeps the picker's own retry entry
+   190	    // reachable after a failed read instead of hiding the command.
+   191	    available: session => selectionOf(sessionFor(session)) !== undefined,
+   192	    ui: {
+   193	      kind: 'popupSelect',
+   194	      options: async (session) => {
+   195	        const selection = selectionOf(sessionFor(session))
+   196	        if (selection === undefined) throw new Error('permission presets are not available on this host')
+   197	        return optionsOf(await catalog.load(), selection.currentValue, t)
+   198	      },
+   199	      onSelect: (option, session) => submit(session.sessionId, option.id).then(() => undefined),
+   200	    },
+   201	  }), 'ui-permission: /permission decoration')
+
+--- packages/client/ui-skill/src/client/index.ts:135-157
+   135	    const entry: CatalogFetch = { promise, abort }
+   136	    fetches.set(sessionId, entry)
+   137	    promise.then(
+   138	      // Settled snapshot backs the synchronous lexicon reads.
+   139	      (skills) => {
+   140	        entry.settled = skills
+   141	        notifyLexicon(sessionId)
+   142	      },
+   143	      // A failed fetch must not poison the key: the next consumer retries.
+   144	      () => {
+   145	        if (fetches.get(sessionId) === entry) fetches.delete(sessionId)
+   146	      },
+   147	    )
+   148	    return entry
+   149	  }
+   150	
+   151	  const invalidate = (key: SessionId): void => {
+   152	    const entry = fetches.get(key)
+   153	    if (entry === undefined) return
+   154	    fetches.delete(key)
+   155	    entry.abort.abort()
+   156	    notifyLexicon(key)
+   157	  }
+
+--- packages/client/ui-skill/src/client/index.ts:167-190
+   167	  const source = {
+   168	    trigger: '/',
+   169	    name: 'skill',
+   170	    order: 2,
+   171	    async candidates(session, { query, signal }) {
+   172	      if (sessions.subagentAddress(session.sessionId) !== undefined) return []
+   173	      const skills = await fetchCatalog(session.sessionId).promise
+   174	      // Superseded keystroke: the shared fetch stays warm, this caller yields.
+   175	      if (signal.aborted) return []
+   176	      // The same filter as the command group of this menu, over names only.
+   177	      return new TextSearchIndex(skills, skill => ({ fuzzy: [skill.name] })).search(query)
+   178	        .map(skill => ({
+   179	          name: skill.name,
+   180	          // The user-only marker rides the description (the menu's only
+   181	          // secondary text); `hint` is the claim-state ghost text, not a badge.
+   182	          description: skill.modelInvocable ? skill.description : `${t('menu.userOnly')} · ${skill.description}`,
+   183	        }))
+   184	    },
+   185	    warm(session) {
+   186	      // Fire-and-forget scope-birth prewarm; the shared fetch reports
+   187	      // through candidates.
+   188	      if (sessions.subagentAddress(session.sessionId) !== undefined) return
+   189	      fetchCatalog(session.sessionId).promise.catch(() => {})
+   190	    },
+
+--- packages/client/ui-skill/src/client/index.ts:247-255
+   247	  const inputTriggers = ctx.get('inputTriggers') as InputTriggerServiceContract
+   248	  // A preset decides which skill providers an agent reads, so a switched
+   249	  // session's cached catalog belongs to the composition it no longer runs.
+   250	  ctx.remote.$on('agent-preset/selected', invalidate)
+   251	  // The Host announces every manager operation after its reload without
+   252	  // naming what changed, and a switched plugin may register providers in the
+   253	  // global layer every session reads, so each one drops every cached catalog.
+   254	  ctx.remote.$on('plugin-manager/changed', clearAll)
+   255	  ctx.on('connection/reset', clearAll)
+
+--- packages/client/ui-input-trigger/src/core/menu.ts:94-129
+    94	export const menuReduce: MenuReduce = (state, ev) => {
+    95	  switch (ev.type) {
+    96	    case 'hit': {
+    97	      if (ev.hit === null) return closed(state)
+    98	      return {
+    99	        open: true,
+   100	        hit: ev.hit,
+   101	        generation: state.generation + 1,
+   102	        // Items and highlight survive the refinement (stale-while-revalidate):
+   103	        // the previous query's candidates stay rendered with the highlight
+   104	        // parked where it was while the new fetch runs, and the settled
+   105	        // generation replaces the items and revalidates the highlight
+   106	        // wholesale. Pending status still fences picks off the stale rows.
+   107	        groups: state.groups.map(g => ({ ...g, status: 'pending' })),
+   108	        highlight: state.highlight,
+   109	      }
+   110	    }
+   111	    case 'source-settled': {
+   112	      if (!state.open || ev.generation !== state.generation) return state
+   113	      const idx = state.groups.findIndex(g => g.source === ev.source)
+   114	      if (idx < 0) return state
+   115	      const items: readonly InputTriggerCandidate[] = ev.items ?? []
+   116	      const groups = state.groups.map((g, i) =>
+   117	        i === idx ? { ...g, status: 'ready' as const, items } : g)
+   118	      if (allReadyEmpty(groups)) return closed(state)
+   119	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   120	      return { ...state, groups, highlight }
+   121	    }
+   122	    case 'source-failed': {
+   123	      if (!state.open || ev.generation !== state.generation) return state
+   124	      if (!state.groups.some(g => g.source === ev.source)) return state
+   125	      const groups = state.groups.filter(g => g.source !== ev.source)
+   126	      if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)
+   127	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   128	      return { ...state, groups, highlight }
+   129	    }
+
+--- packages/client/ui-input-trigger/src/client/MenuView.tsx:137-154
+   137	        {state.groups.map(group => (group.status === 'ready' && group.items.length === 0)
+   138	          ? null
+   139	          : (
+   140	            <Fragment key={group.source}>
+   141	              {/* Source names key the dictionary open-endedly: the lookup chain
+   142	                  returns an unknown key verbatim, so an unregistered source
+   143	                  shows its raw name — hence the cast past the typed key union. */}
+   144	              {group.showGroupTitle === false || group.items.some(item => item.section !== undefined)
+   145	                ? null
+   146	                : <div className={css.groupTitle} role="presentation" data-source={group.source}>{t(group.source as MenuKey)}</div>}
+   147	              {group.status === 'pending' && group.items.length === 0
+   148	                ? (
+   149	                  <div role="status" aria-label={t('loading')} data-source={group.source}>
+   150	                    <div className={css.skeletonRow}><span className={css.skeletonBar} style={{ width: '32%' }} /></div>
+   151	                    <div className={css.skeletonRow}><span className={css.skeletonBar} style={{ width: '48%' }} /></div>
+   152	                  </div>
+   153	                )
+   154	                : group.items.map((item, index) => {
+
+--- packages/client/ui-conversation/src/client/input/facade.ts:96-102
+    96	/** Guard tier from the machine phase. */
+    97	function guardOf(phase: InputState['phase']): 'plain' | 'claimed' | 'frozen' {
+    98	  switch (phase) {
+    99	    case 'plain': return 'plain'
+   100	    case 'claimed': return 'claimed'
+   101	    default: return 'frozen' // adjudicating / submitting / sending
+   102	  }
+
+--- packages/client/ui-conversation/src/client/input/facade.ts:256-260
+   256	    const caret = this.projection.caret
+   257	    if (caret !== null) {
+   258	      this.deps.inputTriggers?.()?.track(
+   259	        this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev,
+   260	      )
+
+--- packages/client/ui-conversation/src/client/input/facade.ts:498-500
+   498	    if (frozen(this.snapshot.phase)) {
+   499	      this.deps.popup?.()?.dismiss()
+   500	      this.deps.inputTriggers?.()?.track(this.projection.detectText, 0, { tier: 'frozen' }, this.rev)
+
+--- packages/interaction/commands/src/types.ts:56-66
+    56	/** Handler-free immutable command view returned to UI adapters. */
+    57	export interface CommandDescriptor {
+    58	  /** Stable plugin-owned identity; absent for definitions without identity-based client behavior. */
+    59	  readonly definitionId?: CommandDefinitionId
+    60	  /** Lowercase command name without the leading slash. */
+    61	  readonly name: string
+    62	  /** Human-readable summary used in discovery UI. */
+    63	  readonly description: string
+    64	  /** Optional free-form input hint advertised to capable clients. */
+    65	  readonly input?: CommandInputDescriptor
+    66	}
+
+--- packages/interaction/commands/src/builtin.ts:37-49
+    37	/**
+    38	 * Resolve typed spelling without overriding an exact scoped command name.
+    39	 * @param token - typed name without its leading slash.
+    40	 * @param descriptors - effective descriptors in the receiving Agent's catalog.
+    41	 * @returns the matching descriptor; aliases only select their first-party definition.
+    42	 */
+    43	export function resolveCommand(token: string, descriptors: readonly CommandDescriptor[]): CommandDescriptor | undefined {
+    44	  const exact = descriptors.find(descriptor => descriptor.name === token)
+    45	  if (exact !== undefined) return exact
+    46	  const name = TOKEN_ALIASES.get(token)
+    47	  if (name === undefined) return undefined
+    48	  return descriptors.find(descriptor => descriptor.definitionId === BUILTINS[name])
+    49	}
+
+--- packages/util/text-search/src/index.ts:183-230
+   183	function fuzzyNameScore(term: Term, name: PreparedName): number | undefined {
+   184	  if (!inOrder(term.folded, name.folded)) return undefined
+   185	  if (name.starts === undefined) {
+   186	    const starts: number[] = []
+   187	    let index = 0
+   188	    for (const char of name.stripped) {
+   189	      if (wordStart(name.stripped, index)) starts.push(index)
+   190	      index += char.length
+   191	    }
+   192	    name.starts = starts
+   193	  }
+   194	  const first = codePointAt(term.stripped, 0).toLowerCase()
+   195	  let best: number | undefined
+   196	  for (const start of name.starts) {
+   197	    if (codePointAt(name.stripped, start).toLowerCase() !== first) continue
+   198	    let tail = name.tails.get(start)
+   199	    if (tail === undefined) {
+   200	      // An uncached target: fuzzysort's own target cache would grow with every distinct name for the process lifetime.
+   201	      tail = fuzzysort.prepare(name.stripped.slice(start))
+   202	      name.tails.set(start, tail)
+   203	    }
+   204	    const result = fuzzysort.single(term.stripped, tail)
+   205	    if (result !== null && wordStart(name.stripped, start + (result.indexes[0] as number))) {
+   206	      best = best === undefined ? result.score : Math.max(best, result.score)
+   207	    }
+   208	  }
+   209	  return best
+   210	}
+   211	
+   212	/** The best score of one term over one item's keys, or undefined when no key matches. */
+   213	function termScore(term: Term, keys: PreparedKeys): number | undefined {
+   214	  let best: number | undefined
+   215	  const take = (score: number): void => { best = best === undefined ? score : Math.max(best, score) }
+   216	  for (const name of keys.fuzzy) {
+   217	    const at = name.folded.indexOf(term.folded)
+   218	    if (at === 0) take(FUZZY_PREFIX)
+   219	    else if (at > 0) take(FUZZY_SUBSTRING)
+   220	    else {
+   221	      const score = fuzzyNameScore(term, name)
+   222	      // A fuzzysort score of 1 is reserved for exact matches, which the prefix tier already took.
+   223	      if (score !== undefined) take(FUZZY_SUBSEQUENCE + Math.min(score, 0.99))
+   224	    }
+   225	  }
+   226	  for (const text of keys.substring) {
+   227	    if (text.includes(term.folded)) take(SUBSTRING)
+   228	  }
+   229	  return best
+   230	}

@@ -1,0 +1,885 @@
+-- rust/apps/dsh-gpui/src/main.rs:3414-3422 at 2af33fae601a4cfcadca2582fa313f4737286564
+  3414	/// Generated `settings/mutate` arguments. Optional revisions are absent from
+  3415	/// the object, matching the oracle's `undefined` wire semantics exactly.
+  3416	pub(crate) fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {
+  3417	    let mut args = json!({ "ns": ns, "ops": ops });
+  3418	    if let Some(revision) = expected_revision {
+  3419	        args["expectedRevision"] = json!(revision);
+  3420	    }
+  3421	    args
+  3422	}
+
+-- rust/apps/dsh-gpui/src/main.rs:3738-3744 at 2af33fae601a4cfcadca2582fa313f4737286564
+  3738	            }
+  3739	        }
+  3740	        "settings/mutate" => named(method, args, &["ns", "ops", "expectedRevision"]),
+  3741	        "settings/update" => named(method, args, &["ns", "patch", "expectedRevision"]),
+  3742	        "settings/replace" => named(method, args, &["ns", "section", "expectedRevision"]),
+  3743	        "credentials/describe" => named(method, args, &["refs"]),
+  3744	        "credentials/set" => named(method, args, &["ref", "value"]),
+
+-- rust/apps/dsh-gpui/src/main.rs:5833-5877 at 2af33fae601a4cfcadca2582fa313f4737286564
+  5833	        let transcript_bridge = host_bridge.clone();
+  5834	        let transcript_events = host_events.clone();
+  5835	        let transcript_settings = cx.new(|_| {
+  5836	            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+  5837	                let (key, value) = match selection {
+  5838	                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+  5839	                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+  5840	                        ("collapseTiming", timing.as_str())
+  5841	                    }
+  5842	                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+  5843	                        ("foldedReplies", replies.as_str())
+  5844	                    }
+  5845	                };
+  5846	                transcript_bridge.spawn_rpc(
+  5847	                    "settings/mutate",
+  5848	                    vec![
+  5849	                        json!("ui-chat"),
+  5850	                        json!([{ "op": "set", "path": [key], "value": value }]),
+  5851	                    ],
+  5852	                    transcript_events.clone(),
+  5853	                );
+  5854	            }))
+  5855	        });
+  5856	        let enter_bridge = host_bridge.clone();
+  5857	        let enter_events = host_events.clone();
+  5858	        let enter_behavior_row = cx.new(|cx| {
+  5859	            EnterBehaviorRow::new(
+  5860	                InputSubmitMode::Queue,
+  5861	                move |behavior| {
+  5862	                    let value = match behavior {
+  5863	                        InputSubmitMode::Queue => "queue",
+  5864	                        InputSubmitMode::Steer => "steer",
+  5865	                    };
+  5866	                    enter_bridge.spawn_rpc(
+  5867	                        "settings/mutate",
+  5868	                        vec![
+  5869	                            json!("ui-conversation"),
+  5870	                            json!([{ "op": "set", "path": ["busyEnter"], "value": value }]),
+  5871	                        ],
+  5872	                        enter_events.clone(),
+  5873	                    );
+  5874	                },
+  5875	                cx,
+  5876	            )
+  5877	        });
+
+-- rust/apps/dsh-gpui/src/main.rs:5895-5923 at 2af33fae601a4cfcadca2582fa313f4737286564
+  5895	        let permission_picker = cx.new(|cx| {
+  5896	            PermissionPicker::new(
+  5897	                PermissionSurface::Settings {
+  5898	                    configured: None,
+  5899	                    revision: 0,
+  5900	                    writable: false,
+  5901	                },
+  5902	                locale,
+  5903	                cx,
+  5904	            )
+  5905	        });
+  5906	        let permission_events = cx.subscribe(&permission_picker, |this, _, mutation, cx| {
+  5907	            this.select_permission_preset(mutation.clone(), cx);
+  5908	        });
+  5909	        let permission_session_picker = cx.new(|cx| {
+  5910	            PermissionPicker::new(
+  5911	                PermissionSurface::Session {
+  5912	                    current: String::new(),
+  5913	                    locked: true,
+  5914	                    compact: false,
+  5915	                },
+  5916	                locale,
+  5917	                cx,
+  5918	            )
+  5919	        });
+  5920	        let permission_session_events =
+  5921	            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+  5922	                this.select_session_permission_preset(mutation.clone(), cx);
+  5923	            });
+
+-- rust/apps/dsh-gpui/src/main.rs:6697-6766 at 2af33fae601a4cfcadca2582fa313f4737286564
+  6697	    fn project_permission_picker(&mut self, cx: &mut Context<Self>) {
+  6698	        let configured = self
+  6699	            .setting("permission", "defaultPreset")
+  6700	            .and_then(Value::as_str)
+  6701	            .map(str::to_owned);
+  6702	        let revision = self
+  6703	            .settings_values
+  6704	            .get("permission")
+  6705	            .and_then(|namespace| namespace.get("revision"))
+  6706	            .and_then(Value::as_u64)
+  6707	            .unwrap_or(0);
+  6708	        let catalog = self.permission_directory.value().cloned().or_else(|| {
+  6709	            self.permission_directory
+  6710	                .failure()
+  6711	                .map(|_| permission_domain::Catalog {
+  6712	                    session_options: Vec::new(),
+  6713	                    default_options: Vec::new(),
+  6714	                    default_preset: String::new(),
+  6715	                })
+  6716	        });
+  6717	        let locale = cx.global::<Catalog>().locale();
+  6718	        let writable = self.settings_writable;
+  6719	        self.permission_picker.update(cx, |picker, cx| {
+  6720	            picker.project(
+  6721	                catalog,
+  6722	                PermissionSurface::Settings {
+  6723	                    configured,
+  6724	                    revision,
+  6725	                    writable,
+  6726	                },
+  6727	                locale,
+  6728	                cx,
+  6729	            );
+  6730	        });
+  6731	    }
+  6732	
+  6733	    /// Current-session permission projection (`permissions.currentValue` in
+  6734	    /// the oracle). Absence means the capability is not composed and the
+  6735	    /// composer seat stays empty.
+  6736	    fn permission_session_current(&self, cx: &App) -> Option<String> {
+  6737	        self.runtime
+  6738	            .read(cx)
+  6739	            .session
+  6740	            .as_ref()?
+  6741	            .projections
+  6742	            .get("permissions")?
+  6743	            .get("currentValue")
+  6744	            .and_then(Value::as_str)
+  6745	            .map(str::to_owned)
+  6746	    }
+  6747	
+  6748	    fn project_permission_session_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+  6749	        let Some(current) = self.permission_session_current(cx) else {
+  6750	            return;
+  6751	        };
+  6752	        let catalog = self.permission_directory.value().cloned();
+  6753	        let locale = cx.global::<Catalog>().locale();
+  6754	        self.permission_session_picker.update(cx, |picker, cx| {
+  6755	            picker.project(
+  6756	                catalog,
+  6757	                PermissionSurface::Session {
+  6758	                    current,
+  6759	                    locked,
+  6760	                    compact: false,
+  6761	                },
+  6762	                locale,
+  6763	                cx,
+  6764	            );
+  6765	        });
+  6766	    }
+
+-- rust/apps/dsh-gpui/src/main.rs:7547-7583 at 2af33fae601a4cfcadca2582fa313f4737286564
+  7547	        let transcript_mode = TranscriptViewMode::parse_saved(
+  7548	            self.setting("ui-chat", "transcriptView")
+  7549	                .and_then(Value::as_str),
+  7550	            TranscriptViewMode::Standard,
+  7551	        );
+  7552	        let collapse_timing = self
+  7553	            .setting("ui-chat", "collapseTiming")
+  7554	            .and_then(Value::as_str)
+  7555	            .and_then(CollapseTiming::parse)
+  7556	            .unwrap_or_default();
+  7557	        let folded_replies = self
+  7558	            .setting("ui-chat", "foldedReplies")
+  7559	            .and_then(Value::as_str)
+  7560	            .and_then(FoldedReplies::parse)
+  7561	            .unwrap_or_default();
+  7562	        self.transcript_settings.update(cx, |view, cx| {
+  7563	            view.mode = transcript_mode;
+  7564	            view.collapse_timing = collapse_timing;
+  7565	            view.folded_replies = folded_replies;
+  7566	            view.width = self.last_viewport;
+  7567	            cx.notify();
+  7568	        });
+  7569	        if let Some(behavior) = self
+  7570	            .setting("ui-conversation", "busyEnter")
+  7571	            .and_then(Value::as_str)
+  7572	        {
+  7573	            let behavior = match behavior {
+  7574	                "steer" => Some(InputSubmitMode::Steer),
+  7575	                "queue" => Some(InputSubmitMode::Queue),
+  7576	                _ => None,
+  7577	            };
+  7578	            if let Some(behavior) = behavior {
+  7579	                self.enter_behavior_row.update(cx, |row, cx| {
+  7580	                    row.sync(behavior, cx);
+  7581	                });
+  7582	            }
+  7583	        }
+
+-- rust/apps/dsh-gpui/src/main.rs:7656-7704 at 2af33fae601a4cfcadca2582fa313f4737286564
+  7656	    /// Mirror the Chat-owned General settings rows from the authoritative Host
+  7657	    /// section. GPUI is the desktop composition, so an absent transcript-mode
+  7658	    /// preference uses Standard rather than the Web client's Detailed default.
+  7659	    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+  7660	        let mode = TranscriptViewMode::parse_saved(
+  7661	            self.setting("ui-chat", "transcriptView")
+  7662	                .and_then(Value::as_str),
+  7663	            TranscriptViewMode::Standard,
+  7664	        );
+  7665	        let timing = self
+  7666	            .setting("ui-chat", "collapseTiming")
+  7667	            .and_then(Value::as_str)
+  7668	            .and_then(CollapseTiming::parse)
+  7669	            .unwrap_or_default();
+  7670	        let replies = self
+  7671	            .setting("ui-chat", "foldedReplies")
+  7672	            .and_then(Value::as_str)
+  7673	            .and_then(FoldedReplies::parse)
+  7674	            .unwrap_or_default();
+  7675	        let width = self.last_viewport;
+  7676	        self.transcript_settings.update(cx, |row, cx| {
+  7677	            row.mode = mode;
+  7678	            row.collapse_timing = timing;
+  7679	            row.folded_replies = replies;
+  7680	            row.width = width;
+  7681	            cx.notify();
+  7682	        });
+  7683	    }
+  7684	
+  7685	    fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
+  7686	        self.persist_settings_ops(
+  7687	            ns,
+  7688	            vec![json!({ "op": "set", "path": [key], "value": value })],
+  7689	        );
+  7690	    }
+  7691	
+  7692	    fn persist_settings_ops(&mut self, ns: &'static str, ops: Vec<Value>) {
+  7693	        if ops.is_empty() {
+  7694	            return;
+  7695	        }
+  7696	        let revision = self
+  7697	            .settings_values
+  7698	            .get(ns)
+  7699	            .and_then(|namespace| namespace.get("revision"))
+  7700	            .and_then(Value::as_u64);
+  7701	        let args = settings_mutate_args(ns, Value::Array(ops), revision);
+  7702	        self.host_bridge
+  7703	            .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
+  7704	    }
+
+-- rust/apps/dsh-gpui/src/main.rs:7842-7875 at 2af33fae601a4cfcadca2582fa313f4737286564
+  7842	    fn configured_family(normalized: &str, fallback: &str) -> String {
+  7843	        let first = normalized
+  7844	            .split(',')
+  7845	            .next()
+  7846	            .map(str::trim)
+  7847	            .unwrap_or_default()
+  7848	            .trim_matches('"')
+  7849	            .trim_matches('\'');
+  7850	        if first.is_empty() {
+  7851	            fallback.to_owned()
+  7852	        } else {
+  7853	            first.to_owned()
+  7854	        }
+  7855	    }
+  7856	
+  7857	    fn apply_theme_snapshot(&mut self, snapshot: &ThemeSnapshot, cx: &mut Context<Self>) {
+  7858	        let text_family = Self::configured_family(
+  7859	            snapshot.font_families.get(FontRole::Text),
+  7860	            &self.default_text_family,
+  7861	        );
+  7862	        let code_family = Self::configured_family(
+  7863	            snapshot.font_families.get(FontRole::Code),
+  7864	            &self.default_code_family,
+  7865	        );
+  7866	        cx.update_global::<Theme, _>(|theme, _| {
+  7867	            theme.set_preference(snapshot.preference);
+  7868	            theme.typography.text_family = text_family.into();
+  7869	            theme.typography.code_family = code_family.into();
+  7870	            theme
+  7871	                .typography
+  7872	                .set_content_font_size(snapshot.font_sizes.get(FontRole::Text) as f32);
+  7873	            theme.typography.code_font_size = snapshot.font_sizes.get(FontRole::Code) as f32;
+  7874	        });
+  7875	    }
+
+-- rust/apps/dsh-gpui/src/main.rs:7895-7945 at 2af33fae601a4cfcadca2582fa313f4737286564
+  7895	    fn select_locale(&mut self, locale: Locale, cx: &mut Context<Self>) {
+  7896	        cx.update_global::<Catalog, _>(|catalog, _| catalog.set_locale(locale));
+  7897	        let code = locale.code();
+  7898	        self.appearance_row
+  7899	            .update(cx, |row, cx| row.set_locale(code, cx));
+  7900	        self.font_settings_group
+  7901	            .update(cx, |row, cx| row.set_locale(code, cx));
+  7902	        self.persist_setting("locale", "preference", json!(locale.code()));
+  7903	        self.language_menu_open = false;
+  7904	        cx.notify();
+  7905	    }
+  7906	
+  7907	    fn persist_theme_delta(&mut self, previous: &ThemeSnapshot, next: &ThemeSnapshot) {
+  7908	        let mut ops = Vec::new();
+  7909	        if previous.preference != next.preference {
+  7910	            ops.push(json!({
+  7911	                "op": "set",
+  7912	                "path": ["preference"],
+  7913	                "value": next.preference.as_str(),
+  7914	            }));
+  7915	        }
+  7916	        for role in FontRole::ALL {
+  7917	            let size = next.font_sizes.get(role);
+  7918	            if previous.font_sizes.get(role) != size {
+  7919	                ops.push(json!({
+  7920	                    "op": "set",
+  7921	                    "path": [role.spec().field],
+  7922	                    "value": size,
+  7923	                }));
+  7924	            }
+  7925	            let family = next.font_families.get(role);
+  7926	            if previous.font_families.get(role) != family {
+  7927	                ops.push(json!({
+  7928	                    "op": "set",
+  7929	                    "path": [role.family_field()],
+  7930	                    "value": family,
+  7931	                }));
+  7932	            }
+  7933	        }
+  7934	        self.persist_settings_ops("ui-theme", ops);
+  7935	    }
+  7936	
+  7937	    fn theme_rows_changed(&mut self, cx: &mut Context<Self>) {
+  7938	        let next = self.theme_runtime.snapshot();
+  7939	        if next != self.theme_snapshot {
+  7940	            self.persist_theme_delta(&self.theme_snapshot.clone(), &next);
+  7941	            self.theme_snapshot = next.clone();
+  7942	            self.apply_theme_snapshot(&next, cx);
+  7943	        }
+  7944	        cx.notify();
+  7945	    }
+
+-- rust/apps/dsh-gpui/src/main.rs:8533-8561 at 2af33fae601a4cfcadca2582fa313f4737286564
+  8533	    /// Dispatch one write: active preferences first so a refused preference
+  8534	    /// write can never leave a falsely completed installation, then the
+  8535	    /// revision-checked progress patch. The revision is read at dispatch time
+  8536	    /// so queued and retried writes never carry a stale expectation.
+  8537	    fn dispatch_onboarding_write(&mut self, write: OnboardingWrite, cx: &mut Context<Self>) {
+  8538	        if let Some((process, usage, developer_tools)) = &write.preferences {
+  8539	            self.persist_settings_ops(
+  8540	                "ui-chat",
+  8541	                vec![
+  8542	                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+  8543	                    json!({"op": "set", "path": ["performanceUsage"], "value": usage}),
+  8544	                ],
+  8545	            );
+  8546	            self.persist_setting("ui-settings", "enabled", json!(developer_tools));
+  8547	        }
+  8548	        let revision = self
+  8549	            .settings_values
+  8550	            .get("ui-settings-account")
+  8551	            .and_then(|row| row.get("revision"))
+  8552	            .and_then(Value::as_u64);
+  8553	        let mut args = json!({ "ns": "ui-settings-account", "patch": write.patch.clone() });
+  8554	        if let Some(revision) = revision {
+  8555	            args["expectedRevision"] = json!(revision);
+  8556	        }
+  8557	        self.host_bridge
+  8558	            .spawn_rpc_named("settings/update", args, self.host_events.clone());
+  8559	        self.onboarding_write_active = Some(write);
+  8560	        self.request_settings_describe(cx);
+  8561	    }
+
+-- rust/apps/dsh-gpui/src/main.rs:12835-12904 at 2af33fae601a4cfcadca2582fa313f4737286564
+ 12835	        for (row_index, (command, label, description, section)) in rows.into_iter().enumerate() {
+ 12836	            if section.is_some() && section != last_section {
+ 12837	                let first = last_section.is_none();
+ 12838	                last_section = section.clone();
+ 12839	                list = list.child(
+ 12840	                    div()
+ 12841	                        .flex_none()
+ 12842	                        .min_h(px(23.0))
+ 12843	                        .px(px(8.0))
+ 12844	                        .pt(px(5.0))
+ 12845	                        .pb(px(2.0))
+ 12846	                        .when(!first, |row| row.mt(px(3.0)))
+ 12847	                        .text_size(px(11.0))
+ 12848	                        .line_height(px(16.0))
+ 12849	                        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+ 12850	                        .text_color(p.alias_label_tertiary)
+ 12851	                        .child(section.unwrap_or_default()),
+ 12852	                );
+ 12853	            }
+ 12854	            let row_command = command.clone();
+ 12855	            let row_hit = hit.clone();
+ 12856	            let row_shell = shell.clone();
+ 12857	            let name = command.name.clone();
+ 12858	            let alias = (!label.eq_ignore_ascii_case(&name)).then_some(name);
+ 12859	            let glyph = match command.name.as_str() {
+ 12860	                "goal" => Some("goal-outline"),
+ 12861	                "plan" => Some("plan-outline"),
+ 12862	                "feedback" => Some("paper-plane-outline"),
+ 12863	                "compact" => Some("compact-outline"),
+ 12864	                "permission" => Some("shield-outline"),
+ 12865	                "export" => Some("download-outline"),
+ 12866	                _ => None,
+ 12867	            };
+ 12868	            list = list.child(
+ 12869	                div()
+ 12870	                    .id(SharedString::from(format!(
+ 12871	                        "slash-command-{}",
+ 12872	                        command.name
+ 12873	                    )))
+ 12874	                    .flex()
+ 12875	                    .items_center()
+ 12876	                    .gap(px(6.0))
+ 12877	                    .w_full()
+ 12878	                    .min_h(px(34.0))
+ 12879	                    .px(px(8.0))
+ 12880	                    .py(px(6.0))
+ 12881	                    .rounded(px(radius::MD))
+ 12882	                    .cursor_pointer()
+ 12883	                    .text_size(px(13.0))
+ 12884	                    .line_height(px(20.0))
+ 12885	                    .text_color(p.alias_label_primary)
+ 12886	                    .when(row_index == active_index, |row| {
+ 12887	                        row.bg(p.alias_interactive_bg_hover)
+ 12888	                    })
+ 12889	                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+ 12890	                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+ 12891	                        cx.stop_propagation();
+ 12892	                        let _ = row_shell.update(cx, |this, cx| {
+ 12893	                            this.pick_command_candidate(row_command.clone(), row_hit.clone(), cx);
+ 12894	                        });
+ 12895	                    })
+ 12896	                    .when_some(glyph, |row, glyph| {
+ 12897	                        row.child(
+ 12898	                            div()
+ 12899	                                .flex_none()
+ 12900	                                .size(px(14.0))
+ 12901	                                .text_color(p.alias_menu_icon)
+ 12902	                                .child(icon(glyph).size(14.0)),
+ 12903	                        )
+ 12904	                    })
+
+-- rust/apps/dsh-gpui/src/main.rs:17788-17846 at 2af33fae601a4cfcadca2582fa313f4737286564
+ 17788	        if self.settings_loading {
+ 17789	            col = col.child(
+ 17790	                div()
+ 17791	                    .py(px(8.0))
+ 17792	                    .text_size(px(13.0))
+ 17793	                    .text_color(p.alias_label_secondary)
+ 17794	                    .child(cx.t(ns::COMMON, "loading")),
+ 17795	            );
+ 17796	        }
+ 17797	        if self.settings_error.is_some() {
+ 17798	            col = col.child(
+ 17799	                div()
+ 17800	                    .py(px(8.0))
+ 17801	                    .text_size(px(13.0))
+ 17802	                    .text_color(p.alias_state_error_primary)
+ 17803	                    .child(cx.t(ns::COMMON, "load.failed")),
+ 17804	            );
+ 17805	        }
+ 17806	
+ 17807	        let permission_unavailable =
+ 17808	            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
+ 17809	        if !permission_unavailable {
+ 17810	            col = col.child(self.permission_picker.clone());
+ 17811	            let mut permission_error = self
+ 17812	                .permission_descriptor_error
+ 17813	                .clone()
+ 17814	                .or_else(|| self.permission_directory.failure().cloned())
+ 17815	                .or_else(|| self.permission_error.clone());
+ 17816	            if permission_error.is_none()
+ 17817	                && let Some(catalog) = self.permission_directory.value()
+ 17818	            {
+ 17819	                let configured = self
+ 17820	                    .setting("permission", "defaultPreset")
+ 17821	                    .and_then(Value::as_str);
+ 17822	                let revision = self
+ 17823	                    .settings_values
+ 17824	                    .get("permission")
+ 17825	                    .and_then(|namespace| namespace.get("revision"))
+ 17826	                    .and_then(Value::as_u64)
+ 17827	                    .unwrap_or(0);
+ 17828	                if catalog
+ 17829	                    .default_choices(configured, revision, self.settings_writable)
+ 17830	                    .is_err()
+ 17831	                {
+ 17832	                    permission_error =
+ 17833	                        Some("permission catalog does not advertise its current default".into());
+ 17834	                }
+ 17835	            }
+ 17836	            if let Some(error) = permission_error {
+ 17837	                col = col.child(
+ 17838	                    div()
+ 17839	                        .py(px(6.0))
+ 17840	                        .text_size(px(12.0))
+ 17841	                        .line_height(px(18.0))
+ 17842	                        .text_color(p.alias_label_tertiary)
+ 17843	                        .child(Self::bounded_text(&error, 240)),
+ 17844	                );
+ 17845	            }
+ 17846	        }
+
+-- rust/apps/dsh-gpui/src/main.rs:17944-18085 at 2af33fae601a4cfcadca2582fa313f4737286564
+ 17944	        col = col
+ 17945	            .child(self.settings_row(
+ 17946	                language_title,
+ 17947	                None,
+ 17948	                Some(language_control.into_any_element()),
+ 17949	                cx,
+ 17950	            ))
+ 17951	            .child(self.appearance_row.clone())
+ 17952	            .child(self.font_settings_group.clone())
+ 17953	            .child(self.transcript_settings.clone());
+ 17954	
+ 17955	        let dev_title = settings_shell::copy(locale, "developerTools.title");
+ 17956	        let dev_description = settings_shell::copy(locale, "developerTools.description");
+ 17957	        let toggle_label = if self.developer_tools {
+ 17958	            cx.t(ns::COMMON, "close")
+ 17959	        } else {
+ 17960	            cx.t(ns::COMMON, "ok")
+ 17961	        };
+ 17962	        let enabled = self.developer_tools;
+ 17963	        col = col.child(
+ 17964	            self.settings_row(
+ 17965	                dev_title,
+ 17966	                Some(dev_description.into()),
+ 17967	                Some(
+ 17968	                    switch_visual(enabled, cx)
+ 17969	                        .id("settings-developer-tools")
+ 17970	                        .cursor_pointer()
+ 17971	                        .on_click(cx.listener(move |this, _, window, cx| {
+ 17972	                            this.handle_settings_gesture(
+ 17973	                                settings_shell::Gesture::ToggleDeveloperTools(!enabled),
+ 17974	                                window,
+ 17975	                                cx,
+ 17976	                            );
+ 17977	                        }))
+ 17978	                        .into_any_element(),
+ 17979	                ),
+ 17980	                cx,
+ 17981	            ),
+ 17982	        );
+ 17983	        let _ = toggle_label;
+ 17984	
+ 17985	        let shortcut_keys = self
+ 17986	            .shortcut_system
+ 17987	            .registry
+ 17988	            .catalog()
+ 17989	            .into_iter()
+ 17990	            .find(|row| row.id.0 == "shortcuts.open")
+ 17991	            .map_or_else(Vec::new, |row| row.keys);
+ 17992	        let mut shortcut_row = shortcut_ui::settings_row(
+ 17993	            shortcut_ui::copy_message(locale, "settings"),
+ 17994	            shortcut_ui::copy_message(locale, "description"),
+ 17995	            shortcut_ui::copy_message(locale, "view"),
+ 17996	            &shortcut_keys,
+ 17997	            p,
+ 17998	            cx.listener(|this, _, window, cx| this.open_shortcut_reference(window, cx)),
+ 17999	        );
+ 18000	        if !shortcut_keys.is_empty() {
+ 18001	            let label = shortcut_ui::copy_message(locale, "global-hint").to_owned();
+ 18002	            let keys = shortcut_keys.clone();
+ 18003	            shortcut_row = shortcut_row.tooltip(move |_, cx| {
+ 18004	                cx.new(|_| ShortcutTooltip {
+ 18005	                    label: label.clone().into(),
+ 18006	                    keys: keys.clone(),
+ 18007	                })
+ 18008	                .into()
+ 18009	            });
+ 18010	        }
+ 18011	        col = col.child(shortcut_row);
+ 18012	
+ 18013	        let link_opening = self
+ 18014	            .setting("ui-chat", "linkOpening")
+ 18015	            .and_then(Value::as_str)
+ 18016	            .and_then(LinkOpening::parse)
+ 18017	            .unwrap_or_default();
+ 18018	        let link_label = chat_t(
+ 18019	            locale,
+ 18020	            match link_opening {
+ 18021	                LinkOpening::Sidebar => "settings.links.sidebar",
+ 18022	                LinkOpening::NewTab => "settings.links.newTab",
+ 18023	            },
+ 18024	        );
+ 18025	        col = col.child(self.settings_row(
+ 18026	            chat_t(locale, "settings.links.title"),
+ 18027	            Some(chat_t(locale, "settings.links.description").into()),
+ 18028	            Some(self.settings_button(
+ 18029	                "settings-link-opening",
+ 18030	                link_label.into(),
+ 18031	                |this, _, cx| {
+ 18032	                    let current = this
+ 18033	                        .setting("ui-chat", "linkOpening")
+ 18034	                        .and_then(Value::as_str)
+ 18035	                        .and_then(LinkOpening::parse)
+ 18036	                        .unwrap_or_default();
+ 18037	                    let next = match current {
+ 18038	                        LinkOpening::Sidebar => LinkOpening::NewTab,
+ 18039	                        LinkOpening::NewTab => LinkOpening::Sidebar,
+ 18040	                    };
+ 18041	                    this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+ 18042	                    cx.notify();
+ 18043	                },
+ 18044	                cx,
+ 18045	            )),
+ 18046	            cx,
+ 18047	        ));
+ 18048	
+ 18049	        col = col.child(self.enter_behavior_row.clone());
+ 18050	
+ 18051	        let performance = self
+ 18052	            .setting("ui-chat", "performanceUsage")
+ 18053	            .and_then(Value::as_str)
+ 18054	            .and_then(PerformanceUsageMode::parse)
+ 18055	            .unwrap_or_default();
+ 18056	        let performance_label = chat_t(
+ 18057	            locale,
+ 18058	            match performance {
+ 18059	                PerformanceUsageMode::Compact => "settings.performance.compact",
+ 18060	                PerformanceUsageMode::Detailed => "settings.performance.detailed",
+ 18061	            },
+ 18062	        );
+ 18063	        col = col.child(self.settings_row(
+ 18064	            chat_t(locale, "settings.performance.title"),
+ 18065	            Some(chat_t(locale, "settings.performance.description").into()),
+ 18066	            Some(self.settings_button(
+ 18067	                "settings-performance-usage",
+ 18068	                performance_label.into(),
+ 18069	                |this, _, cx| {
+ 18070	                    let current = this
+ 18071	                        .setting("ui-chat", "performanceUsage")
+ 18072	                        .and_then(Value::as_str)
+ 18073	                        .and_then(PerformanceUsageMode::parse)
+ 18074	                        .unwrap_or_default();
+ 18075	                    let next = match current {
+ 18076	                        PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+ 18077	                        PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+ 18078	                    };
+ 18079	                    this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+ 18080	                    cx.notify();
+ 18081	                },
+ 18082	                cx,
+ 18083	            )),
+ 18084	            cx,
+ 18085	        ));
+
+-- rust/apps/dsh-gpui/src/main.rs:18628-18657 at 2af33fae601a4cfcadca2582fa313f4737286564
+ 18628	        let reference_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+ 18629	            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::At
+ 18630	        }) && self.reference_menu.borrow().is_some();
+ 18631	        let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+ 18632	            self.command_menu_dismissed
+ 18633	                .as_ref()
+ 18634	                .is_some_and(|(start, query)| {
+ 18635	                    *start == hit.span.start && hit.query.starts_with(query)
+ 18636	                })
+ 18637	        });
+ 18638	        let slash_trigger_open = !command_menu_dismissed
+ 18639	            && trigger_hit.as_ref().is_some_and(|hit| {
+ 18640	                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+ 18641	            })
+ 18642	            && self
+ 18643	                .runtime
+ 18644	                .read(cx)
+ 18645	                .active_session_id
+ 18646	                .as_ref()
+ 18647	                .is_some_and(|session_id| {
+ 18648	                    let key = session_id.as_str();
+ 18649	                    self.command_catalog_loading.contains(key)
+ 18650	                        || self.skill_catalog_loading.contains(key)
+ 18651	                        || self
+ 18652	                            .command_catalog
+ 18653	                            .get(key)
+ 18654	                            .is_some_and(|commands| !commands.is_empty())
+ 18655	                        || self
+ 18656	                            .skill_catalog
+ 18657	                            .get(key)
+
+-- rust/apps/dsh-gpui/src/main.rs:18773-18858 at 2af33fae601a4cfcadca2582fa313f4737286564
+ 18773	        let command_claim = if draft.starts_with('/') {
+ 18774	            self.runtime
+ 18775	                .read(cx)
+ 18776	                .active_session_id
+ 18777	                .as_ref()
+ 18778	                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+ 18779	                .and_then(|commands| {
+ 18780	                    commands.iter().find_map(|command| {
+ 18781	                        let input = command.input.as_ref()?;
+ 18782	                        let shown = if matches!(
+ 18783	                            command.name.as_str(),
+ 18784	                            "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 18785	                        ) {
+ 18786	                            cx.t("command", &format!("token.{}", command.name))
+ 18787	                                .to_string()
+ 18788	                        } else {
+ 18789	                            command.name.clone()
+ 18790	                        };
+ 18791	                        let token = format!("/{shown} ");
+ 18792	                        draft.starts_with(&token).then(|| CommandClaim {
+ 18793	                            name: command.name.clone(),
+ 18794	                            token,
+ 18795	                            hint: Some(input.hint.clone()),
+ 18796	                            attachments: input.attachments.then_some(true),
+ 18797	                        })
+ 18798	                    })
+ 18799	                })
+ 18800	        } else {
+ 18801	            None
+ 18802	        };
+ 18803	        let facts = InputBarFacts {
+ 18804	            live_input: session_present,
+ 18805	            live_keyboard: session_present,
+ 18806	            live_actions: session_present,
+ 18807	            draft: draft.clone(),
+ 18808	            draft_rev: 0,
+ 18809	            attachment_count: composer_attachment_count,
+ 18810	            queue_len,
+ 18811	            phase: if self.composer_submitting {
+ 18812	                InputPhase::Sending
+ 18813	            } else if command_claim.is_some() {
+ 18814	                InputPhase::Claimed
+ 18815	            } else {
+ 18816	                InputPhase::Plain
+ 18817	            },
+ 18818	            claim: command_claim,
+ 18819	            inert: !session_present,
+ 18820	            blocked: false,
+ 18821	            removed,
+ 18822	            running,
+ 18823	            retryable_failure,
+ 18824	            retry_available: false,
+ 18825	            pending_human_input,
+ 18826	            history_open: open_state == Some(api::OpenState::Open),
+ 18827	            submission_pending: pending_submissions,
+ 18828	            subagent: subagent.is_some(),
+ 18829	            continuable_subagent,
+ 18830	            plan_active,
+ 18831	            has_goal,
+ 18832	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 18833	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 18834	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 18835	            workspace_trigger_available: true,
+ 18836	            workspace_picker_open: self.workspace_picker_open,
+ 18837	            prompt_denied: false,
+ 18838	            cancel_denied: false,
+ 18839	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 18840	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 18841	            uploads_pending: composer_uploads_pending,
+ 18842	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 18843	            notice: None,
+ 18844	            toast: None,
+ 18845	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 18846	            session_present,
+ 18847	            column_width: column,
+ 18848	            user_width: None,
+ 18849	            activity_expanded: false,
+ 18850	            context_pressure: projections.context_pressure,
+ 18851	            context_breakdown: projections.context_breakdown,
+ 18852	        };
+ 18853	        let model_label = composer_model_label(&projections, self.composer_model_catalog.as_ref())
+ 18854	            .unwrap_or_else(|| cx.t("model", "trigger.fallback").to_string());
+ 18855	        let permission_current = self.permission_session_current(cx);
+ 18856	        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+ 18857	        self.project_model_picker(derive_input_bar(&facts).locked, cx);
+ 18858	        let permission_seat = self.permission_session_picker.clone();
+
+-- rust/apps/dsh-gpui/src/main.rs:19765-19871 at 2af33fae601a4cfcadca2582fa313f4737286564
+ 19765	            let detailed_usage = self
+ 19766	                .setting("ui-chat", "performanceUsage")
+ 19767	                .and_then(Value::as_str)
+ 19768	                .and_then(PerformanceUsageMode::parse)
+ 19769	                .unwrap_or_default()
+ 19770	                == PerformanceUsageMode::Detailed;
+ 19771	            let usage_open_turns = self.usage_open_turns.clone();
+ 19772	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+ 19773	            let shell_entity = cx.entity();
+ 19774	            let transcript_session_key = compaction_session
+ 19775	                .as_ref()
+ 19776	                .map(|session| session.as_str().to_owned())
+ 19777	                .unwrap_or_else(|| "offline".to_owned());
+ 19778	            let now_ms = chrono::Utc::now().timestamp_millis();
+ 19779	            let latest_tail_turn = transcript_rows
+ 19780	                .iter()
+ 19781	                .filter_map(|row| match row {
+ 19782	                    Row::TurnTail { data, .. } => Some(data.turn),
+ 19783	                    _ => None,
+ 19784	                })
+ 19785	                .max();
+ 19786	            let transcript_scroll_entity = cx.entity();
+ 19787	            self.transcript_list
+ 19788	                .set_scroll_handler(move |event, _, cx| {
+ 19789	                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+ 19790	                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+ 19791	                        if this.transcript_scrolled_up != scrolled_up {
+ 19792	                            this.transcript_scrolled_up = scrolled_up;
+ 19793	                            cx.notify();
+ 19794	                        }
+ 19795	                    });
+ 19796	                });
+ 19797	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+ 19798	                let turn_tail_interaction;
+ 19799	                let system_prompt_interaction;
+ 19800	                let process_interaction;
+ 19801	                let row = if index < chat_row_count {
+ 19802	                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+ 19803	                        let key = format!("{transcript_session_key}:{seq}");
+ 19804	                        let open = shell_entity
+ 19805	                            .read(cx)
+ 19806	                            .system_prompt_open_rows
+ 19807	                            .borrow()
+ 19808	                            .contains(&key);
+ 19809	                        let entity = shell_entity.clone();
+ 19810	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 19811	                            let _ = entity.update(cx, |this, cx| {
+ 19812	                                let mut rows = this.system_prompt_open_rows.borrow_mut();
+ 19813	                                if !rows.insert(key.clone()) {
+ 19814	                                    rows.remove(&key);
+ 19815	                                }
+ 19816	                                while rows.len() > 128 {
+ 19817	                                    let Some(oldest) = rows.iter().next().cloned() else {
+ 19818	                                        break;
+ 19819	                                    };
+ 19820	                                    rows.remove(&oldest);
+ 19821	                                }
+ 19822	                                drop(rows);
+ 19823	                                cx.notify();
+ 19824	                            });
+ 19825	                        })
+ 19826	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 19827	                        system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
+ 19828	                    } else {
+ 19829	                        system_prompt_interaction = None;
+ 19830	                    }
+ 19831	                    let process_key = match &transcript_rows[index] {
+ 19832	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 19833	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 19834	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 19835	                        _ => None,
+ 19836	                    };
+ 19837	                    if let Some(identity) = process_key {
+ 19838	                        let key = format!("{transcript_session_key}:{identity}");
+ 19839	                        let manually_toggled = shell_entity
+ 19840	                            .read(cx)
+ 19841	                            .process_open_rows
+ 19842	                            .borrow()
+ 19843	                            .contains(&key);
+ 19844	                        let default_open = matches!(&transcript_rows[index], Row::TurnStatus { seq, .. } if latest_completed_turn_start == Some(*seq));
+ 19845	                        let open = if matches!(&transcript_rows[index], Row::TurnStatus { .. }) {
+ 19846	                            if manually_toggled {
+ 19847	                                !default_open
+ 19848	                            } else {
+ 19849	                                default_open
+ 19850	                            }
+ 19851	                        } else {
+ 19852	                            manually_toggled
+ 19853	                        };
+ 19854	                        let entity = shell_entity.clone();
+ 19855	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 19856	                            let _ = entity.update(cx, |this, cx| {
+ 19857	                                let mut rows = this.process_open_rows.borrow_mut();
+ 19858	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 19859	                                    rows.remove(index);
+ 19860	                                } else {
+ 19861	                                    rows.push_back(key.clone());
+ 19862	                                }
+ 19863	                                while rows.len() > 128 {
+ 19864	                                    rows.pop_front();
+ 19865	                                }
+ 19866	                                drop(rows);
+ 19867	                                cx.notify();
+ 19868	                            });
+ 19869	                        })
+ 19870	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 19871	                        process_interaction = Some(ProcessRowInteraction { open, toggle });

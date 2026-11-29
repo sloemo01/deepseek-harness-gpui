@@ -1,0 +1,27 @@
+# packages/client/ui-conversation/src/client/input/editor/view-binding.ts @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 145-168
+   145	      const g = gate.current
+   146	      // Empty-draft accelerated Enter acts on the queue instead of the
+   147	      // (empty) draft: the machine rejects empty drafts, so the gesture
+   148	      // steers every still-pending queued message into the running turn.
+   149	      if (accelerated && g.canSteerQueue) {
+   150	        keyboard.steerQueue()
+   151	        return
+   152	      }
+   153	      if (g.uploadsPending) {
+   154	        g.showToast(g.uploadsHeldText)
+   155	        return
+   156	      }
+   157	      keyboard.submit(resolveSubmitMode(
+   158	        g.busyEnter,
+   159	        g.running,
+   160	        accelerated ? 'accelerated' : 'enter',
+   161	        g.steeringAvailable,
+   162	      ), 'enter')
+   163	    },
+   164	    intakeFiles: (files, directories) => { gate.current.intakeFiles(files, directories) },
+   165	    pasteText: (text) => {
+   166	      if (gate.current.machineBusy || gate.current.locked) return
+   167	      keyboard.paste(text)
+   168	    },

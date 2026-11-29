@@ -1,0 +1,96 @@
+  2010	                "rendering a system-prompt row requires shell disclosure interaction state",
+  2011	            );
+  2012	            render_system_prompt_row(
+  2013	                &SystemPromptData {
+  2014	                    text: text.clone(),
+  2015	                    update: Some(*update),
+  2016	                },
+  2017	                interaction.open,
+  2018	                Some(interaction.toggle.clone()),
+  2019	                render_locale(cx),
+  2020	                cx,
+  2021	            )
+  2022	        }
+  2023	        Row::Notice { text, .. } => div()
+  2024	            .py(px(2.0))
+  2025	            .text_size(px(13.0))
+  2026	            .line_height(px(20.0))
+  2027	            .text_color(c.alias_label_tertiary)
+  2028	            .child(text.clone())
+  2029	            .into_any_element(),
+  2030	        Row::RunningStatus {
+  2031	            start_time_ms,
+  2032	            now_ms,
+  2033	            holding,
+  2034	        } => render_running_status(*start_time_ms, *now_ms, *holding, render_locale(cx), cx),
+  2035	        Row::TurnStatus {
+  2036	            label,
+  2037	            duration,
+  2038	            message_count,
+  2039	            tool_call_count,
+  2040	            subagent_count,
+  2041	            ..
+  2042	        } => {
+  2043	            let delta = cx.theme().typography.delta();
+  2044	            let locale = render_locale(cx);
+  2045	            let replacement_status = label == &locale_t(locale, "message.stopped")
+  2046	                || label == &locale_t(locale, "message.turnProcess.failed");
+  2047	            let disclosure = if replacement_status { None } else { process };
+  2048	            let mut content = div()
+  2049	                .flex()
+  2050	                .flex_row()
+  2051	                .items_center()
+  2052	                .min_w_0()
+  2053	                .overflow_hidden()
+  2054	                .whitespace_nowrap()
+  2055	                .text_ellipsis()
+  2056	                .child(duration_label_styled_text(
+  2057	                    label,
+  2058	                    duration,
+  2059	                    c.alias_label_tertiary.into(),
+  2060	                    cx,
+  2061	                ));
+  2062	            if let Some(state) = disclosure {
+  2063	                let chevron = dsh_ui_prelude::gpui::svg()
+  2064	                    .path(dsh_ui_prelude::icons::icon_asset_path(
+  2065	                        "chevron-down-outline",
+  2066	                        dsh_ui_prelude::icons::IconWeight::Regular,
+  2067	                    ))
+  2068	                    .size(px(14.0))
+  2069	                    .text_color(c.alias_label_tertiary)
+  2070	                    .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+  2071	                        dsh_ui_prelude::gpui::radians(if state.open {
+  2072	                            std::f32::consts::PI
+  2073	                        } else {
+  2074	                            0.0
+  2075	                        }),
+  2076	                    ));
+  2077	                content = content.child(div().flex_none().ml(px(4.0)).child(chevron));
+  2078	            }
+  2079	            let mut root = div()
+  2080	                .id("turn-process-row")
+  2081	                .w_full()
+  2082	                .h(px(33. + delta))
+  2083	                .pb(px(8.))
+  2084	                .border_b(px(0.5))
+  2085	                .border_color(c.alias_border_l2)
+  2086	                .text_size(px(cx.theme().typography.content_font_size))
+  2087	                .line_height(px(24. + delta))
+  2088	                .text_color(c.alias_label_tertiary)
+  2089	                .child(content);
+  2090	            if let (Some(messages), Some(tool_calls), Some(subagents)) =
+  2091	                (*message_count, *tool_call_count, *subagent_count)
+  2092	            {
+  2093	                root = root.debug_selector(move || {
+  2094	                    format!(
+  2095	                        "turn-process messages={messages} tool-calls={tool_calls} subagents={subagents}"
+  2096	                    )
+  2097	                    .into()
+  2098	                });
+  2099	            }
+  2100	            if let Some(state) = disclosure {
+  2101	                let toggle = state.toggle.clone();
+  2102	                root = root
+  2103	                    .cursor_pointer()
+  2104	                    .focusable()
+  2105	                    .tab_index(0)

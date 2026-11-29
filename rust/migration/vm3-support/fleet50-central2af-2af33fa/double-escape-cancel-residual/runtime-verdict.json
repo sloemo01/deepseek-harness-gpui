@@ -1,0 +1,18 @@
+{
+  "assistant_interrupted": false,
+  "control_stop_cancelled": false,
+  "escape_cancelled": false,
+  "expected_oracle_escape_cancelled": true,
+  "generated_at": "2026-11-29T09:04:25.736896Z",
+  "interpretation": "double Escape did not cancel the live stream",
+  "mock_counts": {
+    "client_closed": 0,
+    "lines": [
+      "2026-11-29T09:03:44Z server start port=49377"
+    ],
+    "request_complete": 0,
+    "request_start": 0
+  },
+  "runtime_matches_oracle": false,
+  "turn_end_reasons": []
+}

@@ -1,0 +1,193 @@
+gpui 0.2.2 exact API excerpts (Cargo.lock checksum verified separately in candidate source)
+
+--- styled.rs display/hidden/visibility methods ---
+55-
+56-    /// Sets the display type of the element to `none`.
+57-    /// [Docs](https://tailwindcss.com/docs/display)
+58:    fn hidden(mut self) -> Self {
+59-        self.style().display = Some(Display::None);
+60-        self
+61-    }
+62-
+63-    /// Sets the whitespace of the element to `normal`.
+64-    /// [Docs](https://tailwindcss.com/docs/whitespace#normal)
+
+--- style.rs Visibility enum ---
+296-/// The value of the visibility property, similar to the CSS property `visibility`
+297-#[derive(Default, Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, JsonSchema)]
+298:pub enum Visibility {
+299-    /// The element should be drawn as normal.
+300-    #[default]
+301-    Visible,
+302-    /// The element should not be drawn, but should still take up space in the layout.
+303-    Hidden,
+304-}
+305-
+306-/// The possible values of the box-shadow property
+307-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+308-pub struct BoxShadow {
+309-    /// What color should the shadow have?
+310-    pub color: Hsla,
+
+--- geometry.rs radians ---
+2491-#[repr(transparent)]
+2492-pub struct Radians(pub f32);
+2493-
+2494-/// Create a `Radian` from a raw value
+2495:pub fn radians(value: f32) -> Radians {
+2496-    Radians(value)
+2497-}
+2498-
+2499-/// A type representing a percentage value.
+2500-#[derive(
+2501-    Clone,
+2502-    Copy,
+2503-    Default,
+
+--- div.rs group hover refinement ---
+
+--- elements/div.rs group hover refinement ---
+680-    fn group_hover(
+681-        mut self,
+682-        group_name: impl Into<SharedString>,
+683-        f: impl FnOnce(StyleRefinement) -> StyleRefinement,
+684-    ) -> Self {
+685:        self.interactivity().group_hover_style = Some(GroupStyle {
+686-            group: group_name.into(),
+687-            style: Box::new(f(StyleRefinement::default())),
+688-        });
+689-        self
+690-    }
+691-
+692-    /// Bind the given callback to the mouse down event for the given mouse button,
+693-    /// the fluent API equivalent to [`Interactivity::on_mouse_down`]
+694-    ///
+695-    /// See [`Context::listener`](crate::Context::listener) to get access to the view state from this callback.
+696-    fn on_mouse_down(
+697-        mut self,
+698-        button: MouseButton,
+699-        listener: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
+700-    ) -> Self {
+701-        self.interactivity().on_mouse_down(button, listener);
+702-        self
+703-    }
+--
+1496-    /// by focus, active, etc.
+1497-    pub base_style: Box<StyleRefinement>,
+1498-    pub(crate) focus_style: Option<Box<StyleRefinement>>,
+1499-    pub(crate) in_focus_style: Option<Box<StyleRefinement>>,
+1500-    pub(crate) hover_style: Option<Box<StyleRefinement>>,
+1501:    pub(crate) group_hover_style: Option<GroupStyle>,
+1502-    pub(crate) active_style: Option<Box<StyleRefinement>>,
+1503-    pub(crate) group_active_style: Option<GroupStyle>,
+1504-    pub(crate) drag_over_styles: Vec<(
+1505-        TypeId,
+1506-        Box<dyn Fn(&dyn Any, &mut Window, &mut App) -> StyleRefinement>,
+1507-    )>,
+1508-    pub(crate) group_drag_over_styles: Vec<(TypeId, GroupStyle)>,
+1509-    pub(crate) mouse_down_listeners: Vec<MouseDownListener>,
+1510-    pub(crate) mouse_up_listeners: Vec<MouseUpListener>,
+1511-    pub(crate) mouse_move_listeners: Vec<MouseMoveListener>,
+1512-    pub(crate) scroll_wheel_listeners: Vec<ScrollWheelListener>,
+1513-    pub(crate) key_down_listeners: Vec<KeyDownListener>,
+1514-    pub(crate) key_up_listeners: Vec<KeyUpListener>,
+1515-    pub(crate) modifiers_changed_listeners: Vec<ModifiersChangedListener>,
+1516-    pub(crate) action_listeners: Vec<(TypeId, ActionListener)>,
+1517-    pub(crate) drop_listeners: Vec<(TypeId, DropListener)>,
+1518-    pub(crate) can_drop_predicate: Option<CanDropPredicate>,
+1519-    pub(crate) click_listeners: Vec<ClickListener>,
+--
+1696-            || style.mouse_cursor.is_some()
+1697-            || self.group.is_some()
+1698-            || self.scroll_offset.is_some()
+1699-            || self.tracked_focus_handle.is_some()
+1700-            || self.hover_style.is_some()
+1701:            || self.group_hover_style.is_some()
+1702-            || self.hover_listener.is_some()
+1703-            || !self.mouse_up_listeners.is_empty()
+1704-            || !self.mouse_down_listeners.is_empty()
+1705-            || !self.mouse_move_listeners.is_empty()
+1706-            || !self.click_listeners.is_empty()
+1707-            || !self.scroll_wheel_listeners.is_empty()
+1708-            || self.drag_listener.is_some()
+1709-            || !self.drop_listeners.is_empty()
+1710-            || self.tooltip_builder.is_some()
+1711-            || window.is_inspector_picking(cx)
+1712-    }
+1713-
+1714-    fn clamp_scroll_position(
+1715-        &self,
+1716-        bounds: Bounds<Pixels>,
+1717-        style: &Style,
+1718-        window: &mut Window,
+1719-        _cx: &mut App,
+--
+2382-        }
+2383-    }
+2384-
+2385-    fn paint_hover_group_handler(&self, window: &mut Window, cx: &mut App) {
+2386-        let group_hitbox = self
+2387:            .group_hover_style
+2388-            .as_ref()
+2389-            .and_then(|group_hover| GroupHitboxes::get(&group_hover.group, cx));
+2390-
+2391-        if let Some(group_hitbox) = group_hitbox {
+2392-            let was_hovered = group_hitbox.is_hovered(window);
+2393-            let current_view = window.current_view();
+2394-            window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
+2395-                let hovered = group_hitbox.is_hovered(window);
+2396-                if phase == DispatchPhase::Capture && hovered != was_hovered {
+
+--- elements/div.rs group-hover style refinement (exact) ---
+                style.refine(focus_style);
+            }
+        }
+
+        if let Some(hitbox) = hitbox {
+            if !cx.has_active_drag() {
+                if let Some(group_hover) = self.group_hover_style.as_ref()
+                    && let Some(group_hitbox_id) = GroupHitboxes::get(&group_hover.group, cx)
+                    && group_hitbox_id.is_hovered(window)
+                {
+                    style.refine(&group_hover.style);
+                }
+
+                if let Some(hover_style) = self.hover_style.as_ref()
+                    && hitbox.is_hovered(window)
+                {
+                    style.refine(hover_style);
+                }
+
+--- styled.rs macro use for visibility methods ---
+use crate::{
+    self as gpui, AbsoluteLength, AlignContent, AlignItems, BorderStyle, CursorStyle,
+    DefiniteLength, Display, Fill, FlexDirection, FlexWrap, Font, FontStyle, FontWeight,
+    GridPlacement, Hsla, JustifyContent, Length, SharedString, StrikethroughStyle, StyleRefinement,
+    TextAlign, TextOverflow, TextStyleRefinement, UnderlineStyle, WhiteSpace, px, relative, rems,
+};
+pub use gpui_macros::{
+    border_style_methods, box_shadow_style_methods, cursor_style_methods, margin_style_methods,
+    overflow_style_methods, padding_style_methods, position_style_methods,
+    visibility_style_methods,
+};
+
+const ELLIPSIS: SharedString = SharedString::new_static("…");
+
+/// A trait for elements that can be styled.
+/// Use this to opt-in to a utility CSS-like styling API.
+#[cfg_attr(
+    any(feature = "inspector", debug_assertions),
+    gpui_macros::derive_inspector_reflection
+)]
+pub trait Styled: Sized {
+    /// Returns a reference to the style memory of this element.
+    fn style(&mut self) -> &mut StyleRefinement;
+
+    gpui_macros::style_helpers!();
+    gpui_macros::visibility_style_methods!();
+    gpui_macros::margin_style_methods!();
+    gpui_macros::padding_style_methods!();
+    gpui_macros::position_style_methods!();
+    gpui_macros::overflow_style_methods!();
+    gpui_macros::cursor_style_methods!();
+    gpui_macros::border_style_methods!();

@@ -1,0 +1,163 @@
+{
+  "lane": "commands-goal-plan-permission-residual",
+  "status": "fail",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "generated_at": "2026-11-29T08:52:28.623991+00:00",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/commands-goal-plan-permission-residual",
+  "binary_built_at": "",
+  "runtime": {
+    "status": "blocked-no-fleet50-manifest",
+    "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+    "polls_utc": [
+      "2026-11-29T08:40:49Z",
+      "2026-11-29T08:43:52Z",
+      "2026-11-29T08:47:55Z",
+      "2026-11-29T08:50:56Z"
+    ],
+    "lock": "not acquired; no product process launched",
+    "binary_sha256_verified": false,
+    "launch_time": "",
+    "screenshot_time": ""
+  },
+  "defect_count": 5,
+  "defects": [
+    {
+      "id": "GPPR50-001",
+      "severity": "critical",
+      "classification": "new-regression-at-2af33fae",
+      "title": "commands/execute is consumed but not composed, so /goal /plan and /permission cannot execute",
+      "status": "static-confirmed-runtime-blocked",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/remote.rs:350 sends Session.command to commands/execute",
+        "rust/apps/web/src/backend.rs:5063 registers only commands/list in the commands namespace; logs/static-absence.json shows no commands/execute literal in backend or desktop_remote",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:35 and :65 explicitly carry GPUI-BC-004 as not composed",
+        "fleet45-to-candidate diff deleted rust/apps/web/src/command_handlers.rs (828 lines) that fleet45 used"
+      ],
+      "oracle": "packages/interaction/commands/src/index.ts:360-430 is @Remote execute and owns command/run, command/done, error settlement, attachments, and unknown-command undefined semantics",
+      "reproduction": "Start the desktop host, create a session, POST /api/commands/execute with {agentId,line:\"/goal x\",submittedAttachments:[]}. Expected oracle behavior is command/run -> goal/change -> command/done; the candidate has no route implementation, so the direct unary surface cannot serve it. Runtime confirmation blocked by missing fleet50 manifest."
+    },
+    {
+      "id": "GPPR50-002",
+      "severity": "critical",
+      "classification": "new-regression-at-2af33fae",
+      "title": "commands/list reads a backend-private empty CommandRuntime with no production registration path",
+      "status": "static-confirmed-runtime-blocked",
+      "evidence": [
+        "rust/apps/web/src/backend.rs:2544 constructs Arc<CommandRuntime::new>() inside BrowserBackend",
+        "rust/apps/web/src/backend.rs:2634-2639 only exposes that private runtime; backend references are field/constructor/accessor/list only",
+        "rust/crates/interaction/commands/src/units/u007c/runtime.rs:559-576 initializes empty global/scoped HashMaps",
+        "rust/apps/web/src/backend.rs:5063-5073 serves commands/list from exactly this backend runtime",
+        "rust/apps/dsh-gpui/src/main.rs:12037-12054 stores endpoint failures as an empty catalog; main.rs:5010-5054 only executes commands present in that catalog and otherwise falls through to ordinary prompt submission"
+      ],
+      "oracle": "packages/interaction/commands/src/index.ts:314-320 lists effective name-sorted registered descriptors; command plugins register /goal, /plan, /permission at oracle goal lines 192-199, permission lines 262-283, plan lines 248-295",
+      "reproduction": "Create a session and call commands/list. The oracle catalog includes goal/plan/permission; structurally the candidate backend runtime begins empty and no production path registers those command definitions into it. Runtime confirmation blocked."
+    },
+    {
+      "id": "GPPR50-003",
+      "severity": "high",
+      "classification": "residual",
+      "title": "permissionPresets/set remains not composed and lacks a live-session bridge",
+      "status": "static-confirmed-runtime-blocked",
+      "evidence": [
+        "rust/apps/dsh/src/desktop_remote.rs:687-694 CatalogLiveSessions.get always returns None",
+        "rust/apps/dsh/src/desktop_remote.rs:793-807 registers only permissionPresets/catalog specially",
+        "rust/apps/dsh/src/desktop_remote.rs:815-824 registers dispatcher inventory, but backend has no permissionPresets/set implementation (logs/static-absence.json)",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:39 and :65 carry GPUI-BC-005 as not composed",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:697-718 implements set_preset but no production route connects it"
+      ],
+      "oracle": "packages/interaction/permission-presets/src/index.ts:325-328 exposes @Remote({name:\"set\"}), and :343-355 resolves a live session then writes preset/sandbox/approval state",
+      "reproduction": "POST /api/permissionPresets/set with {request:{sessionId,preset:\"read-only\"}} after creating a session. Oracle returns currentValue and durable events; candidate has no route. Runtime confirmation blocked."
+    },
+    {
+      "id": "GPPR50-004",
+      "severity": "high",
+      "classification": "new",
+      "title": "GPUI goal strip calls goals/get/edit/pause/resume/clear endpoints that are not composed",
+      "status": "static-confirmed-runtime-blocked",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:2591 reads goals/get; :2675/:2682/:2686/:2690 write goals/edit/pause/resume/clear",
+        "logs/static-absence.json shows no goals/get implementation literal in backend.rs or desktop_remote.rs",
+        "rust/crates/boot/app-boot/src/units/u093a/host_factories.rs:115-125 native TypertGatewayPlugin only provides a gateway object; it does not intercept connection/webServer unary HTTP routes",
+        "rust/crates/client/connection/src/host.rs:329-349 native connection installs only webserver admission, not /api RPC channel registration"
+      ],
+      "oracle": "packages/goal/goal/src/index.ts:279-282 exposes goals/get as a Typert Remote service and :608-626 owns commit/activation semantics for mutations",
+      "reproduction": "Open a session with a goal and use the GPUI goal strip pause/resume/edit/clear, or directly POST goals/pause. The shell expects those endpoints; no candidate desktop unary route serves them. Runtime confirmation blocked."
+    },
+    {
+      "id": "GPPR50-005",
+      "severity": "medium",
+      "classification": "residual-latent",
+      "title": "Rust /goal and /permission parsing still uses Unicode trim/is_whitespace, diverging from JavaScript U+FEFF semantics",
+      "status": "static-and-mechanically-confirmed-runtime-blocked",
+      "evidence": [
+        "rust/crates/goal/command-goal/src/units/u035b/mod.rs:278 uses char::is_whitespace and :291 uses raw_input.trim()",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:639 uses raw_input.trim()",
+        "logs/rust-whitespace.json: rust_feff_trim_len=1, rust_feff_is_whitespace=false, rust_edit_feff_matches=false",
+        "logs/js-whitespace.json: js_feff_trim_length=0, oracle_edit_regex=true"
+      ],
+      "oracle": "packages/goal/command-goal/src/index.ts:37-45 uses JS trim and /^edit(?=\\s)/iu; packages/interaction/permission-presets/src/index.ts:271-280 uses JS rawInput.trim()",
+      "reproduction": "If the command plane is connected, /permission U+FEFF should be empty input/current-status in the oracle but is unknown preset in Rust; /goal edit<U+FEFF>objective should parse as edit in the oracle but as create in Rust. Currently latent because GPPR50-001 blocks command execution."
+    }
+  ],
+  "pass_fail_matrix": [
+    [
+      "commands/execute route",
+      "fail",
+      "GPPR50-001"
+    ],
+    [
+      "commands/list contains goal/plan/permission",
+      "fail",
+      "GPPR50-002"
+    ],
+    [
+      "/goal durable state effect",
+      "blocked by GPPR50-001/GPPR50-004",
+      "not runtime-probed"
+    ],
+    [
+      "/plan durable state effect",
+      "blocked by GPPR50-001 and missing registration glue",
+      "not runtime-probed"
+    ],
+    [
+      "/permission durable state effect",
+      "blocked by GPPR50-001",
+      "not runtime-probed"
+    ],
+    [
+      "permissionPresets/set direct remote",
+      "fail",
+      "GPPR50-003"
+    ],
+    [
+      "goal strip direct remotes",
+      "fail",
+      "GPPR50-004"
+    ],
+    [
+      "error surfacing for unknown command/preset",
+      "not runtime-probed",
+      "runtime blocked"
+    ],
+    [
+      "U+FEFF oracle parity",
+      "fail",
+      "GPPR50-005"
+    ]
+  ],
+  "fleet45_overlap": {
+    "commands/list and commands/execute passing in fleet45": "regressed/new at candidate (GPPR50-001, GPPR50-002)",
+    "GPPR-001 permissionPresets/set 404": "residual (GPPR50-003)",
+    "GPPR-002 private goal activation HashMap bypass": "changed/superseded: rust/apps/web/src/command_handlers.rs is deleted; no replacement production command path exists, so activation correctness cannot be counted as fixed",
+    "GPPR-003 U+FEFF whitespace mismatch": "residual latent (GPPR50-005)"
+  },
+  "static_sources": [
+    "src/*.excerpt.txt",
+    "logs/static-absence.json",
+    "logs/fleet45-to-candidate-diffstat.txt"
+  ],
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "notes": "Runtime freshness requirements were enforced by not using fleet49-or-older binaries. Static evidence itself confirms route/composition absences; runtime confirmation remains blocked.",
+  "summary": "FAIL at exact candidate 2af33fae: five static-confirmed goal/plan/permission defects. commands/execute is consumed but uncomposed, commands/list reads an isolated empty registry, permissionPresets/set remains uncomposed, GPUI goal direct remotes are unserved, and U+FEFF parsing remains non-oracle. Fleet50 runtime validation was blocked because the required build manifest was absent; no old binary was used."
+}

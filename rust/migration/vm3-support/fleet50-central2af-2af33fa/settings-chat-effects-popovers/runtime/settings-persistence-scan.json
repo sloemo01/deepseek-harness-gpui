@@ -1,0 +1,46 @@
+{
+ "utc": "2026-11-29T09:04:47Z",
+ "hits": [
+  {
+   "path": "project/settings.json",
+   "size": 1051,
+   "excerpt": [
+    "    \"revision\": 1",
+    "    \"revision\": 0",
+    "        \"transcriptView\": \"compact\",",
+    "        \"performanceUsage\": \"compact\"",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "    \"revision\": 0"
+   ]
+  },
+  {
+   "path": "project/desktop-backend/settings.json",
+   "size": 1646,
+   "excerpt": [
+    "    \"revision\": 1",
+    "    \"revision\": 0",
+    "        \"transcriptView\": \"compact\",",
+    "        \"performanceUsage\": \"compact\"",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "      \"transcriptView\": null,",
+    "      \"collapseTiming\": \"completion\",",
+    "      \"foldedReplies\": \"all\",",
+    "      \"performanceUsage\": \"detailed\",",
+    "      \"linkOpening\": \"sidebar\"",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "      \"defaultPreset\": null",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "    \"revision\": 0"
+   ]
+  }
+ ]
+}

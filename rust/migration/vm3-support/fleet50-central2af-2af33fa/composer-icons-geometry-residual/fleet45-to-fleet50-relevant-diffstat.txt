@@ -1,0 +1,6 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 4690 +++++++++-----------
+ .../ui-conversation/src/units/u119c/input_bar.rs   |  239 +-
+ .../client/ui-conversation/src/units/u119c/mod.rs  |    5 +-
+ .../src/units/u119c/prompt_error.rs                |   72 -
+ .../ui-model-selection/src/units/u142b/mod.rs      |    5 +-
+ 5 files changed, 2227 insertions(+), 2784 deletions(-)

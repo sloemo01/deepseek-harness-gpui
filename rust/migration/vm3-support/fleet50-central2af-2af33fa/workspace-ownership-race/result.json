@@ -1,0 +1,194 @@
+{
+  "lane": "workspace-ownership-race",
+  "status": "fail",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/workspace-ownership-race",
+  "defect_count": 5,
+  "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+  "binary_verification": {
+    "binary": "dsh",
+    "built_at": "2026-11-29T08:51:23.639205+00:00",
+    "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+    "commit_matches": true,
+    "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+    "manifest_sha256": "d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370",
+    "manifest_size": 57361360,
+    "mtime_epoch": 1795942259.5577998,
+    "sha256": "d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370",
+    "sha256_matches": true,
+    "size": 57361360,
+    "size_matches": true,
+    "verified_at": "2026-11-29T08:53:46Z"
+  },
+  "runtime": {
+    "status": "completed",
+    "started_at": "2026-11-29T08:53:46Z",
+    "finished_at": "2026-11-29T08:56:38Z",
+    "lock": {
+      "acquired": true,
+      "checked_at": "2026-11-29T08:56:19Z",
+      "owner_observed_or_written": "lane=workspace-ownership-race\npid=28644\nacquired=2026-11-29T08:56:19Z\n",
+      "path": "/tmp/dsh50-runtime-lock",
+      "waited_seconds": 153.11420488357544
+    },
+    "launch_a": {
+      "launched_at": "2026-11-29T08:56:19Z",
+      "ready_at": "2026-11-29T08:56:33Z",
+      "url": "http://127.0.0.1:61199"
+    },
+    "launch_b": {
+      "launched_at": "2026-11-29T08:56:33Z",
+      "ready_at": "2026-11-29T08:56:35Z",
+      "url": "http://127.0.0.1:61211"
+    },
+    "launch_c": {
+      "launched_at": "2026-11-29T08:56:35Z",
+      "ready_at": "2026-11-29T08:56:38Z",
+      "url": "http://127.0.0.1:61241"
+    },
+    "host_a_killed_at": "2026-11-29T08:56:35Z",
+    "temp_cleanup": "/tmp/dsh50-workspace-ownership-race-runtime absent after cleanup",
+    "note": "endpoint/persistence evidence; legacy plugin warnings did not block measured native direct backend paths"
+  },
+  "defects": [
+    {
+      "id": "WOR-CAND-001",
+      "title": "Production session/create bypasses the assembled Agent-ownership command plane",
+      "severity": "high",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2508-2517",
+        "rust/apps/web/src/backend.rs:2561",
+        "rust/apps/web/src/backend.rs:3898-4038",
+        "rust/apps/web/src/backend.rs:5074-5081",
+        "rust/crates/api/session-controller/src/units/u002/composition.rs:263-287",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:313-337"
+      ],
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:213-233",
+        "packages/api/session-controller/src/commands.ts:120-158"
+      ],
+      "reproduction": "Inspect exact unary registration or invoke session/create: production behavior is completed by backend.session_create direct persistence logic; the assembled command port is installed but not used for this endpoint. backend session_create block is byte-identical to fleet45.",
+      "runtime_evidence": "No-fault duplicate probes pass externally, but exact production wiring remains direct runtime.create_session/flush rather than the installed command port."
+    },
+    {
+      "id": "WOR-CAND-002",
+      "title": "Production session/rename bypasses owner resolution and returns the wrong writer-ownership error",
+      "severity": "high",
+      "fleet45_classification": "residual-implementation-changed",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2897-2905",
+        "rust/apps/web/src/backend.rs:4041-4072",
+        "rust/apps/web/src/backend.rs:5100-5107",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:395-404",
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:751-762"
+      ],
+      "oracle_refs": [
+        "packages/api/session-controller/src/commands.ts:202-218",
+        "packages/api/session-controller/src/agent.ts:200-202"
+      ],
+      "reproduction": "Host A held wo-held-1795942579; Host B called session/rename at exact candidate. Observed remote error session/unavailable with details {}; oracle expects session/writer-held with sessionId. Foreign write was rejected and not committed.",
+      "runtime_evidence": {
+        "error_code": "session/unavailable",
+        "oracle_expected_error_code": "session/writer-held",
+        "succeeded": false
+      }
+    },
+    {
+      "id": "WOR-CAND-003",
+      "title": "Write-handle rollback is incomplete on creation/resume/activation failure",
+      "severity": "high",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:4002-4010",
+        "rust/crates/session/session-persistence/src/runtime.rs:482-490",
+        "rust/crates/session/session-persistence/src/runtime.rs:536-539",
+        "rust/crates/session/session-persistence/src/runtime.rs:621-624",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:890-898"
+      ],
+      "oracle_refs": [
+        "packages/core/agent/src/index.ts:182-195",
+        "packages/session/session-persistence-jsonl/src/index.ts:514-557"
+      ],
+      "reproduction": "Interleave failure after writer acquisition/materialization but before ownership transfer: explicit flush, live registration, preset binding, or activation failure. Candidate detaches/removes local state or relies on asynchronous worker drop instead of completing write-handle close/lease/claim rollback before failure visibility.",
+      "runtime_evidence": "Static fault-injection defect; not forceable through public no-fault runtime probes."
+    },
+    {
+      "id": "WOR-CAND-004",
+      "title": "Blankness recheck occurs after Agent activation/publication in the assembled Rust controller",
+      "severity": "medium-high",
+      "fleet45_classification": "residual-latent",
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:582-603",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:852-900",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:1093-1139"
+      ],
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:404-412"
+      ],
+      "reproduction": "Observe a blank cold session; before resume acquisition, another owner appends turn/start and closes. Oracle vetoes pre-publication and rolls back. Rust activates/publishes first and only then checks blankness/mints replacement. Latent for direct session/create because D1 bypasses this controller.",
+      "runtime_evidence": "Static latent race; direct endpoint has a separate post-resume event rerelease check but no Agent publication path."
+    },
+    {
+      "id": "WOR-CAND-005",
+      "title": "Cold/live projection token namespaces alias across distinct sessions",
+      "severity": "medium-high",
+      "fleet45_classification": "newly-observed-preexisting-latent",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2216",
+        "rust/apps/web/src/backend.rs:2541",
+        "rust/apps/web/src/backend.rs:2642-2654",
+        "rust/crates/session/session-projection/src/integration.rs:170",
+        "rust/crates/session/session-projection/src/integration.rs:181",
+        "rust/crates/session/session-projection/src/integration.rs:260-264",
+        "rust/crates/session/session-projection/src/units/u038a/mod.rs:1183-1205",
+        "rust/crates/session/session-projection/src/units/u038a/mod.rs:1298-1341"
+      ],
+      "oracle_refs": [
+        "packages/session/session-projection/src/index.ts:238-253",
+        "packages/session/session-projection/src/index.ts:838-854",
+        "packages/api/session-controller/src/list.ts:111-159"
+      ],
+      "reproduction": "At exact candidate: Host B minted session-dd8b897c-3331-4fe8-b5a2-f2f7a3b2bcee while Host A held wo-held-1795942579; Host A renamed held session; after SIGKILL/relaunch Host C session/list showed the empty minted replacement at projections.asOfSeq -1 with projection title owner rename copied from the held session.",
+      "runtime_evidence": {
+        "minted_session": "session-dd8b897c-3331-4fe8-b5a2-f2f7a3b2bcee",
+        "minted_projection_asOfSeq": -1,
+        "minted_projection_title": "owner rename",
+        "expected_projection_title": null
+      }
+    }
+  ],
+  "working_at_candidate": [
+    "same-process concurrent duplicate prevention",
+    "cross-process contender mints replacement while writer held",
+    "foreign rename is rejected and not committed",
+    "owner rename persists once with committed seq",
+    "SIGKILLed owner relaunch reuses prior blank without duplication",
+    "held id appears once in session list",
+    "kernel lease primitive mechanically close to oracle"
+  ],
+  "artifacts": {
+    "evidence": "evidence.md",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "static_analysis": "static-analysis.json",
+    "runtime_result": "runtime-result.json",
+    "runtime_summary": "runtime-summary.json",
+    "runtime_harness": "runtime_validate.py",
+    "binary_verification": "binary-verification.json",
+    "build_manifest_copy": "build-manifest-copy.json",
+    "candidate_excerpts": "candidate-excerpts.txt",
+    "oracle_excerpts": "oracle-excerpts.txt",
+    "commands": "commands.txt",
+    "host_logs": [
+      "host-a.stderr.log",
+      "host-b.stderr.log",
+      "host-c.stderr.log"
+    ],
+    "initial_manifest_blockage_superseded": "runtime-blocked.json",
+    "central_build_tail": "central-build-tail.txt"
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "summary": "Exact candidate runtime passes no-fault duplicate prevention, foreign-write rejection, and SIGKILL/relaunch blank recovery, but four fleet45 ownership/write-handle defects remain residual and runtime newly exposed projection-token aliasing that copies the held session title onto the minted replacement.",
+  "generated_at": "2026-11-29T09:02:27.381168+00:00"
+}

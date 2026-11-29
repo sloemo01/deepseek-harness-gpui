@@ -1,0 +1,143 @@
+# packages/client/ui-conversation/src/client/contract/views.ts @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 18-25
+    18	/** Per-session state owned by the target-neutral Conversation shell. */
+    19	export interface ConversationStoreState {
+    20	  /** Composer draft (persisted; survives session switches and reloads). */
+    21	  draft: DraftInput
+    22	  /** Preferred `conversation.view` entry id; null resolves to Chat when registered. */
+    23	  view: string | null
+    24	  /** Focus request consumed and acknowledged by the addressed View. */
+    25	  viewRequest: ConversationViewRequest | null
+
+# packages/client/ui-conversation/src/client/stores.ts @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 18-55
+    18	/**
+    19	 * Declare per-session draft persistence and View selection.
+    20	 * @returns the store handle.
+    21	 */
+    22	export function createConversationStore(): EngineStoreHandle<ConversationStoreState, ConversationActions> {
+    23	  return defineStore({
+    24	    init: (): ConversationStoreState => ({ draft: '', view: null, viewRequest: null }),
+    25	    persist: CONVERSATION_STORE_KEY,
+    26	    actions: {
+    27	      setDraft: (d, text: DraftInput) => { d.draft = text },
+    28	      setView: (d, view: string) => { d.view = view },
+    29	      openView: (d, view: string, focus: string) => {
+    30	        d.view = view
+    31	        d.viewRequest = { view, focus }
+    32	      },
+    33	      completeViewRequest: (d) => { d.viewRequest = null },
+    34	    },
+    35	  })
+    36	}
+    37	
+    38	/**
+    39	 * Read a Session's draft before its input source is published to React.
+    40	 * @param sessionId - Session-scoped persistence suffix.
+    41	 * @returns saved semantic content, or an empty document when storage is absent or invalid.
+    42	 */
+    43	export function readConversationDraft(sessionId: SessionId): DraftSnapshot {
+    44	  const empty: DraftSnapshot = { text: '', references: [] }
+    45	  if (typeof localStorage === 'undefined') return empty
+    46	  try {
+    47	    const raw = localStorage.getItem(`${CONVERSATION_STORE_KEY}.${sessionId}`)
+    48	    if (raw === null) return empty
+    49	    const stored: unknown = JSON.parse(raw)
+    50	    if (typeof stored !== 'object' || stored === null || !('draft' in stored)) return empty
+    51	    return parseStoredDraft(stored.draft) ?? empty
+    52	  } catch (_error: unknown) {
+    53	    // Unavailable browser storage or malformed JSON has no usable saved draft.
+    54	    return empty
+    55	  }
+
+# packages/client/ui-conversation/src/client/skeleton/DefaultConversationViews.tsx @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 7-30
+     7	/**
+     8	 * Renders the active Session view inside the resident scrollport and keeps
+     9	 * the input draft persisted while blank Hero chrome is visible.
+    10	 * @param props - Strict Session input/store, view ledger, and render shares.
+    11	 * @returns the active view area, or null while the Session remains blank.
+    12	 */
+    13	export function DefaultConversationViews({
+    14	  view, useSession, useConversation, useConversationViews, inputActions, useStore, actions,
+    15	  renderSlot, bindDraftPersistence, openView, useInspectCall,
+    16	}: ConversationSessionSlotProps) {
+    17	  const tabs = useConversationViews(value => value)
+    18	  const inspectCall = useInspectCall(value => value)
+    19	  const selectedId = useStore(s => s.view)
+    20	  const active = resolveActiveView(tabs, selectedId)
+    21	  const session = useSession(s => s)
+    22	  const conversation = useConversation(s => s)
+    23	  const viewRequest = useStore(s => s.viewRequest ?? null)
+    24	
+    25	  useEffect(() => {
+    26	    const unbindDraftPersistence = bindDraftPersistence(actions.setDraft)
+    27	    inputActions.persistDraft()
+    28	    return () => { unbindDraftPersistence() }
+    29	    // The Session input owns content before this persistence writer is attached.
+    30	  }, [inputActions])
+
+# packages/client/ui-conversation/src/client/input/facade.ts @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 336-348
+   336	  /** Current semantic document, stable until its content revision changes. */
+   337	  get draftSnapshot(): DraftSnapshot {
+   338	    if (this.draftSnapshotCache?.revision === this.rev) return this.draftSnapshotCache.value
+   339	    const value = snapshotDraft(
+   340	      this.projection.clipboardText, this.projection.occurrences, this.projection.command?.token, this.projection.quotes,
+   341	    )
+   342	    this.draftSnapshotCache = { revision: this.rev, value }
+   343	    return value
+   344	  }
+   345	
+   346	  /** Persist the latest document without changing the editor or binding a writer. */
+   347	  persistCurrentDraft(): void {
+   348	    this.persistDraft?.(this.draftSnapshot)
+
+# lines 721-731
+   721	  /**
+   722	   * Bind the Conversation store writer without importing or saving content.
+   723	   * @param write - semantic draft writer; persistCurrentDraft flushes the initial value.
+   724	   * @returns the unbind disposer.
+   725	   */
+   726	  bindDraftPersistence(write: (draft: DraftSnapshot) => void): () => void {
+   727	    this.persistDraft = write
+   728	    return () => {
+   729	      if (this.persistDraft === write) this.persistDraft = undefined
+   730	    }
+   731	  }
+
+# packages/client/ui-conversation/tests/skeleton.client.spec.tsx @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 524-535
+   524	  it('keeps composer text in the machine, mirrors to the Conversation store, and submits through the sink', () => {
+   525	    const b = mount(sessionSnapshotOf())
+   526	    const box = b.view.getByRole('textbox')
+   527	    expect(b.wiring.snapshot.draft).toBe('ordinary draft')
+   528	    act(() => { b.wiring.setDraft('ordinary revised') })
+   529	    expect(b.store.store.getSnapshot().draft).toEqual({ text: 'ordinary revised', references: [] })
+   530	    fireEvent.keyDown(box, { key: 'Enter' })
+   531	    expect(b.sink).toHaveBeenCalledWith('ordinary revised', [], 'queue', expect.any(AbortSignal), expect.any(Function))
+   532	    // The current crumb is plain text (a drag surface on darwin), not a button.
+   533	    expect(b.view.queryByRole('button', { name: 'Child' })).toBeNull()
+   534	    expect(b.view.getByText('Child').tagName).toBe('SPAN')
+   535	    expect(b.view.queryByText('Root')).toBeNull()
+
+# lines 618-631
+   618	    // The same machine-backed textarea is live in the hero, and the
+   619	    // persistence mirror stays bound (ConversationSession mounts chrome-hidden
+   620	    // for blank sessions): hero typing reaches the Conversation store.
+   621	    const box = b.view.getByRole('textbox')
+   622	    expect(host?.contains(box)).toBe(true)
+   623	    act(() => { b.wiring.setDraft('draft in hero') })
+   624	    expect(b.store.store.getSnapshot().draft).toEqual({ text: 'draft in hero', references: [] })
+   625	    // Picker: open through the chip; a pick switches to the other
+   626	    // workspace's blank session (draft carry is apply-layer wiring).
+   627	    fireEvent.click(b.view.getByRole('button', { name: '选择工作区' }))
+   628	    const owner = b.pickerOwner() as { open: boolean; onPick(id: WorkspaceId): void }
+   629	    expect(owner.open).toBe(true)
+   630	    act(() => { owner.onPick(wid('second')) })
+   631	    expect(b.retargetWorkspace).toHaveBeenCalledWith(wid('second'), b.moveDraft)

@@ -1,0 +1,261 @@
+{
+  "lane": "streaming-autoscroll-residual",
+  "generated_at": "2026-11-29T08:49:00Z",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "fleet45_comparison_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_status": "blocked-static-only: fleet50 manifest/runtime absent; static exact-candidate evidence decisive",
+  "counts": {
+    "defects": 7,
+    "fleet45_residual_defects": 6,
+    "new_central2af_defects": 1,
+    "fixed_or_passing_items": 2
+  },
+  "rows": [
+    {
+      "id": "SA-1",
+      "title": "streaming reasoning running state is dropped before production rendering",
+      "result": "fail",
+      "severity": "major",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:100-107",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:64-72,90-101"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:91-95",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:273-277",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:554-560",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1625-1633",
+        "rust/apps/dsh-gpui/src/main.rs:19553-19560,19978-19985"
+      ],
+      "mechanism": "Row::Reasoning has no running/status field in either the snapshot or browser projection path. BrowserAssistantRow.status is used only for text blocks; reasoning blocks discard it. The production flat adapter still calls reasoning_row_model(text, false, open, true), so the oracle latest-completed-paragraph preview and running chrome can never activate in the GPUI transcript. central2af additionally replaced the reasoning row's TextShimmer chrome with a static color conditional, aggravating the same parity gap although the false running argument already masks it.",
+      "reproduction": [
+        "start a turn whose assistant streams reasoning before text",
+        "while the reasoning block is still running, inspect the collapsed reasoning row",
+        "oracle uses latest-completed-paragraph preview plus running shimmer/state; candidate always behaves as settled because running is hard-coded false"
+      ],
+      "evidence_files": [
+        "rust-row-enum.txt",
+        "rust-push-blocks.txt",
+        "rust-browser-projection.txt",
+        "rust-reasoning-adapter.txt",
+        "rust-main-browser-rows.txt",
+        "rust-main-render-row-call.txt",
+        "oracle-assistant-markdown.txt",
+        "oracle-reasoning-row.txt",
+        "rust-reasoning-render.txt",
+        "fleet45-reasoning-render.txt"
+      ]
+    },
+    {
+      "id": "SA-2",
+      "title": "assistant streaming state is projected but ignored by production Markdown rendering",
+      "result": "fail",
+      "severity": "major",
+      "fleet45_overlap": "residual; mechanism changed/regressed at central2af",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:86-94,149",
+        "packages/client/ui-primitives/src/markdown/MarkdownText.tsx:201-217"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:86-90,548-552",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1916-1925",
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:393-410",
+        "rust/crates/ui-prelude/src/markdown.rs:29-39",
+        "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1221-1265"
+      ],
+      "mechanism": "Row::Assistant.streaming is populated from row.status == running, but render_row_impl destructures only text and calls markdown_document(text, None, cx). That function has no streaming argument and reparses the complete accumulated source through parse(source) on every render. parse is explicitly a settled-document parse. StreamingMarkdownRenderer still exists only in the primitive package and exact-commit grep finds no production consumer. Therefore oracle incremental streaming parse/cache behavior, trailing-block rules, streaming fence behavior, and root streaming state are absent.",
+      "reproduction": [
+        "stream assistant Markdown containing a growing fenced code block, unresolved link/reference, image, file mention, or math fence",
+        "oracle MarkdownText receives streaming=true and reuses a persistent StreamingRenderer",
+        "candidate reparses every accumulated chunk as a settled document with no streaming mode or persistent renderer"
+      ],
+      "evidence_files": [
+        "rust-render-assistant-row.txt",
+        "rust-markdown-adapter.txt",
+        "rust-ui-prelude-settled-parse.txt",
+        "rust-primitive-settled-streaming.txt",
+        "oracle-assistant-markdown.txt",
+        "oracle-markdown-text-streaming.txt",
+        "static-checks.log",
+        "static-checks.json"
+      ]
+    },
+    {
+      "id": "SA-3",
+      "title": "new transcript rows still forcibly re-pin after reader release",
+      "result": "fail",
+      "severity": "critical",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:87-108",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1702-1726,1958-1989"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19761-19764",
+        "gpui-0.2.2 crate src/elements/list.rs:241-255,539-550"
+      ],
+      "mechanism": "Every item-count change calls transcript_list.reset(row_count). gpui 0.2.2 ListState::reset sets logical_scroll_top = None; for a ListAlignment::Bottom list, None is the bottom-pinned sentinel. No shell code preserves the released logical anchor. Thus reasoning-to-text transitions, tool/result rows, running status rows, or workflow rows added after the reader scrolls away destroy the reader anchor and bottom-pin the list.",
+      "reproduction": [
+        "start a long streaming response",
+        "scroll upward far enough to release bottom ownership",
+        "allow a reasoning/text boundary or tool/result row to be appended while chunks continue",
+        "oracle keeps the chosen flow anchor still; candidate reset clears the released offset and re-pins to bottom"
+      ],
+      "evidence_files": [
+        "rust-main-reset-scrollhandler.txt",
+        "gpui-list-scroll.txt",
+        "oracle-use-chat-scroll.txt",
+        "oracle-test-streaming-scroll-cycle.txt",
+        "oracle-test-fling-stream.txt"
+      ]
+    },
+    {
+      "id": "SA-5",
+      "title": "pin release has no oracle 25 px bottom tolerance",
+      "result": "fail",
+      "severity": "major",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts:7,277",
+        "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts:67,90-94"
+      ],
+      "candidate_refs": [
+        "gpui-0.2.2 crate src/elements/list.rs:502-520",
+        "rust/apps/dsh-gpui/src/main.rs:19787-19796"
+      ],
+      "mechanism": "The oracle constructs ScrollFollow with FOLLOW_THRESHOLD + 1 = 25 px and reader samples remain following when floor minus top is within that tolerance. gpui bottom alignment clears bottom ownership only when new_scroll_top exactly equals scroll_max; even a 1 px upward scroll writes Some(ListOffset). The shell adds no thresholding policy.",
+      "reproduction": [
+        "while bottom-following, scroll upward by less than or equal to the oracle 25 px tolerance but not exactly to the floor",
+        "oracle still classifies the reader as following the tail",
+        "candidate writes an explicit ListOffset and releases bottom ownership"
+      ],
+      "evidence_files": [
+        "gpui-list-scroll.txt",
+        "oracle-chat-reading-threshold.txt",
+        "oracle-use-chat-reading-constructor.txt",
+        "oracle-scroll-follow.txt",
+        "rust-main-reset-scrollhandler.txt"
+      ]
+    },
+    {
+      "id": "SA-6",
+      "title": "Back-to-bottom visibility underreports released tail ownership",
+      "result": "fail",
+      "severity": "major",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx:306-317"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19787-19796",
+        "rust/apps/dsh-gpui/src/main.rs:20033-20064"
+      ],
+      "mechanism": "The oracle shows the control whenever followingTail is false. The GPUI shell instead sets transcript_scrolled_up only when event.is_scrolled and event.visible_range.end < event.count. If the reader is beyond the oracle release threshold but the final row remains partly visible, visible_range.end == count and no control appears even though bottom ownership has already been released.",
+      "reproduction": [
+        "scroll upward enough to release bottom ownership while the final row is still partly visible",
+        "oracle immediately shows Back to bottom because followingTail is false",
+        "candidate keeps the control hidden until the final row leaves the visible range entirely"
+      ],
+      "evidence_files": [
+        "rust-main-reset-scrollhandler.txt",
+        "rust-main-back-bottom.txt",
+        "oracle-chatview-tail-control.txt"
+      ]
+    },
+    {
+      "id": "SA-7",
+      "title": "Back-to-bottom click does not restore bottom-owned following for continued growth",
+      "result": "fail",
+      "severity": "critical",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:193-197",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1719-1726,1974-1989"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20049-20056",
+        "gpui-0.2.2 crate src/elements/list.rs:359-389"
+      ],
+      "mechanism": "The click handler calls scroll_to_reveal_item(row_count - 1) and hides the control. gpui scroll_to_reveal_item always writes logical_scroll_top = Some(offset); it never restores the bottom-pin sentinel None. Consequently continued growth inside the same row can move the floor away while the control remains hidden. Oracle returnToBottom calls reading.followTail(), restoring bottom-owned following, and oracle tests require subsequent chunks to remain at the floor.",
+      "reproduction": [
+        "scroll away during a long streaming response",
+        "click Back to bottom before the response finishes",
+        "continue streaming within the same last row without adding a row",
+        "oracle remains bottom-owned; candidate has only a one-shot explicit reveal offset and can strand the reader above the new floor"
+      ],
+      "evidence_files": [
+        "rust-main-back-bottom.txt",
+        "gpui-list-scroll.txt",
+        "oracle-return-to-bottom.txt",
+        "oracle-test-streaming-scroll-cycle.txt",
+        "oracle-test-fling-stream.txt"
+      ]
+    },
+    {
+      "id": "SA-8",
+      "title": "central2af regressed assistant/reasoning Markdown from the shared primitive surface to a simplified local settled renderer",
+      "result": "fail",
+      "severity": "major",
+      "fleet45_overlap": "new-central2af-regression",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/markdown/render.tsx:451-465,689-731,779-835",
+        "packages/client/ui-chat/src/client/chat/ReasoningContent.tsx:14-17"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:222-390",
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:393-410",
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:207-208"
+      ],
+      "fleet45_refs": [
+        "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:392-455",
+        "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:219-221"
+      ],
+      "mechanism": "fleet45 deliberately delegated assistant Markdown to the shared primitive migrated from MarkdownText, including footnotes, images, code chrome, and link identity, and used a compact variant for reasoning. central2af removes that delegation and compact variant. Production now uses a local block renderer over ui-prelude parse; that renderer has no image rendering, no trailing footnote section, no primitive code chrome, and no compact Markdown variant. The oracle also includes file-mention/path-image, math, and delegate surfaces; those broader gaps are oracle evidence here but are not the sole basis for calling this a new central2af regression. The visible settled-message regression is distinct from the streaming-state propagation defect SA-2.",
+      "reproduction": [
+        "open a settled assistant answer containing a remote image, a footnote definition, or a language fence normally carrying oracle code chrome",
+        "expand a reasoning row containing Markdown",
+        "oracle/fleet45 render the shared primitive image/footnote/code surface and compact reasoning variant; central2af uses the simplified local renderer and body markdown path"
+      ],
+      "evidence_files": [
+        "rust-markdown-block-renderer.txt",
+        "rust-markdown-adapter.txt",
+        "rust-reasoning-render.txt",
+        "fleet45-markdown-adapter.txt",
+        "fleet45-reasoning-render.txt",
+        "oracle-markdown-fences.txt",
+        "oracle-markdown-images.txt",
+        "oracle-markdown-footnotes.txt",
+        "oracle-reasoning-content.txt"
+      ]
+    },
+    {
+      "id": "SA-4",
+      "title": "Back-to-bottom affordance exists in production",
+      "result": "pass-presence-only",
+      "fleet45_overlap": "fixed-presence-only; behavior remains defective as SA-6/SA-7",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20033-20064"
+      ],
+      "evidence_files": [
+        "rust-main-back-bottom.txt"
+      ],
+      "mechanism": "A circular chevron-down control is rendered in production when transcript_scrolled_up is true. This passes only presence; visibility and click semantics fail as SA-6 and SA-7."
+    },
+    {
+      "id": "P-1",
+      "title": "ported richer scroll architecture remains absent from the production GPUI shell",
+      "result": "pass-negative-space-check",
+      "fleet45_overlap": "unchanged negative-space evidence",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "evidence_files": [
+        "static-checks.log",
+        "static-checks.json"
+      ],
+      "mechanism": "Exact-commit grep finds no u115b, ChatReading, ScrollFollow, following_tail, follow_tail, returnToBottom, or SCROLL_FOLLOW_THRESHOLD integration in rust/apps/dsh-gpui/src/main.rs. This confirms that the local transcript_scrolled_up boolean/ListState behavior is the production mechanism rather than an uninspected oracle-ported path."
+    }
+  ]
+}

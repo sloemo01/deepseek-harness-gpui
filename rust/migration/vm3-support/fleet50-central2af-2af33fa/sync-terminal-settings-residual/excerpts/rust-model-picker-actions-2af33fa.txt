@@ -1,0 +1,122 @@
+    25	/// Host-facing operations requested by the picker.
+    26	#[derive(Clone, Debug, PartialEq, Eq)]
+    27	pub enum ModelPickerEvent {
+    28	    /// The menu opened and needs the current catalog generation.
+    29	    Open,
+    30	    /// Retry the catalog load after a load failure.
+    31	    RetryLoad,
+    32	    /// Submit one complete selection.
+    33	    Select(ModelSelection),
+    34	}
+    35	
+    36	#[derive(Clone, Debug)]
+    37	enum ModelPickerAction {
+    38	    Toggle,
+    39	    Drill(ModelMenuPane),
+    40	    BackOrClose,
+    41	    PickModel { provider: String, model: String },
+    42	    PickEffort(Option<String>),
+    43	    Retry,
+    44	    ClearSearch,
+    45	}
+    46	
+    47	/// Native composer model selector. Catalog/projection state is projected by the
+    48	/// shell; this entity retains only menu interaction state.
+    49	pub struct ModelPicker {
+    50	    state: ModelDirectoryState,
+    51	    locked: bool,
+    52	    locale: Locale,
+    53	    menu: ModelMenuState,
+    54	    last_action: ModelMenuLastAction,
+    55	    focus: FocusHandle,
+    56	}
+    57	
+    58	impl EventEmitter<ModelPickerEvent> for ModelPicker {}
+    59	
+    60	impl ModelPicker {
+    61	    pub fn new(locale: Locale, cx: &mut Context<Self>) -> Self {
+    62	        Self {
+    63	            state: ModelDirectoryState::default(),
+    64	            locked: true,
+    65	            locale,
+    66	            menu: ModelMenuState::default(),
+    67	            last_action: ModelMenuLastAction::Load,
+    68	            focus: cx.focus_handle(),
+    69	        }
+    70	    }
+    71	
+    72	    pub fn project(
+    73	        &mut self,
+    74	        state: ModelDirectoryState,
+    75	        locked: bool,
+    76	        locale: Locale,
+    77	        cx: &mut Context<Self>,
+    78	    ) {
+    79	        self.state = state;
+    80	        self.locked = locked;
+   415	                                        .child(icon("close-fill").size(12.0)),
+   416	                                    "model-search-clear",
+   417	                                    ModelPickerAction::ClearSearch,
+   418	                                    surface.busy,
+   419	                                    cx,
+   420	                                ),
+   421	                            )
+   422	                        }),
+   423	                );
+   424	            }
+   425	            if let Some(status) = &surface.loading_status {
+   426	                menu = menu.child(
+   427	                    div()
+   428	                        .px(px(8.0))
+   429	                        .py(px(4.0))
+   430	                        .text_size(px(12.0))
+   431	                        .line_height(px(18.0))
+   432	                        .text_color(p.alias_label_tertiary)
+   433	                        .child(status.clone()),
+   434	                );
+   435	            }
+   436	            if let Some(error) = &surface.error {
+   437	                menu = menu.child(render_model_alert(
+   438	                    error,
+   439	                    p.alias_state_error_primary.into(),
+   440	                    p.alias_interactive_bg_hover_danger.into(),
+   441	                ));
+   442	            }
+   443	            for warning in &surface.warnings {
+   444	                menu = menu.child(render_model_alert(
+   445	                    warning,
+   446	                    p.alias_state_warn_label.into(),
+   447	                    p.alias_bg_module_platform.into(),
+   448	                ));
+   449	            }
+   450	            let mut row_index = 0usize;
+   451	            for row in &surface.model_rows {
+   452	                let Some((provider, model)) = row.key.split_once('/') else {
+   453	                    continue;
+   454	                };
+   455	                let this_index = row_index;
+   456	                row_index += 1;
+   457	                let mut label = div()
+   458	                    .flex()
+   459	                    .items_center()
+   460	                    .gap(px(4.0))
+   461	                    .min_w_0()
+   462	                    .child(truncated(row.label.clone()));
+   463	                if let Some(badge) = &row.badge {
+   464	                    label = label.child(self.badge(badge, row.badge_tone, cx));
+   465	                }
+   466	                let body = div()
+   467	                    .flex()
+   468	                    .items_center()
+   469	                    .gap(px(6.0))
+   470	                    .w_full()
+   471	                    .min_h(px(34.0))
+   472	                    .px(px(7.0))
+   473	                    .py(px(5.0))
+   474	                    .rounded(px(radius::MD))
+   475	                    .text_size(px(13.0))
+   476	                    .line_height(px(18.0))
+   477	                    .text_color(p.alias_label_primary)
+   478	                    .when(row.highlighted, |row| row.bg(p.alias_interactive_bg_hover))
+   479	                    .child(div().flex_1().min_w_0().child(label))
+   480	                    .child(self.row_check(

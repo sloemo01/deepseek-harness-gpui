@@ -1,0 +1,9 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "status": "fail",
+  "summary": "5 defects remain at exact candidate 2af33fae: stop glyph geometry is still inexact; session access denial is still not projected (and upload access projection is now absent too); stop tooltips still omit stopKeys/Esc Esc; stop/primary controls remain click-only Stateful Divs without button keyboard/ARIA semantics; and hardcoded blocked=false makes the running-blocked Stop primary state unreachable. Symbolic primaryStops/interruptible derivations pass; click emitters remain but direct stop-seat mouse-down propagation was removed, so mouse focus/click impact is only a caveat-level pass here. Runtime was not launched because static evidence is decisive and the fleet50 manifest was absent at two one-minute-separated polls.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/stop-render-oracle-residual",
+  "defect_count": 5,
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "binary_built_at": ""
+}

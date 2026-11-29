@@ -1,0 +1,89 @@
+# TypeScript oracle packages/plan/plan-mode/src/index.ts
+
+## lines 248-295
+  248	    // The command child activates only when a command registry is composed.
+  249	    ctx.inject(['commands'], (commandCtx) => {
+  250	      commandCtx.commands.register({
+  251	        definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-plan-mode'),
+  252	        name: 'plan',
+  253	        description: 'Enter or leave plan mode',
+  254	        input: { hint: '[off|message]', attachments: true },
+  255	        handler: ({ agent, rawInput, attachments }) => {
+  256	          const message = rawInput.trim()
+  257	          if (message === 'off' && attachments.length > 0) {
+  258	            return { kind: 'error', text: 'Attachments cannot accompany /plan off.' }
+  259	          }
+  260	          if (message === 'off') {
+  261	            switch (this.set(agent, false)) {
+  262	              case 'committed':
+  263	                return { kind: 'success', text: 'Plan mode off.' }
+  264	              case 'queued':
+  265	                return { kind: 'success', text: 'Leaving plan mode (applies from the next step).' }
+  266	              case 'cancelled':
+  267	                return { kind: 'success', text: 'Plan mode entry cancelled.' }
+  268	              case 'noop':
+  269	                // Repeat the queued wording while an exit still awaits the
+  270	                // next accepted pre-step; only a truly inactive session reads
+  271	                // idempotent.
+  272	                return this.loggedActive(agent.session)
+  273	                  ? { kind: 'success', text: 'Leaving plan mode (applies from the next step).' }
+  274	                  : { kind: 'success', text: 'Plan mode is already inactive.' }
+  275	            }
+  276	          }
+  277	          const outcome = this.set(agent, true)
+  278	          if (message !== '' || attachments.length > 0) {
+  279	            agent.steer(createUserMessage({
+  280	              content: [
+  281	                ...attachments,
+  282	                ...(message === '' ? [] : [{ type: 'text' as const, text: message }]),
+  283	              ],
+  284	              source: { kind: 'user' },
+  285	            }))
+  286	          }
+  287	          return {
+  288	            kind: 'success',
+  289	            text: outcome === 'committed'
+  290	              ? 'Plan mode on. Use /plan off to leave.'
+  291	              : 'Entering plan mode (applies from the next step). Use /plan off to leave.',
+  292	          }
+  293	        },
+  294	      })
+  295	    })
+
+## lines 453-488
+  453	  set(agent: Agent, active: boolean): 'committed' | 'queued' | 'cancelled' | 'noop' {
+  454	    const session = agent.session
+  455	    const pending = this.pendingIntents.get(session)
+  456	    const target = pending?.active ?? this.loggedActive(session)
+  457	    if (active === target) return 'noop'
+  458	    if (this.hasOpenTurn(session)) {
+  459	      this.pendingIntents.set(session, { active, narrate: true })
+  460	      return this.loggedActive(session) === active ? 'cancelled' : 'queued'
+  461	    }
+  462	    // No open turn: commit now. Delete only after append succeeds so a
+  463	    // failed durable write leaves the selection retryable, not dropped.
+  464	    if (active === this.loggedActive(session)) {
+  465	      this.pendingIntents.delete(session)
+  466	      return 'cancelled'
+  467	    }
+  468	    session.append('plan/mode', { active })
+  469	    this.pendingIntents.delete(session)
+  470	    agent.inject(this.narration(active))
+  471	    return 'committed'
+  472	  }
+  473	
+  474	  /** Commit a pending transition and return its notice for user selections. */
+  475	  private onBoundary(session: Session): UserMessage | undefined {
+  476	    const pending = this.pendingIntents.get(session)
+  477	    if (pending === undefined) return
+  478	    const target = pending.active
+  479	    if (target === this.loggedActive(session)) {
+  480	      this.pendingIntents.delete(session)
+  481	      return
+  482	    }
+  483	    session.append('plan/mode', { active: target })
+  484	    // Delete only after append succeeds so a later accepted in-turn pre-step
+  485	    // can retry a failed durable write.
+  486	    this.pendingIntents.delete(session)
+  487	    if (pending.narrate) return this.narration(target)
+  488	  }

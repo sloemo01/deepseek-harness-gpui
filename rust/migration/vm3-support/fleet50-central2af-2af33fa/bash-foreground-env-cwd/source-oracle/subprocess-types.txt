@@ -1,0 +1,155 @@
+     1	/**
+     2	 * Vocabulary for the subprocess Service Definition: fully-specified spawn requests with
+     3	 * Node-shaped per-stream stdio modes, bounded collected output with spill
+     4	 * recovery, raw piped streams, and managed-range termination. Command
+     5	 * defaulting, shell semantics, protocol framing, and presentation belong to
+     6	 * consumers such as the bash executor seam.
+     7	 * @module dsh-subprocess/types
+     8	 */
+     9	
+    10	import type { Duplex, Readable, Writable } from 'node:stream'
+    11	
+    12	/** Namespace prefix reserved for DeepSeek Harness-managed child environment facts. */
+    13	export const DSH_ENV_PREFIX = 'DSH_' as const
+    14	
+    15	/** One environment key inside the managed {@link DSH_ENV_PREFIX} namespace. */
+    16	export type DshEnvironmentKey = `${typeof DSH_ENV_PREFIX}${string}`
+    17	
+    18	/** Trusted DeepSeek Harness variables for one child-process execution. */
+    19	export type DshEnvironment = Readonly<Record<DshEnvironmentKey, string>>
+    20	
+    21	/** One captured stream: the (possibly truncated) text plus recovery info. */
+    22	export interface CollectedOutput {
+    23	  /** Collected text — the TAIL of the stream when truncated. */
+    24	  text: string
+    25	  /** True when bytes were dropped from `text`. */
+    26	  truncated: boolean
+    27	  /** Path to a file holding the COMPLETE stream, when truncated and available. */
+    28	  spillPath?: string
+    29	}
+    30	
+    31	/**
+    32	 * stdin disposition. `'ignore'` leaves fd 0 on `/dev/null`; `'pipe'` exposes
+    33	 * {@link SubprocessHandle.stdin} for the caller's ongoing protocol writes;
+    34	 * `{ data }` writes the bytes and closes (the batch shape).
+    35	 */
+    36	export type SubprocessStdinMode = 'ignore' | 'pipe' | { readonly data: string }
+    37	
+    38	/**
+    39	 * Bounded in-memory collection for one output stream, with an optional
+    40	 * full-stream spill file. Omitting `spill` keeps only the in-memory tail —
+    41	 * the diagnostic-tail shape (a language server's stderr); including it makes
+    42	 * the complete stream recoverable up to its cap (the bash tool shape).
+    43	 */
+    44	export interface SubprocessCollect {
+    45	  /** In-memory cap in bytes; overflow keeps the TAIL. */
+    46	  maxBytes: number
+    47	  /** Full-stream spill file; absent disables spilling entirely. */
+    48	  spill?: {
+    49	    /** Whole-stream byte cap; a larger stream discards its now-incomplete spill. */
+    50	    maxBytes: number
+    51	  }
+    52	}
+    53	
+    54	/**
+    55	 * stdout/stderr disposition. `'pipe'` exposes the raw `Readable` for the
+    56	 * caller's protocol decoding; `'inherit'` passes the parent's descriptor
+    57	 * through (child diagnostics land on the harness's own stream); a
+    58	 * {@link SubprocessCollect} object buffers boundedly with offset-based reads.
+    59	 */
+    60	export type SubprocessOutputMode = 'pipe' | 'inherit' | SubprocessCollect
+    61	
+    62	/** Per-stream stdio dispositions, all explicit — this seam applies no defaults. */
+    63	export interface SubprocessStdio {
+    64	  stdin: SubprocessStdinMode
+    65	  stdout: SubprocessOutputMode
+    66	  stderr: SubprocessOutputMode
+    67	  /** Request a separate byte-mode duplex channel; omission creates none. */
+    68	  control?: 'pipe'
+    69	}
+    70	
+    71	/**
+    72	 * A fully-specified spawn request. This seam applies no defaults: every
+    73	 * disposition, limit, and directory is explicit, so the caller's own config —
+    74	 * not a hidden subprocess-service default — decides them (the `dsh-shell`
+    75	 * request/spec split is the owning template).
+    76	 */
+    77	export interface SubprocessSpawnSpec {
+    78	  /** Executable and arguments; `argv[0]` is the program. Never shell-interpreted here. */
+    79	  argv: readonly string[]
+    80	  /** Working directory for the child. */
+    81	  cwd: string
+    82	  /** Per-stream stdio dispositions. */
+    83	  stdio: SubprocessStdio
+    84	  /**
+    85	   * Positive finite grace period in milliseconds, no greater than
+    86	   * `MAX_TIMER_DELAY_MS`, available to the provider's termination procedure
+    87	   * and used for draining still-open collected pipes after the process exits
+    88	   * (an inherited descriptor held by a survivor cannot hold the outcome open
+    89	   * indefinitely). Providers document whether range termination is staged or
+    90	   * immediate.
+    91	   */
+    92	  graceMs: number
+    93	  /**
+    94	   * Abort signal — starts the terminate escalation on the managed range when
+    95	   * it fires. The caller owns deadlines and cause classification; this seam
+    96	   * only reacts to the abort.
+    97	   */
+    98	  signal?: AbortSignal | undefined
+    99	  /**
+   100	   * Explicit environment entries merged onto the implementation's scrubbed
+   101	   * parent base (see `scrubbedParentEnv`), with no namespace validation. A
+   102	   * string is a deliberate caller opt-in, so a forwarded credential-shaped
+   103	   * entry or current `DSH_*` fact survives the scrub; `undefined` is a
+   104	   * tombstone that removes an ordinary ambient entry from the child.
+   105	   */
+   106	  env?: NodeJS.ProcessEnv | undefined
+   107	}
+   108	
+   109	/**
+   110	 * Exit facts of one closed process — Node's `close`-event vocabulary.
+   111	 * Deliberately carries NO timeout or cancellation classification (the caller
+   112	 * reads the signal it owns to classify causes) and NO output: collected
+   113	 * streams stay readable through {@link SubprocessHandle.collected} after
+   114	 * settlement, so batch and streaming callers share one access path.
+   115	 */
+   116	export interface SubprocessOutcome {
+   117	  /** Exit code; null when the process died from a signal. */
+   118	  exitCode: number | null
+   119	  /** Terminating signal (e.g. 'SIGTERM'); null on normal exit. */
+   120	  signal: NodeJS.Signals | null
+   121	}
+   122	
+   123	/** One incremental {@link SubprocessOutputReader.readFrom} read. */
+   124	export interface SubprocessOutputRead {
+   125	  /** Stream text from the requested offset (the whole retained tail when lossy). */
+   126	  text: string
+   127	  /** Whole-stream offset to resume from on the next read. */
+   128	  nextOffset: number
+   129	  /** True when the requested offset slid out of the in-memory tail window. */
+   130	  lossy: boolean
+   131	  /** Path to the full-stream spill file, when one was created and remains intact. */
+   132	  spillPath?: string
+   133	}
+   134	
+   135	/**
+   136	 * Cursor-free incremental access to one collected output stream. Offsets are
+   137	 * whole-stream byte coordinates owned by the caller, so independent readers
+   138	 * cannot consume one another's output; `readFrom(0)` after settlement is the
+   139	 * batch result (`lossy` then means the in-memory tail lost its head — the
+   140	 * {@link CollectedOutput.truncated} fact).
+   141	 */
+   142	export interface SubprocessOutputReader {
+   143	  /**
+   144	   * Read everything captured since `fromByte`. When that offset has slid out
+   145	   * of the in-memory tail window the read is `lossy` — it returns the whole
+   146	   * retained tail and the gap is only recoverable from the spill file.
+   147	   * @param fromByte - whole-stream offset to resume from (a prior read's `nextOffset`; 0 for the first read).
+   148	   * @returns the delta text, the next offset, the `lossy` flag, and the spill path when one exists.
+   149	   */
+   150	  readFrom(fromByte: number): SubprocessOutputRead
+   151	}
+   152	
+   153	/** Offset-based readers for the streams spawned in collect mode. */
+   154	export interface SubprocessCollectedOutputs {
+   155	  /** Present iff stdout is a {@link SubprocessCollect}. */

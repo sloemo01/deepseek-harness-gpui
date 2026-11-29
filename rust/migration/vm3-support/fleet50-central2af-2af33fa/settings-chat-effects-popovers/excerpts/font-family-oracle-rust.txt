@@ -1,0 +1,115 @@
+-- rust/crates/client/ui-theme/src/units/u138a/rows.rs:260-325 at 2af33fae601a4cfcadca2582fa313f4737286564
+   260	        let value = snapshot.font_families.get(role).to_owned();
+   261	        div()
+   262	            .flex()
+   263	            .items_center()
+   264	            .gap(px(8.0))
+   265	            .py(px(16.0))
+   266	            .border_b(px(0.5))
+   267	            .border_color(palette.alias_border_l2)
+   268	            .child(
+   269	                div()
+   270	                    .flex_1()
+   271	                    .min_w_0()
+   272	                    .pr(px(48.0))
+   273	                    .child(
+   274	                        div()
+   275	                            .text_size(px(14.0))
+   276	                            .line_height(px(22.0))
+   277	                            .child(locales::t(
+   278	                                &locale,
+   279	                                &format!("fontFamily.{}.title", role.as_str()),
+   280	                            )),
+   281	                    )
+   282	                    .child(
+   283	                        div()
+   284	                            .mt(px(4.0))
+   285	                            .text_size(px(12.0))
+   286	                            .line_height(px(18.0))
+   287	                            .text_color(palette.alias_label_tertiary)
+   288	                            .child(locales::t(
+   289	                                &locale,
+   290	                                &format!("fontFamily.{}.description", role.as_str()),
+   291	                            )),
+   292	                    ),
+   293	            )
+   294	            .child(
+   295	                div()
+   296	                    .h(px(36.0))
+   297	                    .w(px(220.0))
+   298	                    .px(px(10.0))
+   299	                    .rounded(px(8.0))
+   300	                    .bg(palette.alias_bg_module_platform)
+   301	                    .flex()
+   302	                    .items_center()
+   303	                    .text_size(px(14.0))
+   304	                    .text_color(if value.is_empty() {
+   305	                        palette.alias_label_tertiary
+   306	                    } else {
+   307	                        palette.alias_label_primary
+   308	                    })
+   309	                    .child(if value.is_empty() {
+   310	                        locales::t(&locale, "fontFamily.placeholder")
+   311	                    } else {
+   312	                        value
+   313	                    }),
+   314	            )
+   315	    }
+   316	}
+   317	
+   318	impl Render for FontSettingsGroup {
+   319	    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+   320	        let mut group = div()
+   321	            .flex()
+   322	            .flex_col()
+   323	            .child(self.size_row(FontRole::Text, cx, true));
+   324	        if self.open {
+   325	            group = group.child(
+
+-- packages/client/ui-theme/src/client/FontFamilyRow.tsx:35-64 at HEAD
+    35	export function FontFamilyRow({ t, role, setFontFamily, useStore }: FontFamilyRowComponentProps) {
+    36	  const value = useStore(s => s.fontFamilies[role])
+    37	  const title = t(`fontFamily.${role}.title`)
+    38	  const commit = (input: HTMLInputElement): void => {
+    39	    input.value = normalizeFontFamily(input.value)
+    40	    setFontFamily(input.value)
+    41	  }
+    42	  return (
+    43	    <div className={clsx(rowCss.row, rowCss.stacked)}>
+    44	      <div className={rowCss.rowText}>
+    45	        <div className={rowCss.title}>{title}</div>
+    46	        <div className={rowCss.desc}>{t(`fontFamily.${role}.description`)}</div>
+    47	      </div>
+    48	      <Input
+    49	        key={value}
+    50	        className={css.field as string}
+    51	        defaultValue={value}
+    52	        placeholder={t('fontFamily.placeholder')}
+    53	        aria-label={title}
+    54	        spellCheck={false}
+    55	        autoComplete="off"
+    56	        onBlur={(event) => { commit(event.currentTarget) }}
+    57	        maxLength={200}
+    58	        onKeyDown={(event) => {
+    59	          // oxlint-disable-next-line typescript/no-deprecated -- Some IMEs report composition only through keyCode 229.
+    60	          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    61	          if (event.key === 'Enter') event.currentTarget.blur()
+    62	        }}
+    63	      />
+    64	    </div>
+
+-- packages/client/ui-theme/src/client/FontSettingsGroup.tsx:43-56 at HEAD
+    43	  return (
+    44	    <div className={css.group}>
+    45	      {size('text', { open, controls: regionId, onToggle: () => { setOpen(value => !value) } })}
+    46	      {open && (
+    47	        <div id={regionId}>
+    48	          {family('text')}
+    49	          {family('code')}
+    50	          {size('code')}
+    51	          {family('terminal')}
+    52	          {size('terminal')}
+    53	        </div>
+    54	      )}
+    55	    </div>
+    56	  )

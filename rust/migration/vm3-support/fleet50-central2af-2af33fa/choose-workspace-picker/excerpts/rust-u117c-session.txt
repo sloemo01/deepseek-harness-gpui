@@ -1,0 +1,107 @@
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u117c/session.rs:400-505
+   400	        .rfind('/')
+   401	        .into_iter()
+   402	        .chain(trimmed.rfind('\\'))
+   403	        .max();
+   404	    match separator {
+   405	        Some(index) => trimmed[index + 1..].to_owned(),
+   406	        None => trimmed.to_owned(),
+   407	    }
+   408	}
+   409	
+   410	pub fn workspace_label(cwd: &str) -> String {
+   411	    let base = workspace_title_of(cwd);
+   412	    if base.is_empty() {
+   413	        cwd.to_owned()
+   414	    } else {
+   415	        base
+   416	    }
+   417	}
+   418	
+   419	pub const DEFAULT_WORKSPACE_DIRECTORY: &str = "default-workspace";
+   420	
+   421	pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+   422	    if title == DEFAULT_WORKSPACE_DIRECTORY {
+   423	        localized_default.to_owned()
+   424	    } else {
+   425	        title.to_owned()
+   426	    }
+   427	}
+   428	
+   429	/// Workspace facts needed for hero chip resolution.
+   430	#[derive(Clone, Debug, PartialEq, Eq)]
+   431	pub struct WorkspaceSummary {
+   432	    pub workspace_id: String,
+   433	    pub title: String,
+   434	    pub session_ids: Vec<String>,
+   435	}
+   436	
+   437	/// Inputs of the chip label flow in `ConversationContent`.
+   438	#[derive(Clone, Debug, PartialEq, Eq)]
+   439	pub struct WorkspaceChipResolutionInput {
+   440	    pub session_id: Option<String>,
+   441	    pub cwd: Option<String>,
+   442	    pub workspaces_ready: bool,
+   443	    pub workspaces: Vec<WorkspaceSummary>,
+   444	    pub pending_workspace_id: Option<String>,
+   445	}
+   446	
+   447	fn stored_workspace_chip_title(input: &WorkspaceChipResolutionInput) -> Option<String> {
+   448	    let session_workspace = input.session_id.as_ref().and_then(|session_id| {
+   449	        input
+   450	            .workspaces
+   451	            .iter()
+   452	            .find(|workspace| workspace.session_ids.iter().any(|id| id == session_id))
+   453	    });
+   454	    let pending = input.pending_workspace_id.as_ref().and_then(|pending_id| {
+   455	        input
+   456	            .workspaces
+   457	            .iter()
+   458	            .find(|workspace| &workspace.workspace_id == pending_id)
+   459	    });
+   460	    pending
+   461	        .map(|workspace| workspace.title.clone())
+   462	        .or_else(|| {
+   463	            if input.session_id.is_none() {
+   464	                None
+   465	            } else if let Some(workspace) = session_workspace {
+   466	                Some(workspace.title.clone())
+   467	            } else if input.workspaces_ready || input.cwd.as_deref().unwrap_or("").is_empty() {
+   468	                None
+   469	            } else {
+   470	                input.cwd.as_deref().map(workspace_label)
+   471	            }
+   472	        })
+   473	}
+   474	
+   475	fn workspace_default_name(language: &str) -> &'static str {
+   476	    match language {
+   477	        "zh" => "默认工作区",
+   478	        "ja" => "デフォルトワークスペース",
+   479	        "de" => "Standardarbeitsbereich",
+   480	        "es" => "Espacio de trabajo predeterminado",
+   481	        "fr" => "Espace de travail par défaut",
+   482	        "pt" => "Espaço de trabalho padrão",
+   483	        "ru" => "Рабочая область по умолчанию",
+   484	        _ => "Default workspace",
+   485	    }
+   486	}
+   487	
+   488	/// English-locale convenience resolution retained for non-localized adapters.
+   489	/// Product renderers must use [`resolve_workspace_chip_title_for_language`].
+   490	pub fn resolve_workspace_chip_title(input: &WorkspaceChipResolutionInput) -> Option<String> {
+   491	    resolve_workspace_chip_title_for_language(input, "en")
+   492	}
+   493	
+   494	/// Resolve the hero workspace chip label through the same top-down flow:
+   495	/// pending pick, owning workspace, cwd bridge while loading, otherwise placeholder.
+   496	pub fn resolve_workspace_chip_title_for_language(
+   497	    input: &WorkspaceChipResolutionInput,
+   498	    language: &str,
+   499	) -> Option<String> {
+   500	    let stored = stored_workspace_chip_title(input)?;
+   501	    Some(workspace_display_title(
+   502	        &stored,
+   503	        workspace_default_name(language),
+   504	    ))
+   505	}

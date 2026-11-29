@@ -1,0 +1,376 @@
+{
+  "lane": "runtime-smoke-version-preview",
+  "status": "fail",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+  "summary": "FAIL: fresh exact-candidate boot/paint, modal compositing, implicit-dismissal blocking, and dsh --version now pass; fleet45 RSVP-004 is fixed. Three high/medium fleet45 defects remain residual: clipped preview content/Continue, broken keyboard isolation/positive acknowledgement, and hardcoded reduced-motion=false. No new lane defect found.",
+  "defect_count": 3,
+  "defects": [
+    {
+      "id": "RSVP-001",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "title": "Preview notice still clips the second paragraph and Continue button at the oracle default 1280x820 geometry",
+      "expected": "Oracle WelcomeNotice renders both newline-separated welcomeBody paragraphs and the primary Continue button in a min(600px,100%) card; at 1280x820 the full notice should fit without hiding the acknowledgement control.",
+      "actual": "Exact-candidate runtime screenshots 00c-paint-early-ac.png and 04-settled-preview-modal.png show the card ending immediately after the first paragraph. Neither the second paragraph nor Continue is visible. Captures 00c through 07 are byte-identical, so this is stable layout rather than transient paint. Copy extraction is exact, so this is a GPUI layout/clipping failure rather than missing strings.",
+      "evidence": [
+        "screenshots/00c-paint-early-ac.png",
+        "screenshots/04-settled-preview-modal.png",
+        "screenshots/04c-settled-preview-modal-center.png",
+        "runtime-capture-analysis.json",
+        "static-analysis.json"
+      ],
+      "reproduction": [
+        "Verify /Users/devin/dsh-fleet50-runtime/dsh-gpui against build-manifest.json sha256/size/mtime.",
+        "Acquire /tmp/dsh50-runtime-lock, seed ui-settings-general without welcomeNoticeVersion and disable later credential onboarding as run_validation.py does.",
+        "Launch /Users/devin/dsh-fleet50-runtime/dsh-gpui and observe the first-run Preview Notice at 1280x820."
+      ],
+      "oracle_refs": [
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:57-75",
+        "packages/client/ui-settings-models/src/client/locales.ts:168-170",
+        "packages/client/ui-settings-models/src/client/OnboardingModal.module.css:1-33",
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.module.css:22-35"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:241-293",
+        "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:316-325"
+      ],
+      "fleet50_revalidation": "welcome_view.rs/copy.rs are byte-identical to fleet45/fleet48, but central main.rs changed. Fresh exact runtime reproduced identical clipping at candidate 2af33fae."
+    },
+    {
+      "id": "RSVP-002",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "title": "Blocking preview modal does not hold keyboard focus/inert the underlay; Enter activates sidebar chrome instead of Continue",
+      "expected": "Oracle OnboardingModal marks the application root inert and the primitive modal layer owns Tab/Escape focus traversal, so keyboard interaction stays inside the blocking dialog and Enter/Space can activate Continue.",
+      "actual": "Escape, backdrop click, and Tab left pixels unchanged. Enter changed the underlay: the expanded sidebar collapsed to the narrow rail while the Preview Notice remained mounted. The hidden Continue control was not activated; the estimated click and composer probe produced byte-identical screenshots 08/09/10. Exact gpui 0.2.2 dispatch evidence shows global key actions are dispatched before bubble key listeners, while .occlude() is mouse-only; the shell has no welcome is_visible consumer for inertness.",
+      "evidence": [
+        "screenshots/05-after-escape.png",
+        "screenshots/06-after-backdrop-click.png",
+        "screenshots/07-after-tab.png",
+        "screenshots/08-after-enter.png",
+        "screenshots/09-after-continue-click.png",
+        "screenshots/10-after-composer-probe.png",
+        "logs/runtime-actions.jsonl",
+        "excerpts/gpui-key-dispatch-order.txt",
+        "excerpts/gpui-occlude-mouse-only.txt",
+        "static-analysis.json"
+      ],
+      "reproduction": [
+        "With the clipped Preview Notice visible, press Tab.",
+        "Press Enter.",
+        "Observe screenshots/08-after-enter.png: the sidebar collapses while the modal remains open."
+      ],
+      "oracle_refs": [
+        "packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50",
+        "packages/client/ui-primitives/src/useModalLayer.ts:37-110",
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:59-75"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:95-190",
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:327",
+        "rust/apps/dsh-gpui/src/main.rs:9333-9338",
+        "rust/apps/dsh-gpui/src/main.rs:21001-21062"
+      ],
+      "fleet50_revalidation": "Residual and now mechanically sharper than fleet45: exact candidate still lacks shell inert integration; global Tab/Shift-Tab/Escape key bindings at main.rs:21001-21062 are action-dispatched before the overlay bubble handler; fresh runtime reproduced underlay activation."
+    },
+    {
+      "id": "RSVP-003",
+      "fleet45_overlap": "residual",
+      "severity": "medium",
+      "title": "Reduced-motion users still get the preview notice opacity animation because the shell hardcodes reduce_motion=false",
+      "expected": "Oracle ui-primitives Modal.module.css:55-57 removes mask/dialog animation under prefers-reduced-motion: reduce.",
+      "actual": "Exact candidate rust/apps/dsh-gpui/src/main.rs:8651 constructs the welcome overlay with reduce_motion: false unconditionally, so welcome_view.rs:300-314 always takes the opacity animation path.",
+      "evidence": [
+        "excerpts/rust-main-onboarding-mount.txt",
+        "excerpts/rust-welcome-view.txt",
+        "excerpts/oracle-Modal-css.txt",
+        "static-analysis.json"
+      ],
+      "reproduction": [
+        "Enable the operating-system Reduce Motion preference.",
+        "Launch an unacknowledged first-run profile and open the Preview Notice."
+      ],
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/Modal.module.css:55-57"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:8651",
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:300-314"
+      ],
+      "fleet50_revalidation": "Residual static oracle mismatch; not separately runtime-toggled in this lane."
+    }
+  ],
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "fixed_since_fleet45": [
+    {
+      "id": "RSVP-004",
+      "classification": "fixed",
+      "evidence": "logs/dsh-version.stdout exactly 0.2.3-alpha.2\\n; runtime-summary cli_version exit_code=0 stderr empty",
+      "rust_refs": [
+        "rust/apps/dsh/src/config.rs:272",
+        "rust/apps/dsh/src/main.rs:48-50",
+        "rust/crates/boot/app-boot/src/units/u093a/compatibility.rs:184-188"
+      ]
+    }
+  ],
+  "runtime": {
+    "cli_version": {
+      "exit_code": 0,
+      "expected_stdout_exact": "0.2.3-alpha.2\n",
+      "oracle_expected_exit": 0,
+      "ran_at": "2026-11-29T09:01:51.108376Z",
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    },
+    "gui": {
+      "backend_ready": true,
+      "backend_wait_ended_at": "2026-11-29T09:01:53.128677Z",
+      "final_exit": -15,
+      "launched_at": "2026-11-29T09:01:51.116547Z",
+      "panic_in_stderr": false,
+      "pid": 54220,
+      "process_alive_after_interactions": true,
+      "screenshots": [
+        {
+          "bytes": 1500367,
+          "file": "screenshots/00-paint-early-a.png",
+          "mode": "full-screen-fallback",
+          "sha256": "9a1f9b2cec19ae701d4412387904916bb95959ebc177bf3d02f4e4784ff15326",
+          "utc": "2026-11-29T09:01:51.382747Z",
+          "window": null
+        },
+        {
+          "bytes": 71592,
+          "file": "screenshots/00a-paint-early-aa.png",
+          "mode": "window-925",
+          "sha256": "f51dae1191a95341b0a6a85b20c531bec7cbe9bcd588d38c224d36297730ac88",
+          "utc": "2026-11-29T09:01:51.613651Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        },
+        {
+          "bytes": 114034,
+          "file": "screenshots/00b-paint-early-ab.png",
+          "mode": "window-925",
+          "sha256": "6eeb03d41e7d102e96ef29fe0dd9196432d2569347c0f7786182667b4c99e66d",
+          "utc": "2026-11-29T09:01:51.827216Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        },
+        {
+          "bytes": 101945,
+          "file": "screenshots/00c-paint-early-ac.png",
+          "mode": "window-925",
+          "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+          "utc": "2026-11-29T09:01:52.049060Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        },
+        {
+          "bytes": 101945,
+          "file": "screenshots/01-paint-early-b.png",
+          "mode": "window-925",
+          "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+          "utc": "2026-11-29T09:01:52.315015Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        },
+        {
+          "bytes": 101945,
+          "file": "screenshots/02-paint-early-c.png",
+          "mode": "window-925",
+          "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+          "utc": "2026-11-29T09:01:52.593548Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        },
+        {
+          "bytes": 101945,
+          "file": "screenshots/03-paint-early-d.png",
+          "mode": "window-925",
+          "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+          "utc": "2026-11-29T09:01:53.012978Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        },
+        {
+          "bytes": 101945,
+          "file": "screenshots/04-settled-preview-modal.png",
+          "mode": "window-925",
+          "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+          "utc": "2026-11-29T09:01:54.201739Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        },
+        {
+          "bytes": 101945,
+          "file": "screenshots/05-after-escape.png",
+          "mode": "window-925",
+          "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+          "utc": "2026-11-29T09:01:55.200388Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        },
+        {
+          "bytes": 101945,
+          "file": "screenshots/06-after-backdrop-click.png",
+          "mode": "window-925",
+          "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+          "utc": "2026-11-29T09:01:56.252380Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        },
+        {
+          "bytes": 101945,
+          "file": "screenshots/07-after-tab.png",
+          "mode": "window-925",
+          "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+          "utc": "2026-11-29T09:01:56.989284Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        },
+        {
+          "bytes": 89592,
+          "file": "screenshots/08-after-enter.png",
+          "mode": "window-925",
+          "sha256": "cd1b6945e7ba3fd50a9321999781d0210f22599bfcf5dc9f3b326b2b8428aa99",
+          "utc": "2026-11-29T09:01:58.944534Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        },
+        {
+          "bytes": 89592,
+          "file": "screenshots/09-after-continue-click.png",
+          "mode": "window-925",
+          "sha256": "cd1b6945e7ba3fd50a9321999781d0210f22599bfcf5dc9f3b326b2b8428aa99",
+          "utc": "2026-11-29T09:02:00.973630Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        },
+        {
+          "bytes": 89592,
+          "file": "screenshots/10-after-composer-probe.png",
+          "mode": "window-925",
+          "sha256": "cd1b6945e7ba3fd50a9321999781d0210f22599bfcf5dc9f3b326b2b8428aa99",
+          "utc": "2026-11-29T09:02:02.505127Z",
+          "window": {
+            "h": "820",
+            "id": "925",
+            "owner": "dsh-gpui",
+            "pid": "54220",
+            "raw": "925|54220|dsh-gpui|160|190|1280|820",
+            "w": "1280",
+            "x": "160",
+            "y": "190"
+          }
+        }
+      ],
+      "window_metrics": {
+        "h": 820,
+        "w": 1280,
+        "x": 160,
+        "y": 190
+      }
+    },
+    "artifact_note": "runtime state removed; screenshots/logs/JSON retained only"
+  },
+  "generated_at": "2026-11-29T09:05:02.874483Z"
+}

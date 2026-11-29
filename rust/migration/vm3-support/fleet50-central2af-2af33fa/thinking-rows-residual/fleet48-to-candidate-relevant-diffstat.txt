@@ -1,0 +1,26 @@
+ rust/apps/dsh-gpui/Cargo.toml                      |   10 +-
+ rust/apps/dsh-gpui/src/main.rs                     | 4153 +++++++++-----------
+ rust/apps/dsh-gpui/src/remote.rs                   |  255 +-
+ rust/apps/dsh-gpui/src/stop_sequence.rs            |  202 -
+ rust/crates/client/ui-chat/src/browser.rs          |  108 +
+ rust/crates/client/ui-chat/src/leptos.rs           |    1 -
+ .../ui-chat/src/units/u115a/markdown_view.rs       |   76 +-
+ .../client/ui-chat/src/units/u115a/stats_pills.rs  |  213 +-
+ .../client/ui-chat/src/units/u115a/transcript.rs   |    5 +-
+ rust/crates/client/ui-chat/src/units/u115a/view.rs |   15 +-
+ .../client/ui-chat/src/units/u116b/controls.rs     |   50 +-
+ .../client/ui-chat/src/units/u116b/reasoning.rs    |   39 +-
+ .../client/ui-chat/src/units/u116b/turn_tail.rs    |    6 +-
+ .../crates/client/ui-chat/src/units/u116b/usage.rs |  169 +-
+ .../client/ui-chat/src/units/u116c/turn_tail.rs    |   61 +-
+ .../client/ui-chat/src/units/u126a/running.rs      |   19 +-
+ .../ui-chat/src/units/u126a/turn_process_view.rs   |   19 +-
+ .../ui-primitives/src/units/u129b/tooltip.rs       |  168 +-
+ .../ui-primitives/src/units/u130b/menu_modal.rs    |  140 +-
+ .../client/ui-primitives/src/units/u130b/mod.rs    |   10 +-
+ .../ui-primitives/src/units/u130c/markdown.rs      |  212 +-
+ .../ui-primitives/src/units/u131a/inline_editor.rs |    2 -
+ .../client/ui-primitives/src/units/u131a/render.rs |  271 +-
+ .../ui-primitives/src/units/u131b/platform.rs      |   97 -
+ .../client/ui-primitives/src/units/u133a/menu.rs   |  355 +-
+ 25 files changed, 2430 insertions(+), 4226 deletions(-)

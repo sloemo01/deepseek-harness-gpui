@@ -1,0 +1,38 @@
+--- rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs:88-96
+88: pub const EN: &[(&str, &str)] = &[
+89:     ("shortcut.noSession", "Select a session first"),
+90:     ("type.label", "Files"),
+91:     ("guide.title", "Workspace files"),
+92:     (
+93:         "guide.description",
+94:         "Browse files in this session's workspace",
+95:     ),
+96:     ("loading", "Reading…"),
+
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/locales.rs:46-51
+46: pub const EN: &[(&str, &str)] = &[
+47:     ("type.label", "Browser"),
+48:     ("guide.title", "Browser"),
+49:     ("guide.description", "Browse web pages"),
+50:     ("shortcut.noSession", "Open a session first"),
+51:     ("address.placeholder", "Enter an HTTP(S) address"),
+
+--- rust/crates/client/ui-sidebar-terminal/src/units/u168c/locales.rs:56-64
+56:     ("retryRecovery", "Retry terminal recovery"),
+57:     ("shell", "Choose shell"),
+58:     ("shellLoading", "Loading shells…"),
+59:     ("shellEmpty", "No shells available"),
+60:     ("description", "Run commands in the Session workspace"),
+61:     ("title", "Terminal"),
+62:     ("new", "New terminal"),
+63:     ("loading", "Reading terminal environment…"),
+64:     ("creating", "Starting…"),
+
+--- rust/crates/client/ui-sidebar-right/src/units/u161a/locales.rs:88-94
+88:     ("dock.drop.right", "Add right split"),
+89:     ("dock.drop.top", "Add top split"),
+90:     ("dock.drop.bottom", "Add bottom split"),
+91:     ("tab.guide.title", "Start"),
+92:     ("tab.guide.more", "More tools"),
+93:     (
+94:         "tab.unavailable",

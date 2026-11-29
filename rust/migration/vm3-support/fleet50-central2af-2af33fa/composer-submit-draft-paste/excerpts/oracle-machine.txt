@@ -1,0 +1,101 @@
+# packages/client/ui-conversation/src/client/input/machine.ts @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 1-10
+     1	/**
+     2	 * SubmitMachine: the pure per-session submit-plane state machine.
+     3	 * Events in, effects out; zero React / DOM / cordis. Package-private; the
+     4	 * SessionInput shell owns editor state and executes the returned effects.
+     5	 *
+     6	 * Claimed commands and ordinary messages occupy the one frozen in-flight
+     7	 * slot. A message stays in the read-only editor until the Host accepts it;
+     8	 * only then does the editor clear, and a refusal or failure returns it to
+     9	 * editing unchanged.
+    10	 */
+
+# lines 131-216
+   131	  /** Send the frozen message; the editor stays read-only until the Host accepts it. */
+   132	  private send(attempt: SubmitAttempt): readonly InputEffect[] {
+   133	    this.claim = undefined
+   134	    this.phase = 'sending'
+   135	    return [{ type: 'default-sink', attempt, draft: attempt.draftSnapshot, mode: attempt.mode }]
+   136	  }
+   137	
+   138	  private onEnter(ev: Extract<InputEvent, { type: 'enter' }>): readonly InputEffect[] {
+   139	    if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []
+   140	    const { mode, draft, occurrences, quotes, attachmentIds, submission } = ev
+   141	    if (this.phase === 'claimed' && this.claim !== undefined) {
+   142	      const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+   143	      this.phase = 'submitting'
+   144	      return [{ type: 'begin-submit', attempt, claim: this.claim, args: argsAfter(draft, this.claim.token) }]
+   145	    }
+   146	    const trimmed = draft.trim()
+   147	    if (trimmed === '' && attachmentIds.length === 0 && ev.allowEmpty !== true) return []
+   148	    const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+   149	    if (trimmed.startsWith('/')) {
+   150	      this.phase = 'adjudicating'
+   151	      return [{ type: 'adjudicate', attempt, draft }]
+   152	    }
+   153	    return this.send(attempt)
+   154	  }
+   155	
+   156	  private onAdjudicated(
+   157	    attempt: SubmitAttempt,
+   158	    outcome: Extract<InputEvent, { type: 'adjudicated' }>['outcome'],
+   159	  ): readonly InputEffect[] {
+   160	    const flight = this.inflight
+   161	    if (this.phase !== 'adjudicating' || flight === undefined || flight.attempt.seq !== attempt.seq) return []
+   162	    if (outcome !== undefined && outcome !== 'handled' && 'claim' in outcome) {
+   163	      this.claim = outcome.claim
+   164	      this.phase = 'submitting'
+   165	      return [{
+   166	        type: 'begin-submit',
+   167	        attempt,
+   168	        claim: outcome.claim,
+   169	        args: argsAfter(attempt.draftSnapshot, outcome.claim.token),
+   170	      }]
+   171	    }
+   172	    if (outcome === undefined) return this.send(attempt)
+   173	    this.inflight = undefined
+   174	    this.phase = 'plain'
+   175	    return []
+   176	  }
+   177	
+   178	  private onAdjudicationFailed(attempt: SubmitAttempt, message: string): readonly InputEffect[] {
+   179	    if (this.phase !== 'adjudicating' || this.inflight?.attempt.seq !== attempt.seq) return []
+   180	    this.inflight = undefined
+   181	    this.phase = 'plain'
+   182	    return [{ type: 'notice', level: 'error', text: message }]
+   183	  }
+   184	
+   185	  /** Claimed command settlement; after a failure the claim follows the leading command chip again. */
+   186	  private onSubmitSettled(ev: Extract<InputEvent, { type: 'submit-settled' }>): readonly InputEffect[] {
+   187	    const flight = this.inflight
+   188	    if (this.phase !== 'submitting' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+   189	    this.inflight = undefined
+   190	    if (ev.ok) {
+   191	      this.phase = 'plain'
+   192	      this.claim = undefined
+   193	      const effects: InputEffect[] = [{ type: 'commit-draft', retainSuffixOf: flight.attempt.draftSnapshot }]
+   194	      if (ev.outcome?.text !== undefined) {
+   195	        effects.push({ type: 'notice', level: ev.outcome.kind === 'error' ? 'error' : 'info', text: ev.outcome.text })
+   196	      }
+   197	      return effects
+   198	    }
+   199	    const text = ev.message ?? ev.outcome?.text
+   200	    this.claim = ev.command
+   201	    this.phase = ev.command === undefined ? 'plain' : 'claimed'
+   202	    return text === undefined ? [] : [{ type: 'notice', level: 'error', text }]
+   203	  }
+   204	
+   205	  /** An accepted message clears the editor; a refused or failed one returns to editing unchanged. */
+   206	  private onSinkSettled(ev: Extract<InputEvent, { type: 'sink-settled' }>): readonly InputEffect[] {
+   207	    const flight = this.inflight
+   208	    if (this.phase !== 'sending' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+   209	    this.inflight = undefined
+   210	    this.phase = 'plain'
+   211	    const effects: InputEffect[] = ev.ok ? [{ type: 'commit-draft', retainSuffixOf: null }] : []
+   212	    const text = ev.message ?? ev.outcome?.text
+   213	    if (text !== undefined) {
+   214	      effects.push({ type: 'notice', level: ev.ok && ev.outcome?.kind !== 'error' ? 'info' : 'error', text })
+   215	    }
+   216	    return effects

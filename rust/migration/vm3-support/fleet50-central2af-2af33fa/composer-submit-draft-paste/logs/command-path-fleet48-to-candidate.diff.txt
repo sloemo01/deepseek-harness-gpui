@@ -1,0 +1,71 @@
+1955--                InputBarEvent::PasteFiles(files) => {
+1956--                    this.add_composer_draft_files(files.clone(), cx);
+1957--                }
+1958-                 InputBarEvent::Submit { draft, mode, .. } => {
+1959-                     let trimmed = draft.trim();
+1960:-                    if this.execute_claimed_command(trimmed.to_owned(), cx) {
+1961--                        return;
+1962--                    }
+1963-                     let command = trimmed
+1964-                         .strip_prefix('/')
+1965-                         .and_then(|line| line.split_whitespace().next())
+--
+1997--                                    runtime.error = Some(text);
+1998--                                    cx.notify();
+1999--                                });
+2000--                                return;
+2001--                            }
+2002:-                            this.execute_command_line(format!("/{}", command.name), true, cx);
+2003-+                        let canonical = format!("/{}", command.name);
+2004-+                        let bare = trimmed == canonical
+2005-+                            || (matches!(
+2006-+                                command.name.as_str(),
+2007-+                                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+--
+2018-+                            let line = if args.is_empty() {
+2019-+                                canonical
+2020-+                            } else {
+2021-+                                format!("{canonical} {args}")
+2022-+                            };
+2023:+                            this.execute_command_line(line, true, cx);
+2024-                             return;
+2025-                         }
+2026-                     }
+2027-@@ -5076,26 +5075,37 @@ impl HarnessShell {
+2028-                 InputBarEvent::CommandMenuKey(key) => {
+--
+3201--                })
+3202--                .cloned();
+3203--        }
+3204--    }
+3205--
+3206:-    fn execute_claimed_command(&mut self, line: String, cx: &mut Context<Self>) -> bool {
+3207--        let trimmed = line.trim();
+3208--        if !trimmed.starts_with('/') {
+3209--            return false;
+3210--        }
+3211--        let separator = trimmed.find(char::is_whitespace);
+--
+3345--        .detach();
+3346--        true
+3347-+        });
+3348-     }
+3349- 
+3350:     fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+3351-@@ -12720,7 +12140,7 @@ impl HarnessShell {
+3352-         let reference_menu = self.reference_menu.borrow().clone();
+3353-         if let Some(menu) = reference_menu {
+3354-             match key {
+3355--                "escape" | "tabBack" => {
+--
+3421-@@ -12806,7 +12225,6 @@ impl HarnessShell {
+3422-             self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+3423-         } else {
+3424-             self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+3425--            self.composer_claim = None;
+3426:             self.execute_command_line(format!("/{}", command.name), false, cx);
+3427-         }
+3428-     }
+3429-@@ -13320,20 +12738,6 @@ impl HarnessShell {
+3430-         cx: &mut Context<Self>,
+3431-     ) -> AnyElement {

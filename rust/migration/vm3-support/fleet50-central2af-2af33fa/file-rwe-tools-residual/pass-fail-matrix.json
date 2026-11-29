@@ -1,0 +1,18 @@
+{
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "matrix": [
+    {"check": "binary manifest exact candidate + sha256/mtime verified", "result": "PASS", "evidence": "binary-verification.txt; manifest candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564, sha256 match, built_at 2026-11-29T08:51:23Z, launch 09:02:17Z"},
+    {"check": "read/write/edit present on production desktop model wire", "result": "FAIL-critical", "evidence": "runtime: request/header tools=[bash] only; tool-chain-trace tool_count=1; RWE-09"},
+    {"check": "write tool produces ordinary file effect", "result": "FAIL-critical", "evidence": "probe.py never created; model hallucinated unknown 'file' tool; RWE-09"},
+    {"check": "read large file streams bounded window (oracle read.ts:144-148)", "result": "STALE-mechanism-removed", "evidence": "fleet45 RWE-01 was a defect of the native Rust reimplementation, which no longer exists in the production path; file tools absent entirely (RWE-09). In the mirror path execution is the oracle JS itself, but that path is not wired in production."},
+    {"check": "read byte-cap footer", "result": "STALE-mechanism-removed", "evidence": "same as above (fleet45 RWE-02)"},
+    {"check": "astral-boundary truncation semantics", "result": "STALE-mechanism-removed", "evidence": "same as above (fleet45 RWE-07)"},
+    {"check": "mutation serialization shared provider lock", "result": "STALE-mechanism-removed", "evidence": "fleet45 RWE-05 native per-call providers removed; mirror path would use one oracle fs provider instance per worker"},
+    {"check": "observation ownership keyed by session", "result": "STALE-not-reproducing", "evidence": "oracle ships fs-observation-policy disabled:true in base composition (packages/bundle/base/cordis.patch.yml:298-300); fleet45 RWE-06 is externally moot for parity; latent worker risk: fresh Object.assign agent/session identity per invocation (node_worker.rs:5902-5907) would break cross-call observation if ever enabled"},
+    {"check": "durable read/write/edit presentation metadata (lang/diffs/lines)", "result": "FAIL-major", "evidence": "RWE-03 broadened: js_mirror.rs:282 presentation_meta:None for every mirrored tool; pipeline.rs:911-917 emits meta only from presentation_meta; even a correctly wired mirror cannot persist read lang/lines or write/edit diffs; GPUI u127a/cards.rs:153-224 requires meta.diffs"},
+    {"check": "file-tool system-prompt guidance", "result": "FAIL-major", "evidence": "RWE-04 runtime-confirmed: durable system/message content=[] sections=[]; static: worker promptSectionCaptures (node_worker.rs:3367) have no consumer outside js_bridge; guidance never reaches native prompt assembly"},
+    {"check": "sandbox escalation wire fields + enforcement", "result": "FAIL-major", "evidence": "RWE-08 runtime-confirmed structurally: host-stderr permission plugin failure 'the mounted bash executor does not confine (no sandboxMode)'; fs-sandbox cannot satisfy inject ['sandboxPolicy'] in-worker (native-only service, no bridge projection); even wired file tools would be unconfined and schema would lack sandbox_permissions/justification"},
+    {"check": "oracle activation chain for file tools", "result": "FAIL-critical", "evidence": "host-stderr legacy activation report includes fs-sandbox but NOT tool-fs/fs-local/fs-observation-policy; oracle composition mounts fs-sandbox instead of fs-local (base/cordis.patch.yml:553-554) and fs-sandbox inject is starved, so ctx.fs never exists in-worker and tool-fs inject [tools,fs,systemPrompt,workingDirectory] can never fire"}
+  ]
+}

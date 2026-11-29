@@ -1,0 +1,20 @@
+# exact principal validation commands (all read-only except artifact writes)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/upload-gates-retry-residual/{excerpts,logs,screenshots}
+rm -rf /tmp/fleet50-upg-src && mkdir -p /tmp/fleet50-upg-src
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs > /tmp/fleet50-upg-src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/service.rs > /tmp/fleet50-upg-src/service.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs > /tmp/fleet50-upg-src/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u121a/apply.rs > /tmp/fleet50-upg-src/apply.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/file-upload/src/units/u167a/host.rs > /tmp/fleet50-upg-src/upload_host.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/file-upload/src/units/u167a/http.rs > /tmp/fleet50-upg-src/upload_http.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/file-upload/src/units/u167a/client.rs > /tmp/fleet50-upg-src/upload_client.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'u119a|ConversationController|create_drafts\(|retry_file_upload\(' 2af33fae601a4cfcadca2582fa313f4737286564 -- 'rust/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+python3 /tmp/fleet50-upg-write-artifacts.py
+
+# runtime verification and final packaging
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet50-runtime/dsh-gpui /Users/devin/dsh-fleet50-runtime/dsh
+python3 driver/runtime_smoke.py  # after acquiring /tmp/dsh50-runtime-lock; see logs/runtime-actions.jsonl
+swift driver/find-window.swift <pid>; /usr/sbin/screencapture -x -o -l<window> screenshots/*.png

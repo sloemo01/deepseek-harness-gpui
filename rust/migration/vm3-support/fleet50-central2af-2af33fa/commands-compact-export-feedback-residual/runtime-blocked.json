@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-11-29T08:49:52.612582Z",
+  "executed": false,
+  "blocked": true,
+  "reason": "runtime manifest directory /Users/devin/dsh-fleet50-runtime absent; no hash-verified binary at required candidate commit available",
+  "checks": [
+    "2026-11-29T08:44:14Z absent",
+    "2026-11-29T08:47:30Z absent",
+    "2026-11-29T08:48:50Z absent",
+    "2026-11-29T08:50:48Z absent"
+  ],
+  "lock": "/tmp/dsh50-runtime-lock never acquired because no process was launched",
+  "binary_built_at": "",
+  "launch_time": null,
+  "screenshot_time": null
+}

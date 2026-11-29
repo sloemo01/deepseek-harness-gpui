@@ -1,0 +1,13 @@
+classify_file_intake references in exact candidate rust tree:
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+install_host_path_bridge references:
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:33:pub fn install_host_path_bridge(bridge: Arc<dyn HostPathBridge>) {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:38:pub fn clear_host_path_bridge() {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:43:pub fn host_path_bridge() -> Option<Arc<dyn HostPathBridge>> {
+pick_files/can_pick_files references in dsh-gpui main:
+file command special cases in dsh-gpui main:
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:12766:                        if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:12791:                    "file" => 0,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:13126:                .unwrap_or("file")
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:15576:                            FileTypeIcon::path(tab.title.clone().unwrap_or_else(|| "file".into()))

@@ -1,0 +1,190 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/right-sidebar-start-cards-residual",
+  "binary_built_at": "",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "defect_count": 4,
+  "defects": [
+    {
+      "fleet45_overlap": "residual",
+      "geometry_impact": "Missing described Browser card removes one 56px-minimum capsule (about 80px tall with description/padding in oracle terms) plus the 14px inter-card gap, shifting the centered capsule chain upward/downward relative to the oracle by roughly half that amount.",
+      "id": "D1-browser-card-missing",
+      "oracle_references": [
+        "packages/client/ui-sidebar-right/src/client/tab-registry.ts:407-412",
+        "packages/client/ui-sidebar-files/src/client/definition.tsx:31-38",
+        "packages/client/ui-sidebar-terminal/src/client/index.ts:72-75",
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-173"
+      ],
+      "reproduction": [
+        "Inspect exact candidate source or launch the GPUI desktop once a fleet50 binary exists.",
+        "Open a session's Start tab in the right dock.",
+        "Observed/statically determined order is Workspace files -> New terminal -> More tools; Browser is absent and More directly follows New terminal."
+      ],
+      "rust_references": [
+        "rust/apps/dsh-gpui/src/main.rs:16374",
+        "rust/apps/dsh-gpui/src/main.rs:16433",
+        "rust/apps/dsh-gpui/src/main.rs:16465",
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/locales.rs:46-50"
+      ],
+      "severity": "high",
+      "status": "confirmed_static_exact_candidate_runtime_blocked",
+      "summary": "Start guide omits the oracle Browser card. Exact candidate source renders Workspace files, New terminal, More tools only; oracle order is files(10), terminal(20), Browser(30), then More tools."
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "D2-shortcut-chip-hardcoded-web-binding",
+      "oracle_references": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:66-91,156",
+        "packages/client/ui-sidebar-files/src/client/index.ts:131-139"
+      ],
+      "reproduction": [
+        "Open the Start tab on macOS.",
+        "Observe Workspace files trailing chips: statically determined as option(\u2325), command(\u2318), P rather than live-catalog desktop \u2318P."
+      ],
+      "rust_references": [
+        "rust/apps/dsh-gpui/src/main.rs:16364",
+        "rust/apps/dsh-gpui/src/main.rs:16428",
+        "rust/apps/dsh-gpui/src/main.rs:21009",
+        "rust/apps/dsh-gpui/src/main.rs:21065"
+      ],
+      "severity": "medium",
+      "status": "confirmed_static_exact_candidate_runtime_blocked",
+      "summary": "Workspace files shortcut chip hardcodes \u2325\u2318P/Ctrl+Alt+P instead of reading the live shortcut catalog. Oracle desktop macOS default is primary KeyP (\u2318P); the Rust app itself binds ToggleFiles to secondary-shift-f."
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "D3-unsafe-overflow-centering",
+      "oracle_references": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-20"
+      ],
+      "reproduction": [
+        "Make the right dock shorter than the guide content.",
+        "An overflowing centered flex column can clip its leading end; the oracle's safe centering falls back to top alignment."
+      ],
+      "rust_references": [
+        "rust/apps/dsh-gpui/src/main.rs:16161",
+        "rust/apps/dsh-gpui/src/main.rs:16165"
+      ],
+      "severity": "medium",
+      "status": "confirmed_static_exact_candidate_runtime_blocked",
+      "summary": "The scrollable guide uses plain GPUI .justify_center() rather than oracle CSS justify-content: safe center, so overflow can clip the top in a short dock."
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "D4-existing-files-page-leaves-guide-open",
+      "oracle_references": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142"
+      ],
+      "reproduction": [
+        "Open Files once and keep that Files tab.",
+        "Return to a Start guide tab and click Workspace files again.",
+        "The early return selects the existing Files page without closing the guide tab."
+      ],
+      "rust_references": [
+        "rust/apps/dsh-gpui/src/main.rs:13878",
+        "rust/apps/dsh-gpui/src/main.rs:13890",
+        "rust/apps/dsh-gpui/src/main.rs:13904"
+      ],
+      "severity": "medium",
+      "status": "confirmed_static_exact_candidate_runtime_blocked",
+      "summary": "open_dock_page returns early when a Files/Browser page already exists, before the guide-close path; oracle always reveals/replaces and then closes the source guide."
+    }
+  ],
+  "fixed_fleet45_defects": [],
+  "generated_at": "2026-11-29T08:46:58Z",
+  "lane": "right-sidebar-start-cards-residual",
+  "new_defects": [],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "runtime": {
+    "last_manifest_poll_utc": "2026-11-29T08:49:45Z",
+    "manifest_exists_at_static_completion": false,
+    "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+    "manifest_polls_file": "runtime-manifest-polls.json",
+    "policy": "No old fleet49/fleet48/fleet45 binary was used. No dsh/dsh-gpui process was launched and no runtime lock was acquired.",
+    "status": "blocked_no_fleet50_manifest"
+  },
+  "static_proof": {
+    "active_render_path": "terminal_sidebar() invokes terminal_pane() at main.rs:15127,15184,15232; terminal_pane() starts at main.rs:15361 and contains the else-branch guide construction at main.rs:16153-16588.",
+    "browser_guide_card_present": false,
+    "candidate_card_order": [
+      "Workspace files",
+      "New terminal",
+      "More tools"
+    ],
+    "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+    "candidate_main_sha256": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc",
+    "exact_source_method": "git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs",
+    "fleet45_comparison": {
+      "guide_segment_candidate_sha256": "359d5b802778680a52676b824823d3a77fece67c7f920a92a434a10562d256f4",
+      "guide_segment_change_summary": "Only artwork construction changed to guide_artwork/icon assets and files click added sync_workspace_watch; card set/order, hardcoded shortcut keys, centering, and More placement are unchanged.",
+      "guide_segment_changed": true,
+      "guide_segment_diff_file": "fleet45-to-candidate-guide-diff.txt",
+      "guide_segment_fleet45_sha256": "a1d87e5f63e5022df85070ab7efacbb76449e4887df89fa564fc1f35273fed27",
+      "open_dock_page_byte_identical": true,
+      "open_dock_page_sha256": "7741b7ac7fd5ca489a7384482894efecfd306fdb2ce048b74f43f81af571ff0c"
+    },
+    "generated_at": "2026-11-29T08:46:58Z",
+    "lane": "right-sidebar-start-cards-residual",
+    "oracle_card_order_before_more": [
+      "Workspace files",
+      "New terminal",
+      "Browser"
+    ],
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "oracle_references": {
+      "browser_entry": "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25",
+      "card_geometry": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:41-84",
+      "files_entry": "packages/client/ui-sidebar-files/src/client/definition.tsx:31-38",
+      "files_shortcut": "packages/client/ui-sidebar-files/src/client/index.ts:131-139",
+      "guide_open_close": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142",
+      "guide_render_order": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-173",
+      "registry_sort": "packages/client/ui-sidebar-right/src/client/tab-registry.ts:407-412",
+      "safe_center": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-20",
+      "terminal_entry": "packages/client/ui-sidebar-terminal/src/client/index.ts:72-75"
+    },
+    "oracle_required_visible_order": [
+      "Workspace files",
+      "New terminal",
+      "Browser",
+      "More tools"
+    ],
+    "positions": {
+      "browser_copy_in_main": null,
+      "browser_guide_card_id": null,
+      "browser_tabstrip_icon_only": 15574,
+      "existing_page_early_return": 13890,
+      "files_card_id": 16374,
+      "files_keys_rendered": 16428,
+      "files_mac_hardcoded_keys": 16364,
+      "files_nonmac_hardcoded_keys": 16366,
+      "guide_close": 13904,
+      "guide_justify_center": 16161,
+      "guide_scroll_id": 16165,
+      "guide_start": 16156,
+      "more_card_id": 16465,
+      "open_dock_page": 13878,
+      "terminal_card_id": 16433,
+      "terminal_keys_rendered": 16462,
+      "terminal_pane_fn": 15361,
+      "terminal_sidebar_invokes_terminal_pane": [
+        15127,
+        15184,
+        15232
+      ],
+      "toggle_files_keybindings": [
+        21009,
+        21065
+      ],
+      "trailing_lift": 16587
+    },
+    "runtime_manifest": {
+      "checked_at": "2026-11-29T08:46:58Z",
+      "exists": false,
+      "path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json"
+    }
+  },
+  "status": "fail",
+  "summary": "FAIL: exact candidate source confirms all four fleet45 Start-card defects remain residual: Browser card missing, Workspace files shortcut chip hardcoded to web binding, unsafe overflow centering, and existing-page guide close bypass. Runtime validation was blocked because the exact fleet50 build manifest was absent; no stale binary or GUI process was used."
+}

@@ -1,0 +1,25 @@
+# static exact-candidate source refs
+candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564
+memory target: rust/migration/validation/memory-rss-harness/src/lib.rs:17-18
+harness semantics: rust/migration/validation/README.md:32-37
+legacy materialization spawn: rust/apps/dsh/src/runtime_boot.rs:386-470 (node PATH default at 423-431; invoked at 1061-1066)
+node bridge creation: rust/apps/dsh/src/runtime_boot.rs:1000-1010; boot use 1099-1103
+post-boot region without retirement: rust/apps/dsh/src/runtime_boot.rs:1198-1234
+materializer npm TypeScript install: rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:136-147
+materializer npm external dependency install: rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:383-389
+TypeScript oracle runtime/package contract: /Users/devin/repos/deepseek-harness/apps/desktop/README.md:110,116,118,125,126,127
+
+# exact file hashes
+rust/apps/dsh/src/runtime_boot.rs
+  candidate sha256=afb3d66de45c13e4717637ef7e28f727ba3c2307eb14033d4a30b79659f45d4e
+  fleet45 sha256=afdb5154c11019752c7fbc1064aee09c1d18e976b44cbe43937fc1ac3714c577
+rust/apps/dsh/src/assets/legacy-payload-materializer.mjs
+  candidate sha256=cac06d236ba508e3c80ee8be41d8ee8cac2c1643f28eff877a41798619e1016d
+  fleet45 sha256=aeae031ee37787a840a80cd7827c039ae73fa24fc3e04baca6162b197cdad5f7
+rust/migration/validation/memory-rss-harness/src/lib.rs
+  candidate sha256=f6d490d24cd77bedaf8675fae6f25903d6225a68c33d7dd6e33518c4522c92fb
+  fleet45 sha256=f6d490d24cd77bedaf8675fae6f25903d6225a68c33d7dd6e33518c4522c92fb
+
+# ancestry
+merge-base fleet45/candidate=028c2cb85b1ba5c96cf2d330b1a6189f4fbe397d
+fleet45_is_ancestor=no

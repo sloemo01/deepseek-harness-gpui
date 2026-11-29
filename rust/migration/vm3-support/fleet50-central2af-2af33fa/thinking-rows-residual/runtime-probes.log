@@ -1,0 +1,4 @@
+2026-11-29T08:40:02Z probe: /Users/devin/dsh-fleet50-runtime absent; build-manifest.json unavailable
+2026-11-29T08:45:57Z probe: /Users/devin/dsh-fleet50-runtime absent; build-manifest.json unavailable
+Runtime outcome: blocked. No binary hash/mtime could be verified, no runtime lock was acquired, no process was launched, and no screenshots exist.
+2026-11-29T08:48:33Z probe: /Users/devin/dsh-fleet50-runtime absent; build-manifest.json unavailable

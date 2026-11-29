@@ -1,0 +1,22 @@
+# diff stat fleet45 candidate to fleet50 candidate for slash relevant files
+ rust/apps/dsh-gpui/src/main.rs                     | 4690 +++++++++-----------
+ .../client/ui-commands/src/units/u144b/README.md   |    2 +
+ .../client/ui-commands/src/units/u144b/catalog.rs  |  594 +++
+ .../client/ui-commands/src/units/u144b/decision.rs |  702 ---
+ .../ui-commands/src/units/u144b/directory.rs       |   97 +-
+ .../client/ui-commands/src/units/u144b/mod.rs      |   15 +-
+ .../ui-commands/src/units/u144b/skill_menu.rs      |  387 ++
+ .../client/ui-commands/src/units/u144b/surface.rs  |  541 ++-
+ .../client/ui-input-trigger/src/units/u141b/mod.rs |   89 +-
+ .../src/units/u141b/replacement.rs                 |  125 +
+ .../ui-input-trigger/src/units/u141b/view.rs       |  691 +++
+ .../ui-model-selection/src/units/u142b/mod.rs      |    5 +-
+ 12 files changed, 4705 insertions(+), 3233 deletions(-)
+
+# u078a hashes
+94dca89161d346718661593dcac0d0b06be36273 26ff4699acc3e99e2075e8e9f7b3ecfb1129167f7202e160beeee07b6bcfd964
+2af33fae601a4cfcadca2582fa313f4737286564 26ff4699acc3e99e2075e8e9f7b3ecfb1129167f7202e160beeee07b6bcfd964
+
+# u141b mod hashes
+94dca89161d346718661593dcac0d0b06be36273 6e787d495f543c03fc51e98c0b96178ab6e6af6d6ed8c3921e39dff307f8cbaf
+2af33fae601a4cfcadca2582fa313f4737286564 77d25c5874d2db2bdf3e5f0e7b12b7a8e5ae779eb5fa972eba12f924fe690b09

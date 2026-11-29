@@ -1,0 +1,101 @@
+     1	//! The composed `sandboxPolicy` service: deployment defaults plus per-session
+     2	//! resolution. This is the oracle `SandboxPolicyService` of
+     3	//! `packages/sandbox/sandbox-policy`, migrated here from the app-boot
+     4	//! composition root so consumers outside the boot crate (such as the headless
+     5	//! runner, which reads the public `additionalWritableRoots` fact exactly like
+     6	//! the oracle) can name its type.
+     7	
+     8	use std::collections::{BTreeMap, HashMap};
+     9	use std::path::{Path, PathBuf};
+    10	use std::str::FromStr;
+    11	use std::sync::atomic::{AtomicU64, Ordering};
+    12	use std::sync::{Arc, Mutex};
+    13	
+    14	use dsh_core_agent::Agent;
+    15	use dsh_core_session::units::u023a::LiveSession;
+    16	use dsh_prelude::anyhow::{Result, anyhow};
+    17	use dsh_prelude::serde_json::Value;
+    18	use dsh_sandbox_sandbox::units::u110b::SandboxMode;
+    19	use dsh_session_session_projection::integration::SessionProjectionRuntime;
+    20	use dsh_session_session_projection::units::u038a::ProjectionDefinition;
+    21	
+    22	/// The session-projection key of the sandbox-mode fold this service registers.
+    23	pub const SANDBOX_MODE_PROJECTION_KEY: &str = "sandboxMode";
+    24	
+    25	/// Whether a path is usable as an execution-world grant: absolute and free of
+    26	/// NUL bytes.
+    27	pub fn is_execution_world_path(path: &Path) -> bool {
+    28	    path.is_absolute() && !path.as_os_str().as_encoded_bytes().contains(&0)
+    29	}
+    30	
+    31	/// Fully resolved per-call policy shared by the enforcing shell backends.
+    32	#[derive(Debug, Clone, PartialEq, Eq)]
+    33	pub struct ComposedSandboxPolicy {
+    34	    pub mode: SandboxMode,
+    35	    pub workspace_root: PathBuf,
+    36	    pub additional_writable_roots: Vec<PathBuf>,
+    37	    pub session_id: Option<String>,
+    38	}
+    39	
+    40	#[derive(Default)]
+    41	struct WritableRootState {
+    42	    next: AtomicU64,
+    43	    by_session: Mutex<HashMap<String, BTreeMap<u64, PathBuf>>>,
+    44	}
+    45	
+   165	    /// Resolve the complete policy for one operation boundary.
+   166	    ///
+   167	    /// An approved explicit mode outranks the session projection, which outranks
+   168	    /// the deployment default. Additional roots are snapshotted into the result.
+   169	    pub fn resolve(
+   170	        &self,
+   171	        agent: Option<&Arc<Agent>>,
+   172	        approved_mode: Option<SandboxMode>,
+   173	    ) -> Result<ComposedSandboxPolicy, String> {
+   174	        let session = agent.map(|agent| agent.session());
+   175	        let mut roots = self.additional_writable_roots.clone();
+   176	        if let Some(session) = &session {
+   177	            if let Some(entries) = self
+   178	                .writable_roots
+   179	                .by_session
+   180	                .lock()
+   181	                .expect("sandbox writable roots poisoned")
+   182	                .get(&session.id().to_string())
+   183	            {
+   184	                roots.extend(entries.values().cloned());
+   185	            }
+   186	        }
+   187	        let mut unique_roots = Vec::with_capacity(roots.len());
+   188	        for root in roots {
+   189	            if !unique_roots.contains(&root) {
+   190	                unique_roots.push(root);
+   191	            }
+   192	        }
+   193	        let roots = unique_roots;
+   194	        let workspace_root = if let Some(session) = &session {
+   195	            match session.header().cwd.as_deref() {
+   196	                Some(cwd) => {
+   197	                    let path = PathBuf::from(cwd);
+   198	                    if !is_execution_world_path(&path) {
+   199	                        return Err(format!(
+   200	                            "sandbox workspace root: the Session working directory must be an absolute execution-world path without NUL bytes: {cwd}"
+   201	                        ));
+   202	                    }
+   203	                    path
+   204	                }
+   205	                None => self.workspace_root.clone(),
+   206	            }
+   207	        } else {
+   208	            self.workspace_root.clone()
+   209	        };
+   210	        let session_mode = session
+   211	            .as_ref()
+   212	            .and_then(|session| self.projected_mode(session));
+   213	        Ok(ComposedSandboxPolicy {
+   214	            mode: approved_mode.or(session_mode).unwrap_or(self.default_mode),
+   215	            workspace_root,
+   216	            additional_writable_roots: roots,
+   217	            session_id: session.map(|session| session.id().to_string()),
+   218	        })
+   219	    }
+   220	}

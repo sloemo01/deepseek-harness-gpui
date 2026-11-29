@@ -1,0 +1,114 @@
+{
+  "generated_at": "2026-11-29T09:04:58.962474Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "matrix": [
+    {
+      "surface": "upload host exact SessionKey ownership/staging/rollback/subagent/byte gates",
+      "fleet45": "pass",
+      "fleet50": "pass-static-still-fixed",
+      "evidence": "upload_host.rs byte-identical; excerpts/rust-upload-host-*"
+    },
+    {
+      "surface": "raw upload HTTP POST/content-type/sessionId/no-store gates",
+      "fleet45": "pass",
+      "fleet50": "pass-static-still-fixed",
+      "evidence": "upload_http.rs byte-identical; excerpts/rust-upload-http-gates-70-110.txt"
+    },
+    {
+      "surface": "prompt/cancel owner access",
+      "fleet45": "fail D1",
+      "fleet50": "fail residual F50-D1",
+      "evidence": "main.rs:18837-18838"
+    },
+    {
+      "surface": "fileUploads/upload owner access",
+      "fleet45": "pass/fixed",
+      "fleet50": "fail regression inside F50-D2",
+      "evidence": "no fileUploads/upload marker in main.rs"
+    },
+    {
+      "surface": "non-continuable subagent intake refusal",
+      "fleet45": "fail D7",
+      "fleet50": "pass-fixed in intake_composer_paths",
+      "evidence": "main.rs:13056-13072"
+    },
+    {
+      "surface": "locked/machineBusy/uploadDenied intake refusal",
+      "fleet45": "fail D7",
+      "fleet50": "fail residual/changed F50-D2",
+      "evidence": "main.rs:13034-13072"
+    },
+    {
+      "surface": "File command picker",
+      "fleet45": "present but under-gated D7",
+      "fleet50": "fail new regression F50-D3",
+      "evidence": "main.rs:12209-12229"
+    },
+    {
+      "surface": "continuable subagent image inline semantics",
+      "fleet45": "fail D6",
+      "fleet50": "pass-fixed",
+      "evidence": "main.rs:13115-13155"
+    },
+    {
+      "surface": "non-ready image/service-level inline fallback",
+      "fleet45": "fail D2",
+      "fleet50": "pass-fixed in active GPUI path (dead u119a copy still divergent but not consumed)",
+      "evidence": "main.rs ready() filter plus inline flag; exact git grep"
+    },
+    {
+      "surface": "retry stale progress/supersession",
+      "fleet45": "fail D3",
+      "fleet50": "fail residual/changed F50-D4",
+      "evidence": "main.rs:13209-13245,7157-7201"
+    },
+    {
+      "surface": "upload cancellation/disposal quiescence",
+      "fleet45": "fail D5",
+      "fleet50": "fail residual/changed F50-D5",
+      "evidence": "remove/session clear pass no cancellation"
+    },
+    {
+      "surface": "acceptance race",
+      "fleet45": "pass/fixed",
+      "fleet50": "pass-static-still-present",
+      "evidence": "main.rs:13423-13470"
+    },
+    {
+      "surface": "echo retirement ownership",
+      "fleet45": "fail D4",
+      "fleet50": "fail residual F50-D6",
+      "evidence": "main.rs:1683"
+    },
+    {
+      "surface": "serialization failure abandons echo",
+      "fleet45": "not observed",
+      "fleet50": "fail new F50-D7",
+      "evidence": "main.rs:1719-1761; no abandon call"
+    },
+    {
+      "surface": "maxConcurrentFileUploads/FIFO queue",
+      "fleet45": "pass/fixed",
+      "fleet50": "fail new regression F50-D8",
+      "evidence": "main.rs immediate spawn loop"
+    },
+    {
+      "surface": "prompt acceptance attachment capture/supersession",
+      "fleet45": "pass/fixed (submitted ids removed individually)",
+      "fleet50": "fail new F50-D9",
+      "evidence": "main.rs:13249-13288,13494-13503"
+    },
+    {
+      "surface": "cross-session draft movement/rebind",
+      "fleet45": "pass/fixed",
+      "fleet50": "fail new regression F50-D10",
+      "evidence": "main.rs:12952-12965; oracle apply.ts:371-389"
+    },
+    {
+      "surface": "runtime GUI probe",
+      "fleet45": "blocked/limited in later fleets",
+      "fleet50": "completed-limited-smoke; input probe inconclusive",
+      "evidence": "runtime-summary.json; screenshots hashes identical; no panic"
+    }
+  ]
+}

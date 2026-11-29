@@ -1,0 +1,65 @@
+# 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:392-455
+   392	fn primitive_markdown_labels(
+   393	    locale: dsh_ui_prelude::Locale,
+   394	) -> dsh_client_ui_primitives::units::u130c::MarkdownLabels {
+   395	    let labels = crate::units::u126a::markdown::markdown_labels(locale);
+   396	    dsh_client_ui_primitives::units::u130c::MarkdownLabels {
+   397	        code: dsh_client_ui_primitives::units::u130c::MarkdownCodeLabels {
+   398	            copy_label: labels.code.copy_label,
+   399	            copied_label: labels.code.copied_label,
+   400	            toolbar_labels: Some(dsh_client_ui_primitives::units::u131a::CodeToolbarLabels {
+   401	                code_label: labels.code.toolbar_labels.code_label,
+   402	                wrap_label: labels.code.toolbar_labels.wrap_label,
+   403	                unwrap_label: labels.code.toolbar_labels.unwrap_label,
+   404	            }),
+   405	        },
+   406	        footnotes: labels.footnotes,
+   407	    }
+   408	}
+   409	
+   410	/// Render a complete assistant Markdown document in source order.
+   411	///
+   412	/// This adapter deliberately delegates block geometry, raw-HTML policy,
+   413	/// footnotes, images, file mentions, code chrome, and link identity to the
+   414	/// shared primitive migrated from `MarkdownText`; keeping a second renderer
+   415	/// here previously made assistant prose visibly diverge from the oracle.
+   416	pub fn markdown_document_with_variant(
+   417	    source: &str,
+   418	    handler: Option<&MarkdownLinkHandler>,
+   419	    variant: dsh_client_ui_primitives::units::u130c::MarkdownVariant,
+   420	    cx: &App,
+   421	) -> AnyElement {
+   422	    let options = dsh_client_ui_primitives::units::u130c::MarkdownRenderOptions {
+   423	        labels: Some(primitive_markdown_labels(
+   424	            cx.try_global::<dsh_ui_prelude::locale::Catalog>()
+   425	                .map_or_else(dsh_ui_prelude::Locale::detect, |catalog| catalog.locale()),
+   426	        )),
+   427	        variant,
+   428	        omit_html: false,
+   429	        link_handler: handler.cloned(),
+   430	        ..Default::default()
+   431	    };
+   432	    dsh_client_ui_primitives::units::u130c::markdown_document(source, &options, cx)
+   433	}
+   434	
+   435	/// Render assistant body Markdown with the oracle's body variant.
+   436	pub fn markdown_document(
+   437	    source: &str,
+   438	    handler: Option<&MarkdownLinkHandler>,
+   439	    cx: &App,
+   440	) -> AnyElement {
+   441	    markdown_document_with_variant(
+   442	        source,
+   443	        handler,
+   444	        dsh_client_ui_primitives::units::u130c::MarkdownVariant::Body,
+   445	        cx,
+   446	    )
+   447	}
+   448	
+   449	/// Render reasoning Markdown with the oracle's compact variant.
+   450	pub fn compact_markdown_document(
+   451	    source: &str,
+   452	    handler: Option<&MarkdownLinkHandler>,
+   453	    cx: &App,
+   454	) -> AnyElement {
+   455	    markdown_document_with_variant(

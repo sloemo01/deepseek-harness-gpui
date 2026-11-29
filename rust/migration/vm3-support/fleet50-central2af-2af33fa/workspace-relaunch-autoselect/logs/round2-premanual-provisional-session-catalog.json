@@ -1,0 +1,40 @@
+{
+  "captured_at": "2026-11-29T09:00:47.733722Z",
+  "round": "round2-premanual-provisional",
+  "sessions": [
+    {
+      "compressed_size": 1607,
+      "decode_exit": 0,
+      "decoded_bytes": 3406,
+      "event_types_first80": [
+        "session",
+        "agent/inbox/spliced",
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message"
+      ],
+      "line_count": 9,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-2407bf20-58d3-4887-bc78-d2a24a25ef2a/session.v4.jsonl.zstd",
+      "prompt_line_excerpts": [
+        "{\"type\":\"agent/inbox/spliced\",\"seq\":0,\"time\":1795942833986,\"data\":{\"target\":\"next-turn\",\"start\":0,\"inserted\":[{\"id\":\"9a89f62f-7ad2-4263-bb71-cb4b670fc1e7\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"fleet50 relaunch hydration probe alpha\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"300d5a0d-777d-4dc6-b21d-a71c26d705eb\",\"clientTimeZone\":\"UTC\"}}]}}",
+        "{\"type\":\"user/message\",\"seq\":5,\"time\":1795942833987,\"data\":{\"id\":\"9a89f62f-7ad2-4263-bb71-cb4b670fc1e7\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"fleet50 relaunch hydration probe alpha\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"300d5a0d-777d-4dc6-b21d-a71c26d705eb\",\"clientTimeZone\":\"UTC\"}},\"surfaceOp\":\"append\"}"
+      ],
+      "prompt_present": true,
+      "session_id": "session-2407bf20-58d3-4887-bc78-d2a24a25ef2a"
+    },
+    {
+      "compressed_size": 181,
+      "decode_exit": 0,
+      "decoded_bytes": 212,
+      "event_types_first80": [
+        "session"
+      ],
+      "line_count": 1,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-7ba72b65-49ca-4d7c-be28-02b6f1122cee/session.v4.jsonl.zstd",
+      "prompt_line_excerpts": [],
+      "prompt_present": false,
+      "session_id": "session-7ba72b65-49ca-4d7c-be28-02b6f1122cee"
+    }
+  ]
+}

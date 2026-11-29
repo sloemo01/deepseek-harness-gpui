@@ -1,0 +1,248 @@
+        let row_group = "workspace-session-row";
+        let menu_open = self
+            .session_menu
+            .as_ref()
+            .is_some_and(|(open, _)| open == &node.id);
+        let statuses = sidebar_session_statuses(node, copy);
+        let primary_status = statuses[0].clone();
+        let now = now_ms();
+        let mut row = div()
+            .id(row_id)
+            .group(row_group)
+            .flex()
+            .flex_none()
+            .relative()
+            .w_full()
+            .h(px(ROW_HEIGHT))
+            .items_center()
+            .min_w_0()
+            .mt(px(ROW_GAP))
+            .rounded(px(radius::MD))
+            .cursor_pointer()
+            .pl(px(
+                sidebar::ROW_PADDING - view_ring_inset() + TREE_INDENT * depth as f32
+            ))
+            .pr(px(8.0))
+            .text_size(px(sidebar::FONT_SIZE))
+            .line_height(px(20.0))
+            .text_color(if node.archived {
+                p.alias_label_caption
+            } else {
+                p.alias_label_primary
+            })
+            .hover(move |s| s.bg(p.alias_interactive_bg_hover));
+        if selected || menu_open {
+            row = row.bg(p.alias_interactive_bg_hover);
+        }
+        // Leading slot: pending/running state outranks unread; archived and
+        // blank rows intentionally keep this 16px cell empty.
+        let activity = primary_status.activity;
+        row = row.child(
+            div()
+                .flex()
+                .flex_none()
+                .w(px(16.0))
+                .h(px(20.0))
+                .items_center()
+                .justify_center()
+                .children(
+                    (!node.blank && !node.archived)
+                        .then(|| activity_marker(activity, cx))
+                        .flatten(),
+                ),
+        );
+        row = row.child(
+            dsh_ui_prelude::components::truncated(title.clone())
+                .flex_1()
+                .ml(px(sidebar::LABEL_GAP))
+                .mr(px(12.0)),
+        );
+        if !node.blank {
+            let trailing_text = primary_status
+                .trailing_label
+                .clone()
+                .map(SharedString::from)
+                .unwrap_or_else(|| sidebar_time_label(node.updated_at, now, copy));
+            let mut resting = div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .text_color(p.alias_label_tertiary)
+                .group_hover(row_group, |style| style.hidden())
+                .when(menu_open, |resting| resting.hidden())
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(10.0))
+                        .line_height(px(16.0))
+                        .mr(px(-1.0))
+                        .child(trailing_text),
+                );
+            if node.pinned && !node.archived {
+                resting = resting.child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .w(px(16.0))
+                        .h(px(20.0))
+                        .items_center()
+                        .justify_center()
+                        .child(icon("pin-fill").size(14.0).color(p.alias_label_caption)),
+                );
+            }
+            row = row.child(resting);
+
+            // Hover/menu actions in oracle order: the shared context-menu
+            // trigger first, then quick actions. Direct toggles keep the same
+            // access gates as their menu contributions.
+            let mut actions = div()
+                .id(SharedString::from(format!("session-actions:{}", node.id)))
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(12.0))
+                .ml(px(1.0))
+                .when(!menu_open, |actions| {
+                    actions.hidden().group_hover(row_group, |mut style| {
+                        style.visibility = Some(Visibility::Visible);
+                        style
+                    })
+                })
+                .on_click(|_, _, cx| cx.stop_propagation());
+            let menu_session = node.id.clone();
+            let menu_label = copy.t_with("actions.session.aria", &[("name", title.as_ref())]);
+            actions = actions.child(
+                div()
+                    .id(SharedString::from(format!(
+                        "session-menu-button:{}",
+                        node.id
+                    )))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(px(24.0))
+                    .m(px(-4.0))
+                    .rounded(px(radius::XS))
+                    .cursor_pointer()
+                    .text_color(p.alias_label_tertiary)
+                    .hover(move |s| {
+                        s.bg(p.alias_interactive_bg_hover)
+                            .text_color(p.alias_label_primary)
+                    })
+                    .tooltip(Self::tooltip_text(menu_label))
+                    .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                        cx.stop_propagation();
+                        let anchor = match event {
+                            gpui::ClickEvent::Mouse(mouse) => gpui::point(
+                                px((f32::from(mouse.down.position.x) - 12.0).max(0.0)),
+                                px(f32::from(mouse.down.position.y) + 12.0),
+                            ),
+                            gpui::ClickEvent::Keyboard(_) => gpui::point(px(220.0), px(32.0)),
+                        };
+                        this.session_menu = Some((menu_session.clone(), anchor));
+                        this.clear_session_hover();
+                        cx.notify();
+                    }))
+                    .child(icon("ellipsis-outline").size(16.0)),
+            );
+            let archive_allowed = access_allowed(
+                &self.snapshot.session_access,
+                &node.id,
+                if node.archived {
+                    "workspace/unarchiveSession"
+                } else {
+                    "workspace/archiveSession"
+                },
+            );
+            if archive_allowed {
+                let action_id = node.id.clone();
+                let archived = node.archived;
+                let tooltip = copy.t(if archived {
+                    "actions.unarchive"
+                } else {
+                    "actions.archive"
+                });
+                actions = actions.child(
+                    div()
+                        .id(SharedString::from(format!("archive:{}", node.id)))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .m(px(-4.0))
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |s| {
+                            s.bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        })
+                        .tooltip(Self::tooltip_text(tooltip))
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.stop_propagation();
+                            if archived {
+                                cx.emit(WorkspaceBrowserEvent::UnarchiveSession(action_id.clone()));
+                            } else {
+                                cx.emit(WorkspaceBrowserEvent::ArchiveSession(action_id.clone()));
+                            }
+                        }))
+                        .child(
+                            icon(if node.archived {
+                                "unarchive-outline"
+                            } else {
+                                "archive-outline"
+                            })
+                            .size(14.0),
+                        ),
+                );
+            }
+            let pin_allowed = !node.archived
+                && access_allowed(
+                    &self.snapshot.session_access,
+                    &node.id,
+                    if node.pinned {
+                        "workspace/unpinSession"
+                    } else {
+                        "workspace/pinSession"
+                    },
+                );
+            if pin_allowed {
+                let pin_id = node.id.clone();
+                let pinned = node.pinned;
+                let tooltip = copy.t(if pinned {
+                    "actions.unpin"
+                } else {
+                    "actions.pin"
+                });
+                actions = actions.child(
+                    div()
+                        .id(SharedString::from(format!("pin:{}", node.id)))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .m(px(-4.0))
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |s| {
+                            s.bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        })
+                        .tooltip(Self::tooltip_text(tooltip))
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.stop_propagation();
+                            if pinned {
+                                cx.emit(WorkspaceBrowserEvent::UnpinSession(pin_id.clone()));
+                            } else {
+                                cx.emit(WorkspaceBrowserEvent::PinSession(pin_id.clone()));
+                            }
+                        }))
+                        .child(icon(if pinned { "pin-fill" } else { "pin-outline" }).size(14.0)),
+                );
+            }
+            row = row.child(actions);

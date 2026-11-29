@@ -1,0 +1,257 @@
+ 12650	                    let crumb_shell = shell.clone();
+ 12651	                    let crumb_hit = menu.hit.clone();
+ 12652	                    let row = ReferenceCandidateRow {
+ 12653	                        name: crumb.label.clone(),
+ 12654	                        description: None,
+ 12655	                        icon: ReferenceRowIcon::Folder,
+ 12656	                        section: String::new(),
+ 12657	                        value: crumb.value,
+ 12658	                        drill: true,
+ 12659	                    };
+ 12660	                    children.push(
+ 12661	                        div()
+ 12662	                            .id(SharedString::from(format!("reference-crumb-{index}")))
+ 12663	                            .flex_none()
+ 12664	                            .max_w(relative(0.4))
+ 12665	                            .truncate()
+ 12666	                            .whitespace_nowrap()
+ 12667	                            .px(px(5.0))
+ 12668	                            .py(px(2.0))
+ 12669	                            .rounded(px(radius::SM))
+ 12670	                            .text_size(px(11.0))
+ 12671	                            .line_height(px(16.0))
+ 12672	                            .text_color(if current {
+ 12673	                                p.alias_label_primary
+ 12674	                            } else {
+ 12675	                                p.alias_label_tertiary
+ 12676	                            })
+ 12677	                            .when(!current, |element| {
+ 12678	                                element.cursor_pointer().hover(move |style| {
+ 12679	                                    style
+ 12680	                                        .bg(p.alias_interactive_bg_hover)
+ 12681	                                        .text_color(p.alias_label_primary)
+ 12682	                                })
+ 12683	                            })
+ 12684	                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+ 12685	                                cx.stop_propagation();
+ 12686	                                if current {
+ 12687	                                    return;
+ 12688	                                }
+ 12689	                                let _ = crumb_shell.update(cx, |this, cx| {
+ 12690	                                    this.pick_reference_candidate(
+ 12691	                                        row.clone(),
+ 12692	                                        crumb_hit.clone(),
+ 12693	                                        true,
+ 12694	                                        cx,
+ 12695	                                    );
+ 12696	                                });
+ 12697	                            })
+ 12698	                            .child(crumb.label)
+ 12699	                            .into_any_element(),
+ 12700	                    );
+ 12701	                }
+ 12702	                div()
+ 12703	                    .flex_none()
+ 12704	                    .flex()
+ 12705	                    .items_center()
+ 12706	                    .flex_wrap()
+ 12707	                    .gap(px(2.0))
+ 12708	                    .px(px(3.0))
+ 12709	                    .pt(px(3.0))
+ 12710	                    .pb(px(5.0))
+ 12711	                    .mb(px(2.0))
+ 12712	                    .border_b(px(0.5))
+ 12713	                    .border_color(p.alias_border_l1)
+ 12714	                    .children(children)
+ 12715	                    .into_any_element()
+ 12716	            });
+ 12717	        div()
+ 12718	            .absolute()
+ 12719	            .bottom_full()
+ 12720	            .left_0()
+ 12721	            .right_0()
+ 12722	            .mb(px(4.0))
+ 12723	            .p(px(4.0))
+ 12724	            .rounded(px(radius::LG))
+ 12725	            .bg(p.specific_menu)
+ 12726	            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+ 12727	            .when_some(breadcrumbs, |menu, breadcrumbs| menu.child(breadcrumbs))
+ 12728	            .child(list)
+ 12729	            .into_any_element()
+ 12730	    }
+ 12731	
+ 12732	    fn command_menu_overlay(
+ 12733	        &self,
+ 12734	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12735	        commands: Vec<NativeCommandDescriptor>,
+ 12736	        loading: bool,
+ 12737	        shell: Entity<Self>,
+ 12738	        cx: &mut Context<Self>,
+ 12739	    ) -> AnyElement {
+ 12740	        let p = cx.theme().palette;
+ 12741	        let mut rows: Vec<(NativeCommandDescriptor, String, String, Option<String>)> = commands
+ 12742	            .into_iter()
+ 12743	            .filter(|command| {
+ 12744	                hit.position == dsh_client_ui_input_trigger::units::u141b::TriggerPosition::Leading
+ 12745	                    || command.input.is_none()
+ 12746	            })
+ 12747	            .map(|command| {
+ 12748	                let localized = matches!(
+ 12749	                    command.name.as_str(),
+ 12750	                    "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12751	                );
+ 12752	                let label = if localized {
+ 12753	                    cx.t("command", &format!("label.{}", command.name))
+ 12754	                        .to_string()
+ 12755	                } else {
+ 12756	                    command.name.clone()
+ 12757	                };
+ 12758	                let description = if localized {
+ 12759	                    cx.t("command", &format!("description.{}", command.name))
+ 12760	                        .to_string()
+ 12761	                } else {
+ 12762	                    command.description.clone()
+ 12763	                };
+ 12764	                let section = if hit.query.is_empty() {
+ 12765	                    Some(
+ 12766	                        if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+ 12767	                            cx.t("command", "section.add").to_string()
+ 12768	                        } else {
+ 12769	                            cx.t("command", "section.commands").to_string()
+ 12770	                        },
+ 12771	                    )
+ 12772	                } else {
+ 12773	                    None
+ 12774	                };
+ 12775	                (command, label, description, section)
+ 12776	            })
+ 12777	            .collect();
+ 12778	        if !hit.query.is_empty() {
+ 12779	            let index = dsh_util_text_search::units::u078a::TextSearchIndex::new(
+ 12780	                rows,
+ 12781	                |(command, label, _, _)| dsh_util_text_search::units::u078a::SearchKeys {
+ 12782	                    fuzzy: vec![Some(command.name.clone()), Some(label.clone())],
+ 12783	                    substring: Vec::new(),
+ 12784	                },
+ 12785	            );
+ 18860	        let attachment_seat = self.composer_attachment_view.clone();
+ 18861	        let command_menu = if reference_trigger_open {
+ 18862	            self.reference_menu
+ 18863	                .borrow()
+ 18864	                .clone()
+ 18865	                .map(|menu| self.reference_menu_overlay(menu, cx.entity(), cx))
+ 18866	        } else if !command_menu_dismissed {
+ 18867	            trigger_hit
+ 18868	                .filter(|hit| {
+ 18869	                    hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+ 18870	                })
+ 18871	                .and_then(|hit| {
+ 18872	                    let session_id = self.runtime.read(cx).active_session_id.clone()?;
+ 18873	                    let key = session_id.as_str();
+ 18874	                    let loading = self.command_catalog_loading.contains(key)
+ 18875	                        || self.skill_catalog_loading.contains(key);
+ 18876	                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+ 18877	                    if let Some(skills) = self.skill_catalog.get(key) {
+ 18878	                        for skill in skills {
+ 18879	                            if commands.iter().any(|command| command.name == skill.name) {
+ 18880	                                continue;
+ 18881	                            }
+ 18882	                            let description = if skill.model_invocable {
+ 18883	                                skill.description.clone()
+ 18884	                            } else {
+ 18885	                                format!(
+ 18886	                                    "{} · {}",
+ 18887	                                    skill_message(locale, SkillKey::UserOnly),
+ 18888	                                    skill.description
+ 18889	                                )
+ 18890	                            };
+ 18891	                            commands.push(NativeCommandDescriptor {
+ 18892	                                name: skill.name.clone(),
+ 18893	                                description,
+ 18894	                                input: Some(NativeCommandInputDescriptor {
+ 18895	                                    hint: String::new(),
+ 18896	                                    attachments: false,
+ 18897	                                }),
+ 18898	                            });
+ 18899	                        }
+ 18900	                    }
+ 18901	                    if !loading && commands.is_empty() {
+ 18902	                        return None;
+ 18903	                    }
+ 18904	                    Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+ 18905	                })
+ 18906	        } else {
+ 18907	            None
+ 18908	        };
+ 18909	        let command_menu = Rc::new(RefCell::new(command_menu));
+ 18910	        let stats_renderer = stats_pills_dock_slot_renderer(
+ 18911	            activity,
+ 18912	            usage,
+ 18913	            self.composer_stats_open,
+ 18914	            self.composer_stats_dispatch.clone(),
+ 18915	        );
+ 18916	        let goal_seat = self.goal_strip.clone();
+ 18917	        let goal_visible = matches!(
+ 18918	            self.goal_projection_slot.borrow().clone(),
+ 18919	            SlotSnapshot::Ready(projection) if projection.goal.phase != goal_ui::Phase::Complete
+ 18920	        );
+ 18921	        self.composer.update(cx, |bar, cx| {
+ 18922	            bar.update(
+ 18923	                InputBarProps {
+ 18924	                    facts,
+ 18925	                    variant: if hero {
+ 18926	                        InputBarVariant::Hero
+ 18927	                    } else {
+ 18928	                        InputBarVariant::Docked
+ 18929	                    },
+ 18930	                    language: language.into(),
+ 18931	                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {
+ 18932	                        if slot == InputBarSlot::Overlay && !locked {
+ 18933	                            if let Some(menu) = command_menu.borrow_mut().take() {
+ 18934	                                return Some(menu);
+ 18935	                            }
+ 18936	                        }
+ 18937	                        if slot == InputBarSlot::Attachments {
+ 18938	                            return Some(attachment_seat.clone().into_any_element());
+ 18939	                        }
+ 18940	                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+ 18941	                            return Some(permission_seat.clone().into_any_element());
+ 18942	                        }
+ 18943	                        if slot == InputBarSlot::Model {
+ 18944	                            return Some(model_seat.clone().into_any_element());
+ 18945	                        }
+ 18946	                        if slot == InputBarSlot::Dock {
+ 18947	                            let stats = stats_renderer(slot, locked, viewport, cx);
+ 18948	                            if !goal_visible && stats.is_none() {
+ 18949	                                return None;
+ 18950	                            }
+ 18951	                            let dock = div().flex().flex_col().w_full().gap(px(6.0));
+ 18952	                            let dock = if goal_visible {
+ 18953	                                dock.child(goal_seat.clone())
+ 18954	                            } else {
+ 18955	                                dock
+ 18956	                            };
+ 18957	                            return Some(
+ 18958	                                if let Some(stats) = stats {
+ 18959	                                    dock.child(stats)
+ 18960	                                } else {
+ 18961	                                    dock
+ 18962	                                }
+ 18963	                                .into_any_element(),
+ 18964	                            );
+ 18965	                        }
+ 18966	                        None
+ 18967	                    })),
+ 18968	                },
+ 18969	                cx,
+ 18970	            );
+ 18971	        });
+ 18972	        self.composer.clone()
+ 18973	    }
+ 18974	
+ 18975	    fn terminal_header_button(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+ 18976	        let p = cx.theme().palette;
+ 18977	        let label = terminal_copy(cx, "title", &[]);
+ 18978	        div()
+ 18979	            .id("conversation-terminal-toggle")
+ 18980	            .flex()

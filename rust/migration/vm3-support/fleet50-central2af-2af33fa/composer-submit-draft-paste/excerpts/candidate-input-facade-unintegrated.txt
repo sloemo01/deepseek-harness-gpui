@@ -1,0 +1,47 @@
+# rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs @ 2af33fae601a4cfcadca2582fa313f4737286564
+
+# lines 293-307
+   293	
+   294	pub fn guard_of(phase: InputPhase) -> GuardTier {
+   295	    match phase {
+   296	        InputPhase::Plain => GuardTier::Plain,
+   297	        InputPhase::Claimed => GuardTier::Claimed,
+   298	        _ => GuardTier::Frozen,
+   299	    }
+   300	}
+   301	
+   302	/// Whether an attempt owns the draft: editor and attachments are read-only.
+   303	pub fn frozen(phase: InputPhase) -> bool {
+   304	    matches!(
+   305	        phase,
+   306	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+   307	    )
+
+# lines 1159-1172
+  1159	    /// Insert pasted plain text over the current selection.
+  1160	    pub fn paste(&self, text: &str) {
+  1161	        let (start, end) = self.lock().document.caret_span();
+  1162	        let rev = self.lock().rev;
+  1163	        self.lock().document.replace_text(
+  1164	            TokenSpan {
+  1165	                start,
+  1166	                end,
+  1167	                draft_rev: rev,
+  1168	            },
+  1169	            &text.replace("\r\n", "\n").replace('\r', "\n"),
+  1170	        );
+  1171	        self.editor_updated();
+  1172	    }
+
+# lines 1552-1562
+  1552	    fn commit_draft(&self, retain_suffix_of: Option<String>) {
+  1553	        {
+  1554	            let mut inner = self.lock();
+  1555	            let retain_prefix_len = retain_suffix_of.and_then(|snapshot| {
+  1556	                let clip = inner.projection.clipboard_text.clone();
+  1557	                (clip != snapshot && clip.starts_with(&snapshot)).then(|| utf16_len(&snapshot))
+  1558	            });
+  1559	            inner.document.clear_committed(retain_prefix_len);
+  1560	        }
+  1561	        self.editor_updated();
+  1562	    }

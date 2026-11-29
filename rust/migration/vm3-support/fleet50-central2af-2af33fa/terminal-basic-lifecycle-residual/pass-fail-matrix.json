@@ -1,0 +1,137 @@
+[
+  {
+    "surface": "binary freshness",
+    "result": "pass",
+    "evidence": "Exact manifest candidate/validation head matched; sha256/size/mtime verified in binary-verification.json at 2026-11-29T08:54:18.397875Z"
+  },
+  {
+    "surface": "runtime serialization",
+    "result": "pass",
+    "evidence": "/tmp/dsh50-runtime-lock atomic mkdir ownership recorded"
+  },
+  {
+    "surface": "shell executable profiles/filtering/dedupe",
+    "result": "pass-runtime",
+    "evidence": "terminal/shells RPC completed; returned order [\"bash\", \"zsh\"]"
+  },
+  {
+    "surface": "shell discovery default-first and menu order",
+    "result": "fail-runtime-confirmed",
+    "evidence": "terminal/shells returned [bash,zsh] while default created shell was zsh; exact source BTreeMap ordering explains regression (T50-12)"
+  },
+  {
+    "surface": "terminal/environment dimension and byte limits",
+    "result": "pass-runtime",
+    "evidence": "terminal/environment RPC completed in probe_basic.py"
+  },
+  {
+    "surface": "terminal/create and same-id idempotency",
+    "result": "pass-runtime",
+    "evidence": "terminal/create and repeated same-id create completed; see runtime-terminal-e2e.jsonl"
+  },
+  {
+    "surface": "attach baseline ordering/no duplicate output",
+    "result": "pass-runtime",
+    "evidence": "snapshot frame seen writable=true"
+  },
+  {
+    "surface": "typed input ack and end-to-end output",
+    "result": "pass-runtime",
+    "evidence": "input ack {\"type\": \"ack\", \"sequence\": 1}; output marker seen=true"
+  },
+  {
+    "surface": "resize ack and sequence-gap rejection",
+    "result": "pass-runtime",
+    "evidence": "resize ack {\"type\": \"ack\", \"sequence\": 2}; gap error count 1"
+  },
+  {
+    "surface": "explicit close/idempotent close/list cleanup",
+    "result": "pass-runtime",
+    "evidence": "list-after-close count 0"
+  },
+  {
+    "surface": "exited terminal close cleanup",
+    "result": "pass-runtime",
+    "evidence": "exited close cleanup {\"close\": null, \"remaining_ids\": [\"order-a\", \"order-c\"]}"
+  },
+  {
+    "surface": "host restart inventory cleanup",
+    "result": "pass-runtime",
+    "evidence": "postrestart terminal count 0"
+  },
+  {
+    "surface": "direct Host close/create overlap cleanup",
+    "result": "pass-runtime",
+    "evidence": "race summary {\"close_finished_before_create_count\": 2, \"iterations\": 16, \"leak_count\": 0, \"leak_ids\": []}"
+  },
+  {
+    "surface": "deterministic insertion-ordered terminal list",
+    "result": "fail-runtime-confirmed",
+    "evidence": "ordering probe {\"created_order\": [\"order-a\", \"order-b\", \"order-c\"], \"list_order\": [\"order-b\", \"order-a\", \"order-c\"], \"matches\": false}"
+  },
+  {
+    "surface": "attachment drop release broadcast",
+    "result": "fail-runtime-confirmed",
+    "evidence": "abrupt TCP close state_broadcast=false"
+  },
+  {
+    "surface": "agent creation total-capacity accounting",
+    "result": "fail-static",
+    "evidence": "T50-3"
+  },
+  {
+    "surface": "retry after terminal-list failure",
+    "result": "fail-static",
+    "evidence": "T50-4"
+  },
+  {
+    "surface": "ended terminal replacement action",
+    "result": "fail-static",
+    "evidence": "T50-5"
+  },
+  {
+    "surface": "missing terminal empty state",
+    "result": "fail-static",
+    "evidence": "T50-6"
+  },
+  {
+    "surface": "agent roster removal cleanup",
+    "result": "fail-static",
+    "evidence": "T50-7"
+  },
+  {
+    "surface": "fresh terminal initial writability",
+    "result": "fail-static",
+    "evidence": "T50-8"
+  },
+  {
+    "surface": "client close/create ordering",
+    "result": "pass-static fixed",
+    "evidence": "F50-1"
+  },
+  {
+    "surface": "dispose cleanup quiescence",
+    "result": "fail-static",
+    "evidence": "T50-9"
+  },
+  {
+    "surface": "keyboard/paste xterm encoding",
+    "result": "fail-static",
+    "evidence": "T50-10"
+  },
+  {
+    "surface": "terminal output selection/copy",
+    "result": "fail-static",
+    "evidence": "T50-11"
+  },
+  {
+    "surface": "single scaled cursor presentation",
+    "result": "pass-static",
+    "evidence": "main.rs:15902-15971 renders one cursor overlay; no inner second cursor use found"
+  },
+  {
+    "surface": "sidebar shell/terminal English copy keys",
+    "result": "pass-static-spot-check",
+    "evidence": "integrated render uses terminal_copy locale keys for status/retry/missing error paths; no copy mismatch was newly identified"
+  }
+]

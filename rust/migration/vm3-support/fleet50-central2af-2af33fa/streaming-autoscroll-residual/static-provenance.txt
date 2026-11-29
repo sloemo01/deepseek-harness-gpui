@@ -1,0 +1,8 @@
+generated_at=2026-11-29T08:48:02.913754Z
+candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564
+fleet45_comparison_commit=94dca89161d346718661593dcac0d0b06be36273
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+rust_repo=/Users/devin/repos/deepseek-harness-gpui
+oracle_repo=/Users/devin/repos/deepseek-harness
+inspection_method=git show exact candidate commit; oracle read-only worktree at HEAD; no branch switch/product edit
+gpui_dependency_source=/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/list.rs

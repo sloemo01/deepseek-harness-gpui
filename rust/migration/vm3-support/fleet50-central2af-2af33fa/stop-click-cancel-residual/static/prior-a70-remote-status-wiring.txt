@@ -1,0 +1,22 @@
+prior fleet47 runtime-working commit a70f8725f89a66a9ba425bb05e98adaf4003fe28 rust/apps/dsh-gpui/src/remote.rs
+  1828	            .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1829	            sessions.handle_session_removed(&session_id);
+  1830	        }
+  1831	        "api-session/status" => {
+  1832	            if args.len() != 2 {
+  1833	                return Err(invalid("api-session/status expects exactly two arguments"));
+  1834	            }
+  1835	            let session_id: SessionId = serde_json::from_value(args[0].clone())
+  1836	                .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1837	            let running = args[1]
+  1838	                .as_bool()
+  1839	                .ok_or_else(|| invalid("api-session/status running argument is not boolean"))?;
+  1840	            sessions.handle_session_status(&session_id, running);
+  1841	        }
+  1842	        "api-session/activity" => {
+  1843	            if args.len() != 2 {
+  1844	                return Err(invalid(
+  1845	                    "api-session/activity expects exactly two arguments",
+  1846	                ));
+  1847	            }
+  1848	            let session_id: SessionId = serde_json::from_value(args[0].clone())

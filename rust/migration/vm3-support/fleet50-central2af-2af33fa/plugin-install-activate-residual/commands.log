@@ -1,0 +1,20 @@
+# Exact validation command families run from the lane shell; all candidate source reads used commit 2af33fae601a4cfcadca2582fa313f4737286564.
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/plugin-install-activate-residual"
+ls -la /Users/devin/dsh-fleet50-runtime && cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/plugin-install-activate-residual/result.json
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 2af33fae601a4cfcadca2582fa313f4737286564^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui ls-tree -r --name-only 2af33fae601a4cfcadca2582fa313f4737286564 | grep -E 'plugin.manager|plugin-manager|u094|u151|u153'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/plugin_manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/Cargo.toml
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'dsh-client-ui-plugin-market\|DiscoverView\|DiscoverController' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui rust/crates/client/ui-plugin-manager
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'PLUGIN_MANAGER_INSTALL_LOG_EVENT\|PLUGIN_MANAGER_UPDATE_STATE_EVENT\|ChangeApplication::Overridden\|choose_git_transport\|checkGithubConnection\|checkGitConnection' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/plugin-manager/src rust/apps/dsh-gpui/src/plugin_manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'activate_new_bundles' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/plugin-manager/src/units
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'HmrPlugin' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps rust/crates/boot rust/crates/extensions
+git -C /Users/devin/repos/deepseek-harness-gpui diff 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs rust/crates/boot/app-boot/src/units/u093a/inventory.rs rust/apps/dsh-gpui/Cargo.toml
+nl -ba /Users/devin/repos/deepseek-harness/packages/boot/plugin-manager/src/index.ts | sed -n '730,1435p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-plugin-manager/src/client/config-ledger.ts | sed -n '1,115p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-plugin-market/src/client/index.ts | sed -n '1,90p'
+find /Users/devin -maxdepth 2 -name build-manifest.json
+date -u +%Y-%m-%dT%H:%M:%SZ

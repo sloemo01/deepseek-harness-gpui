@@ -1,0 +1,106 @@
+{
+  "candidate": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "files": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "2af33fa": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc",
+      "94dca89": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "95f4830": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "a70f872": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "same_as_fleet45": false,
+      "same_as_fleet47": false,
+      "same_as_fleet48": false
+    },
+    "rust/apps/dsh-gpui/src/workspace_files.rs": {
+      "2af33fa": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657",
+      "94dca89": "3c63e1f4e6ae5627712138027a1fbb1fd15a4d27c2c1ab9cbf7fa507ba38e433",
+      "95f4830": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657",
+      "a70f872": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657",
+      "same_as_fleet45": false,
+      "same_as_fleet47": true,
+      "same_as_fleet48": true
+    },
+    "rust/crates/api/workspace-files/src/units/u008b/mod.rs": {
+      "2af33fa": "359531f35c6c735b3e27b85bf90ecc436b4d32a4abf20990972e79ad82b38bef",
+      "94dca89": "62a976ebf4c26b3bfe633642dfe3f32a1b2f51f76a6bbcf44898c530063ce98e",
+      "95f4830": "4308a34d7e9b3832837356a2b00a2b3977da4dd7d6f97b1177176a2ae841d139",
+      "a70f872": "62a976ebf4c26b3bfe633642dfe3f32a1b2f51f76a6bbcf44898c530063ce98e",
+      "same_as_fleet45": false,
+      "same_as_fleet47": false,
+      "same_as_fleet48": false
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs": {
+      "2af33fa": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "94dca89": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "95f4830": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "a70f872": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "same_as_fleet45": true,
+      "same_as_fleet47": true,
+      "same_as_fleet48": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs": {
+      "2af33fa": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff",
+      "94dca89": "88058c18afa83640c2a52ea775d163a4c73559d14793b95b9fd234bd7d735113",
+      "95f4830": "88058c18afa83640c2a52ea775d163a4c73559d14793b95b9fd234bd7d735113",
+      "a70f872": "88058c18afa83640c2a52ea775d163a4c73559d14793b95b9fd234bd7d735113",
+      "same_as_fleet45": false,
+      "same_as_fleet47": false,
+      "same_as_fleet48": false
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs": {
+      "2af33fa": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "94dca89": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "95f4830": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "a70f872": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "same_as_fleet45": true,
+      "same_as_fleet47": true,
+      "same_as_fleet48": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs": {
+      "2af33fa": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "94dca89": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "95f4830": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "a70f872": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "same_as_fleet45": true,
+      "same_as_fleet47": true,
+      "same_as_fleet48": true
+    }
+  },
+  "interpretation": "ui-sidebar-files view/controller/model and workspace_files.rs are byte-identical to fleet48; locales differs only by removal of cfg(test) test module; main is broadly refactored but exact scans still find no integration calls for the seam states/events and the focused workspace refresh/search logic retains the same behavior-bearing structure.",
+  "main_focused_function_identity": {
+    "fn file_workspace_target_for_session": {
+      "candidate_sha256": "406738fa96644890ccb8839b95fbca3b256317f51a71807c899e3cc3cfa0ec4a",
+      "fleet48_sha256": "406738fa96644890ccb8839b95fbca3b256317f51a71807c899e3cc3cfa0ec4a",
+      "new_lines": 44,
+      "old_lines": 44,
+      "same_as_fleet48": true
+    },
+    "fn file_workspace_target_with_hint": {
+      "candidate_sha256": "a4c7aeaddfafb14ae2ae35b31bf1b876a3f0ceb68803b074104771fbae542c23",
+      "fleet48_sha256": "a4c7aeaddfafb14ae2ae35b31bf1b876a3f0ceb68803b074104771fbae542c23",
+      "new_lines": 20,
+      "old_lines": 20,
+      "same_as_fleet48": true
+    },
+    "fn rebind_file_workspace": {
+      "candidate_sha256": "bc6da00256be11887e37eaaa928abd5491e2f6542bbfeff5e0d86bce8e9bdcd3",
+      "fleet48_sha256": "bc6da00256be11887e37eaaa928abd5491e2f6542bbfeff5e0d86bce8e9bdcd3",
+      "new_lines": 58,
+      "old_lines": 58,
+      "same_as_fleet48": true
+    },
+    "fn refresh_workspace": {
+      "candidate_sha256": "6d489e0a681891d17238312a719ee2e493adca57936432b54f8c457c23402d02",
+      "fleet48_sha256": "6d489e0a681891d17238312a719ee2e493adca57936432b54f8c457c23402d02",
+      "new_lines": 53,
+      "old_lines": 53,
+      "same_as_fleet48": true
+    },
+    "fn spawn_workspace_search": {
+      "candidate_sha256": "5ea988bb07af9424afad6434200e81f3fe261b8f8bb8e90b2de014fd251ed5d4",
+      "fleet48_sha256": "5ea988bb07af9424afad6434200e81f3fe261b8f8bb8e90b2de014fd251ed5d4",
+      "new_lines": 51,
+      "old_lines": 51,
+      "same_as_fleet48": true
+    }
+  }
+}

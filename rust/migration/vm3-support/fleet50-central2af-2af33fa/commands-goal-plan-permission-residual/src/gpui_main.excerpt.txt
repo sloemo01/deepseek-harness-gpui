@@ -1,0 +1,290 @@
+# exact candidate 2af33fae601a4cfcadca2582fa313f4737286564 rust/apps/dsh-gpui/src/main.rs
+# sha256 cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc
+
+## lines 2580-2700
+ 2580	            listeners.borrow_mut().retain(|(id, _)| *id != key);
+ 2581	        })
+ 2582	    }
+ 2583	
+ 2584	    fn subscribe_reset(&self, listener: Rc<dyn Fn()>) -> Box<dyn FnOnce()> {
+ 2585	        self.bus.subscribe_plain(&self.bus.reset, listener)
+ 2586	    }
+ 2587	
+ 2588	    fn read_goal(&self) -> LocalBoxFuture<'static, GoalActivationRead> {
+ 2589	        let session_id = self.session_id.borrow().clone();
+ 2590	        let read = self.bridge.rpc_local_object(
+ 2591	            "goals/get",
+ 2592	            json!({
+ 2593	                "agentId": session_id,
+ 2594	            }),
+ 2595	        );
+ 2596	        async move {
+ 2597	            match read.await {
+ 2598	                Ok(value) if value.is_null() => GoalActivationRead::Succeeded(None),
+ 2599	                Ok(value) => match serde_json::from_value::<GoalView>(value) {
+ 2600	                    Ok(goal) => GoalActivationRead::Succeeded(Some(goal)),
+ 2601	                    Err(error) => GoalActivationRead::Rejected(format!(
+ 2602	                        "goals/get returned an invalid goal view: {error}"
+ 2603	                    )),
+ 2604	                },
+ 2605	                Err(error)
+ 2606	                    if error.code.starts_with("transport/")
+ 2607	                        || error.code.starts_with("gateway/") =>
+ 2608	                {
+ 2609	                    GoalActivationRead::Rejected(error.message)
+ 2610	                }
+ 2611	                Err(error) => GoalActivationRead::RemoteFailure {
+ 2612	                    code: error.code,
+ 2613	                    message: error.message,
+ 2614	                },
+ 2615	            }
+ 2616	        }
+ 2617	        .boxed_local()
+ 2618	    }
+ 2619	
+ 2620	    fn spawn(&self, task: LocalBoxFuture<'static, ()>) {
+ 2621	        self.executor.spawn(task).detach();
+ 2622	    }
+ 2623	
+ 2624	    fn warn_read_failure(&self, error: &str) {
+ 2625	        eprintln!("[ui-goal] goal activation read failed: {error}");
+ 2626	    }
+ 2627	}
+ 2628	
+ 2629	struct NativeGoalMutationHost {
+ 2630	    current_ref: Rc<RefCell<Option<GoalRef>>>,
+ 2631	    bridge: HostBridge,
+ 2632	    session_id: Rc<RefCell<String>>,
+ 2633	}
+ 2634	
+ 2635	impl NativeGoalMutationHost {
+ 2636	    fn call(
+ 2637	        &self,
+ 2638	        method: &'static str,
+ 2639	        reference: GoalRef,
+ 2640	        request: Option<Value>,
+ 2641	    ) -> LocalBoxFuture<'static, GoalActionOutcome> {
+ 2642	        let session_id = self.session_id.borrow().clone();
+ 2643	        let mut args = json!({
+ 2644	            "agentId": session_id,
+ 2645	            "ref": reference,
+ 2646	        });
+ 2647	        if let Some(request) = request {
+ 2648	            args["request"] = request;
+ 2649	        }
+ 2650	        let call = self.bridge.rpc_local_object(method, args);
+ 2651	        async move {
+ 2652	            match call.await {
+ 2653	                Ok(value) => GoalActionOutcome::Success(value),
+ 2654	                Err(error) => GoalActionOutcome::Failure(GoalRemoteError {
+ 2655	                    code: error.code,
+ 2656	                    message: error.message,
+ 2657	                }),
+ 2658	            }
+ 2659	        }
+ 2660	        .boxed_local()
+ 2661	    }
+ 2662	}
+ 2663	
+ 2664	impl GoalMutationHost for NativeGoalMutationHost {
+ 2665	    fn current_ref(&self) -> Option<GoalRef> {
+ 2666	        self.current_ref.borrow().clone()
+ 2667	    }
+ 2668	
+ 2669	    fn edit(
+ 2670	        &self,
+ 2671	        reference: GoalRef,
+ 2672	        objective: String,
+ 2673	    ) -> LocalBoxFuture<'static, GoalActionOutcome> {
+ 2674	        self.call(
+ 2675	            "goals/edit",
+ 2676	            reference,
+ 2677	            Some(json!({ "objective": objective })),
+ 2678	        )
+ 2679	    }
+ 2680	
+ 2681	    fn pause(&self, reference: GoalRef) -> LocalBoxFuture<'static, GoalActionOutcome> {
+ 2682	        self.call("goals/pause", reference, None)
+ 2683	    }
+ 2684	
+ 2685	    fn resume(&self, reference: GoalRef) -> LocalBoxFuture<'static, GoalActionOutcome> {
+ 2686	        self.call("goals/resume", reference, None)
+ 2687	    }
+ 2688	
+ 2689	    fn clear(&self, reference: GoalRef) -> LocalBoxFuture<'static, GoalActionOutcome> {
+ 2690	        self.call("goals/clear", reference, None)
+ 2691	    }
+ 2692	}
+ 2693	
+ 2694	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ 2695	enum DockkitSidebarHost {
+ 2696	    Dock,
+ 2697	    Float,
+ 2698	}
+ 2699	
+ 2700	#[derive(Clone)]
+
+## lines 5008-5060
+ 5008	                    let command = trimmed
+ 5009	                        .strip_prefix('/')
+ 5010	                        .and_then(|line| line.split_whitespace().next())
+ 5011	                        .and_then(|name| {
+ 5012	                            let session_id = this.runtime.read(cx).active_session_id.clone()?;
+ 5013	                            this.command_catalog
+ 5014	                                .get(session_id.as_str())
+ 5015	                                .and_then(|commands| {
+ 5016	                                    commands.iter().find(|command| {
+ 5017	                                        command.name == name
+ 5018	                                            || (matches!(
+ 5019	                                                command.name.as_str(),
+ 5020	                                                "goal"
+ 5021	                                                    | "plan"
+ 5022	                                                    | "feedback"
+ 5023	                                                    | "compact"
+ 5024	                                                    | "permission"
+ 5025	                                                    | "export"
+ 5026	                                            ) && cx
+ 5027	                                                .t("command", &format!("token.{}", command.name))
+ 5028	                                                == name)
+ 5029	                                    })
+ 5030	                                })
+ 5031	                                .cloned()
+ 5032	                        });
+ 5033	                    if let Some(command) = command {
+ 5034	                        let canonical = format!("/{}", command.name);
+ 5035	                        let bare = trimmed == canonical
+ 5036	                            || (matches!(
+ 5037	                                command.name.as_str(),
+ 5038	                                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 5039	                            ) && trimmed
+ 5040	                                == format!(
+ 5041	                                    "/{}",
+ 5042	                                    cx.t("command", &format!("token.{}", command.name))
+ 5043	                                ));
+ 5044	                        if bare || command.input.is_some() {
+ 5045	                            let separator = trimmed.find(char::is_whitespace);
+ 5046	                            let args = separator
+ 5047	                                .map(|index| trimmed[index..].trim_start())
+ 5048	                                .unwrap_or("");
+ 5049	                            let line = if args.is_empty() {
+ 5050	                                canonical
+ 5051	                            } else {
+ 5052	                                format!("{canonical} {args}")
+ 5053	                            };
+ 5054	                            this.execute_command_line(line, true, cx);
+ 5055	                            return;
+ 5056	                        }
+ 5057	                    }
+ 5058	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+ 5059	                }
+ 5060	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+
+## lines 12020-12060
+12020	
+12021	    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+12022	        let (client, session_id) = {
+12023	            let runtime = self.runtime.read(cx);
+12024	            match (&runtime.session_client, &runtime.active_session_id) {
+12025	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+12026	                _ => return,
+12027	            }
+12028	        };
+12029	        let key = session_id.as_str().to_owned();
+12030	        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+12031	            return;
+12032	        }
+12033	        self.command_catalog_loading.insert(key.clone());
+12034	        cx.spawn(async move |this, cx| {
+12035	            let result = client
+12036	                .unary_args::<Vec<NativeCommandDescriptor>>(
+12037	                    "commands/list",
+12038	                    json!({ "agentId": session_id }),
+12039	                )
+12040	                .await;
+12041	            let _ = this.update(cx, |this, cx| {
+12042	                this.command_catalog_loading.remove(&key);
+12043	                match result {
+12044	                    Ok(commands) => {
+12045	                        this.command_catalog.insert(key, commands);
+12046	                    }
+12047	                    Err(error) => {
+12048	                        this.command_catalog.insert(key, Vec::new());
+12049	                        this.runtime.update(cx, |runtime, cx| {
+12050	                            runtime.error = Some(error.to_string());
+12051	                            cx.notify();
+12052	                        });
+12053	                    }
+12054	                }
+12055	                cx.notify();
+12056	            });
+12057	        })
+12058	        .detach();
+12059	    }
+12060	
+
+## lines 12120-12145
+12120	        if clear_draft {
+12121	            self.composer.update(cx, |bar, cx| {
+12122	                bar.editor().update(cx, |input, cx| {
+12123	                    input.set_draft(Draft::new(""), cx);
+12124	                });
+12125	            });
+12126	        }
+12127	        let runtime_entity = self.runtime.clone();
+12128	        cx.spawn(async move |_, cx| {
+12129	            if let Err(error) = session.command(line).await {
+12130	                let _ = runtime_entity.update(cx, |runtime, cx| {
+12131	                    runtime.error = Some(error.to_string());
+12132	                    cx.notify();
+12133	                });
+12134	            }
+12135	        })
+12136	        .detach();
+12137	    }
+12138	
+12139	    fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+12140	        let reference_menu = self.reference_menu.borrow().clone();
+12141	        if let Some(menu) = reference_menu {
+12142	            match key {
+12143	                "escape" => {
+12144	                    self.reference_menu_dismissed =
+12145	                        Some((menu.hit.span.start, menu.hit.query.clone()));
+
+## lines 18489-18525
+18489	    fn perform_goal_command(&mut self, command: GoalStripCommand, cx: &mut Context<Self>) {
+18490	        let host = NativeGoalMutationHost {
+18491	            current_ref: self.goal_current_ref.clone(),
+18492	            bridge: self.host_bridge.clone(),
+18493	            session_id: self.goal_session_id.clone(),
+18494	        };
+18495	        let actions = GoalActions::new(Rc::new(host));
+18496	        let future = match &command.verb {
+18497	            GoalVerb::Edit(objective) => actions.edit(objective.clone()),
+18498	            GoalVerb::Pause => actions.pause(),
+18499	            GoalVerb::Resume => actions.resume(),
+18500	            GoalVerb::Clear => actions.clear(),
+18501	        };
+18502	        let strip = self.goal_strip.clone();
+18503	        cx.spawn(async move |_, cx| {
+18504	            let outcome = future.await;
+18505	            let result = if outcome.is_ok() {
+18506	                Ok(())
+18507	            } else {
+18508	                Err(outcome
+18509	                    .failure_text()
+18510	                    .unwrap_or_else(|| "goal action failed".to_owned()))
+18511	            };
+18512	            let _ = strip.update(cx, |strip, cx| {
+18513	                strip.settle(command, result, cx);
+18514	            });
+18515	        })
+18516	        .detach();
+18517	    }
+18518	
+18519	    /// Project the exact three-state goal slot, process-local activation, and
+18520	    /// composer-axis geometry into the canonical ui-goal strip. The shared
+18521	    /// cells are also the synchronous faces of the activation and mutation
+18522	    /// adapters; bus notifications happen only when their fact changes.
+18523	    fn sync_goal_surface(&mut self, column: f32, cx: &mut Context<Self>) {
+18524	        let (session_id, wire_slot, running) = {
+18525	            let runtime = self.runtime.read(cx);

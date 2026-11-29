@@ -1,0 +1,12 @@
+$ git grep -n evaluate_terminal_key|terminal_paste_data|terminal_selection_text|... 2af33 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/terminal.rs
+
+$ git grep helper definitions
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:187:pub fn evaluate_terminal_key(input: TerminalKeyInput<'_>) -> TerminalKeyAction {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:362:pub fn terminal_paste_data(text: &str, bracketed_paste_mode: bool) -> String {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:38:    TerminalBodyView, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:140:pub fn terminal_selection_text(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:209:pub fn terminal_cell_in_selection(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:442:pub fn terminal_word_selection(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239:pub struct TerminalBodyView {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:247:impl TerminalBodyView {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:295:impl Render for TerminalBodyView {

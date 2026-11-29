@@ -1,0 +1,106 @@
+{
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "generated_at": "2026-11-29T08:43:38.862580+00:00",
+  "hashes": {
+    "rust/apps/dsh/src/runtime_boot.rs": {
+      "94dca89161d346718661593dcac0d0b06be36273": "afdb5154c11019752c7fbc1064aee09c1d18e976b44cbe43937fc1ac3714c577",
+      "95f4830e7a686e3877023d3e25579d64674e42f2": "797fd975a238bb90786fb2d19b8b4f76120fcddb8cbb0ca1fbf991476cf70fdf",
+      "2af33fae601a4cfcadca2582fa313f4737286564": "afb3d66de45c13e4717637ef7e28f727ba3c2307eb14033d4a30b79659f45d4e"
+    },
+    "rust/apps/dsh/src/assets/legacy-payload-materializer.mjs": {
+      "94dca89161d346718661593dcac0d0b06be36273": "aeae031ee37787a840a80cd7827c039ae73fa24fc3e04baca6162b197cdad5f7",
+      "95f4830e7a686e3877023d3e25579d64674e42f2": "aeae031ee37787a840a80cd7827c039ae73fa24fc3e04baca6162b197cdad5f7",
+      "2af33fae601a4cfcadca2582fa313f4737286564": "cac06d236ba508e3c80ee8be41d8ee8cac2c1643f28eff877a41798619e1016d"
+    },
+    "rust/crates/cordis/src/js_bridge/node_worker.rs": {
+      "94dca89161d346718661593dcac0d0b06be36273": "5d12bba44302809587cf17d5ad9a5974819250f9214aa23915549038dbae4347",
+      "95f4830e7a686e3877023d3e25579d64674e42f2": "d0b1a5201ed0271ab77defc9130cc921415f261e1489ac5eff65c1856beaafd8",
+      "2af33fae601a4cfcadca2582fa313f4737286564": "cf93fda383f84d11ffb29bb329a5d5ed93a3a0cfc4202b85a793a698c08e846c"
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/inventory.rs": {
+      "94dca89161d346718661593dcac0d0b06be36273": "e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e",
+      "95f4830e7a686e3877023d3e25579d64674e42f2": "3995199f58352ec1706ff6dc382651c43fb7aef2a7bd86b5abaf859301082a5f",
+      "2af33fae601a4cfcadca2582fa313f4737286564": "96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032"
+    }
+  },
+  "admission_counts": {
+    "94dca89161d346718661593dcac0d0b06be36273": 134,
+    "95f4830e7a686e3877023d3e25579d64674e42f2": 134,
+    "2af33fae601a4cfcadca2582fa313f4737286564": 177
+  },
+  "feature_grep": {
+    "worker_idle_timeout": 0,
+    "retire_metadata_worker": 0,
+    "retained_activations": 0,
+    "register_desktop_replaced_api_rows": 0,
+    "register_desktop_replaced_client_rows": 0,
+    "max-old-space-size": 0,
+    "max_semi_space": 0,
+    "max-semi-space": 0,
+    "runtime_boot_calls_retire_metadata_worker": 0,
+    "node_worker_single_worker_field": 1,
+    "node_worker_MAX_WORKER_FRAME_BYTES": 3,
+    "materializer_npm_install_count": 2
+  },
+  "diff_stats": {
+    "fleet45_to_candidate": "3\t6\trust/apps/dsh/src/assets/legacy-payload-materializer.mjs\n120\t74\trust/apps/dsh/src/runtime_boot.rs\n174\t0\trust/crates/boot/app-boot/src/units/u093a/inventory.rs\n2671\t873\trust/crates/cordis/src/js_bridge/node_worker.rs\n",
+    "fleet48_to_candidate": "3\t6\trust/apps/dsh/src/assets/legacy-payload-materializer.mjs\n116\t73\trust/apps/dsh/src/runtime_boot.rs\n172\t0\trust/crates/boot/app-boot/src/units/u093a/inventory.rs\n1316\t876\trust/crates/cordis/src/js_bridge/node_worker.rs\n"
+  },
+  "oracle": {
+    "checkout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "refs": [
+      "apps/desktop/README.md:125 application must run without system Node.js or pnpm; dsh runs under Electron and package operations use bundled pnpm",
+      "apps/desktop/README.md:126 app.asar/dsh carries a complete production dependency tree; profiles install only external plugins",
+      "apps/desktop/README.md:127 CLI/Desktop never share executable packages, activation, lockfiles, or node_modules",
+      "apps/cli/README.md:46 bundles resolve from dsh installation first; pnpm installs only out-of-tree plugins",
+      "packages/boot/plugin-manager/src/official-install-target.ts:15-23,48-51 incomplete source checkout/missing built runtime is a preparation error"
+    ]
+  },
+  "inventory_added_count_fleet48_to_candidate": 43,
+  "inventory_added_names_fleet48_to_candidate": [
+    "@deepseek-ai/dsh-client-ui-action-cards",
+    "@deepseek-ai/dsh-client-ui-agent-preset",
+    "@deepseek-ai/dsh-client-ui-agent-team",
+    "@deepseek-ai/dsh-client-ui-approval",
+    "@deepseek-ai/dsh-client-ui-attachment",
+    "@deepseek-ai/dsh-client-ui-brand-official",
+    "@deepseek-ai/dsh-client-ui-commands",
+    "@deepseek-ai/dsh-client-ui-creation-recommendations",
+    "@deepseek-ai/dsh-client-ui-entry-customization",
+    "@deepseek-ai/dsh-client-ui-file-actions",
+    "@deepseek-ai/dsh-client-ui-file-drag",
+    "@deepseek-ai/dsh-client-ui-goal",
+    "@deepseek-ai/dsh-client-ui-input-trigger",
+    "@deepseek-ai/dsh-client-ui-jobs",
+    "@deepseek-ai/dsh-client-ui-layout",
+    "@deepseek-ai/dsh-client-ui-message-feedback",
+    "@deepseek-ai/dsh-client-ui-model-selection",
+    "@deepseek-ai/dsh-client-ui-open-in-app",
+    "@deepseek-ai/dsh-client-ui-permission-presets",
+    "@deepseek-ai/dsh-client-ui-plan",
+    "@deepseek-ai/dsh-client-ui-plugin-recommendations",
+    "@deepseek-ai/dsh-client-ui-reference",
+    "@deepseek-ai/dsh-client-ui-renderer",
+    "@deepseek-ai/dsh-client-ui-schedule",
+    "@deepseek-ai/dsh-client-ui-secret-mask",
+    "@deepseek-ai/dsh-client-ui-session",
+    "@deepseek-ai/dsh-client-ui-session-panel",
+    "@deepseek-ai/dsh-client-ui-settings-agent-loop",
+    "@deepseek-ai/dsh-client-ui-settings-session-log",
+    "@deepseek-ai/dsh-client-ui-settings-shell",
+    "@deepseek-ai/dsh-client-ui-settings-subagent",
+    "@deepseek-ai/dsh-client-ui-settings-web-search",
+    "@deepseek-ai/dsh-client-ui-shortcuts",
+    "@deepseek-ai/dsh-client-ui-sidebar",
+    "@deepseek-ai/dsh-client-ui-sidebar-browser",
+    "@deepseek-ai/dsh-client-ui-sidebar-files",
+    "@deepseek-ai/dsh-client-ui-sidebar-right",
+    "@deepseek-ai/dsh-client-ui-sidebar-terminal",
+    "@deepseek-ai/dsh-client-ui-skill",
+    "@deepseek-ai/dsh-client-ui-subagent",
+    "@deepseek-ai/dsh-client-ui-tool",
+    "@deepseek-ai/dsh-client-ui-user-questions",
+    "@deepseek-ai/dsh-client-ui-workflow-run"
+  ],
+  "inventory_added_client_ui_count": 43
+}

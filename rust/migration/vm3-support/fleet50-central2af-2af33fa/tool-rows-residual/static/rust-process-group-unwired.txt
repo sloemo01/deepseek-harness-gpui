@@ -1,0 +1,286 @@
+  1364	    let always_open = live_process
+  1365	        || presentation.has_interleaved_input
+  1366	        || matches!(
+  1367	            reason,
+  1368	            Some(
+  1369	                crate::units::u115a::model::TurnEndReason::Aborted
+  1370	                    | crate::units::u115a::model::TurnEndReason::Interrupted
+  1371	                    | crate::units::u115a::model::TurnEndReason::Error
+  1372	            )
+  1373	        );
+  1374	    if always_open {
+  1375	        return false;
+  1376	    }
+  1377	    !turn_process_state(projection, chrome, turn).unwrap_or(false)
+  1378	}
+  1379	
+  1380	fn render_visible_node(
+  1381	    projection: &ChatProjection,
+  1382	    chrome: &ChatChrome,
+  1383	    node: &ChatNode,
+  1384	    group_part: Option<&str>,
+  1385	    dispatch: &ChatDispatch,
+  1386	    cx: &App,
+  1387	) -> Option<AnyElement> {
+  1388	    (!process_member_hidden(projection, chrome, node, group_part)).then(|| {
+  1389	        render_chat_node_with_process(
+  1390	            node,
+  1391	            group_part,
+  1392	            &chrome.presentation,
+  1393	            &chrome.store,
+  1394	            node_turn(node).and_then(|turn| projection.process.get(&turn)),
+  1395	            Some(projection),
+  1396	            dispatch,
+  1397	            cx,
+  1398	        )
+  1399	    })
+  1400	}
+  1401	
+  1402	/// Render one materialized node. Group membership is supplied by the flow entries;
+  1403	/// this function is deliberately independent of ordering and scrolling.
+  1404	fn render_chat_node_with_process(
+  1405	    node: &ChatNode,
+  1406	    group_part: Option<&str>,
+  1407	    policy: &ChatPresentationPolicy,
+  1408	    store: &ChatStoreState,
+  1409	    process: Option<&ChatTurnProcessPresentation>,
+  1410	    projection: Option<&ChatProjection>,
+  1411	    dispatch: &ChatDispatch,
+  1412	    cx: &App,
+  1413	) -> AnyElement {
+  1414	    match &node.data {
+  1415	        ChatNodeData::User(_) => user_row(node, false, projection, dispatch, cx),
+  1416	        ChatNodeData::Steering(_) => user_row(node, true, projection, dispatch, cx),
+  1417	        ChatNodeData::AssistantStep(_) => {
+  1418	            assistant_row(node, group_part, policy, store, dispatch, cx)
+  1419	        }
+  1420	        ChatNodeData::ToolCall(_) => tool_row(node, cx),
+  1421	        ChatNodeData::Command(_) => command_row(node, cx),
+  1422	        ChatNodeData::ManualCompaction(_) | ChatNodeData::Compaction(_) => {
+  1423	            compaction_row(node, dispatch, cx)
+  1424	        }
+  1425	        ChatNodeData::Context(_)
+  1426	        | ChatNodeData::SystemPrompt(_)
+  1427	        | ChatNodeData::TurnTrigger(_)
+  1428	        | ChatNodeData::InheritedHistory(_)
+  1429	        | ChatNodeData::Unknown(_) => context_row(node, cx),
+  1430	        ChatNodeData::ModelRetry(_) => retry_row(node, cx),
+  1431	        ChatNodeData::TurnError(_) | ChatNodeData::TurnMaxTokens(_) => error_row(node, cx),
+  1432	        ChatNodeData::TurnProcess(_) => {
+  1433	            turn_process_row(node, process, policy, store, dispatch, cx)
+  1434	        }
+  1435	        ChatNodeData::TurnTail(_) => {
+  1436	            turn_tail_row_with_state(node, projection, store, dispatch, cx)
+  1437	        }
+  1438	    }
+  1439	}
+  1440	
+  1441	/// Render one materialized node without cross-node process projection state.
+  1442	///
+  1443	/// Production transcript rendering uses the projection-aware internal path; this
+  1444	/// public compatibility entry preserves the pre-consolidation API for isolated rows.
+  1445	pub fn render_chat_node_with_state(
+  1446	    node: &ChatNode,
+  1447	    group_part: Option<&str>,
+  1448	    policy: &ChatPresentationPolicy,
+  1449	    store: &ChatStoreState,
+  1450	    dispatch: &ChatDispatch,
+  1451	    cx: &App,
+  1452	) -> AnyElement {
+  1453	    render_chat_node_with_process(node, group_part, policy, store, None, None, dispatch, cx)
+  1454	}
+
+--- main flat transcript projection ---
+ 19545	                    let control = turn.process_seq.unwrap_or(start);
+ 19546	                    turn_ranges.push((
+ 19547	                        start.saturating_mul(1024),
+ 19548	                        turn.seq.saturating_mul(1024),
+ 19549	                        control.saturating_mul(1024).saturating_sub(1),
+ 19550	                    ));
+ 19551	                }
+ 19552	            }
+ 19553	            let browser_rows = browser_rows_tail_within(
+ 19554	                &snapshot,
+ 19555	                chat_language,
+ 19556	                self.transcript_limits.max_item_bytes,
+ 19557	                self.transcript_limits.max_items,
+ 19558	                self.transcript_limits.max_bytes,
+ 19559	            );
+ 19560	            let mut base_rows = browser_rows;
+ 19561	            base_rows.extend(terminal_rows);
+ 19562	            base_rows.sort_by_key(Row::seq);
+ 19563	            if !turn_ranges.is_empty() {
+ 19564	                let session_prefix = compaction_session
+ 19565	                    .as_ref()
+ 19566	                    .map(|session| session.as_str().to_owned())
+ 19567	                    .unwrap_or_else(|| "offline".to_owned());
+ 19568	                let open_rows = self.process_open_rows.borrow();
+ 19569	                base_rows.retain(|row| {
+ 19570	                    let process = matches!(
+ 19571	                        row,
+ 19572	                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+ 19573	                    );
+ 19574	                    if !process {
+ 19575	                        return true;
+ 19576	                    }
+ 19577	                    let seq = row.seq();
+ 19578	                    turn_ranges.iter().all(|(start, end, control)| {
+ 19579	                        if seq < *start || seq >= *end {
+ 19580	                            return true;
+ 19581	                        }
+ 19582	                        {
+ 19583	                            let key = format!("{session_prefix}:turn:{control}");
+ 19584	                            let manually_toggled = open_rows.contains(&key);
+ 19585	                            let default_open = latest_completed_turn_start == Some(*control);
+ 19586	                            if manually_toggled {
+ 19587	                                !default_open
+ 19588	                            } else {
+ 19589	                                default_open
+ 19590	                            }
+ 19591	                        }
+ 19592	                    })
+ 19593	                });
+ 19594	            }
+ 19595	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 19596	            if live_open_state == Some(api::OpenState::Loading)
+ 19597	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+ 19598	            {
+ 19599	                transcript_rows.insert(
+ 19600	                    0,
+ 19601	                    Row::Notice {
+ 19602	                        seq: 0,
+ 19603	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 19604	                    },
+ 19605	                );
+ 19606	            }
+ 19607	            if session_running || running_turn_start_ms.is_some() {
+ 19608	                transcript_rows.push(Row::RunningStatus {
+ 19609	                    start_time_ms: running_turn_start_ms,
+ 19610	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 19611	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 19612	                });
+ 19613	            }
+ 19614	            retain_rows_tail_within(
+ 19615	                &mut transcript_rows,
+ 19616	                self.transcript_limits.max_items,
+ 19617	                self.transcript_limits.max_bytes,
+ 19618	            );
+ 19619	            let transcript_session_key_for_skills = compaction_session
+ 19620	                .as_ref()
+ 19621	                .map(|session| session.as_str().to_owned())
+ 19622	                .unwrap_or_else(|| "offline".to_owned());
+ 19623	            let mut active_skill_keys = BTreeSet::new();
+ 19624	            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+ 19625	            for row in &transcript_rows {
+
+--- main flat row render ---
+ 19970	                    if let Some((skill_entity, depth)) =
+ 19971	                        skill_row_entities.get(index).cloned().flatten()
+ 19972	                    {
+ 19973	                        div()
+ 19974	                            .pl(px((depth as f32) * 16.0))
+ 19975	                            .child(skill_entity)
+ 19976	                            .into_any_element()
+ 19977	                    } else {
+ 19978	                        render_row_with_interactions(
+ 19979	                            &transcript_rows[index],
+ 19980	                            compaction_bindings[index].as_ref(),
+ 19981	                            turn_tail_interaction.as_ref(),
+ 19982	                            system_prompt_interaction.as_ref(),
+ 19983	                            process_interaction.as_ref(),
+ 19984	                            cx,
+ 19985	                        )
+ 19986	                    }
+ 19987	                } else if index - chat_row_count < workflow_row_count {
+ 19988	                    div()
+ 19989	                        .flex()
+ 19990	                        .flex_col()
+ 19991	                        .w_full()
+ 19992	                        .child(workflow_rows[index - chat_row_count].clone())
+ 19993	                        .into_any_element()
+ 19994	                } else {
+ 19995	                    div().into_any_element()
+ 19996	                };
+
+--- main render integration probe ---
+    96	};
+    97	use dsh_client_ui_chat::units::u115a::format::format_run_duration;
+    98	use dsh_client_ui_chat::units::u115a::locale::t as chat_t;
+    99	use dsh_client_ui_chat::units::u115a::settings::{
+   100	    CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode, TranscriptViewMode,
+   101	};
+   102	use dsh_client_ui_chat::units::u115a::stats_pills::{
+   103	    self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
+   104	    StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
+   105	    activity_pill_model, apply_stats_pill_gesture, decode_session_stats, decode_token_usage,
+   106	    derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, session_stats_projection,
+   107	    stats_pills_dock_slot_renderer, token_usage_projection, usage_pill_model,
+   108	};
+   109	use dsh_client_ui_chat::units::u115a::transcript::{
+   110	    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+   111	    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+   112	    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
+   113	};
+   114	use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
+   115	use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+   116	use dsh_client_ui_chat::units::u116d::transcript_view_row::{
+   117	    TranscriptPreferenceSelection, TranscriptViewRowView,
+   118	};
+   119	use dsh_client_ui_chat::units::u120a::{
+   120	    builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
+   121	};
+   122	use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_running_status};
+   123	use dsh_client_ui_conversation::units::u117a::assembler::{
+   124	    ConversationAssembler, ConversationSnapshot, Event,
+   125	};
+   126	use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
+   127	use dsh_client_ui_conversation::units::u117a::{CommandClaim, InputPhase, InputSubmitMode};
+   128	use dsh_client_ui_conversation::units::u117b::view_binding::{
+   129	    ComposerSubmitGesture, resolve_submit_mode,
+   130	};
+   131	use dsh_client_ui_conversation::units::u117c::{
+   132	    ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
+   133	    ContextPressureProjection, HeroGesture, PopoverViewport, render_context_meter,
+   134	    render_workspace_chip,
+   135	};
+   136	use dsh_client_ui_conversation::units::u119c::{
+   137	    InputBar, InputBarEvent, InputBarFacts, InputBarProps, InputBarSlot, InputBarVariant,
+   138	    IntakeFile, derive_input_bar, intake_rejection,
+   139	};
+   140	use dsh_client_ui_conversation::units::u121b::hub::{HubQueuedMessage, decode_inbox_projection};
+   141	use dsh_client_ui_conversation::units::u121c::{
+   142	    CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, decode_context_breakdown, decode_context_pressure,
+   143	};
+   144	use dsh_client_ui_conversation::units::u125b::EnterBehaviorRow;
+   145	use dsh_client_ui_directory_picker_native::units::u134c::LocalDirectoryPicker;
+   146	use dsh_client_ui_dockkit::units::u128a::{
+   147	    DockController, DockControllerOptions, DockMode, FloatRect, OpenContentInput, PaneId, TabId,
+   148	};
+   149	use dsh_client_ui_entry_customization::units::u139c::{
+   150	    self as entry_customization, Entry as SidebarMenuEntry, EntryFocusHandles, EntryIconRequest,
+   151	    EntryMenuFocusHandles, Region as EntryRegion,
+   152	};
+   153	use dsh_client_ui_goal::units::u141a::{
+   154	    self as goal_ui, ActionOutcome as GoalActionOutcome, ActivationHost as GoalActivationHost,
+   155	    ActivationRead as GoalActivationRead, Command as GoalStripCommand, GoalActions,
+   156	    GoalMutationHost, GoalProjection, GoalRef, GoalStrip, GoalStripGeometry, GoalView,
+   157	    LiveActivation as GoalLiveActivation, RemoteError as GoalRemoteError, SlotSnapshot,
+   158	    Verb as GoalVerb, create_goal_activation_source, goal_dock_model,
+   159	};
+   160	use dsh_client_ui_input_trigger::units::u141b::{GuardTier, TriggerGuard, detect_trigger};
+   161	use dsh_client_ui_model_selection::units::u142b::{
+   162	    DirectoryStatus as ModelDirectoryStatus, ModelCatalog, ModelDirectoryState, ModelSelection,
+   163	    model_selection_projection_from_json,
+   164	};
+   165	use dsh_client_ui_open_in_app::units::u169a::{
+   166	    applications::app_label_key,
+   167	    locales::message as open_in_app_message,
+   168	    open_toast::OpenInAppToastSource,
+   169	    outcome::{OpenInAppOutcome, OpenInAppPathFailure},
+   170	    view::{
+   171	        Execute, OpenTargetApplication, OpenTargetButton, OpenTargetKind, OpenTargetOperation,
+   172	        OpenTargetSpec, Report, toast::OpenInAppToast,
+   173	    },
+   174	};
+   175	use dsh_client_ui_permission_presets::units::u147b::copy as permission_copy;
+   176	use dsh_client_ui_permission_presets::units::u147b::{

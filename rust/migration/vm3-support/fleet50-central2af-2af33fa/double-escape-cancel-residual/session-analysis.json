@@ -1,0 +1,27 @@
+{
+  "assistant_interrupted": false,
+  "collected_at": "2026-11-29T09:04:26.969065Z",
+  "collected_files": [
+    {
+      "chars": 3797,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-96be3e29-9420-45ec-90dd-57641612d097/session.v4.jsonl.zstd"
+    }
+  ],
+  "files": [
+    {
+      "chars": 3797,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-96be3e29-9420-45ec-90dd-57641612d097/session.v4.jsonl.zstd"
+    }
+  ],
+  "mock_counts": {
+    "client_closed": 0,
+    "lines": [
+      "2026-11-29T09:03:44Z server start port=49377"
+    ],
+    "request_complete": 0,
+    "request_start": 0
+  },
+  "primary_prompt_events": 4,
+  "turn_end_reasons": [],
+  "turn_start": 1
+}

@@ -1,0 +1,42 @@
+{
+ "lane": "settings-chat-effects-popovers",
+ "status": "fail",
+ "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "generated_at": "2026-11-29T09:08:01Z",
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/settings-chat-effects-popovers",
+ "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+ "defect_count": 17,
+ "summary": {
+  "passes": [
+   "0 direct copy diffs across scoped locale surfaces",
+   "oracle General row order",
+   "revisioned appearance/theme/font persistence helper",
+   "exact runtime binary freshness",
+   "runtime-visible permission menu open/outside dismissal/risk confirmation"
+  ],
+  "failures": [
+   "17 open defects; inherited fleet45/47 defect areas remain residual or changed-but-residual",
+   "newly identified fleet50 defects: cycle-only link/performance controls, custom popover keyboard/focus gaps, Enter outside-dismissal gap, read-only font-family rows"
+  ],
+  "runtime": "partial-pass; risk acknowledgement/persistence interactions inconclusive"
+ },
+ "fleet_overlap": {
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet47_candidate": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "classification": "D1-D13 overlap prior lanes and remain open/residual or changed-but-residual at exact fleet50 candidate; D14-D17 newly identified in fleet50 evidence, not asserted regressions"
+ },
+ "defects_file": "defects.json",
+ "matrix_file": "pass-fail-matrix.json",
+ "evidence_file": "evidence.md",
+ "runtime_files": [
+  "runtime/binary-verification.json",
+  "runtime/actions.jsonl",
+  "runtime/runtime-observations.json",
+  "runtime/01-settings-general.png",
+  "runtime/02-permission-menu-open.png",
+  "runtime/03-permission-menu-after-outside-click.png",
+  "runtime/04-full-access-confirmation.png",
+  "runtime/settings-persistence-scan.json"
+ ]
+}

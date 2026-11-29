@@ -1,0 +1,163 @@
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+
+ RUN  v4.1.11 /Users/devin/repos/deepseek-harness
+
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > offers the play action only for an empty, idle composer with an eligible failure
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > keeps the continue action unavailable with {"running":true}
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > keeps the continue action unavailable with {"attachments":[{"kind":"image","id":"image","file":{},"previewUrl":"blob:test"}]}
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > keeps the continue action unavailable with {"blocked":{"reason":"Select a model"}}
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > keeps the continue action unavailable with {"subagent":{"address":{"parentSessionId":"parent","childSessionId":"s1","mode":"continuable"}}}
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > keeps the continue action unavailable with {"deniedEndpoints":["session/prompt"]}
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > keeps the continue action unavailable with {"nextStep":[{"id":"new instruction","role":"user","source":{"kind":"user"},"content":[{"type":"text","text":"new instruction"}]}]}
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > focuses the hero editor when its card background is pressed
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > focuses the composer editor when its card background is pressed
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > leaves editor selection, scrollport gestures, controls and canceled presses to their owners
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > leaves embedded overlay options, status text and scrollbars with the focused search field
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > keeps a focused editor's native caret without restoring an older Lexical selection
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > leaves portaled menu background presses outside the card alone
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > does not focus an unavailable composer: {"inert":true}
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > does not focus an unavailable composer: {"disabled":true}
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > does not focus an unavailable composer: {"blocked":{"reason":"unavailable"}}
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > focus() returns the keyboard to the editor through Lexical, not a bare DOM focus
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > returns focus within the composer after desktop acceptance
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > returns focus within the composer after desktop failure
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > returns focus within the composer after mobile acceptance
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > returns focus within the composer after mobile failure
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer focus handoff > leaves the keyboard with a control the user moved to while a message was sending
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer placeholder visibility > names each empty editor from its own Session hint and restores its name after typing
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer placeholder visibility > restores the hint when the last attachment leaves an empty draft
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer placeholder visibility > keeps the 'Workspace picker' guidance when a plugin supplies a hint
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer placeholder visibility > keeps the 'composer block' guidance when a plugin supplies a hint
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer placeholder visibility > keeps the 'unavailable Session' guidance when a plugin supplies a hint
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer placeholder visibility > keeps the 'queued messages' guidance when a plugin supplies a hint
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer placeholder visibility > hides for whitespace " " and returns after deletion
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer placeholder visibility > hides for whitespace "   " and returns after deletion
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer placeholder visibility > hides for whitespace "\t" and returns after deletion
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer placeholder visibility > hides for whitespace "\n" and returns after deletion
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer placeholder visibility > hides for pasted spaces and restores after clearing 132ms
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > composer placeholder visibility > keeps whitespace hidden through composition and rerender
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > accepts pasted and dropped images for a continuable child (running=false) 62ms
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > accepts pasted and dropped images for a continuable child (running=true) 61ms
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > refuses the entire child attachment batch containing a generic file
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > refuses the entire child attachment batch containing an unsupported image
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > refuses the entire child attachment batch containing a directory
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > keeps attachment intake closed for a one-shot child
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > collects clipboard files while preserving text from a mixed paste 61ms
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > passes known clipboard directories and keeps files whose entry metadata is unavailable
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > pre-checks projected image limits for ordinary session: whole-batch refusal with product copy
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > pre-checks projected image limits for continuable child: whole-batch refusal with product copy
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > joins the paste route with its card and occurrence and routes pastes through its own intake 6ms
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > announces the format problem before any limit when the batch holds a non-image
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > projects display-ready limits into the attachment slot
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > forwards dropped directories to addFiles and announces its refusal
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > announces server attachment rejections as product copy, other codes as developer text
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > marks the attachment slot unavailable while the composer is locked
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > sends an image-only draft and exposes removal through the attachment slot
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > keeps an image-only draft in the rail when its admission fails
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > announces an image-intake rejection as a fading toast, repeatable for the same reason
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > keeps text editable but refuses attachment-slot, picker and paste intake without permission 6ms
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > image draft rail > announces a rejected attachment-slot intake through the same toast
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > advertises the empty-draft whole-queue steering gesture when it is available
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > keeps the owning placeholder or ordinary guidance when whole-queue steering is unavailable
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > an open command menu withholds the whole-queue steering gesture
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > plain Enter submits queue mode through the machine; repeat and empty are suppressed
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > non-Enter keys and Shift+Enter fall through to native behavior
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > Shift+Enter newline wins even inside IME composition (unconditional precedence)
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > Ctrl/Meta+Enter sends normally while idle and steers while running
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > empty-draft Cmd/Ctrl+Enter steers the whole queue instead of submitting
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > queue steering stays gated by activity, gesture, capability, and queued rows
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > draft content outranks the queue: accelerated Enter steers the draft only
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > empty-draft accelerated Enter without a steerQueue face stays a silent no-op
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > platform undo/redo chords drive the Lexical history stack, never the browser one
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > a paste inside the typing merge window is its own undo step 60ms
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > caret-only commits advance neither draftRev nor the published state
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > Enter semantics > composition Enter never sends: ref guard, isComposing, and keyCode 229 paths
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > shows the registered Stop sequence on 'hover' and removes it when unavailable
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > shows the registered Stop sequence on 'focus' and removes it when unavailable
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > renders every control tooltip outside the composer subtree
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > dismisses the Stop tooltip when an empty composer becomes idle
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running switches the primary between Stop and Queue Send with the draft
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running keeps Stop beside the sending control until the Host accepts the message
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running Send follows the busy-state Steer preference and labels the delivery
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running Send relabels when the busy-state preference changes live
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running Send keeps the plain label for a slash line and a claimed command
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running Send keeps the plain label while a file upload is still pending
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running Send waits for an uploading image and treats an image without an upload as ready
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > explains on Enter why uploads hold the send, naming a Host refusal
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > idle Send keeps the plain label regardless of the busy-state preference
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running treats an attachment-only draft as Send
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running blocked composer keeps Stop with a retained draft
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running plain Enter follows the busy-state Steer preference
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > a running composer whose access excludes prompting and stopping offers neither Stop nor Send
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > a running composer whose access excludes only prompting keeps Stop but offers no busy Send
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > an idle composer whose access excludes prompting offers no Send
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > a composer whose access has no answer yet keeps its ordinary Send
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running Cmd/Ctrl+Enter uses the opposite of the busy-state Enter preference
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running continuable subagent keeps Send beside an independent Stop
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running continuable subagent Send follows the Steer preference like an ordinary session
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > active plan keeps ordinary generic-file intake enabled
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > active goal keeps ordinary generic-file intake enabled
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > removed session hides and refuses the File action
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > inert composer hides and refuses the File action
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > blocked composer hides and refuses the File action
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > file action availability follows mount and live composer state
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > keeps input and Stop available for a continuable child without parent availability
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > running one-shot subagent never exposes Stop
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > applies the ordinary Queue/Steer preference to a running continuable child
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > disabled (session removed) locks the textarea and chrome
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > idle primary sends and disables on empty draft
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > unlock refocuses the surface; mousedown on the button keeps focus
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > a programmatic draft write echoes back through the state and the editor DOM
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > wheel over a non-overflowing draft forwards to the conversation host
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > wheel chains: long drafts scroll inside the draft scrollport until each edge, then the host
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > one editable surface rides the scrollport (no mirror or backdrop layers)
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > a session switch refocuses the editable surface with preventScroll
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > composer focus and submission respect device classification: 'iPhone'
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > composer focus and submission respect device classification: 'Android phone'
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > composer focus and submission respect device classification: 'Android tablet'
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > composer focus and submission respect device classification: 'desktop-mode iPad'
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > composer focus and submission respect device classification: 'Mac'
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > composer focus and submission respect device classification: 'Windows touchscreen'
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > a persisted draft adopted after mount does not steal focus from another control
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > disabled state shows the unavailable placeholder; custom placeholder wins
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > the inert textarea opens the Workspace picker by pointer or keyboard
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > running and lock semantics > the plan projection swaps the placeholder while its effective target is plan mode
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > machine pending lock > submitting renders read-only textarea, pending dot, and a disabled primary
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > decorations > a claim renders the leading command chip and sets the blank-args hint variable
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > decorations > a locale entry for the claimed command overrides the raw claim hint (trailing-space token)
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > decorations > the hint lookup keys on the claim name, so a localized claim token keeps the locale entry
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > decorations > suppresses placeholders throughout native composition, including a temporarily empty draft
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > decorations > an inserted reference renders a real chip capsule with its icon and label
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > decorations > keeps the chip decorator mounted when the session becomes disabled
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > decorations > a chip leaves the document as one unit (keyboard deletion is asserted in the browser lane)
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > decorations > copy and cut expand a selected chip to its clipboard projection natively
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > decorations > a lexicon-matched plain token renders the text-ref node
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > decorations > a directory completion decorates color-only: literal text, no icon seat
+ ✓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > decorations > a pasted path decorates as one whole file or folder token 59ms
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > decorations > a plain-text reference keeps its DOM node while typing ahead of it (bug #2793 regression)
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > insertText (scoped event body) > splices plain text over the span and reports success as true
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > insertText (scoped event body) > a stale draftRev refuses whole: false, draft untouched
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > strips and variants > shows localized guidance when another writer owns the Session
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > strips and variants > shows localized guidance when another writer owns the Session
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > strips and variants > announces promptError as a fading toast (ordinary failure — no transaction UI, no Retry)
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > strips and variants > announces an error notice from the machine store as a fading toast
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > strips and variants > renders an information notice from the machine store as a status strip
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > strips and variants > hero variant adds the hero class and accessory row renders
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > strips and variants > renders overlay, left/right, and footer slots at their layout positions
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > command launcher chrome and control seats > renders the command launcher and dispatches every empty control seat
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > command launcher chrome and control seats > passes the textarea selection to the command menu launcher and reflects its expanded state
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > command launcher chrome and control seats > follows the access answers over a running Session, and restores the actions when they return
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > command launcher chrome and control seats > opening the command menu from the button puts the keyboard in the editor first
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > command launcher chrome and control seats > a registered entry fills its seat and receives the locked owner prop
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > command launcher chrome and control seats > disabled locks the command launcher while running does not
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > lets a toolbar activity replace accessories without replacing the draft editor or send action
+ ↓ |thread-safe| packages/client/ui-conversation/tests/input-bar.client.spec.tsx > places context usage below the composer and hides it until the activity closes
+
+ Test Files  1 passed (1)
+      Tests  8 passed | 142 skipped (150)
+   Start at  00:48:15
+   Duration  2.79s (transform 1.36s, setup 42ms, import 1.96s, tests 448ms, environment 270ms)
+
+EXIT:0

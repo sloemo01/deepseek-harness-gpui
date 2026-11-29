@@ -1,0 +1,33 @@
+{
+  "probes": [
+    {
+      "checked_at": "2026-11-29T08:46:06.544344Z",
+      "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+      "exists": false
+    },
+    {
+      "checked_at": "2026-11-29T08:46:57.403795Z",
+      "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+      "exists": false
+    },
+    {
+      "checked_at": "2026-11-29T08:49:31.177176Z",
+      "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+      "exists": false
+    },
+    {
+      "checked_at": "2026-11-29T08:50:22Z",
+      "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+      "exists": false
+    }
+  ],
+  "runtime_status": "blocked-no-fleet50-runtime-manifest",
+  "constraint": "No dsh/dsh-gui/app process was launched; no stale fleet49-or-older binary was used. Runtime lock therefore was not acquired.",
+  "stale_alternatives_rejected": [
+    {
+      "path": "/Users/devin/dsh-fleet49-runtime/build-manifest.json",
+      "candidate_commit": "baea3d31c2d4282090dea0c02cc0fb99443fdc02",
+      "reason": "different commit and incomplete binary fields"
+    }
+  ]
+}

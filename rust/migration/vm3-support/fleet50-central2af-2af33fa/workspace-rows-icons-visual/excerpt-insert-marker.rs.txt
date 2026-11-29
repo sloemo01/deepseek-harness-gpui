@@ -1,0 +1,79 @@
+        }
+        row.into_any_element()
+    }
+
+    /// Two half-height hover zones computing the insertion half without any
+    /// bounds measurement, plus the marker line for the active half.
+    fn drop_zones(
+        &self,
+        marker: Option<DropHalf>,
+        target: DropZoneTarget,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let p = cx.theme().palette;
+        let mut zones = Vec::new();
+        for half in [DropHalf::Before, DropHalf::After] {
+            let target_clone = target.clone();
+            let mut zone = div()
+                .id(SharedString::from(format!(
+                    "zone-{}-{}",
+                    target.id(),
+                    if half == DropHalf::Before {
+                        "top"
+                    } else {
+                        "bottom"
+                    }
+                )))
+                .absolute()
+                .left_0()
+                .right_0()
+                .h(relative(0.5));
+            zone = if half == DropHalf::Before {
+                zone.top_0()
+            } else {
+                zone.bottom_0()
+            };
+            zone = zone.on_mouse_move(cx.listener(move |this, _, _, cx| {
+                this.hover_drop_zone(&target_clone, half);
+                cx.notify();
+            }));
+            if marker == Some(half) {
+                // The 12px insertion strip: chevron pair + 2px rule in the
+                // business-primary color. GPUI has no multi-gradient paint, so
+                // the rule carries the marker on its own.
+                let bar_top = half == DropHalf::Before;
+                zones.push(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .h(px(2.0))
+                        .when(bar_top, |bar| bar.top(px(-1.0)))
+                        .when(!bar_top, |bar| bar.bottom(px(-1.0)))
+                        .bg(p.alias_state_business_primary)
+                        .into_any_element(),
+                );
+            }
+            zones.push(zone.into_any_element());
+        }
+        zones
+    }
+
+    fn hover_drop_zone(&mut self, target: &DropZoneTarget, half: DropHalf) {
+        match target {
+            DropZoneTarget::Session { node_id, blank } => {
+                let half = normalize_half(*blank, half);
+                if let Some(active) = &mut self.drag {
+                    active.over = Some(DragOver {
+                        id: node_id.clone(),
+                        half,
+                    });
+                }
+            }
+            DropZoneTarget::Workspace { workspace_id } => {
+                if let Some(active) = &mut self.workspace_drag {
+                    active.over = Some(WorkspaceDragOver {
+                        id: workspace_id.clone(),
+                        half,
+                    });
+                }

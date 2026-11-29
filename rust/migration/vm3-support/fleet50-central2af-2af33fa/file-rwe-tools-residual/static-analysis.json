@@ -1,0 +1,67 @@
+{
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "architecture_shift": {
+    "summary": "At 2af33fae the native Rust read/write/edit reimplementation (fleet45 target: rust/apps/web/src/backend.rs direct registration) is no longer the production path. Native builtin registrations in the web/desktop command plane are bash only (backend.rs:2557 _builtin_tool_registrations = vec![bash_registration]). File tools activate as the verbatim oracle TypeScript plugins (@deepseek-ai/dsh-fs-local, dsh-fs-observation-policy, dsh-fs-sandbox, dsh-tool-fs) inside the Node compatibility worker; captures mirror into a native ToolRegistry through ToolRegistryMirror.",
+    "evidence": [
+      "2af33fae:rust/apps/web/src/backend.rs:2557 builtin registrations reduced to bash; no native_fs_tool/read/write/edit registrations remain (grep for native_fs_tool/FsTool in backend.rs: zero hits)",
+      "2af33fae:rust/apps/web/src/backend.rs:2155-2198 activate_legacy_tooling mounts oracle JS payload entries in-order through JsBridgePlugin",
+      "2af33fae:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:403,411,619 legacy admissions for dsh-fs-local, dsh-fs-sandbox, dsh-tool-fs",
+      "2af33fae:rust/crates/boot/app-boot/src/units/u093a/factories.rs:971-978 ToolsPlugin mirrors captured JS registrations into the native registry",
+      "2af33fae:rust/apps/dsh/src/runtime_boot.rs:1058-1069 production profile boot materializes the legacy payload and boots admitted oracle modules in the Node worker"
+    ]
+  },
+  "checks": [
+    {
+      "check": "RWE-01 large-file streaming read",
+      "static_result": "likely-fixed-by-architecture",
+      "evidence": "execution body is now the oracle read.ts JavaScript itself (packages/fs/tool-fs/src/read.ts:144-148 streams >=10MiB); no Rust reimplementation in the path"
+    },
+    {
+      "check": "RWE-02 byte-cap footer",
+      "static_result": "likely-fixed-by-architecture",
+      "evidence": "render is the oracle read.ts render closure byte-for-byte (js_mirror.rs render dispatches into the worker); truncatedByBytes inference happens in JS"
+    },
+    {
+      "check": "RWE-07 astral truncation",
+      "static_result": "likely-fixed-by-architecture",
+      "evidence": "truncation uses oracle JavaScript substring semantics in-worker"
+    },
+    {
+      "check": "RWE-03 durable presentation metadata",
+      "static_result": "RESIDUAL-broadened",
+      "evidence": "2af33fae:rust/crates/core/tools/src/units/u022a/js_mirror.rs:282 hard-codes presentation_meta: None for every mirrored tool; pipeline.rs:911-917 only emits meta from presentation_meta. Therefore read meta loses path/offset/lines/totalLines/lang entirely and write/edit lose operation/path/diffs entirely; GPUI cards (u127a/cards.rs:153-224) still consume meta.diffs so settled edit cards vanish, write falls back to intended-diff, read cards lose lines/lang. Broader than fleet45 (which still persisted partial keys)."
+    },
+    {
+      "check": "RWE-04 file-tool system-prompt guidance",
+      "static_result": "RESIDUAL",
+      "evidence": "oracle guidance registers through ctx.systemPrompt.section inside the worker; worker captures into activation.promptSectionCaptures (node_worker.rs:3367) but grep across the whole rust tree shows NO consumer of prompt_section_captures outside rust/crates/cordis/src/js_bridge itself; native SystemPrompt service never receives them"
+    },
+    {
+      "check": "RWE-05 mutation serialization",
+      "static_result": "likely-fixed-by-architecture",
+      "evidence": "fs-local in the worker is one long-lived oracle plugin activation per process, so its provider-owned per-target lock map is shared across calls, matching oracle semantics"
+    },
+    {
+      "check": "RWE-06 observation ownership",
+      "static_result": "CHANGED-new-mechanism",
+      "evidence": "oracle keys observation by session OBJECT identity (fs-observation-policy/src/index.ts:25-40 WeakMap). The worker invoke shim constructs a fresh Object.assign({}, agentFacts, {session}) with a fresh session object on EVERY tool invocation (node_worker.rs handleInvoke ~line 5873-5910) instead of the identity-stable mirrorAgent cache (node_worker.rs:2424). Unless the actor identity is re-stabilized elsewhere, prior-observation state never carries across tool calls: edit-after-read fails closed or observation is inert. Runtime probe decides exact user-visible shape."
+    },
+    {
+      "check": "RWE-08 sandbox escalation wire/enforcement",
+      "static_result": "RESIDUAL-confirmed-static",
+      "evidence": "RESIDUAL: even if file tools somehow activated, the worker fs chain cannot be confining (fs-sandbox starved), so ctx.fs.sandboxMode is undefined and write/edit schemas omit sandbox_permissions/justification with no sandbox enforcement; see activation_chain_analysis"
+    }
+  ],
+  "activation_chain_analysis": {
+    "summary": "Shipped oracle base composition mounts fs-sandbox INSTEAD of fs-local (oracle packages/bundle/base/cordis.patch.yml:553-554; no fs-local entry). In the hybrid worker, fs-sandbox cannot activate because its inject ['sandboxPolicy'] (oracle fs-sandbox/src/index.ts:56) is unsatisfiable in-worker: sandbox-policy has a NATIVE factory in the clone boot (sandbox_factories.rs:669) and native factories win, so no legacy worker plugin publishes sandboxPolicy, and node_worker.rs has no sandboxPolicy bridge projection (grep: zero hits). Worker inject gating deliberately does not treat native service names as present (node_worker.rs:2260-2271 comment). Consequence chain: ctx.fs never exists in-worker -> tool-fs inject ['tools','fs','systemPrompt','workingDirectory'] (oracle tool-fs/src/index.ts:27) never satisfied -> read/write/edit never register even in the boot registry.",
+    "composition_facts": [
+      "oracle packages/bundle/base/cordis.patch.yml:553-554 fs-sandbox is the only fs provider entry; comment at 551: 'The sandboxed filesystem provider'",
+      "oracle packages/bundle/base/cordis.patch.yml:299-301 fs-observation-policy is disabled:true in the shipped composition (RWE-06 moot for parity: bare provider unconditional mutations are oracle behavior)",
+      "oracle packages/bundle/base/cordis.patch.yml:302-306 tool-fs entry with applyPatch:false",
+      "oracle packages/bundle/base/cordis.patch.yml:246-250 sandbox/sandbox-policy entries present",
+      "2af33fae:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:665,669 native factories for dsh-sandbox-local/dsh-sandbox-policy; runtime_boot.rs:292-313 native factories always win over legacy admissions"
+    ],
+    "rwe08_static_conclusion": "RESIDUAL: even if file tools somehow activated, the worker fs chain cannot be confining (fs-sandbox starved), so ctx.fs.sandboxMode is undefined and write/edit schemas omit sandbox_permissions/justification with no sandbox enforcement",
+    "critical_open_question": "whether ANY read/write/edit reach the production wire given (a) backend builtin registrations are bash-only (backend.rs:2557), (b) desktop production never sets legacy_tools (desktop_remote.rs:762-765), (c) even boot-registry mirroring cannot capture tool-fs because its inject chain is starved in-worker. Runtime probe decides definitively."
+  }
+}

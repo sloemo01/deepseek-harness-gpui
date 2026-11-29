@@ -1,0 +1,69 @@
+# static continuity: fleet45 central028 94dca89 -> fleet50 candidate 2af33fae
+generated_utc=2026-11-29T08:42:48Z
+
+file rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+  94dca89161d346718661593dcac0d0b06be36273 3fa15d91cfc9ef76663995b4b1bfb81f82dbc7004b075deb1a6a2dedb30708d0
+  2af33fae601a4cfcadca2582fa313f4737286564 d4a1f6eeb646e52101219a52c2fe0674a7f5833baff0bdcecba8fe636366a1cb
+  comparison: changed
+
+file rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs
+  94dca89161d346718661593dcac0d0b06be36273 c027f193adda3744b08251285e11b18c7d2ce9f1467e95a5bc99c197aa72d717
+  2af33fae601a4cfcadca2582fa313f4737286564 c027f193adda3744b08251285e11b18c7d2ce9f1467e95a5bc99c197aa72d717
+  comparison: byte-identical
+
+file rust/crates/subprocess/subprocess/src/execution.rs
+  94dca89161d346718661593dcac0d0b06be36273 0095f94140af0dc81f33bf6d5b1248518b82d32067ec2d80e3f877c97af24c8c
+  2af33fae601a4cfcadca2582fa313f4737286564 0095f94140af0dc81f33bf6d5b1248518b82d32067ec2d80e3f877c97af24c8c
+  comparison: byte-identical
+
+file rust/crates/shell/shell-env/src/units/u114a/mod.rs
+  94dca89161d346718661593dcac0d0b06be36273 3bbcf5f204df532a8b58a7a1f9f39800f73737769e8e0faf833c03071fe5c389
+  2af33fae601a4cfcadca2582fa313f4737286564 3bbcf5f204df532a8b58a7a1f9f39800f73737769e8e0faf833c03071fe5c389
+  comparison: byte-identical
+
+file rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+  94dca89161d346718661593dcac0d0b06be36273 e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e
+  2af33fae601a4cfcadca2582fa313f4737286564 96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032
+  comparison: changed
+
+file rust/apps/dsh/src/runtime_boot.rs
+  94dca89161d346718661593dcac0d0b06be36273 afdb5154c11019752c7fbc1064aee09c1d18e976b44cbe43937fc1ac3714c577
+  2af33fae601a4cfcadca2582fa313f4737286564 afb3d66de45c13e4717637ef7e28f727ba3c2307eb14033d4a30b79659f45d4e
+  comparison: changed
+
+# additional continuity: fleet48 central5fb 95f4830 -> fleet50 candidate 2af33fae
+
+file rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+  95f4830e7a686e3877023d3e25579d64674e42f2 3fa15d91cfc9ef76663995b4b1bfb81f82dbc7004b075deb1a6a2dedb30708d0
+  2af33fae601a4cfcadca2582fa313f4737286564 d4a1f6eeb646e52101219a52c2fe0674a7f5833baff0bdcecba8fe636366a1cb
+  comparison: changed
+
+file rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs
+  95f4830e7a686e3877023d3e25579d64674e42f2 c027f193adda3744b08251285e11b18c7d2ce9f1467e95a5bc99c197aa72d717
+  2af33fae601a4cfcadca2582fa313f4737286564 c027f193adda3744b08251285e11b18c7d2ce9f1467e95a5bc99c197aa72d717
+  comparison: byte-identical
+
+file rust/crates/subprocess/subprocess/src/execution.rs
+  95f4830e7a686e3877023d3e25579d64674e42f2 0095f94140af0dc81f33bf6d5b1248518b82d32067ec2d80e3f877c97af24c8c
+  2af33fae601a4cfcadca2582fa313f4737286564 0095f94140af0dc81f33bf6d5b1248518b82d32067ec2d80e3f877c97af24c8c
+  comparison: byte-identical
+
+file rust/crates/shell/shell-env/src/units/u114a/mod.rs
+  95f4830e7a686e3877023d3e25579d64674e42f2 3bbcf5f204df532a8b58a7a1f9f39800f73737769e8e0faf833c03071fe5c389
+  2af33fae601a4cfcadca2582fa313f4737286564 3bbcf5f204df532a8b58a7a1f9f39800f73737769e8e0faf833c03071fe5c389
+  comparison: byte-identical
+
+file rust/crates/sandbox/sandbox-policy/src/units/u106c/service.rs
+  95f4830e7a686e3877023d3e25579d64674e42f2 5eab9efef8a3a395b51e1ab35f2f51f08481ed00a1a08635ecc5ef6e2a910aad
+  2af33fae601a4cfcadca2582fa313f4737286564 5eab9efef8a3a395b51e1ab35f2f51f08481ed00a1a08635ecc5ef6e2a910aad
+  comparison: byte-identical
+
+file rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+  95f4830e7a686e3877023d3e25579d64674e42f2 3995199f58352ec1706ff6dc382651c43fb7aef2a7bd86b5abaf859301082a5f
+  2af33fae601a4cfcadca2582fa313f4737286564 96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032
+  comparison: changed
+
+file rust/apps/dsh/src/runtime_boot.rs
+  95f4830e7a686e3877023d3e25579d64674e42f2 797fd975a238bb90786fb2d19b8b4f76120fcddb8cbb0ca1fbf991476cf70fdf
+  2af33fae601a4cfcadca2582fa313f4737286564 afb3d66de45c13e4717637ef7e28f727ba3c2307eb14033d4a30b79659f45d4e
+  comparison: changed

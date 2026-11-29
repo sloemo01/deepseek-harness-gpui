@@ -1,0 +1,28 @@
+{
+  "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+  "status": "blocked",
+  "checks": [
+    {
+      "at": "2026-11-29T08:39Zapprox",
+      "result": "manifest missing"
+    },
+    {
+      "at": "2026-11-29T08:42:11Z",
+      "result": "manifest missing; /tmp/dsh50-runtime-lock absent"
+    },
+    {
+      "at": "2026-11-29T08:45:05Z",
+      "result": "manifest missing; /Users/devin/dsh-fleet50-runtime missing"
+    },
+    {
+      "at": "2026-11-29T08:47:37Z",
+      "result": "manifest missing; runtime lock absent"
+    }
+  ],
+  "candidate_commit_required": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "binary_built_at": "",
+  "launch_timestamp": "",
+  "screenshot_timestamp": "",
+  "runtime_lock": "not acquired because no candidate runtime process was launched; no lock existed and no stale/old binary was used",
+  "note": "Runtime evidence is blocked by absent fleet50 build manifest. Static/mechanical evidence does not depend on runtime binaries."
+}

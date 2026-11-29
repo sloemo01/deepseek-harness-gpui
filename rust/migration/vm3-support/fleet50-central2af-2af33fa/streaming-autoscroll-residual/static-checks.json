@@ -1,0 +1,54 @@
+{
+  "generated_at": "2026-11-29T08:48:02.913754Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "file_sha256": {
+    "transcript": {
+      "fleet45": "e12c548b322aca81d72c1b929b6972acaf1081ef78bea46aeb2c77aadb3c4aa0",
+      "candidate": "404d974ed0c4e24ade4eead4e6552db519b250584205e75939b7d942d82f63b0",
+      "file_changed": true
+    },
+    "markdown_view": {
+      "fleet45": "71c76814ea946f6973c89ebd2af0411558ec32d031c70584a5a4af7482335136",
+      "candidate": "af2bc34aefc282063e949cdb4ab29d3263d347012dd8a7b76d0e96f01c8b5aa4",
+      "file_changed": true
+    },
+    "reasoning": {
+      "fleet45": "f2c3a476e49ad6e1e70c5c82ea45e27439274bcc5b66d05bce2dc6ed7cbe81fa",
+      "candidate": "9d4eef0a629cc99c583f498e59c3ecc363ad2ba37af074aae24e8ab4a5b6d716",
+      "file_changed": true
+    },
+    "main": {
+      "fleet45": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "candidate": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc",
+      "file_changed": true
+    },
+    "primitive": {
+      "fleet45": "bff95e6e25f8a7a22c09c30796450f90d2e1dd1de2173dd78ef904cbc56f4447",
+      "candidate": "0b6e20f8e7026e11df1f9d8f3c2481e69d2de1279b1c8fcb87d915144f1ed5fa",
+      "file_changed": true
+    }
+  },
+  "behavior_snippets": {
+    "reasoning_row_has_running_field": false,
+    "browser_reasoning_projection_uses_row_status": false,
+    "flat_reasoning_adapter_hardcodes_running_false": true,
+    "assistant_row_render_discards_streaming": true,
+    "assistant_markdown_reparses_settled_source_each_render": true,
+    "streaming_renderer_has_no_client_consumer": true,
+    "row_count_change_calls_list_reset": true,
+    "release_visibility_requires_final_row_outside_visible_range": true,
+    "back_to_bottom_calls_scroll_to_reveal": true,
+    "ported_scroll_architecture_integrated_in_gpui_shell": false,
+    "reasoning_component_uses_text_shimmer": false,
+    "markdown_adapter_delegates_to_primitive": false
+  },
+  "fleet45_comparison": {
+    "reset_scrollhandler_operations_unchanged": true,
+    "flat_reasoning_hardcode_unchanged": true,
+    "assistant_streaming_discard_unchanged": true,
+    "markdown_adapter_changed_since_fleet45": true,
+    "reasoning_render_changed_since_fleet45": true
+  }
+}

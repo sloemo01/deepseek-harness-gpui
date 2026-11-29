@@ -1,0 +1,96 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1174-1268
+  1174	/// Render a settled Markdown document. Raw HTML is omitted by the shared parser;
+  1175	/// `omit_html` is retained in options because settled/streaming callers key the
+  1176	/// render pipeline by this behavioral switch.
+  1177	pub fn markdown_document(text: &str, options: &MarkdownRenderOptions, cx: &App) -> AnyElement {
+  1178	    let (encoded, html_blocks, html_tags) = encode_raw_html(text);
+  1179	    let mut nodes = parse(&encoded);
+  1180	    rewrite_raw_html(&mut nodes, &html_blocks, &html_tags, options.omit_html);
+  1181	    let mut root = div().flex().flex_col().min_w_0().text_color(
+  1182	        if options.variant == MarkdownVariant::Compact {
+  1183	            cx.theme().palette.alias_label_tertiary
+  1184	        } else {
+  1185	            cx.theme().palette.alias_label_primary
+  1186	        },
+  1187	    );
+  1188	    for node in &nodes {
+  1189	        if matches!(
+  1190	            &node.kind,
+  1191	            MarkdownKind::Container(Tag::FootnoteDefinition(_))
+  1192	        ) {
+  1193	            continue;
+  1194	        }
+  1195	        root = root.child(markdown_block(
+  1196	            node,
+  1197	            options.link_handler.as_ref(),
+  1198	            options.labels.as_ref(),
+  1199	            options.variant,
+  1200	            options.file_mentions.as_ref(),
+  1201	            options.path_images.as_ref(),
+  1202	            options.syntax_highlighter.as_ref(),
+  1203	            cx,
+  1204	        ));
+  1205	    }
+  1206	    if let Some(section) = footnote_section(
+  1207	        &nodes,
+  1208	        options.link_handler.as_ref(),
+  1209	        options.labels.as_ref(),
+  1210	        options.variant,
+  1211	        options.file_mentions.as_ref(),
+  1212	        options.path_images.as_ref(),
+  1213	        options.syntax_highlighter.as_ref(),
+  1214	        cx,
+  1215	    ) {
+  1216	        root = root.child(section);
+  1217	    }
+  1218	    root.into_any_element()
+  1219	}
+  1220	
+  1221	/// Streaming render state for one growing message. The shared parser freezes
+  1222	/// all but the trailing two blocks and retains source-offset identity.
+  1223	pub struct StreamingMarkdownRenderer {
+  1224	    parser: StreamingMarkdown,
+  1225	    last_text: String,
+  1226	    html_blocks: Vec<String>,
+  1227	    html_tags: Vec<String>,
+  1228	    pub labels: MarkdownLabels,
+  1229	    pub omit_html: bool,
+  1230	}
+  1231	
+  1232	impl StreamingMarkdownRenderer {
+  1233	    pub fn new(labels: MarkdownLabels, omit_html: bool) -> Self {
+  1234	        Self {
+  1235	            parser: StreamingMarkdown::default(),
+  1236	            last_text: String::new(),
+  1237	            html_blocks: Vec::new(),
+  1238	            html_tags: Vec::new(),
+  1239	            labels,
+  1240	            omit_html,
+  1241	        }
+  1242	    }
+  1243	
+  1244	    /// Update the accumulated text. Returns whether the visible text changed.
+  1245	    pub fn update(&mut self, text: &str) -> bool {
+  1246	        if text == self.last_text {
+  1247	            return false;
+  1248	        }
+  1249	        let (encoded, html_blocks, html_tags) = encode_raw_html(text);
+  1250	        self.parser.update(&encoded);
+  1251	        self.html_blocks = html_blocks;
+  1252	        self.html_tags = html_tags;
+  1253	        self.last_text = text.to_owned();
+  1254	        true
+  1255	    }
+  1256	
+  1257	    pub fn settle(&mut self) {
+  1258	        self.parser.settle();
+  1259	    }
+  1260	
+  1261	    pub fn generation(&self) -> u64 {
+  1262	        self.parser.generation()
+  1263	    }
+  1264	
+  1265	    pub fn blocks(&self) -> Vec<&MarkdownNode> {
+  1266	        self.parser.blocks().collect()
+  1267	    }
+  1268	

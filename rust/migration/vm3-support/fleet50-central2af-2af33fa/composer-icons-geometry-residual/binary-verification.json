@@ -1,0 +1,13 @@
+{
+  "verified_at": "2026-11-29T08:48:00.487965Z",
+  "required_candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+  "manifest_exists": false,
+  "binary_path": null,
+  "binary_sha256": null,
+  "binary_mtime_utc": null,
+  "binary_built_at": "",
+  "status": "blocked-no-exact-fleet50-runtime-manifest",
+  "stale_binaries_used": false,
+  "note": "No dsh/dsh-gui/app process was launched. fleet49-and-older runtime artifacts are for different commits and were rejected by policy."
+}

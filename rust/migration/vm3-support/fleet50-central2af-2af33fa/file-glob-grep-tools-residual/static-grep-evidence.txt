@@ -1,0 +1,48 @@
+Static exact-candidate grep evidence at 2026-11-29T08:44:49Z
+
+$ git grep -n "tools/post-execute" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/cordis/src/js_bridge rust/crates/core/tools/src/units/u022a
+(no matches)
+
+$ git grep -n -E "execute_glob|execute_grep" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660:pub fn execute_glob(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692:pub fn execute_grep(
+
+$ git grep -n -i -E "fs-search|tool_fs_search" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/app-boot/src/units/u093a
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:623:        name: "@deepseek-ai/dsh-tool-fs-search",
+
+$ git grep -n -E "makeSubprocess|subprocess.*projection|subprocess.*spawn" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/cordis/src/js_bridge rust/crates/core/tools/src/units/u022a
+(no matches)
+
+$ git grep -n "on_access" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates rust/apps
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:2160:    let session_access = session_list
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:2208:        session_access,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-workspace/src/units/u165c/view.rs:107:    pub session_access: HashMap<SessionId, HashMap<String, bool>>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1438:                &self.snapshot.session_access,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1491:                    &self.snapshot.session_access,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1546:                && access_allowed(&this.snapshot.session_access, &id, "session/rename")
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-workspace/src/units/u165c/view.rs:2478:            .session_access
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/web/src/webclient/app.rs:429:pub fn navigation_accessibility(localizer: &BrowserLocalizer) -> AccessibilityNode {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/web/src/webclient/app.rs:658:        let node = navigation_accessibility(&localizer);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/experimental/cua/src/units/u045d/approval.rs:191:    fn warning_only_attaches_to_application_access() {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:844:    pub fn reconcile_session_access(&self, session_id: &str) {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:1030:        self.reconcile_session_access(session_id)
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1157:pub fn install_source_session_access(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1965:        let installation = install_source_session_access(target);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1981:        let installation = install_source_session_access(target);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1997:        install_source_session_access(target);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/session/working-directory/src/units/u030c/service.rs:229:    pub fn on_access(self: &Arc<Self>, listener: AccessListener) -> impl FnOnce() + Send + 'static {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/session/working-directory/src/units/u030c/tests.rs:832:    let _dispose = fixture.service.on_access(std::sync::Arc::new(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/session/working-directory/src/units/u030c/tests.rs:862:        let _dispose = fixture.service.on_access(std::sync::Arc::new(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/session/working-directory/src/units/u030c/tests.rs:900:    let dispose = fixture.service.on_access(std::sync::Arc::new(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:15:    pub use_session_access: Arc<dyn Fn(&str, &str) -> bool + Send + Sync>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:24:        use_session_access: Arc::new(|_, _| true),
+
+$ git grep -n "spillStore" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/cordis/src/js_bridge rust/crates/core/tools/src/units/u022a
+(no matches)
+
+Note: installBridgeProjections exact lines are in candidate-excerpts.txt; no subprocess or spillStore projection appears in that list.
+
+$ git grep -n "\\.on_access" 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates rust/apps
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/session/working-directory/src/units/u030c/tests.rs:832:    let _dispose = fixture.service.on_access(std::sync::Arc::new(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/session/working-directory/src/units/u030c/tests.rs:862:        let _dispose = fixture.service.on_access(std::sync::Arc::new(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/session/working-directory/src/units/u030c/tests.rs:900:    let dispose = fixture.service.on_access(std::sync::Arc::new(

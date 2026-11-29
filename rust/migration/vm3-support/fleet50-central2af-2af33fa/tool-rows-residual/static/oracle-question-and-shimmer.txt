@@ -1,0 +1,183 @@
+    20	export function QuestionToolRow({
+    21	  useDisclosure, t, summary, bodyRaw, output, askQuestion, state, inspect, openPanel, panelLabel,
+    22	}: QuestionToolRowProps) {
+    23	  const { expanded, toggle } = useDisclosure()
+    24	  const expandable = bodyRaw != null || output != null || askQuestion != null
+    25	  const open = expanded && expandable
+    26	  return (
+    27	    <div className={css.root} data-variant="others" data-tool="ask_user_question" data-state={state}>
+    28	      {state === 'running' && <span className={css.visuallyHidden}>{t('row.running')}</span>}
+    29	      <DisclosureRow
+    30	        rowClassName={css.row} leadingClassName={css.leading} titleClassName={css.title}
+    31	        chevronClassName={css.chevron} icon={<IconQuestionOutlineRegular />} title={t('ask.rowTitle')}
+    32	        running={state === 'running'} open={open} expandable={expandable}
+    33	        keepContentWhenOpen onToggle={toggle}
+    34	        collapsedContent={<>
+    35	          {summary !== '' && <>
+    36	            <span className={css.sep} aria-hidden />
+    37	            <span className={css.summary}><TextShimmer active={state === 'running'}>{summary}</TextShimmer></span>
+    38	          </>}
+    39	          <button type="button" className={questionCss.panelButton}
+    40	            onClick={(event) => { event.stopPropagation(); if (!openPanel()) toggle() }}
+    41	            onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') event.stopPropagation() }}>
+    42	            <IconQuestionOutlineRegular />{panelLabel}
+    43	          </button>
+    44	        </>}
+    45	      >
+    46	        {open && <div className={css.bodyWrap}>
+    47	          {askQuestion != null ? <AskQuestionCard card={askQuestion} /> : <div className={css.ioCard}>
+    48	            {bodyRaw != null && <div className={css.ioSection}>
+    49	              <span className={css.ioLabel}>{t('row.input')}</span>
+    50	              <span className={css.ioText}>{formatToolBody('others', bodyRaw)}</span>
+    51	            </div>}
+    52	            {bodyRaw != null && output != null && <span className={css.ioDivider} aria-hidden />}
+    53	            {output != null && <div className={css.ioSection}>
+    54	              <span className={css.ioLabel}>{t('row.output')}</span><span className={css.ioText}>{output}</span>
+    55	            </div>}
+    56	          </div>}
+    57	          {inspect !== undefined && <button type="button" className={css.inspectButton} onClick={inspect}>
+    58	            <IconInspectOutlineRegular />{t('row.inspect')}
+    59	          </button>}
+    60	        </div>}
+    61	      </DisclosureRow>
+    62	    </div>
+    63	  )
+    64	}
+
+--- disclosure shimmer/chevron ---
+    43	export const DisclosureRow = memo(function DisclosureRow({
+    44	  icon,
+    45	  title,
+    46	  open,
+    47	  expandable,
+    48	  onToggle,
+    49	  running = false,
+    50	  expandOnRowClick = false,
+    51	  previewChevron = expandable,
+    52	  keepContentWhenOpen = false,
+    53	  collapsedContent,
+    54	  headerAccessory,
+    55	  children,
+    56	  className,
+    57	  rowClassName,
+    58	  contentClassName,
+    59	  contentLayoutClassName,
+    60	  leadingClassName,
+    61	  chevronClassName,
+    62	  titleClassName,
+    63	}: DisclosureRowProps) {
+    64	  const rowExpands = expandable && expandOnRowClick
+    65	  const toggleFromLeading = (event: MouseEvent<HTMLButtonElement>) => {
+    66	    event.stopPropagation()
+    67	    onToggle()
+    68	  }
+    69	  const toggleFromKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
+    70	    if (!rowExpands || (event.key !== 'Enter' && event.key !== ' ')) return
+    71	    event.preventDefault()
+    72	    onToggle()
+    73	  }
+    74	  const collapsedLeading = previewChevron
+    75	    ? (
+    76	      <>
+    77	        <span className={css.iconIdle}>{icon}</span>
+    78	        <IconChevronDownOutlineRegular className={clsx(chevronClassName, css.chevronHover)} />
+    79	      </>
+    80	    )
+    81	    : icon
+    82	  const leading = open
+    83	    ? <IconChevronUpOutlineRegular className={chevronClassName} />
+    84	    : collapsedLeading
+    85	
+    86	  return (
+    87	    <div className={clsx(css.root, className)} data-open={open || undefined}>
+    88	      <div className={css.header} data-disclosure-header data-has-accessory={!!headerAccessory || undefined}>
+    89	        <div
+    90	          className={clsx(css.row, rowClassName)}
+    91	          data-disclosure-row
+    92	          data-expandable={rowExpands || undefined}
+    93	          role={rowExpands ? 'button' : undefined}
+    94	          tabIndex={rowExpands ? 0 : undefined}
+    95	          aria-expanded={rowExpands ? open : undefined}
+    96	          onClick={rowExpands ? onToggle : undefined}
+    97	          onKeyDown={rowExpands ? toggleFromKeyboard : undefined}
+    98	        >
+    99	          {expandable && !rowExpands ? (
+   100	            <button
+   101	              type="button"
+   102	              className={clsx(css.leading, leadingClassName)}
+   103	              aria-label={title}
+   104	              aria-expanded={open}
+   105	              onClick={toggleFromLeading}
+   106	            >
+   107	              {leading}
+   108	            </button>
+   109	          ) : (
+   110	            <span className={clsx(css.leading, leadingClassName)}>
+   111	              {leading}
+   112	            </span>
+   113	          )}
+   114	          <TextShimmer active={running} className={contentClassName} contentClassName={contentLayoutClassName}>
+   115	            <TextShimmer className={clsx(css.title, titleClassName)}>{title}</TextShimmer>
+   116	            {(keepContentWhenOpen || !open) && collapsedContent}
+   117	          </TextShimmer>
+   118	        </div>
+   119	        {headerAccessory}
+   120	      </div>
+
+--- ask registration ---
+   330	          rowActionLabel = t('ask.review')
+   331	        }
+   332	      }
+   333	    }
+   334	  }
+   335	  if (answerable && queuedReply !== undefined && rowAction === reopen) {
+   336	    const answers = queuedAnswerEntries(queuedReply, callId)
+   337	    const presentation = answers === null ? null : answeredPresentation(questionEntries(argsRaw), answers, t)
+   338	    if (presentation?.record !== undefined) {
+   339	      summary = presentation.summary
+   340	      transcript = presentation.transcript
+   341	      // The queued reply is reviewed in this row while its editable card is absent.
+   342	      rowAction = () => false
+   343	      rowActionLabel = t('ask.review')
+   344	    }
+   345	  }
+   346	  if (rowAction !== undefined) return (
+   347	    <QuestionToolRow useDisclosure={useDisclosure} t={t} summary={summary}
+   348	      bodyRaw={transcript === null ? model.bodyRaw : null} output={transcript === null ? model.output : null}
+   349	      askQuestion={transcript} state={state} inspect={inspect}
+   350	      openPanel={rowAction} panelLabel={rowActionLabel} />
+   351	  )
+   352	  return (
+   353	    <ToolRow
+   354	      useDisclosure={useDisclosure}
+   355	      t={t}
+   356	      variant={model.variant}
+   357	      toolName={toolName}
+   358	      icon={<IconQuestionOutlineRegular />}
+   359	      title={t(model.titleKey)}
+   360	      summary={summary}
+   361	      bodyRaw={transcript === null ? model.bodyRaw : null}
+   362	      output={transcript === null ? model.output : null}
+   363	      askQuestion={transcript}
+   364	      state={state}
+   365	      inspect={inspect}
+   366	    />
+   367	  )
+   368	}
+   369	
+   370	/** Registers the ask-user-question conversation row. */
+   371	export const askQuestionToolview = {
+   372	  name: 'ask-question-toolview',
+   373	  inject: ['slots'],
+   374	  apply(ctx: Context): void {
+   375	    ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
+   376	      name: 'tool.call.toolview', key: 'ask_user_question', locale: NS,
+   377	      // Read per click, not per render: a composition with no question UI
+   378	      // provides no panels, and the row then falls back to its own record.
+   379	      inject: (sessionId): AskQuestionPanelInjected => ({
+   380	        revealPanel: callId => ctx.get('userQuestionPanels')?.reveal(sessionId, callId) ?? false,
+   381	        reviewPanel: (callId, record) =>
+   382	          ctx.get('userQuestionPanels')?.review(sessionId, callId, record) ?? false,
+   383	      }),
+   384	    }, AskQuestionRow))
+   385	  },

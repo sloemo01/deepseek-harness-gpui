@@ -1,0 +1,48 @@
+# Exact validation commands (all read-only against product repositories)
+
+# Artifact setup and runtime-manifest checks
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-jobs-lifecycle-residual
+ls -la /Users/devin/dsh-fleet50-runtime/build-manifest.json
+ls -ld /tmp/dsh50-runtime-lock
+# repeated manifest probes are recorded in runtime-polls.jsonl
+
+# Commit identity and exact-candidate inspection
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%P%n%an%n%ad%n%s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness show -s --format='%H%n%ad%n%s' HEAD
+
+# Exact candidate source inspection examples (complete mechanical extraction is encoded in generate_static_evidence.py)
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/desktop.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/desktop_remote.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/jobs/jobs-local/src/units/u039c/registry.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'legacy_tools' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'job_output\|job_kill\|job_list' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'SIGTERM|SIGKILL|process_group|setsid|kill\(-' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/subprocess rust/crates/shell/bash-local rust/apps/web/src/backend.rs
+
+# Oracle references were read with line numbers
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/render.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/background.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/jobs/tool-jobs/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/jobs/jobs-local/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/shell-env/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/session/working-directory/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/bash-local/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/subprocess/subprocess-local/src/spawn.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/subprocess/subprocess/src/types.ts
+
+# Machine evidence generation
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-jobs-lifecycle-residual/generate_static_evidence.py
+
+# No cargo build, dependency install, broad test suite, runtime process launch, or runtime lock acquisition was performed.
+sha256sum /Users/devin/dsh-fleet50-runtime/dsh /Users/devin/dsh-fleet50-runtime/dsh-gpui
+stat -f '%N %m %z %Sm' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet50-runtime/dsh /Users/devin/dsh-fleet50-runtime/dsh-gpui
+cat /tmp/dsh50-runtime-lock/owner
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-jobs-lifecycle-residual/runtime_probe.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-jobs-lifecycle-residual/finalize_result.py
+rm -rf /tmp/dsh50-bash-jobs-runtime

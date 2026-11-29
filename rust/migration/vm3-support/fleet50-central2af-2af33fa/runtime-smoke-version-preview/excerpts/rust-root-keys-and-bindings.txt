@@ -1,0 +1,131 @@
+ 20430	        let mut root = div()
+ 20431	            .id("harness-shell")
+ 20432	            .relative()
+ 20433	            .flex()
+ 20434	            .size_full()
+ 20435	            .bg(background)
+ 20436	            .key_context("HarnessShell")
+ 20437	            .on_action(cx.listener(Self::toggle_sidebar))
+ 20438	            .on_action(cx.listener(Self::new_session))
+ 20439	            .on_action(cx.listener(Self::close_drawer))
+ 20440	            .on_action(cx.listener(Self::toggle_terminal))
+ 20441	            .on_action(cx.listener(Self::new_terminal))
+ 20442	            .on_action(cx.listener(Self::toggle_files))
+ 20443	            .on_action(cx.listener(Self::open_settings))
+ 20444	            .on_action(cx.listener(|_, _: &FocusNext, window, _| window.focus_next()))
+ 20445	            .on_action(cx.listener(|_, _: &FocusPrevious, window, _| window.focus_prev()))
+ 20446	            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+ 20447	                if InputModality::set(cx, InputModality::Keyboard) {
+ 20448	                    cx.notify();
+ 20449	                }
+ 20450	                if !this.settings_writable {
+ 20451	                    return;
+ 20452	                }
+ 20453	                let modifiers = event.keystroke.modifiers;
+ 20454	                if modifiers.function {
+ 20455	                    return;
+ 20456	                }
+ 20457	                let code = match event.keystroke.key.as_str() {
+ 20458	                    "=" => "Equal",
+ 20459	                    "-" => "Minus",
+ 20460	                    _ => return,
+ 20461	                };
+ 20462	                let gesture = FontSizeGesture {
+ 20463	                    code,
+ 20464	                    control: modifiers.control,
+ 20465	                    alt: modifiers.alt,
+ 20466	                    shift: modifiers.shift,
+ 20467	                    meta: modifiers.platform,
+ 20468	                    repeat: event.is_held,
+ 20469	                    region_terminal: this.terminal_focus.is_focused(window),
+ 20470	                    ..FontSizeGesture::default()
+ 20471	                };
+ 20472	                let Some(delta) = match_font_size_gesture(&gesture, cfg!(target_os = "macos"))
+ 20473	                else {
+ 20474	                    return;
+ 20475	                };
+ 20476	                this.theme_runtime.adjust_font_sizes(delta);
+ 20477	                this.theme_rows_changed(cx);
+ 20478	                cx.stop_propagation();
+ 20479	            }))
+ 20480	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20481	            .on_key_down(cx.listener(Self::escape_key_down))
+ 20482	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+ 20483	            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+ 20484	                if InputModality::set(cx, InputModality::Pointer) {
+ 20993	fn shell_key_bindings(command_keys: bool) -> Vec<KeyBinding> {
+ 20994	    let mut bindings = Vec::new();
+ 20995	    if command_keys {
+ 20996	        bindings.extend([
+ 20997	            KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 20998	            KeyBinding::new("secondary-n", NewSession, None),
+ 20999	        ]);
+ 21000	    }
+ 21001	    bindings.extend([
+ 21002	        KeyBinding::new("tab", FocusNext, None),
+ 21003	        KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21004	    ]);
+ 21005	    if command_keys {
+ 21006	        bindings.extend([
+ 21007	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21008	            KeyBinding::new("secondary-t", NewTerminal, None),
+ 21009	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21010	        ]);
+ 21011	    }
+ 21012	    bindings.push(KeyBinding::new("cmd-q", Quit, None));
+ 21013	    bindings
+ 21014	}
+ 21015	
+ 21016	fn main() {
+ 21017	    let mut launch = match launch::Launch::claim() {
+ 21018	        launch::Startup::Owner(launch) => launch,
+ 21019	        launch::Startup::Forwarded => return,
+ 21020	    };
+ 21021	    let activations = launch.activations();
+ 21022	    let backend_states = launch.backend_states();
+ 21023	    let launch = std::rc::Rc::new(launch);
+ 21024	    let host_bridge = HostBridge {
+ 21025	        backend: launch.backend(),
+ 21026	        backend_error: launch.backend_error(),
+ 21027	        runtime: launch.runtime_handle(),
+ 21028	    };
+ 21029	    // Client services (session controller, composer, streams) spawn tokio
+ 21030	    // tasks from synchronous gpui main-thread calls. Entering the launch
+ 21031	    // runtime gives those spawns a reactor; the tasks still run on the
+ 21032	    // runtime's worker threads, never on the main thread itself.
+ 21033	    let _runtime_context = host_bridge.runtime.enter();
+ 21034	    let runtime_slot: Rc<RefCell<Option<Entity<ChatRuntime>>>> = Rc::new(RefCell::new(None));
+ 21035	    let application = Application::new().with_assets(DshAssets::new());
+ 21036	    {
+ 21037	        let launch = launch.clone();
+ 21038	        application.on_open_urls(move |urls| launch.open_urls(urls));
+ 21039	    }
+ 21040	    {
+ 21041	        let launch = launch.clone();
+ 21042	        let runtime_slot = runtime_slot.clone();
+ 21043	        let host_bridge = host_bridge.clone();
+ 21044	        application.on_reopen(move |cx| {
+ 21045	            if cx.windows().is_empty()
+ 21046	                && let Some(runtime) = runtime_slot.borrow().clone()
+ 21047	            {
+ 21048	                focus_primary_window(&launch, runtime, host_bridge.clone(), cx);
+ 21049	            }
+ 21050	        });
+ 21051	    }
+ 21052	    application.run(move |cx: &mut App| {
+ 21053	        let runtime = cx.new(|_| ChatRuntime::default());
+ 21054	        *runtime_slot.borrow_mut() = Some(runtime.clone());
+ 21055	        let system = appearance_from_window(cx.window_appearance());
+ 21056	        dsh_ui_prelude::init(cx, system, Locale::detect());
+ 21057	        cx.bind_keys([
+ 21058	            KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 21059	            KeyBinding::new("secondary-n", NewSession, None),
+ 21060	            KeyBinding::new("tab", FocusNext, None),
+ 21061	            KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21062	            KeyBinding::new("escape", CloseDrawer, None),
+ 21063	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21064	            KeyBinding::new("ctrl-`", NewTerminal, None),
+ 21065	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21066	            KeyBinding::new("cmd-q", Quit, None),
+ 21067	        ]);
+ 21068	        cx.bind_keys(shell_key_bindings(true));

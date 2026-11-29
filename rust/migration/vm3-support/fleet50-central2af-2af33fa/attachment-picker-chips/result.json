@@ -1,0 +1,118 @@
+{
+  "generated_utc": "2026-11-29T09:00:56.451239Z",
+  "lane": "attachment-picker-chips",
+  "status": "fail",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/attachment-picker-chips",
+  "defect_count": 12,
+  "defect_ids": [
+    "F50-APC-001",
+    "APC-001",
+    "F50-APC-002",
+    "APC-005",
+    "APC-007",
+    "APC-008",
+    "APC-012",
+    "F50-APC-003",
+    "APC-010",
+    "APC-011",
+    "F50-APC-004",
+    "F50-APC-005"
+  ],
+  "fleet45_overlap_classification": {
+    "APC-001": {
+      "classification": "residual",
+      "note": "pathful non-image upload instead of reference insertion remains mechanically present in ExternalPaths intake"
+    },
+    "APC-002": {
+      "classification": "stale",
+      "note": "the fleet45 always-offered synthetic File row manifestation is obsolete because 2af33fae has no GPUI File row at all; the live intake-gate concern survives in changed form as F50-APC-001/F50-APC-002"
+    },
+    "APC-003": {
+      "classification": "fixed",
+      "note": "continuable-subagent images are inline and generic files rejected in the implemented intake path"
+    },
+    "APC-004": {
+      "classification": "fixed",
+      "note": "host event listener drains upload events inside entity.update and calls cx.notify"
+    },
+    "APC-005": {
+      "classification": "residual",
+      "note": "no upload operation generation/token protects retry callbacks"
+    },
+    "APC-006": {
+      "classification": "fixed",
+      "note": "uploading and failed non-inline rows hold admission; silent inline fallback absent"
+    },
+    "APC-007": {
+      "classification": "residual",
+      "note": "ordering improved, but on_retire/abandon settlement is absent"
+    },
+    "APC-008": {
+      "classification": "residual",
+      "note": "prompt/cancel decisions remain hard-coded false in GPUI facts"
+    },
+    "APC-009": {
+      "classification": "stale",
+      "note": "wrong File-row label/icon/section cannot occur because the row itself is missing; superseded by F50-APC-001"
+    },
+    "APC-010": {
+      "classification": "residual",
+      "note": "component still lacks click-to-pin refusal tooltip, though host refusal projection is also broken"
+    },
+    "APC-011": {
+      "classification": "residual",
+      "note": "lightbox still lacks close-control initial focus and Tab trap"
+    },
+    "APC-012": {
+      "classification": "residual",
+      "note": "Session-scoped fileUploads/upload remains absent; in GPUI main there is no upload access lookup at all"
+    },
+    "APC-013": {
+      "classification": "fixed",
+      "note": "non-continuable child returns before intake in implemented ExternalPaths path"
+    }
+  },
+  "runtime": {
+    "status": "blocked-shared-runtime-lock-active",
+    "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+    "binary_sha256": "80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f",
+    "binary_verified_at": "2026-11-29T08:55:20.103810Z",
+    "candidate_commit_matches": true,
+    "sha256_matches": true,
+    "launch_utc": null,
+    "screenshots": [],
+    "lock_attempts": [
+      {
+        "started_utc": "2026-11-29T08:53:15.376034Z",
+        "wait_seconds": 90,
+        "result": "blocked-shared-runtime-lock-active",
+        "exitcode": 3
+      },
+      {
+        "started_utc": "2026-11-29T08:55:20.051969Z",
+        "wait_seconds": 300,
+        "result": "blocked-shared-runtime-lock-active",
+        "exitcode": 3,
+        "lock_owner_observations": [
+          "lane=memory-payload-node-attribution\npid=25604\nacquired=2026-11-29T08:53:28Z\n",
+          "lane=sync-session-multiclient-residual\npid=51375\nacquired=2026-11-29T08:55:34Z\n",
+          "unreadable: [Errno 2] No such file or directory: '/tmp/dsh50-runtime-lock/owner'",
+          "lane=workspace-ownership-race\npid=28644\nacquired=2026-11-29T08:56:19Z\n",
+          "lane=commands-catalog-residual\npid=83972\nacquired=2026-11-29T08:56:38Z\n",
+          "lane=stop-click-cancel-residual\npid=25827\nacquired_at=2026-11-29T08:56:40.236876Z\n",
+          "lane=memory-base-light\npid=96793\nacquired=2026-11-29T08:57:45.593Z\n"
+        ]
+      }
+    ],
+    "runtime_state_removed": true
+  },
+  "pass_fail_matrix_path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/attachment-picker-chips/pass-fail-matrix.json",
+  "evidence_path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/attachment-picker-chips/evidence.md",
+  "defects_path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/attachment-picker-chips/defects.json",
+  "commands_path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/attachment-picker-chips/commands.txt",
+  "runtime_status_path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/attachment-picker-chips/runtime-status.json",
+  "summary": "Static exact-source comparison fails: GPUI has no File picker contribution, misclassifies pathful files/directories, bypasses live intake gates, lacks operation-token retry/removal cancellation and echo abandon/retire ownership, omits Session access decisions, loses refusal reason/retryability/exact admission copy, and mismatches refusal/lightbox UI. Fleet45 APC-003/APC-004/APC-006/APC-013 are fixed; APC-002/APC-009 are stale because the picker row vanished; APC-001/APC-005/APC-007/APC-008/APC-010/APC-011/APC-012 remain residual. Runtime was blocked by the continuously owned shared lock after freshness verification; no old binary was used."
+}

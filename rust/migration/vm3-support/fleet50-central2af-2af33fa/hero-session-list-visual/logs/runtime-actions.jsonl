@@ -1,0 +1,9 @@
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=25604; acquired=2026-11-29T08:53:28Z", "utc": "2026-11-29T08:55:00.661003Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=25604; acquired=2026-11-29T08:53:28Z", "utc": "2026-11-29T08:55:20.809765Z"}
+{"action": "runtime_lock_observed", "owner": "lane=sync-session-multiclient-residual; pid=51375; acquired=2026-11-29T08:55:34Z", "utc": "2026-11-29T08:55:40.923185Z"}
+{"action": "runtime_lock_observed", "owner": "lane=sync-session-multiclient-residual; pid=51375; acquired=2026-11-29T08:55:34Z", "utc": "2026-11-29T08:56:00.032910Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=28644; acquired=2026-11-29T08:56:19Z", "utc": "2026-11-29T08:56:20.191513Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=25827; acquired_at=2026-11-29T08:56:40.236876Z", "utc": "2026-11-29T08:56:40.324591Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=25827; acquired_at=2026-11-29T08:56:40.236876Z", "utc": "2026-11-29T08:57:00.425798Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=25827; acquired_at=2026-11-29T08:56:40.236876Z", "utc": "2026-11-29T08:57:20.524646Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=25827; acquired_at=2026-11-29T08:56:40.236876Z", "utc": "2026-11-29T08:57:40.587738Z"}

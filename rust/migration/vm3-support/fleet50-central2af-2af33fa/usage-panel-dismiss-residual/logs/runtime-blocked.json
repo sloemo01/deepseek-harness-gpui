@@ -1,0 +1,41 @@
+{
+  "required_manifest": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+  "required_candidate": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "status": "runtime_blocked_static_only",
+  "observations": [
+    {
+      "time": "2026-11-29T08:42:38Z",
+      "manifest_exists": false,
+      "runtime_dir_exists": false
+    },
+    {
+      "time": "2026-11-29T08:44:54Z",
+      "manifest_exists": false,
+      "runtime_dir_exists": false,
+      "fleet50_build_log_exists": false,
+      "fleet50_build_exit_exists": false
+    },
+    {
+      "time": "2026-11-29T08:46:53Z",
+      "manifest_exists": false,
+      "runtime_dir_exists": false,
+      "final_pre_result_check": true
+    },
+    {
+      "time": "2026-11-29T08:47:30Z",
+      "manifest_exists": false,
+      "runtime_dir_exists": false,
+      "fleet50_build_log_exists": false,
+      "post_artifact_final_check": true
+    }
+  ],
+  "final_check_time": "2026-11-29T08:47:30Z",
+  "binary_sha256": null,
+  "binary_mtime": null,
+  "binary_built_at": "",
+  "launch_time": null,
+  "screenshot_time": null,
+  "lock_acquired": false,
+  "lock_path": "/tmp/dsh50-runtime-lock",
+  "note": "No fleet50 runtime directory, build manifest, build log, or build exit file existed. No old fleet49/fleet48 binary was used. Since no GUI process was launched, the runtime serialization lock was not acquired. Static immutable-source evidence is nevertheless sufficient for the counted failures."
+}

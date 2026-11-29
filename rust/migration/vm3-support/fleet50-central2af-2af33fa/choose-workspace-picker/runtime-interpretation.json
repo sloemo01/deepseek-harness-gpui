@@ -1,0 +1,59 @@
+{
+  "generated_at": "2026-11-29T09:12:13.564723Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "runtime_results": "runtime-results.json",
+  "seeded_workspaces": [
+    "alpha",
+    "beta",
+    "one/Shared (title Shared)",
+    "two/Shared (title Shared)"
+  ],
+  "visual_findings": {
+    "sidebar_initially_lists_four_seeded_workspaces": true,
+    "workspace_chip_click_opens_picker": true,
+    "open_picker_rows": [
+      "alpha (selected)",
+      "Add workspace..."
+    ],
+    "open_picker_missing_seeded_rows": [
+      "beta",
+      "Shared",
+      "Shared"
+    ],
+    "search_field_visible_in_open_picker": false,
+    "chip_hover_fill_visual_change": false,
+    "open_picker_overlaps_or_follows_composer rather than anchor-bottom-plus-4": true,
+    "picker_closed_in_05_then_reopened_in_06_still_omits_rows": true
+  },
+  "capture_measurements_px_approximate": {
+    "note": "Measurements are in captured screenshot pixels within 03z-picker-open.png; they are visual evidence, not a replacement for exact CSS/source geometry.",
+    "popover_outer_approx": {
+      "x": 120,
+      "y": 218,
+      "width": 187,
+      "height": 88
+    },
+    "selected_alpha_row_approx": {
+      "x": 124,
+      "y": 234,
+      "width": 178,
+      "height": 34
+    },
+    "add_workspace_row_approx": {
+      "x": 124,
+      "y": 270,
+      "width": 178,
+      "height": 34
+    },
+    "visible_workspace_row_count": 1
+  },
+  "keyboard_probe_reliability": "limited: the full-screen captures show System Settings in the macOS menu bar even after the AppleScript frontmost call, so Enter/Escape key delivery to dsh-gpui is not treated as proof. Keyboard conclusions in the matrix are exact-source oracle comparisons.",
+  "outside_click_probe_reliability": "limited by state sequencing: the prior chip click may toggle the picker, so 05-after-outside-click.png is not treated as independent proof of outside-click behavior.",
+  "robust_visual_evidence": [
+    "01-initial-hero.png",
+    "01z-initial-center.png",
+    "02-chip-hover.png",
+    "03-picker-open-click.png",
+    "03z-picker-open.png"
+  ]
+}

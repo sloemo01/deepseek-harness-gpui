@@ -1,0 +1,86 @@
+{
+  "candidate": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "files": {
+    "rust/apps/web/src/backend.rs": {
+      "current_sha256": "ecb0fc34ff33ac4fce981497e607000ce859e68687120f7df852bae69a4188b7",
+      "fleet45_sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800",
+      "current_exists": true,
+      "fleet45_exists": true,
+      "byte_identical_to_fleet45": false,
+      "current_lines": 9515
+    },
+    "rust/apps/web/src/command_handlers.rs": {
+      "current_sha256": null,
+      "fleet45_sha256": "4d25ba7bc26d9af7b05727adc392515af2ac8456e03ac1d7ae900df76378cc79",
+      "current_exists": false,
+      "fleet45_exists": true,
+      "byte_identical_to_fleet45": false,
+      "current_lines": 0
+    },
+    "rust/apps/dsh/src/desktop_remote.rs": {
+      "current_sha256": "ee12981ba84f2d8fd713609ebb402ef67d1e0eae1fca3dd7824105122c12035e",
+      "fleet45_sha256": "80e2c301635e7c8ed27c52bfc40d0b4924fc0af8b9486bf33221ecb3e4aa57d7",
+      "current_exists": true,
+      "fleet45_exists": true,
+      "byte_identical_to_fleet45": false,
+      "current_lines": 2434
+    },
+    "rust/crates/interaction/commands/src/units/u007c/runtime.rs": {
+      "current_sha256": "5107c99683ebceab1db4e6419108656867e815fa50d498ddcac41c1f3e806205",
+      "fleet45_sha256": "cbb8440e44e6719dc70d8e4285922648b4ff6155c6a977d6a94b580a2f989645",
+      "current_exists": true,
+      "fleet45_exists": true,
+      "byte_identical_to_fleet45": false,
+      "current_lines": 1157
+    },
+    "rust/crates/interaction/commands/src/units/u007c/types.rs": {
+      "current_sha256": "612963bd1857f332cf6373973b44d44d8d22f5b1fc818fa17445cd9988882940",
+      "fleet45_sha256": "612963bd1857f332cf6373973b44d44d8d22f5b1fc818fa17445cd9988882940",
+      "current_exists": true,
+      "fleet45_exists": true,
+      "byte_identical_to_fleet45": true,
+      "current_lines": 288
+    },
+    "rust/crates/host/src/rpc.rs": {
+      "current_sha256": "f49dfde52f0e2dcdf4557c1e8e4556cf57c608350dc5dc8a3a79e897e6b04f58",
+      "fleet45_sha256": "11f33cb38e8107bf0a911e7b336743403f85850c448cd25273c13c3fbd861674",
+      "current_exists": true,
+      "fleet45_exists": true,
+      "byte_identical_to_fleet45": false,
+      "current_lines": 547
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "current_sha256": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "current_exists": true,
+      "fleet45_exists": true,
+      "byte_identical_to_fleet45": false,
+      "current_lines": 22731
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "current_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "fleet45_sha256": "80f00d8c55dee3840f04165b90e8ac741e8c61bda13dbf40826913c294f66810",
+      "current_exists": true,
+      "fleet45_exists": true,
+      "byte_identical_to_fleet45": false,
+      "current_lines": 1818
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/factories.rs": {
+      "current_sha256": "3be9e8357c7b2519edc65dd89021c07e5ef4672ead6445101efcf568d296e7e1",
+      "fleet45_sha256": "61c2deac9ee5c19609edd0c8e75f66af562700105fd9d0249c52f3a115a6c7fd",
+      "current_exists": true,
+      "fleet45_exists": true,
+      "byte_identical_to_fleet45": false,
+      "current_lines": 1940
+    },
+    "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs": {
+      "current_sha256": "5881b0a712dbb11c5d3777f900ef9e1075e1ff567761e4830a2eeeccea2c845f",
+      "fleet45_sha256": null,
+      "current_exists": true,
+      "fleet45_exists": false,
+      "byte_identical_to_fleet45": false,
+      "current_lines": 355
+    }
+  }
+}

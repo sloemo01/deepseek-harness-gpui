@@ -1,0 +1,85 @@
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/states.rs:14-25
+    14	/// Leaf directory name of the first-use Workspace, shared with the Host.
+    15	pub const DEFAULT_WORKSPACE_DIRECTORY: &str = "default-workspace";
+    16	
+    17	/// `workspaceDisplayTitle`: the automatic first-use title reads in the active
+    18	/// language; user-supplied and other stored titles read verbatim.
+    19	pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+    20	    if title == DEFAULT_WORKSPACE_DIRECTORY {
+    21	        localized_default.to_owned()
+    22	    } else {
+    23	        title.to_owned()
+    24	    }
+    25	}
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/states.rs:63-110
+    63	/// Workspace-picker branch input. Counts rather than menu items keep this
+    64	/// model independent of row rendering.
+    65	#[derive(Clone, Debug, PartialEq, Eq)]
+    66	pub struct WorkspacePickerFacts {
+    67	    pub open: bool,
+    68	    pub pin_add: bool,
+    69	    pub add_entry_count: usize,
+    70	    pub add_only: bool,
+    71	    pub workspace_phase: WorkspaceListPhase,
+    72	    pub flow_busy: bool,
+    73	    pub flow_available: bool,
+    74	}
+    75	
+    76	/// Exact popover/loading/retry posture of `WorkspacePicker.tsx`.
+    77	#[derive(Clone, Debug, PartialEq, Eq)]
+    78	pub struct WorkspacePickerDecision {
+    79	    pub menu_is_empty: bool,
+    80	    pub list_settled: bool,
+    81	    pub add_is_the_only_entry: bool,
+    82	    pub menu_open: bool,
+    83	    pub loading_visible: bool,
+    84	    pub auto_open_directory_flow: bool,
+    85	    pub retry_enabled: bool,
+    86	}
+    87	
+    88	/// Resolve the empty-menu, pending-list, single-action shortcut, and
+    89	/// folder-error retry branches in the oracle picker.
+    90	pub fn derive_workspace_picker(facts: &WorkspacePickerFacts) -> WorkspacePickerDecision {
+    91	    let menu_is_empty = !facts.pin_add && facts.add_entry_count == 0;
+    92	    let list_settled = facts.add_only || facts.workspace_phase == WorkspaceListPhase::Ready;
+    93	    let add_is_the_only_entry = !facts.pin_add && list_settled && facts.add_entry_count == 1;
+    94	    let menu_open = facts.open && !add_is_the_only_entry && !menu_is_empty;
+    95	    WorkspacePickerDecision {
+    96	        menu_is_empty,
+    97	        list_settled,
+    98	        add_is_the_only_entry,
+    99	        menu_open,
+   100	        loading_visible: facts.open
+   101	            && !add_is_the_only_entry
+   102	            && !menu_is_empty
+   103	            && facts.workspace_phase == WorkspaceListPhase::Pending,
+   104	        auto_open_directory_flow: facts.open && add_is_the_only_entry && !facts.flow_busy,
+   105	        retry_enabled: facts.flow_available,
+   106	    }
+   107	}
+   108	
+   109	/// Maximum visible existing-workspace rows before the picker list scrolls.
+   110	pub const VISIBLE_WORKSPACE_ROWS: usize = 6;
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/states.rs:207-226
+   207	/// Resolve the hero workspace chip label through the oracle precedence:
+   208	/// pending pick, owning Workspace, cwd bridge only while the list is loading,
+   209	/// otherwise the placeholder state (`None`).
+   210	pub fn hero_workspace_chip_title(
+   211	    facts: &HeroWorkspaceFacts,
+   212	    localized_default: &str,
+   213	) -> Option<String> {
+   214	    stored_hero_workspace_title(facts)
+   215	        .map(|stored| workspace_display_title(&stored, localized_default))
+   216	}
+   217	
+   218	/// Whether the composer is the inert choose-workspace surface. The oracle
+   219	/// keeps the same input tree mounted and changes only its props.
+   220	pub fn hero_composer_is_workspace_inert(
+   221	    session_id_present: bool,
+   222	    hero: bool,
+   223	    chip_title_present: bool,
+   224	) -> bool {
+   225	    !session_id_present || (hero && !chip_title_present)
+   226	}

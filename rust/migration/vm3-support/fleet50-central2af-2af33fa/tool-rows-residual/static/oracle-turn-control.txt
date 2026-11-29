@@ -1,0 +1,218 @@
+     1	import { memo } from 'react'
+     2	import { IconChevronDownOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+     3	import type { ChatNodeViewProps } from '../contract/slots.ts'
+     4	import { turnProcessAlwaysOpen } from '../contract/turn-process.ts'
+     5	import { formatRunDuration } from './message-chrome.ts'
+     6	import a11yCss from './accessibility.module.css'
+     7	import css from './TurnProcessNodeView.module.css'
+     8	
+     9	/** Settled Turn duration and process disclosure above its content. */
+    10	export const TurnProcessNodeView = memo(function TurnProcessNodeView({
+    11	  node, turnProcess, t,
+    12	}: ChatNodeViewProps<'turn-process'>) {
+    13	  if (turnProcess === undefined) throw new Error('turn-process node requires Turn process owner state')
+    14	  const open = !turnProcess.foldable || turnProcess.open
+    15	  const turn = node.location.kind === 'turn' || node.location.kind === 'step'
+    16	    ? node.location.turn
+    17	    : undefined
+    18	  if (turn?.status !== 'closed') return null
+    19	  const canCollapse = turnProcess.foldable && turnProcess.hasContent && !turnProcessAlwaysOpen(node)
+    20	  const reason = turn.end?.data.reason.kind
+    21	  const stopped = reason === 'aborted' || reason === 'interrupted'
+    22	  const elapsedMs = turn.start === undefined || turn.end === undefined ? undefined
+    23	    : Math.max(1000, turn.end.time - turn.start.time)
+    24	  const duration = elapsedMs === undefined || stopped || reason === 'error' ? undefined
+    25	    : formatRunDuration(elapsedMs, t)
+    26	  // Other end reasons retain elapsed time; only stops and failure replace it.
+    27	  const label = stopped ? t('message.stopped')
+    28	    : reason === 'error' ? t('message.turnProcess.failed')
+    29	      : duration === undefined ? t('message.turnProcess.worked')
+    30	        : t('message.turnProcess.took')
+    31	  const announcement = stopped ? t('message.stopped')
+    32	    : reason === 'error' ? t('message.turnProcess.failed')
+    33	      : t('message.turnProcess.worked')
+    34	  return (
+    35	    <>
+    36	      <span className={a11yCss.visuallyHidden} role="status" aria-live="polite" aria-atomic="true">{announcement}</span>
+    37	      <button
+    38	        type="button"
+    39	        className={css.root}
+    40	        data-open={open || undefined}
+    41	        data-turn-process={node.data.turn}
+    42	        data-turn-process-messages={node.data.messageCount}
+    43	        data-turn-process-tool-calls={node.data.toolCallCount}
+    44	        data-turn-process-subagents={node.data.subagentCount}
+    45	        disabled={!canCollapse}
+    46	        aria-expanded={turnProcess.hasContent ? open : undefined}
+    47	        onClick={(event) => {
+    48	          event.currentTarget.focus()
+    49	          turnProcess.setOpen(!open)
+    50	        }}
+    51	      >
+    52	        <span className={css.label}>
+    53	          {label}
+    54	          {duration?.map((part, index) => (
+    55	            <span key={index} className={part.numeric ? css.durationNumber : undefined}>{part.text}</span>
+    56	          ))}
+    57	        </span>
+    58	        {canCollapse && <IconChevronDownOutlineRegular className={css.chevron} />}
+    59	      </button>
+    60	    </>
+    61	  )
+    62	})
+
+--- contract ---
+    40	 * Control tools use distinct names such as `send_message` and `list_agents`.
+    41	 * @param name - durable Tool-call name.
+    42	 * @returns whether the call creates or forks a subagent.
+    43	 */
+    44	export function isSubagentDelegationTool(name: string): boolean {
+    45	  return name === 'subagent' || name.startsWith('subagent_')
+    46	}
+    47	
+    48	/**
+    49	 * Keep live, stopped, and failed Turns open.
+    50	 * @param node - Node carrying the owning Turn.
+    51	 * @returns whether whole-Turn collapse is unavailable.
+    52	 */
+    53	export function turnProcessAlwaysOpen(node: ChatNode | undefined): boolean {
+    54	  const location = node?.location
+    55	  if (location?.kind !== 'turn' && location?.kind !== 'step') return false
+    56	  const reason = location.turn.end?.data.reason.kind
+    57	  return location.turn.status === 'open' || reason === 'aborted' || reason === 'interrupted' || reason === 'error'
+    58	}
+
+--- seat reset ---
+    45	/**
+    46	 * Subscribe, apply Turn-process visibility, and dispatch one stable Context key.
+    47	 * Policy reads select this seat's own conclusion, so a mode change re-renders
+    48	 * only seats whose visibility actually changes.
+    49	 */
+    50	export const ChatNodeSeat = memo(function ChatNodeSeat({
+    51	  nodeKey, groupPart, useChatNode, useChatNodeProcess, usePresentation,
+    52	  cwd, openFile, inspectCall, forkAt,
+    53	  loadImage, useStore, actions, renderSlot, t, useChatNodeBottom, deferCollapse, useGroupAction,
+    54	}: ChatNodeSeatProps) {
+    55	  const bottom = useChatNodeBottom(nodeKey)
+    56	  const node = useChatNode(nodeKey)
+    57	  const routedNode = node as ChatNode | undefined
+    58	  const turn = turnOf(routedNode)
+    59	  const processPresentation = useChatNodeProcess(nodeKey)
+    60	  const processSpec = processPresentation?.spec
+    61	  const storedOpen = useStore(state => processSpec !== undefined
+    62	    && turnProcessOpen(state, processSpec, bottom === true && deferCollapse))
+    63	  const liveProcess = processPresentation !== undefined && !processPresentation.turnClosed
+    64	  const interleavedInput = processPresentation?.hasInterleavedInput === true
+    65	  const alwaysOpen = liveProcess || interleavedInput || turnProcessAlwaysOpen(routedNode)
+    66	  const processOpen = alwaysOpen || storedOpen
+    67	  const setOpen = useCallback((open: boolean) => {
+    68	    if (processSpec !== undefined && !alwaysOpen) {
+    69	      actions.setTurnProcessOpen(processSpec.turn, processSpec.answerStep ?? 0, open)
+    70	    }
+    71	  }, [actions, processSpec, alwaysOpen])
+    72	  const foldCompleted = usePresentation(policy => policy.foldCompletedTurns)
+    73	  const keepReplies = usePresentation(policy => policy.foldedReplies === 'all')
+    74	  // A loaded end makes a partial historical Turn eligible without its start.
+    75	  const processWindowReady = processSpec !== undefined
+    76	    && processPresentation !== undefined
+    77	    && foldCompleted
+    78	    && processPresentation.turn === processSpec.turn
+    79	    && (processPresentation.turnStarted || processPresentation.turnClosed)
+    80	  // With every reply kept, an Assistant reply stays outside whole-Turn folding; its reasoning remains process content.
+    81	  const replyRow = keepReplies
+    82	    && routedNode?.kind === 'assistant-step'
+    83	    && groupPart !== 'reasoning'
+    84	    && hasAssistantReplyContent(routedNode.data.blocks)
+    85	  const processMember = routedNode !== undefined
+    86	    && processWindowReady
+    87	    && !replyRow
+    88	    && !isAtOrOutside(routedNode, 'turn')
+    89	    && routedNode.anchorSeq >= processSpec.processStartSeq
+    90	    && (liveProcess || processSpec.answerAnchorSeq === null || routedNode.anchorSeq < processSpec.answerAnchorSeq
+    91	      || (groupPart === 'reasoning' && routedNode.kind === 'assistant-step' && routedNode.data.step === processSpec.answerStep))
+    92	  const processAnswer = routedNode !== undefined
+    93	    && processWindowReady
+    94	    && !liveProcess
+    95	    && groupPart !== 'reasoning'
+    96	    && routedNode.kind === 'assistant-step'
+    97	    && routedNode.data.step === processSpec.answerStep
+    98	  const ownsDisclosure = routedNode?.kind === 'turn-process' || processAnswer || replyRow
+    99	  const foldable = processWindowReady
+   100	    && (liveProcess || processMember || ownsDisclosure)
+   101	  const turnProcess = useMemo(() => processSpec === undefined
+   102	    ? undefined
+   103	    : {
+   104	      spec: processSpec,
+   105	      foldable,
+   106	      hasContent: !interleavedInput && (processSpec.inlineReasoning || (keepReplies
+   107	        ? processPresentation?.hasNonReplyProcess === true
+   108	        : processPresentation?.hasExternalProcess === true)),
+   109	      open: processOpen,
+   110	      setOpen,
+   111	    }, [
+   112	    foldable, interleavedInput, keepReplies, processOpen, processSpec,
+   113	    processPresentation?.hasExternalProcess, processPresentation?.hasNonReplyProcess, setOpen,
+   114	  ])
+   115	  const controllerInactive = routedNode?.kind === 'turn-process'
+   116	    && foldCompleted && !foldable
+   117	  const processHidden = controllerInactive || (foldable && processMember && !processOpen)
+   118	  const revealProcess = useCallback(() => {
+   119	    if (processMember) setOpen(true)
+   120	  }, [processMember, setOpen])
+   121	  const wrapperRef = useGroupAction(processHidden, revealProcess)
+   122	  const [disclosureReset] = useState(() => createSnapshotStore(0))
+   123	  const turnData = turnDataOf(routedNode)
+   124	  const hookContext = useMemo<ChatNodeHookContext>(
+   125	    () => ({ turnData, disclosureReset, useGroupAction }), [turnData, disclosureReset, useGroupAction],
+   126	  )
+   127	  useEffect(() => {
+   128	    if (processMember && processHidden && wrapperRef.current !== null && hiddenOrCollapsing(wrapperRef.current)) {
+   129	      disclosureReset.set(disclosureReset.getSnapshot() + 1)
+   130	    }
+   131	  }, [processMember, processHidden, wrapperRef, disclosureReset])
+   132	  const owner = useMemo<ChatNodeOwnerProps | null>(() => node === undefined
+   133	    ? null
+   134	    : {
+   135	      ...groupPart === undefined ? {} : { groupPart },
+   136	      cwd,
+   137	      openFile,
+   138	      inspectCall,
+   139	      forkAt,
+   140	      loadImage,
+
+--- disclosure hook ---
+     1	/** Bind independent disclosure state to a Chat seat's reset source. */
+     2	import { useCallback, useState, useSyncExternalStore } from 'react'
+     3	import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+     4	import type { UseDisclosure } from '../contract/slots.ts'
+     5	
+     6	/**
+     7	 * Own one initially collapsed disclosure without an external subscription.
+     8	 * @param version - reset generation; unchanged generations retain local open state.
+     9	 * @returns the open state, an explicit setter, and a toggle action.
+    10	 */
+    11	export function useDisclosure(version = 0): ReturnType<UseDisclosure> {
+    12	  const [expandedVersion, setExpandedVersion] = useState<number | null>(null)
+    13	  const expanded = expandedVersion === version
+    14	  const setExpanded = useCallback((open: boolean) => {
+    15	    setExpandedVersion(open ? version : null)
+    16	  }, [version])
+    17	  const toggle = useCallback(() => {
+    18	    setExpandedVersion(previous => previous === version ? null : version)
+    19	  }, [version])
+    20	  return { expanded, setExpanded, toggle }
+    21	}
+    22	
+    23	/**
+    24	 * Bind a Hook without subscribing until a component calls it.
+    25	 * @param reset - stable source whose version advances when the seat is hidden by its Turn.
+    26	 * @returns a Hook with independent open state for each invocation.
+    27	 */
+    28	export function bindDisclosure(reset: ObservableSnapshot<number>): UseDisclosure {
+    29	  const subscribe = (listener: () => void) => reset.subscribe(listener)
+    30	  const getSnapshot = () => reset.getSnapshot()
+    31	  return function useBoundDisclosure() {
+    32	    const version = useSyncExternalStore(subscribe, getSnapshot)
+    33	    return useDisclosure(version)
+    34	  }
+    35	}

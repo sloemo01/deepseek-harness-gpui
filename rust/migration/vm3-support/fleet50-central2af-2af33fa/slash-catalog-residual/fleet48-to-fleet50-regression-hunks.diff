@@ -1,0 +1,165 @@
+Focused regression hunks: fleet48 95f4830 -> fleet50 2af33fa, rust/apps/dsh-gpui/src/main.rs
+Only +/- lines near command identity, /file synthesis, and /file invocation are retained.
+
+@@ -1328,284 +1343,150 @@ struct NativeCommandInputDescriptor {
+ 
+ #[derive(Clone, Debug, serde::Deserialize)]
+ struct NativeCommandDescriptor {
+-    #[serde(default, rename = "definitionId")]
+-    definition_id: Option<String>,
+     name: String,
+     description: String,
+     input: Option<NativeCommandInputDescriptor>,
+ }
+ 
+-/// First-party command identity aliases exactly as `commands/builtin.ts` publishes them.
+-fn native_builtin_command_name(descriptor: &NativeCommandDescriptor) -> Option<&'static str> {
+-    match descriptor.definition_id.as_deref() {
+-        Some("@deepseek-ai/dsh-command-goal") => Some("goal"),
+-        Some("@deepseek-ai/dsh-plan-mode") => Some("plan"),
+-        Some("@deepseek-ai/dsh-command-feedback") => Some("feedback"),
+-        Some("@deepseek-ai/dsh-command-compact") => Some("compact"),
+ }
+ 
+-/// Port of `resolveCommand`: an exact scoped command name wins; English and
+-/// Simplified Chinese first-party aliases then resolve through definitionId.
+-fn resolve_native_command<'a>(
+-    token: &str,
+-    descriptors: &'a [NativeCommandDescriptor],
+-) -> Option<&'a NativeCommandDescriptor> {
+-    if let Some(exact) = descriptors
++    progress: Option<f32>,
++    failure: Option<String>,
+ }
+ 
+-fn native_command_token_spellings(descriptor: &NativeCommandDescriptor) -> Vec<String> {
+-    let mut spellings = vec![descriptor.name.clone()];
+-    if let Some(name) = native_builtin_command_name(descriptor) {
+-        for localized in [false, true] {
+-            if let Some(token) = native_builtin_token(name, localized) {
+
+@@ -5036,23 +5012,46 @@ impl HarnessShell {
+                             let session_id = this.runtime.read(cx).active_session_id.clone()?;
+                             this.command_catalog
+                                 .get(session_id.as_str())
+-                                .and_then(|commands| resolve_native_command(name, commands))
++                                .and_then(|commands| {
++                                    commands.iter().find(|command| {
++                                        command.name == name
++                                            || (matches!(
+
+@@ -12124,281 +12018,6 @@ impl HarnessShell {
+-        self.composer_uploads = controller.file_uploads().snapshot();
+-        cx.notify();
+-    }
+-
+-    fn pick_composer_files(&mut self, cx: &mut Context<Self>) {
+-        self.ensure_composer_file_lifecycle(cx);
+-        if self.composer_upload_denied || self.composer_controller.is_none() {
+-            return;
+-        }
+
+@@ -12484,213 +12103,14 @@ impl HarnessShell {
+-                .get(key)
+-                .and_then(|commands| {
+-                    commands.iter().find(|command| {
+-                        command.input.is_some()
+-                            && native_command_token_spellings(command)
+-                                .iter()
+-                                .any(|spelling| {
+-                                    draft == format!("/{spelling} ")
+-                                        || draft.starts_with(&format!("/{spelling} "))
+-            };
+-            let Some(claim) = runtime.session_client.as_ref().and_then(|client| {
+-                self.command_catalog
+-                    .get(session_id.as_str())
+-                    .and_then(|commands| resolve_native_command(typed_name, commands))
+-                    .cloned()
+-                    .map(|claim| (client.clone(), claim))
+-            }) else {
+-                return false;
+
+@@ -12790,10 +12212,7 @@ impl HarnessShell {
+         hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+         cx: &mut Context<Self>,
+     ) {
+-        if command.name == "file" {
+-            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+-            self.pick_composer_files(cx);
+-        } else if command.input.is_some() {
++        if command.input.is_some() {
+             let shown = if matches!(
+                 command.name.as_str(),
+
+@@ -13320,20 +12738,6 @@ impl HarnessShell {
+     ) -> AnyElement {
+         let p = cx.theme().palette;
+-        let mut commands = commands;
+-        if hit.position == dsh_client_ui_input_trigger::units::u141b::TriggerPosition::Leading
+-            && !commands.iter().any(|command| command.name == "file")
+-        {
+-            commands.insert(
+-                0,
+-                NativeCommandDescriptor {
+-                    definition_id: None,
+-                    name: "file".to_owned(),
+-                    description: String::new(),
+-                    input: None,
+-                },
+-            );
+
+@@ -19264,7 +18889,6 @@ impl HarnessShell {
+                                 )
+                             };
+                             commands.push(NativeCommandDescriptor {
+-                                definition_id: None,
+                                 name: skill.name.clone(),
+                                 description,
+                                 input: Some(NativeCommandInputDescriptor {
+
+@@ -23139,49 +22670,39 @@ mod terminal_shell_bounds_tests {
+-mod native_command_resolution_tests {
++mod dockkit_adapter_tests {
+     use super::*;
+ 
+-    fn command(definition_id: Option<&str>, name: &str) -> NativeCommandDescriptor {
+-        NativeCommandDescriptor {
+-            definition_id: definition_id.map(str::to_owned),
+-            name: name.to_owned(),
+-            description: String::new(),
+-            input: None,
+-        }
+-            command(None, "goal"),
+-            command(Some("@deepseek-ai/dsh-command-goal"), "aim"),
+-        ];
+-        assert_eq!(
+-            resolve_native_command("goal", &commands).map(|command| command.name.as_str()),
+-            Some("goal")
++    fn sidebar_revision_replays_expansion_open_focus_and_close_into_dockkit() {
++        let mut adapter = NativeDockkitAdapter::new();
++        let mut layout = SidebarRightLayout::default();
+         );
+-    }
+-
+-    #[test]
+-    fn localized_builtin_alias_resolves_through_definition_id() {
+-        let commands = vec![command(
+-            Some("@deepseek-ai/dsh-command-goal"),
+-            "renamed-goal",
+-        )];
+-        for token in ["goal", "目标"] {
+-            assert_eq!(
+-                resolve_native_command(token, &commands).map(|command| command.name.as_str()),
+-                Some("renamed-goal")
+-            );
+-        }
+-    }
+-
+-    #[test]
+-    fn matching_display_name_does_not_impersonate_builtin_identity() {
+-        let commands = vec![command(None, "goal")];
+-        assert!(resolve_native_command("目标", &commands).is_none());
++        layout.primary.active = Some(key.clone());
++
++        adapter.sync(&layout);
++        let snapshot = adapter.snapshot();

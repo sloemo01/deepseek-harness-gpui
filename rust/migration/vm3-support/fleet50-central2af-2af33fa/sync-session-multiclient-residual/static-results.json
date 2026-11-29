@@ -1,0 +1,296 @@
+{
+  "generated_at": "2026-11-29T08:47:54.419323+00:00",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet48_validation_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "blob_comparison": {
+    "rust/apps/web/src/backend.rs": {
+      "fleet45_blob": "446fd87ab2ab39a06a3d108bdeabfb78cf9fe3cd",
+      "same_as_fleet45": false,
+      "fleet48_validation_blob": "770cb0bc01d43d1ec7557dc8c9f1ca97da676682",
+      "same_as_fleet48_validation": false,
+      "candidate_blob": "6fd0440d82e342865a4549c5df35b1c6fcfdb3d0"
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "fleet45_blob": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+      "same_as_fleet45": false,
+      "fleet48_validation_blob": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+      "same_as_fleet48_validation": false,
+      "candidate_blob": "3959d17a23977bc097f5b113131bdd0982f20dfa"
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fleet45_blob": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "same_as_fleet45": false,
+      "fleet48_validation_blob": "f64275145af0772fd9348afdebafc77001b2c40b",
+      "same_as_fleet48_validation": false,
+      "candidate_blob": "b27fb4dcdc8e1c590b6f26800f80cd6ade0f85e5"
+    },
+    "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+      "fleet45_blob": "6af03d530d48981d6ece57955ade0fb78735581e",
+      "same_as_fleet45": false,
+      "fleet48_validation_blob": "6af03d530d48981d6ece57955ade0fb78735581e",
+      "same_as_fleet48_validation": false,
+      "candidate_blob": "f7ab825369fea7d87d908c266be81b6ce1cced6a"
+    },
+    "rust/crates/api/session-controller/src/units/u003/projections.rs": {
+      "fleet45_blob": "967b396876b11776f4b28af6c727dae551068299",
+      "same_as_fleet45": false,
+      "fleet48_validation_blob": "967b396876b11776f4b28af6c727dae551068299",
+      "same_as_fleet48_validation": false,
+      "candidate_blob": "58ccbcaf77a2c6a03706e12617cd7aa70d1215b6"
+    },
+    "rust/crates/session/session-projection/src/integration.rs": {
+      "fleet45_blob": "248b01b00adee168acc91c29b19262647ad2f63d",
+      "same_as_fleet45": false,
+      "fleet48_validation_blob": "07fcb3392834925a7d8b8c6590dc8269db55e955",
+      "same_as_fleet48_validation": false,
+      "candidate_blob": "2f9ea38dd39c472facf93a2a0f6b4ef58f31028c"
+    },
+    "rust/crates/session/session-projection/src/units/u038a/mod.rs": {
+      "fleet45_blob": "fdb14ef9112ef6064c42b0c7f4c06d9026f41c18",
+      "same_as_fleet45": true,
+      "fleet48_validation_blob": "fdb14ef9112ef6064c42b0c7f4c06d9026f41c18",
+      "same_as_fleet48_validation": true,
+      "candidate_blob": "fdb14ef9112ef6064c42b0c7f4c06d9026f41c18"
+    },
+    "rust/crates/core/session/src/units/u023a/mod.rs": {
+      "fleet45_blob": "a9f20185e0aa80011dd367f27ec63adca8614cd8",
+      "same_as_fleet45": true,
+      "fleet48_validation_blob": "a9f20185e0aa80011dd367f27ec63adca8614cd8",
+      "same_as_fleet48_validation": true,
+      "candidate_blob": "a9f20185e0aa80011dd367f27ec63adca8614cd8"
+    },
+    "rust/crates/session/session-persistence/src/runtime.rs": {
+      "fleet45_blob": "bf1882b841ad962d7dbb261bb25b732716ccfb47",
+      "same_as_fleet45": true,
+      "fleet48_validation_blob": "bf1882b841ad962d7dbb261bb25b732716ccfb47",
+      "same_as_fleet48_validation": true,
+      "candidate_blob": "bf1882b841ad962d7dbb261bb25b732716ccfb47"
+    },
+    "rust/crates/client/ui-workspace/src/units/u163a/title_projection.rs": {
+      "fleet45_blob": "6862ac95fa6d79b16eb569764aad935185e60f12",
+      "same_as_fleet45": true,
+      "fleet48_validation_blob": "6862ac95fa6d79b16eb569764aad935185e60f12",
+      "same_as_fleet48_validation": true,
+      "candidate_blob": "6862ac95fa6d79b16eb569764aad935185e60f12"
+    },
+    "rust/crates/client/ui-workspace/src/units/u163a/controller.rs": {
+      "fleet45_blob": "505941d98a29d6ace35b58c49e4cf95e6651399a",
+      "same_as_fleet45": true,
+      "fleet48_validation_blob": "505941d98a29d6ace35b58c49e4cf95e6651399a",
+      "same_as_fleet48_validation": true,
+      "candidate_blob": "505941d98a29d6ace35b58c49e4cf95e6651399a"
+    },
+    "rust/crates/api/session-controller/src/units/u002/commands.rs": {
+      "fleet45_blob": "aff7fea80337892916823c65cc80e6581698d761",
+      "same_as_fleet45": false,
+      "fleet48_validation_blob": "aff7fea80337892916823c65cc80e6581698d761",
+      "same_as_fleet48_validation": false,
+      "candidate_blob": "bfd701c93834b633e19f3cc3213135c1178980ce"
+    },
+    "rust/crates/session/session-title/src/units/u037c/mod.rs": {
+      "fleet45_blob": "e11f9b2bfdd14150c9cb2d774ca7cc8ec5b2c71e",
+      "same_as_fleet45": false,
+      "fleet48_validation_blob": "bbb04a4b760882311a7f44b279f713030d49a702",
+      "same_as_fleet48_validation": false,
+      "candidate_blob": "0adad3fc8edf1212dd7beec15c45c3b6987bf2b7"
+    },
+    "rust/crates/session/session-title/src/units/u037c/normalize.rs": {
+      "fleet45_blob": "d68b2474d60822483ff138607102cd5ce4ae354c",
+      "same_as_fleet45": true,
+      "fleet48_validation_blob": "d68b2474d60822483ff138607102cd5ce4ae354c",
+      "same_as_fleet48_validation": true,
+      "candidate_blob": "d68b2474d60822483ff138607102cd5ce4ae354c"
+    },
+    "rust/apps/web/src/title_plane.rs": {
+      "fleet45_blob": "absent",
+      "same_as_fleet45": false,
+      "fleet48_validation_blob": "41fe6ce0828410fb346af0ea736fac384e9b20f3",
+      "same_as_fleet48_validation": true,
+      "candidate_blob": "41fe6ce0828410fb346af0ea736fac384e9b20f3"
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/factories.rs": {
+      "fleet45_blob": "3e0e49b7dc27067adf277d7fbec08036a7b00e07",
+      "same_as_fleet45": false,
+      "fleet48_validation_blob": "4585fa8c72f27ae5b246b88c360022e4432557dc",
+      "same_as_fleet48_validation": false,
+      "candidate_blob": "2ab4c455d3d11b3c806ee2333edfa92bca3064db"
+    }
+  },
+  "facts": {
+    "smc001_follow_publication": {
+      "observer_install_lines": [
+        2787,
+        2799
+      ],
+      "append_many_line": [
+        2919
+      ],
+      "manual_rebroadcast_removed_comment_lines": [
+        2951
+      ],
+      "follow_subscribe_before_snapshot_lines": [
+        4268
+      ],
+      "cursor_lines": [
+        4292
+      ],
+      "static_seq_filter_lines": [
+        4373,
+        4400
+      ],
+      "broadcast_lagged_error_lines": [
+        4419,
+        4436
+      ],
+      "core_observer_notify_lines": [
+        759
+      ],
+      "assessment": "fixed-in-source-for-live-event-duplication: append path no longer rebroadcasts committed inputs; observer is the single publication path, subscription precedes the opening read, and broadcast lag is terminal. The immutable opening cursor is only an overlap cut because delivery is one ordered broadcast stream."
+    },
+    "smc002_projection_tokens": {
+      "runtime_token_initial_line": [
+        181
+      ],
+      "runtime_attach_token_line": [
+        260
+      ],
+      "backend_token_initial_line": [
+        2541
+      ],
+      "backend_allocate_line": [
+        2647
+      ],
+      "registry_key_lines": [
+        1302
+      ],
+      "live_reverse_lookup_lines": [
+        336
+      ],
+      "live_facade_preference_lines": [
+        2682,
+        2710
+      ],
+      "publication_lines": [
+        2404
+      ],
+      "assessment": "changed-but-residual: live attachments now have reverse lookup and are preferred for live reads, eliminating the fleet45 dual-drive/wrong-live-label path; however the live and backend-cold allocators still both start at 1 and the registry still keys cells only by numeric token, so a cold non-activating projection read can alias the first live attachment after restart."
+    },
+    "smc003_native_follow_supervision": {
+      "struct_failed_lines": [
+        687,
+        698,
+        953
+      ],
+      "open_single_spawn_lines": [
+        875,
+        911
+      ],
+      "carrier_disconnect_lines": [
+        857
+      ],
+      "self_failed_invocations": [],
+      "restart_lines": [
+        900
+      ],
+      "assessment": "residual: one follow task ends on carrier disconnect; the stored failure listener is never invoked and no outer supervisor reopens the stream. restart() also reuses self.stop after setting it true, so it is not an oracle-equivalent logical generation replacement."
+    },
+    "smc004_control_deadlock": {
+      "mutex_type_lines": [
+        126
+      ],
+      "manager_lock_line": [
+        146
+      ],
+      "projection_any_listener_lines": [
+        396
+      ],
+      "listener_reentry_lines": [
+        407
+      ],
+      "handle_connected_line": [
+        880
+      ],
+      "clear_under_lock_lines": [
+        481,
+        884
+      ],
+      "store_clear_lines": [
+        222
+      ],
+      "assessment": "residual: handle_connected still holds the non-reentrant manager mutex while store.clear synchronously invokes an any-listener that calls manager.lock()."
+    },
+    "smc007_title_projection_registration": {
+      "integration_title_lines": [
+        243
+      ],
+      "title_plane_register_lines": [
+        504
+      ],
+      "backend_install_lines": [
+        2479
+      ],
+      "assessment": "fixed for registration: title and titleInput are composed in the measured BrowserBackend plane. Duplicate compatible title registrations are redundant but not the fleet45 unregistered defect."
+    },
+    "smc008_rename_owner": {
+      "endpoint_dispatcher_lines": [
+        5106
+      ],
+      "backend_rename_lines": [
+        4041,
+        5864
+      ],
+      "normalizer_call_lines": [
+        4046
+      ],
+      "direct_append_lines": [
+        4064
+      ],
+      "service_rename_lines": [
+        432
+      ],
+      "service_supersede_lines": [
+        450,
+        815,
+        862
+      ],
+      "facade_lines": [
+        572
+      ],
+      "assessment": "changed-but-residual: raw-control normalization is now correct because backend calls the oracle-shaped normalizer, but the shipped endpoint still bypasses SessionTitleService.rename and therefore skips exact live-store validation plus supersede() of automatic generation."
+    },
+    "smc005_control_events_repair": {
+      "control_reconnect_loop_lines": [
+        1697
+      ],
+      "handle_connected_before_baseline_lines": [
+        1736
+      ],
+      "events_reconnect_lines": [
+        3205
+      ],
+      "connection_reset_lines": [
+        3258,
+        7124
+      ],
+      "assessment": "fixed for this lane scope: native $events and session/control both have owned reconnect generation chains, and control realigns projections before consuming the opening baseline; the separate manager mutex reentry defect remains SMC-004."
+    },
+    "smc006_unary_events": {
+      "endpoint_registration_lines": [
+        5120
+      ],
+      "implementation_lines": [
+        2957
+      ],
+      "assessment": "fixed in source; runtime confirmation recorded separately when fresh binaries are available."
+    }
+  },
+  "oracle_refs": {
+    "events": "packages/api/session-controller/src/history/listener.ts:64-78,106-115; packages/api/session-controller/src/web/controller.ts:47-62",
+    "control_projection": "packages/api/session-controller/src/control.ts:22-29,55-79",
+    "native_stream": "packages/api/gateway/src/client/remote-stream.ts:34-69,98-151; packages/api/gateway/src/client/journal-stream.ts:222-225; packages/api/session-controller/src/client/sessions/session.ts:748-775",
+    "manager_reconnect": "packages/api/session-controller/src/client/sessions/manager.ts:731-751",
+    "title": "packages/api/session-controller/src/commands.ts:18-42; packages/session/session-title/src/index.ts:409-429; packages/session/session-title/src/normalize.ts:21-31,53-61"
+  }
+}

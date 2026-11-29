@@ -1,0 +1,212 @@
+   181	  /** Reattach with a fresh screen and regain input control. */
+   182	  connect(): void {
+   183	    const info = this.state.getSnapshot().info
+   184	    if (info === undefined || !this.mounted || this.closing !== undefined || this.lifetime.signal.aborted) return
+   185	    this.detach()
+   186	    const stream = this.gateway.$stream<TerminalFrame>({
+   187	      name: 'Browser terminal output',
+   188	      open: async function* (this: TerminalView, signal: AbortSignal) {
+   189	        await this.retain?.(signal)
+   190	        signal.throwIfAborted()
+   191	        const handle = this.remote.attach(this.sessionId, info.id, signal)
+   192	        const attachment: TerminalInputAttachment = {
+   193	          handle, signal, sequence: 0, acknowledged: 0,
+   194	          pending: new Map(), queued: new Deque(), window: undefined,
+   195	          bytes: 0, bufferedBytes: 0, inFlightBytes: 0,
+   196	        }
+   197	        this.attachment = attachment
+   198	        try {
+   199	          for await (const frame of handle) {
+   200	            if (frame.type === 'snapshot') attachment.window = frame.inputWindow
+   201	            yield frame
+   202	          }
+   203	        }
+   204	        finally { if (this.attachment === attachment) this.attachment = undefined }
+   205	      }.bind(this),
+   206	      ended: () => new TerminalViewError('attachmentEnded'),
+   207	      carrierFailed: () => { if (this.stream === stream) this.patch({ phase: 'disconnected', writable: false }) },
+   208	    })
+   209	    this.stream = stream
+   210	    this.patch({ phase: 'connecting', writable: false, error: undefined, issue: undefined, render: undefined })
+   211	    void this.consume(stream)
+   212	  }
+   213	
+   214	  /**
+   215	   * Release the next stream item after xterm has parsed this frame.
+   216	   * @param revision - locally delivered render revision.
+   217	   */
+   218	  acknowledge(revision: number): void {
+   219	    if (this.pendingRender?.revision !== revision) return
+   220	    this.pendingRender.resolve()
+   221	    this.pendingRender = undefined
+   222	  }
+   223	
+   224	  /**
+   225	   * Queue input within the raw UTF-8 and encoded-frame budgets, waiting for carrier capacity.
+   226	   * @param data - input from the terminal emulator; never replayed after disconnection.
+   227	   * @param typed - whether the person produced the input, as opposed to a terminal-protocol reply.
+   228	   */
+   229	  write(data: string, typed: boolean = false): void {
+   230	    const state = this.state.getSnapshot()
+   231	    const attachment = this.attachment
+   232	    if (!state.writable || state.info === undefined || attachment === undefined || attachment.signal.aborted) return
+   233	    if (data.length === 0) return
+   234	    const bytes = new TextEncoder().encode(data).byteLength
+   235	    if (attachment.bytes + bytes > (state.environment?.maxInputBytes ?? 0)) { this.failInput(new TerminalViewError('inputFull')); return }
+   236	    this.send(attachment, { type: 'write', sequence: attachment.sequence + 1, data, ...typed ? { typed: true } : {} }, bytes)
+   237	  }
+   238	
+   239	  /**
+   240	   * Resize only from the currently writable view, ordered with keyboard input.
+   241	   * @param cols - measured column count.
+   242	   * @param rows - measured row count.
+   243	   */
+   244	  resize(cols: number, rows: number): void {
+   245	    const state = this.state.getSnapshot()
+   246	    const attachment = this.attachment
+   247	    if (!state.writable || state.info === undefined || attachment === undefined || attachment.signal.aborted) return
+   248	    if (state.info.cols === cols && state.info.rows === rows) return
+   249	    cols = Math.min(cols, state.environment?.maxCols ?? cols)
+   250	    rows = Math.min(rows, state.environment?.maxRows ?? rows)
+   251	    this.send(attachment, { type: 'resize', sequence: attachment.sequence + 1, cols, rows }, 0)
+   252	  }
+   253	
+   254	  private send(attachment: TerminalInputAttachment, command: TerminalInput, bytes: number): void {
+   255	    const frameBytes = new TextEncoder().encode(JSON.stringify(command)).byteLength + (attachment.window?.frameOverheadBytes ?? 0)
+   256	    if (attachment.bufferedBytes + frameBytes > (this.state.getSnapshot().environment?.maxBufferedBytes ?? 0)
+   257	      || (attachment.window !== undefined && frameBytes > attachment.window.maxBytes)) {
+   258	      this.failInput(new TerminalViewError('inputFull'))
+   259	      return
+   260	    }
+   261	    attachment.queued.pushBack({ command, inputBytes: bytes, frameBytes })
+   262	    attachment.sequence = command.sequence
+   263	    attachment.bytes += bytes
+   264	    attachment.bufferedBytes += frameBytes
+   265	    this.flushInput(attachment)
+   266	  }
+   267	
+   268	  private flushInput(attachment: TerminalInputAttachment): void {
+   269	    while (this.attachment === attachment && !attachment.signal.aborted && this.state.getSnapshot().writable) {
+   270	      const next = attachment.queued.popFront()
+   271	      if (next === undefined) return
+   272	      if (attachment.window !== undefined && attachment.inFlightBytes + next.frameBytes > attachment.window.maxBytes) {
+   273	        attachment.queued.pushFront(next)
+   274	        return
+   275	      }
+   276	      try { attachment.handle.send(next.command) }
+   277	      catch (error) { this.failInput(error); return }
+   278	      attachment.pending.set(next.command.sequence, { inputBytes: next.inputBytes, frameBytes: next.frameBytes })
+   279	      attachment.inFlightBytes += next.frameBytes
+   280	    }
+   281	  }
+   282	
+   283	  private failInput(error: unknown): void {
+   284	    this.fail(error)
+   285	    this.detach()
+   304	  /**
+   305	   * Explicitly terminate this view's process independently of its DOM lifetime.
+   306	   * @returns after Host process cleanup succeeds; failures remain retryable by the owner.
+   307	   */
+   308	  close(): Promise<void> {
+   309	    if (this.closing !== undefined) return this.closing
+   310	    this.patch({ phase: 'closing', writable: false, error: undefined, issue: undefined })
+   311	    this.detach()
+   312	    this.closing = (async () => {
+   313	      // Even a refused or lost creation response may leave an allocation to close.
+   314	      await this.creation
+   315	      valueOf(await this.remote.close(this.sessionId, this.id))
+   316	      this.inventory.remove(this.id)
+   317	      this.detach()
+   318	      this.patch({ phase: 'closed', writable: false })
+   319	    })().catch((error: unknown) => { this.closing = undefined; this.fail(error); throw error })
+   320	    return this.closing
+   321	  }
+   322	
+   323	  /**
+   324	   * Stop Client work on plugin unload without closing Host terminals.
+   325	   * @returns after active and previously detached stream iterators have closed.
+   326	   */
+   327	  async dispose(): Promise<void> {
+   328	    this.mounted = false
+   329	    this.lifetime.abort()
+   330	    this.detach()
+   331	    await Promise.all(this.detaching)
+   332	  }
+   333	
+   334	  private detach(): void {
+   335	    const previous = this.stream
+   336	    this.stream = undefined
+   337	    this.attachment = undefined
+   338	    this.pendingRender?.resolve()
+   339	    this.pendingRender = undefined
+   340	    if (previous !== undefined) {
+   341	      const cleanup = previous.dispose().finally(() => { this.detaching.delete(cleanup) })
+   342	      this.detaching.add(cleanup)
+   343	    }
+   344	  }
+   346	  private async consume(stream: RemoteStream<TerminalFrame>): Promise<void> {
+   347	    let generation = 0
+   348	    let sequence = 0
+   349	    try {
+   350	      for await (const item of stream) {
+   351	        if (this.stream !== stream) return
+   352	        const frame = item.value
+   353	        if (generation !== item.generation) {
+   354	          if (frame.type !== 'snapshot') throw new TerminalViewError('invalidOutput', 'Terminal output generation is missing its screen snapshot')
+   355	          generation = item.generation
+   356	          sequence = frame.sequence
+   357	          item.accept()
+   358	        } else if (frame.type === 'output') {
+   359	          if (frame.sequence !== sequence + 1) throw new TerminalViewError('invalidOutput', 'Terminal output sequence has a gap')
+   360	          sequence = frame.sequence
+   361	        } else if (frame.type === 'snapshot') throw new TerminalViewError('invalidOutput', 'Unexpected terminal screen snapshot')
+   362	        if (frame.type === 'ack') {
+   363	          const attachment = this.attachment
+   364	          /* v8 ignore next -- the physical opener retains its handle until this consumer advances. */
+   365	          if (attachment === undefined) throw new TerminalViewError('invalidOutput', 'Terminal acknowledgement has no attachment')
+   366	          const pending = attachment.pending.get(frame.sequence)
+   367	          if (frame.sequence !== attachment.acknowledged + 1 || pending === undefined) throw new TerminalViewError('invalidOutput', 'Terminal input acknowledgement is out of order')
+   368	          attachment.acknowledged = frame.sequence
+   369	          attachment.bytes -= pending.inputBytes
+   370	          attachment.bufferedBytes -= pending.frameBytes
+   371	          attachment.inFlightBytes -= pending.frameBytes
+   372	          attachment.pending.delete(frame.sequence)
+   373	          if (frame.refusal !== undefined) this.patch({ writable: false })
+   374	          this.flushInput(attachment)
+   375	          continue
+   376	        }
+   377	        if (frame.type !== 'output') {
+   378	          this.inventory.update(frame.info)
+   379	          this.patch({ info: frame.info, title: frame.info.title, phase: 'connected', writable: frame.info.state === 'running' && frame.writable })
+   380	        }
+   381	        if (frame.type !== 'state') {
+   382	          const revision = ++this.revision
+   383	          await new Promise<void>((resolve) => {
+   384	            this.pendingRender = { revision, resolve }
+   385	            const aborted = (): void => { this.acknowledge(revision) }
+   386	            item.signal.addEventListener('abort', aborted, { once: true })
+   387	            this.pendingRender.resolve = () => { item.signal.removeEventListener('abort', aborted); resolve() }
+   388	            this.patch({ render: { revision, frame } })
+   389	            if (item.signal.aborted) aborted()
+   390	          })
+   391	        }
+   392	      }
+   393	    } catch (error) {
+   394	      if (this.stream === stream) {
+   395	        if (this.state.getSnapshot().info?.state === 'exited') this.patch({ phase: 'closed', writable: false })
+   396	        else this.fail(error)
+   397	      }
+   398	    }
+   399	  }
+   400	
+   401	  private patch(patch: Partial<TerminalViewState>): void {
+   402	    if (this.lifetime.signal.aborted) return
+   403	    this.state.set({ ...this.state.getSnapshot(), ...patch })
+   404	  }
+   405	
+   406	  private fail(error: unknown): void {
+   407	    const failure = remoteErrorOf(error)
+   408	    const issue = failure?.code === 'terminal/view' ? failure.details.issue : failure?.code === 'terminal/limit-reached' ? 'terminalLimit' : failure?.code === 'terminal/unavailable' ? 'missingTerminal' : undefined
+   409	    if (!this.stopped() && issue === 'missingTerminal') this.inventory.remove(this.id)
+   410	    this.patch({ phase: isRemoteStreamCarrierFailure(error) ? 'disconnected' : 'failed', writable: false, issue, error: error instanceof Error ? error.message : String(error) })
+   411	  }

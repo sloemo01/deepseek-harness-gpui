@@ -1,0 +1,16 @@
+{"action": "runtime_script_start", "utc": "2026-11-29T09:01:07.508238Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T08:54:13.563823+00:00", "utc": "2026-11-29T09:01:07.559734Z"}
+{"action": "lock_busy", "owner": "lane=settings-chat-effects-popovers pid=18205 acquired=2026-11-29T09:00:57Z", "utc": "2026-11-29T09:01:07.559846Z"}
+{"action": "lock_acquired", "pid": 45573, "utc": "2026-11-29T09:01:18.162738Z"}
+{"action": "mock_launch", "pid": 47738, "port": 49377, "utc": "2026-11-29T09:01:18.166340Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet50-runtime/dsh-gpui", "launch_utc": "2026-11-29T09:01:18.421255Z", "utc": "2026-11-29T09:01:18.421312Z"}
+{"action": "launched", "launched_at": "2026-11-29T09:01:18.423633Z", "pid": 47790, "utc": "2026-11-29T09:01:18.423668Z"}
+{"action": "backend_ready_wait", "ready": true, "returncode": null, "utc": "2026-11-29T09:01:40.084307Z"}
+{"action": "screenshot", "bytes": 73373, "file": "01-initial.png", "screenshot_utc": "2026-11-29T09:01:44.972641Z", "sha256": "310fe736d601878641573c8a03f4c749d4ebfda28c753e757499df2dc166f701", "utc": "2026-11-29T09:01:44.972697Z", "window": [160, 190, 1280, 820], "window_id": "916"}
+{"action": "click", "label": "hero-composer-focus", "rx": 0.55, "ry": 0.48, "utc": "2026-11-29T09:01:45.112510Z", "x": 864, "y": 584}
+{"action": "type", "label": "primary", "text": "ESCAPETEST PRIMARY WRITE EVERY INTEGER FROM 1 THROUGH 1000 ONE PER LINE WITH NO ELLIPSIS NO ABBREVIATION NO SUMMARY CONTINUE UNTIL 1000 DO NOT USE TOOLS", "utc": "2026-11-29T09:01:45.394240Z"}
+{"action": "enter", "label": "primary-submit", "utc": "2026-11-29T09:01:45.717564Z"}
+{"action": "wait_timeout", "event_summary": {"assistant_interrupted": false, "files": [{"chars": 5046, "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-9ccb8a9b-2938-4a3e-b937-736457511d97/session.v4.jsonl.zstd"}], "primary_prompt_events": 5, "turn_end_reasons": [], "turn_start": 1}, "label": "primary-stream-started", "mock_counts": {"client_closed": 0, "request_complete": 0, "request_start": 0}, "utc": "2026-11-29T09:01:49.830525Z"}
+{"action": "runtime_exception", "error": "RuntimeError('primary stream did not start')", "utc": "2026-11-29T09:01:49.830660Z"}
+{"action": "kill_tree", "pids": [47812, 51735, 47790], "utc": "2026-11-29T09:01:49.840434Z"}
+{"action": "lock_release", "pid": 45573, "utc": "2026-11-29T09:01:51.055346Z"}

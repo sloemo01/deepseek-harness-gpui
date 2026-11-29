@@ -1,0 +1,28 @@
+date -u +%Y-%m-%dT%H:%M:%SZ # artifact initialized
+2026-11-29T08:40:39Z
+test -f /Users/devin/dsh-fleet50-runtime/build-manifest.json # initial freshness check
+ls: /Users/devin/dsh-fleet50-runtime/build-manifest.json: No such file or directory
+
+# Static exact-source extraction/comparison commands (representative exact forms)
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:crates/api/terminal-controller/src/units/u004b/terminal.rs > /tmp/dsh50-terminal-static/rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:crates/api/terminal-controller/src/units/u004b/controller.rs > /tmp/dsh50-terminal-static/rust/crates/api/terminal-controller/src/units/u004b/controller.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:crates/api/terminal-controller/src/units/u004b/shells.rs > /tmp/dsh50-terminal-static/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:crates/api/terminal-controller/src/units/u004c/model.rs > /tmp/dsh50-terminal-static/rust/crates/api/terminal-controller/src/units/u004c/model.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:crates/api/terminal-controller/src/units/u004c/client.rs > /tmp/dsh50-terminal-static/rust/crates/api/terminal-controller/src/units/u004c/client.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:crates/api/terminal-controller/src/units/u004c/inventory.rs > /tmp/dsh50-terminal-static/rust/crates/api/terminal-controller/src/units/u004c/inventory.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:crates/api/terminal-controller/src/units/u004c/roster.rs > /tmp/dsh50-terminal-static/rust/crates/api/terminal-controller/src/units/u004c/roster.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:apps/dsh-gpui/src/main.rs > /tmp/dsh50-terminal-static/rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2af33fae601a4cfcadca2582fa313f4737286564:apps/dsh-gpui/src/terminal.rs > /tmp/dsh50-terminal-static/rust/apps/dsh-gpui/src/terminal.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git diff 94dca89161d346718661593dcac0d0b06be36273..2af33fae601a4cfcadca2582fa313f4737286564 -- crates/api/terminal-controller apps/dsh-gpui > /tmp/dsh50-terminal-static/fleet45-to-candidate-terminal.diff
+
+# Manifest/binary verification command (executed 2026-11-29T08:54:18Z)
+python3 - <<'PY' /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/terminal-basic-lifecycle-residual
+# read /Users/devin/dsh-fleet50-runtime/build-manifest.json, sha256 both binaries, compare exact candidate/size/mtime, write binary-verification.json and build-manifest-copy.json
+PY
+
+# Runtime harness preparation and launch (no process launched before serialized lock acquisition)
+cp fleet47-terminal-basic-lifecycle-residual/{run-runtime-validation.sh,host_supervisor.py,probe_basic.py,probe_attach_abort.py,probe_lifecycle.py} .
+python3 - <<'PY'
+# rewrite fleet47 artifact/runtime/tmp paths to fleet50 exact artifact, /Users/devin/dsh-fleet50-runtime/dsh, /tmp/dsh50-terminal-basic-lifecycle-host, /tmp/dsh50-runtime-lock; chmod runner
+PY
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/terminal-basic-lifecycle-residual/run-runtime-validation.sh > logs/runner.out 2> logs/runner.err

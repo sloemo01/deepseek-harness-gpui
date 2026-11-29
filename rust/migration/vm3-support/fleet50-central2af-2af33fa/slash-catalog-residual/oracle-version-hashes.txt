@@ -1,0 +1,18 @@
+oracle_repo=/Users/devin/repos/deepseek-harness
+head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+relevant_status_lines=       0
+sha256:
+9ac016bff14781252421071054356e16c01a44fcadd09a6a6f45a01beaf6e2ac  packages/client/ui-commands/src/client/service.ts
+32cd42f283954e09d800d2db43121d357cd22c5ff2efd94e438f8f429d2e8ac2  packages/client/ui-commands/src/client/directory.ts
+5a4886b211519fa45310b4e5c57d63c21540cf56c2bdc5340b96f53490ae346e  packages/client/ui-commands/src/client/presentation.ts
+2f8ec1006b413451c8b591d3a0666068eda4c03f579a85eb9b6a35ceb9899a74  packages/client/ui-commands/src/client/popup.ts
+c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d  packages/client/ui-conversation/src/client/apply.ts
+f8a04f17261cb9c46b77859f565d2a0c8cd2200cc95483aa4890a797e0a9dd1f  packages/client/ui-model-selection/src/client/index.ts
+8820e7bfc0b519fb866dec3d9a335bcd4adc0471ee95ffee2fd4ac170d906e61  packages/client/ui-permission-presets/src/client/index.ts
+c45a7094682acc6cda0d3f559731dd12ffd403f6fbb29644f9002697a61ae940  packages/client/ui-skill/src/client/index.ts
+774e5e06527389ce1da808a8665295ee1ddc381b82424d0f36cd451723b33a3d  packages/client/ui-input-trigger/src/core/menu.ts
+880b29a45616a5ec3bdcc3af5a7c0b250297284eacc49f8d43fe46167ed71c72  packages/client/ui-input-trigger/src/client/MenuView.tsx
+9cd89ab9fcf9b9bbecddb4fe043e6e9a1935d289bd8515f62234ba374fb6acfd  packages/client/ui-conversation/src/client/input/facade.ts
+83178bd51fd4462eb158e65862c6908f5f981bc9c4ca3168644393208044dfda  packages/interaction/commands/src/types.ts
+2766558cd6f9d96d05c18baad522745f00e8adc21143fdec9edded05e8074270  packages/interaction/commands/src/builtin.ts
+bad1375ced3e83aeb27e0417877409b88487e35d2fd2bef885696ccdc19a2c67  packages/util/text-search/src/index.ts

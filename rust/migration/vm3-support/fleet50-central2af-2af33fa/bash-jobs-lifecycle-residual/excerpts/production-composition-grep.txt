@@ -1,0 +1,14 @@
+backend.rs contains 'run_in_background': NO MATCH
+backend.rs contains 'job_output': NO MATCH
+backend.rs contains 'job_list': NO MATCH
+backend.rs contains 'job_kill': NO MATCH
+backend.rs contains 'register_tool_jobs_tools': NO MATCH
+backend.rs contains 'BrowserJobsRegistryFacade': NO MATCH
+desktop.rs contains 'get::<ToolRegistry': NO MATCH
+desktop.rs contains 'get("tools")': NO MATCH
+desktop.rs contains 'JobsService': NO MATCH
+desktop.rs contains 'get::<LlmRuntime>("llm")': [168]
+desktop.rs contains 'PLUGIN_MANAGER_SERVICE_KEY': [183, 353, 358]
+desktop_remote.rs contains 'legacy_tools': NO MATCH
+desktop_remote.rs contains 'BrowserBackendOptions::default': [764, 2272]
+desktop_remote.rs contains 'compose_plugin_manager: false': [763, 2271]

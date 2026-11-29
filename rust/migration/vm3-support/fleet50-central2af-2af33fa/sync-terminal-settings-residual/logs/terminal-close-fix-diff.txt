@@ -1,0 +1,35 @@
+     pub async fn close(&self) -> Result<(), String> {
+         let _close_operation = self.close_lock.lock().await;
+         if self.state.get_snapshot().phase == TerminalViewPhase::Closed {
+             return Ok(());
+         }
+         self.patch(TerminalViewState {
+             phase: TerminalViewPhase::Closing,
+             writable: false,
+             error: None,
+             issue: None,
+             ..self.state.get_snapshot()
+         });
+         self.detach();
++        // Even a refused or lost creation response may leave an allocation to
++        // close. Join the refresh/create critical section before issuing close,
++        // matching the oracle's `await this.creation` ordering.
++        let _creation = self.operation_lock.lock().await;
+         match self.remote.close(&self.session_id, &self.id).await {
+             Ok(()) => {
+                 self.inventory.remove(&self.id);
+                 self.patch(TerminalViewState {
+                     phase: TerminalViewPhase::Closed,
+                     writable: false,
+                     ..self.state.get_snapshot()
+                 });
+                 Ok(())
+             }
+             Err(error) => {
+                 self.fail(&error);
+                 Err(error)
+             }
+         }
+     }
+ 
+     /// Stop Client work on plugin unload without closing Host terminals.

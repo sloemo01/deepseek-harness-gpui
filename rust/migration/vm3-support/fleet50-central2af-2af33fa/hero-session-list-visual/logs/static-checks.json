@@ -1,0 +1,107 @@
+{
+  "activity": {
+    "completed_after_running_line": 2985,
+    "pending_first_line": 2981,
+    "running_before_completed_line": 2983,
+    "running_loading_outline_line": 3015,
+    "running_size10_line": 3016,
+    "solid_dot_size6_line": 3036
+  },
+  "agent_preset_seat": {
+    "chevron_line": 500,
+    "chip_gap_line": 480,
+    "chip_height_line": 483,
+    "chip_max_width_line": 482,
+    "chip_min_width_line": 481,
+    "icon_line": 459,
+    "intro_animation_opacity_only": true
+  },
+  "blobs": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate": "b27fb4dcdc8e1c590b6f26800f80cd6ade0f85e5",
+      "fleet45": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "unchanged": false
+    },
+    "rust/crates/client/ui-agent-preset/src/units/u154a/style.rs": {
+      "candidate": "5d31c418e3be972d8ba428fafd68fedf84bd7a2b",
+      "fleet45": "8d40d0647832ac378d8688ae327e5d728b92bfb6",
+      "unchanged": false
+    },
+    "rust/crates/client/ui-agent-preset/src/units/u154a/views.rs": {
+      "candidate": "fed9f06f05730a969f327dc4c39b444656acd534",
+      "fleet45": "4e920a626d8cfc54bdf31f20a03786b0a11c75d0",
+      "unchanged": false
+    },
+    "rust/crates/client/ui-conversation/src/units/u117c/hero.rs": {
+      "candidate": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+      "fleet45": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+      "unchanged": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u117c/styles.rs": {
+      "candidate": "66a6e5876bf77e98782fd44f07be7d4a5369e825",
+      "fleet45": "66a6e5876bf77e98782fd44f07be7d4a5369e825",
+      "unchanged": true
+    },
+    "rust/crates/client/ui-core/src/layout/metrics.rs": {
+      "candidate": "8d85331f1dc0623627ca4f1c7a9f1312285569ab",
+      "fleet45": "8d85331f1dc0623627ca4f1c7a9f1312285569ab",
+      "unchanged": true
+    },
+    "rust/crates/client/ui-workspace/src/units/u165c/view.rs": {
+      "candidate": "cd08d0ce1d0138d73a76ee8ac199e155eeeb4aad",
+      "fleet45": "1c6af49da97a1eebf022db066718c9c356fcc1d7",
+      "unchanged": false
+    }
+  },
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "comparison_base_fleet45": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_utc": "2026-11-29T08:48:58Z",
+  "geometry_tokens": {
+    "focus_ring_width_value": "2.0",
+    "paint_inset_used_in_view": false,
+    "radius_md_value": "12.0",
+    "sidebar_paint_inset_value": "3.0",
+    "view_ring_inset_line": 3124
+  },
+  "hero": {
+    "agent_preset_after_row_close_line": 19502,
+    "composer_after_agent_preset_line": 19516,
+    "helper_accepts_agent_preset_line": 165,
+    "helper_actual_gap": "0.0",
+    "helper_oracle_gap_2": false,
+    "helper_used_in_main": false,
+    "integrated_row_gap_2": true,
+    "integrated_row_margin_top_4": true,
+    "integrated_row_min_w_zero_in_row_chain": false,
+    "integrated_row_padding_left_20": true,
+    "integrated_row_padding_right_16": true,
+    "row_to_agent_preset_chain_normalized_equal_to_fleet45": true
+  },
+  "session_rows": {
+    "actions_hidden_line": 1394,
+    "actions_visibility_only_line": 1395,
+    "archive_icon_size14_line": 1485,
+    "flat_loop_has_index_or_first_suppression": false,
+    "flat_loop_start_line": 2755,
+    "height_32_line": 1303,
+    "left_padding_focus_ring_inset_line": 1310,
+    "passive_pin_14_line": 1378,
+    "pin_action_icon_size14_line": 1532,
+    "radius_md_line": 1307,
+    "resting_hidden_on_group_hover_line": 1359,
+    "right_click_context_menu_line": 1593,
+    "session_ellipsis_size16_line": 1435,
+    "timestamp_fallback_line": 1352,
+    "unconditional_margin_top_line": 1306
+  },
+  "workspace_rows": {
+    "folder_hidden_on_hover_line": 1991,
+    "triangle_initial_hidden_line": 2001,
+    "triangle_size16_line": 2010,
+    "triangle_visibility_only_line": 2004,
+    "workspace_actions_hidden_line": 2040,
+    "workspace_actions_visibility_only_line": 2041,
+    "workspace_ellipsis_size16_line": 2083,
+    "workspace_new_chat_size14_line": 2114
+  }
+}

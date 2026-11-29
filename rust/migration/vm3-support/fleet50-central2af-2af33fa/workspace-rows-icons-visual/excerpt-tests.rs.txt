@@ -1,0 +1,41 @@
+    Waiting,
+    Unread,
+    Failed,
+}
+
+fn activity_marker(activity: SessionActivityKind, cx: &App) -> Option<AnyElement> {
+    let p = cx.theme().palette;
+    let color = match activity {
+        SessionActivityKind::Idle => return None,
+        SessionActivityKind::Running => {
+            use dsh_ui_prelude::gpui::{Animation, Transformation, radians, svg};
+            use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
+            use std::f32::consts::TAU;
+            return Some(
+                svg()
+                    .path(icon_asset_path("loading-outline", IconWeight::Regular))
+                    .size(px(10.0))
+                    .text_color(p.alias_label_tertiary)
+                    .with_animation(
+                        "session-running",
+                        Animation::new(Duration::from_millis(1500)).repeat(),
+                        |glyph, progress| {
+                            glyph.with_transformation(Transformation::rotate(radians(
+                                progress * TAU,
+                            )))
+                        },
+                    )
+                    .into_any_element(),
+            );
+        }
+        SessionActivityKind::Waiting => p.alias_state_warn_primary,
+        SessionActivityKind::Unread => p.alias_state_success_primary,
+        SessionActivityKind::Failed => p.alias_state_error_primary,
+    };
+    Some(
+        div()
+            .size(px(6.0))
+            .rounded_full()
+            .bg(color)
+            .into_any_element(),
+    )

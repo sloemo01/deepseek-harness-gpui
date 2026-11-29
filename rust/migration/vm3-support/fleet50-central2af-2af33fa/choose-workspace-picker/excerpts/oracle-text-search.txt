@@ -1,0 +1,70 @@
+--- 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/util/text-search/src/index.ts:92-110
+    92	/** Width- and diacritic-insensitive form that keeps case, so camel-case humps survive for word starts. */
+    93	function strip(value: string): string {
+    94	  // Printable ASCII has no width forms or combining marks, and most keys are ASCII.
+    95	  if (PRINTABLE_ASCII.test(value)) return value
+    96	  return value.normalize('NFKD').replace(DIACRITIC, '').normalize('NFKC').replace(STROKED_CHAR, char => STROKED[char] as string)
+    97	}
+    98	
+    99	/** Case-, width-, and diacritic-insensitive form used for substring tests. */
+   100	function fold(value: string): string {
+   101	  return strip(value).toLowerCase()
+   102	}
+   103	
+   104	/** One fuzzy key prepared at build; word starts and fuzzysort targets fill in on first fuzzy attempt. */
+   105	interface PreparedName {
+   106	  readonly stripped: string
+   107	  readonly folded: string
+   108	  /** Word-start positions of `stripped`, computed on the first fuzzy attempt. */
+   109	  starts: readonly number[] | undefined
+   110	  /** fuzzysort targets of `stripped` from one word start onward, prepared on first use. */
+
+--- 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/util/text-search/src/index.ts:138-155
+   138	function prepareKeys(keys: SearchKeys, reuse: Preparations | undefined, into: Preparations): PreparedKeys {
+   139	  const fuzzy = (keys.fuzzy ?? []).flatMap((value) => {
+   140	    if (value === undefined || value === '') return []
+   141	    let name = into.fuzzy.get(value) ?? reuse?.fuzzy.get(value)
+   142	    if (name === undefined) {
+   143	      const stripped = strip(value)
+   144	      name = { stripped, folded: stripped.toLowerCase(), starts: undefined, tails: new Map() }
+   145	    }
+   146	    into.fuzzy.set(value, name)
+   147	    return [name]
+   148	  })
+   149	  const substring = (keys.substring ?? []).flatMap((value) => {
+   150	    if (value === undefined || value === '') return []
+   151	    const folded = into.substring.get(value) ?? reuse?.substring.get(value) ?? fold(value)
+   152	    into.substring.set(value, folded)
+   153	    return [folded]
+   154	  })
+   155	  return { fuzzy, substring }
+
+--- 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/util/text-search/src/index.ts:178-205
+   178	/**
+   179	 * The best fuzzysort score of a term over the subsequences of `name` that start at a word start.
+   180	 * fuzzysort reports one alignment per target, so each word start whose character equals the term's
+   181	 * first character is tried as its own target.
+   182	 */
+   183	function fuzzyNameScore(term: Term, name: PreparedName): number | undefined {
+   184	  if (!inOrder(term.folded, name.folded)) return undefined
+   185	  if (name.starts === undefined) {
+   186	    const starts: number[] = []
+   187	    let index = 0
+   188	    for (const char of name.stripped) {
+   189	      if (wordStart(name.stripped, index)) starts.push(index)
+   190	      index += char.length
+   191	    }
+   192	    name.starts = starts
+   193	  }
+   194	  const first = codePointAt(term.stripped, 0).toLowerCase()
+   195	  let best: number | undefined
+   196	  for (const start of name.starts) {
+   197	    if (codePointAt(name.stripped, start).toLowerCase() !== first) continue
+   198	    let tail = name.tails.get(start)
+   199	    if (tail === undefined) {
+   200	      // An uncached target: fuzzysort's own target cache would grow with every distinct name for the process lifetime.
+   201	      tail = fuzzysort.prepare(name.stripped.slice(start))
+   202	      name.tails.set(start, tail)
+   203	    }
+   204	    const result = fuzzysort.single(term.stripped, tail)
+   205	    if (result !== null && wordStart(name.stripped, start + (result.indexes[0] as number))) {

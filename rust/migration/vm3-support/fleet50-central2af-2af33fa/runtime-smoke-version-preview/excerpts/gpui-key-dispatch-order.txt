@@ -1,0 +1,148 @@
+--- gpui-0.2.2 src/window.rs dispatch_key_event excerpt (read-only cargo registry)
+  3790	        let match_result = self.rendered_frame.dispatch_tree.dispatch_key(
+  3791	            currently_pending.keystrokes,
+  3792	            keystroke,
+  3793	            &dispatch_path,
+  3794	        );
+  3795	
+  3796	        if !match_result.to_replay.is_empty() {
+  3797	            self.replay_pending_input(match_result.to_replay, cx);
+  3798	            cx.propagate_event = true;
+  3799	        }
+  3800	
+  3801	        if !match_result.pending.is_empty() {
+  3802	            currently_pending.keystrokes = match_result.pending;
+  3803	            currently_pending.focus = self.focus;
+  3804	            currently_pending.timer = Some(self.spawn(cx, async move |cx| {
+  3805	                cx.background_executor.timer(Duration::from_secs(1)).await;
+  3806	                cx.update(move |window, cx| {
+  3807	                    let Some(currently_pending) = window
+  3808	                        .pending_input
+  3809	                        .take()
+  3810	                        .filter(|pending| pending.focus == window.focus)
+  3811	                    else {
+  3812	                        return;
+  3813	                    };
+  3814	
+  3815	                    let node_id = window.focus_node_id_in_rendered_frame(window.focus);
+  3816	                    let dispatch_path = window.rendered_frame.dispatch_tree.dispatch_path(node_id);
+  3817	
+  3818	                    let to_replay = window
+  3819	                        .rendered_frame
+  3820	                        .dispatch_tree
+  3821	                        .flush_dispatch(currently_pending.keystrokes, &dispatch_path);
+  3822	
+  3823	                    window.pending_input_changed(cx);
+  3824	                    window.replay_pending_input(to_replay, cx)
+  3825	                })
+  3826	                .log_err();
+  3827	            }));
+  3828	            self.pending_input = Some(currently_pending);
+  3829	            self.pending_input_changed(cx);
+  3830	            cx.propagate_event = false;
+  3831	            return;
+  3832	        }
+  3833	
+  3834	        for binding in match_result.bindings {
+  3835	            self.dispatch_action_on_node(node_id, binding.action.as_ref(), cx);
+  3836	            if !cx.propagate_event {
+  3837	                self.dispatch_keystroke_observers(
+  3838	                    event,
+  3839	                    Some(binding.action),
+  3840	                    match_result.context_stack,
+  3841	                    cx,
+  3842	                );
+  3843	                self.pending_input_changed(cx);
+  3844	                return;
+  3845	            }
+  3846	        }
+  3847	
+  3848	        self.finish_dispatch_key_event(event, dispatch_path, match_result.context_stack, cx);
+  3849	        self.pending_input_changed(cx);
+  3850	    }
+  3851	
+  3852	    fn finish_dispatch_key_event(
+  3853	        &mut self,
+  3854	        event: &dyn Any,
+  3855	        dispatch_path: SmallVec<[DispatchNodeId; 32]>,
+  3856	        context_stack: Vec<KeyContext>,
+  3857	        cx: &mut App,
+  3858	    ) {
+  3859	        self.dispatch_key_down_up_event(event, &dispatch_path, cx);
+  3860	        if !cx.propagate_event {
+  3861	            return;
+  3862	        }
+--- action handling
+  3992	    fn dispatch_action_on_node(
+  3993	        &mut self,
+  3994	        node_id: DispatchNodeId,
+  3995	        action: &dyn Action,
+  3996	        cx: &mut App,
+  3997	    ) {
+  3998	        let dispatch_path = self.rendered_frame.dispatch_tree.dispatch_path(node_id);
+  3999	
+  4000	        // Capture phase for global actions.
+  4001	        cx.propagate_event = true;
+  4002	        if let Some(mut global_listeners) = cx
+  4003	            .global_action_listeners
+  4004	            .remove(&action.as_any().type_id())
+  4005	        {
+  4006	            for listener in &global_listeners {
+  4007	                listener(action.as_any(), DispatchPhase::Capture, cx);
+  4008	                if !cx.propagate_event {
+  4009	                    break;
+  4010	                }
+  4011	            }
+  4012	
+  4013	            global_listeners.extend(
+  4014	                cx.global_action_listeners
+  4015	                    .remove(&action.as_any().type_id())
+  4016	                    .unwrap_or_default(),
+  4017	            );
+  4018	
+  4019	            cx.global_action_listeners
+  4020	                .insert(action.as_any().type_id(), global_listeners);
+  4021	        }
+  4022	
+  4023	        if !cx.propagate_event {
+  4024	            return;
+  4025	        }
+  4026	
+  4027	        // Capture phase for window actions.
+  4028	        for node_id in &dispatch_path {
+  4029	            let node = self.rendered_frame.dispatch_tree.node(*node_id);
+  4030	            for DispatchActionListener {
+  4031	                action_type,
+  4032	                listener,
+  4033	            } in node.action_listeners.clone()
+  4034	            {
+  4035	                let any_action = action.as_any();
+  4036	                if action_type == any_action.type_id() {
+  4037	                    listener(any_action, DispatchPhase::Capture, self, cx);
+  4038	
+  4039	                    if !cx.propagate_event {
+  4040	                        return;
+  4041	                    }
+  4042	                }
+  4043	            }
+  4044	        }
+  4045	
+  4046	        // Bubble phase for window actions.
+  4047	        for node_id in dispatch_path.iter().rev() {
+  4048	            let node = self.rendered_frame.dispatch_tree.node(*node_id);
+  4049	            for DispatchActionListener {
+  4050	                action_type,
+  4051	                listener,
+  4052	            } in node.action_listeners.clone()
+  4053	            {
+  4054	                let any_action = action.as_any();
+  4055	                if action_type == any_action.type_id() {
+  4056	                    cx.propagate_event = false; // Actions stop propagation by default during the bubble phase
+  4057	                    listener(any_action, DispatchPhase::Bubble, self, cx);
+  4058	
+  4059	                    if !cx.propagate_event {
+  4060	                        return;
+  4061	                    }
+  4062	                }
+  4063	            }
+  4064	        }

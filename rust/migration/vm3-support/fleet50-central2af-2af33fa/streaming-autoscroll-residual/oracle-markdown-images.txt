@@ -1,0 +1,44 @@
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-primitives/src/markdown/render.tsx:689-731
+   689	function MarkdownImage({ destination, alt, pathImages, streaming, inLink }: {
+   690	  destination: string
+   691	  alt: string
+   692	  pathImages: MarkdownPathImages | undefined
+   693	  streaming: boolean
+   694	  inLink: boolean
+   695	}): ReactNode {
+   696	  const { fileImages } = useMarkdownDelegate()
+   697	  const [load] = useState(nextImageLoad)
+   698	  const file = streaming ? undefined : parseFileLink(destination)
+   699	  const resolved = file === undefined ? undefined : fileImages?.resolve(file.path)
+   700	  const src = resolved === undefined ? imageSource(destination, pathImages, load) : freshImageUrl(resolved, load)
+   701	  if (src === undefined) return <span className={css.imageAlt}>{alt}</span>
+   702	  return <LoadedMarkdownImage key={src} src={src} alt={alt} destination={destination} preview={inLink ? undefined : fileImages} />
+   703	}
+   704	
+   705	function LoadedMarkdownImage({ src, alt, destination, preview }: {
+   706	  src: string
+   707	  alt: string
+   708	  destination: string
+   709	  preview: ReturnType<typeof useMarkdownDelegate>['fileImages']
+   710	}): ReactNode {
+   711	  const { getTriggerProps } = useMarkdownDelegate()
+   712	  const [failed, setFailed] = useState(false)
+   713	  const [open, setOpen] = useState(false)
+   714	  const close = useCallback(() => { setOpen(false) }, [])
+   715	  if (failed) return <span className={css.imageAlt}>{preview === undefined ? '' : `${preview.labels.failed} · `}{alt || destination}</span>
+   716	  const file = parseFileLink(destination)
+   717	  const contextMenuProps = getTriggerProps?.({ kind: 'image', url: src, ...(file === undefined ? {} : { path: file.path }) })
+   718	  const imageProps = { className: css.image, src, alt, onError: () => { setFailed(true) },
+   719	    loading: 'lazy' as const, decoding: 'async' as const, referrerPolicy: 'no-referrer' as const }
+   720	  if (preview === undefined) return <img {...imageProps} {...contextMenuProps} />
+   721	  const localFileName = file?.path.split(/[\\/]/u).at(-1)
+   722	  const urlFileName = destination.split('/').at(-1)?.split(/[?#]/u)[0]
+   723	  const exportName = localFileName || urlFileName || 'image'
+   724	  const img = <DraggableImage
+   725	    fileDrag={preview.fileDrag}
+   726	    {...imageProps}
+   727	    resourceAddress={file === undefined ? undefined : preview.resourceAddress?.(file.path)}
+   728	    name={exportName}
+   729	  />
+   730	  return <>
+   731	    <button type="button" className={css.imageButton} title={preview.labels.open}

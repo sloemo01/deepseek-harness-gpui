@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-11-29T08:50:53.429574+00:00",
+  "commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "backend_contains_commands_execute_literal": false,
+  "backend_contains_goals_get_literal": false,
+  "backend_contains_permission_presets_set_literal": false,
+  "desktop_contains_commands_execute_literal": false,
+  "desktop_contains_goals_get_literal": false,
+  "desktop_contains_permission_presets_set_literal": false,
+  "backend_command_runtime_refs": [
+    2223,
+    2544,
+    2634,
+    2635,
+    5070
+  ],
+  "source_index": [
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "sha256": "ecb0fc34ff33ac4fce981497e607000ce859e68687120f7df852bae69a4188b7",
+      "excerpt": "src/backend.excerpt.txt"
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "sha256": "ee12981ba84f2d8fd713609ebb402ef67d1e0eae1fca3dd7824105122c12035e",
+      "excerpt": "src/desktop_remote.excerpt.txt"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/remote.rs",
+      "sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "excerpt": "src/gpui_remote.excerpt.txt"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "sha256": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc",
+      "excerpt": "src/gpui_main.excerpt.txt"
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "sha256": "5107c99683ebceab1db4e6419108656867e815fa50d498ddcac41c1f3e806205",
+      "excerpt": "src/command_runtime.excerpt.txt"
+    },
+    {
+      "path": "rust/crates/goal/command-goal/src/units/u035b/mod.rs",
+      "sha256": "1da5a5629e8d92becce201d6f853b0082de5921b1fafc3192306194cc7d3a79d",
+      "excerpt": "src/command_goal.excerpt.txt"
+    },
+    {
+      "path": "rust/crates/interaction/permission-presets/src/units/u006b/service.rs",
+      "sha256": "82f995f780eb94ef62aaeb3b99477ee75851a72577e4df663acf2f91dd2b2480",
+      "excerpt": "src/permission_service.excerpt.txt"
+    },
+    {
+      "path": "rust/crates/plan/plan-mode/src/units/u032b/README.md",
+      "sha256": "8ad3e731f837031bb7d48949973a702164afe301c5eba7aff02a4afb1d31b6a3",
+      "excerpt": "src/plan_readme.excerpt.txt"
+    },
+    {
+      "path": "rust/migration/validation/gpui-desktop-backend-contract.md",
+      "sha256": "6603055021786aa20c27c2fd4a3b23df330fe15cc8f42f9e28aaa3d9aedb5459",
+      "excerpt": "src/backend_contract.excerpt.txt"
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "sha256": "96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032",
+      "excerpt": "src/inventory.excerpt.txt"
+    },
+    {
+      "path": "rust/crates/client/connection/src/host.rs",
+      "sha256": "0b68a12b2f80e725971d0eb8386ce2889fbfb05635cd29af2f6543b40f7328e2",
+      "excerpt": "src/host_connection.excerpt.txt"
+    }
+  ]
+}

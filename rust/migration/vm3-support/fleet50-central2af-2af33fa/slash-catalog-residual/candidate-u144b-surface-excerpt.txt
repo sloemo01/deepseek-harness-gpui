@@ -1,0 +1,136 @@
+--- rust/crates/client/ui-commands/src/units/u144b/surface.rs:1-135 at 2af33fae601a4cfcadca2582fa313f4737286564
+     1	//! Slash-command candidate synthesis, pick/enter decision tables, and
+     2	//! execution admission mapping: the pure decision surface of the oracle
+     3	//! `CommandUiRuntime` (`packages/client/ui-commands/src/client/service.ts`).
+     4	//! RPC, composer notices, token consumption, and popup wiring stay with the
+     5	//! session adapter; every admission ordering rule is decided here.
+     6	
+     7	use std::rc::Rc;
+     8	
+     9	use dsh_client_ui_input_trigger::units::u141b::{
+    10	    ClientSessionContext, CommandClaim, InputTriggerCandidate, SubmitEnvelope, TriggerPosition,
+    11	};
+    12	use dsh_util_text_search::units::u078a::{SearchKeys, TextSearchIndex};
+    13	
+    14	use super::{
+    15	    CommandUiRegistry, CommandUiSpec,
+    16	    catalog::{BuiltinCommand, CommandLocale, SlashCommandIcon, builtin_face, section_labels},
+    17	    directory::Descriptor,
+    18	    section_rows,
+    19	};
+    20	
+    21	/// The host input declaration of one effective command descriptor.
+    22	#[derive(Clone, Debug, Default, Eq, PartialEq)]
+    23	pub struct HostInput {
+    24	    /// Composer hint shown in the row and the claim.
+    25	    pub hint: Option<String>,
+    26	    /// Whether the command declares attachment acceptance.
+    27	    pub attachments: bool,
+    28	}
+    29	
+    30	/// The effective Host command descriptor projection the decision surface reads.
+    31	#[derive(Clone, Debug, Default, Eq, PartialEq)]
+    32	pub struct HostDescriptor {
+    33	    /// Stable plugin-owned identity; absent for definitions without identity-based client behavior.
+    34	    pub definition_id: Option<String>,
+    35	    /// Registered catalog name without the leading slash.
+    36	    pub name: String,
+    37	    /// Catalog description, kept for rows without a localized built-in face.
+    38	    pub description: Option<String>,
+    39	    /// Leading-input declaration; absent means a bare command.
+    40	    pub input: Option<HostInput>,
+    41	}
+    42	
+    43	impl Descriptor for HostDescriptor {
+    44	    fn name(&self) -> &str {
+    45	        &self.name
+    46	    }
+    47	
+    48	    fn definition_id(&self) -> Option<&str> {
+    49	        self.definition_id.as_deref()
+    50	    }
+    51	}
+    52	
+    53	/// The localized client face of one built-in Host command row.
+    54	#[derive(Clone, Debug, Eq, PartialEq)]
+    55	pub struct BuiltinFace {
+    56	    /// Localized menu row title.
+    57	    pub label: String,
+    58	    /// Localized menu row description.
+    59	    pub description: String,
+    60	    /// Oracle menu glyph identity.
+    61	    pub icon: SlashCommandIcon,
+    62	}
+    63	
+    64	/// Identify a first-party definition after scoped shadowing. Identity comes
+    65	/// from `definition_id`, never from the command's registered spelling.
+    66	pub fn builtin_command_name(descriptor: &HostDescriptor) -> Option<BuiltinCommand> {
+    67	    BuiltinCommand::ALL
+    68	        .into_iter()
+    69	        .find(|command| descriptor.definition_id.as_deref() == Some(command.definition_id()))
+    70	}
+    71	
+    72	/// Resolve the menu spelling of a menu-picked command in one shipped locale.
+    73	pub fn localized_claim_token(descriptor: &HostDescriptor, locale: CommandLocale) -> String {
+    74	    builtin_command_name(descriptor).map_or_else(
+    75	        || descriptor.name.clone(),
+    76	        |builtin| builtin_face(builtin, locale).token.to_string(),
+    77	    )
+    78	}
+    79	
+    80	/// The shipped first-party host catalog in the oracle's Host registration
+    81	/// order. Real sessions should prefer their effective `commands/list` catalog;
+    82	/// this is the exact fallback/projection for composing and offline renderers.
+    83	pub fn shipped_host_catalog() -> Vec<HostDescriptor> {
+    84	    let input = |hint: &str, attachments: bool| {
+    85	        Some(HostInput {
+    86	            hint: Some(hint.to_string()),
+    87	            attachments,
+    88	        })
+    89	    };
+    90	    vec![
+    91	        HostDescriptor {
+    92	            definition_id: Some(BuiltinCommand::Compact.definition_id().to_string()),
+    93	            name: "compact".to_string(),
+    94	            description: Some("Compact older conversation history".to_string()),
+    95	            input: None,
+    96	        },
+    97	        HostDescriptor {
+    98	            definition_id: Some(BuiltinCommand::Export.definition_id().to_string()),
+    99	            name: "export".to_string(),
+   100	            description: Some("Download this Session log as a ZIP archive".to_string()),
+   101	            input: None,
+   102	        },
+   103	        HostDescriptor {
+   104	            definition_id: Some(BuiltinCommand::Feedback.definition_id().to_string()),
+   105	            name: "feedback".to_string(),
+   106	            description: Some("Record feedback about this session".to_string()),
+   107	            input: input("<text>", false),
+   108	        },
+   109	        HostDescriptor {
+   110	            definition_id: Some(BuiltinCommand::Goal.definition_id().to_string()),
+   111	            name: "goal".to_string(),
+   112	            description: Some("Set or view the goal for a long-running task".to_string()),
+   113	            input: input("[<objective>|clear|edit <objective>|pause|resume]", true),
+   114	        },
+   115	        HostDescriptor {
+   116	            definition_id: Some(BuiltinCommand::Permission.definition_id().to_string()),
+   117	            name: "permission".to_string(),
+   118	            description: Some(
+   119	                "Switch the permission preset (sandbox mode + approval policy)".to_string(),
+   120	            ),
+   121	            input: input("<preset>", false),
+   122	        },
+   123	        HostDescriptor {
+   124	            definition_id: Some(BuiltinCommand::Plan.definition_id().to_string()),
+   125	            name: "plan".to_string(),
+   126	            description: Some("Enter or leave plan mode".to_string()),
+   127	            input: input("[off|message]", true),
+   128	        },
+   129	    ]
+   130	}
+   131	
+   132	/// Candidate synthesis failure: a client contribution shadowed a host command.
+   133	#[derive(Clone, Debug, Eq, PartialEq)]
+   134	pub struct CandidateCollision(pub String);
+   135	

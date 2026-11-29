@@ -1,0 +1,16 @@
+--- candidate rust/migration/validation/gpui-desktop-backend-contract.md lines 30-36
+   30	Logical streams: `terminal/attach` `{agentId,id}` bidirectional; `terminal/retain` `{sessionId,id}` downstream; `terminal/watch` `{sessionId}` downstream.
+   31	
+   32	### Commands and interaction
+   33	
+   34	- `commands/list` `{agentId}` is composed and has runtime evidence in `desktop_remote_commands_list_serves_the_session_command_catalog`.
+   35	- `commands/execute` `{agentId,line,submittedAttachments}` is consumed by the shell but is **not composed**; residual gap GPUI-BC-004. The command runtime exists, but no production `CommandAgent` adapter is composed, so registering it would have been a stub.
+   36	- `permissionPresets/catalog` `{}` is composed when a permission-preset profile contribution exists.
+--- candidate rust/migration/validation/gpui-desktop-backend-contract.md lines 60-66
+   60	| ID | Endpoint(s) | shell call shape | vm5 implementation requirement |
+   61	|---|---|---|---|
+   62	| GPUI-BC-001 | `account/getNotifications`, `account/getNotificationContent`, `account/reportNotificationEvent` | `{client}` or `{id,client}` / `{id,event,client}` | Implement oracle DeepSeek-account notification validation, polling/content cache lifecycle, locale/client metadata, unauthorized behavior, and reporting semantics. This is substantial, not a route alias. |
+   63	| GPUI-BC-002 | `subagents/prompt` | `{request}` | Implement a live subagent controller and preserve child-session/task event ownership. |
+   64	| GPUI-BC-003 | `subagents/interruptByUser` | `{childSessionId}` | Same live subagent controller. |
+   65	| GPUI-BC-004 | `commands/execute` | `{agentId,line,submittedAttachments}` | Compose a production `CommandAgent` adapter over a live session/agent; do not register a placeholder. |
+   66	| GPUI-BC-005 | `permissionPresets/set` | `{request}` | Bridge real `LiveSession` objects to `PermissionSession` and compose `PermissionPresetService::set_preset` so durable `permission/preset`, sandbox, and approval events are appended exactly once. |

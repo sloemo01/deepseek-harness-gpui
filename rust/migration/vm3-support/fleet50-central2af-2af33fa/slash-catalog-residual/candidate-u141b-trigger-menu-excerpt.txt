@@ -1,0 +1,126 @@
+--- rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:471-515 at 2af33fae601a4cfcadca2582fa313f4737286564
+   471	/// Detect a trigger token at the caret under the guard tier.
+   472	pub fn detect_trigger(draft: &str, caret: usize, guard: TriggerGuard) -> Option<TriggerHit> {
+   473	    if guard.tier == GuardTier::Frozen {
+   474	        return None;
+   475	    }
+   476	    let caret = floor_char_boundary(draft, caret);
+   477	    if let Some((start, query, quoted)) = active_at_token(draft, caret) {
+   478	        return Some(TriggerHit {
+   479	            trigger: TriggerChar::At,
+   480	            query,
+   481	            quoted,
+   482	            position: token_position(draft, start),
+   483	            span: TokenSpan {
+   484	                start,
+   485	                end: caret,
+   486	                draft_rev: 0,
+   487	            },
+   488	        });
+   489	    }
+   490	    let mut index = caret;
+   491	    while let Some((slash_index, ch)) = prev_char(draft, index) {
+   492	        if ch.is_whitespace() {
+   493	            return None;
+   494	        }
+   495	        if ch != '/' {
+   496	            index = slash_index;
+   497	            continue;
+   498	        }
+   499	        if guard.tier != GuardTier::Claimed && boundary_ok(draft, slash_index) {
+   500	            return Some(TriggerHit {
+   501	                trigger: TriggerChar::Slash,
+   502	                query: draft.get(slash_index + 1..caret)?.to_string(),
+   503	                quoted: false,
+   504	                position: token_position(draft, slash_index),
+   505	                span: TokenSpan {
+   506	                    start: slash_index,
+   507	                    end: caret,
+   508	                    draft_rev: 0,
+   509	                },
+   510	            });
+   511	        }
+   512	        index = slash_index;
+   513	    }
+   514	    None
+   515	}
+
+--- rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:588-665 at 2af33fae601a4cfcadca2582fa313f4737286564
+   588	/// Pure menu reducer. Stale/no-op events return an equal state; callers can
+   589	/// skip republishing by equality. Generation fencing, auto-close, stale rows,
+   590	/// and shared pointer/keyboard highlight semantics match the TypeScript reducer.
+   591	pub fn menu_reduce(state: &MenuState, event: MenuEvent) -> MenuState {
+   592	    match event {
+   593	        MenuEvent::Hit(hit) => {
+   594	            let Some(hit) = hit else { return closed(state) };
+   595	            MenuState {
+   596	                open: true,
+   597	                hit: Some(hit),
+   598	                generation: state.generation + 1,
+   599	                groups: state
+   600	                    .groups
+   601	                    .iter()
+   602	                    .cloned()
+   603	                    .map(|mut group| {
+   604	                        group.status = MenuGroupStatus::Pending;
+   605	                        group
+   606	                    })
+   607	                    .collect(),
+   608	                highlight: state.highlight.clone(),
+   609	            }
+   610	        }
+   611	        MenuEvent::SourceSettled {
+   612	            generation,
+   613	            source,
+   614	            items,
+   615	        } => {
+   616	            if !state.open || generation != state.generation {
+   617	                return state.clone();
+   618	            }
+   619	            let Some(index) = state.groups.iter().position(|group| group.source == source) else {
+   620	                return state.clone();
+   621	            };
+   622	            let mut groups = state.groups.clone();
+   623	            groups[index].status = MenuGroupStatus::Ready;
+   624	            groups[index].items = items;
+   625	            if all_ready_empty(&groups) {
+   626	                return closed(state);
+   627	            }
+   628	            let highlight = state
+   629	                .highlight
+   630	                .as_ref()
+   631	                .and_then(|highlight| valid_highlight(highlight, &groups))
+   632	                .or_else(|| first_highlight(&groups));
+   633	            MenuState {
+   634	                groups,
+   635	                highlight,
+   636	                ..state.clone()
+   637	            }
+   638	        }
+   639	        MenuEvent::SourceFailed { generation, source } => {
+   640	            if !state.open || generation != state.generation {
+   641	                return state.clone();
+   642	            }
+   643	            if !state.groups.iter().any(|group| group.source == source) {
+   644	                return state.clone();
+   645	            }
+   646	            let groups: Vec<_> = state
+   647	                .groups
+   648	                .iter()
+   649	                .filter(|group| group.source != source)
+   650	                .cloned()
+   651	                .collect();
+   652	            if groups.is_empty() || all_ready_empty(&groups) {
+   653	                return closed(state);
+   654	            }
+   655	            let highlight = state
+   656	                .highlight
+   657	                .as_ref()
+   658	                .and_then(|highlight| valid_highlight(highlight, &groups))
+   659	                .or_else(|| first_highlight(&groups));
+   660	            MenuState {
+   661	                groups,
+   662	                highlight,
+   663	                ..state.clone()
+   664	            }
+   665	        }

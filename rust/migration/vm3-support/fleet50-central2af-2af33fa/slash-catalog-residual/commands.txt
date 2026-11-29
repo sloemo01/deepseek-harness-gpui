@@ -1,0 +1,98 @@
+# slash-catalog-residual exact command/operation audit (times UTC)
+
+Artifacts root abbreviation: $ART=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/slash-catalog-residual
+Rust clone abbreviation: $R=/Users/devin/repos/deepseek-harness-gpui
+TypeScript oracle abbreviation: $O=/Users/devin/repos/deepseek-harness
+Exact candidate abbreviation: $C=2af33fae601a4cfcadca2582fa313f4737286564
+
+## Directory, freshness, and process discipline
+
+mkdir -p "$ART"
+test -e /Users/devin/dsh-fleet50-runtime/build-manifest.json
+ls -la /Users/devin/dsh-fleet50-runtime 2>&1 || true
+# A once-per-minute shell loop appended JSON records to $ART/manifest-poll.log while static validation ran.
+# Its PID was recorded in $ART/manifest-poll.pid and it was stopped after 12 absent-manifest attempts.
+pid=$(cat "$ART/manifest-poll.pid"); kill "$pid"
+# No mkdir /tmp/dsh50-runtime-lock was performed because no dsh/dsh-gpui/app process was launched.
+
+## Immutable candidate object verification and exact-source inspection
+
+git -C "$R" cat-file -e "$C^{commit}"
+git -C "$R" show "$C:rust/apps/dsh-gpui/src/main.rs"
+git -C "$R" show "$C:rust/apps/dsh-gpui/Cargo.toml"
+git -C "$R" show "$C:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs"
+git -C "$R" show "$C:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs"
+git -C "$R" show "$C:rust/crates/client/ui-commands/src/units/u144b/mod.rs"
+git -C "$R" show "$C:rust/crates/client/ui-commands/src/units/u144b/popup.rs"
+git -C "$R" show "$C:rust/crates/client/ui-commands/src/units/u144b/surface.rs"
+git -C "$R" show "$C:rust/crates/client/ui-commands/src/units/u144b/directory.rs"
+git -C "$R" show "$C:rust/crates/client/ui-commands/src/units/u144b/skill_menu.rs"
+git -C "$R" show "$C:rust/crates/client/ui-commands/src/units/u144b/catalog.rs"
+git -C "$R" show "$C:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs"
+git -C "$R" show "$C:rust/crates/util/text-search/src/units/u078a/mod.rs"
+git -C "$R" show "$C:rust/crates/client/web/src/lib.rs"
+git -C "$R" show "$C:rust/crates/client/web/src/browser_app.rs"
+
+# Exact-tree negative/positive greps used for exact-source-grep.txt included these forms:
+git -C "$R" grep -n 'definitionId\|definition_id\|resolve_native_command' "$C" -- rust/apps/dsh-gpui/src/main.rs
+git -C "$R" grep -n 'dsh_client_ui_commands\|dsh-client-ui-commands' "$C" -- rust/apps/dsh-gpui
+git -C "$R" grep -n 'PopupSelectController\|PopupSelectBehavior\|ModelPopupBehavior' "$C" -- rust/apps/dsh-gpui
+git -C "$R" grep -n 'menu_reduce\|seed_groups\|GuardTier::Frozen' "$C" -- rust/apps/dsh-gpui
+git -C "$R" grep -n 'commands/change\|command_catalog.remove\|skill_catalog.remove\|command_catalog.clear\|skill_catalog.clear' "$C" -- rust/apps/dsh-gpui/src/main.rs
+git -C "$R" grep -n 'name: "file"\|name: "model"' "$C" -- rust/apps/dsh-gpui/src/main.rs
+
+## fleet48 continuity and exact candidate regression comparison
+
+git -C "$R" show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs
+git -C "$R" diff --stat 95f4830e7a686e3877023d3e25579d64674e42f2 "$C" -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/Cargo.toml rust/crates/client/ui-commands rust/crates/client/ui-input-trigger rust/crates/client/ui-model-selection rust/crates/util/text-search
+git -C "$R" diff -U4 95f4830e7a686e3877023d3e25579d64674e42f2 "$C" -- rust/apps/dsh-gpui/src/main.rs
+# Focused regression hunks were extracted into fleet48-to-fleet50-regression-hunks.diff.
+
+## Oracle version and exact oracle source inspection
+
+git -C "$O" rev-parse HEAD
+git -C "$O" status --porcelain
+shasum -a 256 "$O/packages/client/ui-commands/src/client/service.ts" "$O/packages/client/ui-commands/src/client/directory.ts" "$O/packages/client/ui-commands/src/client/presentation.ts" "$O/packages/client/ui-input-trigger/src/core/menu.ts" "$O/packages/util/text-search/src/index.ts"
+sed -n '220,290p' "$O/packages/client/ui-commands/src/client/service.ts"
+sed -n '1,180p' "$O/packages/client/ui-commands/src/client/directory.ts"
+sed -n '1,120p' "$O/packages/client/ui-commands/src/client/presentation.ts"
+sed -n '1,230p' "$O/packages/client/ui-commands/src/client/popup.ts"
+sed -n '280,330p' "$O/packages/client/ui-conversation/src/client/apply.ts"
+sed -n '530,570p' "$O/packages/client/ui-conversation/src/client/apply.ts"
+sed -n '110,190p' "$O/packages/client/ui-model-selection/src/client/index.ts"
+sed -n '175,215p' "$O/packages/client/ui-permission-presets/src/client/index.ts"
+sed -n '130,270p' "$O/packages/client/ui-skill/src/client/index.ts"
+sed -n '1,160p' "$O/packages/client/ui-input-trigger/src/core/menu.ts"
+sed -n '120,170p' "$O/packages/client/ui-input-trigger/src/client/MenuView.tsx"
+sed -n '80,115p' "$O/packages/client/ui-conversation/src/client/input/facade.ts"
+sed -n '240,275p' "$O/packages/client/ui-conversation/src/client/input/facade.ts"
+sed -n '470,510p' "$O/packages/client/ui-conversation/src/client/input/facade.ts"
+sed -n '170,240p' "$O/packages/util/text-search/src/index.ts"
+sed -n '45,80p' "$O/packages/interaction/commands/src/types.ts"
+sed -n '1,70p' "$O/packages/interaction/commands/src/builtin.ts"
+
+## Mechanical fuzzy-ranking comparison
+
+node "$ART/compare-textsearch.mjs" > "$ART/textsearch-comparison.stdout" 2> "$ART/textsearch-comparison.stderr"
+# The script wrote $ART/textsearch-comparison.json and was rerun during final validation.
+
+## Artifact generation and validation
+
+python3 - <<'PY'
+# assembled defects.json, pass-fail-matrix.json, and result.json from exact-source findings
+PY
+python3 - <<'PY'
+# assembled runtime-status.json from manifest-poll.log and final manifest existence check
+PY
+python3 -m json.tool "$ART/result.json" >/dev/null
+python3 -m json.tool "$ART/defects.json" >/dev/null
+python3 -m json.tool "$ART/pass-fail-matrix.json" >/dev/null
+python3 -m json.tool "$ART/runtime-status.json" >/dev/null
+wc -l "$ART/evidence.md"
+ls -la "$ART"
+
+## Prohibited actions audit
+
+# Not run: cargo build/test/check/clippy, pnpm install/test/build, broad test suites, dependency installation.
+# Not run: git checkout/switch/commit/push or PR creation.
+# No product source files were written. No runtime process was launched. No binary or large runtime state was copied into artifacts.

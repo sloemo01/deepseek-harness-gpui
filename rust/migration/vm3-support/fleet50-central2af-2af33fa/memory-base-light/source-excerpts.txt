@@ -1,0 +1,278 @@
+===== rust/migration/validation/memory-rss-harness/src/lib.rs:14-20 =====
+    14	use std::thread::sleep;
+    15	use std::time::{Duration, Instant};
+    16	
+    17	pub const DEFAULT_TOTAL_RSS_BUDGET_MIB: f64 = 150.0;
+    18	pub const DEFAULT_QUIESCENT_GROWTH_BUDGET_MIB: f64 = 16.0;
+    19	
+    20	#[derive(Clone, Debug)]
+
+===== rust/migration/validation/README.md:30-37 =====
+    30	## Whole-app memory RSS gate
+    31	
+    32	`memory-rss-harness` launches the real `dsh-gpui` shell and `dsh` Host in an
+    33	isolated desktop profile, waits for Host readiness, samples the complete
+    34	process tree with `ps`, enforces the 150 MiB base/light-use whole-app RSS
+    35	budget and a bounded quiescent-growth budget, then verifies process-tree
+    36	cleanup. Release binaries are required by default because the product budget
+    37	is a release-build contract.
+
+===== rust/apps/dsh/src/runtime_boot.rs:386-470 =====
+   386	/// Materialize the admitted legacy workspace payload selected by the composed
+   387	/// inventory. Packaged installations already carry compiled packages; source
+   388	/// checkouts do not, so the compatibility boundary builds the same ESM package
+   389	/// shape once per immutable source fingerprint below the Harness home.
+   390	fn materialize_legacy_payload(
+   391	    install_directory: &Path,
+   392	    home: &Path,
+   393	    entries: &[String],
+   394	) -> Result<Option<Vec<(String, PathBuf, Option<String>)>>> {
+   395	    if entries.is_empty()
+   396	        || !install_directory.join("packages").is_dir()
+   397	        || !install_directory.join("vendor").is_dir()
+   398	    {
+   399	        return Ok(None);
+   400	    }
+   401	    let output_parent = home.join("legacy-plugin-payload");
+   402	    std::fs::create_dir_all(&output_parent)
+   403	        .with_context(|| format!("create {}", output_parent.display()))?;
+   404	    let _lock = legacy_payload_lock(&output_parent)?;
+   405	    let script_path = output_parent.join("legacy-payload-materializer.mjs");
+   406	    std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
+   407	        .with_context(|| format!("write {}", script_path.display()))?;
+   408	    let installation_package =
+   409	        std::fs::read_to_string(install_directory.join("apps/cli/package.json"))
+   410	            .ok()
+   411	            .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+   412	            .and_then(|manifest| manifest.get("name")?.as_str().map(str::to_owned))
+   413	            .unwrap_or_else(|| "@deepseek-ai/dsh".to_owned());
+   414	    let config = serde_json::json!({
+   415	        "sourceRoot": install_directory,
+   416	        "outputParent": output_parent,
+   417	        "entries": entries,
+   418	        "installationPackage": installation_package,
+   419	    });
+   420	    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+   421	    std::fs::write(&config_path, serde_json::to_vec(&config)?)
+   422	        .with_context(|| format!("write {}", config_path.display()))?;
+   423	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   424	        .filter(|value| !value.is_empty())
+   425	        .map(PathBuf::from)
+   426	        .unwrap_or_else(|| PathBuf::from("node"));
+   427	    let output = Command::new(&node)
+   428	        .arg(&script_path)
+   429	        .arg(&config_path)
+   430	        .output()
+   431	        .with_context(|| format!("spawn {}", node.display()))?;
+   432	    if !output.status.success() {
+   433	        return Err(anyhow!(
+   434	            "legacy payload materialization failed: {}",
+   435	            String::from_utf8_lossy(&output.stderr)
+   436	        ));
+   437	    }
+   438	    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+   439	    let line = stdout
+   440	        .lines()
+   441	        .rev()
+   442	        .find(|line| !line.trim().is_empty())
+   443	        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
+   444	    let report: serde_json::Value = serde_json::from_str(line)
+   445	        .with_context(|| format!("parse legacy payload materializer report {line:?}"))?;
+   446	    if let Some(missing) = report
+   447	        .get("missing")
+   448	        .and_then(serde_json::Value::as_array)
+   449	        .filter(|missing| !missing.is_empty())
+   450	    {
+   451	        return Err(anyhow!(
+   452	            "legacy payload materialization could not resolve source modules: {}",
+   453	            serde_json::to_string(missing)?
+   454	        ));
+   455	    }
+   456	    let packages = report
+   457	        .get("packages")
+   458	        .and_then(serde_json::Value::as_array)
+   459	        .ok_or_else(|| anyhow!("legacy payload materializer report has no packages"))?
+   460	        .iter()
+   461	        .filter_map(|package| {
+   462	            let name = package.get("name")?.as_str()?.to_owned();
+   463	            let dir = PathBuf::from(package.get("dir")?.as_str()?);
+   464	            let version = package
+   465	                .get("version")
+   466	                .and_then(serde_json::Value::as_str)
+   467	                .map(str::to_owned);
+   468	            Some((name, dir, version))
+   469	        })
+   470	        .collect::<Vec<_>>();
+
+===== rust/apps/dsh/src/runtime_boot.rs:995-1010 =====
+   995	    let path = home.join("legacy-runtime-resolution-loader.mjs");
+   996	    std::fs::write(&path, source).with_context(|| format!("write {}", path.display()))?;
+   997	    Ok(path)
+   998	}
+   999	
+  1000	fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
+  1001	    let mut config = NodeJsBridgeConfig::default();
+  1002	    if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
+  1003	        config.node_bin = PathBuf::from(node);
+  1004	    }
+  1005	    if let Some(loader) = loader {
+  1006	        config.node_args.push("--experimental-loader".into());
+  1007	        config.node_args.push(loader.to_string_lossy().into_owned());
+  1008	    }
+  1009	    Arc::new(NodeJsBridge::new(config))
+  1010	}
+
+===== rust/apps/dsh/src/runtime_boot.rs:1057-1103 =====
+  1057	    let inventory = app_boot::inventory_composition(&composition, &registry);
+  1058	    let mut legacy_entry_names = BTreeSet::new();
+  1059	    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+  1060	    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+  1061	    tracing::info!(
+  1062	        legacy_entries = legacy_entries.len(),
+  1063	        "profile boot: materializing legacy payload"
+  1064	    );
+  1065	    let materialized =
+  1066	        materialize_legacy_payload(&options.install_directory, &options.home, &legacy_entries)?;
+  1067	    tracing::info!(
+  1068	        packages = materialized.as_ref().map_or(0, Vec::len),
+  1069	        "profile boot: legacy payload settled"
+  1070	    );
+  1071	
+  1072	    let install_anchor = install_anchor(&options.install_directory);
+  1073	    let resolution_profile = app_boot::profile::load_profile_directory(
+  1074	        "dsh",
+  1075	        &composition.directory,
+  1076	        &install_anchor,
+  1077	        true,
+  1078	    )
+  1079	    .map_err(|message| anyhow!(message))?;
+  1080	    let mut resolution = app_boot::profile::create_runtime_resolution(
+  1081	        &install_anchor,
+  1082	        Some(&resolution_profile),
+  1083	        &options.home,
+  1084	    )
+  1085	    .map_err(|message| anyhow!(message))?;
+  1086	    if let Some(materialized) = &materialized {
+  1087	        overlay_materialized_payload(&mut resolution, &install_anchor, materialized);
+  1088	    }
+  1089	    let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
+  1090	        dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
+  1091	            resolution: Some(resolution.clone()),
+  1092	        },
+  1093	    );
+  1094	    let packages = resolution
+  1095	        .entries
+  1096	        .iter()
+  1097	        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
+  1098	        .collect();
+  1099	    let resolution_loader = write_resolution_loader(&options.home, &resolution)?;
+  1100	    let node_bridge = bridge_with_loader(Some(&resolution_loader));
+  1101	    let bridge: Arc<dyn JsBridge> = node_bridge.clone();
+  1102	    let facade = JsCompatFacade::new(bridge.clone());
+  1103	    let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
+
+===== rust/apps/dsh/src/runtime_boot.rs:1198-1234 (no metadata-worker retirement present) =====
+  1198	    if let (Some(approval), Some(agents)) = (
+  1199	        booted.runtime.get::<ApprovalService>("approval"),
+  1200	        booted.runtime.get::<LiveAgentRegistry>("agents"),
+  1201	    ) {
+  1202	        node_bridge.set_approval_handler(Some(Arc::new(JsApprovalBridgeHandler::new(
+  1203	            approval,
+  1204	            (*agents).clone(),
+  1205	        ))));
+  1206	    }
+  1207	    if let (Some(agents), Some(subagents), Some(credentials)) = (
+  1208	        booted.runtime.get::<LiveAgentRegistry>("agents"),
+  1209	        booted
+  1210	            .runtime
+  1211	            .get::<NativeSubagentService>("subagents.runtime"),
+  1212	        booted
+  1213	            .runtime
+  1214	            .get::<HarnessCredentialService>("credentials"),
+  1215	    ) {
+  1216	        install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents, credentials);
+  1217	    }
+  1218	    warnings.extend(
+  1219	        booted
+  1220	            .warnings
+  1221	            .iter()
+  1222	            .map(|warning| format!("{}: {}", warning.id, warning.message)),
+  1223	    );
+  1224	    let boot_diff = app_boot::boot_diff(&inventory, &booted.activations);
+  1225	    Ok(RuntimeBoot {
+  1226	        booted,
+  1227	        warnings,
+  1228	        inventory,
+  1229	        boot_diff,
+  1230	        permission_presets,
+  1231	        ready,
+  1232	        exit_requests,
+  1233	    })
+  1234	}
+
+===== rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:136-147 =====
+   136	function ensureTypescript() {
+   137	  const toolsDir = path.join(outputParent, '.build-tools');
+   138	  const moduleDir = path.join(toolsDir, 'node_modules/typescript');
+   139	  if (!fs.existsSync(path.join(moduleDir, 'package.json'))) {
+   140	    fs.mkdirSync(toolsDir, { recursive: true });
+   141	    fs.writeFileSync(path.join(toolsDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   142	    const rootManifest = readJson(path.join(sourceRoot, 'package.json'));
+   143	    const typescriptSpec = lockedVersion('.', 'typescript') || rootManifest.devDependencies?.typescript || rootManifest.dependencies?.typescript || '6.0.3';
+   144	    const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   145	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', `typescript@${typescriptSpec}`], { cwd: toolsDir });
+   146	  }
+   147	  return createRequire(import.meta.url)(moduleDir);
+
+===== rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:383-389 =====
+   383	try {
+   384	  fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   385	  const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   386	  const installs = [...externalInstalls.entries()].map(([dep, version]) => `${dep}@${version}`);
+   387	  if (installs.length) {
+   388	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', ...installs], { cwd: tmpDir });
+   389	  }
+
+===== oracle apps/desktop/README.md:110,116,118,122-127 =====
+   110	Desktop carries independent Python, Node.js and pnpm distributions. Python includes numpy, pandas, python-docx, python-pptx, openpyxl, Pillow, lxml and XlsxWriter with their complete dependencies. The `load_workspace_dependencies` tool installs this payload offline on first use under `$DSH_HOME/dsh-runtimes/dsh-primary-runtime` (normally `~/.dsh/dsh-runtimes/dsh-primary-runtime`) and returns absolute interpreter, pnpm script and library paths plus `pythonDistributions`, the bundled distribution names and versions. The version report excludes user-installed additions. Office tasks prefer these libraries unless user or workspace instructions select another environment. Execute the pnpm script with the returned Node executable. The returned Node library directory is reserved for bundled libraries, not pnpm's global installation directory.
+   116	The private Desktop `runtime/bin` directory is added only to package-installation processes, not the Host PATH inherited by PTC and agent shells. This tool does not change PATH, environment variables or user package-manager configuration. pnpm retains its own defaults and user settings for global packages, executable entries and its store, including native errors when the environment does not support global installation. There is no separate dependency updater. [The primary-runtime decision](../../.agents/notes/implemented/feature/2026-09-14-desktop-primary-runtime.md) records these choices.
+   118	Node prepares the bundled interpreters and Python libraries without a system Python or pip. [The download lock](../../scripts/primary-runtime/lock.json) pins interpreter archives, Python distribution versions and target-specific wheel URLs and hashes; the shared builder resolves pnpm from the root development dependency pin. The root package-manager version and the Desktop pin are checked for agreement. Wheel filenames and distribution versions must agree for every target. Preserve key order within the selected target, wheel records and distribution map, plus wheel-entry order; these affect payload identity, while top-level lock key order does not. Library wheels unpack into site-packages, retaining auxiliary files under each wheel's `.data/scripts` directory without generating command wrappers. Other installation schemes are rejected. macOS signs the versioned Python executable once, retaining the [two interpreter aliases](../../packages/skill/tool-workspace-dependencies/README.md) in external resources and installed copies. POSIX native-target checks require relative interpreter aliases. All native-target checks exercise command names, child execution and a pip-enabled venv, verify the locked wheel set and versions, permit the interpreter's bundled pip, and check the Python version, Office document read/write operations and dependency completeness without writing bytecode after staging cleanup and again after macOS signing. The standalone Node executable receives the JIT entitlement required by V8; the x64 target also receives `com.apple.security.cs.allow-unsigned-executable-memory` for executable code pages, including under Rosetta. ARM64 Node and Office helpers retain JIT-only permissions. Cross-target execution and signed installation require the target release host. Both `dev:desktop` and `start:desktop` prepare `.desktop-build/targets/<target>/runtime/primary-runtime` before launching Electron; first use may download locked dependencies. An unfinished preparation cannot report a successful launcher exit.
+   122	| Decision | Why | Direct consequence |
+   123	|---|---|---|
+   124	| Release identity | The shell API, Web client, backend, and plugin graph are qualified as one combination; independent versions would create untested combinations and ambiguous update availability. | Electron and `@deepseek-ai/dsh` always have the same exact version. A dsh upgrade is a Desktop release, even when the shell code is unchanged. |
+   125	| Runtime | The application must run without a system Node.js or pnpm installation. | dsh runs under Electron with `ELECTRON_RUN_AS_NODE=1` and `--expose-internals` and every package operation uses the bundled pnpm. Package-manager configuration and the Host environment follow the user's settings. Package scripts use a `node` shell launcher that forwards to Electron. |
+   126	| Package sources | Core installation at startup adds work even when offline. | `app.asar/dsh` carries a complete production dependency tree; the profile installs only external plugins. |
+   127	| State ownership | Sharing executable dependency graphs would let CLI and Desktop change each other's dsh, Cordis, plugin, or native-module versions, while two desktop processes could race on the same profile. | Electron acquires its process-lifetime single-instance lock before any profile access and exclusively owns `$DSH_HOME/profiles/desktop` plus its package-manager state. CLI and Desktop share supported product data under `$DSH_HOME`, but never executable packages, plugin activation, lockfiles, or `node_modules`. |
+
+===== README.md:18-24,57 =====
+    18	## Operational hardening plan
+    19	
+    20	The rewrite is explicitly designed around user-reported operational pain in the original application, especially memory and process behavior. The hard product target is a base/light-use native application below **150 MiB RSS**, with no uncontrolled memory spillover or hidden growth:
+    21	
+    22	- bounded host history and request residency;
+    23	- bounded persistence, cold search, indexing, and rebuild work;
+    24	- bounded transcript, terminal, catalog, scrollback, media, and diagnostic memory;
+    57	- memory hardening now has its first measured baseline: debug whole-process-tree RSS peaked at **177.8 MiB** with only **0.1–0.2 MiB** quiescent growth and passing process-tree cleanup after two unbounded notification channels were bounded. This is not release compliance: the sub-150MiB target applies to optimized release builds, which still must be measured, and interactive transcript/terminal/workspace memory coverage remains incomplete;
+
+===== memory-composition-audit.md:31-41,101-110 =====
+    31	- The host spawns **one** lazily-created `node` worker
+    32	  (`crates/cordis/src/js_bridge/node_worker.rs` — spawned on first use, not at
+    33	  process start; reused for every activation, never per-session).
+    34	- An idle Node.js 22+ process has a **floor of ~40 MiB ps RSS / ~12.7 MiB
+    35	  physical footprint** on macOS arm64 (verified with a bare `node -e` REPL:
+    36	  40.1 MiB RSS regardless of `--max-semi-space-size` /
+    37	  `--max-old-space-size`). V8 isolate + ICU + openssl baseline; GC tuning
+    38	  flags do not lower the floor measurably.
+    39	- The bridge worker is observed at 43.5 MiB RSS / 12.7 MiB footprint after
+    40	  booting the desktop profile, i.e. the product plugins it hosts add only
+    41	  ~3 MiB over the bare runtime floor at idle.
+   101	No cheap bounded fix survives oracle-fidelity review: the regression is the
+   102	cost of the wave making the real composition actually run — dominantly one
+   103	structural Node.js compatibility process (real pressure ~12.7 MiB, ps-RSS
+   104	attribution 43.5 MiB) plus GPU/text working set in the shell. The honest
+   105	levers remaining are structural and large: (1) migrate more legacy rows to
+   106	native factories so the bridge can eventually retire, and (2) decide whether
+   107	the 150 MiB budget is a ps-RSS budget (in which case every spawned process
+   108	pays ~30 MiB of shared-page attribution) or a physical-footprint budget
+   109	(under which the whole app already sits at ~69 MiB). Both decisions exceed
+   110	this lane's scope.

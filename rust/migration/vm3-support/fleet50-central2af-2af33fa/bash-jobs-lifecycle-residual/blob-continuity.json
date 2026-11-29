@@ -1,0 +1,79 @@
+{
+  "backend": {
+    "path": "rust/apps/web/src/backend.rs",
+    "fleet48_sha256": "0a92f41ed39492dab3ff0af9a26eb676fbf938556e19657cdc1df8e0d18500f9",
+    "candidate_sha256": "ecb0fc34ff33ac4fce981497e607000ce859e68687120f7df852bae69a4188b7",
+    "byte_identical_to_fleet48": false,
+    "existed_in_fleet48": true
+  },
+  "desktop": {
+    "path": "rust/apps/dsh/src/desktop.rs",
+    "fleet48_sha256": "46b03d99183c0787957fa67ef4000f5dad170eaef7881ba23eba8c02e8bd68c4",
+    "candidate_sha256": "365a9f2869022a1f8709105f614db20e8fc92633780a6a176eb0d5baff6b0f5d",
+    "byte_identical_to_fleet48": false,
+    "existed_in_fleet48": true
+  },
+  "desktop_remote": {
+    "path": "rust/apps/dsh/src/desktop_remote.rs",
+    "fleet48_sha256": "071f7cca4dbcf7f777462719ac20225f784c242728fa241b6fd92ad0f625f049",
+    "candidate_sha256": "ee12981ba84f2d8fd713609ebb402ef67d1e0eae1fca3dd7824105122c12035e",
+    "byte_identical_to_fleet48": false,
+    "existed_in_fleet48": true
+  },
+  "sandbox_factories": {
+    "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+    "fleet48_sha256": "3fa15d91cfc9ef76663995b4b1bfb81f82dbc7004b075deb1a6a2dedb30708d0",
+    "candidate_sha256": "d4a1f6eeb646e52101219a52c2fe0674a7f5833baff0bdcecba8fe636366a1cb",
+    "byte_identical_to_fleet48": false,
+    "existed_in_fleet48": true
+  },
+  "jobs_factories": {
+    "path": "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs",
+    "fleet48_sha256": "9b5e843bde3a85a7f691337d6607f12795a55f7b726d813e34626eea6ba73d20",
+    "candidate_sha256": "b5268f2da703eb3267c4f7c9e2c6182aad977dce812b1c5088c75278c5af92f9",
+    "byte_identical_to_fleet48": false,
+    "existed_in_fleet48": true
+  },
+  "tool_jobs_execute": {
+    "path": "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs",
+    "fleet48_sha256": "fb70fc3fd3b2a664dcf759e62d67556351e73abe53584c245ec85f0f6afad4e6",
+    "candidate_sha256": "fb70fc3fd3b2a664dcf759e62d67556351e73abe53584c245ec85f0f6afad4e6",
+    "byte_identical_to_fleet48": true,
+    "existed_in_fleet48": true
+  },
+  "jobs_registry": {
+    "path": "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs",
+    "fleet48_sha256": "80fc6db89b7e486701fc03e12ec6dcab445bebc18b6c03c8497a47423de04a9d",
+    "candidate_sha256": "54bea31308ee1ff168c807061fa0615bfd1229fd0800f9ff7d0c61328dfdd763",
+    "byte_identical_to_fleet48": false,
+    "existed_in_fleet48": true
+  },
+  "bash_local_process": {
+    "path": "rust/crates/shell/bash-local/src/units/u110b/process.rs",
+    "fleet48_sha256": "6f84c3254eb3e6ab7ec63af4bdee0e2e10caad21766c5be4689b51658904620f",
+    "candidate_sha256": "6f84c3254eb3e6ab7ec63af4bdee0e2e10caad21766c5be4689b51658904620f",
+    "byte_identical_to_fleet48": true,
+    "existed_in_fleet48": true
+  },
+  "bash_sandbox": {
+    "path": "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs",
+    "fleet48_sha256": "c027f193adda3744b08251285e11b18c7d2ce9f1467e95a5bc99c197aa72d717",
+    "candidate_sha256": "c027f193adda3744b08251285e11b18c7d2ce9f1467e95a5bc99c197aa72d717",
+    "byte_identical_to_fleet48": true,
+    "existed_in_fleet48": true
+  },
+  "shell_env": {
+    "path": "rust/crates/shell/shell-env/src/units/u114a/mod.rs",
+    "fleet48_sha256": "3bbcf5f204df532a8b58a7a1f9f39800f73737769e8e0faf833c03071fe5c389",
+    "candidate_sha256": "3bbcf5f204df532a8b58a7a1f9f39800f73737769e8e0faf833c03071fe5c389",
+    "byte_identical_to_fleet48": true,
+    "existed_in_fleet48": true
+  },
+  "boot_factories": {
+    "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+    "fleet48_sha256": "36aa4a6a522036ca219acf02e235f261f3f75e5f484723ef0e1ab40bbe42cfa5",
+    "candidate_sha256": "3be9e8357c7b2519edc65dd89021c07e5ef4672ead6445101efcf568d296e7e1",
+    "byte_identical_to_fleet48": false,
+    "existed_in_fleet48": true
+  }
+}

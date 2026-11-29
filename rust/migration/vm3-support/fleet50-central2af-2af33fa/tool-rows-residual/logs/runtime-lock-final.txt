@@ -1,0 +1,9 @@
+2026-11-29T08:54:04Z serialization lock check
+lock: /tmp/dsh50-runtime-lock exists
+owner:
+lane=memory-payload-node-attribution
+pid=25604
+acquired=2026-11-29T08:53:28Z
+process:
+25604 SN 00:45 /bin/bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/memory-payload-node-attribution/run_measurement_locked.sh
+action: lock not stolen; no dsh/dsh-gui/app process launched by tool-rows-residual

@@ -1,0 +1,50 @@
+--- 94dca89
++++ 2af33fa
+@@ -16,11 +16,7 @@
+                         .h(px(56.0))
+                         .mb(px(16.0))
+                         .text_color(p.specific_guide_hero)
+-                        .child(inline_svg_current_color(
+-                            GUIDE_COMPASS_SVG,
+-                            56.0,
+-                            p.specific_guide_hero,
+-                        )),
++                        .child(icon("compass-outline").size(56.0).color(p.specific_guide_hero)),
+                 );
+ 
+             let trigger = div()
+@@ -238,6 +234,7 @@
+                         .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                         .on_click(cx.listener(|this, _, _, cx| {
+                             this.open_files_page();
++                            this.sync_workspace_watch(cx);
+                             cx.notify();
+                         }))
+                         .child(
+@@ -247,7 +244,7 @@
+                                 .h(px(26.0))
+                                 .items_center()
+                                 .justify_center()
+-                                .child(inline_svg(GUIDE_FILES_ARTWORK_SVG, 26.0)),
++                                .child(guide_artwork("guide-files", 26.0)),
+                         )
+                         .child(
+                             div()
+@@ -304,7 +301,7 @@
+                             .h(px(26.0))
+                             .items_center()
+                             .justify_center()
+-                            .child(inline_svg(TERMINAL_ARTWORK_SVG, 26.0)),
++                            .child(guide_artwork("guide-terminal", 26.0)),
+                     )
+                     .child(card_text)
+                     .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
+@@ -343,7 +340,7 @@
+                         .h(px(26.0))
+                         .items_center()
+                         .justify_center()
+-                        .child(inline_svg(GUIDE_MORE_ARTWORK_SVG, 22.0)),
++                        .child(guide_artwork("guide-more", 22.0)),
+                 )
+                 .child(
+                     div()

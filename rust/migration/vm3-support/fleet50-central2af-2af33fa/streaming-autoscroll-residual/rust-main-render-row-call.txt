@@ -1,0 +1,16 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:19972-19986
+ 19972	                    {
+ 19973	                        div()
+ 19974	                            .pl(px((depth as f32) * 16.0))
+ 19975	                            .child(skill_entity)
+ 19976	                            .into_any_element()
+ 19977	                    } else {
+ 19978	                        render_row_with_interactions(
+ 19979	                            &transcript_rows[index],
+ 19980	                            compaction_bindings[index].as_ref(),
+ 19981	                            turn_tail_interaction.as_ref(),
+ 19982	                            system_prompt_interaction.as_ref(),
+ 19983	                            process_interaction.as_ref(),
+ 19984	                            cx,
+ 19985	                        )
+ 19986	                    }

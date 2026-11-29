@@ -1,0 +1,40 @@
+{
+  "generated_at": "2026-11-29T08:49:52.612582Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "method": "read-only exact-candidate git show/git grep; mechanical oracle comparison; no mutable candidate source used",
+  "runtime_manifest": "/Users/devin/dsh-fleet50-runtime/build-manifest.json absent",
+  "runtime_execution": false,
+  "defect_ids": [
+    "CEF50-01",
+    "CEF50-02",
+    "CEF50-03",
+    "CEF50-04",
+    "CEF50-05",
+    "CEF50-06",
+    "CEF50-07",
+    "CEF50-08"
+  ],
+  "key_static_facts": {
+    "commands_execute_server_composition": "absent; migration validation doc exact candidate lines 35 and 65 acknowledge not composed",
+    "backend_command_runtime": "Backend creates private empty CommandRuntime at backend.rs:2544 and serves commands/list from it at :5063-5070",
+    "boot_command_runtime": "boot CommandsPlugin creates separate CommandRuntime at factories.rs:1011-1014 and mirrors legacy registrations into it at :992-999",
+    "mirror_agent_shape": "js_mirror.rs:83-100 projects only id/sessionId/session.id",
+    "compact_service_projection": "none in node_worker.rs:4708-4773; lookup fallback at :4798-4809",
+    "feedback_session_append": "not present on mirrored plain session object",
+    "gpui_unmatched": "main.rs:12116-12136 handles only Err, dropping Ok(false)",
+    "menu_download": "main.rs:20139-20149 fixed pretty JSON write",
+    "archive_bridge": "node_worker.rs:5995-5999 buffers complete response arrayBuffer and base64",
+    "desktop_auth": "no authentication-desktop composition grep hit; desktop.rs:166-168 secret only in RPC admission"
+  },
+  "oracle_references": {
+    "commands": "packages/interaction/commands/src/index.ts:314-320,360-430",
+    "compact": "packages/compaction/command-compact/src/index.ts:60-79,89-108",
+    "feedback": "packages/feedback/command-feedback/src/index.ts:59-64,74-82,118-127",
+    "export_command": "packages/session-query/session-log-export/src/index.ts:70-103",
+    "export_client": "packages/session-query/session-log-export/src/client/index.ts:62-84",
+    "download_controller": "packages/session-query/session-log-export/src/client/controller.ts:113-126",
+    "archive_stream": "packages/session-query/session-log-export/src/archive.ts:620-690",
+    "desktop_auth": "packages/host/authentication-desktop/src/index.ts:23-41"
+  }
+}

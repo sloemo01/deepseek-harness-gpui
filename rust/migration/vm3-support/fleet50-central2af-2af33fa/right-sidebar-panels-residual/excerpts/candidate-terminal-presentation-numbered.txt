@@ -1,0 +1,111 @@
+   220	fn capture_encoded_screen(parser: &EmulatorParser) -> String {
+   221	    let mut encoded = String::new();
+   222	    let mut capture = vt100::capture::BasicFormattedCaptureState::new();
+   223	    let _ = parser.screen().write_contents_formatted_basic(
+   224	        &mut encoded,
+   225	        vt100::capture::BasicFormattedCaptureRange::Full(&mut capture),
+   226	    );
+   227	    encoded
+   228	}
+   229	
+   230	/// Per-occurrence emulator and mount ownership for one controller view.
+   231	pub struct TerminalPresentation {
+   232	    parser: EmulatorParser,
+   233	    acknowledged_revision: u64,
+   234	    resize_pending: Option<(usize, usize)>,
+   235	    scroll_follow: TerminalScrollFollow,
+   236	    detach: Option<Box<dyn FnOnce()>>,
+   237	}
+   238	
+   239	impl Default for TerminalPresentation {
+   240	    fn default() -> Self {
+   241	        Self {
+   242	            parser: parser(80, 24, 0),
+   243	            acknowledged_revision: 0,
+   244	            resize_pending: None,
+   245	            scroll_follow: TerminalScrollFollow::default(),
+   246	            detach: None,
+   247	        }
+   248	    }
+   249	}
+   250	
+   251	impl TerminalPresentation {
+   252	    /// Mount the controller view once for this sidebar occurrence. The returned
+   253	    /// detach ownership stays with the presentation, so hiding a tab never
+   254	    /// accidentally terminates its Host process.
+   255	    pub fn mount(&mut self, view: &Arc<TerminalView>) {
+   256	        if self.detach.is_none() {
+   257	            self.detach = Some(view.mount());
+   258	        }
+   259	    }
+   260	
+   261	    /// Detach the UI attachment while leaving the Host process retained.
+   262	    pub fn unmount(&mut self) {
+   263	        if let Some(detach) = self.detach.take() {
+   264	            detach();
+   265	        }
+   266	    }
+   267	
+   268	    /// Apply the oldest unacknowledged controller frame exactly once. vt100
+   269	    /// parsing is synchronous in the native renderer, so acknowledgement is
+   270	    /// issued only after the complete frame has entered the emulator.
+   271	    pub fn apply_render(&mut self, view: &TerminalView, state: &HostViewState) -> bool {
+   272	        let Some(render) = state.render.clone() else {
+   273	            return false;
+   274	        };
+   275	        if render.revision <= self.acknowledged_revision {
+   276	            return false;
+   277	        }
+   278	        match render.frame {
+   279	            TerminalFrame::Snapshot {
+   280	                screen,
+   281	                info,
+   282	                input_window: _,
+   283	                ..
+   284	            } => {
+   285	                let scrollback = state.environment.as_ref().map_or(0, |env| env.scrollback);
+   286	                self.parser = parser(info.cols, info.rows, scrollback);
+   287	                self.parser.process(screen.as_bytes());
+   288	                if self.resize_pending == Some((info.cols, info.rows)) {
+   289	                    self.resize_pending = None;
+   290	                }
+   291	            }
+   292	            TerminalFrame::Output { data, .. } => {
+   293	                if let Some(info) = state.info.as_ref() {
+   294	                    self.resize_local(info.cols, info.rows);
+   295	                    if self.resize_pending == Some((info.cols, info.rows)) {
+   296	                        self.resize_pending = None;
+   297	                    }
+   298	                }
+   299	                self.parser.process(data.as_bytes());
+   300	            }
+   301	            TerminalFrame::State { .. } | TerminalFrame::Ack { .. } => {}
+   302	        }
+   303	        self.acknowledged_revision = render.revision;
+   304	        view.acknowledge(render.revision);
+   305	        true
+   306	    }
+   307	
+   308	    /// Resize the local emulator before sending the corresponding controller
+   309	    /// resize, matching xterm's fit ordering in the oracle.
+   310	    pub fn resize_host(&mut self, cols: usize, rows: usize) {
+   311	        self.resize_pending = Some((cols, rows));
+   312	        self.resize_local(cols, rows);
+   313	    }
+   314	
+   315	    pub fn resize_pending(&self) -> Option<(usize, usize)> {
+   316	        self.resize_pending
+   317	    }
+   318	
+   319	    pub fn resize_local(&mut self, cols: usize, rows: usize) {
+   320	        self.parser.set_size(
+   321	            NonZeroU16::new(rows.max(1) as u16).expect("terminal rows"),
+   322	            NonZeroU16::new(cols.max(2) as u16).expect("terminal cols"),
+   323	        );
+   324	    }
+   325	
+   326	    /// Update bottom-follow state from the current fixed-height scroll viewport.
+   327	    pub fn observe_scroll(&mut self, top: f32, bottom: f32) {
+   328	        self.scroll_follow.observe(top, bottom);
+   329	    }
+   330	

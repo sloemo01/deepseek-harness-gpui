@@ -1,0 +1,72 @@
++    receipt_id: Option<String>,
++    inline: bool,
++        (self.inline || self.receipt_id.is_some()) && !self.uploading && self.failure.is_none()
+-                receipt_id: value.receipt_id.as_str().to_owned(),
+-                receipt_id: value.receipt_id.as_str().to_owned(),
+-                    receipt_id,
++            NativePromptAttachmentPart::Receipt(receipt_id) => {
+-                    receipt_id: api::FileUploadReceiptId(receipt_id.clone()),
++                    receipt_id: api::FileUploadReceiptId::new(receipt_id.clone()),
+-                if let Some(receipt_id) = uploads
+-                        receipt_id: api::FileUploadReceiptId(receipt_id.to_owned()),
+-fn inline_svg(svg: &'static str, size: f32) -> gpui::Img {
+-fn inline_svg_current_color(svg: &str, size: f32, color: gpui::Rgba) -> gpui::Img {
+-    composer_upload_denied: bool,
+-            composer_upload_denied: false,
++            "composer-attachment/progress" => {
++            "composer-attachment/settled" => {
++                            attachment.receipt_id = Some(receipt.to_owned());
+-        self.composer_upload_denied = !access;
+-        if files.is_empty() || self.composer_upload_denied {
+-    fn pick_composer_files(&mut self, cx: &mut Context<Self>) {
+-        if self.composer_upload_denied || self.composer_controller.is_none() {
+-        let reply = cx.prompt_for_paths(PathPromptOptions {
+-            self.pick_composer_files(cx);
++                    projection.refusal = None;
++    fn intake_composer_paths(&mut self, paths: &[std::path::PathBuf], cx: &mut Context<Self>) {
++        let noncontinuable_child = self
++        if noncontinuable_child {
++            let inline = media.is_some() && !ordinary_session;
++                receipt_id: None,
++                inline,
++                uploading: !inline,
++                progress: (!inline).then_some(0.0),
++            if !inline {
++                    method: "composer-attachment/progress",
++                method: "composer-attachment/settled",
++                || (!attachment.inline
++                    && attachment.receipt_id.is_none()
++                if attachment.inline {
++                        attachment.receipt_id.clone().unwrap_or_default(),
++                        id: attachment.receipt_id.clone().unwrap_or_default(),
+-                        "guide" => inline_svg_current_color(
+-                        "files" => inline_svg(GUIDE_FILES_ARTWORK_SVG, 16.0).into_any_element(),
+-                        "browser" => inline_svg(GUIDE_BROWSER_ARTWORK_SVG, 16.0).into_any_element(),
+-                        .child(inline_svg_current_color(
+-                                .child(inline_svg(GUIDE_FILES_ARTWORK_SVG, 26.0)),
+-                            .child(inline_svg(TERMINAL_ARTWORK_SVG, 26.0)),
+-                        .child(inline_svg(GUIDE_MORE_ARTWORK_SVG, 22.0)),
+-                Some(DraftFileUpload::Ready { receipt_id, .. }) => {
+-                    projection_key.push_str(&format!("r{receipt_id};"))
+-            let refusal = match upload {
+-            item.refusal = refusal;
+-        let accepting = !self.composer_upload_denied && self.composer_controller.is_some();
+-            .id("composer-attachments")
+-            upload_denied: self.composer_upload_denied,
+-            file_intake_available: session_present && self.composer_controller.is_some(),
++            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
++            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
++                                        this.intake_composer_paths(&paths, cx);
++                                        this.intake_composer_paths(&paths, cx);
++    fn composer_attachment_state_mirrors_upload_and_inline_readiness() {
++            receipt_id: None,
++            inline: false,
++        attachment.receipt_id = Some("receipt".into());
++        let inline = NativeComposerAttachment {
++            receipt_id: None,
++            inline: true,
++        assert!(inline.ready());
++        assert!(matches!(inline.upload_state(), ComposerUploadState::Ready));
+-/// row remain inline-image drafts and do not hold submission.
+-                receipt_id: "receipt".into(),
+-                receipt_id: "receipt".into(),

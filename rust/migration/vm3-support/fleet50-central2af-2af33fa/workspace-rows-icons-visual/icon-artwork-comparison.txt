@@ -1,0 +1,9 @@
+folder-close: pass size=16.0 regular=True medium=True
+folder-open: pass size=16.0 regular=True medium=True
+triangle-right-fill: pass size=14.0 regular=True medium=True
+ellipsis-outline: pass size=16.0 regular=True medium=True
+new-chat-outline: pass size=16.0 regular=True medium=True
+pin-fill: pass size=16.0 regular=True medium=True
+pin-outline: pass size=16.0 regular=True medium=True
+archive-outline: pass size=20.0 regular=True medium=True
+unarchive-outline: pass size=20.0 regular=True medium=True

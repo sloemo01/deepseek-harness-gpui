@@ -1,0 +1,6 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:109-113
+   109	use dsh_client_ui_chat::units::u115a::transcript::{
+   110	    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+   111	    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+   112	    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
+   113	};

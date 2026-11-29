@@ -1,0 +1,7 @@
+SHELLS: [{"path": "/opt/homebrew/bin/bash", "args": ["-i"], "name": "bash"}, {"path": "/bin/zsh", "args": ["-i"], "name": "zsh"}]
+CREATED: {"id": "lane-e2e-terminal", "title": "zsh", "shell": {"path": "/bin/zsh", "args": ["-i"], "name": "zsh"}, "cwd": "/private/tmp/dsh50-terminal-basic-lifecycle-host/workspace", "cols": 80, "rows": 24, "state": "running", "exitCode": null, "origin": "user", "control": "user"}
+SNAPSHOT writable: True
+ACK: {"type": "ack", "sequence": 1}
+OUTPUT MARKER SEEN seq 11
+CLOSED
+DONE

@@ -1,0 +1,112 @@
+  4280	        }
+  4281	        let command_name = token.trim_start_matches('/');
+  4282	        let command = session_command_catalog(state)
+  4283	            .unwrap_or_else(|| {
+  4284	                [
+  4285	                    "goal",
+  4286	                    "plan",
+  4287	                    "feedback",
+  4288	                    "compact",
+  4289	                    "permission",
+  4290	                    "export",
+  4291	                ]
+  4292	                .into_iter()
+  4293	                .map(|name| SlashCommandDescriptor {
+  4294	                    name: name.to_owned(),
+  4295	                    description: String::new(),
+  4296	                    has_input: matches!(name, "goal" | "plan" | "feedback"),
+  4297	                    hint: None,
+  4298	                })
+  4299	                .collect()
+  4300	            })
+  4301	            .into_iter()
+  4302	            .find(|row| row.name == command_name);
+  4303	        if let Some(command) = command {
+  4304	            if command.has_input {
+  4305	                // Oracle Enter on a host input command is the claim transition,
+  4306	                // never direct execution. A second Enter submits through the
+  4307	                // claim's canonical execute line.
+  4308	                let canonical = format!("/{} ", command.name);
+  4309	                state.composer_command_claim.set(Some((
+  4310	                    canonical,
+  4311	                    format!("{token} "),
+  4312	                    command.hint.clone(),
+  4313	                )));
+  4314	                state.composer_menu.set(None);
+  4315	                set_composer_text(state, text);
+  9260	/// contributions plus the host command catalog, followed by the independent
+  9261	/// skill source. An empty query arranges command rows in their Add/Commands
+  9262	/// sections; typed queries use the shared fuzzy filter over names and labels.
+  9263	fn slash_menu_items(
+  9264	    query: &str,
+  9265	    locale: &str,
+  9266	    catalog: Option<&[SlashCommandDescriptor]>,
+  9267	    skills: Option<&[SkillDescriptor]>,
+  9268	) -> Vec<ComposerMenuItem> {
+  9269	    let query = query.to_lowercase();
+  9270	    let static_fallback = [
+  9271	        "goal",
+  9272	        "plan",
+  9273	        "feedback",
+  9274	        "compact",
+  9275	        "permission",
+  9276	        "export",
+  9277	    ]
+  9278	    .into_iter()
+  9279	    .map(|name| SlashCommandDescriptor {
+  9280	        name: name.to_owned(),
+  9281	        description: copy_value(locale, &format!("command:description.{name}")),
+  9282	        has_input: matches!(name, "goal" | "plan" | "feedback"),
+  9283	        hint: None,
+  9284	    })
+  9285	    .collect::<Vec<_>>();
+  9286	    let descriptors = match catalog {
+  9287	        Some(rows) if !rows.is_empty() => rows,
+  9288	        _ => static_fallback.as_slice(),
+  9289	    };
+  9290	    let file_label = copy_value(locale, "conversation:input.file");
+  9291	    let mut rows = Vec::new();
+  9292	    if query.is_empty() || slash_query_matches(&query, "file", &file_label) {
+  9293	        rows.push(ComposerMenuItem {
+  9294	            name: "file".to_owned(),
+  9295	            label: file_label,
+  9296	            description: String::new(),
+  9297	            insert: String::new(),
+  9298	            section: None,
+  9299	            kind: "file",
+  9300	            action: "pick-file",
+  9301	        });
+  9302	    }
+  9303	    for descriptor in descriptors {
+  9304	        let row = slash_catalog_row(descriptor, locale);
+  9305	        if !query.is_empty() && !slash_query_matches(&query, &row.name, &row.label) {
+  9306	            continue;
+  9307	        }
+  9308	        rows.push(row);
+  9309	    }
+  9310	    // `/model` is a client contribution in the oracle, never a host catalog row.
+  9311	    let model_label = copy_value(locale, "model:command.label");
+  9312	    if query.is_empty() || slash_query_matches(&query, "model", &model_label) {
+  9313	        rows.push(ComposerMenuItem {
+  9314	            name: "model".to_owned(),
+  9315	            label: model_label,
+  9316	            description: copy_value(locale, "model:command.description"),
+  9317	            insert: String::new(),
+  9318	            section: None,
+  9319	            kind: "model",
+  9320	            action: "open-model",
+  9321	        });
+  9322	    }
+  9323	    if query.is_empty() {
+  9324	        rows = slash_sectioned_rows(rows, locale);
+  9325	    }
+  9326	    let mut first_skill = true;
+  9327	    for skill in skills.unwrap_or(&[]) {
+  9328	        if !query.is_empty() && fuzzy_match_score(&query, &skill.name.to_lowercase()).is_none() {
+  9329	            continue;
+  9330	        }
+  9331	        let mut description = skill.description.clone();
+  9332	        if !skill.model_invocable {
+  9333	            description = format!(
+  9334	                "{} · {}",
+  9335	                copy_value(locale, "skill:menu.userOnly"),

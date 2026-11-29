@@ -1,0 +1,5 @@
+inventory diff relevant-line scan
+diff lines= 228
+working-directory diff matches:
+(none)
+new/changed admissions are client-ui/web compatibility rows; working-directory row remains present in exact candidate at lines 718-721 (see source excerpt).

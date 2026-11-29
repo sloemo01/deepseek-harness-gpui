@@ -1,0 +1,290 @@
+### operation output/activation options
+# rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:83-116
+83: /// Output and cancellation policy for one pnpm operation.
+84: pub struct PackageOperationOptions {
+85:     pub command: Option<String>,
+86:     pub args: Vec<String>,
+87:     pub env: BTreeMap<String, String>,
+88:     pub execution: String,
+89:     pub cancellation: Option<OperationCancellation>,
+90:     pub output_bytes: usize,
+91:     pub on_output: Option<Arc<dyn Fn(&str, InstallLogStream) + Send + Sync>>,
+92:     pub activate_new_bundles: Option<bool>,
+93:     pub lock_wait_ms: Option<u64>,
+94:     pub idle_timeout_ms: Option<u64>,
+95:     pub lookup_timeout_ms: Option<u64>,
+96:     pub expected: Option<ExpectedPackage>,
+97:     /// Runtime version used by the compatibility evaluator. The application
+98:     /// integration supplies the oracle package version by default; embedders can
+99:     /// override it explicitly.
+100:     pub runtime_version: String,
+101: }
+102: 
+103: impl Default for PackageOperationOptions {
+104:     fn default() -> Self {
+105:         Self {
+106:             command: None,
+107:             args: Vec::new(),
+108:             env: BTreeMap::new(),
+109:             execution: "service".into(),
+110:             cancellation: None,
+111:             output_bytes: 16_384,
+112:             on_output: None,
+113:             activate_new_bundles: None,
+114:             lock_wait_ms: None,
+115:             idle_timeout_ms: None,
+116:             lookup_timeout_ms: None,
+
+### automatic activation reconciliation
+# rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:730-785
+730:         .dependencies
+731:         .as_ref()
+732:         .map(|d| d.keys().cloned().collect())
+733:         .unwrap_or_default();
+734:     let previous = after.bundles();
+735:     let mut unsupported = Vec::new();
+736:     let mut bundles: Vec<String> = previous
+737:         .iter()
+738:         .filter(|name| {
+739:             if !before_deps.contains(*name) && !dependencies.contains(*name) {
+740:                 return true;
+741:             }
+742:             dependencies.contains(*name)
+743:                 && matches!(bundle_manifest(name, dir, anchor), Ok(Some(_)))
+744:         })
+745:         .cloned()
+746:         .collect();
+747:     for name in dependencies {
+748:         if before_deps.contains(&name) {
+749:             continue;
+750:         }
+751:         let metadata = bundle_manifest(&name, dir, anchor)?;
+752:         let Some(metadata) = metadata else {
+753:             if let Some(callback) = &options.on_output {
+754:                 callback(
+755:                     &format!(
+756:                         "dsh: warning: {name} declares no dsh.bundle — installed as a plain dependency, not a profile layer\n"
+757:                     ),
+758:                     InstallLogStream::Stderr,
+759:                 );
+760:             }
+761:             continue;
+762:         };
+763:         let bundle = metadata.bundle().cloned().unwrap_or(Value::Null);
+764:         if let Err(error) = assert_bundle_platform(bundle.get("platforms"), node_platform()) {
+765:             unsupported.push(format!("{name}: {error}"));
+766:             continue;
+767:         }
+768:         let package_dir = resolve_bundle_dir("dsh", &name, anchor, dir)?;
+769:         patch_files_validate(&package_dir, &metadata)?;
+770:         if !bundles.contains(&name) {
+771:             bundles.push(name);
+772:         }
+773:     }
+774:     if !unsupported.is_empty() {
+775:         return Ok(unsupported);
+776:     }
+777:     if previous == bundles {
+778:         return Ok(Vec::new());
+779:     }
+780:     after = after.with_bundles(&bundles);
+781:     save_manifest(dir, &after)
+782:         .await
+783:         .map_err(|e| e.to_string())?;
+784:     Ok(Vec::new())
+785: }
+
+### pnpm execution and validation tail
+# rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:1026-1115
+1026:         if let Some(expected) = &options.expected {
+1027:             if !seen {
+1028:                 unmet = Some(PackageUnmet::UnexpectedPackage);
+1029:                 warnings.push(format!(
+1030:                     "{}@{} is not installed",
+1031:                     expected.name, expected.version
+1032:                 ));
+1033:             }
+1034:         }
+1035:     }
+1036:     if !warnings.is_empty() {
+1037:         restore_files(&saved_files)?;
+1038:         let had_lockfile = saved_files
+1039:             .iter()
+1040:             .any(|(path, text)| path.ends_with("pnpm-lock.yaml") && text.is_some());
+1041:         let repair = vec![
+1042:             "install".to_owned(),
+1043:             if had_lockfile {
+1044:                 "--frozen-lockfile".into()
+1045:             } else {
+1046:                 "--config.lockfile=false".into()
+1047:             },
+1048:         ];
+1049:         let repair_output = execute_view(
+1050:             &dir,
+1051:             &command_name(options),
+1052:             &options.args,
+1053:             &environment,
+1054:             &repair,
+1055:             options.idle_timeout_ms.unwrap_or(LOOKUP_TIMEOUT_MS),
+1056:         )
+1057:         .await;
+1058:         let restoration = if repair_output
+1059:             .map(|output| output.status.success())
+1060:             .unwrap_or(false)
+1061:         {
+1062:             "restored package.json, pnpm-lock.yaml, and node_modules"
+1063:         } else {
+1064:             "restored package.json and pnpm-lock.yaml, but node_modules could not be reinstalled; run 'dsh plugin install'"
+1065:         };
+1066:         let diagnostic = format!(
+1067:             "\ndsh: installation rejected: {}\ndsh: {}.\n",
+1068:             warnings.join("\n"),
+1069:             restoration
+1070:         );
+1071:         if let Ok(mut file) = log_file.lock() {
+1072:             let _ = file.write_all(diagnostic.as_bytes());
+1073:         }
+1074:         if let Some(callback) = &options.on_output {
+1075:             callback(&diagnostic, InstallLogStream::Stderr);
+1076:         }
+1077:         output.push_str(&diagnostic);
+1078:         exit_code = 1;
+1079:     } else if exit_code == 0 && !stalled && options.activate_new_bundles != Some(false) {
+1080:         let unsupported =
+1081:             reconcile_activation(&before, &dir, &context.install_anchor, options).await?;
+1082:         if !unsupported.is_empty() {
+1083:             let diagnostic = format!(
+1084:                 "\ndsh: bundle activation rejected: {}\ndsh: installed dependencies remain; bundle selection is unchanged. Use a supported Host or remove the unwanted dependencies with 'dsh plugin remove <package>'.\n",
+1085:                 unsupported.join("\n")
+1086:             );
+1087:             if let Ok(mut file) = log_file.lock() {
+1088:                 let _ = file.write_all(diagnostic.as_bytes());
+1089:             }
+1090:             if let Some(callback) = &options.on_output {
+1091:                 callback(&diagnostic, InstallLogStream::Stderr);
+1092:             }
+1093:             output.push_str(&diagnostic);
+1094:             exit_code = 1;
+1095:         }
+1096:     }
+1097:     if exit_code != 0 || stalled {
+1098:         // pnpm has exited by now. The caller must never inherit a half-written
+1099:         // dependency manifest or lockfile; downloaded module files may remain.
+1100:         let _ = restore_files(&saved_files);
+1101:     }
+1102:     let _ = tokio::fs::remove_file(run_record_path(&dir)).await;
+1103:     let mut result =
+1104:         PackageResult::new(exit_code, output, truncated, log_path.display().to_string());
+1105:     result.timed_out = stalled.then_some(true);
+1106:     if exit_code != 0 || stalled {
+1107:         result.kind = Some(classify_install_failure(&InstallFailureFacts {
+1108:             log: result.output.clone(),
+1109:             spawn_enoent: run.spawn_enoent,
+1110:             timed_out: stalled,
+1111:         }));
+1112:     }
+1113:     result.incompatible = (!incompatible.is_empty()).then_some(incompatible);
+1114:     result.unmet = unmet;
+1115:     Ok(result)
+
+### comment-preserving enablement patch write
+# rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:342-439
+342: /// Update the last applicable enablement override in `cordis.yml` without
+343: /// discarding comments, aliases, expressions, or unrelated entries.
+344: ///
+345: /// Returns whether the file changed. Malformed/non-sequence YAML is rejected
+346: /// before the atomic write, so the existing file is never partially replaced.
+347: pub async fn write_plugin_enabled(
+348:     context: &PluginPatchContext,
+349:     id: &str,
+350:     name: &str,
+351:     enabled: bool,
+352: ) -> Result<bool, String> {
+353:     let original = match fs::read_to_string(&context.patch_path) {
+354:         Ok(text) => text,
+355:         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+356:         Err(error) => return Err(error.to_string()),
+357:     };
+358:     let patches = load_optional_patches("dsh", &context.patch_path)?.unwrap_or_default();
+359:     let bundle_rows = bundle_patch_rows(context)?;
+360:     let composition = |exclude: Option<usize>| {
+361:         // `readBundlePatches` in the launcher supplies already-composed bundle
+362:         // layer rows as one ordered patch stream before the profile patch. Raw
+363:         // overlay rows are flattened here for the same comparison: later rows
+364:         // override earlier rows in one composition input.
+365:         let mut rows: Vec<Value> = bundle_rows.clone().into_iter().flatten().collect();
+366:         rows.extend(
+367:             patches
+368:                 .iter()
+369:                 .enumerate()
+370:                 .filter(|(index, _)| Some(*index) != exclude)
+371:                 .map(|(_, row)| row.clone()),
+372:         );
+373:         compose_entries(&[rows])
+374:     };
+375:     let decision = plugin_enabled_patch(
+376:         &patches,
+377:         |index| composition(Some(index)),
+378:         &composition(None),
+379:         id,
+380:         name,
+381:         enabled,
+382:     );
+383:     if decision == EnabledPatchEdit::Unchanged {
+384:         return Ok(false);
+385:     }
+386:     let mut lines: Vec<String> = original.lines().map(str::to_owned).collect();
+387:     if original.ends_with('\n') {
+388:         // `lines()` drops the terminal empty logical line; output adds it back.
+389:     }
+390:     let spans = item_spans(&lines.iter().map(String::as_str).collect::<Vec<_>>());
+391:     match decision {
+392:         EnabledPatchEdit::Unchanged => return Ok(false),
+393:         EnabledPatchEdit::Update { index, disabled } => {
+394:             let Some(span) = spans.get(index) else {
+395:                 return Err(format!("dsh: patch entry {index} cannot be edited safely"));
+396:             };
+397:             update_item(&mut lines, span, disabled);
+398:         }
+399:         EnabledPatchEdit::Remove { index } => {
+400:             let Some(span) = spans.get(index) else {
+401:                 return Err(format!("dsh: patch entry {index} cannot be edited safely"));
+402:             };
+403:             // Anchors and aliases are syntax the semantic JSON projection cannot
+404:             // see. Removing one could orphan a later alias, so such a switch is
+405:             // updated in place even when composition would make it redundant.
+406:             let anchored = lines[span.start..span.end]
+407:                 .iter()
+408:                 .any(|line| line.contains('&') || line.contains('*'));
+409:             if anchored {
+410:                 update_item(&mut lines, span, !enabled);
+411:             } else {
+412:                 remove_item(&mut lines, span);
+413:             }
+414:         }
+415:         EnabledPatchEdit::Append { id, disabled } => append_item(&mut lines, &id, disabled),
+416:     }
+417:     let mut output = lines.join("\n");
+418:     output.push('\n');
+419:     if output == original {
+420:         return Ok(false);
+421:     }
+422:     // Validate before replacing the user's document. This catches scanner
+423:     // mistakes as well as syntax generated for unusual identifiers.
+424:     let temp = context.patch_path.with_extension("cordis.yml.validate");
+425:     fs::write(&temp, &output).map_err(|e| e.to_string())?;
+426:     let valid = load_optional_patches("dsh", &temp).map(|_| ());
+427:     let _ = fs::remove_file(&temp);
+428:     valid?;
+429:     write_file_atomic(
+430:         &context.patch_path,
+431:         output,
+432:         WriteFileAtomicOptions {
+433:             mode: 0o600,
+434:             dir_mode: None,
+435:         },
+436:     )
+437:     .await
+438:     .map_err(|e| e.to_string())?;
+439:     Ok(true)
+

@@ -1,0 +1,23 @@
+{
+  "event_count": 12,
+  "event_counts": {
+    "agent/inbox/spliced": 2,
+    "assistant/attempt": 1,
+    "request/header": 1,
+    "session": 1,
+    "session/title": 1,
+    "step/end": 1,
+    "step/start": 1,
+    "system/message": 1,
+    "turn/end": 1,
+    "turn/start": 1,
+    "user/message": 1
+  },
+  "source_in_temporary_profile": "/tmp/dsh50-composer-submit-draft-paste-runtime/project/desktop-backend/sessions/--private-tmp-dsh50-composer-submit-draft-paste-runtime-workspace--/session-de0d101d-4989-4db3-8adf-95b9729518eb/session.v4.jsonl.zstd",
+  "user_texts": [
+    "FLEET50 freeze probe"
+  ],
+  "user_texts_hex": [
+    "464c454554353020667265657a652070726f6265"
+  ]
+}

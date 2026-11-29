@@ -1,0 +1,21 @@
+   452	    /// The live session this agent drives; its log is the durable source of truth.
+   453	    pub fn session(&self) -> LiveSession {
+   454	        self.inner.session.clone()
+   455	    }
+   456	
+   457	    /// Exact immutable execution-scope identity.
+   458	    pub fn scope_key(&self) -> ScopeKey {
+   459	        self.inner.scope_key
+   460	    }
+   461	
+   462	    /// Whether the session header records subagent origin.
+   463	    pub fn is_subagent(&self) -> bool {
+   464	        self.inner.session.header().origin
+   465	            == Some(dsh_core::session_header::SessionOrigin::Subagent)
+   466	    }
+   467	
+   468	    /// The immutable session header snapshot.
+   469	    pub fn header(&self) -> SessionHeader {
+   470	        self.inner.session.header()
+   471	    }
+   472	

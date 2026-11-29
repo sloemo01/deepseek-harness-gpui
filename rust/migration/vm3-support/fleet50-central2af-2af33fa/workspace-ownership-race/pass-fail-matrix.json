@@ -1,0 +1,109 @@
+{
+  "generated_at": "2026-11-29T09:00:19.129475+00:00",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "rows": [
+    {
+      "surface": "artifact/source freshness",
+      "probe": "exact candidate static source",
+      "oracle_expectation": "inspect 2af33fae601a4cfcadca2582fa313f4737286564 only",
+      "observed": "PASS: all candidate excerpts read with git show exact commit; parent checkout not used",
+      "result": "pass"
+    },
+    {
+      "surface": "artifact/source freshness",
+      "probe": "TypeScript oracle comparison",
+      "oracle_expectation": "compare mechanically against oracle behavior",
+      "observed": "PASS: oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 excerpted; function hashes compared against fleet45/fleet48",
+      "result": "pass"
+    },
+    {
+      "surface": "runtime freshness",
+      "probe": "fleet50 exact binary manifest",
+      "oracle_expectation": "manifest candidate_commit exactly 2af33fae and sha256/size match before launch",
+      "observed": "PASS: manifest candidate_commit exact; dsh sha256/size matched at 2026-11-29T08:53:46Z; built_at 2026-11-29T08:51:23.639205+00:00",
+      "result": "pass"
+    },
+    {
+      "surface": "runtime serialization",
+      "probe": "/tmp/dsh50-runtime-lock",
+      "oracle_expectation": "acquire mkdir lock before any product process",
+      "observed": "PASS: lock acquired legitimately at 2026-11-29T08:56:19Z after 153.114s; released after host tree cleanup at 08:56:38Z",
+      "result": "pass"
+    },
+    {
+      "surface": "duplicate prevention",
+      "probe": "same-process concurrent named session/create",
+      "oracle_expectation": "requests naming one identity run in arrival order and reuse one blank",
+      "observed": "PASS RUNTIME: 8 concurrent creates all returned wo-held-1795942579; no errors; list held occurrence 1",
+      "result": "pass"
+    },
+    {
+      "surface": "duplicate prevention",
+      "probe": "cross-process create while writer held",
+      "oracle_expectation": "written named blank stays unchanged and contender receives minted replacement",
+      "observed": "PASS RUNTIME: Host B returned minted session-dd8b897c-3331-4fe8-b5a2-f2f7a3b2bcee, not held id",
+      "result": "pass"
+    },
+    {
+      "surface": "ownership write contract",
+      "probe": "production session/create uses oracle Agent-ownership command plane",
+      "oracle_expectation": "session/create delegates to agents.createSession / command controller",
+      "observed": "FAIL: unary endpoint registered directly at backend.rs:5074-5081; implementation byte-identical to fleet45 and direct runtime.create_session/flush at 4002-4010",
+      "result": "fail"
+    },
+    {
+      "surface": "ownership write contract",
+      "probe": "foreign session/rename while writer held",
+      "oracle_expectation": "resolve owning Agent and return session/writer-held with sessionId; no durable append",
+      "observed": "FAIL RUNTIME+STATIC: foreign write rejected and absent from durable log, but error was session/unavailable details {} instead of session/writer-held with sessionId",
+      "result": "fail"
+    },
+    {
+      "surface": "ownership write contract",
+      "probe": "owner rename valid title",
+      "oracle_expectation": "owner can append exactly one durable session/title with authoritative seq",
+      "observed": "PASS RUNTIME: owner rename returned title owner rename seq 0 and exactly one durable occurrence",
+      "result": "pass"
+    },
+    {
+      "surface": "write-handle lifecycle",
+      "probe": "creation/resume/activation failure rollback",
+      "oracle_expectation": "failure rejects only after scope and acquired write-handle cleanup finish",
+      "observed": "FAIL: detach_without_close and direct post-publication flush failure paths remain byte-identical/residual; no completed close/lease/claim rollback before error visibility",
+      "result": "fail"
+    },
+    {
+      "surface": "blankness race",
+      "probe": "blankness recheck timing in assembled controller",
+      "oracle_expectation": "blankness veto occurs pre-publication under acquired writer",
+      "observed": "FAIL LATENT: u002 claim/resume/activation blocks byte-identical; is_blank checked only after activate/publish. Production direct create has its own post-resume event recheck, so this remains latent in unused assembled plane.",
+      "result": "fail"
+    },
+    {
+      "surface": "recovery after relaunch",
+      "probe": "SIGKILLed owner then relaunch prior blank",
+      "oracle_expectation": "kernel lock released; prior blank reclaimed rather than duplicated",
+      "observed": "PASS RUNTIME: Host A killed at 08:56:35Z; Host C create reused wo-held-1795942579 at 08:56:38Z; no duplicate held row",
+      "result": "pass"
+    },
+    {
+      "surface": "lease mechanics",
+      "probe": "kernel lease parity",
+      "oracle_expectation": "nonblocking exclusive lock plus inode/dev verification; no later reverify expiry",
+      "observed": "PASS STATIC: u020b/mod.rs:1076-1163 and 1267-1289 now mechanically match oracle lease.ts:90-134 including no later reverify",
+      "result": "pass-static"
+    },
+    {
+      "surface": "duplicate prevention / session identity",
+      "probe": "minted replacement projection identity",
+      "oracle_expectation": "per-Session projection cells are identity-keyed; a blank minted replacement has no owner session title",
+      "observed": "FAIL RUNTIME+STATIC: session/list after relaunch gave empty minted session-dd8b897c projection title \"owner rename\" at asOfSeq -1; backend cold tokens and live projection runtime tokens both allocate from 1, so numeric watermark cells can alias across distinct sessions",
+      "result": "fail"
+    }
+  ],
+  "summary_counts": {
+    "pass": 8,
+    "fail": 5,
+    "pass-static": 1
+  }
+}

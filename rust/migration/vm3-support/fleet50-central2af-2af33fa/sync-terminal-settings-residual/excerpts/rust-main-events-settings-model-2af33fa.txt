@@ -1,0 +1,630 @@
+  3195	        async move {
+  3196	            task.await
+  3197	                .map_err(|error| HostRpcError::transport(format!("Host task failed: {error}")))?
+  3198	        }
+  3199	        .boxed_local()
+  3200	    }
+  3201	
+  3202	    /// Subscribe to the Host `$events` stream and republish each emit frame on
+  3203	    /// the shell's local event channel. The stream reconnects with bounded
+  3204	    /// backoff so restart/sync notices survive Host reloads.
+  3205	    pub(crate) fn spawn_events_stream(&self, events: mpsc::Sender<HostEvent>) {
+  3206	        let Some(backend) = self.backend.clone() else {
+  3207	            return;
+  3208	        };
+  3209	        self.runtime.spawn(async move {
+  3210	            let mut failures = 0_u32;
+  3211	            loop {
+  3212	                let connected: Result<(), String> = async {
+  3213	                    let Some((_, process_backend)) = backend.host() else {
+  3214	                        return Err("desktop backend is not ready".to_owned());
+  3215	                    };
+  3216	                    let process = process_backend
+  3217	                        .process()
+  3218	                        .ok_or_else(|| "desktop host process is not ready".to_owned())?;
+  3219	                    let mut ready_receiver = process.ready_receiver();
+  3220	                    let ready = ready_receiver
+  3221	                        .wait_for(Option::is_some)
+  3222	                        .await
+  3223	                        .map_err(|_| "desktop host readiness channel closed".to_owned())?
+  3224	                        .clone()
+  3225	                        .expect("ready receiver settled")
+  3226	                        .map_err(|error| error.to_string())?;
+  3227	                    let request = remote::mux_request(&ready.url, &ready.authentication_cookie)
+  3228	                        .map_err(|error| error.to_string())?;
+  3229	                    let (socket, _) = tokio_tungstenite::connect_async(request)
+  3230	                        .await
+  3231	                        .map_err(|error| error.to_string())?;
+  3232	                    let (mut writer, mut reader) = socket.split();
+  3233	                    let open = json!({
+  3234	                        "type": "open",
+  3235	                        "streamId": uuid::Uuid::new_v4().to_string(),
+  3236	                        "endpoint": "$events",
+  3237	                        "payload": { "args": {} },
+  3238	                    });
+  3239	                    writer
+  3240	                        .send(tokio_tungstenite::tungstenite::Message::Text(
+  3241	                            open.to_string().into(),
+  3242	                        ))
+  3243	                        .await
+  3244	                        .map_err(|error| error.to_string())?;
+  3245	                    // A replacement generation cannot replay notifications missed while
+  3246	                    // the socket was down. Ask lifecycle subscribers to reconcile their
+  3247	                    // baseline once the new logical stream is open.
+  3248	                    let _ = events.send(HostEvent {
+  3249	                        method: "$events",
+  3250	                        result: Ok(json!({
+  3251	                            "event": "plugin-manager/changed",
+  3252	                            "args": [{ "reason": "connection-replaced" }],
+  3253	                        })),
+  3254	                    });
+  3255	                    let _ = events.send(HostEvent {
+  3256	                        method: "$events",
+  3257	                        result: Ok(json!({
+  3258	                            "event": "connection/reset",
+  3259	                            "args": [],
+  3260	                        })),
+  3261	                    });
+  3262	                    while let Some(message) = reader.next().await {
+  3263	                        let Ok(tokio_tungstenite::tungstenite::Message::Text(text)) = message
+  3264	                        else {
+  3265	                            continue;
+  3266	                        };
+  3267	                        let Ok(frame) = serde_json::from_str::<Value>(&text) else {
+  3268	                            continue;
+  3269	                        };
+  3270	                        if frame.get("type").and_then(Value::as_str) != Some("item") {
+  3271	                            continue;
+  3272	                        }
+  3273	                        let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3274	                        if value.get("type").and_then(Value::as_str) != Some("emit") {
+  3275	                            continue;
+  3276	                        }
+  3277	                        if events
+  3278	                            .send(HostEvent {
+  3279	                                method: "$events",
+  3280	                                result: Ok(json!({
+  3281	                                    "event": value.get("event").cloned().unwrap_or(Value::Null),
+  3282	                                    "args": value.get("args").cloned().unwrap_or(Value::Null),
+  3283	                                })),
+  3284	                            })
+  3285	                            .is_err()
+  3428	        mutation.settings_revision,
+  3429	    )
+  3430	}
+  3431	
+  3432	async fn permission_event_generation(
+  3433	    bridge: &HostBridge,
+  3434	    events: &mpsc::Sender<HostEvent>,
+  3435	    invalidation_pending: &Arc<AtomicBool>,
+  3436	    settings_invalidation_pending: &Arc<AtomicBool>,
+  3437	) -> Result<(), HostRpcError> {
+  3438	    use tokio_tungstenite::tungstenite::Message;
+  3439	
+  3440	    let backend = bridge
+  3441	        .backend
+  3442	        .clone()
+  3443	        .ok_or_else(|| HostRpcError::transport("desktop backend is unavailable"))?;
+  3444	    let (base_url, cookie) = host_ready_metadata(&backend).await?;
+  3445	    let request = remote::mux_request(&base_url, &cookie).map_err(|error| {
+  3446	        HostRpcError::transport(format!("Remote event request failed: {error}"))
+  3447	    })?;
+  3448	    let socket_config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+  3449	        .read_buffer_size(16 * 1024)
+  3450	        .write_buffer_size(8 * 1024)
+  3451	        .max_write_buffer_size(64 * 1024)
+  3452	        .max_message_size(Some(64 * 1024))
+  3453	        .max_frame_size(Some(16 * 1024));
+  3454	    let (socket, _) =
+  3455	        tokio_tungstenite::connect_async_with_config(request, Some(socket_config), false)
+  3456	            .await
+  3457	            .map_err(|error| {
+  3458	                HostRpcError::transport(format!("Remote event socket failed: {error}"))
+  3459	            })?;
+  3460	    let (mut writer, mut reader) = socket.split();
+  3461	    let stream_id = uuid::Uuid::new_v4().to_string();
+  3462	    let open = json!({
+  3463	        "type": "open",
+  3464	        "streamId": stream_id.clone(),
+  3465	        "endpoint": "$events",
+  3466	        "payload": { "args": {} },
+  3467	    });
+  3468	    writer
+  3469	        .send(Message::Text(open.to_string().into()))
+  3470	        .await
+  3471	        .map_err(|error| HostRpcError::transport(format!("Remote event open failed: {error}")))?;
+  3472	    let mut ready = false;
+  3473	    while let Some(message) = reader.next().await {
+  3474	        let message = message.map_err(|error| {
+  3475	            HostRpcError::transport(format!("Remote event read failed: {error}"))
+  3476	        })?;
+  3477	        let Message::Text(text) = message else {
+  3478	            if matches!(message, Message::Close(_)) {
+  3479	                break;
+  3480	            }
+  3481	            continue;
+  3482	        };
+  3483	        let frame: Value = serde_json::from_str(&text).map_err(|error| {
+  3484	            HostRpcError::transport(format!("Remote event frame was invalid JSON: {error}"))
+  3485	        })?;
+  3486	        if frame.get("streamId").and_then(Value::as_str) != Some(stream_id.as_str()) {
+  3487	            continue;
+  3488	        }
+  3489	        match frame.get("type").and_then(Value::as_str) {
+  3490	            Some("item") => {
+  3491	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3492	                if !ready {
+  3493	                    if value.get("type").and_then(Value::as_str) != Some("ready") {
+  3494	                        return Err(HostRpcError::transport(
+  3495	                            "Remote event stream did not begin with ready",
+  3496	                        ));
+  3497	                    }
+  3498	                    ready = true;
+  3499	                    let _ = events.send(HostEvent {
+  3500	                        method: "permissionPresets/events-ready",
+  3501	                        result: Ok(Value::Null),
+  3502	                    });
+  3503	                    continue;
+  3504	                }
+  3505	                if value.get("type").and_then(Value::as_str) == Some("emit") {
+  3506	                    let (method, pending) = match value.get("event").and_then(Value::as_str) {
+  3507	                        Some("permission-presets/catalog-changed") => {
+  3508	                            ("permission-presets/catalog-changed", invalidation_pending)
+  3509	                        }
+  3510	                        Some("settings/document-updated") => {
+  3511	                            ("settings/document-updated", settings_invalidation_pending)
+  3512	                        }
+  3513	                        _ => continue,
+  3514	                    };
+  3515	                    if !pending.swap(true, Ordering::SeqCst)
+  3516	                        && events
+  3517	                            .send(HostEvent {
+  3518	                                method,
+  3519	                                result: Ok(Value::Null),
+  3520	                            })
+  3521	                            .is_err()
+  3522	                    {
+  3523	                        pending.store(false, Ordering::SeqCst);
+  3524	                        return Err(HostRpcError::transport(
+  3525	                            "Remote event listener receiver is closed",
+  3526	                        ));
+  3527	                    }
+  3528	                }
+  3529	            }
+  3530	            Some("error") => {
+  3531	                let message = frame
+  3532	                    .get("error")
+  3533	                    .and_then(|error| error.get("message"))
+  3534	                    .and_then(Value::as_str)
+  3535	                    .unwrap_or("Remote event stream failed");
+  3536	                return Err(HostRpcError::transport(message.to_owned()));
+  3537	            }
+  3538	            Some("end") => {
+  3539	                return Err(HostRpcError::transport(
+  3540	                    "Remote event stream ended unexpectedly",
+  3541	                ));
+  3542	            }
+  3543	            _ => {}
+  3544	        }
+  3545	    }
+  3546	    Err(HostRpcError::transport(
+  3547	        "Remote event stream carrier disconnected",
+  3548	    ))
+  3549	}
+  3550	
+  3551	fn start_permission_event_listener(
+  3552	    bridge: HostBridge,
+  3553	    events: mpsc::Sender<HostEvent>,
+  3554	    invalidation_pending: Arc<AtomicBool>,
+  3555	    settings_invalidation_pending: Arc<AtomicBool>,
+  3556	) {
+  3557	    let runtime = bridge.runtime.clone();
+  3558	    runtime.spawn(async move {
+  3559	        loop {
+  3560	            let _ = permission_event_generation(
+  3561	                &bridge,
+  3562	                &events,
+  3563	                &invalidation_pending,
+  3564	                &settings_invalidation_pending,
+  3565	            )
+  3566	            .await;
+  3567	            tokio::time::sleep(Duration::from_millis(500)).await;
+  3568	        }
+  3569	    });
+  3570	}
+  3571	
+  3572	async fn host_origin(
+  3573	    backend: &Arc<BackendController<ProcessBackend>>,
+  3574	) -> Result<String, HostRpcError> {
+  3575	    let (_, process_backend) = backend
+  3576	        .host()
+  3577	        .ok_or_else(|| HostRpcError::transport("desktop backend is not ready"))?;
+  3578	    let process = process_backend
+  3579	        .process()
+  3580	        .ok_or_else(|| HostRpcError::transport("desktop host process is not ready"))?;
+  3581	    let mut ready_receiver = process.ready_receiver();
+  3582	    let ready = ready_receiver
+  3583	        .wait_for(Option::is_some)
+  3584	        .await
+  3585	        .map_err(|_| HostRpcError::transport("desktop host readiness channel closed"))?
+  3586	        .clone()
+  3587	        .expect("ready receiver settled")
+  3588	        .map_err(|error| HostRpcError::transport(error.to_string()))?;
+  5920	        let permission_session_events =
+  5921	            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+  5922	                this.select_session_permission_preset(mutation.clone(), cx);
+  5923	            });
+  5924	
+  5925	        let model_picker = cx.new(|cx| ModelPicker::new(locale, cx));
+  5926	        let model_picker_events = cx.subscribe(&model_picker, |this, _, event, cx| match event {
+  5927	            ModelPickerEvent::Open | ModelPickerEvent::RetryLoad => this.request_model_catalog(cx),
+  5928	            ModelPickerEvent::Select(selection) => this.select_model(selection.clone(), cx),
+  5929	        });
+  5930	
+  5931	        let desktop_channel_path = launch::instance_directory().join("desktop/settings.json");
+  5932	        let desktop_channel_bridge = Rc::new(DesktopChannelFileBridge::new(
+  6348	    /// snapshot is one catalog per shell, not one per Session, and provider
+  6349	    /// catalog sizes are already host-bounded.
+  6350	    fn ensure_model_catalog(&mut self, cx: &mut Context<Self>) {
+  6351	        if self.composer_model_catalog.is_some() || self.composer_model_catalog_loading {
+  6352	            return;
+  6353	        }
+  6354	        self.composer_model_catalog_loading = true;
+  6355	        let bridge = self.host_bridge.clone();
+  6356	        cx.spawn(async move |entity, cx| {
+  6357	            let result = bridge
+  6358	                .rpc_local_object("session/modelCatalog", json!({}))
+  6359	                .await
+  6360	                .ok()
+  6361	                .and_then(|value| serde_json::from_value::<SessionModelCatalog>(value).ok());
+  6362	            let _ = entity.update(cx, |this, cx| {
+  6363	                this.composer_model_catalog_loading = false;
+  6364	                if let Some(catalog) = result {
+  6365	                    this.composer_model_catalog = Some(catalog);
+  6366	                    cx.notify();
+  6367	                }
+  6368	            });
+  6369	        })
+  6370	        .detach();
+  6371	    }
+  6372	
+  6373	    /// Backend readiness owns the first RPC. The oracle connection layer does
+  6374	    /// not probe services before its endpoint exists; doing so produced a sticky
+  6375	    /// transport failure and a permanent red disconnected indicator here.
+  6376	    fn apply_backend_state(&mut self, state: Option<launch::BackendState>, cx: &mut Context<Self>) {
+  6377	        match state {
+  6378	            Some(launch::BackendState::Starting) => {
+  6379	                if self.host_bridge.backend_error.is_none() {
+  6380	                    self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
+  6381	                }
+  6382	            }
+  6383	            Some(launch::BackendState::Ready) => {
+  6384	                self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
+  6385	                self.request_settings_describe(cx);
+  6386	                self.refresh_account_data(cx);
+  6387	                // A ready backend is a new Host generation; oracle clients
+  6388	                // clear Host-specific catalog state before loading its replacement.
+  6389	                self.composer_model_catalog = None;
+  6390	                self.ensure_model_catalog(cx);
+  6391	            }
+  6392	            Some(launch::BackendState::Error { message }) => {
+  6393	                self.settings_loading = false;
+  6394	                self.connection_indicator = Some(ConnectionIndicatorState::Disconnected);
+  6395	                self.settings_error = Some(message.clone());
+  6396	                self.settings_document.apply_describe(None, Some(message));
+  6397	            }
+  6398	            None => {
+  6399	                if let Some(error) = self.host_bridge.backend_error.clone() {
+  6400	                    self.settings_loading = false;
+  6478	                });
+  6479	                Timer::after(Duration::from_millis(50)).await;
+  6480	            }
+  6481	        })
+  6482	        .detach();
+  6483	    }
+  6484	
+  6485	    fn request_settings_describe(&mut self, cx: &mut Context<Self>) {
+  6486	        if self.settings_loading {
+  6487	            self.settings_describe_rerun = true;
+  6488	            return;
+  6489	        }
+  6490	        self.settings_loading = true;
+  6491	        self.settings_describe_rerun = false;
+  6492	        self.settings_describe_generation = self.settings_describe_generation.saturating_add(1);
+  6493	        let generation = self.settings_describe_generation;
+  6494	        let bridge = self.host_bridge.clone();
+  6495	        cx.spawn(async move |entity, cx| {
+  6496	            let result = bridge
+  6497	                .rpc_local_object("settings/describe", json!({}))
+  6498	                .await
+  6499	                .map_err(|error| SettingsDescribeFailure {
+  6500	                    transport: error.code == "transport/unavailable",
+  6501	                    message: HarnessShell::bounded_text(&error.message, 4 * 1024),
+  6502	                });
+  6503	            let _ = entity.update(cx, |this, cx| {
+  6504	                if generation == this.settings_describe_generation {
+  6505	                    this.finish_settings_describe(result, cx);
+  6506	                } else {
+  6507	                    this.settings_loading = false;
+  6508	                }
+  6509	                if this.settings_describe_rerun {
+  6510	                    this.request_settings_describe(cx);
+  6511	                }
+  6512	                cx.notify();
+  6513	            });
+  6514	        })
+  6515	        .detach();
+  6516	    }
+  6517	
+  6518	    fn finish_settings_describe(
+  6519	        &mut self,
+  6520	        result: Result<Value, SettingsDescribeFailure>,
+  6521	        cx: &mut Context<Self>,
+  6522	    ) {
+  6523	        self.settings_loading = false;
+  6524	        match result {
+  6525	            Ok(value) => {
+  6526	                self.connection_indicator = None;
+  6527	                if Self::wire_json_allowed(&value) {
+  6528	                    self.apply_settings_describe(&value, cx);
+  6529	                } else {
+  6530	                    let error = "settings/describe exceeded the shell memory budget".to_owned();
+  6531	                    self.settings_error = Some(error.clone());
+  6532	                    if !self.settings_descriptor_ready {
+  6533	                        self.permission_descriptor_error = Some(error);
+  6534	                    }
+  6535	                }
+  6536	            }
+  6537	            Err(failure) => {
+  6538	                // A business refusal from settings is panel state, not proof that the
+  6539	                // otherwise Ready backend connection dropped. Only transport failures
+  6540	                // own the global disconnected indicator.
+  6541	                self.connection_indicator = failure
+  6542	                    .transport
+  6543	                    .then_some(ConnectionIndicatorState::Disconnected);
+  6544	                self.settings_error = Some(failure.message.clone());
+  6545	                if !self.settings_descriptor_ready {
+  6546	                    self.permission_descriptor_error = Some(failure.message.clone());
+  6547	                }
+  6548	                self.settings_document
+  6549	                    .apply_describe(None, Some(failure.message));
+  6550	            }
+  6551	        }
+  6552	    }
+  6553	
+  6554	    fn sync_welcome_settings_revision(&self) {
+  6555	        let revision = self
+  6768	    /// Session picks use the oracle's existing `/permission <preset>` command
+  6769	    /// writer rather than the settings mutation path used by the general
+  6770	    /// settings row.
+  6771	    fn model_current_selection(&self, cx: &App) -> Option<ModelSelection> {
+  6772	        let projection = self
+  6773	            .runtime
+  6774	            .read(cx)
+  6775	            .session
+  6776	            .as_ref()?
+  6777	            .projections
+  6778	            .get("modelSelection")?;
+  6779	        model_selection_projection_from_json(&projection)?.next
+  6780	    }
+  6781	
+  6782	    fn model_directory_state(&self, cx: &App) -> ModelDirectoryState {
+  6783	        let current = self.model_current_selection(cx).or_else(|| {
+  6784	            self.model_catalog
+  6785	                .as_ref()
+  6786	                .map(|catalog| catalog.default.clone())
+  6787	        });
+  6788	        let routable = match (&current, &self.model_catalog) {
+  6789	            (Some(selection), Some(catalog)) => Some(catalog.groups.iter().any(|group| {
+  6790	                group.id == selection.provider
+  6791	                    && group.models.iter().any(|model| model.id == selection.model)
+  6792	            })),
+  6793	            (Some(_), None) => None,
+  6794	            _ => Some(false),
+  6795	        };
+  6796	        ModelDirectoryState {
+  6797	            current,
+  6798	            retained_effort: None,
+  6799	            routable,
+  6800	            groups: self
+  6801	                .model_catalog
+  6802	                .as_ref()
+  6803	                .map_or_else(Vec::new, |catalog| catalog.groups.clone()),
+  6804	            failures: self
+  6805	                .model_catalog
+  6806	                .as_ref()
+  6807	                .map_or_else(Vec::new, |catalog| catalog.failures.clone()),
+  6808	            status: if self.model_selection_pending.is_some() {
+  6809	                ModelDirectoryStatus::Selecting
+  6810	            } else {
+  6811	                self.model_catalog_status.clone()
+  6812	            },
+  6813	            pending: self.model_selection_pending.clone(),
+  6814	            error: self.model_catalog_error.clone(),
+  6815	        }
+  6816	    }
+  6817	
+  6818	    fn project_model_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+  6819	        let state = self.model_directory_state(cx);
+  6820	        let locale = cx.global::<Catalog>().locale();
+  6821	        self.model_picker.update(cx, |picker, cx| {
+  6822	            picker.project(state, locked, locale, cx);
+  6823	        });
+  6824	    }
+  6825	
+  6826	    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+  6827	        if self.model_catalog_status == ModelDirectoryStatus::Loading {
+  6828	            return;
+  6829	        }
+  6830	        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+  6831	        let generation = self.model_catalog_generation;
+  6832	        self.model_catalog_status = ModelDirectoryStatus::Loading;
+  6833	        self.model_catalog_error = None;
+  6834	        let bridge = self.host_bridge.clone();
+  6835	        cx.spawn(async move |entity, cx| {
+  6836	            let result = bridge
+  6837	                .rpc_local_object("session/modelCatalog", json!({}))
+  6838	                .await
+  6839	                .map_err(|error| format!("{}: {}", error.code, error.message))
+  6840	                .and_then(|value| {
+  6841	                    serde_json::from_value::<ModelCatalog>(value)
+  6842	                        .map_err(|error| format!("invalid model catalog: {error}"))
+  6843	                });
+  6844	            let _ = entity.update(cx, |this, cx| {
+  6845	                if generation != this.model_catalog_generation {
+  6846	                    return;
+  6847	                }
+  6848	                match result {
+  6849	                    Ok(catalog) => {
+  6850	                        this.model_catalog = Some(catalog);
+  6851	                        this.model_catalog_status = ModelDirectoryStatus::Ready;
+  6852	                        this.model_catalog_error = None;
+  6853	                    }
+  6854	                    Err(error) => {
+  6855	                        this.model_catalog_status = ModelDirectoryStatus::Error;
+  6856	                        this.model_catalog_error = Some(error);
+  6857	                    }
+  6858	                }
+  6859	                this.project_model_picker(false, cx);
+  6860	                cx.notify();
+  6861	            });
+  6862	        })
+  6863	        .detach();
+  6864	    }
+  6865	
+  6866	    fn select_model(&mut self, selection: ModelSelection, cx: &mut Context<Self>) {
+  6867	        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+  6868	            return;
+  6869	        };
+  6870	        self.model_selection_generation = self.model_selection_generation.saturating_add(1);
+  6871	        let generation = self.model_selection_generation;
+  6872	        self.model_selection_pending = Some(selection.clone());
+  6873	        self.project_model_picker(false, cx);
+  6874	        let bridge = self.host_bridge.clone();
+  6875	        cx.spawn(async move |entity, cx| {
+  6876	            let result = bridge
+  6877	                .rpc_local_object(
+  6878	                    "session/selectModel",
+  6879	                    json!({
+  6880	                        "sessionId": session_id.as_str(),
+  6881	                        "provider": selection.provider,
+  6882	                        "model": selection.model,
+  6883	                        "reasoningEffort": selection.reasoning_effort,
+  6884	                    }),
+  6885	                )
+  6886	                .await
+  6887	                .map_err(|error| format!("{}: {}", error.code, error.message));
+  6888	            let _ = entity.update(cx, |this, cx| {
+  6889	                if generation != this.model_selection_generation {
+  6890	                    return;
+  6891	                }
+  6892	                this.model_selection_pending = None;
+  6893	                if let Err(error) = result {
+  6894	                    this.model_catalog_error = Some(error);
+  6895	                } else {
+  6896	                    this.model_catalog_error = None;
+  6897	                }
+  6898	                this.project_model_picker(false, cx);
+  6899	                cx.notify();
+  6900	            });
+  6901	        })
+  6902	        .detach();
+  6903	    }
+  6904	
+  7080	        Self::wire_json_within_budget(value, &mut nodes, &mut text).then_some((nodes, text))
+  7081	    }
+  7082	
+  7083	    fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+  7084	        if event.method == "$events" {
+  7085	            if let Ok(value) = event.result {
+  7086	                let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+  7087	                let args = value.get("args").cloned().unwrap_or(Value::Null);
+  7088	                if matches!(
+  7089	                    name,
+  7090	                    "llm/adapters-updated"
+  7091	                        | "llm/models-updated"
+  7092	                        | "settings/document-updated"
+  7093	                        | "credentials/record-updated"
+  7094	                        | "credentials/reference-updated"
+  7095	                ) {
+  7096	                    self.model_catalog = None;
+  7097	                    self.composer_model_catalog = None;
+  7098	                    self.ensure_model_catalog(cx);
+  7099	                }
+  7100	                if name == "goal/activation-changed" {
+  7101	                    let event = args.as_array().and_then(|args| args.first());
+  7102	                    let session_matches = event
+  7103	                        .and_then(|event| event.get("sessionId"))
+  7104	                        .and_then(Value::as_str)
+  7105	                        .is_some_and(|session_id| {
+  7106	                            session_id == self.goal_session_id.borrow().as_str()
+  7107	                        });
+  7108	                    if session_matches {
+  7109	                        let activation = event
+  7110	                            .and_then(|event| event.get("goal"))
+  7111	                            .filter(|goal| !goal.is_null())
+  7112	                            .and_then(|goal| {
+  7113	                                Some(GoalLiveActivation {
+  7114	                                    id: goal.get("id")?.as_str()?.to_owned(),
+  7115	                                    revision: goal.get("revision")?.as_u64()?,
+  7116	                                    activation: serde_json::from_value(
+  7117	                                        goal.get("activation")?.clone(),
+  7118	                                    )
+  7119	                                    .ok()?,
+  7120	                                })
+  7121	                            });
+  7122	                        self.goal_activation_bus.notify_activation(activation);
+  7123	                    }
+  7124	                } else if name == "connection/reset" {
+  7125	                    self.goal_activation_bus.notify_reset();
+  7126	                } else if name.starts_with("plugin-manager/") {
+  7127	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7128	                        surface.host_event(name, &args, cx);
+  7129	                    });
+  7130	                } else if name == "web/providers-changed" {
+  7131	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7132	                        surface.web_providers_changed(cx);
+  7133	                    });
+  7134	                } else if name == "credentials/reference-updated" {
+  7135	                    let reference = args
+  7136	                        .as_array()
+  7137	                        .and_then(|args| args.first())
+  7138	                        .and_then(Value::as_str)
+  7139	                        .or_else(|| args.as_str())
+  7140	                        .unwrap_or("")
+  7141	                        .to_owned();
+  7142	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7143	                        surface.web_credential_changed(&reference, cx);
+  7144	                    });
+  7145	                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+  7146	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7147	                        surface.subagent_catalog_changed(cx);
+  7148	                    });
+  7245	                    self.accept_settings_namespace(value, cx);
+  7246	                }
+  7247	                Err(error) => {
+  7248	                    self.settings_error = Some(error);
+  7249	                    self.request_settings_describe(cx);
+  7250	                }
+  7251	            },
+  7252	            "settings/update" => self.settle_onboarding_write(event.result, cx),
+  7253	            "permissionPresets/events-ready" => {
+  7254	                self.permission_connection_generation =
+  7255	                    self.permission_connection_generation.saturating_add(1);
+  7256	                self.request_permission_catalog(cx);
+  7257	                self.request_settings_describe(cx);
+  7258	            }
+  7259	            "permission-presets/catalog-changed" => {
+  7260	                self.permission_invalidation_pending
+  7261	                    .store(false, Ordering::SeqCst);
+  7262	                self.refresh_permission_catalog(cx);
+  7263	            }
+  7264	            "settings/document-updated" => {
+  7265	                self.settings_invalidation_pending
+  7266	                    .store(false, Ordering::SeqCst);
+  7267	                self.request_settings_describe(cx);
+  7268	            }
+  7269	            "settings/openSettingsDocument" => {
+  7270	                self.settings_document
+  7271	                    .finish_open(event.result.err().map(Into::into));
+  7272	            }

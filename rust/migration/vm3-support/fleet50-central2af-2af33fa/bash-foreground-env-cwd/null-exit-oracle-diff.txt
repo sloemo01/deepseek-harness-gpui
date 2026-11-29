@@ -1,0 +1,14 @@
+controlled preparation-timeout foreground render comparison
+input={"aborted": false, "cwd": "/tmp/x", "exitCode": null, "kind": "foreground", "sandbox": {"denied": false, "mode": "read-only"}, "signal": null, "stderr": {"text": "", "truncated": false}, "stdout": {"text": "", "truncated": false}, "timedOut": true, "timeoutMs": 500}
+
+oracle text:
+(no output)
+[timed out after 500ms]
+[exit code: null]
+
+candidate text:
+(no output)
+[timed out after 500ms]
+[exit code: 0]
+
+mismatch: oracle interpolates null literally; candidate as_i64()/unwrap_or_default() prints 0

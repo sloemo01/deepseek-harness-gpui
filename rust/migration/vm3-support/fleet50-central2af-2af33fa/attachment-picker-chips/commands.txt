@@ -1,0 +1,14 @@
+# Exact validation commands/representative mechanical inspections (all read-only for product source)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/attachment-picker-chips
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet50-runtime/dsh-gpui /Users/devin/dsh-fleet50-runtime/dsh
+stat -f '%N %m %z %Sm' /Users/devin/dsh-fleet50-runtime/dsh-gpui /Users/devin/dsh-fleet50-runtime/dsh
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'classify_file_intake' 2af33fae601a4cfcadca2582fa313f4737286564 -- 'rust/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'pick_files|can_pick_files|prompt_for_paths' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119a/service.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-conversation/src/units/u121a/apply.rs rust/crates/client/ui-attachment/src/units/u146a/view.rs
+# Exact candidate excerpts were produced with: git show 2af33fae601a4cfcadca2582fa313f4737286564:<path> | nl -ba | sed -n <ranges>
+# Oracle excerpts were produced with: nl -ba /Users/devin/repos/deepseek-harness/<path> | sed -n <ranges>
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/attachment-picker-chips/run_runtime.py

@@ -1,0 +1,12 @@
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-chat/src/client/chat/use-chat-reading.ts:272-282
+   272	  const [state, setState] = useState<ChatReadingState>(() => ({
+   273	    initialized: false,
+   274	    followingTail: store.read() === null,
+   275	    activeTurn: initialTurn,
+   276	  }))
+   277	  const follow = useScrollFollow(state.followingTail, FOLLOW_THRESHOLD + 1)
+   278	  const [reading] = useState(() => new ChatReading(viewport, store, state, setState, follow))
+   279	  useLayoutEffect(() => { reading.setStore(store) }, [reading, store])
+   280	  useLayoutEffect(() => reading.bindFolds(), [reading])
+   281	  useLayoutEffect(() => () => { reading.dispose() }, [reading])
+   282	  return { reading, state }

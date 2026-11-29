@@ -1,0 +1,164 @@
+{
+  "binaries": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T08:50:59.557800+00:00",
+      "mtime_epoch": 1795942259.5577998,
+      "mtime_matches": true,
+      "path": "/Users/devin/dsh-fleet50-runtime/dsh",
+      "sha256": "d2f7da81d0f264f50e8178990d841dba2b2f0a37f4696bedb2e5aa564042a370",
+      "sha256_matches": true,
+      "size": 57361360,
+      "size_matches": true
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T08:51:23.639205+00:00",
+      "mtime_epoch": 1795942283.6392052,
+      "mtime_matches": true,
+      "path": "/Users/devin/dsh-fleet50-runtime/dsh-gpui",
+      "sha256": "80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f",
+      "sha256_matches": true,
+      "size": 59251584,
+      "size_matches": true
+    }
+  },
+  "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "fatal": "gui ('move', 294, 522): ",
+  "finished_utc": "2026-11-29T08:53:28.080553Z",
+  "launch_timestamp": "2026-11-29T08:53:13.310095Z",
+  "manifest_candidate_matches": true,
+  "screenshots": [
+    {
+      "bytes": 1497377,
+      "file": "01-full-initial-hero.png",
+      "region": null,
+      "sha256": "9de6fe8add054c0f4e984599abdb39efc6f26b89cb9f4a334588dee7af2ebf58",
+      "taken_at": "2026-11-29T08:53:25.300697Z"
+    },
+    {
+      "bytes": 31917,
+      "file": "01z-hero-center.png",
+      "region": [
+        0.23,
+        0.22,
+        0.58,
+        0.55
+      ],
+      "sha256": "53e177ab165ee982775a2a3e937e0eb52100af72d0b62632d7d3c6fec3d46d22",
+      "taken_at": "2026-11-29T08:53:25.972917Z"
+    },
+    {
+      "bytes": 76418,
+      "file": "01z-sidebar-resting.png",
+      "region": [
+        0,
+        0.08,
+        0.24,
+        0.68
+      ],
+      "sha256": "9083b9e22e9663bfa150788a433225dea85e21866c21b577b855a8b0dcede939",
+      "taken_at": "2026-11-29T08:53:26.626017Z"
+    }
+  ],
+  "seed_events": [
+    {
+      "runId": "e30a3e5a-1e91-43fd-a8ef-6eff57aba8f6",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:60466"
+    }
+  ],
+  "seed_rpc": {
+    "session/create-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "session-4e3acb84-c0e2-46f0-971c-ed3e6e658ff6"
+        }
+      },
+      "rpcId": "seed-session-1",
+      "type": "server-response"
+    },
+    "session/create-2": {
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "hslg-blank-session"
+        }
+      },
+      "rpcId": "seed-session-2",
+      "type": "server-response"
+    },
+    "session/prompt-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "accepted": true
+        }
+      },
+      "rpcId": "seed-prompt-1",
+      "type": "server-response"
+    },
+    "session/rename-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "seq": 0,
+          "title": "Geometry validation row"
+        }
+      },
+      "rpcId": "seed-rename-1",
+      "type": "server-response"
+    },
+    "workspace/create": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T08:53:09.049Z",
+            "path": "/private/tmp/dsh50-hero-session-list-visual-runtime/workspace-target",
+            "sessionIds": [],
+            "title": "workspace-target",
+            "updatedAt": "2026-11-29T08:53:09.049Z",
+            "workspaceId": "8184ddbd-261b-43f1-81a2-2e66af1c3821"
+          }
+        }
+      },
+      "rpcId": "seed-workspace",
+      "type": "server-response"
+    },
+    "workspace/pinSession-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "pinnedSessionIds": [
+            "session-4e3acb84-c0e2-46f0-971c-ed3e6e658ff6"
+          ]
+        }
+      },
+      "rpcId": "seed-pin-1",
+      "type": "server-response"
+    }
+  },
+  "seed_status": "ok",
+  "seed_url": "http://127.0.0.1:60466",
+  "sessionIds": [
+    "session-4e3acb84-c0e2-46f0-971c-ed3e6e658ff6",
+    "hslg-blank-session"
+  ],
+  "started_utc": "2026-11-29T08:53:08.744949Z",
+  "steps": {
+    "process_poll_after_10s": null
+  },
+  "temp_removed": true,
+  "window_metrics": [
+    160,
+    190,
+    1280,
+    820
+  ],
+  "workspaceId": "8184ddbd-261b-43f1-81a2-2e66af1c3821"
+}

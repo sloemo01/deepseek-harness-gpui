@@ -1,0 +1,53 @@
+{
+  "backend_ready_at": "2026-11-29T08:57:00.474492Z",
+  "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+  "binary_verified_at": "2026-11-29T09:03:14.460097Z",
+  "blue_detection_before_stop": {
+    "action": "blue_detection_before_stop",
+    "circular": [],
+    "components": [],
+    "height": 820,
+    "utc": "2026-11-29T08:57:10.767120Z",
+    "width": 1280
+  },
+  "event_summary": {
+    "assistant_interrupted": false,
+    "collected_at": "2026-11-29T08:57:45.592483Z",
+    "collected_files": [
+      {
+        "chars": 3797,
+        "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-88931f22-df05-439f-a044-8fc4bcb109a2/session.v4.jsonl.zstd"
+      }
+    ],
+    "files": [
+      {
+        "bytes": 3797,
+        "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-88931f22-df05-439f-a044-8fc4bcb109a2/session.v4.jsonl.zstd"
+      }
+    ],
+    "first_turn_end_seq": null,
+    "primary_inserted": true,
+    "queue_insert_seq": null,
+    "queue_remove_seq": null,
+    "queued_inserted": false,
+    "queued_removed": false,
+    "queued_user_message": false,
+    "turn1_end_before_queue_insert": null,
+    "turn2_start": false,
+    "turn_end_reasons": [],
+    "turn_start": 1
+  },
+  "interpretation": "The partial assistant transcript (visible integers 21-43) existed while the durable journal had turn/start seq1 and no turn/end. Despite that in-flight turn, 02/03/04 screenshots are pixel-identical and show the pale disabled up-arrow Send affordance rather than the oracle-required square Stop. This is valid evidence of SCC-2. The later click attempts are not evidence that a real Stop control was hit, because no such control existed; queue behavior remains runtime-inconclusive.",
+  "launch_time": "2026-11-29T08:56:40.240249Z",
+  "lock_acquired_at": "2026-11-29T08:56:40.237131Z",
+  "process_cleanup": "driver interrupted after timeout; kill_tree action at 2026-11-29T08:57:44.384032Z targeted pids [88218,93899,88180]; runtime lock released at 2026-11-29T08:57:45.592867Z; another lane acquired it afterwards",
+  "process_id": 88180,
+  "screenshot_times": {
+    "01-initial.png": "2026-11-29T08:57:05.796230Z",
+    "02-streaming-before-queue.png": "2026-11-29T08:57:08.880578Z",
+    "03-after-queue-submit-streaming.png": "2026-11-29T08:57:10.336775Z",
+    "04-immediately-after-stop-click.png": "2026-11-29T08:57:27.476249Z"
+  },
+  "stop_click_hit": false,
+  "valid_measurement": "limited-valid for the running-state/Stop-affordance failure; invalid for queue preservation because the first harness composer-focus coordinate was below the docked composer and no queued message was inserted"
+}

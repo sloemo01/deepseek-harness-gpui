@@ -1,0 +1,284 @@
+{
+  "lane": "right-sidebar-panels-residual",
+  "status": "fail",
+  "generated_at": "2026-11-29T08:59:17.436927Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust_repo": "/Users/devin/repos/deepseek-harness-gpui",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/right-sidebar-panels-residual",
+  "defect_count": 8,
+  "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+  "summary": "Exact-source validation at fleet50 candidate finds all 8 fleet45 right-sidebar panel defects residual: Browser access and carrier, missing-terminal recovery, unknown-tab fallback, files shortcut, unsafe guide centering, guide close-on-reveal, and terminal startup coalescing. Adjacent central browser visual and terminal close/dispose remediation landed but does not close these defects. Fresh exact binaries were verified, but runtime driving was blocked by continuous fleet50 lock contention; no stale binary was used.",
+  "defects": [
+    {
+      "id": "RSP-001",
+      "classification": "residual",
+      "severity": "critical",
+      "title": "Browser remains absent from fresh right-sidebar access paths",
+      "fleet45_overlap": "residual; revalidated mechanically at exact fleet50 candidate rather than copied",
+      "evidence": [
+        "evidence.md#rsp-001",
+        "logs/static-mechanical-checks.log",
+        "logs/static-oracle-comparison.json#CMP-BROWSER-ACCESS",
+        "pass-fail-matrix.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-files/src/client/definition.tsx:31-38",
+        "packages/client/ui-sidebar-terminal/src/client/index.ts:72-75",
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25",
+        "packages/client/ui-sidebar-browser/src/client/index.ts:48-62",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-173"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:16368-16463",
+        "rust/apps/dsh-gpui/src/main.rs:16464-16518",
+        "rust/apps/dsh-gpui/src/main.rs:16524-16529",
+        "rust/apps/dsh-gpui/src/main.rs:21001-21010,21057-21068"
+      ],
+      "reproduction": "Open a session and expand the right-dock Start guide. Oracle order is Workspace files, New terminal, Browser, then More tools; candidate source constructs only Workspace files/New terminal/More tools, has an empty More-menu entry array, no browser.new/NewBrowser binding, and binds secondary-t to NewTerminal.",
+      "runtime_confirmation": "none; fleet50 runtime manifest/binary absent, no process launched"
+    },
+    {
+      "id": "RSP-002",
+      "classification": "residual/cosmetically-changed",
+      "severity": "critical",
+      "title": "Browser panel still has no real web carrier or load-completion consumer",
+      "fleet45_overlap": "residual/cosmetically-changed; revalidated mechanically at exact fleet50 candidate rather than copied",
+      "evidence": [
+        "evidence.md#rsp-002",
+        "logs/static-mechanical-checks.log",
+        "logs/static-oracle-comparison.json#CMP-BROWSER-CARRIER",
+        "pass-fail-matrix.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:62-70,116-129",
+        "packages/client/ui-sidebar-browser/src/client/pages.ts:11-18",
+        "packages/client/ui-sidebar-browser/src/client/electron/pages.ts:14-21"
+      ],
+      "rust": [
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:66-77,176-221",
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:280-303,363-375"
+      ],
+      "reproduction": "Programmatically restore/open a Browser tab and submit example.com. Oracle mounts iframe/webview presentation and consumes loaded/failed events; candidate MemoryBrowserFrame only queues BrowserRenderRequest and the GPUI viewport remains a loading/blank placeholder. Browser toolbar visuals changed since fleet45, but the carrier defect did not.",
+      "runtime_confirmation": "none; fleet50 runtime manifest/binary absent, no process launched"
+    },
+    {
+      "id": "RSP-003",
+      "classification": "residual",
+      "severity": "major",
+      "title": "Integrated terminal missing-terminal recovery state is absent",
+      "fleet45_overlap": "residual; revalidated mechanically at exact fleet50 candidate rather than copied",
+      "evidence": [
+        "evidence.md#rsp-003",
+        "logs/static-mechanical-checks.log",
+        "logs/static-oracle-comparison.json#CMP-TERMINAL-MISSING",
+        "pass-fail-matrix.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45"
+      ],
+      "rust": [
+        "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:295-338",
+        "rust/apps/dsh-gpui/src/main.rs:15980-15994"
+      ],
+      "reproduction": "Open/restore a terminal whose backing Host terminal no longer exists. Oracle shows centered artwork, role=alert missingTerminal copy, and primary New terminal; candidate integrated path never uses TerminalBodyView and instead shows normal/blank terminal rows plus generic bottom failure text.",
+      "runtime_confirmation": "none; fleet50 runtime manifest/binary absent, no process launched"
+    },
+    {
+      "id": "RSP-004",
+      "classification": "residual/narrowed",
+      "severity": "major",
+      "title": "Unknown right-sidebar tab kinds still fall through to the Start guide",
+      "fleet45_overlap": "residual/narrowed; revalidated mechanically at exact fleet50 candidate rather than copied",
+      "evidence": [
+        "evidence.md#rsp-004",
+        "logs/static-mechanical-checks.log",
+        "logs/static-oracle-comparison.json#CMP-UNKNOWN-TAB-FALLBACK",
+        "pass-fail-matrix.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx:231-248",
+        "packages/client/ui-sidebar-right/src/client/stores.ts:247-259,319-335"
+      ],
+      "rust": [
+        "rust/crates/client/ui-sidebar-right/src/units/u161a/controller.rs:135-143",
+        "rust/apps/dsh-gpui/src/main.rs:16109-16156",
+        "rust/apps/dsh-gpui/src/main.rs:16153-16588"
+      ],
+      "reproduction": "Restore or programmatically open a tab kind other than files/text/browser/terminal/guide. Oracle TabSlot renders tab.unavailable; candidate has no unknown-kind branch and sends all non-files/text/browser/nonterminal-resolvable kinds into the guide rendering branch. Empty-collapsed guide seeding itself remains correct and is not counted.",
+      "runtime_confirmation": "none; fleet50 runtime manifest/binary absent, no process launched"
+    },
+    {
+      "id": "GEO-002",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "Workspace files shortcut presentation and binding mismatch desktop oracle",
+      "fleet45_overlap": "residual; revalidated mechanically at exact fleet50 candidate rather than copied",
+      "evidence": [
+        "evidence.md#geo-002",
+        "logs/static-mechanical-checks.log",
+        "logs/static-oracle-comparison.json#CMP-FILES-SHORTCUT",
+        "pass-fail-matrix.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-files/src/client/index.ts:130-139",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:133,156"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:16358-16367",
+        "rust/apps/dsh-gpui/src/main.rs:21001-21010,21057-21068"
+      ],
+      "reproduction": "On macOS inspect the Workspace files card and press the oracle chord. Oracle desktop is \u2318P; candidate displays \u2325\u2318P but effective binding is secondary-shift-f.",
+      "runtime_confirmation": "none; fleet50 runtime manifest/binary absent, no process launched"
+    },
+    {
+      "id": "GEO-003",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "Guide overflow uses plain centering instead of safe centering",
+      "fleet45_overlap": "residual; revalidated mechanically at exact fleet50 candidate rather than copied",
+      "evidence": [
+        "evidence.md#geo-003",
+        "logs/static-mechanical-checks.log",
+        "logs/static-oracle-comparison.json#CMP-GUIDE-SAFE-CENTER",
+        "pass-fail-matrix.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-28"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:16153-16166",
+        "rust/apps/dsh-gpui/src/main.rs:16585-16587"
+      ],
+      "reproduction": "Shrink vertical space or add enough guide entries to overflow. Oracle CSS safe-center keeps leading entries reachable; candidate scrollable guide uses plain justify_center and only copies the trailing 10% spacer.",
+      "runtime_confirmation": "none; fleet50 runtime manifest/binary absent, no process launched"
+    },
+    {
+      "id": "GEO-004",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "Revealing an existing Files/Browser page returns before closing source guide",
+      "fleet45_overlap": "residual; revalidated mechanically at exact fleet50 candidate rather than copied",
+      "evidence": [
+        "evidence.md#geo-004",
+        "logs/static-mechanical-checks.log",
+        "logs/static-oracle-comparison.json#CMP-GUIDE-CLOSE-EXISTING",
+        "pass-fail-matrix.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:13878-13910"
+      ],
+      "reproduction": "Keep Files open, reopen the guide, click Workspace files. Oracle reveals existing tab then closes guide; candidate existing-tab branch returns before guide close.",
+      "runtime_confirmation": "none; fleet50 runtime manifest/binary absent, no process launched"
+    },
+    {
+      "id": "TERM-001",
+      "classification": "residual/adjacent-remediation",
+      "severity": "major",
+      "title": "Fresh terminal creation can still mount read-only because startup refresh/connect work is not promise-joined",
+      "fleet45_overlap": "residual/adjacent-remediation; revalidated mechanically at exact fleet50 candidate rather than copied",
+      "evidence": [
+        "evidence.md#term-001",
+        "logs/static-mechanical-checks.log",
+        "logs/static-oracle-comparison.json#CMP-TERMINAL-STARTUP-COALESCE",
+        "pass-fail-matrix.json"
+      ],
+      "oracle": [
+        "packages/api/terminal-controller/src/client/model.ts:124-152",
+        "packages/api/terminal-controller/src/terminal.ts:93-121,170-176"
+      ],
+      "rust": [
+        "rust/crates/api/terminal-controller/src/units/u004c/client.rs:144-161",
+        "rust/apps/dsh-gpui/src/terminal.rs:251-259",
+        "rust/crates/api/terminal-controller/src/units/u004c/model.rs:164-190,189-264,303-370"
+      ],
+      "reproduction": "Open a fresh terminal. ClientTerminals.view spawns refresh and TerminalPresentation.mount can start another before/while the first is visible; refresh uses a mutex rather than oracle loading-promise identity, producing a second sequential refresh/adopt/connect generation. Central remediation fixed close/dispose ordering but not this startup coalescing defect.",
+      "runtime_confirmation": "none; fleet50 runtime manifest/binary absent, no process launched"
+    }
+  ],
+  "pass_checks": [
+    {
+      "id": "PASS-SHELL-STATES",
+      "status": "pass-static",
+      "title": "Shell chooser loading/error+retry/empty/selected rows and trigger geometry are present",
+      "evidence": "rust/apps/dsh-gpui/src/main.rs:16177-16324 vs packages/client/ui-sidebar-terminal/src/client/TerminalGuide.tsx:24-82"
+    },
+    {
+      "id": "PASS-RIGHTBAR-DEFAULT-GEOMETRY",
+      "status": "pass-static",
+      "title": "Normal right-dock first-open geometry constants/formula match oracle",
+      "evidence": "RIGHTBAR_MIN=300, MAX_RATIO=0.7, DEFAULT_RATIO=0.45 in rust/crates/client/ui-core/src/layout/mod.rs:19-21 and fallback formula in main.rs:20402-20407"
+    },
+    {
+      "id": "PASS-GUIDE-CARD-GEOMETRY",
+      "status": "pass-static",
+      "title": "Guide card width/height/gap/padding/icon literals match oracle",
+      "evidence": "main.rs:16368-16463 and oracle GuideBody/TerminalGuide CSS"
+    },
+    {
+      "id": "PASS-EMPTY-DOCK-SEED",
+      "status": "pass-static",
+      "title": "Collapsed empty right dock seeding a guide remains correct, not a defect",
+      "evidence": "candidate controller.rs:135-143 vs oracle stores.ts:247-259,319-335"
+    }
+  ],
+  "runtime_status": "blocked-by-runtime-lock-contention-static-validation-complete",
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+    "manifest_present": true,
+    "poll_log": "logs/runtime-manifest-poll.jsonl",
+    "polls": [
+      "2026-11-29T08:43:40Z",
+      "2026-11-29T08:46:46Z",
+      "2026-11-29T08:47:45Z",
+      "2026-11-29T08:49:01Z",
+      "2026-11-29T08:50:30Z",
+      "2026-11-29T08:53:23Z-present"
+    ],
+    "binary_built_at": "2026-11-29T08:51:23.639205+00:00",
+    "binary_sha256": "80f54590a62bf7b1de56a4bc7c7ec55eb0a0d49597e6c73cc76faaa569e3f08f",
+    "binary_mtime": "2026-11-29T08:51:23.639205+00:00",
+    "launched_at": "",
+    "screenshot_at": "",
+    "launched_process": false,
+    "lock": "/tmp/dsh50-runtime-lock",
+    "lock_acquired": false,
+    "stale_binary_used": false,
+    "reason": "exact fresh binaries verified, but shared runtime lock remained continuously owned by other fleet50 lanes during bounded wait; decisive exact-source defects already fail the lane",
+    "verification": "logs/binary-verification.json",
+    "runtime_status_file": "runtime-status.json"
+  },
+  "static_validation": {
+    "method": "git show exact candidate source, mechanical greps, focused fleet45-to-fleet50 diff, exact oracle HEAD excerpts",
+    "comparison": "logs/static-oracle-comparison.json",
+    "mechanical_checks": "logs/static-mechanical-checks.log",
+    "drift": [
+      "logs/fleet45-to-fleet50-relevant-diff-stat.txt",
+      "logs/fleet45-to-fleet50-relevant-diff-names.txt",
+      "logs/fleet45-to-fleet50-terminal-browser-focused.diff"
+    ]
+  },
+  "commands_file": "commands.txt",
+  "artifact_discipline": {
+    "product_source_edited": false,
+    "committed": false,
+    "pushed": false,
+    "pr_opened": false,
+    "branch_switched": false,
+    "cargo_build": false,
+    "dependency_install": false,
+    "large_runtime_state_copied": false,
+    "screenshots_captured": 0,
+    "prepared_runtime_driver_not_run": "run-runtime-locked.sh (waited only; killed before acquisition; no app launch)"
+  },
+  "notes": [
+    "No old fleet45-fleet49 binary or screenshot was used as current evidence.",
+    "Transient /tmp/fleet50-rsp-extract contains only small text excerpts and can be removed after artifact validation.",
+    "Fresh exact binary verification succeeded; runtime lock contention alone prevented screenshots/echo measurement."
+  ]
+}

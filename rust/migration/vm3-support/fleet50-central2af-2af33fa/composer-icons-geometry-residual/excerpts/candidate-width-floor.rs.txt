@@ -1,0 +1,9 @@
+--- rust/crates/client/ui-conversation/src/units/u117c/width.rs:50-57 at 2af33fae601a4cfcadca2582fa313f4737286564
+50: /// Resolve the width displayed for one measured Conversation column.
+51: pub fn resolve_content_width(column_width: f32, preference: Option<f32>) -> f32 {
+52:     let max = CONTENT_MIN.max(column_width - CONTENT_EDGE_BUDGET);
+53:     if let Some(preference) = preference {
+54:         return preference.max(CONTENT_MIN).min(max);
+55:     }
+56:     (column_width * 0.64).min(880.0).max(680.0)
+57: }

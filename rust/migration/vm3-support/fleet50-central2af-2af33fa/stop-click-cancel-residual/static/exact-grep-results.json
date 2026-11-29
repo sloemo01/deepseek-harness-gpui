@@ -1,0 +1,30 @@
+[
+  {
+    "pattern": "prompt_error",
+    "spec": "rust/apps/**",
+    "returncode": 1,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "pattern": "prompt_error_toast_text",
+    "spec": "rust/apps/**",
+    "returncode": 1,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "pattern": "toast:",
+    "spec": "rust/apps/dsh-gpui/src/main.rs",
+    "returncode": 0,
+    "stdout": "2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:168:    open_toast::OpenInAppToastSource,\n2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:172:        OpenTargetSpec, Report, toast::OpenInAppToast,\n2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:4604:    workspace_toast: Entity<WorkspaceToastView>,\n2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:4669:    open_toast: Entity<OpenInAppToast>,\n2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:18844:            toast: None,\n",
+    "stderr": ""
+  },
+  {
+    "pattern": "runtime.error = Some(error.to_string())",
+    "spec": "rust/apps/dsh-gpui/src/main.rs",
+    "returncode": 0,
+    "stdout": "2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:12012:                        runtime.error = Some(error.to_string());\n2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:12050:                            runtime.error = Some(error.to_string());\n2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:12131:                    runtime.error = Some(error.to_string());\n2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:13520:                    runtime.error = Some(error.to_string());\n",
+    "stderr": ""
+  }
+]

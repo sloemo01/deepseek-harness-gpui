@@ -1,0 +1,24 @@
+    54	/// Primary window options: 1280×820 centred, 520×600 minimum, macOS `hiddenInset`
+    55	/// with traffic lights at (16, 18) over sidebar vibrancy, Windows hidden titlebar.
+    56	pub fn main_window_options(cx: &App, platform: Platform, title: SharedString) -> WindowOptions {
+    57	    let bounds = Bounds::centered(None, size(px(m::DEFAULT_SIZE.0), px(m::DEFAULT_SIZE.1)), cx);
+    58	    let (tx, ty) = m::TRAFFIC_LIGHT_POSITION;
+    59	    WindowOptions {
+    60	        window_bounds: Some(WindowBounds::Windowed(bounds)),
+    61	        titlebar: Some(TitlebarOptions {
+    62	            title: Some(title),
+    63	            appears_transparent: platform != Platform::Linux,
+    64	            traffic_light_position: (platform == Platform::MacOs).then(|| point(px(tx), px(ty))),
+    65	        }),
+    66	        window_min_size: Some(size(px(m::MIN_SIZE.0), px(m::MIN_SIZE.1))),
+    67	        window_background: if platform.has_vibrancy() {
+    68	            WindowBackgroundAppearance::Blurred
+    69	        } else {
+    70	            WindowBackgroundAppearance::Opaque
+    71	        },
+    72	        app_id: Some(DESKTOP_APP_ID.into()),
+    73	        focus: true,
+    74	        show: true,
+    75	        ..Default::default()
+    76	    }
+    77	}

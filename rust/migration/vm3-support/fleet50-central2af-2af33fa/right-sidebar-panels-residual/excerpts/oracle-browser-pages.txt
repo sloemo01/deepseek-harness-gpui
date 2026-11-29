@@ -1,0 +1,19 @@
+     1	/** Assemble iframe navigation and presentation without platform branches in consumers. */
+     2	import type { BrowserPage, BrowserPageOptions } from './browser/BrowserPage.ts'
+     3	import { IframeImpl } from './browser/IframeImpl.ts'
+     4	import { IframePresentation } from './view/IframePresentation.ts'
+     5	
+     6	/**
+     7	 * Assemble an idle iframe provider and its DOM presentation.
+     8	 * @param options - saved navigation and callbacks.
+     9	 * @returns the Web page's navigation and presentation objects.
+    10	 */
+    11	export function createIframePage(options: BrowserPageOptions): BrowserPage {
+    12	  const presentation = new IframePresentation({
+    13	    loaded: (revision) => { frame.handleLoaded(revision) },
+    14	    failed: (revision) => { frame.handleLoadFailed(revision) },
+    15	    remounted: () => { frame.reload() },
+    16	  })
+    17	  const frame = new IframeImpl(options, presentation)
+    18	  return { frame, presentation }
+    19	}

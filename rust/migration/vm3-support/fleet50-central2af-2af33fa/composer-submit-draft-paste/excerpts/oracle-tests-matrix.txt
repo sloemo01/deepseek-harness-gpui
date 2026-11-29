@@ -1,0 +1,58 @@
+# packages/client/ui-conversation/tests/input-matrix.client.spec.tsx @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 159-170
+   159	  it('enter falls to the default sink; no claim on the currency; the draft clears once accepted', async () => {
+   160	    const { textarea, shell, sink } = bench()
+   161	    act(() => { shell.setDraft('普通消息') })
+   162	    expect(shell.snapshot.claim).toBeUndefined()
+   163	    fireEvent.keyDown(textarea, { key: 'Enter' })
+   164	    expect(sink).toHaveBeenCalledWith('普通消息', [], 'queue', expect.any(AbortSignal), expect.any(Function))
+   165	    // The composer holds the message, read-only, until the Host accepts it.
+   166	    expect(shell.snapshot).toMatchObject({ phase: 'sending', draft: '普通消息' })
+   167	    await vi.waitFor(() => { expect(shell.snapshot.phase).toBe('plain') })
+   168	    expect(shell.snapshot.draft).toBe('')
+   169	    expect(shell.snapshot.claim).toBeUndefined()
+   170	  })
+
+# lines 315-355
+   315	describe('matrix row: submitting', () => {
+   316	  it('locks enter, renders pending + read-only, keeps the claim snapshot on the currency', async () => {
+   317	    const submit = vi.fn(() => new Promise<SubmitOutcome>(() => {})) // never settles
+   318	    const { textarea, shell, sink, claim } = bench({ submit })
+   319	    claim()
+   320	    fireEvent.keyDown(textarea, { key: 'Enter' })
+   321	    expect(shell.snapshot.phase).toBe('submitting')
+   322	    expect(shell.snapshot.claim).toBeDefined()
+   323	    expect(textarea.getAttribute('contenteditable')).toBe('false')
+   324	    // Enter is dead inside the lock (submit dispatch is microtask-deferred).
+   325	    await vi.waitFor(() => { expect(submit).toHaveBeenCalledTimes(1) })
+   326	    fireEvent.keyDown(textarea, { key: 'Enter' })
+   327	    await Promise.resolve()
+   328	    expect(submit).toHaveBeenCalledTimes(1)
+   329	    expect(sink).not.toHaveBeenCalled()
+   330	  })
+   331	
+   332	  it('rollback with unchanged draft returns to claimed with the notice; drifted draft only notices', async () => {
+   333	    let rejectSubmit!: (e: Error) => void
+   334	    const submit = vi.fn(() => new Promise<SubmitOutcome>((_res, rej) => { rejectSubmit = rej }))
+   335	    const first = bench({ submit })
+   336	    first.claim()
+   337	    fireEvent.keyDown(first.textarea, { key: 'Enter' })
+   338	    await vi.waitFor(() => { expect(submit).toHaveBeenCalled() })
+   339	    act(() => { rejectSubmit(new Error('执行失败')) })
+   340	    await vi.waitFor(() => { expect(first.shell.snapshot.phase).toBe('claimed') })
+   341	    expect(first.shell.snapshot.draft).toBe('/goal ')
+   342	    expect(first.view.getByText('执行失败')).toBeTruthy()
+   343	    cleanup()
+   344	    // Drift: typing during flight wins; no restore, plain, notice only.
+   345	    const submit2 = vi.fn(() => new Promise<SubmitOutcome>((_res, rej) => { rejectSubmit = rej }))
+   346	    const second = bench({ submit: submit2 })
+   347	    second.claim()
+   348	    fireEvent.keyDown(second.textarea, { key: 'Enter' })
+   349	    await vi.waitFor(() => { expect(submit2).toHaveBeenCalled() })
+   350	    act(() => { second.shell.setDraft('用户飞行中打的新稿') })
+   351	    act(() => { rejectSubmit(new Error('晚到失败')) })
+   352	    await vi.waitFor(() => { expect(second.shell.snapshot.phase).toBe('plain') })
+   353	    expect(second.shell.snapshot.draft).toBe('用户飞行中打的新稿')
+   354	    expect(second.view.getByText('晚到失败')).toBeTruthy()
+   355	  })

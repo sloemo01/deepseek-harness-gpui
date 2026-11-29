@@ -1,0 +1,2650 @@
+### rust/apps/web/src/backend.rs
+--- lines 2768-2820
+2768:                 .map(|workspace| workspace.id.as_str().to_owned())
+2769:                 .collect(),
+2770:         });
+2771:     }
+2772: 
+2773:     fn emit_archive_pin(&self) {
+2774:         let baseline = self.baseline();
+2775:         self.emit_workspace(WorkspaceFollowFrame::Archived {
+2776:             archived_session_ids: baseline.archived_session_ids.clone(),
+2777:         });
+2778:         self.emit_workspace(WorkspaceFollowFrame::Pinned {
+2779:             pinned_session_ids: baseline.pinned_session_ids,
+2780:         });
+2781:     }
+2782: 
+2783:     /// Forward committed events of the exact materialized Session object into
+2784:     /// the Host follow stream. The object id guard survives cold close/resume:
+2785:     /// a replacement object receives one fresh observer while the live object
+2786:     /// never duplicates its forwarding.
+2787:     fn forward_live_session_events(&self, session_id: &str) {
+2788:         let id = CoreSessionId::from(session_id);
+2789:         let Some(session) = self.runtime.materialized_session(&id) else {
+2790:             return;
+2791:         };
+2792:         let object_id = session.object_id();
+2793:         let mut forwarded = self.session_event_objects.lock().expect("poisoned");
+2794:         if forwarded.get(session_id) == Some(&object_id) {
+2795:             return;
+2796:         }
+2797:         let sender = self.session_events.clone();
+2798:         let key = session_id.to_owned();
+2799:         let _observer = session.observe(Arc::new(move |event| {
+2800:             let _ = sender.send((key.clone(), wire_event(event)));
+2801:         }));
+2802:         forwarded.insert(session_id.to_owned(), object_id);
+2803:     }
+2804: 
+2805:     fn remember_stored_header(&self, header: &CoreSessionHeader) {
+2806:         // The startup stored list comes from durable persistence. Newly created
+2807:         // handles are live for the rest of this host process, and the next boot
+2808:         // rediscovers their flushed headers through persistence.
+2809:         self.catalog.add_live(workspace_header(header));
+2810:     }
+2811: 
+2812:     async fn read_session(
+2813:         &self,
+2814:         session_id: &str,
+2815:     ) -> Result<(CoreSessionHeader, Vec<EventEnvelope>), RemoteFailure> {
+2816:         let id = CoreSessionId::from(session_id);
+2817:         if let Some(session) = self.runtime.materialized_session(&id) {
+2818:             return Ok((session.header(), session.events()));
+2819:         }
+2820:         let inspection = self
+
+--- lines 2890-2975
+2890:         &self,
+2891:         session_id: &str,
+2892:         events: Vec<EventEnvelope>,
+2893:     ) -> Result<Vec<EventEnvelope>, RemoteFailure> {
+2894:         if events.is_empty() {
+2895:             return Ok(Vec::new());
+2896:         }
+2897:         let id = CoreSessionId::from(session_id);
+2898:         let session = match self.runtime.materialized_session(&id) {
+2899:             Some(session) => session,
+2900:             None => self
+2901:                 .runtime
+2902:                 .resume_session(&id)
+2903:                 .await
+2904:                 .map_err(|error| failure("session/unavailable", error.to_string()))?,
+2905:         };
+2906:         self.forward_live_session_events(session_id);
+2907:         let inputs = events
+2908:             .iter()
+2909:             .map(|event| SessionEventInput {
+2910:                 kind: event.kind.clone(),
+2911:                 data: event.data.clone(),
+2912:                 surface_op: event.surface_op.clone(),
+2913:                 source_event_seqs: event.source_event_seqs.clone(),
+2914:                 ignorable: event.ignorable,
+2915:                 time: Some(event.time),
+2916:             })
+2917:             .collect::<Vec<_>>();
+2918:         let committed = session
+2919:             .append_many(&inputs)
+2920:             .map_err(|error| failure("session/write-failed", error.to_string()))?;
+2921:         self.runtime
+2922:             .flush_session(&session)
+2923:             .await
+2924:             .map_err(|error| failure("session/write-failed", error.to_string()))?;
+2925:         // Drive the projection registry synchronously at the commit point so
+2926:         // per-event control frames reflect every committed event. The facade
+2927:         // re-reads the durable log because a cold cell must fold the full
+2928:         // prefix before the new event; a warm cell advances incrementally and
+2929:         // the prefix read serves only its watermark catch-up. Appends are
+2930:         // rare host operations (rename today), so the re-read is bounded by
+2931:         // the session's own size.
+2932:         if let Ok((header, full)) = self.read_session(session_id).await {
+2933:             // A retained live attachment already observes `append_many` and
+2934:             // drives its own facade synchronously. This manual drive is only
+2935:             // for the un-attached stable facade; driving the live facade here
+2936:             // would duplicate the observer's work.
+2937:             if self
+2938:                 .projections
+2939:                 .facade_of(&CoreSessionId::from(session_id))
+2940:                 .is_none()
+2941:             {
+2942:                 let facade = self.projection_facade(session_id, &header, Arc::new(full));
+2943:                 for item in &committed {
+2944:                     self.projections
+2945:                         .registry()
+2946:                         .drive(&facade, &projection_event(item));
+2947:                 }
+2948:             }
+2949:         }
+2950:         // Observers registered by forward_live_session_events publish the same
+2951:         // committed envelopes. Do not echo the caller's provisional inputs here:
+2952:         // that both duplicates every live append and can expose a stale seq when
+2953:         // another writer wins the intervening append lock.
+2954:         Ok(committed)
+2955:     }
+2956: 
+2957:     async fn session_events(&self, request: Value) -> Result<Value, RemoteFailure> {
+2958:         let session_id = request
+2959:             .get("address")
+2960:             .and_then(|address| address.get("sessionId"))
+2961:             .and_then(Value::as_str)
+2962:             .ok_or_else(|| bad_request("session/events requires address.sessionId"))?;
+2963:         let max_messages = request
+2964:             .get("maxMessages")
+2965:             .and_then(Value::as_u64)
+2966:             .unwrap_or(128) as usize;
+2967:         let (_header, events) = self.read_session(session_id).await?;
+2968:         let start = events.len().saturating_sub(max_messages);
+2969:         encode(json!({
+2970:             "records": events[start..]
+2971:                 .iter()
+2972:                 .map(|event| json!({ "event": wire_event(event) }))
+2973:                 .collect::<Vec<_>>(),
+2974:         }))
+2975:     }
+
+--- lines 2628-2708
+2628:     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
+2629:         self.command_serving.lock().expect("poisoned").clone()
+2630:     }
+2631: 
+2632:     /// The backend-owned slash-command registry. Mirrors the oracle
+2633:     /// `commands` service: one runtime every command plugin registers into.
+2634:     pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+2635:         self.command_runtime.clone()
+2636:     }
+2637: 
+2638:     /// Stable runtime token for one session id. Tokens are never reused across
+2639:     /// distinct sessions, so watermark cells of different sessions cannot
+2640:     /// alias; the maps grow only with the number of distinct sessions served,
+2641:     /// which the durable session set already bounds.
+2642:     fn projection_token(&self, session_id: &str) -> u64 {
+2643:         let mut tokens = self.projection_tokens.lock().expect("poisoned");
+2644:         if let Some(token) = tokens.get(session_id) {
+2645:             return *token;
+2646:         }
+2647:         let token = self.next_projection_token.fetch_add(1, Ordering::Relaxed);
+2648:         tokens.insert(session_id.to_owned(), token);
+2649:         self.projection_session_ids
+2650:             .lock()
+2651:             .expect("poisoned")
+2652:             .insert(token, session_id.to_owned());
+2653:         token
+2654:     }
+2655: 
+2656:     /// One cold projection facade over a session's already-read events.
+2657:     fn projection_facade(
+2658:         &self,
+2659:         session_id: &str,
+2660:         header: &CoreSessionHeader,
+2661:         events: Arc<Vec<EventEnvelope>>,
+2662:     ) -> BackendProjectionSession {
+2663:         BackendProjectionSession {
+2664:             token: self.projection_token(session_id),
+2665:             header_json: serde_json::to_value(header).unwrap_or(Value::Null),
+2666:             inherited: find_inherited_event_count(&events).get(),
+2667:             events,
+2668:         }
+2669:     }
+2670: 
+2671:     /// Exact projection baseline for one Session, preferring the live
+2672:     /// attachment facade so baseline reads and event-driven updates share one
+2673:     /// watermark cell. Cold Sessions keep the backend-owned stable facade;
+2674:     /// live Sessions never duplicate projection state under a second token.
+2675:     fn projection_baseline_for_session(
+2676:         &self,
+2677:         session_id: &str,
+2678:         header: &CoreSessionHeader,
+2679:         events: Arc<Vec<EventEnvelope>>,
+2680:     ) -> SessionProjectionBaseline {
+2681:         let id = CoreSessionId::from(session_id);
+2682:         if let Some(facade) = self.projections.facade_of(&id) {
+2683:             return self.projection_baseline(facade.as_ref());
+2684:         }
+2685:         let facade = self.projection_facade(session_id, header, events);
+2686:         self.projection_baseline(&facade)
+2687:     }
+2688: 
+2689:     /// Exact projection baseline at the session's current cursor. The
+2690:     /// registry's watermark cells advance incrementally across calls, so a
+2691:     /// repeated read folds only events committed since the previous read.
+2692:     fn projection_baseline(&self, facade: &dyn ProjectionSession) -> SessionProjectionBaseline {
+2693:         let snapshot = self.projections.registry().snapshot(facade, None);
+2694:         SessionProjectionBaseline {
+2695:             as_of_seq: snapshot.as_of_seq,
+2696:             values: snapshot.values.into_iter().collect(),
+2697:         }
+2698:     }
+2699: 
+2700:     /// Summary hints prefer the live facade for the same single-watermark
+2701:     /// reason as exact baselines; cold Sessions retain the backend-owned
+2702:     /// stable facade.
+2703:     fn projection_hints_for_session(
+2704:         &self,
+2705:         session_id: &str,
+2706:         header: &CoreSessionHeader,
+2707:         events: Arc<Vec<EventEnvelope>>,
+2708:     ) -> Option<SessionProjectionHints> {
+
+--- lines 4028-4095
+4028:                             workspace.id.as_str()
+4029:                         ),
+4030:                         details,
+4031:                     )
+4032:                 })?;
+4033:             self.emit_workspace_upsert(workspace);
+4034:         }
+4035:         encode(SessionCreateValue {
+4036:             session_id: id.as_str().into(),
+4037:             agent_preset: response_agent_preset,
+4038:         })
+4039:     }
+4040: 
+4041:     async fn session_rename(&self, request: SessionRenameRequest) -> Result<Value, RemoteFailure> {
+4042:         // The web bundle composes session-title with maxTitleBytes: 80. Naming
+4043:         // that deployment value here keeps the host append on the same wire
+4044:         // contract while append_many remains the single ordering authority.
+4045:         const WEB_SESSION_TITLE_MAX_BYTES: usize = 80;
+4046:         let title = normalize_session_title(&request.title, WEB_SESSION_TITLE_MAX_BYTES);
+4047:         if title.is_empty() {
+4048:             return Err(failure_with_details(
+4049:                 "session/title-invalid",
+4050:                 "session title must contain visible characters",
+4051:                 json!({ "sessionId": request.session_id.as_str() }),
+4052:             ));
+4053:         }
+4054:         let item = event(
+4055:             "session/title",
+4056:             0,
+4057:             json!({"title":title.clone(),"messageSeqs":[],"source":{"kind":"user"}}),
+4058:         )?;
+4059:         // Never derive the response seq by reading the log first: a concurrent
+4060:         // rename or other writer can append in that gap. `append_many` assigns
+4061:         // authoritative sequence numbers under the session write lock and
+4062:         // returns the exact committed envelope.
+4063:         let committed = self
+4064:             .append_events(request.session_id.as_str(), vec![item])
+4065:             .await?;
+4066:         let item = committed
+4067:             .first()
+4068:             .ok_or_else(|| internal("session rename committed no title event"))?;
+4069:         encode(SessionRenameValue {
+4070:             title,
+4071:             seq: item.seq.get() as i64,
+4072:         })
+4073:     }
+4074: 
+4075:     /// `session/selectModel` through the oracle command plane. Validation,
+4076:     /// durable `model/selection` admission, and background default persistence
+4077:     /// all remain in the Session command controller; this adapter only carries
+4078:     /// the committed result or typed refusal across the wire.
+4079:     async fn session_select_model(
+4080:         &self,
+4081:         request: SessionSelectModelRequest,
+4082:     ) -> Result<Value, RemoteFailure> {
+4083:         let Some(serving) = self.command_serving() else {
+4084:             return Err(failure(
+4085:                 "session/agent-unavailable",
+4086:                 "no production agent runtime is composed for browser model selection yet",
+4087:             ));
+4088:         };
+4089:         let session_id = request.session_id.as_str().to_owned();
+4090:         let value = serving
+4091:             .select_model(request)
+4092:             .await
+4093:             .map_err(serving_failure)?;
+4094:         self.forward_live_session_events(&session_id);
+4095:         encode(value)
+
+--- lines 4260-4445
+4260:                     "session/unavailable",
+4261:                     "subagent follow is not composed by the Rust browser backend yet",
+4262:                 ));
+4263:             }
+4264:         };
+4265:         // Oracle opening order (`WebController.follow`): the committed-event
+4266:         // subscription and the assistant-stream binding both exist before the
+4267:         // opening read, so nothing committed or streamed in between is lost.
+4268:         let mut receiver = self.session_events.subscribe();
+4269:         if request.activate == Some(true) {
+4270:             self.agent_host
+4271:                 .resolve_agent(session_id.as_str())
+4272:                 .await
+4273:                 .map_err(|error| failure("session/agent-unavailable", error.to_string()))?;
+4274:         }
+4275:         self.forward_live_session_events(session_id.as_str());
+4276:         let assistant_binding = if request.assistant_stream == Some(true) {
+4277:             let signal = dsh_api_session_controller::units::u003::remote::CancelToken::new();
+4278:             self.agent_host
+4279:                 .assistant_streams()
+4280:                 .bind(session_id.clone(), signal.clone())
+4281:                 .ok()
+4282:                 .map(|listener| (listener, signal))
+4283:         } else {
+4284:             None
+4285:         };
+4286:         let core_id = CoreSessionId::from(session_id.as_str());
+4287:         let (header, events) = if let Some(agent) = self.agent_host.live_registry().get(&core_id) {
+4288:             (agent.header(), agent.events())
+4289:         } else {
+4290:             self.read_session(session_id.as_str()).await?
+4291:         };
+4292:         let cursor = events
+4293:             .last()
+4294:             .map(|event| event.seq.get() as i64)
+4295:             .unwrap_or(-1);
+4296:         let events = Arc::new(events);
+4297:         let projections =
+4298:             self.projection_baseline_for_session(session_id.as_str(), &header, Arc::clone(&events));
+4299:         let records = events
+4300:             .iter()
+4301:             .map(
+4302:                 |event| dsh_api_session_controller::units::u003::wire::SessionEventEntry {
+4303:                     event: wire_event(event),
+4304:                 },
+4305:             )
+4306:             .collect::<Vec<_>>();
+4307:         let mut assistant_stream = None;
+4308:         if let Some((listener, _)) = &assistant_binding {
+4309:             let (baseline, ordinal) = listener.snapshot();
+4310:             assistant_stream = Some(baseline);
+4311:             listener.set_ordinal_cut(ordinal);
+4312:         }
+4313:         let snapshot = SessionFollowFrame::Snapshot {
+4314:             header: wire_header(&header),
+4315:             cursor,
+4316:             records,
+4317:             has_more: false,
+4318:             projections,
+4319:             assistant_stream,
+4320:         };
+4321:         let session_key = session_id.as_str().to_owned();
+4322:         Ok(stream! {
+4323:             yield Ok(Some(serde_json::to_value(snapshot).unwrap_or(Value::Null)));
+4324:             // Dropping the stream cancels the binding signal, completing the
+4325:             // hub's cancellation watcher instead of leaking it per connection.
+4326:             let _assistant = assistant_binding.map(|(listener, signal)| {
+4327:                 struct CancelOnDrop(dsh_api_session_controller::units::u003::remote::CancelToken);
+4328:                 impl Drop for CancelOnDrop {
+4329:                     fn drop(&mut self) {
+4330:                         self.0.cancel();
+4331:                     }
+4332:                 }
+4333:                 (listener, CancelOnDrop(signal))
+4334:             });
+4335:             let listener = _assistant.as_ref().map(|(listener, _)| listener);
+4336:             let mut assistant_open = listener.is_some();
+4337:             enum Follow {
+4338:                 Event(String, dsh_api_session_controller::units::u003::wire::SessionWireEvent),
+4339:                 Assistant(dsh_api_session_controller::units::u010b::assistant_streams::AssistantEntry),
+4340:                 Lagged,
+4341:                 AssistantClosed,
+4342:                 Closed,
+4343:             }
+4344:             // Events drained past a settlement point wait here; being older
+4345:             // than anything that can still arrive, they always flush first.
+4346:             let mut pending_events: std::collections::VecDeque<dsh_api_session_controller::units::u003::wire::SessionWireEvent> = std::collections::VecDeque::new();
+4347:             loop {
+4348:                 while let Some(pending) = pending_events.pop_front() {
+4349:                     yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event: pending }).unwrap_or(Value::Null)));
+4350:                 }
+4351:                 let selected = tokio::select! {
+4352:                     received = receiver.recv() => {
+4353:                         match received {
+4354:                             Ok((id, event)) => Follow::Event(id, event),
+4355:                             Err(broadcast::error::RecvError::Lagged(_)) => Follow::Lagged,
+4356:                             Err(broadcast::error::RecvError::Closed) => Follow::Closed,
+4357:                         }
+4358:                     }
+4359:                     frame = async {
+4360:                         match listener {
+4361:                             Some(listener) if assistant_open => listener.next().await,
+4362:                             _ => std::future::pending().await,
+4363:                         }
+4364:                     } => {
+4365:                         match frame {
+4366:                             Some(entry) => Follow::Assistant(entry),
+4367:                             None => Follow::AssistantClosed,
+4368:                         }
+4369:                     }
+4370:                 };
+4371:                 match selected {
+4372:                     Follow::Event(id, event) => {
+4373:                         if id != session_key || event.seq <= cursor {
+4374:                             continue;
+4375:                         }
+4376:                         yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
+4377:                     }
+4378:                     Follow::Assistant(entry) => {
+4379:                         // A terminal frame is published only after its durable
+4380:                         // settlement commit returns, and both sends are
+4381:                         // synchronous in the one producer task, so the committed
+4382:                         // event is already buffered in the broadcast channel
+4383:                         // whenever the end frame exists. Draining up to that
+4384:                         // settlement seq first preserves the oracle's
+4385:                         // single-queue commit-before-end invariant across the
+4386:                         // two transport channels; anything newer stays pending.
+4387:                         let settlement_seq = match &entry.frame {
+4388:                             dsh_api_session_controller::units::u003::wire::SessionAssistantStreamFrame::End {
+4389:                                 outcome: dsh_api_session_controller::units::u003::wire::AssistantStreamOutcome::Committed { seq, .. },
+4390:                                 ..
+4391:                             } => Some(*seq),
+4392:                             _ => None,
+4393:                         };
+4394:                         if let Some(settlement_seq) = settlement_seq {
+4395:                             let mut lagged = false;
+4396:                             let mut settled = false;
+4397:                             while !settled {
+4398:                                 match receiver.try_recv() {
+4399:                                     Ok((id, event)) => {
+4400:                                         if id == session_key && event.seq <= cursor {
+4401:                                             settled = event.seq == settlement_seq;
+4402:                                             continue;
+4403:                                         }
+4404:                                         if id != session_key {
+4405:                                             continue;
+4406:                                         }
+4407:                                         settled = event.seq == settlement_seq;
+4408:                                         pending_events.push_back(event);
+4409:                                     }
+4410:                                     Err(broadcast::error::TryRecvError::Empty) => break,
+4411:                                     Err(broadcast::error::TryRecvError::Lagged(_)) => {
+4412:                                         lagged = true;
+4413:                                         break;
+4414:                                     }
+4415:                                     Err(broadcast::error::TryRecvError::Closed) => break,
+4416:                                 }
+4417:                             }
+4418:                             if lagged {
+4419:                                 yield Err(failure("gateway/internal", "session follow stream lagged"));
+4420:                                 break;
+4421:                             }
+4422:                             while let Some(front) = pending_events.front() {
+4423:                                 if front.seq > settlement_seq {
+4424:                                     break;
+4425:                                 }
+4426:                                 let event = pending_events.pop_front().expect("front exists");
+4427:                                 yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
+4428:                             }
+4429:                         }
+4430:                         yield Ok(Some(serde_json::to_value(SessionFollowFrame::AssistantStream { frame: entry.frame }).unwrap_or(Value::Null)));
+4431:                     }
+4432:                     Follow::AssistantClosed => {
+4433:                         assistant_open = false;
+4434:                     }
+4435:                     Follow::Lagged => {
+4436:                         yield Err(failure("gateway/internal", "session follow stream lagged"));
+4437:                         break;
+4438:                     }
+4439:                     Follow::Closed => break,
+4440:                 }
+4441:             }
+4442:         }.boxed())
+4443:     }
+4444: }
+4445: 
+
+--- lines 5088-5140
+5088:         vec!["request"],
+5089:         {
+5090:             let backend = backend.clone();
+5091:             Arc::new(move |args, _invocation| {
+5092:                 let backend = backend.clone();
+5093:                 Box::pin(async move {
+5094:                     let request = decode(&args, 0, "session/selectModel request")?;
+5095:                     backend.session_select_model(request).await
+5096:                 })
+5097:             })
+5098:         },
+5099:     );
+5100:     register_unary(&mut dispatcher, "session", "rename", vec!["request"], {
+5101:         let backend = backend.clone();
+5102:         Arc::new(move |args, _invocation| {
+5103:             let backend = backend.clone();
+5104:             Box::pin(async move {
+5105:                 let request = decode(&args, 0, "session/rename request")?;
+5106:                 backend.session_rename(request).await
+5107:             })
+5108:         })
+5109:     });
+5110:     register_unary(&mut dispatcher, "session", "prompt", vec!["request"], {
+5111:         let backend = backend.clone();
+5112:         Arc::new(move |args, invocation| {
+5113:             let backend = backend.clone();
+5114:             Box::pin(async move {
+5115:                 let request = decode(&args, 0, "session/prompt request")?;
+5116:                 backend.session_prompt(request, Some(&invocation)).await
+5117:             })
+5118:         })
+5119:     });
+5120:     register_unary(&mut dispatcher, "session", "events", vec!["request"], {
+5121:         let backend = backend.clone();
+5122:         Arc::new(move |args, _invocation| {
+5123:             let backend = backend.clone();
+5124:             Box::pin(async move {
+5125:                 let request = decode(&args, 0, "session/events request")?;
+5126:                 backend.session_events(request).await
+5127:             })
+5128:         })
+5129:     });
+5130:     register_unary(&mut dispatcher, "session", "fork", vec!["request"], {
+5131:         let backend = backend.clone();
+5132:         Arc::new(move |args, _invocation| {
+5133:             let backend = backend.clone();
+5134:             Box::pin(async move {
+5135:                 let request = decode(&args, 0, "session/fork request")?;
+5136:                 backend.session_fork(request).await
+5137:             })
+5138:         })
+5139:     });
+5140:     register_unary(&mut dispatcher, "session", "attachment", vec!["request"], {
+
+### rust/crates/session/session-projection/src/integration.rs
+--- lines 1-110
+1: //! Integration layer for the session-projection capability seam.
+2: //!
+3: //! This module owns the composition the TypeScript host performs implicitly:
+4: //! one [`SessionProjectionRegistry`] instance per runtime, the
+5: //! `session/created` and `session/event` forwarding into
+6: //! [`SessionProjectionRegistry::session_created`] and
+7: //! [`SessionProjectionRegistry::drive`], and the registration of every
+8: //! implementation-ready projection unit against the real registry.
+9: //!
+10: //! Forwarding contract (matching the oracle host):
+11: //!
+12: //! - attaching a [`LiveSession`] calls `session_created` once; seeded forks
+13: //!   arrive with a non-empty log, so the registry's lazy catch-up
+14: //!   (`ensure_cell`) folds their inherited prefix exactly as the TypeScript
+15: //!   checkpointless cold start does — no separate fork path is required;
+16: //! - every committed event publication on the session is forwarded into
+17: //!   `drive` synchronously, in commit order;
+18: //! - repair and fork-tail closures are ordinary appends, so they flow through
+19: //!   the same `drive` path with no special handling.
+20: //!
+21: //! Registration uses each unit lane's own fold, key, state version, and
+22: //! summary declaration — nothing is duplicated here beyond the mechanical
+23: //! JSON/state codec adapters the registry's plain-JSON contract requires.
+24: 
+25: use std::borrow::Cow;
+26: use std::collections::HashMap;
+27: use std::sync::atomic::{AtomicU64, Ordering};
+28: use std::sync::{Arc, Mutex, Weak};
+29: 
+30: use dsh_core::events::EventEnvelope;
+31: use dsh_core::ids::{SessionId, SessionSeq};
+32: use dsh_core_agent::units::u031b::ModelSelectionProjectionState;
+33: use dsh_core_session::units::u023a::LiveSession;
+34: use dsh_experimental_timeline::units::u057a::{
+35:     TIMELINE_PROJECTION_KEY, TIMELINE_STATE_VERSION, TimelineProjection, TimelineSessionEvent,
+36:     TimelineSessionHeader, TimelineState,
+37: };
+38: use dsh_llm_token_meter::units::u090b::{
+39:     MeasurementProjectionDefinition, MeasurementState, TokenMeterEvent,
+40: };
+41: use dsh_prelude::serde_json::{self, Value};
+42: use dsh_session_query_session_query::list_metadata_projection::{
+43:     SESSION_LIST_METADATA_PROJECTION_KEY, SESSION_LIST_METADATA_STATE_VERSION,
+44:     apply_session_list_metadata, initial_session_list_metadata_state,
+45: };
+46: use dsh_session_session_stats::units::u028c::{
+47:     SessionStatsProjectionDefinition, SessionStatsState,
+48: };
+49: use dsh_session_session_turn_outline::units::u032b as turn_outline;
+50: use dsh_session_working_directory::units::u030c::projection::{
+51:     WORKING_DIRECTORY_PROJECTION_KEY, WORKING_DIRECTORY_STATE_VERSION,
+52:     apply_working_directory_event, validate_directory_state,
+53: };
+54: use dsh_todo_tool_todo::units::u026c::projection as todos_projection;
+55: use dsh_todo_tool_todo::units::u026c::types::TODOS_PROJECTION_KEY;
+56: 
+57: use crate::units::u038a::{
+58:     ProjectionDefinition, ProjectionEvent, ProjectionRegistration, ProjectionSession,
+59:     ProjectionWire, SessionProjection, SessionProjectionRegistry,
+60: };
+61: 
+62: 
+63: fn title_definition() -> ProjectionDefinition {
+64:     ProjectionDefinition {
+65:         key: "title".to_owned(),
+66:         init: Box::new(|_, _| Value::Null),
+67:         apply: Box::new(|state, event| {
+68:             if event.kind == "session/title" {
+69:                 event.data.get("title").and_then(Value::as_str).map(str::to_owned).map(Value::String).unwrap_or_else(|| state.clone())
+70:             } else { state.clone() }
+71:         }),
+72:         wire: Some(ProjectionWire { view: Box::new(|state| state.clone()), summary: true }),
+73:         state_version: 1,
+74:     }
+75: }
+76: 
+77: /// Convert one committed session-log envelope into the registry's reduced
+78: /// fold input.
+79: pub fn projection_event(event: &EventEnvelope) -> ProjectionEvent {
+80:     ProjectionEvent {
+81:         kind: event.kind.clone(),
+82:         seq: event.seq.get(),
+83:         time: event.time,
+84:         data: event.data.clone(),
+85:         surface_op: event.surface_op.clone(),
+86:     }
+87: }
+88: 
+89: /// [`ProjectionSession`] facade over the canonical in-memory Session.
+90: ///
+91: /// The token is an opaque runtime-assigned integer; object identity of one
+92: /// attachment corresponds to exactly one token, matching the TypeScript
+93: /// seam's Session-object keying. The header is exposed as the camelCase JSON
+94: /// record of the durable Session v4 header, exactly as TypeScript folds read
+95: /// it.
+96: pub struct LiveProjectionSession {
+97:     token: u64,
+98:     session: LiveSession,
+99: }
+100: 
+101: impl std::fmt::Debug for LiveProjectionSession {
+102:     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+103:         f.debug_struct("LiveProjectionSession")
+104:             .field("token", &self.token)
+105:             .field("id", &self.session.id())
+106:             .finish()
+107:     }
+108: }
+109: 
+110: impl LiveProjectionSession {
+
+--- lines 140-310
+140:             .collect()
+141:     }
+142: }
+143: 
+144: /// One attached session: dropping it detaches the drive forwarding.
+145: pub struct AttachedSession {
+146:     facade: Arc<LiveProjectionSession>,
+147:     session: LiveSession,
+148:     observer_id: u64,
+149:     registry: Arc<SessionProjectionRegistry>,
+150: }
+151: 
+152: impl AttachedSession {
+153:     /// The projection facade of this attachment.
+154:     pub fn facade(&self) -> &Arc<LiveProjectionSession> {
+155:         &self.facade
+156:     }
+157: }
+158: 
+159: impl Drop for AttachedSession {
+160:     fn drop(&mut self) {
+161:         self.session.unobserve(self.observer_id);
+162:         self.registry.drop_session(self.facade.as_ref());
+163:     }
+164: }
+165: 
+166: /// The integration owner: one registry, token allocation, live-session
+167: /// attachments, and the registration records of every wired unit.
+168: pub struct SessionProjectionRuntime {
+169:     registry: Arc<SessionProjectionRegistry>,
+170:     next_token: AtomicU64,
+171:     sessions: Mutex<HashMap<SessionId, Weak<LiveProjectionSession>>>,
+172:     attachments: Mutex<HashMap<SessionId, AttachedSession>>,
+173:     registrations: Mutex<Vec<ProjectionRegistration>>,
+174: }
+175: 
+176: impl SessionProjectionRuntime {
+177:     /// A runtime over a fresh registry with nothing registered yet.
+178:     pub fn new() -> Arc<Self> {
+179:         Arc::new(Self {
+180:             registry: SessionProjectionRegistry::new(),
+181:             next_token: AtomicU64::new(1),
+182:             sessions: Mutex::new(HashMap::new()),
+183:             attachments: Mutex::new(HashMap::new()),
+184:             registrations: Mutex::new(Vec::new()),
+185:         })
+186:     }
+187: 
+188:     /// The owned registry.
+189:     pub fn registry(&self) -> &Arc<SessionProjectionRegistry> {
+190:         &self.registry
+191:     }
+192: 
+193:     /// Register one definition, recording the registration for the runtime's
+194:     /// lifetime. Sharing/conflict failures propagate unchanged.
+195:     pub fn register(
+196:         &self,
+197:         definition: ProjectionDefinition,
+198:     ) -> Result<ProjectionRegistration, String> {
+199:         let registration = self.registry.register(definition)?;
+200:         self.registrations
+201:             .lock()
+202:             .expect("poisoned")
+203:             .push(registration.clone());
+204:         Ok(registration)
+205:     }
+206: 
+207:     /// Register one canonical trait-implementing unit. This is the host
+208:     /// composition path for owner crates whose folds implement
+209:     /// `SessionProjection` directly; their validation predicates survive
+210:     /// registration unchanged.
+211:     pub fn register_projection(
+212:         &self,
+213:         definition: Arc<dyn SessionProjection>,
+214:     ) -> Result<ProjectionRegistration, String> {
+215:         let registration = self.registry.register_projection(definition)?;
+216:         self.registrations
+217:             .lock()
+218:             .expect("poisoned")
+219:             .push(registration.clone());
+220:         Ok(registration)
+221:     }
+222: 
+223:     /// Register every implementation-ready projection unit: `workingDirectory`
+224:     /// (working-directory `u030c`), `todos` (tool-todo `u026c`), `turnOutline`
+225:     /// (session-turn-outline `u032b`), `sessionStats` (session-stats `u028c`),
+226:     /// `timeline` (timeline `u057a`), token-meter's measurement/usage/pressure/
+227:     /// breakdown units, `sessionListMetadata` (session-query), and
+228:     /// `modelSelection` (core-agent `u031b`). Returns the registered keys in
+229:     /// registration order.
+230:     pub fn register_ready_units(&self) -> Result<Vec<String>, String> {
+231:         let mut keys = Vec::new();
+232:         for definition in [
+233:             working_directory_definition(),
+234:             todos_definition(),
+235:             turn_outline_definition(),
+236:             session_stats_definition(),
+237:             timeline_definition(),
+238:             token_measurement_definition(),
+239:             token_usage_definition(),
+240:             context_pressure_definition(),
+241:             context_breakdown_definition(),
+242:             session_list_metadata_definition(),
+243:             title_definition(),
+244:             model_selection_definition(),
+245:         ] {
+246:             keys.push(self.register(definition)?.key);
+247:         }
+248:         Ok(keys)
+249:     }
+250: 
+251:     /// Attach one live session: seed its cells (`session/created` forwarding)
+252:     /// and forward every committed event into the drive (`session/event`
+253:     /// forwarding) until the returned handle drops.
+254:     ///
+255:     /// Attaching a session that already carries events — a resumed or forked
+256:     /// log — is correct without a separate path: `session_created` declines
+257:     /// non-empty logs and the first driven event lazily folds the backlog in
+258:     /// commit order before the live event, exactly the oracle's catch-up.
+259:     pub fn attach(self: &Arc<Self>, session: &LiveSession) -> AttachedSession {
+260:         let token = self.next_token.fetch_add(1, Ordering::Relaxed);
+261:         let facade = Arc::new(LiveProjectionSession {
+262:             token,
+263:             session: session.clone(),
+264:         });
+265:         self.sessions
+266:             .lock()
+267:             .expect("poisoned")
+268:             .insert(session.id(), Arc::downgrade(&facade));
+269:         self.registry.session_created(facade.as_ref());
+270:         let registry = Arc::clone(&self.registry);
+271:         let weak = Arc::downgrade(&facade);
+272:         let observer_id = session.observe(Arc::new(move |event: &EventEnvelope| {
+273:             if let Some(facade) = weak.upgrade() {
+274:                 registry.drive(facade.as_ref(), &projection_event(event));
+275:             }
+276:         }));
+277:         AttachedSession {
+278:             facade,
+279:             session: session.clone(),
+280:             observer_id,
+281:             registry: Arc::clone(&self.registry),
+282:         }
+283:     }
+284: 
+285:     /// Attach a session and retain the attachment on this runtime. Production
+286:     /// composition uses this path; tests that need explicit ownership can still
+287:     /// use [`Self::attach`] and hold the returned handle themselves.
+288:     pub fn attach_retained(self: &Arc<Self>, session: &LiveSession) {
+289:         let attachment = self.attach(session);
+290:         self.attachments
+291:             .lock()
+292:             .expect("poisoned")
+293:             .insert(session.id(), attachment);
+294:         self.sessions
+295:             .lock()
+296:             .expect("poisoned")
+297:             .retain(|_, facade| facade.upgrade().is_some());
+298:     }
+299: 
+300:     /// Detach one retained session, removing its observer, facade index entry,
+301:     /// and every per-unit projection cell. This keeps registry memory bounded
+302:     /// by live sessions rather than process lifetime.
+303:     pub fn detach(&self, id: &SessionId) {
+304:         let attachment = self.attachments.lock().expect("poisoned").remove(id);
+305:         if let Some(attachment) = attachment {
+306:             self.sessions.lock().expect("poisoned").remove(id);
+307:             self.registry.drop_session(attachment.facade.as_ref());
+308:         }
+309:     }
+310: 
+
+### rust/crates/session/session-projection/src/units/u038a/mod.rs
+--- lines 1240-1335
+1240: 
+1241: impl SessionProjection for ClosureProjection {
+1242:     fn id(&self) -> &str {
+1243:         &self.definition.key
+1244:     }
+1245: 
+1246:     fn version(&self) -> u32 {
+1247:         self.version
+1248:     }
+1249: 
+1250:     fn initial_state(&self) -> Value {
+1251:         (self.definition.init)(&Value::Null, 0)
+1252:     }
+1253: 
+1254:     fn init(&self, header: &Value, inherited_event_count: SessionLogOffset) -> Value {
+1255:         (self.definition.init)(header, inherited_event_count)
+1256:     }
+1257: 
+1258:     fn apply(&self, state: &Value, event: &ProjectionEvent) -> Value {
+1259:         (self.definition.apply)(state, event)
+1260:     }
+1261: 
+1262:     fn has_wire_view(&self) -> bool {
+1263:         self.definition.wire.is_some()
+1264:     }
+1265: 
+1266:     fn wire_view(&self, state: &Value) -> Option<Value> {
+1267:         self.definition.wire.as_ref().map(|wire| (wire.view)(state))
+1268:     }
+1269: 
+1270:     fn wire_summary(&self) -> bool {
+1271:         self.definition
+1272:             .wire
+1273:             .as_ref()
+1274:             .is_none_or(|wire| wire.summary)
+1275:     }
+1276: }
+1277: 
+1278: /// Narrow session facade used by integration adapters.
+1279: ///
+1280: /// Implementations key sessions by an opaque runtime token. The compatibility
+1281: /// registry converts that token to the canonical registry's string session
+1282: /// key at the facade boundary.
+1283: pub trait ProjectionSession: Send + Sync {
+1284:     fn token(&self) -> u64;
+1285:     fn header(&self) -> Value;
+1286:     fn inherited_event_count(&self) -> u64;
+1287:     /// Current log length.
+1288:     fn seq(&self) -> u64;
+1289:     /// Committed events in `[from, seq)` order.
+1290:     fn events_since(&self, from: u64) -> Vec<ProjectionEvent>;
+1291: }
+1292: 
+1293: struct ProjectionSessionView<'a> {
+1294:     session: &'a dyn ProjectionSession,
+1295:     key: String,
+1296: }
+1297: 
+1298: impl<'a> ProjectionSessionView<'a> {
+1299:     fn new(session: &'a dyn ProjectionSession) -> Self {
+1300:         Self {
+1301:             session,
+1302:             key: session.token().to_string(),
+1303:         }
+1304:     }
+1305: }
+1306: 
+1307: impl SessionView for ProjectionSessionView<'_> {
+1308:     fn session_key(&self) -> &str {
+1309:         &self.key
+1310:     }
+1311: 
+1312:     fn header(&self) -> Value {
+1313:         self.session.header()
+1314:     }
+1315: 
+1316:     fn inherited_event_count(&self) -> SessionLogOffset {
+1317:         self.session.inherited_event_count()
+1318:     }
+1319: 
+1320:     fn seq(&self) -> SessionLogOffset {
+1321:         self.session.seq()
+1322:     }
+1323: 
+1324:     fn event_at(&self, seq: u64) -> Option<ProjectionEvent> {
+1325:         self.session
+1326:             .events_since(seq)
+1327:             .into_iter()
+1328:             .find(|event| event.seq == seq)
+1329:     }
+1330: 
+1331:     fn snapshot_events(
+1332:         &self,
+1333:         start: SessionLogOffset,
+1334:         end: SessionLogOffset,
+1335:     ) -> Vec<ProjectionEvent> {
+
+### rust/crates/core/session/src/units/u023a/mod.rs
+--- lines 650-775
+650:             .read()
+651:             .expect("session events lock poisoned")
+652:             .iter()
+653:             .skip(offset)
+654:             .take(limit)
+655:             .cloned()
+656:             .collect()
+657:     }
+658: 
+659:     pub fn inherited_event_count(&self) -> SessionLogOffset {
+660:         let guard = self.inner.read().expect("session lock poisoned");
+661:         find_inherited_event_count(&guard.events.read().expect("session events lock poisoned"))
+662:     }
+663: 
+664:     pub fn observe(&self, cb: SessionObserver) -> u64 {
+665:         let mut guard = self.inner.write().expect("session lock poisoned");
+666:         let id = guard.next_observer_id;
+667:         guard.next_observer_id += 1;
+668:         guard.observers.push((id, cb));
+669:         id
+670:     }
+671: 
+672:     pub fn unobserve(&self, observer_id: u64) {
+673:         let mut guard = self.inner.write().expect("session lock poisoned");
+674:         guard.observers.retain(|(id, _)| *id != observer_id);
+675:     }
+676: 
+677:     /// Validate all inputs synchronously before mutating, append atomically, and notify observers.
+678:     pub fn append_many(
+679:         &self,
+680:         inputs: &[SessionEventInput],
+681:     ) -> Result<Vec<EventEnvelope>, SessionRuntimeError> {
+682:         if inputs.is_empty() {
+683:             return Ok(Vec::new());
+684:         }
+685:         let (committed, observers) = {
+686:             let mut guard = self.inner.write().expect("session lock poisoned");
+687:             if guard.publishing {
+688:                 return Err(SessionRuntimeError::ReentrantAppend);
+689:             }
+690:             let base_seq = guard
+691:                 .events
+692:                 .read()
+693:                 .expect("session events lock poisoned")
+694:                 .len() as u64;
+695:             let mut staged = Vec::with_capacity(inputs.len());
+696:             for (idx, input) in inputs.iter().enumerate() {
+697:                 validate_lossless_json(&input.data)?;
+698:                 validate_session_event_data(
+699:                     &input.kind,
+700:                     &input.data,
+701:                     &format!("session event \"{}\"", input.kind),
+702:                 )
+703:                 .map_err(SessionRuntimeError::Validation)?;
+704:                 let is_surface = is_surface_event_type(&input.kind);
+705:                 if is_surface && input.surface_op.is_none() {
+706:                     return Err(SessionRuntimeError::Validation(format!(
+707:                         "surface event {} requires surfaceOp",
+708:                         input.kind
+709:                     )));
+710:                 }
+711:                 if !is_surface && (input.surface_op.is_some() || input.source_event_seqs.is_some())
+712:                 {
+713:                     return Err(SessionRuntimeError::Validation(format!(
+714:                         "non-surface event {} forbids surfaceOp/sourceEventSeqs",
+715:                         input.kind
+716:                     )));
+717:                 }
+718:                 if input.kind == "assistant/message" && input.source_event_seqs.is_some() {
+719:                     return Err(SessionRuntimeError::Validation(
+720:                         "assistant/message forbids sourceEventSeqs".into(),
+721:                     ));
+722:                 }
+723:                 if input.kind == "request/header" {
+724:                     validate_request_header_data(&input.data)?;
+725:                 }
+726:                 if input.kind == "tool/result" {
+727:                     validate_tool_result_data(&input.data)?;
+728:                 }
+729:                 let seq = SessionSeq::try_from(base_seq + idx as u64)
+730:                     .map_err(|e| SessionRuntimeError::Validation(e.to_owned()))?;
+731:                 staged.push(EventEnvelope {
+732:                     kind: input.kind.clone(),
+733:                     seq,
+734:                     // Append inputs do not carry time in the oracle; seq/time are
+735:                     // assigned by the Session when each candidate is constructed.
+736:                     time: dsh_prelude::chrono::Utc::now().timestamp_millis(),
+737:                     data: input.data.clone(),
+738:                     surface_op: input.surface_op.clone(),
+739:                     source_event_seqs: input.source_event_seqs.clone(),
+740:                     ignorable: input.ignorable,
+741:                 });
+742:             }
+743:             let prepared = guard
+744:                 .surface_manager
+745:                 .prepare_batch(&staged)
+746:                 .map_err(SessionRuntimeError::Validation)?;
+747:             guard
+748:                 .events
+749:                 .write()
+750:                 .expect("session events lock poisoned")
+751:                 .extend(staged.iter().cloned());
+752:             guard.surface_manager.commit_prepared_batch(prepared);
+753:             guard.publishing = true;
+754:             let obs: Vec<SessionObserver> =
+755:                 guard.observers.iter().map(|(_, f)| f.clone()).collect();
+756:             (staged, obs)
+757:         };
+758: 
+759:         for ev in &committed {
+760:             for obs in &observers {
+761:                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| obs(ev)));
+762:             }
+763:         }
+764:         self.inner
+765:             .write()
+766:             .expect("session lock poisoned")
+767:             .publishing = false;
+768:         Ok(committed)
+769:     }
+770: 
+771:     pub fn append(&self, input: SessionEventInput) -> Result<EventEnvelope, SessionRuntimeError> {
+772:         let mut out = self.append_many(&[input])?;
+773:         Ok(out.remove(0))
+774:     }
+775: 
+
+### rust/apps/dsh-gpui/src/remote.rs
+--- lines 640-720
+640:                             model.replace_archived(archived_session_ids);
+641:                         }
+642:                         workspace_api::WorkspaceFollowFrame::Pinned { pinned_session_ids } => {
+643:                             model.replace_pinned(pinned_session_ids);
+644:                         }
+645:                     }
+646:                 }
+647:                 Some("error") => {
+648:                     let error = frame.get("error").cloned().unwrap_or(Value::Null);
+649:                     return Err(
+650:                         match serde_json::from_value::<workspace_api::RemoteFailure>(error) {
+651:                             Ok(error) => error,
+652:                             Err(_) => workspace_transport_failure("Remote workspace stream failed"),
+653:                         },
+654:                     );
+655:                 }
+656:                 Some("end") => {
+657:                     return Err(workspace_transport_failure(
+658:                         "Workspace state stream ended without a terminal result",
+659:                     ));
+660:                 }
+661:                 _ => {}
+662:             }
+663:         }
+664:         Ok(accepted)
+665:     }
+666:     .await;
+667:     match result {
+668:         Ok(_) => WorkspaceFollowOutcome::Retry(workspace_transport_failure(
+669:             "workspace/follow carrier disconnected",
+670:         )),
+671:         Err(error) if error.message.contains("more than one opening snapshot") => {
+672:             WorkspaceFollowOutcome::Terminal(error)
+673:         }
+674:         Err(error) if error.code == "gateway/result-invalid" => {
+675:             WorkspaceFollowOutcome::Terminal(error)
+676:         }
+677:         Err(error) => WorkspaceFollowOutcome::Retry(error),
+678:     }
+679: }
+680: 
+681: /// One event-stream generation. It owns exactly one logical Remote stream and
+682: /// publishes the Session journal changes consumed by the object layer.
+683: pub struct NativeSessionEventStream {
+684:     client: HostUnaryClient,
+685:     address: SessionAddress,
+686:     publish: JournalListener,
+687:     failed: StreamFailureListener,
+688:     options: Mutex<Option<SessionPageOptions>>,
+689:     stop: watch::Sender<bool>,
+690:     task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+691: }
+692: 
+693: impl NativeSessionEventStream {
+694:     fn new(
+695:         client: HostUnaryClient,
+696:         address: SessionAddress,
+697:         publish: JournalListener,
+698:         failed: StreamFailureListener,
+699:     ) -> Arc<Self> {
+700:         let (stop, _) = watch::channel(false);
+701:         Arc::new(Self {
+702:             client,
+703:             address,
+704:             publish,
+705:             failed,
+706:             options: Mutex::new(None),
+707:             stop,
+708:             task: Mutex::new(None),
+709:         })
+710:     }
+711: 
+712:     fn websocket_url(&self) -> String {
+713:         let mut url = format!(
+714:             "{}/api/remote.mux",
+715:             self.client.base_url().trim_end_matches('/')
+716:         );
+717:         if let Some(rest) = url.strip_prefix("https://") {
+718:             url = format!("wss://{rest}");
+719:         } else if let Some(rest) = url.strip_prefix("http://") {
+720:             url = format!("ws://{rest}");
+
+--- lines 820-945
+820:                                     .collect();
+821:                                 publish(SessionJournalChange::Replace {
+822:                                     entries,
+823:                                     has_more,
+824:                                     projections: Some(projections),
+825:                                     assistant_stream,
+826:                                 });
+827:                                 finish_ready!(Ok(()));
+828:                             }
+829:                             SessionFollowFrame::Event { event } => {
+830:                                 publish(SessionJournalChange::Append { entry: event });
+831:                             }
+832:                             SessionFollowFrame::AssistantStream { frame } => {
+833:                                 publish(SessionJournalChange::AssistantStream { frame });
+834:                             }
+835:                         }
+836:                     }
+837:                     Some("error") => {
+838:                         let error = frame.get("error").cloned().unwrap_or(Value::Null);
+839:                         let remote: RemoteFailure =
+840:                             serde_json::from_value(error).unwrap_or_else(|_| {
+841:                                 failure("gateway/internal", "Remote stream failed")
+842:                             });
+843:                         finish_ready!(Err(remote.clone()));
+844:                         return Err(remote);
+845:                     }
+846:                     Some("end") => {
+847:                         let error = failure(
+848:                             "gateway/internal",
+849:                             "session/follow ended without a terminal result",
+850:                         );
+851:                         finish_ready!(Err(error.clone()));
+852:                         return Err(error);
+853:                     }
+854:                     _ => {}
+855:                 }
+856:             }
+857:             let error = failure("gateway/internal", "session/follow carrier disconnected");
+858:             finish_ready!(Err(error.clone()));
+859:             Err(error)
+860:         }
+861:         .await;
+862:         if let Err(error) = result {
+863:             finish_ready!(Err(error));
+864:         }
+865:     }
+866: }
+867: 
+868: #[async_trait]
+869: impl SessionEventStream for NativeSessionEventStream {
+870:     async fn open(&self, options: SessionPageOptions) -> RemoteResult<()> {
+871:         if let Ok(mut slot) = self.options.lock() {
+872:             *slot = Some(options.clone());
+873:         }
+874:         let (ready, wait) = oneshot::channel();
+875:         let task = tokio::spawn(Self::follow(
+876:             self.client.clone(),
+877:             self.address.clone(),
+878:             options,
+879:             self.publish.clone(),
+880:             self.stop.subscribe(),
+881:             ready,
+882:         ));
+883:         if let Ok(mut slot) = self.task.lock() {
+884:             *slot = Some(task);
+885:         }
+886:         wait.await
+887:             .map_err(|_| failure("gateway/internal", "session/follow startup was dropped"))?
+888:     }
+889: 
+890:     async fn prepend(&self, options: SessionPrependOptions) -> RemoteResult<()> {
+891:         self.read_page(options).await
+892:     }
+893: 
+894:     fn buffer_older(&self, _entries: Vec<SessionEventLikeEntry>, _first_seq: i64, _has_more: bool) {
+895:         // The generic object layer can always reread pages through `prepend` in
+896:         // this first native integration. Keeping no shadow buffer preserves the
+897:         // wire source of truth rather than risking stale duplicated entries.
+898:     }
+899: 
+900:     fn restart(&self) {
+901:         let options = self.options.lock().ok().and_then(|slot| slot.clone());
+902:         let Some(options) = options else { return };
+903:         self.stop.send_replace(true);
+904:         let (stop, _) = watch::channel(false);
+905:         // `stop` is immutable in the struct because close semantics are owned
+906:         // by dispose; a restarted generation replaces the task but shares the
+907:         // original lifetime. The next iteration of Host supervision owns full
+908:         // reconnect generation replacement.
+909:         let _ = stop;
+910:         let (ready, wait) = oneshot::channel();
+911:         let task = tokio::spawn(Self::follow(
+912:             self.client.clone(),
+913:             self.address.clone(),
+914:             options,
+915:             self.publish.clone(),
+916:             self.stop.subscribe(),
+917:             ready,
+918:         ));
+919:         if let Ok(mut slot) = self.task.lock() {
+920:             *slot = Some(task);
+921:         }
+922:         tokio::spawn(async move {
+923:             if let Ok(Err(error)) = wait.await {
+924:                 let _ = error;
+925:             }
+926:         });
+927:     }
+928: 
+929:     async fn dispose(&self) {
+930:         self.stop.send_replace(true);
+931:         let task = self.task.lock().ok().and_then(|mut slot| slot.take());
+932:         if let Some(task) = task {
+933:             task.abort();
+934:         }
+935:     }
+936: }
+937: 
+938: pub struct NativeSessionEventStreamFactory {
+939:     client: HostUnaryClient,
+940: }
+941: 
+942: impl NativeSessionEventStreamFactory {
+943:     pub fn new(client: HostUnaryClient) -> Self {
+944:         Self { client }
+945:     }
+
+--- lines 1760-1815
+1760:                         (SessionControlFrame::Projection { .. }, false) => {
+1761:                             return Err(failure(
+1762:                                 "gateway/result-invalid",
+1763:                                 "session/control emitted a projection before its baseline",
+1764:                             ));
+1765:                         }
+1766:                         _ => {}
+1767:                     }
+1768:                     sessions.handle_control_frame(control_frame);
+1769:                 }
+1770:                 Some("error") => {
+1771:                     let error = frame.get("error").cloned().unwrap_or(Value::Null);
+1772:                     let remote: RemoteFailure =
+1773:                         serde_json::from_value(error).unwrap_or_else(|_| {
+1774:                             failure("gateway/internal", "Remote control stream failed")
+1775:                         });
+1776:                     return Err(remote);
+1777:                 }
+1778:                 Some("end") => {
+1779:                     return Err(failure(
+1780:                         "gateway/internal",
+1781:                         "session/control stream ended without a terminal result",
+1782:                     ));
+1783:                 }
+1784:                 _ => {}
+1785:             }
+1786:         }
+1787:         if baseline {
+1788:             Ok(())
+1789:         } else {
+1790:             Err(failure(
+1791:                 "gateway/internal",
+1792:                 "session/control disconnected before its baseline",
+1793:             ))
+1794:         }
+1795:     }
+1796:     .await;
+1797:     if let Err(error) = result {
+1798:         eprintln!("dsh-gpui: session control stream generation failed: {error}");
+1799:     }
+1800: }
+1801: 
+1802: /// Complete generated Remote facade bundle for one authenticated Host.
+1803: pub fn native_session_remotes(
+1804:     base_url: impl Into<String>,
+1805:     cookie: impl Into<String>,
+1806: ) -> SessionRemotes {
+1807:     let client = HostUnaryClient::new(base_url, cookie);
+1808:     SessionRemotes {
+1809:         session: Arc::new(NativeSessionNamespace::new(client.clone())),
+1810:         subagents: Arc::new(NativeSubagentsNamespace {
+1811:             client: client.clone(),
+1812:         }),
+1813:         commands: Arc::new(NativeCommandsNamespace {
+1814:             client: client.clone(),
+1815:         }),
+
+--- lines 1880-1970
+
+### rust/crates/api/session-controller/src/units/u003/manager.rs
+--- lines 120-165
+120:     projection_cancel: HashMap<SessionId, CancelToken>,
+121: }
+122: 
+123: /// Host catalog, projection-store cluster, and resident Session instances.
+124: pub struct SessionManager {
+125:     remote: SessionRemotes,
+126:     state: Mutex<ManagerState>,
+127:     listeners: Mutex<Vec<Listener>>,
+128:     snapshot_cache: Mutex<Option<SessionListSnapshot>>,
+129:     list_lock: AsyncMutex<()>,
+130:     projection_lock: AsyncMutex<()>,
+131: }
+132: 
+133: impl SessionManager {
+134:     /// Construct an empty manager; no pull begins until [`refresh_list`](Self::refresh_list).
+135:     pub fn new(remote: SessionRemotes) -> Arc<Self> {
+136:         Arc::new(Self {
+137:             remote,
+138:             state: Mutex::new(ManagerState::default()),
+139:             listeners: Mutex::new(Vec::new()),
+140:             snapshot_cache: Mutex::new(None),
+141:             list_lock: AsyncMutex::new(()),
+142:             projection_lock: AsyncMutex::new(()),
+143:         })
+144:     }
+145: 
+146:     fn lock(&self) -> std::sync::MutexGuard<'_, ManagerState> {
+147:         self.state.lock().expect("session manager lock poisoned")
+148:     }
+149: 
+150:     fn mark_dirty(&self) {
+151:         *self
+152:             .snapshot_cache
+153:             .lock()
+154:             .expect("manager snapshot lock poisoned") = None;
+155:         let listeners = self
+156:             .listeners
+157:             .lock()
+158:             .expect("manager listeners lock poisoned")
+159:             .clone();
+160:         for listener in listeners {
+161:             listener();
+162:         }
+163:     }
+164: 
+165:     /// Subscribe to list invalidation; dropping the returned closure unsubscribes only when invoked.
+
+--- lines 380-450
+380:             sessions
+381:                 .into_iter()
+382:                 .map(|session| async move { session.dispose().await }),
+383:         )
+384:         .await;
+385:     }
+386: 
+387:     /// Resident per-session projection store (create-on-demand; outlives instantiation).
+388:     pub fn projection_store(self: &Arc<Self>, session_id: &SessionId) -> ProjectionValueStore {
+389:         if let Some(store) = self.lock().projection_stores.get(session_id) {
+390:             return store.clone();
+391:         }
+392:         let store = ProjectionValueStore::new();
+393:         let weak = Arc::downgrade(self);
+394:         let watched = session_id.clone();
+395:         let projections = store.clone();
+396:         let subscription = store.subscribe_any(Arc::new(move || {
+397:             let Some(manager) = weak.upgrade() else {
+398:                 return;
+399:             };
+400:             let blank_false = projections
+401:                 .values()
+402:                 .get("sessionListMetadata")
+403:                 .and_then(|metadata| metadata.get("blank"))
+404:                 .and_then(Value::as_bool)
+405:                 == Some(false);
+406:             if blank_false {
+407:                 if let Some(session) = manager.lock().sessions.get(&watched).cloned() {
+408:                     session.handle_blank(false);
+409:                 }
+410:             }
+411:             manager.mark_dirty();
+412:         }));
+413:         let mut state = self.lock();
+414:         state
+415:             .projection_stores
+416:             .insert(session_id.clone(), store.clone());
+417:         state
+418:             .projection_subscriptions
+419:             .insert(session_id.clone(), subscription);
+420:         store
+421:     }
+422: 
+423:     /// Read projections without starting migration; retry failed or migration-deferred reads.
+424:     pub async fn refresh_projections(self: &Arc<Self>, session_id: SessionId) {
+425:         let _permit = self.projection_lock.lock().await;
+426:         {
+427:             let state = self.lock();
+428:             if state.disposed
+429:                 || matches!(
+430:                     state.projection_loads.get(&session_id),
+431:                     Some((ProjectionLoadState::Ready, _))
+432:                 )
+433:             {
+434:                 return;
+435:             }
+436:         }
+437:         let store = self.projection_store(&session_id);
+438:         let initial_values = store.values();
+439:         let token = CancelToken::new();
+440:         {
+441:             let mut state = self.lock();
+442:             state
+443:                 .projection_loads
+444:                 .insert(session_id.clone(), (ProjectionLoadState::Loading, None));
+445:             state
+446:                 .projection_cancel
+447:                 .insert(session_id.clone(), token.clone());
+448:         }
+449:         self.mark_dirty();
+450:         let result = self
+
+--- lines 880-940
+880:     pub fn handle_connected(self: &Arc<Self>) {
+881:         let parents = {
+882:             let mut state = self.lock();
+883:             for store in state.projection_stores.values() {
+884:                 store.clear();
+885:             }
+886:             state.list_mutations = None;
+887:             state.list_generation += 1;
+888:             for token in state.projection_cancel.values() {
+889:                 token.cancel();
+890:             }
+891:             state.projection_cancel.clear();
+892:             let mut parents: HashSet<SessionId> = state.projection_loads.keys().cloned().collect();
+893:             for id in state.sessions.keys() {
+894:                 if let Some(address) = state.addresses.get(id) {
+895:                     parents.insert(address.parent_session_id.clone());
+896:                 }
+897:             }
+898:             state.projection_loads.clear();
+899:             parents.into_iter().collect::<Vec<_>>()
+900:         };
+901:         let manager = Arc::clone(self);
+902:         tokio::spawn(async move { manager.refresh_list().await });
+903:         for parent in parents {
+904:             let manager = Arc::clone(self);
+905:             tokio::spawn(async move { manager.refresh_projections(parent).await });
+906:         }
+907:     }
+908: 
+909:     fn build_list_snapshot(&self) -> SessionListSnapshot {
+910:         let state = self.lock();
+911:         let rows = state
+912:             .summaries
+913:             .iter()
+914:             .map(|summary| {
+915:                 let store = state.projection_stores.get(&summary.session_id);
+916:                 let title = store
+917:                     .and_then(|store| store.get("title"))
+918:                     .and_then(|value| value.as_str().map(str::to_owned));
+919:                 let projection_values = store.map(ProjectionValueStore::values);
+920:                 let metadata = projection_values
+921:                     .as_ref()
+922:                     .and_then(|values| values.get("sessionListMetadata"));
+923:                 let metadata_blank = metadata
+924:                     .and_then(|metadata| metadata.get("blank"))
+925:                     .and_then(Value::as_bool);
+926:                 let last_prompt_at = metadata
+927:                     .and_then(|metadata| metadata.get("lastPromptAt"))
+928:                     .and_then(Value::as_i64)
+929:                     .unwrap_or(0);
+930:                 TitledSummary {
+931:                     summary: summary.clone(),
+932:                     title: title.filter(|title| !title.is_empty()),
+933:                     projection_values,
+934:                     blank: summary.blank
+935:                         && !state.engaged_sessions.contains(&summary.session_id)
+936:                         && metadata_blank != Some(false),
+937:                     updated_at: summary.updated_at.max(last_prompt_at),
+938:                 }
+939:             })
+940:             .collect::<Vec<_>>();
+
+### rust/crates/api/session-controller/src/units/u003/projections.rs
+--- lines 220-275
+220: 
+221:     /// Discard one Host generation's values and watermarks while preserving subscribers.
+222:     pub fn clear(&self) {
+223:         let keys = {
+224:             let mut inner = self.inner.write().expect("projection lock poisoned");
+225:             let keys: Vec<String> = inner.rows.keys().cloned().collect();
+226:             inner.rows.clear();
+227:             keys
+228:         };
+229:         for key in keys {
+230:             self.changed(&key);
+231:         }
+232:     }
+233: 
+234:     fn changed(&self, key: &str) {
+235:         let (key_listeners, any_listeners) = {
+236:             let inner = self.inner.read().expect("projection lock poisoned");
+237:             (
+238:                 inner.key_listeners.get(key).cloned().unwrap_or_default(),
+239:                 inner.any_listeners.clone(),
+240:             )
+241:         };
+242:         for listener in key_listeners.into_iter().chain(any_listeners) {
+243:             listener();
+244:         }
+245:     }
+246: }
+
+### rust/crates/api/session-controller/src/units/u002/commands.rs
+--- lines 390-455
+390:             }
+391:         });
+392:         Ok(SessionSelectModelValue { selected })
+393:     }
+394: 
+395:     /// Normalize and append a user-owned Session title.
+396:     pub async fn rename(&self, request: SessionRenameRequest) -> RemoteResult<SessionRenameValue> {
+397:         let agent = self.resolve_agent(&request.session_id).await?;
+398:         let Some(titles) = &self.titles else {
+399:             return Err(RemoteError::internal(
+400:                 "renaming is unavailable: this deployment mounts no session-title service",
+401:             ));
+402:         };
+403:         match titles.rename(&agent.id(), &request.title) {
+404:             Ok((title, seq)) => Ok(SessionRenameValue { title, seq }),
+405:             Err(TitleFailure::Invalid(message)) => Err(RemoteError::new(
+406:                 "session/title-invalid",
+407:                 message,
+408:                 json!({ "sessionId": request.session_id }),
+409:             )),
+410:             Err(TitleFailure::Internal(message)) => Err(RemoteError::internal(format!(
+411:                 "failed to rename session \"{}\": {message}",
+412:                 request.session_id
+413:             ))),
+414:         }
+415:     }
+416: 
+417:     /// Create a new ordinary Session from an exact event prefix.
+418:     pub async fn fork(&self, request: SessionForkRequest) -> RemoteResult<SessionForkValue> {
+419:         if let Some(at_seq) = request.at_seq {
+420:             if !(0..=MAX_SAFE_INTEGER).contains(&at_seq) {
+421:                 return Err(RemoteError::bad_request(
+422:                     "atSeq must be a non-negative safe integer",
+423:                 ));
+424:             }
+425:         }
+426:         let source = self
+427:             .fork_query
+428:             .observe_session(&request.session_id)
+429:             .await
+430:             .map_err(|error| match error {
+431:                 ObserveFailure::NotFound(_) => RemoteError::session_not_found(&request.session_id),
+432:                 ObserveFailure::Internal(message) => RemoteError::internal(format!(
+433:                     "fork source unavailable for session \"{}\": {message}",
+434:                     request.session_id
+435:                 )),
+436:             })?;
+437:         let boundary = match request.at_seq {
+438:             Some(seq) => Some(seq),
+439:             None => latest_completed_prefix_boundary(&source.events),
+440:         };
+441:         let valid = boundary.is_some_and(|boundary| {
+442:             usize::try_from(boundary)
+443:                 .ok()
+444:                 .and_then(|index| source.events.get(index))
+445:                 .is_some_and(|event| event.seq == boundary)
+446:         });
+447:         if !valid {
+448:             let last = source
+449:                 .events
+450:                 .last()
+451:                 .map(|event| event.seq.to_string())
+452:                 .unwrap_or_else(|| "none".to_owned());
+453:             let message = if request.at_seq.is_none() {
+454:                 format!(
+455:                     "session \"{}\" has no completed turn to fork from",
+
+### rust/crates/session/session-title/src/units/u037c/mod.rs
+--- lines 1-180
+1: //! Log-backed session title service, deterministic fallback, and provider
+2: //! contract.
+3: //!
+4: //! Rust port of `packages/session/session-title/src/index.ts`.
+5: //!
+6: //! Cross-lane facades (documented, narrow):
+7: //! - [`TitleEvent`]: the integration layer reduces full session-log events
+8: //!   into the three event shapes this service reads (`user/message`,
+9: //!   `session/title`, `request/header`), including the `dsh-llm` text
+10: //!   extraction for message content.
+11: //! - [`TitleSession`]: the live-session surface the service uses (identity,
+12: //!   liveness, header facts, event append and snapshot).
+13: //! - [`TitleLogger`]: `ctx.logger` warnings.
+14: 
+15: pub mod live;
+16: pub mod normalize;
+17: pub mod types;
+18: 
+19: pub use live::*;
+20: pub use normalize::{fallback_session_title, normalize_session_title, truncate_title_utf8};
+21: pub use types::{
+22:     EMPTY_TITLE_INPUT, OptionalSessionSeq, SessionSeq, SessionTitleEventData,
+23:     SessionTitleModelIdentity, SessionTitleProviderId, SessionTitleSnapshot, SessionTitleSource,
+24:     SessionTitleUserMessage, TitleInputState, TitleProjection, session_title_provider_id,
+25: };
+26: 
+27: use dsh_prelude::{async_trait, tokio};
+28: use std::collections::HashMap;
+29: use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+30: use std::sync::{Arc, Mutex};
+31: 
+32: use types::TitleInputState as InputState;
+33: 
+34: /// Automatic generation cadence owned by a registered provider.
+35: #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+36: pub enum SessionTitleAutomaticMode {
+37:     FirstPrompt,
+38:     AllPrompts,
+39: }
+40: 
+41: /// Rejection of an explicit user title whose text normalizes to empty — the
+42: /// one [`SessionTitleService::rename`] failure that blames the input.
+43: #[derive(Debug, dsh_prelude::thiserror::Error)]
+44: #[error("session title must contain visible characters")]
+45: pub struct SessionTitleInvalidError;
+46: 
+47: /// Service failure.
+48: #[derive(Debug, dsh_prelude::thiserror::Error)]
+49: #[error("{0}")]
+50: pub struct SessionTitleError(pub String);
+51: 
+52: /// Reduced session-log event consumed by the title domain. The integration
+53: /// layer projects full session events into this shape; `UserMessage` carries
+54: /// the text extracted with the `'\n'` separator and the source kind string.
+55: #[derive(Debug, Clone, PartialEq)]
+56: pub enum TitleEvent {
+57:     UserMessage {
+58:         seq: SessionSeq,
+59:         source_kind: String,
+60:         text: String,
+61:     },
+62:     Title {
+63:         seq: SessionSeq,
+64:         time: f64,
+65:         data: SessionTitleEventData,
+66:     },
+67:     RequestHeader {
+68:         seq: SessionSeq,
+69:         provider: String,
+70:         model: String,
+71:     },
+72:     /// Every other event; only ordering through seq matters here.
+73:     Other { seq: SessionSeq },
+74: }
+75: 
+76: impl TitleEvent {
+77:     pub fn seq(&self) -> SessionSeq {
+78:         match self {
+79:             Self::UserMessage { seq, .. }
+80:             | Self::Title { seq, .. }
+81:             | Self::RequestHeader { seq, .. }
+82:             | Self::Other { seq } => *seq,
+83:         }
+84:     }
+85: }
+86: 
+87: /// Extract one eligible human text message from a reduced session event.
+88: pub fn session_title_user_message_of(event: &TitleEvent) -> Option<SessionTitleUserMessage> {
+89:     let TitleEvent::UserMessage {
+90:         seq,
+91:         source_kind,
+92:         text,
+93:     } = event
+94:     else {
+95:         return None;
+96:     };
+97:     if source_kind != "user" {
+98:         return None;
+99:     }
+100:     if normalize_session_title(text, usize::MAX).is_empty() {
+101:         return None;
+102:     }
+103:     Some(SessionTitleUserMessage {
+104:         seq: *seq,
+105:         text: text.clone(),
+106:     })
+107: }
+108: 
+109: /// Collect eligible human text messages from a session log, in seq order.
+110: /// The full eligible prefix is only materialized for one provider generation,
+111: /// so it is scanned from the log at execution time rather than retained by
+112: /// the O(1) `titleInput` projection.
+113: pub fn collect_session_title_messages(
+114:     events: &[TitleEvent],
+115:     through_seq: Option<SessionSeq>,
+116: ) -> Vec<SessionTitleUserMessage> {
+117:     let mut messages = Vec::new();
+118:     for event in events {
+119:         if through_seq.is_some_and(|bound| event.seq() > bound) {
+120:             break;
+121:         }
+122:         if let Some(message) = session_title_user_message_of(event) {
+123:             messages.push(message);
+124:         }
+125:     }
+126:     messages
+127: }
+128: 
+129: /// Fold the latest logged title without consulting mutable metadata.
+130: /// Returns the latest immutable title snapshot, or `None`.
+131: pub fn fold_session_title(events: &[TitleEvent]) -> Option<SessionTitleSnapshot> {
+132:     events.iter().rev().find_map(|event| {
+133:         if let TitleEvent::Title { seq, time, data } = event {
+134:             Some(SessionTitleSnapshot {
+135:                 title: data.title.clone(),
+136:                 message_seqs: data.message_seqs.clone(),
+137:                 source: data.source.clone(),
+138:                 event_seq: *seq,
+139:                 updated_at: *time,
+140:             })
+141:         } else {
+142:             None
+143:         }
+144:     })
+145: }
+146: 
+147: /// `title` projection fold: latest `session/title` text (last-wins), or
+148: /// `None` before the first title lands.
+149: pub fn title_projection_apply(state: Option<String>, event: &TitleEvent) -> Option<String> {
+150:     match event {
+151:         TitleEvent::Title { data, .. } => Some(data.title.clone()),
+152:         _ => state,
+153:     }
+154: }
+155: 
+156: /// `titleInput` projection fold (stateVersion 3).
+157: pub fn title_input_apply(state: &InputState, event: &TitleEvent) -> InputState {
+158:     let Some(message) = session_title_user_message_of(event) else {
+159:         return state.clone();
+160:     };
+161:     InputState {
+162:         first: state.first.clone().or(Some(message.clone())),
+163:         count: state.count + 1,
+164:         last_seq: Some(message.seq),
+165:     }
+166: }
+167: 
+168: /// Narrow cross-lane facade for the live session the service titles.
+169: #[async_trait]
+170: pub trait TitleSession: Send + Sync {
+171:     /// Stable session id.
+172:     fn id(&self) -> String;
+173:     /// Process-local object identity token replacing JavaScript `===` for
+174:     /// trait objects. Implementations must keep this stable for one exact live
+175:     /// object and distinct across independently materialized objects.
+176:     fn object_identity(&self) -> usize;
+177:     /// Reduced event log snapshot.
+178:     fn events(&self) -> Vec<TitleEvent>;
+179:     /// Append a `session/title` event. The oracle's `Session.append` throws
+180:     /// for invalid payloads, detached stores, and append reentrancy; the native
+
+--- lines 350-470
+350:     id: u64,
+351:     closing: AtomicBool,
+352: }
+353: 
+354: /// Log-backed title fold plus asynchronous fallback generation.
+355: ///
+356: /// The Rust port keeps the TypeScript service's externally visible contract:
+357: /// deterministic fallback derivation, single optional provider with
+358: /// supersession, user-rename pinning, and durable `session/title` appends.
+359: /// Scheduling hooks (`on_user_message`, `on_request_header`,
+360: /// `on_main_request`) are invoked by the integration layer from the cordis
+361: /// event wiring the host owns.
+362: pub struct SessionTitleService {
+363:     config: SessionTitleConfig,
+364:     store: Arc<dyn TitleSessionStore>,
+365:     logger: Arc<dyn TitleLogger>,
+366:     registration: Mutex<Option<Arc<Registration>>>,
+367:     next_registration_id: Mutex<u64>,
+368:     work: Mutex<HashMap<String, SessionTitleWorkState>>,
+369:     work_signals: Mutex<HashMap<String, Arc<Mutex<Option<ActiveProviderWork>>>>>,
+370:     lifetime: TitleAbortSignal,
+371: }
+372: 
+373: impl SessionTitleService {
+374:     pub fn new(
+375:         config: SessionTitleConfig,
+376:         store: Arc<dyn TitleSessionStore>,
+377:         logger: Arc<dyn TitleLogger>,
+378:     ) -> Result<Arc<Self>, SessionTitleError> {
+379:         config.validate()?;
+380:         Ok(Arc::new(Self {
+381:             config,
+382:             store,
+383:             logger,
+384:             registration: Mutex::new(None),
+385:             next_registration_id: Mutex::new(1),
+386:             work: Mutex::new(HashMap::new()),
+387:             work_signals: Mutex::new(HashMap::new()),
+388:             lifetime: TitleAbortSignal::default(),
+389:         }))
+390:     }
+391: 
+392:     /// Service disposal: aborts every active and pending revision.
+393:     pub fn dispose(&self) {
+394:         self.lifetime.abort();
+395:         if let Some(registration) = self
+396:             .registration
+397:             .lock()
+398:             .expect("registration poisoned")
+399:             .as_ref()
+400:         {
+401:             registration.closing.store(true, AtomicOrdering::SeqCst);
+402:         }
+403:         let signals = self.work_signals.lock().expect("work poisoned");
+404:         for cell in signals.values() {
+405:             if let Some(active) = cell.lock().expect("active poisoned").as_ref() {
+406:                 active.controller.abort();
+407:             }
+408:         }
+409:     }
+410: 
+411:     fn assert_service_active(&self) -> Result<(), SessionTitleError> {
+412:         if self.lifetime.aborted() {
+413:             return Err(SessionTitleError(
+414:                 "session-title service disposed".to_string(),
+415:             ));
+416:         }
+417:         Ok(())
+418:     }
+419: 
+420:     fn service_active(&self) -> bool {
+421:         !self.lifetime.aborted()
+422:     }
+423: 
+424:     /// Read the latest folded title from one live or replayed session.
+425:     pub fn get(&self, session: &Arc<dyn TitleSession>) -> Option<SessionTitleSnapshot> {
+426:         fold_session_title(&session.events())
+427:     }
+428: 
+429:     /// Accept an explicit user title. Appends a `session/title` event with the
+430:     /// `user` source, which pins the title: in-flight automatic generation is
+431:     /// superseded and later user messages schedule none.
+432:     pub fn rename(
+433:         &self,
+434:         session: &Arc<dyn TitleSession>,
+435:         title: &str,
+436:     ) -> Result<SessionTitleSnapshot, SessionTitleError> {
+437:         self.assert_service_active()?;
+438:         if !self.store.is_live(session) {
+439:             return Err(SessionTitleError(format!(
+440:                 "session \"{}\" is not live in this store",
+441:                 session.id()
+442:             )));
+443:         }
+444:         let normalized = normalize_session_title(title, self.config.max_title_bytes);
+445:         if normalized.is_empty() {
+446:             return Err(SessionTitleError(
+447:                 "session title must contain visible characters".to_string(),
+448:             ));
+449:         }
+450:         self.supersede(&session.id());
+451:         session.append_title(SessionTitleEventData {
+452:             title: normalized,
+453:             message_seqs: Vec::new(),
+454:             source: SessionTitleSource::User,
+455:         })?;
+456:         self.get(session)
+457:             .ok_or_else(|| SessionTitleError("renamed title failed to fold".to_string()))
+458:     }
+459: 
+460:     /// Validate and normalize provider output against the supplied message
+461:     /// snapshot, mirroring `validateResult` exactly.
+462:     pub fn validate_result(
+463:         &self,
+464:         result: &SessionTitleProviderResult,
+465:         messages: &[SessionTitleUserMessage],
+466:     ) -> Result<SessionTitleProviderResult, SessionTitleError> {
+467:         let title = normalize_session_title(&result.title, self.config.max_title_bytes);
+468:         if title.is_empty() {
+469:             return Err(SessionTitleError(
+470:                 "session-title provider returned an empty title".to_string(),
+
+### rust/apps/web/src/title_plane.rs
+--- lines 90-170
+90:         .and_then(Value::as_str)
+91:         != Some("user")
+92:     {
+93:         return None;
+94:     }
+95:     let text = text_content(event.data.get("content"));
+96:     if normalize_session_title(&text, usize::MAX).is_empty() {
+97:         return None;
+98:     }
+99:     Some(json!({ "seq": event.seq, "text": text }))
+100: }
+101: 
+102: /// The client-visible `title` projection: latest `session/title` text wins,
+103: /// with `null` before the first accepted title. Wire summaries include it so
+104: /// cold list rows surface titles without opening history.
+105: pub fn title_projection_definition() -> ProjectionDefinition {
+106:     ProjectionDefinition {
+107:         key: "title".to_owned(),
+108:         init: Box::new(|_, _| Value::Null),
+109:         apply: Box::new(|state, event| {
+110:             if event.kind != "session/title" {
+111:                 return state.clone();
+112:             }
+113:             event
+114:                 .data
+115:                 .get("title")
+116:                 .and_then(Value::as_str)
+117:                 .filter(|title| !title.is_empty())
+118:                 .map(|title| Value::String(title.to_owned()))
+119:                 .unwrap_or_else(|| state.clone())
+120:         }),
+121:         wire: Some(ProjectionWire {
+122:             view: Box::new(|state| state.clone()),
+123:             summary: true,
+124:         }),
+125:         state_version: 1,
+126:     }
+127: }
+128: 
+129: /// The host-only `titleInput` projection (`stateVersion` 3): first eligible
+130: /// human message, total eligible count, and newest eligible seq.
+131: pub fn title_input_projection_definition() -> ProjectionDefinition {
+132:     ProjectionDefinition {
+133:         key: "titleInput".to_owned(),
+134:         init: Box::new(|_, _| json!({ "first": null, "count": 0, "lastSeq": null })),
+135:         apply: Box::new(|state, event| {
+136:             let Some(message) = eligible_user_message(event) else {
+137:                 return state.clone();
+138:             };
+139:             let count = state.get("count").and_then(Value::as_u64).unwrap_or(0) + 1;
+140:             let first = state
+141:                 .get("first")
+142:                 .cloned()
+143:                 .filter(|first| !first.is_null())
+144:                 .unwrap_or_else(|| message.clone());
+145:             json!({
+146:                 "first": first,
+147:                 "count": count,
+148:                 "lastSeq": message.get("seq").cloned().unwrap_or(Value::Null),
+149:             })
+150:         }),
+151:         wire: None,
+152:         state_version: 3,
+153:     }
+154: }
+155: 
+156: // ---------------------------------------------------------------------------
+157: // Provider
+158: // ---------------------------------------------------------------------------
+159: 
+160: struct TracingTitleLogger;
+161: 
+162: impl TitleLogger for TracingTitleLogger {
+163:     fn warn(&self, message: &str) {
+164:         tracing::warn!("{message}");
+165:     }
+166: }
+167: 
+168: /// The shipped first-prompt provider: one auxiliary OpenAI-completions call
+169: /// over the session's logged main-request route, framed and interpreted with
+170: /// the canonical `u025c` prompt logic.
+
+--- lines 480-525
+480: /// service aborts in-flight generation on dispose.
+481: pub struct TitlePlane {
+482:     service: Arc<SessionTitleService>,
+483:     _registration: dsh_session_session_title::units::u037c::SessionTitleRegistrationDisposer,
+484: }
+485: 
+486: impl TitlePlane {
+487:     /// The composed service, for the command plane's rename facade.
+488:     pub fn service(&self) -> Arc<SessionTitleService> {
+489:         self.service.clone()
+490:     }
+491: }
+492: 
+493: /// Install the complete session-title composition over the central
+494: /// projection runtime and the composition's live-agent registry: register
+495: /// the `title`/`titleInput` projections, create the service with the shipped
+496: /// oracle limits, register the first-prompt provider, and drive automatic
+497: /// generation for every live and future agent.
+498: pub fn install_title_plane(
+499:     projections: &SessionProjectionRuntime,
+500:     registry: LiveAgentRegistry,
+501:     api_keys: Arc<BackendModelApiKeyResolver>,
+502: ) -> Result<TitlePlane, String> {
+503:     projections
+504:         .register(title_projection_definition())
+505:         .map_err(|error| format!("title projection registration failed: {error}"))?;
+506:     projections
+507:         .register(title_input_projection_definition())
+508:         .map_err(|error| format!("titleInput projection registration failed: {error}"))?;
+509: 
+510:     let config = SessionTitleConfig {
+511:         fallback_max_words: FALLBACK_MAX_WORDS,
+512:         fallback_max_bytes: FALLBACK_MAX_BYTES,
+513:         max_title_bytes: MAX_TITLE_BYTES,
+514:     };
+515:     let service = SessionTitleService::new(
+516:         config,
+517:         Arc::new(LiveTitleSessionStore::new(registry.clone())),
+518:         Arc::new(TracingTitleLogger),
+519:     )
+520:     .map_err(|error| error.0)?;
+521: 
+522:     let provider_config = resolve_config(&FirstPromptConfig {
+523:         target_words: TARGET_WORDS,
+524:         target_cjk_characters: TARGET_CJK_CHARACTERS,
+525:         max_input_bytes: MAX_INPUT_BYTES,
+
+--- lines 540-610
+540:     {
+541:         let driver = service.clone();
+542:         registry.observe_lifecycle(move |agent, edge| match edge {
+543:             AgentLifecycleEdge::Created => attach_title_driver(driver.clone(), agent),
+544:             AgentLifecycleEdge::Disposed => {
+545:                 driver.on_session_disposed(agent.id().as_str());
+546:             }
+547:         });
+548:     }
+549:     for agent in registry.list() {
+550:         attach_title_driver(service.clone(), &agent);
+551:     }
+552: 
+553:     Ok(TitlePlane {
+554:         service,
+555:         _registration: registration,
+556:     })
+557: }
+558: 
+559: /// Command-plane rename facade over the composed service, resolving the exact
+560: /// live agent per request exactly as the oracle resolves `ctx.sessions`.
+561: pub struct ServiceTitleFacade {
+562:     service: Arc<SessionTitleService>,
+563:     registry: LiveAgentRegistry,
+564: }
+565: 
+566: impl ServiceTitleFacade {
+567:     pub fn new(service: Arc<SessionTitleService>, registry: LiveAgentRegistry) -> Self {
+568:         Self { service, registry }
+569:     }
+570: }
+571: 
+572: impl dsh_api_session_controller::units::u002::commands::SessionTitleFacade for ServiceTitleFacade {
+573:     fn rename(
+574:         &self,
+575:         session_id: &str,
+576:         title: &str,
+577:     ) -> Result<(String, i64), dsh_api_session_controller::units::u002::commands::TitleFailure>
+578:     {
+579:         use dsh_api_session_controller::units::u002::commands::TitleFailure;
+580:         let Some(agent) = self.registry.get(&SessionId::from(session_id.to_owned())) else {
+581:             return Err(TitleFailure::Internal(format!(
+582:                 "session \"{session_id}\" is not live in this store"
+583:             )));
+584:         };
+585:         let session: Arc<dyn TitleSession> = LiveTitleSession::new(agent).into_facade();
+586:         let snapshot = self.service.rename(&session, title).map_err(|error| {
+587:             if error.0.contains("visible characters") {
+588:                 TitleFailure::Invalid(error.0)
+589:             } else {
+590:                 TitleFailure::Internal(error.0)
+591:             }
+592:         })?;
+593:         Ok((snapshot.title, snapshot.event_seq as i64))
+594:     }
+595: }
+596: 
+597: #[cfg(test)]
+598: mod tests {
+599:     use super::*;
+600:     use dsh_core::session_header::SessionHeader;
+601:     use dsh_core_agent::units::u031b::AgentOptions;
+602:     use dsh_core_session::units::u023a::LiveSession;
+603:     use dsh_session_session_projection::units::u038a::ProjectionEvent;
+604:     use dsh_session_session_title::units::u037c::{
+605:         SessionTitleAutomaticMode, SessionTitleSnapshot,
+606:     };
+607: 
+608:     fn projection_event(kind: &str, seq: u64, data: Value) -> ProjectionEvent {
+609:         ProjectionEvent {
+610:             kind: kind.to_owned(),
+
+### rust/crates/boot/app-boot/src/units/u093a/factories.rs
+--- lines 1-160
+1: //! Native factories for product plugins owned by finished migration units.
+2: //!
+3: //! Factories construct one plugin per composed row. They do not share plugin
+4: //! instances across rows, retain activation state after disposal, or start
+5: //! unbounded background work; row count and plugin-owned bounds therefore govern
+6: //! their memory use.
+7: 
+8: use std::collections::HashMap;
+9: use std::sync::Arc;
+10: 
+11: use super::subagent_service::{NativeSubagentService, SubagentProviderDescriptor};
+12: use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
+13: use dsh_account_deepseek_auth::units::u004a::{
+14:     CredentialRef, CredentialRefResolver, DeepSeekAuth, LaunchEnvironment,
+15: };
+16: use dsh_api_session_controller::units::u002::composer::TurnCompositionServices;
+17: use dsh_bundle_headless::units::u103a::runner::HeadlessTreeWorkService;
+18: use dsh_client_modules::units::u137b::{
+19:     BundleRequest, ClientModuleRegistry, boot_injections, release_for_version,
+20: };
+21: use dsh_cordis::{Context, Plugin};
+22: use dsh_core_agent::LiveAgentRegistry;
+23: use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+24: use dsh_core_agent_loop::units::u029a::{
+25:     ConfiguredAgentIdentity, DEFAULT_MAX_PARALLEL_TOOL_CALLS, assert_agent_max_tokens,
+26:     validate_configured_agents,
+27: };
+28: use dsh_core_session::units::u023a::SessionStore;
+29: use dsh_core_session::{SESSION_FORMAT_VERSION, SessionHeader};
+30: use dsh_core_system_prompt::units::u042a::{
+31:     PromptSection, SystemPrompt,
+32:     render::{
+33:         DEPLOYMENT_PERSONA_PREFIX_ORDER, DEPLOYMENT_PERSONA_SUFFIX_ORDER, HARNESS_IDENTITY_ORDER,
+34:         PERSONA_PREFIX_SECTION, PERSONA_SUFFIX_SECTION,
+35:     },
+36: };
+37: use dsh_core_tools::units::u022a::ToolRegistry;
+38: use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
+39: use dsh_host_webserver::units::u007c::{
+40:     IndexInjection, IndexInjectionPlacement, WebAuthPolicy, WebAuthenticationRule, WebResourceRoute,
+41:     WebResponse, WebRouteKind, WebServer, WebServerConfig, resource,
+42: };
+43: use dsh_interaction_commands::units::u007c::CommandRuntime;
+44: use dsh_interaction_commands::units::u007c::js_mirror::CommandRuntimeMirror;
+45: use dsh_interaction_user_approval::units::u009c::{
+46:     ApprovalConfig, ApprovalPlugin, ApprovalService as UserApprovalService,
+47:     ToolPipelineApprovalService,
+48: };
+49: use dsh_llm_llm::units::u085c::{LlmRuntime, LlmServicePlugin};
+50: use dsh_llm_llm_deepseek::units::u087b::config::DeepSeekOptions;
+51: use dsh_llm_llm_deepseek_account::units::u090a::DeepSeekAccountPlugin;
+52: use dsh_llm_llm_deepseek_api_key::units::u090a::DeepSeekApiKeyPlugin;
+53: use dsh_llm_llm_pi_ai::units::u084b::plugin::PiAiPlugin;
+54: use dsh_prelude::{
+55:     anyhow::{Result, anyhow},
+56:     async_trait,
+57:     serde_json::{self, Value},
+58: };
+59: use dsh_session_session_checkpoint_policy::units::u038a::SessionCheckpointPolicyPlugin;
+60: use dsh_session_session_projection::integration::{
+61:     SessionProjectionRuntime, TurnOutlineRegistrationAdapter,
+62: };
+63: use dsh_session_session_telemetry_otel::units::u036a::{
+64:     Config as SessionTelemetryConfig, OpenTelemetryBackendDependencies,
+65:     OpenTelemetrySessionBackendPlugin,
+66: };
+67: use dsh_session_session_turn_outline::units::u032b::TurnOutlinePlugin;
+68: use dsh_spill_spill::units::u029b::{self as spill, SpillStore};
+69: use dsh_spill_spill_local::units::u038b::{Config as SpillConfig, LocalSpillStore};
+70: use dsh_util_launch_environment::process_launch_environment_snapshot;
+71: use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
+72: 
+73: #[path = "authentication_token.rs"]
+74: pub(crate) mod authentication_token;
+75: 
+76: struct CredentialsLocalFactory;
+77: 
+78: impl NativeFactory for CredentialsLocalFactory {
+79:     fn required_services(&self) -> &[String] {
+80:         &[]
+81:     }
+82: 
+83:     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+84:         let config: dsh_credentials_credentials_local::units::u005b::Config =
+85:             serde_json::from_value(config)?;
+86:         Ok(Arc::new(CredentialsLocalPlugin { config }))
+87:     }
+88: }
+89: 
+90: struct CredentialsLocalPlugin {
+91:     config: dsh_credentials_credentials_local::units::u005b::Config,
+92: }
+93: 
+94: #[async_trait]
+95: impl Plugin for CredentialsLocalPlugin {
+96:     fn name(&self) -> &'static str {
+97:         "credentials-local"
+98:     }
+99: 
+100:     async fn apply(&self, ctx: &Context) -> Result<()> {
+101:         let provider = Arc::new(
+102:             dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider::open(
+103:                 self.config.clone(),
+104:             )
+105:             .await
+106:             .map_err(|error| anyhow!(error.to_string()))?,
+107:         );
+108:         let erased: Arc<dyn dsh_credentials_credentials::units::u007a::CredentialProvider> =
+109:             provider.clone();
+110:         ctx.provide(
+111:             "credentials",
+112:             Arc::new(dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService(erased)),
+113:         )?;
+114:         ctx.effect(move || async move {
+115:             provider.close().await;
+116:         })?;
+117:         Ok(())
+118:     }
+119: }
+120: 
+121: struct AuthorizationFactory([String; 1]);
+122: 
+123: impl NativeFactory for AuthorizationFactory {
+124:     fn required_services(&self) -> &[String] {
+125:         &self.0
+126:     }
+127: 
+128:     fn create(&self, _config: Value) -> Result<Arc<dyn Plugin>> {
+129:         Ok(Arc::new(AuthorizationPlugin))
+130:     }
+131: }
+132: 
+133: struct AuthorizationPlugin;
+134: 
+135: #[async_trait]
+136: impl Plugin for AuthorizationPlugin {
+137:     fn name(&self) -> &'static str {
+138:         "authorization"
+139:     }
+140: 
+141:     async fn apply(&self, ctx: &Context) -> Result<()> {
+142:         let credentials = ctx
+143:             .get::<dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService>("credentials")
+144:             .ok_or_else(|| anyhow!("authorization: missing required service credentials"))?;
+145:         ctx.provide(
+146:             "authorization",
+147:             Arc::new(
+148:                 dsh_credentials_authorization::units::u005b::AuthorizationService::new(
+149:                     credentials.0.clone(),
+150:                 ),
+151:             ),
+152:         )?;
+153:         Ok(())
+154:     }
+155: }
+156: 
+157: struct LlmFactory;
+158: 
+159: struct AgentDefaultModelFactory;
+160: 
+
+
+## supplemental exact excerpts added for fleet50 collision/reconnect evidence
+
+### rust/crates/session/session-projection/src/units/u038a/mod.rs
+--- lines 348-376
+348:     /// Seed cells for a newly created session (the `session/created` listener analogue).
+349:     pub fn notify_session_created(&self, session: &dyn SessionView) {
+350:         if session.seq() != 0 {
+351:             return;
+352:         }
+353:         let inner = self.lock();
+354:         for registration in inner.registrations.values() {
+355:             let mut guard = registration
+356:                 .lock()
+357:                 .expect("projection registration lock poisoned");
+358:             if guard.refs == 0 {
+359:                 continue;
+360:             }
+361:             if guard.cells.contains_key(session.session_key()) {
+362:                 continue;
+363:             }
+364:             let state = guard
+365:                 .def
+366:                 .init(&session.header(), session.inherited_event_count());
+367:             guard.cells.insert(
+368:                 session.session_key().to_owned(),
+369:                 UnitCell {
+370:                     state,
+371:                     observed_seq: -1,
+372:                     views: [None, None],
+373:                 },
+374:             );
+375:         }
+376:     }
+--- lines 526-554
+526:     /// One consistent cut over every registered client-visible unit for one
+527:     /// session, read from the watermark cache (missing cells fold lazily).
+528:     pub fn snapshot(
+529:         &self,
+530:         session: &dyn SessionView,
+531:         keys: Option<&BTreeSet<String>>,
+532:     ) -> Result<ProjectionSnapshot, ProjectionError> {
+533:         let registrations = self.live_registrations();
+534:         let mut values = BTreeMap::new();
+535:         for registration in registrations {
+536:             let mut guard = registration
+537:                 .lock()
+538:                 .expect("projection registration lock poisoned");
+539:             if !has_wire(guard.def.as_ref()) {
+540:                 continue;
+541:             }
+542:             if let Some(selected) = keys {
+543:                 if !selected.contains(guard.def.id()) {
+544:                     continue;
+545:                 }
+546:             }
+547:             let def = guard.def.clone();
+548:             let cell = cell_for(&mut guard, &def, session)?;
+549:             values.insert(def.id().to_owned(), view_cell(def.as_ref(), cell)?);
+550:         }
+551:         Ok(ProjectionSnapshot {
+552:             as_of_seq: cursor_before(session.seq()),
+553:             values,
+554:         })
+--- lines 928-1029
+928:     pub fn drive(
+929:         &self,
+930:         session: &dyn SessionView,
+931:         event: &ProjectionEvent,
+932:     ) -> Result<(), ProjectionError> {
+933:         let registrations = self.live_registrations();
+934:         let (listener_count, event_listener_count, listeners, event_listeners) = {
+935:             let inner = self.lock();
+936:             (
+937:                 inner.listeners.len(),
+938:                 inner.event_listeners.len(),
+939:                 inner.listeners.values().cloned().collect::<Vec<_>>(),
+940:                 inner.event_listeners.values().cloned().collect::<Vec<_>>(),
+941:             )
+942:         };
+943:         let observed = listener_count > 0 || event_listener_count > 0;
+944:         let mut changes: ProjectionChanges = Vec::new();
+945:         let mut failure: Option<ProjectionError> = None;
+946:         for registration in registrations {
+947:             {
+948:                 let mut guard = registration
+949:                     .lock()
+950:                     .expect("projection registration lock poisoned");
+951:                 let def = guard.def.clone();
+952:                 let key_owned = session.session_key().to_owned();
+953:                 let needs_build = match guard.cells.get(&key_owned) {
+954:                     Some(cell) => cell.observed_seq >= event.seq as SessionSeqCursor,
+955:                     None => false,
+956:                 };
+957:                 if needs_build {
+958:                     continue;
+959:                 }
+960:                 if !guard.cells.contains_key(&key_owned) {
+961:                     // Late build mid-stream: fold history before this event
+962:                     // (seq = log index, so the prefix slice is exact).
+963:                     let history = session.snapshot_events(0, event.seq);
+964:                     let cell = build_cell(
+965:                         def.as_ref(),
+966:                         &session.header(),
+967:                         session.inherited_event_count(),
+968:                         &history,
+969:                     );
+970:                     guard.cells.insert(key_owned.clone(), cell);
+971:                 } else {
+972:                     let through = if event.seq == 0 {
+973:                         -1
+974:                     } else {
+975:                         event.seq as SessionSeqCursor - 1
+976:                     };
+977:                     advance_cell(
+978:                         def.as_ref(),
+979:                         guard.cells.get_mut(&key_owned).expect("cell present"),
+980:                         session,
+981:                         through,
+982:                     )?;
+983:                 }
+984:                 let cell = guard.cells.get_mut(&key_owned).expect("cell present");
+985:                 let previous_state = cell.state.clone();
+986:                 let next = def.apply(&previous_state, event);
+987:                 let changed = next != previous_state;
+988:                 cell.state = next.clone();
+989:                 cell.observed_seq = event.seq as SessionSeqCursor;
+990:                 if changed && has_wire(def.as_ref()) {
+991:                     let views = &mut cell.views;
+992:                     views[0] = views[1].take();
+993:                     if observed {
+994:                         views[1] = def.wire_view(&next);
+995:                         if views[0] != views[1] {
+996:                             let value = views[1].clone().expect("wire view present");
+997:                             if !def.validate_view(&value) {
+998:                                 failure = Some(ProjectionError(format!(
+999:                                     "session projection {} produced a wire view that failed validation",
+1000:                                     quoted(def.id()),
+1001:                                 )));
+1002:                                 continue;
+1003:                             }
+1004:                             changes.push((def.id().to_owned(), value.clone()));
+1005:                             for listener in &listeners {
+1006:                                 listener(session.session_key(), def.id(), &value, event.seq);
+1007:                             }
+1008:                         }
+1009:                     } else {
+1010:                         views[1] = None;
+1011:                     }
+1012:                 }
+1013:                 // An unchanged state keeps its current view as the valid
+1014:                 // comparison value for the next state change.
+1015:             }
+1016:             if failure.is_some() {
+1017:                 break;
+1018:             }
+1019:         }
+1020:         if !changes.is_empty() {
+1021:             for listener in &event_listeners {
+1022:                 listener(session.session_key(), &changes, event.seq);
+1023:             }
+1024:         }
+1025:         match failure {
+1026:             Some(error) => Err(error),
+1027:             None => Ok(()),
+1028:         }
+1029:     }
+
+### rust/crates/session/session-persistence/src/runtime.rs
+--- lines 367-425
+367:     /// Install the projection runtime after both service owners have been
+368:     /// constructed. Installation attaches already materialized sessions, so
+369:     /// composition order does not decide whether baseline publication is
+370:     /// available. The runtime owns one observer plus one small facade per live
+371:     /// session and drops those ownership edges in `close_attachment`.
+372:     pub fn install_projection_runtime(&self, projections: Arc<SessionProjectionRuntime>) {
+373:         let projections = {
+374:             let mut slot = self
+375:                 .inner
+376:                 .projections
+377:                 .lock()
+378:                 .expect("projection slot poisoned");
+379:             match slot.as_ref() {
+380:                 Some(existing) => existing.clone(),
+381:                 None => {
+382:                     slot.replace(projections.clone());
+383:                     projections
+384:                 }
+385:             }
+386:         };
+387:         for session in self.inner.sessions.list() {
+388:             projections.attach_retained(&session);
+389:         }
+390:     }
+391: 
+392:     fn integrate_event_plane(&self) {
+393:         self.inner
+394:             .event_plane_integrated
+395:             .store(true, Ordering::SeqCst);
+396:     }
+397: 
+398:     /// Read an already materialized live Session. This is the narrow cold-resume
+399:     /// handoff consumed by Host/API adapters; it is never a storage read by itself.
+400:     pub fn materialized_session(&self, id: &SessionId) -> Option<LiveSession> {
+401:         self.inner.sessions.get(id)
+402:     }
+403: 
+404:     fn attach_projections(&self, session: &LiveSession) {
+405:         if let Some(projections) = self
+406:             .inner
+407:             .projections
+408:             .lock()
+409:             .expect("projection slot poisoned")
+410:             .clone()
+411:         {
+412:             projections.attach_retained(session);
+413:         }
+414:     }
+415: 
+416:     fn detach_projections(&self, id: &SessionId) {
+417:         if let Some(projections) = self
+418:             .inner
+419:             .projections
+420:             .lock()
+421:             .expect("projection slot poisoned")
+422:             .clone()
+423:         {
+424:             projections.detach(id);
+425:         }
+
+### rust/apps/dsh-gpui/src/main.rs
+--- lines 3202-3303
+3202:     /// Subscribe to the Host `$events` stream and republish each emit frame on
+3203:     /// the shell's local event channel. The stream reconnects with bounded
+3204:     /// backoff so restart/sync notices survive Host reloads.
+3205:     pub(crate) fn spawn_events_stream(&self, events: mpsc::Sender<HostEvent>) {
+3206:         let Some(backend) = self.backend.clone() else {
+3207:             return;
+3208:         };
+3209:         self.runtime.spawn(async move {
+3210:             let mut failures = 0_u32;
+3211:             loop {
+3212:                 let connected: Result<(), String> = async {
+3213:                     let Some((_, process_backend)) = backend.host() else {
+3214:                         return Err("desktop backend is not ready".to_owned());
+3215:                     };
+3216:                     let process = process_backend
+3217:                         .process()
+3218:                         .ok_or_else(|| "desktop host process is not ready".to_owned())?;
+3219:                     let mut ready_receiver = process.ready_receiver();
+3220:                     let ready = ready_receiver
+3221:                         .wait_for(Option::is_some)
+3222:                         .await
+3223:                         .map_err(|_| "desktop host readiness channel closed".to_owned())?
+3224:                         .clone()
+3225:                         .expect("ready receiver settled")
+3226:                         .map_err(|error| error.to_string())?;
+3227:                     let request = remote::mux_request(&ready.url, &ready.authentication_cookie)
+3228:                         .map_err(|error| error.to_string())?;
+3229:                     let (socket, _) = tokio_tungstenite::connect_async(request)
+3230:                         .await
+3231:                         .map_err(|error| error.to_string())?;
+3232:                     let (mut writer, mut reader) = socket.split();
+3233:                     let open = json!({
+3234:                         "type": "open",
+3235:                         "streamId": uuid::Uuid::new_v4().to_string(),
+3236:                         "endpoint": "$events",
+3237:                         "payload": { "args": {} },
+3238:                     });
+3239:                     writer
+3240:                         .send(tokio_tungstenite::tungstenite::Message::Text(
+3241:                             open.to_string().into(),
+3242:                         ))
+3243:                         .await
+3244:                         .map_err(|error| error.to_string())?;
+3245:                     // A replacement generation cannot replay notifications missed while
+3246:                     // the socket was down. Ask lifecycle subscribers to reconcile their
+3247:                     // baseline once the new logical stream is open.
+3248:                     let _ = events.send(HostEvent {
+3249:                         method: "$events",
+3250:                         result: Ok(json!({
+3251:                             "event": "plugin-manager/changed",
+3252:                             "args": [{ "reason": "connection-replaced" }],
+3253:                         })),
+3254:                     });
+3255:                     let _ = events.send(HostEvent {
+3256:                         method: "$events",
+3257:                         result: Ok(json!({
+3258:                             "event": "connection/reset",
+3259:                             "args": [],
+3260:                         })),
+3261:                     });
+3262:                     while let Some(message) = reader.next().await {
+3263:                         let Ok(tokio_tungstenite::tungstenite::Message::Text(text)) = message
+3264:                         else {
+3265:                             continue;
+3266:                         };
+3267:                         let Ok(frame) = serde_json::from_str::<Value>(&text) else {
+3268:                             continue;
+3269:                         };
+3270:                         if frame.get("type").and_then(Value::as_str) != Some("item") {
+3271:                             continue;
+3272:                         }
+3273:                         let value = frame.get("value").cloned().unwrap_or(Value::Null);
+3274:                         if value.get("type").and_then(Value::as_str) != Some("emit") {
+3275:                             continue;
+3276:                         }
+3277:                         if events
+3278:                             .send(HostEvent {
+3279:                                 method: "$events",
+3280:                                 result: Ok(json!({
+3281:                                     "event": value.get("event").cloned().unwrap_or(Value::Null),
+3282:                                     "args": value.get("args").cloned().unwrap_or(Value::Null),
+3283:                                 })),
+3284:                             })
+3285:                             .is_err()
+3286:                         {
+3287:                             return Err("shell event receiver closed".to_owned());
+3288:                         }
+3289:                     }
+3290:                     Err("Host events stream closed".to_owned())
+3291:                 }
+3292:                 .await;
+3293:                 if connected
+3294:                     .as_ref()
+3295:                     .err()
+3296:                     .is_some_and(|error| error == "shell event receiver closed")
+3297:                 {
+3298:                     break;
+3299:                 }
+3300:                 failures = failures.saturating_add(1).min(6);
+3301:                 tokio::time::sleep(Duration::from_millis(250 * u64::from(failures))).await;
+3302:             }
+3303:         });
+--- lines 21135-21165
+21135:                                         let client = remote::HostUnaryClient::new(
+21136:                                             ready.url,
+21137:                                             ready.authentication_cookie,
+21138:                                         );
+21139:                                         let workspace_remote =
+21140:                                             remote::NativeWorkspaceRemote::new(client.clone());
+21141:                                         let workspaces = Arc::new(
+21142:                                             workspace_api::ClientWorkspaceModel::new(Arc::new(workspace_remote)),
+21143:                                         );
+21144:                                         let workspace_notify = workspace_changed_tx.clone();
+21145:                                         let workspace_subscription = workspaces.subscribe_owned(Arc::new(move || {
+21146:                                             let _ = workspace_notify.try_send(());
+21147:                                         }));
+21148:                                         let follow = remote::NativeWorkspaceFollowControl::start(
+21149:                                             client.clone(),
+21150:                                             workspaces.clone(),
+21151:                                         );
+21152:                                         let terminal_remote = Arc::new(remote::NativeTerminalRemote::new(client.clone()));
+21153:                                         let terminal_storage = terminal::FileKeyValueStorage::new(
+21154:                                             launch::instance_directory().join("terminal-client.json"),
+21155:                                         );
+21156:                                         let terminals = ClientTerminals::start(terminal_remote, terminal_storage);
+21157:                                         let remotes = remote::native_session_remotes(client.base_url(), client.cookie());
+21158:                                         let sessions = ClientSessions::new(remotes);
+21159:                                         let session_control = remote::NativeSessionControl::start(
+21160:                                             client.clone(),
+21161:                                             sessions.clone(),
+21162:                                         );
+21163:                                         for _ in 0..16 {
+21164:                                             let workspace_ready = matches!(
+21165:                                                 workspaces.snapshot().phase,

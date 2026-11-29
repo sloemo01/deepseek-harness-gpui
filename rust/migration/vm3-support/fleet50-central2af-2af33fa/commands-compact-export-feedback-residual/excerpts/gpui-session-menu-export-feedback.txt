@@ -1,0 +1,50 @@
+ 20135	                        copy_close(cx);
+ 20136	                    },
+ 20137	                    cx,
+ 20138	                ));
+ 20139	                let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();
+ 20140	                let download_close = close.clone();
+ 20141	                rows = rows.child(native_header_menu_row(
+ 20142	                    "session-download-log",
+ 20143	                    "download-outline",
+ 20144	                    "Download session log",
+ 20145	                    move |_, _, cx| {
+ 20146	                        let path = std::env::var("HOME")
+ 20147	                            .map(|home| format!("{home}/Downloads/dsh-session-log.json"))
+ 20148	                            .unwrap_or_else(|_| "dsh-session-log.json".to_owned());
+ 20149	                        let _ = std::fs::write(path, log.clone());
+ 20150	                        download_close(cx);
+ 20151	                    },
+ 20152	                    cx,
+ 20153	                ));
+ 20154	                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+ 20155	                let open_path = self.session_open_path_cell.borrow().clone();
+ 20156	                let open_close = close.clone();
+ 20157	                rows = rows.child(native_header_menu_row(
+ 20158	                    "session-open-in",
+ 20159	                    "folder-open-outline",
+ 20160	                    "Open in",
+ 20161	                    move |_, _, cx| {
+ 20162	                        if let Some(path) = &open_path {
+ 20163	                            let _ = std::process::Command::new("open").arg(path).spawn();
+ 20164	                        }
+ 20165	                        open_close(cx);
+ 20166	                    },
+ 20167	                    cx,
+ 20168	                ));
+ 20169	                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+ 20170	                let feedback_close = close.clone();
+ 20171	                rows = rows.child(native_header_menu_row(
+ 20172	                    "session-feedback",
+ 20173	                    "share-outline",
+ 20174	                    "Feedback",
+ 20175	                    move |_, _, cx| {
+ 20176	                        let _ = std::process::Command::new("open")
+ 20177	                            .arg("https://github.com/deepseek-ai/deepseek-harness/issues")
+ 20178	                            .spawn();
+ 20179	                        feedback_close(cx);
+ 20180	                    },
+ 20181	                    cx,
+ 20182	                ));
+ 20183	            }
+ 20184	            let (top, right) = if menu == NativeHeaderMenu::Views {

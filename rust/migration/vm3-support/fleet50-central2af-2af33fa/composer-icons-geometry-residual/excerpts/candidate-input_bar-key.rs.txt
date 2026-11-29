@@ -1,0 +1,314 @@
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:654-704 at 2af33fae601a4cfcadca2582fa313f4737286564
+654:     fn circular_button(
+655:         id: &'static str,
+656:         label: String,
+657:         disabled: bool,
+658:         primary: bool,
+659:         sending: bool,
+660:         cx: &mut Context<Self>,
+661:     ) -> Stateful<Div> {
+662:         let palette = cx.theme().palette;
+663:         let tooltip_label: SharedString = label.clone().into();
+664:         let mut button = div()
+665:             .id(id)
+666:             .flex()
+667:             .flex_none()
+668:             .w(px(composer_metrics::ROUND_BUTTON))
+669:             .h(px(composer_metrics::ROUND_BUTTON))
+670:             .items_center()
+671:             .justify_center()
+672:             .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
+673:             .bg(if primary {
+674:                 palette.alias_button_info_fill
+675:             } else {
+676:                 palette.specific_selector
+677:             })
+678:             .text_color(if primary {
+679:                 palette.alias_label_on_color
+680:             } else {
+681:                 palette.alias_label_primary
+682:             })
+683:             .when(disabled, |button| {
+684:                 button.opacity(if primary {
+685:                     if sending { 1.0 } else { 0.4 }
+686:                 } else {
+687:                     0.5
+688:                 })
+689:             })
+690:             .when(!disabled, |button| {
+691:                 button.cursor_pointer().hover(move |style| {
+692:                     style.bg(if primary {
+693:                         palette.alias_button_info_hover
+694:                     } else {
+695:                         palette.alias_interactive_bg_hover_solid
+696:                     })
+697:                 })
+698:             });
+699:         if !disabled {
+700:             button = button
+701:                 .tooltip(move |_, cx| cx.new(|_| ComposerTooltip(tooltip_label.clone())).into());
+702:         }
+703:         button.child(div().hidden().child(label))
+704:     }
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:876-910 at 2af33fae601a4cfcadca2582fa313f4737286564
+876:                 }));
+877:         } else {
+878:             input = input.child(self.editor.clone());
+879:         }
+880:         if let Some(hint) = hint {
+881:             input = input.child(div().text_color(palette.alias_label_caption).child(hint));
+882:         }
+883: 
+884:         let mut grow = div().relative().child(input);
+885:         if let Some(placeholder_element) = placeholder_element {
+886:             let mut placeholder_box = div()
+887:                 .absolute()
+888:                 .top(px(4.0))
+889:                 .right(px(8.0))
+890:                 .left(px(14.0))
+891:                 .text_color(palette.alias_label_caption)
+892:                 .overflow_hidden()
+893:                 .child(placeholder_element);
+894:             placeholder_box = if hero {
+895:                 placeholder_box.max_h(px(composer_text.line_height * 2.0))
+896:             } else {
+897:                 placeholder_box.whitespace_nowrap().text_ellipsis()
+898:             };
+899:             grow = grow.child(placeholder_box);
+900:         }
+901:         let input_surface = div()
+902:             .id("composer-input-surface")
+903:             .debug_selector(|| "composer-input-surface".into())
+904:             .w_full()
+905:             .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+906:             .overflow_y_scroll()
+907:             .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
+908:             .child(grow);
+909: 
+910:         let mut card = div()
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:990-1048 at 2af33fae601a4cfcadca2582fa313f4737286564
+990:                 cx,
+991:             )
+992:         } else {
+993:             None
+994:         };
+995:         let plan = if facts.session_present {
+996:             self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx)
+997:         } else {
+998:             None
+999:         };
+1000:         let left = if input_present {
+1001:             self.render_slot(InputBarSlot::Left, decision.locked, popover_viewport, cx)
+1002:         } else {
+1003:             None
+1004:         };
+1005:         let right = if input_present {
+1006:             self.render_slot(InputBarSlot::Right, decision.locked, popover_viewport, cx)
+1007:         } else {
+1008:             None
+1009:         };
+1010:         let model = if facts.session_present {
+1011:             self.render_slot(
+1012:                 InputBarSlot::Model,
+1013:                 decision.model_seat_locked,
+1014:                 popover_viewport,
+1015:                 cx,
+1016:             )
+1017:         } else {
+1018:             None
+1019:         };
+1020:         let activity = if input_present {
+1021:             self.render_slot(
+1022:                 InputBarSlot::Activity,
+1023:                 decision.locked,
+1024:                 popover_viewport,
+1025:                 cx,
+1026:             )
+1027:         } else {
+1028:             None
+1029:         };
+1030:         let control_gap = if axis.composer_card_max_width <= 560.0 {
+1031:             8.0
+1032:         } else {
+1033:             composer_metrics::ROW_GAP
+1034:         };
+1035: 
+1036:         let mut add = Self::circular_button(
+1037:             "composer-add",
+1038:             command_label,
+1039:             decision.locked,
+1040:             false,
+1041:             false,
+1042:             cx,
+1043:         )
+1044:         .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
+1045:         if !decision.locked {
+1046:             add = add.on_click(cx.listener(|_, _, _, cx| {
+1047:                 cx.emit(InputBarEvent::ToggleCommandMenu);
+1048:             }));
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1050-1214 at 2af33fae601a4cfcadca2582fa313f4737286564
+1050: 
+1051:         let mut modes = div().flex().min_w_0().items_center().gap(px(control_gap));
+1052:         if let Some(permission) = permission {
+1053:             modes = modes.child(permission);
+1054:         }
+1055:         if let Some(plan) = plan {
+1056:             modes = modes.child(plan);
+1057:         }
+1058:         let mut tools = div()
+1059:             .flex()
+1060:             .min_w_0()
+1061:             .items_center()
+1062:             .gap(px(control_gap))
+1063:             .child(add)
+1064:             .child(modes);
+1065:         if let Some(left) = left {
+1066:             tools = tools.child(left);
+1067:         }
+1068:         if facts.activity_expanded {
+1069:             tools = tools.hidden();
+1070:         }
+1071: 
+1072:         let mut trailing = if facts.activity_expanded {
+1073:             div().flex().flex_1()
+1074:         } else {
+1075:             div().flex().flex_none().ml_auto()
+1076:         }
+1077:         .min_w_0()
+1078:         .items_center()
+1079:         .gap(px(control_gap));
+1080:         let mut standard_controls = div().flex().min_w_0().items_center().gap(px(control_gap));
+1081:         if let Some(right) = right {
+1082:             standard_controls = standard_controls.child(right);
+1083:         }
+1084:         if let Some(model) = model {
+1085:             standard_controls = standard_controls.child(model);
+1086:         }
+1087:         if facts.activity_expanded {
+1088:             standard_controls = standard_controls.hidden();
+1089:         }
+1090:         trailing = trailing.child(standard_controls);
+1091:         if input_present && let Some(activity) = activity {
+1092:             let seat = if facts.activity_expanded {
+1093:                 div().flex().flex_1().min_w_0()
+1094:             } else {
+1095:                 div().flex().flex_none().items_center()
+1096:             };
+1097:             trailing = trailing.child(seat.child(activity));
+1098:         }
+1099: 
+1100:         if decision.interruptible && !facts.cancel_denied {
+1101:             let mut stop = Self::circular_button(
+1102:                 "composer-independent-stop",
+1103:                 stop_label.clone(),
+1104:                 false,
+1105:                 true,
+1106:                 false,
+1107:                 cx,
+1108:             )
+1109:             .child(icon("stop-fill").size(16.0));
+1110:             stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+1111:             trailing = trailing.child(stop);
+1112:         }
+1113: 
+1114:         if decision.show_primary {
+1115:             let icon_element: AnyElement = if decision.primary_stops {
+1116:                 icon("stop-fill").size(16.0).into_any_element()
+1117:             } else if decision.sending {
+1118:                 svg()
+1119:                     .path(icon_asset_path(
+1120:                         "composer-sending-exact",
+1121:                         IconWeight::Regular,
+1122:                     ))
+1123:                     .size(px(16.0))
+1124:                     .with_animation(
+1125:                         "composer-send-spin",
+1126:                         Animation::new(Duration::from_millis(800)).repeat(),
+1127:                         |element, progress| {
+1128:                             element.with_transformation(Transformation::rotate(radians(
+1129:                                 progress * std::f32::consts::TAU,
+1130:                             )))
+1131:                         },
+1132:                     )
+1133:                     .into_any_element()
+1134:             } else if decision.primary_retries {
+1135:                 svg()
+1136:                     .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+1137:                     .size(px(16.0))
+1138:                     .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
+1139:                         1.5, 1.5,
+1140:                     )))
+1141:                     .into_any_element()
+1142:             } else {
+1143:                 icon("composer-send-exact").size(16.0).into_any_element()
+1144:             };
+1145:             let mut primary = Self::circular_button(
+1146:                 "composer-primary",
+1147:                 primary_label,
+1148:                 decision.primary_disabled,
+1149:                 true,
+1150:                 decision.sending,
+1151:                 cx,
+1152:             )
+1153:             .child(icon_element);
+1154:             if !decision.primary_disabled {
+1155:                 primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+1156:             }
+1157:             trailing = trailing.child(primary);
+1158:         }
+1159: 
+1160:         let mut control_row = div()
+1161:             .flex()
+1162:             .flex_wrap()
+1163:             .items_center()
+1164:             .justify_between()
+1165:             .gap(px(composer_metrics::ROW_GAP))
+1166:             .pt(px(4.0))
+1167:             .px(px(8.0))
+1168:             .pb(px(8.0))
+1169:             .min_w_0();
+1170:         control_row = control_row.child(tools).child(trailing);
+1171:         card = card.child(control_row);
+1172:         root = root.child(card);
+1173: 
+1174:         let dock = if self.props.variant == ConversationPresentation::Docked && input_present {
+1175:             self.render_slot(InputBarSlot::Dock, decision.locked, popover_viewport, cx)
+1176:         } else {
+1177:             None
+1178:         };
+1179:         let mut dock_row = div()
+1180:             .w_full()
+1181:             .max_w(px(axis.content_width))
+1182:             .mx_auto()
+1183:             .pt(px(4.0))
+1184:             .flex()
+1185:             .items_center()
+1186:             .justify_center()
+1187:             .gap(px(12.0))
+1188:             .min_h(px(22.0));
+1189:         if let Some(dock) = dock {
+1190:             dock_row = dock_row.child(dock);
+1191:         }
+1192:         if !facts.activity_expanded {
+1193:             let entity = cx.entity();
+1194:             let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+1195:                 let _ = entity.update(cx, |this, cx| {
+1196:                     match gesture {
+1197:                         ContextMeterGesture::Toggle => this.context_meter.toggle(),
+1198:                         ContextMeterGesture::Close => this.context_meter.close(),
+1199:                     }
+1200:                     cx.notify();
+1201:                 });
+1202:             });
+1203:             if let Some(meter) = render_context_meter(
+1204:                 &self.context_meter,
+1205:                 &language,
+1206:                 &dispatch,
+1207:                 popover_viewport,
+1208:                 cx,
+1209:             ) {
+1210:                 dock_row = dock_row.child(meter);
+1211:             }
+1212:         }
+1213:         root.child(dock_row)
+1214:     }

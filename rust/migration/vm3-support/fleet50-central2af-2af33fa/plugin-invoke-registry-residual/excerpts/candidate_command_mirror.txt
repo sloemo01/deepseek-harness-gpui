@@ -1,0 +1,60 @@
+--- candidate rust/crates/interaction/commands/src/units/u007c/js_mirror.rs lines 31-52
+   31	/// Native mirror sink bound to one [`CommandRuntime`].
+   32	pub struct CommandRuntimeMirror {
+   33	    runtime: Arc<CommandRuntime>,
+   34	    registrations: Mutex<Vec<CommandRegistration>>,
+   35	}
+   36	
+   37	impl CommandRuntimeMirror {
+   38	    pub fn new(runtime: Arc<CommandRuntime>) -> Arc<Self> {
+   39	        Arc::new(Self {
+   40	            runtime,
+   41	            registrations: Mutex::new(Vec::new()),
+   42	        })
+   43	    }
+   44	
+   45	    /// Number of live mirrored registrations, exposed for interop diagnostics.
+   46	    pub fn mirrored_count(&self) -> usize {
+   47	        self.registrations
+   48	            .lock()
+   49	            .expect("command mirror poisoned")
+   50	            .len()
+   51	    }
+   52	}
+--- candidate rust/crates/interaction/commands/src/units/u007c/js_mirror.rs lines 133-168
+  133	impl JsCommandMirror for CommandRuntimeMirror {
+  134	    fn mirror_command(
+  135	        &self,
+  136	        capture: &JsCommandCapture,
+  137	        bridge: Arc<dyn JsBridge>,
+  138	    ) -> Result<(), String> {
+  139	        let input = capture
+  140	            .input
+  141	            .clone()
+  142	            .filter(|value| !value.is_null())
+  143	            .map(|value| {
+  144	                serde_json::from_value::<CommandInputDescriptor>(value)
+  145	                    .map_err(|error| format!("malformed command input descriptor: {error}"))
+  146	            })
+  147	            .transpose()?;
+  148	        let definition = CommandDefinition {
+  149	            definition_id: capture.definition_id.clone().map(CommandDefinitionId::new),
+  150	            name: capture.name.clone(),
+  151	            description: capture.description.clone(),
+  152	            input,
+  153	            record_input: capture.record_input,
+  154	            handler: Arc::new(MirroredCommandHandler {
+  155	                callback_id: capture.callback_id.clone(),
+  156	                bridge,
+  157	            }),
+  158	        };
+  159	        let registration = self
+  160	            .runtime
+  161	            .register(definition, None)
+  162	            .map_err(|error| error.to_string())?;
+  163	        self.registrations
+  164	            .lock()
+  165	            .expect("command mirror poisoned")
+  166	            .push(registration);
+  167	        Ok(())
+  168	    }

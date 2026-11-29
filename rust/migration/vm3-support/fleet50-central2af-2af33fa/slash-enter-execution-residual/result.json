@@ -1,0 +1,185 @@
+{
+  "lane": "slash-enter-execution-residual",
+  "status": "fail",
+  "summary": "fail: 6 defects revalidated at exact central 2af33fae (D1-D4 residual/changed, D5-D6 new); exact binaries hash-verified, but GUI runtime interaction was blocked by serialized lock contention.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/slash-enter-execution-residual",
+  "defect_count": 6,
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "binary_built_at": "2026-11-29T08:54:13.563823+00:00",
+  "created_at": "2026-11-29T09:02:06.111103Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle": {
+    "repo": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "fleet48_comparison_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "binary_verified": true,
+  "runtime": {
+    "status": "blocked_lock_contention",
+    "launched": false,
+    "launch_time": "",
+    "screenshot_time": "",
+    "details": "runtime-status.json"
+  },
+  "defects": [
+    {
+      "id": "D1",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "title": "typed slash input command does not strong-wait catalog readiness; catalog failure is cached as empty and can leak slash text as a prompt",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:4993-5058",
+        "rust/apps/dsh-gpui/src/main.rs:12024-12056"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:138-156",
+        "packages/client/ui-commands/src/client/service.ts:339-351"
+      ],
+      "reproduction": [
+        "start with a cold catalog or make commands/list slow",
+        "type a valid input command with arguments, for example /goal use alpha",
+        "press Enter while catalog readiness is still pending",
+        "oracle strong-waits adjudication; candidate sees no cached catalog entry and can submit the slash text as an ordinary prompt",
+        "separately force commands/list failure once; candidate permanently stores an empty vector for that key, causing later typed tokens to bypass command execution"
+      ]
+    },
+    {
+      "id": "D2",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "title": "claimed input-command mode is not passed to slash trigger detection; slash-like arguments reopen completion and capture keys",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13539-13541",
+        "rust/apps/dsh-gpui/src/main.rs:18615-18617",
+        "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:494-502"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/facade.ts:96-108"
+      ],
+      "reproduction": [
+        "warm the command catalog",
+        "type /goal use /compact",
+        "oracle treats /compact as argument text because the composer is in claimed mode",
+        "candidate uses GuardTier::Plain for detection, opens an inline completion at /compact, and marks the menu open/Enter claimed",
+        "keyboard Enter is swallowed without submission because D6 removes forwarding; pointer selection can still rewrite the trigger span and execute the wrong inline command"
+      ]
+    },
+    {
+      "id": "D3",
+      "fleet45_overlap": "residual-narrowed",
+      "severity": "medium",
+      "title": "filtered-empty command menu remains open/capturing and its empty-result key path drops Enter, Escape, and navigation instead of oracle close/pass behavior",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12171-12207",
+        "rust/apps/dsh-gpui/src/main.rs:18832-18903"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-input-trigger/src/client/controller.ts:287-295",
+        "packages/client/ui-input-trigger/src/core/menu.ts:77-120"
+      ],
+      "reproduction": [
+        "with a nonempty ready catalog, type a query such as /zzzzzz that filters all rows out",
+        "oracle reducer auto-closes a ready-empty menu or Enter passes when no highlighted row exists",
+        "candidate keeps the trigger open because the catalog is nonempty, marks the menu open/claimed, and even a delivered key returns early at candidates.is_empty",
+        "the facts-layer ordering regression from fleet45 is improved because enter_claimed now follows trigger openness, but row/highlight arbitration remains wrong"
+      ]
+    },
+    {
+      "id": "D4",
+      "fleet45_overlap": "residual-broadened-worsened",
+      "severity": "critical",
+      "title": "claimed command execution is not a frozen in-flight transaction; refusal/Ok(false) is ignored and the draft clears before settlement",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5006-5058",
+        "rust/apps/dsh-gpui/src/main.rs:12116-12136",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:648-669"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:6-9",
+        "packages/client/ui-conversation/src/client/input/machine.ts:138-180",
+        "packages/client/ui-commands/src/client/service.ts:425-478"
+      ],
+      "reproduction": [
+        "invoke any admitted-looking slash command whose host returns commands/execute with no result value or whose handler fails without transport error",
+        "oracle keeps one frozen submitting/adjudicating transaction, clears only on acceptance, and restores/reports refusal or failure",
+        "candidate clears the draft before awaiting, spawns detached session.command(line), maps only transport Err anywhere, and discards the boolean admission/execution outcome",
+        "repeat Enter during the remote call; candidate has no command-level freeze equivalent to the oracle contract"
+      ]
+    },
+    {
+      "id": "D5",
+      "fleet45_overlap": "new-at-candidate",
+      "severity": "high",
+      "title": "input-command attachments are silently dropped and the attachment refusal preflight is removed",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5006-5058",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:648-669"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:425-435"
+      ],
+      "comparison_refs": [
+        "logs/fleet48-execute-claimed-excerpt.txt"
+      ],
+      "reproduction": [
+        "attach a file/image in the composer",
+        "type a valid input command such as /goal use alpha",
+        "submit/execute it",
+        "fleet48 serialized draft attachments into commands/execute; exact candidate calls session.command(line), which delegates to command_with_attachments(line, Vec::new()), so the attachments are silently omitted",
+        "a command refusing required attachments is adjudicated without the attachment context the oracle/fleet48 path supplied"
+      ]
+    },
+    {
+      "id": "D6",
+      "fleet45_overlap": "new-at-candidate",
+      "severity": "critical",
+      "title": "menu-owned Enter/up/down/home/end are consumed inside the focused editor and never forwarded to command-menu handling; bare-command first Enter is a no-op",
+      "candidate_refs": [
+        "rust/crates/ui-prelude/src/composer_view.rs:15-34",
+        "rust/crates/ui-prelude/src/composer_view.rs:100-109",
+        "rust/crates/ui-prelude/src/composer_view.rs:135-169",
+        "rust/crates/ui-prelude/src/composer_view.rs:213-217",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:748-770",
+        "logs/gpui-event-propagation-excerpt.txt"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/editor/keymap.ts:330-340",
+        "packages/client/ui-input-trigger/src/client/controller.ts:287-295"
+      ],
+      "comparison_refs": [
+        "logs/fleet48-menu-key-forwarding-excerpt.txt"
+      ],
+      "reproduction": [
+        "warm the catalog and type a complete bare command such as /compact",
+        "press Enter once",
+        "oracle menu arbitration picks/executes the highlighted exact command or reaches command adjudication",
+        "candidate slash trigger remains open because no whitespace boundary closes it; ComposerInput consumes Enter and emits no menu-key event, while bubble propagation stops before the parent InputBar listener",
+        "the same defect prevents up/down/home/end highlight navigation from reaching the menu"
+      ]
+    }
+  ],
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "static_analysis": "static-analysis.json",
+  "evidence": "evidence.md",
+  "commands": [
+    "logs/exact-commands.log",
+    "logs/manual-commands.log"
+  ],
+  "artifact_files": [
+    "result.json",
+    "evidence.md",
+    "static-analysis.json",
+    "pass-fail-matrix.json",
+    "runtime-status.json",
+    "runtime-results.json",
+    "candidate-main-excerpts.txt",
+    "candidate-crates-excerpts.txt",
+    "oracle-typescript-excerpts.txt",
+    "logs/build-manifest.json",
+    "logs/binary-verification.json",
+    "logs/fleet48-menu-key-forwarding-excerpt.txt",
+    "logs/gpui-event-propagation-excerpt.txt"
+  ],
+  "no_product_source_edited": true,
+  "no_commit_or_push": true
+}

@@ -1,0 +1,39 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:20027-20064
+ 20027	                        .child(list_scroll_area(
+ 20028	                            &self.transcript_list,
+ 20029	                            Elevation::L1,
+ 20030	                            transcript_list,
+ 20031	                            cx,
+ 20032	                        ))
+ 20033	                        .when(self.transcript_scrolled_up, |container| {
+ 20034	                            container.child(
+ 20035	                                div()
+ 20036	                                    .id("conversation-scroll-to-bottom")
+ 20037	                                    .absolute()
+ 20038	                                    .right(px(24.0))
+ 20039	                                    .bottom(px(16.0))
+ 20040	                                    .flex()
+ 20041	                                    .items_center()
+ 20042	                                    .justify_center()
+ 20043	                                    .size(px(34.0))
+ 20044	                                    .rounded(px(17.0))
+ 20045	                                    .bg(p.alias_button_floating_fill)
+ 20046	                                    .shadow_lg()
+ 20047	                                    .cursor_pointer()
+ 20048	                                    .hover(move |style| style.bg(p.alias_button_floating_hover))
+ 20049	                                    .on_click(cx.listener(move |this, _, _, cx| {
+ 20050	                                        if row_count > 0 {
+ 20051	                                            this.transcript_list
+ 20052	                                                .scroll_to_reveal_item(row_count - 1);
+ 20053	                                        }
+ 20054	                                        this.transcript_scrolled_up = false;
+ 20055	                                        cx.stop_propagation();
+ 20056	                                        cx.notify();
+ 20057	                                    }))
+ 20058	                                    .child(
+ 20059	                                        icon("chevron-down-outline")
+ 20060	                                            .size(16.0)
+ 20061	                                            .color(p.alias_label_primary),
+ 20062	                                    ),
+ 20063	                            )
+ 20064	                        }),

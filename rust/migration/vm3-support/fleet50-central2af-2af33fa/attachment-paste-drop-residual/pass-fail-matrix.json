@@ -1,0 +1,81 @@
+{
+  "generated_at": "2026-11-29T08:52:14.166714+00:00",
+  "candidate": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "runtime": "blocked-no-manifest; matrix is exact-source/oracle static validation",
+  "rows": [
+    {
+      "surface": "focused composer text paste",
+      "status": "pass",
+      "note": "plain text insertion remains"
+    },
+    {
+      "surface": "focused composer image/file clipboard paste",
+      "status": "fail",
+      "defect": "AP-1"
+    },
+    {
+      "surface": "document paste routing outside editable composer",
+      "status": "fail",
+      "defect": "AP-2"
+    },
+    {
+      "surface": "composer-local external-path drop existence",
+      "status": "partial",
+      "note": "drops reach intake, but classification AP-4 and gate AP-8 are wrong"
+    },
+    {
+      "surface": "document-wide drop overlay and blocked feedback",
+      "status": "fail",
+      "defect": "AP-3"
+    },
+    {
+      "surface": "desktop file/folder path-reference classification",
+      "status": "fail",
+      "defect": "AP-4"
+    },
+    {
+      "surface": "upload progress, remove, retry chip mechanics",
+      "status": "partial",
+      "note": "progress/remove/retry exist; failure semantics fail in AP-9"
+    },
+    {
+      "surface": "host refusal chip semantics and pinning",
+      "status": "fail",
+      "defects": [
+        "AP-5",
+        "AP-9"
+      ]
+    },
+    {
+      "surface": "canonical file dedup object+filename aliases",
+      "status": "pass-with-residual-store-caveats",
+      "note": "file layout/alias/rehash implemented; durability/image publication fail in AP-6"
+    },
+    {
+      "surface": "canonical image object integrity/immutability/durability",
+      "status": "fail",
+      "defect": "AP-6"
+    },
+    {
+      "surface": "pure-horizontal rail wheel native chaining",
+      "status": "fail",
+      "defect": "AP-7"
+    },
+    {
+      "surface": "drop acceptance while input machine is busy/locked",
+      "status": "fail",
+      "defect": "AP-8"
+    },
+    {
+      "surface": "submitted file echo durable attachment reference",
+      "status": "fail",
+      "defect": "AP-10"
+    },
+    {
+      "surface": "attachment-bearing prompt submission exists",
+      "status": "pass",
+      "note": "receipt/inline prompt content paths exist; correctness caveats in AP-9/AP-10"
+    }
+  ],
+  "defect_count": 10
+}

@@ -1,0 +1,46 @@
+# exact candidate 2af33fae601a4cfcadca2582fa313f4737286564 rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+# sha256 96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032
+
+## lines 345-355
+  345	    },
+  346	    LegacyAdmission {
+  347	        name: "@deepseek-ai/dsh-command-feedback",
+  348	        reason: "first-party product compatibility admission pending native factory implementation",
+  349	    },
+  350	    LegacyAdmission {
+  351	        name: "@deepseek-ai/dsh-command-goal",
+  352	        reason: "first-party product compatibility admission pending native factory implementation",
+  353	    },
+  354	    LegacyAdmission {
+  355	        name: "@deepseek-ai/dsh-commands",
+
+## lines 410-422
+  410	    LegacyAdmission {
+  411	        name: "@deepseek-ai/dsh-fs-sandbox",
+  412	        reason: "first-party product compatibility admission pending native factory implementation",
+  413	    },
+  414	    LegacyAdmission {
+  415	        name: "@deepseek-ai/dsh-goal",
+  416	        reason: "first-party product compatibility admission pending native factory implementation",
+  417	    },
+  418	    LegacyAdmission {
+  419	        name: "@deepseek-ai/dsh-goal-round-driver",
+  420	        reason: "first-party product compatibility admission pending native factory implementation",
+  421	    },
+  422	    LegacyAdmission {
+
+## lines 475-488
+  475	        name: "@deepseek-ai/dsh-office-kit",
+  476	        reason: "first-party product compatibility admission pending native factory implementation",
+  477	    },
+  478	    LegacyAdmission {
+  479	        name: "@deepseek-ai/dsh-permission-presets",
+  480	        reason: "first-party product compatibility admission pending native factory implementation",
+  481	    },
+  482	    LegacyAdmission {
+  483	        name: "@deepseek-ai/dsh-plan-mode",
+  484	        reason: "first-party product compatibility admission pending native factory implementation",
+  485	    },
+  486	    LegacyAdmission {
+  487	        name: "@deepseek-ai/dsh-plugin-market/tools",
+  488	        reason: "first-party product compatibility admission pending native factory implementation",

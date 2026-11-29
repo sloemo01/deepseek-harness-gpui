@@ -1,0 +1,38 @@
+[
+  {
+    "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+    "fleet45_sha256": "309af63dfa26fad6b88392f7552db7b84004adb84e25af4c69a9441578b676fe",
+    "candidate_sha256": "e8beeed61584b3b76d74c8efc80a8fac836fd24e4b2289968913d56c792b6367",
+    "unchanged": false
+  },
+  {
+    "path": "rust/crates/boot/plugin-manager/src/units/u094c/operations.rs",
+    "fleet45_sha256": "31971327ecada87b6d2ae10f0e6e96cbd306060547b9afec1ec33e408359ab9c",
+    "candidate_sha256": "31971327ecada87b6d2ae10f0e6e96cbd306060547b9afec1ec33e408359ab9c",
+    "unchanged": true
+  },
+  {
+    "path": "rust/apps/dsh-gpui/src/plugin_manager.rs",
+    "fleet45_sha256": "e949e7a133e9372082d8c6aeeb4cdd0de5acd22249b44ec4f5567e654bfbd85c",
+    "candidate_sha256": "e949e7a133e9372082d8c6aeeb4cdd0de5acd22249b44ec4f5567e654bfbd85c",
+    "unchanged": true
+  },
+  {
+    "path": "rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs",
+    "fleet45_sha256": "31c00eceb5c34c94ba1e865a33fae92a592b89921a0c883591c0e3cb558cba98",
+    "candidate_sha256": "31c00eceb5c34c94ba1e865a33fae92a592b89921a0c883591c0e3cb558cba98",
+    "unchanged": true
+  },
+  {
+    "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+    "fleet45_sha256": "e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e",
+    "candidate_sha256": "96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032",
+    "unchanged": false
+  },
+  {
+    "path": "rust/apps/dsh-gpui/Cargo.toml",
+    "fleet45_sha256": "3b3cdd8ff7b205bbeeeac84d0f9722608ed4a06c2ca10838b08b74064a1db7bf",
+    "candidate_sha256": "ae483e15e1d167d5e876d2f5d2d76fe82a15acd3d9a83008634a410561331f75",
+    "unchanged": false
+  }
+]

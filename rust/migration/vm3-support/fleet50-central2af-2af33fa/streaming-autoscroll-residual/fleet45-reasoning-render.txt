@@ -1,0 +1,67 @@
+# 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:160-225
+   160	        .flex_row()
+   161	        .items_center()
+   162	        .gap(px(6.0))
+   163	        .h(px(24.0 + delta))
+   164	        .overflow_hidden()
+   165	        .text_size(px(cx.theme().typography.secondary_size()))
+   166	        .line_height(px(24.0 + delta))
+   167	        .text_color(header_color)
+   168	        .child(
+   169	            div().flex_none().child(
+   170	                icon(if model.expanded {
+   171	                    "chevron-up-outline"
+   172	                } else {
+   173	                    "think-outline"
+   174	                })
+   175	                .size(14.0),
+   176	            ),
+   177	        )
+   178	        .child(text_shimmer(
+   179	            t(locale, "message.think"),
+   180	            model.running,
+   181	            false,
+   182	            cx,
+   183	        ));
+   184	    if model.preview {
+   185	        header = header
+   186	            .child(
+   187	                div()
+   188	                    .flex_none()
+   189	                    .size(px(2.0))
+   190	                    .mx(px(8.0))
+   191	                    .rounded(px(1.0))
+   192	                    .bg(palette.alias_label_caption),
+   193	            )
+   194	            .child(
+   195	                div()
+   196	                    .flex_1()
+   197	                    .min_w_0()
+   198	                    .overflow_hidden()
+   199	                    .whitespace_nowrap()
+   200	                    .text_color(palette.alias_label_tertiary)
+   201	                    .child(text_shimmer(
+   202	                        model.summary.clone(),
+   203	                        model.running,
+   204	                        false,
+   205	                        cx,
+   206	                    )),
+   207	            );
+   208	    }
+   209	    let header = action_control(
+   210	        ElementId::Name(format!("reasoning-row-{key}").into()),
+   211	        header,
+   212	        toggle,
+   213	        cx,
+   214	    );
+   215	    let mut root = div().flex().flex_col().min_w_0().child(header);
+   216	    if !model.expanded {
+   217	        root = root.h(px(24.0 + delta));
+   218	    }
+   219	    if model.expanded {
+   220	        let body =
+   221	            expanded_body.unwrap_or_else(|| compact_markdown_document(&model.text, None, cx));
+   222	        root = root.child(
+   223	            div()
+   224	                .min_w_0()
+   225	                .pt(px(4.0))

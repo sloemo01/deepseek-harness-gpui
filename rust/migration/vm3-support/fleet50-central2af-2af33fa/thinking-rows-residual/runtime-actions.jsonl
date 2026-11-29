@@ -1,0 +1,4 @@
+{"at":"2026-11-29T08:40:02Z","action":"probe_manifest","path":"/Users/devin/dsh-fleet50-runtime/build-manifest.json","result":"absent"}
+{"at":"2026-11-29T08:45:57Z","action":"probe_manifest","path":"/Users/devin/dsh-fleet50-runtime/build-manifest.json","result":"absent"}
+{"at":"2026-11-29T08:47:20Z","action":"runtime_decision","result":"blocked_no_fresh_binary","lock_acquired":false,"processes_launched":0}
+{"at":"2026-11-29T08:48:33Z","action":"probe_manifest","path":"/Users/devin/dsh-fleet50-runtime/build-manifest.json","result":"absent"}

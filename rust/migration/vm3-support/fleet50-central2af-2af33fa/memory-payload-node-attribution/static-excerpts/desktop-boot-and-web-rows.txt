@@ -1,0 +1,48 @@
+### desktop.rs 41-66: desktop boots web application profile
+    41	fn boot_options(
+    42	    runtime_dir: Option<PathBuf>,
+    43	    project_dir: Option<PathBuf>,
+    44	) -> anyhow::Result<RuntimeBootOptions> {
+    45	    let home = harness_home(None)?;
+    46	    let install_directory = runtime_dir.unwrap_or_else(discover_install_directory);
+    47	    let profile_directory = project_dir.unwrap_or_else(|| home.join("profiles").join("desktop"));
+    48	    Ok(RuntimeBootOptions {
+    49	        // The Desktop surface embeds the Web application with browser handoff
+    50	        // disabled and an owned ephemeral loopback listener.
+    51	        args: vec![
+    52	            "--no-open".into(),
+    53	            "--host".into(),
+    54	            "127.0.0.1".into(),
+    55	            "--port".into(),
+    56	            "0".into(),
+    57	        ],
+    58	        cwd: profile_directory.clone(),
+    59	        home,
+    60	        install_directory,
+    61	        overlays: Vec::new(),
+    62	        required_entries: None,
+    63	        profile_directory: Some(profile_directory),
+    64	        profile_name: "desktop".into(),
+    65	    })
+    66	}
+### web-app bundle rows proving added admissions are composed rows
+   340	      disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"
+   341	
+   342	    - id: ui-sidebar-terminal
+   343	      name: '@deepseek-ai/dsh-client-ui-sidebar-terminal'
+   344	    # The right Sidebar's workspace file tree tab type.
+   345	    - id: ui-sidebar-files
+   346	      name: '@deepseek-ai/dsh-client-ui-sidebar-files'
+   347	
+   348	    - id: ui-settings
+   349	      name: '@deepseek-ai/dsh-client-ui-settings'
+   350	
+   416	    # register into action-cards; its `enabled` field is the Settings switch.
+   417	    - id: action-cards
+   418	      name: '@deepseek-ai/dsh-action-cards'
+   419	    - id: client-ui-action-cards
+   420	      name: '@deepseek-ai/dsh-client-ui-action-cards'
+   421	    - id: creation-recommendations
+   422	      name: '@deepseek-ai/dsh-creation-recommendations'
+   423	    - id: client-ui-creation-recommendations
+   424	      name: '@deepseek-ai/dsh-client-ui-creation-recommendations'

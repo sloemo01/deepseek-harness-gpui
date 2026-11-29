@@ -1,0 +1,127 @@
+    34	/**
+    35	 * Reopens one logical Remote stream across carrier generations.
+    36	 *
+    37	 * Connection owns physical retry timing; Gateway performs each requested
+    38	 * replacement. The domain consumer owns its opening item and every later
+    39	 * item, and calls {@link RemoteStreamItem.accept} only after validating the
+    40	 * opening baseline or cursor.
+    41	 */
+    42	export class RemoteStream<Item> implements AsyncIterable<RemoteStreamItem<Item>> {
+    43	  private readonly lifetime = new AbortController()
+    44	  private generationAbort: AbortController | undefined
+    45	  private iterator: AsyncGenerator<RemoteStreamItem<Item>> | undefined
+    46	  private closing: Promise<void> | undefined
+    47	  private revision = 0
+    48	  private taken = false
+    49	
+    50	  /**
+    51	   * @param connection - observable Host generation source used to pace retries.
+    52	   * @param options - domain stream opener, end classification, and diagnostics.
+    53	   */
+    54	  constructor(
+    55	    private readonly connection: Pick<ConnectionHandle, 'generation'>,
+    56	    private readonly options: RemoteStreamOptions<Item>,
+    57	  ) {}
+    58	
+    59	  /** Cancellation lifetime shared by the stream and sibling page requests. */
+    60	  get signal(): AbortSignal {
+    61	    return this.lifetime.signal
+    62	  }
+    63	
+    64	  /** Interrupt the current generation and immediately request a replacement. */
+    65	  restart(): void {
+    66	    if (this.lifetime.signal.aborted) return
+    67	    this.revision++
+    68	    this.generationAbort?.abort(new Error(`${this.options.name} generation restarted`))
+    69	  }
+    70	
+    71	  /**
+    72	   * Permanently stop this stream and wait for its iterator to close.
+    73	   * @returns when the active generation and consumer iterator are quiescent.
+    74	   */
+    75	  dispose(): Promise<void> {
+    76	    if (this.closing !== undefined) return this.closing
+    77	    if (!this.lifetime.signal.aborted) {
+    78	      const reason = new Error(`${this.options.name} disposed`)
+    79	      this.lifetime.abort(reason)
+    80	      this.generationAbort?.abort(reason)
+    81	    }
+    82	    const iterator = this.iterator
+    83	    if (iterator === undefined) return Promise.resolve()
+    84	    const closing = closeRemoteStreamIterator(iterator)
+    85	    this.closing = closing
+    86	    return closing
+    87	  }
+    88	
+    89	  /** @inheritdoc */
+    90	  [Symbol.asyncIterator](): AsyncIterator<RemoteStreamItem<Item>> {
+    91	    if (this.taken) throw new Error(`${this.options.name} already has a consumer`)
+    92	    this.taken = true
+    93	    const iterator = this.read()
+    94	    this.iterator = iterator
+    95	    return iterator
+    96	  }
+    97	
+    98	  private async * read(): AsyncGenerator<RemoteStreamItem<Item>> {
+    99	    let attempt = 0
+   100	    let generation = 0
+   101	    let observedRevision = this.revision
+   102	    try {
+   103	      while (!isAborted(this.lifetime.signal)) {
+   104	        if (observedRevision !== this.revision) {
+   105	          observedRevision = this.revision
+   106	          attempt = 0
+   107	        }
+   108	        const revision = this.revision
+   109	        const generationAbort = new AbortController()
+   110	        this.generationAbort = generationAbort
+   111	        const signal = AbortSignal.any([this.lifetime.signal, generationAbort.signal])
+   112	        const generationId = ++generation
+   113	        let accepted = false
+   114	        try {
+   115	          for await (const value of this.options.open(signal)) {
+   116	            if (isAborted(this.lifetime.signal)) return
+   117	            if (revision !== this.revision) break
+   118	            yield {
+   119	              generation: generationId,
+   120	              value,
+   121	              signal,
+   122	              accept: () => {
+   123	                if (this.generationAbort !== generationAbort || revision !== this.revision) return
+   124	                accepted = true
+   125	                attempt = 0
+   126	              },
+   127	            }
+   128	          }
+   129	          if (isAborted(this.lifetime.signal)) return
+   130	          if (revision !== this.revision) continue
+   131	          throw this.options.ended(accepted)
+   132	        } catch (error) {
+   133	          if (isAborted(this.lifetime.signal)) return
+   134	          if (revision !== this.revision) continue
+   135	          if (!isRemoteStreamCarrierFailure(error)) throw terminalStreamFailure(error)
+   136	          this.options.carrierFailed?.(error)
+   137	          if (revision !== this.revision) continue
+   138	          attempt++
+   139	          try {
+   140	            await waitForRemoteStreamRetry(this.connection, error, attempt, signal)
+   141	          } catch (retryError) {
+   142	            if (isAborted(this.lifetime.signal)) return
+   143	            if (revision !== this.revision) continue
+   144	            throw terminalStreamFailure(retryError)
+   145	          }
+   146	        } finally {
+   147	          this.generationAbort = undefined
+   148	          if (!generationAbort.signal.aborted) {
+   149	            generationAbort.abort(new Error(`${this.options.name} generation ended`))
+   150	          }
+   151	        }
+   152	      }
+   153	    } finally {
+   154	      if (!this.lifetime.signal.aborted) {
+   155	        this.lifetime.abort(new Error(`${this.options.name} consumer closed`))
+   156	      }
+   157	      this.generationAbort?.abort(this.lifetime.signal.reason)
+   158	      this.generationAbort = undefined
+   159	    }
+   160	  }

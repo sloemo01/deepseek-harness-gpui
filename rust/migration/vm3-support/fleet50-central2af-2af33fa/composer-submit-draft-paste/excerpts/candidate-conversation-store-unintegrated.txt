@@ -1,0 +1,100 @@
+# rust/crates/client/ui-conversation/src/units/u125a/stores.rs @ 2af33fae601a4cfcadca2582fa313f4737286564
+
+# lines 1-31
+     1	//! Per-session Conversation store, draft persistence, pins, and view selection.
+     2	
+     3	use std::collections::HashMap;
+     4	use std::sync::Arc;
+     5	
+     6	use dsh_client_store::units::u139b::{
+     7	    KeyValueStorage, StoreAction, StoreHandle, StoreSpec, define_store,
+     8	};
+     9	use dsh_prelude::serde_json::Value;
+    10	
+    11	use crate::units::u117a::draft::parse_stored_draft;
+    12	use crate::units::u117a::draft_editor::{DraftInput, DraftSnapshot};
+    13	use crate::units::u117c::session::ViewTab;
+    14	
+    15	pub const CONVERSATION_STORE_KEY: &str = "dsh.conversation";
+    16	
+    17	/// One-shot focus request addressed to a Conversation View.
+    18	#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    19	#[serde(rename_all = "camelCase")]
+    20	pub struct ConversationViewRequest {
+    21	    pub view: String,
+    22	    pub focus: String,
+    23	}
+    24	
+    25	/// Per-session state owned by the target-neutral Conversation shell.
+    26	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+    27	#[serde(rename_all = "camelCase")]
+    28	pub struct ConversationStoreState {
+    29	    pub draft: DraftInput,
+    30	    pub view: Option<String>,
+    31	    pub view_request: Option<ConversationViewRequest>,
+
+# lines 57-120
+    57	/// Declare per-session draft persistence and View selection.
+    58	///
+    59	/// The returned handle is the native equivalent of the TypeScript
+    60	/// `defineStore` declaration. Session-scoped instances suffix the persistence
+    61	/// key as `<dsh.conversation>.<sessionId>` in the store engine.
+    62	pub fn create_conversation_store(
+    63	    storage: Option<Arc<dyn KeyValueStorage>>,
+    64	) -> StoreHandle<ConversationStoreState> {
+    65	    let mut actions: HashMap<String, StoreAction<ConversationStoreState>> = HashMap::new();
+    66	    actions.insert(
+    67	        "setDraft".into(),
+    68	        Arc::new(|draft, params| {
+    69	            if let Some(value) = params.first() {
+    70	                draft.draft = json_to_draft(value);
+    71	            }
+    72	        }),
+    73	    );
+    74	    actions.insert(
+    75	        "setView".into(),
+    76	        Arc::new(|draft, params| {
+    77	            if let Some(view) = params.first().and_then(json_to_string) {
+    78	                draft.view = Some(view);
+    79	            }
+    80	        }),
+    81	    );
+    82	    actions.insert(
+    83	        "openView".into(),
+    84	        Arc::new(|draft, params| {
+    85	            if let (Some(view), Some(focus)) = (
+    86	                params.first().and_then(json_to_string),
+    87	                params.get(1).and_then(json_to_string),
+    88	            ) {
+    89	                draft.view = Some(view.clone());
+    90	                draft.view_request = Some(ConversationViewRequest { view, focus });
+    91	            }
+    92	        }),
+    93	    );
+    94	    actions.insert(
+    95	        "completeViewRequest".into(),
+    96	        Arc::new(|draft, _| {
+    97	            draft.view_request = None;
+    98	        }),
+    99	    );
+   100	    define_store(
+   101	        StoreSpec {
+   102	            init: Arc::new(ConversationStoreState::default),
+   103	            persist: Some(CONVERSATION_STORE_KEY.into()),
+   104	            actions,
+   105	        },
+   106	        storage,
+   107	    )
+   108	}
+   109	
+   110	fn read_scoped(storage: &dyn KeyValueStorage, session_id: &str) -> Option<Value> {
+   111	    let raw = storage
+   112	        .get(&format!("{CONVERSATION_STORE_KEY}.{session_id}"))
+   113	        .ok()??;
+   114	    dsh_prelude::serde_json::from_str(&raw).ok()
+   115	}
+   116	
+   117	/// Read a session's draft before its input source is published.
+   118	/// Absent, unavailable, malformed, or non-conforming storage yields an empty document.
+   119	pub fn read_conversation_draft(
+   120	    storage: Option<&dyn KeyValueStorage>,

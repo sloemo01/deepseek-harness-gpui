@@ -1,0 +1,96 @@
+# packages/client/ui-conversation/src/client/input/facade.ts @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 801-814
+   801	  /**
+   802	   * Execute the commit-draft effect: clear the committed content (retaining
+   803	   * a pure typed-during-flight suffix when the snapshot allows) and cut the
+   804	   * undo history so sent content cannot resurrect.
+   805	   */
+   806	  private commitDraft(retainSuffixOf: string | null): void {
+   807	    this.draftEditor.clearCommittedDraft((clip) => {
+   808	      if (retainSuffixOf !== null && clip !== retainSuffixOf && clip.startsWith(retainSuffixOf)) {
+   809	        return retainSuffixOf.length
+   810	      }
+   811	      return null
+   812	    })
+   813	    this.draftEditor.clearHistory()
+   814	  }
+
+# lines 853-887
+   853	  /**
+   854	   * Settle the message being sent. Once the Host accepts it, its attachments
+   855	   * leave the draft before the editor clears; ConversationController releases
+   856	   * them when the message's echo retires. Any other outcome keeps the draft
+   857	   * and its attachments for correction.
+   858	   */
+   859	  private settleSink(
+   860	    attempt: SubmitAttempt,
+   861	    pending: Promise<SubmitOutcome>,
+   862	  ): void {
+   863	    pending.then(
+   864	      (outcome) => { if (!this.dead(attempt)) this.applySinkOutcome(attempt, outcome) },
+   865	      (error: unknown) => { this.failSink(attempt, error) },
+   866	    )
+   867	  }
+   868	
+   869	  /** Settle the message being sent as accepted when the sink learns the Host's acceptance before its outcome. */
+   870	  private acceptSink(attempt: SubmitAttempt): void {
+   871	    if (this.dead(attempt) || this.core.sendingAttempt !== attempt) return
+   872	    this.applySinkOutcome(attempt, { kind: 'success' })
+   873	  }
+   874	
+   875	  private applySinkOutcome(attempt: SubmitAttempt, outcome: SubmitOutcome): void {
+   876	    const accepted = outcome.kind === 'success'
+   877	    if (accepted && attempt.attachmentIds.length > 0) {
+   878	      const sent = new Set(attempt.attachmentIds)
+   879	      this.attachmentIds = this.attachmentIds.filter(id => !sent.has(id))
+   880	    }
+   881	    this.dispatchRun(({ type: 'sink-settled', attempt, ok: accepted, outcome }))
+   882	  }
+   883	
+   884	  /** Settle a send that ended without a Host outcome; the draft stays for correction. */
+   885	  private failSink(attempt: SubmitAttempt, error: unknown): void {
+   886	    if (this.dead(attempt)) return
+   887	    this.dispatchRun(({ type: 'sink-settled', attempt, ok: false, message: errorText(error) }))
+
+# lines 911-950
+   911	  /**
+   912	   * The submit transaction: claim.submit against the session scope; ok maps
+   913	   * from the outcome kind. An accepting claim receives the serialized draft
+   914	   * attachments, which are cleared and released only on a success outcome; a
+   915	   * failure (serialize, transport, or handler error) keeps draft and attachments
+   916	   * for correction.
+   917	   */
+   918	  private beginSubmit(attempt: SubmitAttempt, claim: CommandClaim, args: string): void {
+   919	    const attachmentIds = claim.attachments === true ? attempt.attachmentIds : []
+   920	    Promise.resolve()
+   921	      .then(async () => {
+   922	        const attachments = attachmentIds.length > 0 ? await this.deps.commandAttachments.serialize(attachmentIds) : []
+   923	        // Serialization may outlive the attempt (large files, session
+   924	        // teardown); a dead attempt must not reach the Host executor.
+   925	        if (this.dead(attempt)) return undefined
+   926	        return claim.submit(args, this.deps.actx, attachments)
+   927	      })
+   928	      .then(
+   929	        (outcome) => {
+   930	          if (outcome === undefined || this.dead(attempt)) return
+   931	          if (outcome.kind === 'success' && attachmentIds.length > 0) {
+   932	            const submitted = new Set(attachmentIds)
+   933	            this.attachmentIds = this.attachmentIds.filter(id => !submitted.has(id))
+   934	            this.deps.commandAttachments.release(attachmentIds)
+   935	          }
+   936	          this.dispatchRun(({
+   937	            type: 'submit-settled', attempt, ok: outcome.kind === 'success',
+   938	            command: this.projection.command, outcome,
+   939	            ...(outcome.kind === 'error' && outcome.text === undefined ? { message: 'command failed' } : {}),
+   940	          }))
+   941	        },
+   942	        (error: unknown) => {
+   943	          if (this.dead(attempt)) return
+   944	          const message = error instanceof Error ? error.message : String(error)
+   945	          this.dispatchRun(({
+   946	            type: 'submit-settled', attempt, ok: false,
+   947	            command: this.projection.command, message,
+   948	          }))
+   949	        },
+   950	      )

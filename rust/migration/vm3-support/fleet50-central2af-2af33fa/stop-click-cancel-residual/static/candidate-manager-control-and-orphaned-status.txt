@@ -1,0 +1,55 @@
+exact candidate manager control handler plus orphaned status handler
+   742	    /// Apply a complete control baseline or one later per-event projection frame.
+   743	    pub fn handle_control_frame(self: &Arc<Self>, frame: SessionControlFrame) {
+   744	        match frame {
+   745	            SessionControlFrame::Baseline { value } => {
+   746	                for (session_id, block) in value.projections {
+   747	                    self.projection_store(&session_id).seed(&block);
+   748	                }
+   749	            }
+   750	            SessionControlFrame::Projection {
+   751	                session_id,
+   752	                seq,
+   753	                changes,
+   754	            } => {
+   755	                let store = self.projection_store(&session_id);
+   756	                for change in changes {
+   757	                    store.apply(change.key, change.val, seq);
+   758	                }
+   759	            }
+   760	        }
+   761	        self.mark_dirty();
+   762	    }
+
+   846	    /// Apply one live Agent running-state change.
+   847	    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+   848	        {
+   849	            let mut state = self.lock();
+   850	            if !state.disposed && running {
+   851	                state.engaged_sessions.insert(session_id.clone());
+   852	            }
+   853	        }
+   854	        self.record_mutation(SessionListMutation::Status {
+   855	            session_id: session_id.clone(),
+   856	            running,
+   857	            agent_available: true,
+   858	        });
+   859	        if let Some(session) = self.lock().sessions.get(session_id).cloned() {
+   860	            session.handle_running(running);
+   861	        }
+   862	    }
+
+service forwarding method likewise has no rust/apps caller at exact candidate
+   618	    /// Apply one Session Controller live-control frame.
+   619	    pub fn handle_control_frame(self: &Arc<Self>, frame: SessionControlFrame) {
+   620	        self.manager.handle_control_frame(frame)
+   621	    }
+   622	    pub fn handle_session_added(self: &Arc<Self>, summary: SessionSummary) {
+   623	        self.manager.handle_session_added(summary)
+   624	    }
+   625	    pub fn handle_session_removed(&self, session_id: &SessionId) {
+   626	        self.manager.handle_session_removed(session_id)
+   627	    }
+   628	    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+   629	        self.manager.handle_session_status(session_id, running)
+   630	    }

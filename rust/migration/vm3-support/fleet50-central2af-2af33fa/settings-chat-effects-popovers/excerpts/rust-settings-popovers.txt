@@ -1,0 +1,392 @@
+-- rust/apps/dsh-gpui/src/main.rs:17130-17156 at 2af33fae601a4cfcadca2582fa313f4737286564
+ 17130	    fn settings_button(
+ 17131	        &self,
+ 17132	        id: &'static str,
+ 17133	        label: SharedString,
+ 17134	        on_click: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+ 17135	        cx: &mut Context<Self>,
+ 17136	    ) -> gpui::AnyElement {
+ 17137	        let p = cx.theme().palette;
+ 17138	        div()
+ 17139	            .id(id)
+ 17140	            .flex()
+ 17141	            .items_center()
+ 17142	            .justify_center()
+ 17143	            .h(px(36.0))
+ 17144	            .px(px(14.0))
+ 17145	            .gap(px(12.0))
+ 17146	            .rounded(px(radius::MD))
+ 17147	            .bg(p.alias_bg_module_platform)
+ 17148	            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+ 17149	            .cursor_pointer()
+ 17150	            .text_size(px(14.0))
+ 17151	            .line_height(px(22.0))
+ 17152	            .text_color(p.alias_label_primary)
+ 17153	            .child(label)
+ 17154	            .child(icon("chevron-down-outline").size(16.0))
+ 17155	            .on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
+ 17156	            .into_any_element()
+
+-- rust/apps/dsh-gpui/src/main.rs:17848-17943 at 2af33fae601a4cfcadca2582fa313f4737286564
+ 17848	        let menu_open = self.language_menu_open;
+ 17849	        let mut language_control = div().relative().flex_none().child(
+ 17850	            div()
+ 17851	                .id("settings-language-selector")
+ 17852	                .flex()
+ 17853	                .items_center()
+ 17854	                .gap(px(12.0))
+ 17855	                .h(px(36.0))
+ 17856	                .px(px(14.0))
+ 17857	                .rounded(px(radius::MD))
+ 17858	                .bg(p.alias_bg_module_platform)
+ 17859	                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 17860	                .cursor_pointer()
+ 17861	                .text_size(px(14.0))
+ 17862	                .line_height(px(22.0))
+ 17863	                .text_color(p.alias_label_primary)
+ 17864	                .on_mouse_down(
+ 17865	                    MouseButton::Left,
+ 17866	                    cx.listener(|this, _, _, cx| {
+ 17867	                        this.language_menu_open = !this.language_menu_open;
+ 17868	                        cx.stop_propagation();
+ 17869	                        cx.notify();
+ 17870	                    }),
+ 17871	                )
+ 17872	                .child(language_label)
+ 17873	                .child(
+ 17874	                    icon("chevron-down-outline")
+ 17875	                        .size(16.0)
+ 17876	                        .color(p.alias_label_primary),
+ 17877	                ),
+ 17878	        );
+ 17879	        if menu_open {
+ 17880	            language_control = language_control.child(
+ 17881	                div()
+ 17882	                    .absolute()
+ 17883	                    .top(px(40.0))
+ 17884	                    .right(px(0.0))
+ 17885	                    .min_w(px(144.0))
+ 17886	                    .p(px(4.0))
+ 17887	                    .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+ 17888	                    .bg(p.menu_surface_fill)
+ 17889	                    .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+ 17890	                    .flex()
+ 17891	                    .flex_col()
+ 17892	                    .children(
+ 17893	                        [
+ 17894	                            Locale::Zh,
+ 17895	                            Locale::En,
+ 17896	                            Locale::Ja,
+ 17897	                            Locale::Es,
+ 17898	                            Locale::Fr,
+ 17899	                            Locale::De,
+ 17900	                            Locale::Ru,
+ 17901	                            Locale::Pt,
+ 17902	                        ]
+ 17903	                        .into_iter()
+ 17904	                        .map(|option| {
+ 17905	                            let selected = option == locale;
+ 17906	                            div()
+ 17907	                                .id(SharedString::from(format!(
+ 17908	                                    "settings-language-option-{}",
+ 17909	                                    option.code()
+ 17910	                                )))
+ 17911	                                .flex()
+ 17912	                                .items_center()
+ 17913	                                .gap(px(6.0))
+ 17914	                                .min_h(px(34.0))
+ 17915	                                .py(px(6.0))
+ 17916	                                .px(px(8.0))
+ 17917	                                .rounded(px(dsh_ui_prelude::metrics::radius::MD))
+ 17918	                                .cursor_pointer()
+ 17919	                                .text_size(px(13.0))
+ 17920	                                .line_height(px(20.0))
+ 17921	                                .text_color(p.alias_label_primary)
+ 17922	                                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 17923	                                .on_mouse_down(
+ 17924	                                    MouseButton::Left,
+ 17925	                                    cx.listener(move |this, _, _, cx| {
+ 17926	                                        if this.settings_writable {
+ 17927	                                            this.select_locale(option, cx);
+ 17928	                                        }
+ 17929	                                        cx.stop_propagation();
+ 17930	                                    }),
+ 17931	                                )
+ 17932	                                .child(div().flex_1().min_w_0().child(option.endonym()))
+ 17933	                                .when(selected, |check| {
+ 17934	                                    check.child(
+ 17935	                                        icon("check-outline")
+ 17936	                                            .size(14.0)
+ 17937	                                            .color(p.alias_label_primary),
+ 17938	                                    )
+ 17939	                                })
+ 17940	                        }),
+ 17941	                    ),
+ 17942	            );
+ 17943	        }
+
+-- rust/apps/dsh-gpui/src/main.rs:18013-18085 at 2af33fae601a4cfcadca2582fa313f4737286564
+ 18013	        let link_opening = self
+ 18014	            .setting("ui-chat", "linkOpening")
+ 18015	            .and_then(Value::as_str)
+ 18016	            .and_then(LinkOpening::parse)
+ 18017	            .unwrap_or_default();
+ 18018	        let link_label = chat_t(
+ 18019	            locale,
+ 18020	            match link_opening {
+ 18021	                LinkOpening::Sidebar => "settings.links.sidebar",
+ 18022	                LinkOpening::NewTab => "settings.links.newTab",
+ 18023	            },
+ 18024	        );
+ 18025	        col = col.child(self.settings_row(
+ 18026	            chat_t(locale, "settings.links.title"),
+ 18027	            Some(chat_t(locale, "settings.links.description").into()),
+ 18028	            Some(self.settings_button(
+ 18029	                "settings-link-opening",
+ 18030	                link_label.into(),
+ 18031	                |this, _, cx| {
+ 18032	                    let current = this
+ 18033	                        .setting("ui-chat", "linkOpening")
+ 18034	                        .and_then(Value::as_str)
+ 18035	                        .and_then(LinkOpening::parse)
+ 18036	                        .unwrap_or_default();
+ 18037	                    let next = match current {
+ 18038	                        LinkOpening::Sidebar => LinkOpening::NewTab,
+ 18039	                        LinkOpening::NewTab => LinkOpening::Sidebar,
+ 18040	                    };
+ 18041	                    this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+ 18042	                    cx.notify();
+ 18043	                },
+ 18044	                cx,
+ 18045	            )),
+ 18046	            cx,
+ 18047	        ));
+ 18048	
+ 18049	        col = col.child(self.enter_behavior_row.clone());
+ 18050	
+ 18051	        let performance = self
+ 18052	            .setting("ui-chat", "performanceUsage")
+ 18053	            .and_then(Value::as_str)
+ 18054	            .and_then(PerformanceUsageMode::parse)
+ 18055	            .unwrap_or_default();
+ 18056	        let performance_label = chat_t(
+ 18057	            locale,
+ 18058	            match performance {
+ 18059	                PerformanceUsageMode::Compact => "settings.performance.compact",
+ 18060	                PerformanceUsageMode::Detailed => "settings.performance.detailed",
+ 18061	            },
+ 18062	        );
+ 18063	        col = col.child(self.settings_row(
+ 18064	            chat_t(locale, "settings.performance.title"),
+ 18065	            Some(chat_t(locale, "settings.performance.description").into()),
+ 18066	            Some(self.settings_button(
+ 18067	                "settings-performance-usage",
+ 18068	                performance_label.into(),
+ 18069	                |this, _, cx| {
+ 18070	                    let current = this
+ 18071	                        .setting("ui-chat", "performanceUsage")
+ 18072	                        .and_then(Value::as_str)
+ 18073	                        .and_then(PerformanceUsageMode::parse)
+ 18074	                        .unwrap_or_default();
+ 18075	                    let next = match current {
+ 18076	                        PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+ 18077	                        PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+ 18078	                    };
+ 18079	                    this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+ 18080	                    cx.notify();
+ 18081	                },
+ 18082	                cx,
+ 18083	            )),
+ 18084	            cx,
+ 18085	        ));
+
+-- rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:94-180 at 2af33fae601a4cfcadca2582fa313f4737286564
+    94	impl Render for EnterBehaviorRow {
+    95	    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+    96	        let palette = cx.theme().palette;
+    97	        let active = self.behavior;
+    98	        let selected_label = cx.t(ns::CONVERSATION, option_key(active));
+    99	        let mut control = div().relative().flex_none().child(
+   100	            div()
+   101	                .id("enter-behavior-selector")
+   102	                .track_focus(&self.focus)
+   103	                .focus_ring(cx)
+   104	                .flex()
+   105	                .items_center()
+   106	                .gap(px(12.0))
+   107	                .h(px(36.0))
+   108	                .px(px(14.0))
+   109	                .rounded(px(radius::MD))
+   110	                .bg(palette.alias_bg_module_platform)
+   111	                .hover(|style| style.bg(palette.alias_interactive_bg_hover))
+   112	                .cursor_pointer()
+   113	                .text_size(px(14.0))
+   114	                .line_height(px(22.0))
+   115	                .text_color(palette.alias_label_primary)
+   116	                .on_click(cx.listener(|this, _, _, cx| {
+   117	                    this.open = !this.open;
+   118	                    cx.notify();
+   119	                }))
+   120	                .child(selected_label)
+   121	                .child(
+   122	                    icon("chevron-down-outline")
+   123	                        .size(16.0)
+   124	                        .color(palette.alias_label_primary),
+   125	                ),
+   126	        );
+   127	        if self.open {
+   128	            control =
+   129	                control.child(
+   130	                    div()
+   131	                        .absolute()
+   132	                        .top(px(40.0))
+   133	                        .right(px(0.0))
+   134	                        .min_w(px(144.0))
+   135	                        .p(px(4.0))
+   136	                        .rounded(px(radius::LG))
+   137	                        .bg(palette.specific_menu)
+   138	                        .shadow(cx.theme().elevation_panel(palette.alias_border_l1))
+   139	                        .flex()
+   140	                        .flex_col()
+   141	                        .children(
+   142	                            [InputSubmitMode::Queue, InputSubmitMode::Steer]
+   143	                                .into_iter()
+   144	                                .map(|behavior| {
+   145	                                    let selected = behavior == active;
+   146	                                    let label = cx.t(ns::CONVERSATION, option_key(behavior));
+   147	                                    div()
+   148	                                        .id(gpui::SharedString::from(format!(
+   149	                                            "enter-behavior-{}",
+   150	                                            match behavior {
+   151	                                                InputSubmitMode::Queue => "queue",
+   152	                                                InputSubmitMode::Steer => "steer",
+   153	                                            }
+   154	                                        )))
+   155	                                        .flex()
+   156	                                        .items_center()
+   157	                                        .justify_between()
+   158	                                        .gap(px(16.0))
+   159	                                        .h(px(34.0))
+   160	                                        .px(px(8.0))
+   161	                                        .rounded(px(radius::MD))
+   162	                                        .cursor_pointer()
+   163	                                        .text_size(px(13.0))
+   164	                                        .line_height(px(20.0))
+   165	                                        .text_color(palette.alias_label_primary)
+   166	                                        .hover(|style| style.bg(palette.alias_interactive_bg_hover))
+   167	                                        .on_click(cx.listener(move |this, _, _, cx| {
+   168	                                            this.choose(behavior, cx)
+   169	                                        }))
+   170	                                        .child(label)
+   171	                                        .child(div().w(px(16.0)).when(selected, |check| {
+   172	                                            check.child(
+   173	                                                icon("check-outline")
+   174	                                                    .size(16.0)
+   175	                                                    .color(palette.alias_label_secondary),
+   176	                                            )
+   177	                                        }))
+   178	                                }),
+   179	                        ),
+   180	                );
+
+-- rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:164-263 at 2af33fae601a4cfcadca2582fa313f4737286564
+   164	    fn selector(
+   165	        &mut self,
+   166	        preference: TranscriptPreference,
+   167	        selected_label: SharedString,
+   168	        cx: &mut Context<Self>,
+   169	    ) -> Stateful<Div> {
+   170	        div()
+   171	            .id(match preference {
+   172	                TranscriptPreference::Mode => "transcript-view-selector",
+   173	                TranscriptPreference::CollapseTiming => "collapse-timing-selector",
+   174	                TranscriptPreference::FoldedReplies => "folded-replies-selector",
+   175	            })
+   176	            .flex()
+   177	            .items_center()
+   178	            .gap(px(12.0))
+   179	            .h(px(36.0))
+   180	            .px(px(14.0))
+   181	            .rounded(px(radius::MD))
+   182	            .bg(cx.theme().palette.alias_bg_module_platform)
+   183	            .text_size(px(14.0))
+   184	            .line_height(px(22.0))
+   185	            .text_color(cx.theme().palette.alias_label_primary)
+   186	            .focusable()
+   187	            .tab_index(0)
+   188	            .cursor_pointer()
+   189	            .child(selected_label)
+   190	            .child(icon("chevron-down-outline").size(16.0))
+   191	            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+   192	                this.open = if this.open == Some(preference) {
+   193	                    None
+   194	                } else {
+   195	                    Some(preference)
+   196	                };
+   197	                cx.notify();
+   198	            }))
+   199	    }
+   200	
+   201	    fn menu(
+   202	        &mut self,
+   203	        preference: TranscriptPreference,
+   204	        cx: &mut Context<Self>,
+   205	    ) -> Option<impl IntoElement> {
+   206	        (self.open == Some(preference)).then(|| {
+   207	            let p = cx.theme().palette;
+   208	            let selected = self.selected_id(preference);
+   209	            let mut items = div().flex().flex_col();
+   210	            for option in self.options(preference, cx) {
+   211	                let is_selected = option.id == selected;
+   212	                let id = option.id;
+   213	                let on_select = self.on_select.clone();
+   214	                items = items.child(
+   215	                    div()
+   216	                        .id(SharedString::from(format!(
+   217	                            "transcript-preference-option-{id}"
+   218	                        )))
+   219	                        .px(px(10.0))
+   220	                        .py(px(6.0))
+   221	                        .rounded(px(8.0))
+   222	                        .cursor_pointer()
+   223	                        .text_color(if is_selected {
+   224	                            p.alias_label_primary
+   225	                        } else {
+   226	                            p.alias_label_secondary
+   227	                        })
+   228	                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+   229	                        .child(option.label)
+   230	                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+   231	                            this.open = None;
+   232	                            cx.notify();
+   233	                            if let Some(selection) =
+   234	                                TranscriptViewRowView::selection(preference, id)
+   235	                            {
+   236	                                (on_select)(selection, window, cx);
+   237	                            }
+   238	                        })),
+   239	                );
+   240	            }
+   241	            div()
+   242	                .id(match preference {
+   243	                    TranscriptPreference::Mode => "transcript-view-menu",
+   244	                    TranscriptPreference::CollapseTiming => "collapse-timing-menu",
+   245	                    TranscriptPreference::FoldedReplies => "folded-replies-menu",
+   246	                })
+   247	                .absolute()
+   248	                .top(relative(1.0))
+   249	                .right_0()
+   250	                .mt(px(4.0))
+   251	                .p(px(4.0))
+   252	                .flex()
+   253	                .flex_col()
+   254	                .min_w(px(180.0))
+   255	                .rounded(px(radius::MD))
+   256	                .bg(p.menu_surface_fill)
+   257	                .shadow(cx.theme().elevation_soft(p.alias_border_l3))
+   258	                .child(items)
+   259	                .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+   260	                    this.open = None;
+   261	                    cx.notify();
+   262	                }))
+   263	        })

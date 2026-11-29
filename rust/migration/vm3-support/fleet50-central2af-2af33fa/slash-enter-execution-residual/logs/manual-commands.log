@@ -1,0 +1,16 @@
+2026-11-29T08:42:31Z $ ls -la /Users/devin/dsh-fleet50-runtime && cat /Users/devin/dsh-fleet50-runtime/build-manifest.json
+2026-11-29T08:43:48Z $ test -d /tmp/dsh50-runtime-lock; test -f /Users/devin/dsh-fleet50-runtime/build-manifest.json
+2026-11-29T08:45:30Z $ test -f /Users/devin/dsh-fleet50-runtime/build-manifest.json
+2026-11-29T08:46:45Z $ test -f /Users/devin/dsh-fleet50-runtime/build-manifest.json
+2026-11-29T08:47:42Z $ ps -p 79062 -o pid,etime,stat,command
+2026-11-29T08:48Z $ cp fleet47 macgui.py/seed-settings.json into lane artifact directory as probe helpers
+2026-11-29T08:52Z $ git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/ui-prelude/src/composer_view.rs | nl -ba | sed -n '138,160p;174,200p'
+2026-11-29T08:52Z $ git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba | sed -n '620,668p'
+2026-11-29T08:52Z $ nl -ba ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/div.rs | sed -n '387,397p'
+2026-11-29T08:52Z $ nl -ba ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/window.rs | sed -n '3878,3905p'
+2026-11-29T08:54:05Z $ cat /Users/devin/dsh-fleet50-runtime/build-manifest.json; shasum -a 256 /Users/devin/dsh-fleet50-runtime/dsh-gpui /Users/devin/dsh-fleet50-runtime/dsh; stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet50-runtime/dsh-gpui /Users/devin/dsh-fleet50-runtime/dsh
+2026-11-29T08:54:23Z $ python3 runtime_validate.py > logs/runtime-driver.stdout.json 2> logs/runtime-driver.stderr.log
+2026-11-29T08:55Z $ python3 runtime_validate.py > logs/runtime-driver-attempt2.stdout.json 2> logs/runtime-driver-attempt2.stderr.log
+2026-11-29T08:57:15Z $ python3 runtime_validate.py > logs/runtime-driver-attempt3.stdout.json 2> logs/runtime-driver-attempt3.stderr.log
+2026-11-29T08:57:44Z $ python3 binary hash/size verification snippet (logs/binary-verification.json)
+2026-11-29T08:57:49Z $ python3 collect_static.py

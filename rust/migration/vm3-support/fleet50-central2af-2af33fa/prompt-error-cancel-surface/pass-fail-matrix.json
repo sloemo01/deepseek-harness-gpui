@@ -1,0 +1,49 @@
+{
+  "generated_at": "2026-11-29T08:44:45.337921Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "overall": "fail",
+  "rows": [
+    {
+      "id": "object-layer-stop-prompt-error",
+      "oracle": "Session.cancel failure stores {op:\"stop\",error} in promptError (session.ts:378-388; tests 918/1151)",
+      "candidate_evidence": "rust/crates/api/session-controller/src/units/u003/session.rs:608-632 stores PromptError op Stop and marks dirty; snapshot field lines 137/401",
+      "result": "pass"
+    },
+    {
+      "id": "gpui-consumes-prompt-error",
+      "oracle": "InputBar subscribes with useSession(s => s.promptError) (InputBar.tsx:71)",
+      "candidate_evidence": "exact-commit git grep for prompt_error|PromptError|promptError under rust/apps returned zero hits",
+      "result": "fail"
+    },
+    {
+      "id": "composer-toast-projection",
+      "oracle": "promptError effect calls showToast with message (code) (InputBar.tsx:123-141)",
+      "candidate_evidence": "production InputBarFacts hardcodes notice: None, toast: None at rust/apps/dsh-gpui/src/main.rs:18843-18844; correct helpers have no production caller",
+      "result": "fail"
+    },
+    {
+      "id": "transient-toast-lifecycle",
+      "oracle": "keyed Toast alert holds 3000ms, fades 1000ms, calls onDone (InputBar.tsx:437-447; Toast.tsx:7-20,46-60)",
+      "candidate_evidence": "input_bar.rs:787-805 only renders a static inline row when facts.toast exists; no local timer/fade/dismiss logic. Latent because facts.toast is always None in production",
+      "result": "fail-latent"
+    },
+    {
+      "id": "cancel-failure-transcript-routing",
+      "oracle": "apply.ts:262-265 swallows stop rejection because publication is Session.promptError; no transcript row",
+      "candidate_evidence": "stop_composer writes failure to runtime.error at main.rs:13518-13522; transcript appends runtime.error as Row::Error at main.rs:19745-19750",
+      "result": "fail"
+    },
+    {
+      "id": "failure-copy-order",
+      "oracle": "ordinary failure copy is `${error.message} (${error.code})` (InputBar.tsx:138-140; test expects boom (session/agent-busy))",
+      "candidate_evidence": "unwired helper prompt_error.rs:73 is correct, but actual routed path uses error.to_string(); RemoteFailure Display is `code: message` at wire.rs:126-129",
+      "result": "fail"
+    },
+    {
+      "id": "fresh-runtime-verification",
+      "oracle": "runtime evidence must use exact fleet50 manifest binaries",
+      "candidate_evidence": "/Users/devin/dsh-fleet50-runtime/build-manifest.json and directory absent during validation; no process launched, no old binary used",
+      "result": "blocked"
+    }
+  ]
+}

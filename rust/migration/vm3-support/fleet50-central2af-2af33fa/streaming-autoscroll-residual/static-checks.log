@@ -1,0 +1,29 @@
+generated_at=2026-11-29T08:48:02.913754Z
+candidate=2af33fae601a4cfcadca2582fa313f4737286564
+fleet45=94dca89161d346718661593dcac0d0b06be36273
+oracle=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+## relevant diff names
+$ git diff --name-status 94dca89161d346718661593dcac0d0b06be36273 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/client/ui-primitives/src/units/u130c/markdown.rs rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/browser.rs rust/apps/web/src/backend.rs
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/apps/web/src/backend.rs
+M	rust/crates/client/ui-chat/src/browser.rs
+M	rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs
+M	rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+M	rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+M	rust/crates/client/ui-primitives/src/units/u130c/markdown.rs
+
+## StreamingMarkdownRenderer references in client/apps
+$ git grep -n StreamingMarkdownRenderer 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client rust/apps/dsh-gpui
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1223:pub struct StreamingMarkdownRenderer {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1232:impl StreamingMarkdownRenderer {
+
+## ported scroll architecture in gpui shell
+$ git grep -n -E u115b|SCROLL_FOLLOW_THRESHOLD|ScrollFollow|ChatReading|follow_tail|following_tail|returnToBottom 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs
+(no output)
+
+## gpui crate lock selection
+$ git show 2af33fae601a4cfcadca2582fa313f4737286564:rust/Cargo.lock
+version=0.2.2
+source=registry+https://github.com/rust-lang/crates.io-index
+checksum=979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707

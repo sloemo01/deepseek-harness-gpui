@@ -1,0 +1,292 @@
+   600	                        ))
+   601	                    } else {
+   602	                        Err(error)
+   603	                    }
+   604	                }
+   605	            }
+   606	        })
+   607	    }
+   608	}
+   609	
+   610	/// Caller execution request, resolved by [`SandboxBashExecutor::resolve`].
+   611	#[derive(Debug)]
+   612	pub struct BashExecRequest {
+   613	    pub command: String,
+   614	    pub workdir: Option<PathBuf>,
+   615	    pub timeout: Option<Duration>,
+   616	    pub on_expiry: ExpiryPolicy,
+   617	    pub stdout_max_bytes: Option<usize>,
+   618	    pub cancellation: CancellationToken,
+   619	    pub stdin: Option<Vec<u8>>,
+   620	    pub env: BTreeMap<OsString, OsString>,
+   621	    /// Harness-owned managed entries; these merge after ordinary `env` entries.
+   622	    pub dsh_env: BTreeMap<OsString, OsString>,
+   623	    pub sandbox_policy: Option<SandboxExecutionPolicy>,
+   624	}
+   625	
+   626	impl Default for BashExecRequest {
+   627	    fn default() -> Self {
+   628	        Self {
+   629	            command: String::new(),
+   630	            workdir: None,
+   631	            timeout: None,
+   632	            on_expiry: ExpiryPolicy::Kill,
+   633	            stdout_max_bytes: None,
+   634	            cancellation: CancellationToken::default(),
+   635	            stdin: None,
+   636	            env: BTreeMap::new(),
+   637	            dsh_env: BTreeMap::new(),
+   638	            sandbox_policy: None,
+   639	        }
+   640	    }
+   641	}
+   642	
+   643	/// Fully-resolved execution settings. `sandbox_policy` is always complete.
+   644	#[derive(Debug, Clone)]
+   645	pub struct BashExecSpec {
+   646	    pub command: String,
+   647	    pub workdir: PathBuf,
+   648	    pub timeout: Duration,
+   649	    pub on_expiry: ExpiryPolicy,
+   650	    pub stdout_max_bytes: usize,
+   651	    pub cancellation: CancellationToken,
+   652	    pub stdin: Option<Vec<u8>>,
+   653	    pub env: BTreeMap<OsString, OsString>,
+   654	    pub sandbox_policy: SandboxExecutionPolicy,
+   655	}
+   656	
+   657	impl BashExecSpec {
+   658	    pub fn timeout(&self) -> Duration {
+   659	        self.timeout
+   660	    }
+   661	}
+   662	
+   663	/// Final captured stream in the model-facing shape.
+   664	#[derive(Debug, Clone, Default, PartialEq, Eq)]
+   665	pub struct CollectedOutput {
+   666	    pub text: String,
+   667	    pub truncated: bool,
+   668	}
+   669	
+   670	/// Settled foreground result.
+   671	#[derive(Debug, Clone, PartialEq, Eq)]
+   672	pub struct BashRunResult {
+   673	    pub exit_code: Option<i32>,
+   674	    /// Native signal number on Unix.
+   675	    pub signal: Option<i32>,
+   676	    pub timed_out: bool,
+   677	    pub aborted: bool,
+   678	    pub timeout: Duration,
+   679	    pub stdout: CollectedOutput,
+   680	    pub stderr: CollectedOutput,
+   681	    pub sandbox: Option<ShellSandboxInfo>,
+   682	}
+   683	
+   684	impl BashRunResult {
+   685	    pub fn timeout_ms(&self) -> u128 {
+   686	        self.timeout.as_millis()
+   687	    }
+   688	}
+   689	
+   690	/// One consuming incremental output read.
+   691	#[derive(Debug, Clone, Default, PartialEq, Eq)]
+   692	pub struct ShellProcessRead {
+   693	    pub delta: String,
+   694	    pub lossy: bool,
+   695	}
+   696	
+   697	/// Sandbox-aware bash executor with per-call policies and per-process facts.
+   698	pub struct SandboxBashExecutor {
+   699	    config: ShellConfig,
+   700	    default_policy: SandboxExecutionPolicy,
+   701	    sandbox: Arc<dyn AsyncBashSandboxProvider>,
+   702	    subprocess: Arc<dyn ExecutionProvider>,
+   703	}
+   704	
+   705	impl SandboxBashExecutor {
+   706	    pub fn new(
+   707	        config: ShellConfig,
+   708	        default_policy: SandboxExecutionPolicy,
+   709	        sandbox: Arc<dyn BashSandboxProvider>,
+   710	        subprocess: Arc<dyn ExecutionProvider>,
+   711	    ) -> Self {
+   712	        Self::with_async_provider(
+   713	            config,
+   714	            default_policy,
+   715	            Arc::new(SyncSandboxProviderAdapter { inner: sandbox }),
+   716	            subprocess,
+   717	        )
+   718	    }
+   719	
+   720	    pub fn with_async_provider(
+   721	        config: ShellConfig,
+   722	        default_policy: SandboxExecutionPolicy,
+   723	        sandbox: Arc<dyn AsyncBashSandboxProvider>,
+   724	        subprocess: Arc<dyn ExecutionProvider>,
+   725	    ) -> Self {
+   726	        Self {
+   727	            config,
+   728	            default_policy,
+   729	            sandbox,
+   730	            subprocess,
+   731	        }
+   732	    }
+   733	
+   734	    /// The configured default mode — the capability fact read by tool layers.
+   735	    pub fn sandbox_mode(&self) -> SandboxMode {
+   736	        self.default_policy.mode
+   737	    }
+   738	
+   739	    /// Fill execution defaults, cap the timeout, and stamp a complete policy.
+   740	    pub fn resolve(&self, request: BashExecRequest) -> Result<BashExecSpec, BashSandboxError> {
+   741	        if self.config.timeout.is_zero()
+   742	            || self.config.max_timeout.is_zero()
+   743	            || self.config.output_limit == 0
+   744	            || self.config.drain_grace.is_zero()
+   745	        {
+   746	            return Err(BashSandboxError::InvalidInput(
+   747	                "bash-local: timeoutMs, maxTimeoutMs, maxOutputBytes and graceMs must be positive finite numbers"
+   748	                    .into(),
+   749	            ));
+   750	        }
+   751	        let timeout = request
+   752	            .timeout
+   753	            .unwrap_or(self.config.timeout)
+   754	            .min(self.config.max_timeout);
+   755	        if timeout.is_zero() {
+   756	            return Err(BashSandboxError::InvalidInput(
+   757	                "bash-local: request.timeoutMs must be a positive finite number".into(),
+   758	            ));
+   759	        }
+   760	        let stdout_max_bytes = request.stdout_max_bytes.unwrap_or(self.config.output_limit);
+  1180	        *self
+  1181	            .stderr_offset
+  1182	            .lock()
+  1183	            .expect("shell execution stderr cursor poisoned") = err.next_offset;
+  1184	        let stdout = String::from_utf8_lossy(&out.bytes).into_owned();
+  1185	        let stderr = String::from_utf8_lossy(&err.bytes).into_owned();
+  1186	        let separator = if !stdout.is_empty() && !stdout.ends_with('\n') {
+  1187	            "\n"
+  1188	        } else {
+  1189	            ""
+  1190	        };
+  1191	        let delta = if stderr.is_empty() {
+  1192	            stdout
+  1193	        } else {
+  1194	            format!("{stdout}{separator}[stderr]\n{stderr}")
+  1195	        };
+  1196	        ShellProcessRead {
+  1197	            delta,
+  1198	            lossy: out.lossy || err.lossy,
+  1199	        }
+  1200	    }
+  1201	
+  1202	    /// Settle the process and project the foreground result. Nonzero exits,
+  1203	    /// timeout kills, and caller aborts are results; infrastructure failures
+  1204	    /// and proven runner failures are errors.
+  1205	    pub async fn result(self) -> Result<BashRunResult, BashSandboxError> {
+  1206	        if self.preparation_timed_out {
+  1207	            return Ok(BashRunResult {
+  1208	                exit_code: None,
+  1209	                signal: None,
+  1210	                timed_out: true,
+  1211	                aborted: false,
+  1212	                timeout: self.timeout,
+  1213	                stdout: CollectedOutput::default(),
+  1214	                stderr: CollectedOutput::default(),
+  1215	                sandbox: Some(ShellSandboxInfo {
+  1216	                    mode: self.mode,
+  1217	                    denied: false,
+  1218	                    enforcement: None,
+  1219	                    runner_failed: false,
+  1220	                }),
+  1221	            });
+  1222	        }
+  1223	        if let Some(error) = self
+  1224	            .spawn_error
+  1225	            .lock()
+  1226	            .expect("shell execution spawn error poisoned")
+  1227	            .take()
+  1228	        {
+  1229	            if self.cancellation.cancelled_at().is_some() {
+  1230	                return Err(BashSandboxError::Cancelled);
+  1231	            }
+  1232	            if let Some(facts) = &self.facts
+  1233	                && is_runner_spawn_failure(&error, Some(&facts.runner_program), &facts.workdir)
+  1234	            {
+  1235	                return Err(BashSandboxError::SandboxUnavailable(
+  1236	                    SandboxUnavailableError::new(
+  1237	                        facts.mode,
+  1238	                        Some(node_runner_spawn_detail(&error, &facts.runner_program)),
+  1239	                    ),
+  1240	                ));
+  1241	            }
+  1242	            return Err(BashSandboxError::Io(error));
+  1243	        }
+  1244	        let process = self
+  1245	            .process
+  1246	            .lock()
+  1247	            .expect("shell execution process poisoned")
+  1248	            .take()
+  1249	            .ok_or_else(|| BashSandboxError::InvalidInput("execution already settled".into()))?;
+  1250	        let outcome = match process.wait().await {
+  1251	            Ok(outcome) => outcome,
+  1252	            Err(error) => return Err(BashSandboxError::from(error)),
+  1253	        };
+  1254	        *self
+  1255	            .final_output
+  1256	            .lock()
+  1257	            .expect("shell execution final output poisoned") = FinalProcessOutput {
+  1258	            stdout: Some(clone_output_read(&outcome.stdout)),
+  1259	            stderr: Some(clone_output_read(&outcome.stderr)),
+  1260	        };
+  1261	        let timed_out = outcome.stopped == Some(StopReason::TimedOut);
+  1262	        let aborted = !timed_out
+  1263	            && (outcome.stopped == Some(StopReason::Cancelled)
+  1264	                || self.cancellation.cancelled_at().is_some());
+  1265	        let sandbox = self.sandbox();
+  1266	        Ok(BashRunResult {
+  1267	            exit_code: outcome.exit_code,
+  1268	            signal: outcome.signal,
+  1269	            timed_out,
+  1270	            aborted,
+  1271	            timeout: self.timeout,
+  1272	            stdout: collected(outcome.stdout),
+  1273	            stderr: collected(outcome.stderr),
+  1274	            sandbox: sandbox.or_else(|| {
+  1275	                if self.mode == SandboxMode::DangerFullAccess {
+  1276	                    Some(ShellSandboxInfo {
+  1277	                        mode: self.mode,
+  1278	                        denied: false,
+  1279	                        enforcement: None,
+  1280	                        runner_failed: false,
+  1281	                    })
+  1282	                } else {
+  1283	                    self.facts.as_ref().map(|facts| ShellSandboxInfo {
+  1284	                        mode: facts.mode,
+  1285	                        denied: false,
+  1286	                        enforcement: Some(facts.enforcement),
+  1287	                        runner_failed: false,
+  1288	                    })
+  1289	                }
+  1290	            }),
+  1291	        })
+  1292	    }
+  1293	}
+  1294	
+  1295	fn collected(read: OutputRead) -> CollectedOutput {
+  1296	    CollectedOutput {
+  1297	        text: String::from_utf8_lossy(&read.bytes).into_owned(),
+  1298	        truncated: read.lossy,
+  1299	    }
+  1300	}
+  1301	
+  1302	fn parse_mode(mode: &str) -> Option<SandboxMode> {
+  1303	    match mode {
+  1304	        "read-only" => Some(SandboxMode::ReadOnly),
+  1305	        "workspace-write" => Some(SandboxMode::WorkspaceWrite),
+  1306	        "danger-full-access" => Some(SandboxMode::DangerFullAccess),
+  1307	        _ => None,
+  1308	    }
+  1309	}
+  1310	

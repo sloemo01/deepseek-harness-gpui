@@ -1,0 +1,53 @@
+# Exact validation/reproduction commands
+
+All Rust candidate source reads used exact commit objects, not the mutable checkout branch:
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%P%n%ci%n%s' 2af33fae601a4cfcadca2582fa313f4737286564
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/ui-prelude/src/composer_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/composer/draft_state.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u121b/runtime.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/stores.rs
+```
+
+Oracle reads used the exact oracle HEAD blob at `4b399c39a6d1479cd84ca591b4d7c88e24d38a96` through `git show HEAD:<path>` in `/Users/devin/repos/deepseek-harness`.
+
+Focused oracle behavior checks run:
+
+```sh
+cd /Users/devin/repos/deepseek-harness
+pnpm exec vitest run packages/client/ui-conversation/tests/input-matrix.client.spec.tsx --reporter=verbose
+pnpm exec vitest run packages/client/ui-conversation/tests/input-bar.client.spec.tsx -t paste --reporter=verbose
+```
+
+Results are in `oracle-input-matrix.log` (16/16 passed) and `oracle-input-bar-paste.log` (8 passed, 142 skipped by the paste filter; file passed).
+
+Fleet48 mechanical comparisons:
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- <lane files>
+git -C /Users/devin/repos/deepseek-harness-gpui diff 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/ui-prelude/src/composer_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+```
+
+Runtime freshness probes and execution:
+
+```sh
+ls -la /Users/devin/dsh-fleet50-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet50-runtime/dsh /Users/devin/dsh-fleet50-runtime/dsh-gpui
+stat -f '%Sm %z' /Users/devin/dsh-fleet50-runtime/dsh /Users/devin/dsh-fleet50-runtime/dsh-gpui
+python3 runtime_validate.py > logs/runtime-driver-output.json 2>&1  # verifies manifest/hash, waits for /tmp/dsh50-runtime-lock, launches only the manifest binary, cleans its isolated temp tree
+python3 finalize_results.py
+python3 update_evidence.py
+```
+
+Initial poll observations UTC: 2026-11-29T08:42:57Z, 2026-11-29T08:46:09Z, 2026-11-29T08:48:12Z, 2026-11-29T08:49:50Z, 2026-11-29T08:50:12Z, 2026-11-29T08:51:53Z. Every initial observation was `No such file or directory`; the manifest then appeared and was republished once with unchanged commit/content hashes. Final manifest binary build time is `2026-11-29T08:54:13.563823+00:00`. `binary-verification.json` records final hashes/mtimes and the pre-launch verification embedded in `runtime-results.json`.
+
+Runtime lock acquired `2026-11-29T09:02:03.535860Z`; `dsh-gpui` launched `2026-11-29T09:02:03.536135Z` as pid 56738; screenshots `09:02:05.806724Z` through `09:02:16.724145Z`; lock released `09:02:17.752640Z` after process-tree cleanup. Temporary profile `/tmp/dsh50-composer-submit-draft-paste-runtime` was removed.
+
+Artifact generated at 2026-11-29T09:07:00Z.

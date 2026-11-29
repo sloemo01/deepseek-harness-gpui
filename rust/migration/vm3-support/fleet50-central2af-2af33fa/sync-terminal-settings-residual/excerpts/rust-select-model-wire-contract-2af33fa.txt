@@ -1,0 +1,81 @@
+   653	/// Decode one wire-facing selection object. `reasoningEffort` is optional and
+   654	/// absent when the provider default must remain dynamic.
+   655	pub fn model_selection_from_json(value: &dsh_prelude::serde_json::Value) -> Option<ModelSelection> {
+   656	    Some(ModelSelection {
+   657	        provider: value.get("provider")?.as_str()?.to_string(),
+   658	        model: value.get("model")?.as_str()?.to_string(),
+   659	        reasoning_effort: value
+   660	            .get("reasoningEffort")
+   661	            .and_then(dsh_prelude::serde_json::Value::as_str)
+   662	            .map(str::to_string),
+   663	    })
+   664	}
+   665	
+   666	/// Decode the canonical wire view `{ lastUsed, next }`. Missing/null members
+   667	/// stay absent; unlike the TypeScript unchecked cast this rejects non-objects
+   668	/// at the wire boundary while preserving the exact member semantics.
+   669	pub fn model_selection_projection_from_json(
+   670	    value: &dsh_prelude::serde_json::Value,
+   671	) -> Option<ModelSelectionProjection> {
+   672	    if !value.is_object() {
+   673	        return None;
+   674	    }
+   675	    Some(ModelSelectionProjection {
+   676	        last_used: value.get("lastUsed").and_then(model_selection_from_json),
+   677	        next: value.get("next").and_then(model_selection_from_json),
+   678	    })
+   679	}
+   680	
+   681	/// Exact flattened `session/selectModel` request body. Integrators must send
+   682	/// these top-level fields rather than nesting the selection object.
+   683	#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+   684	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+   685	pub struct SelectModelRequest {
+   686	    /// Owning Session id.
+   687	    pub session_id: String,
+   688	    /// Provider route id.
+   689	    pub provider: String,
+   690	    /// Provider-owned model id.
+   691	    pub model: String,
+   692	    /// Optional adapter-owned reasoning effort.
+   693	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   694	    pub reasoning_effort: Option<String>,
+   695	}
+   696	
+   697	impl SelectModelRequest {
+   698	    /// Construct the exact wire body for one session and selection.
+   699	    pub fn new(session_id: impl Into<String>, selection: &ModelSelection) -> Self {
+   700	        Self {
+   701	            session_id: session_id.into(),
+   702	            provider: selection.provider.clone(),
+   703	            model: selection.model.clone(),
+   704	            reasoning_effort: selection.reasoning_effort.clone(),
+   705	        }
+  2108	        reasoning_effort: None,
+  2109	    })
+  2110	}
+  2111	
+  2112	/// Composer effort-row semantics: the effective effort (explicit or adapter
+  2113	/// default) is the comparison value; a changed row submits the current route
+  2114	/// with the row's optional effort. `None` omits `reasoningEffort` on the wire.
+  2115	pub fn composer_effort_decision(
+  2116	    current: Option<&ModelSelection>,
+  2117	    effective: Option<&str>,
+  2118	    chosen: Option<&str>,
+  2119	) -> ComposerSelectionDecision {
+  2120	    let Some(current) = current else {
+  2121	        return ComposerSelectionDecision::Ignore;
+  2122	    };
+  2123	    if effective == chosen {
+  2124	        return ComposerSelectionDecision::CloseOnly;
+  2125	    }
+  2126	    ComposerSelectionDecision::Submit(ModelSelection {
+  2127	        provider: current.provider.clone(),
+  2128	        model: current.model.clone(),
+  2129	        reasoning_effort: chosen.map(ToOwned::to_owned),
+  2130	    })
+  2131	}
+  2132	
+  2133	/// Fully derived trigger presentation. The renderer only paints these values;
+  2134	/// no label, aria, busy, or chevron decision may be recomputed at the view layer.
+  2135	#[derive(Clone, Debug, Eq, PartialEq)]

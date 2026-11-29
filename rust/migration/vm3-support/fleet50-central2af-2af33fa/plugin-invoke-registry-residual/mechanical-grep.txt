@@ -1,0 +1,79 @@
+## commands_execute_exact_in_backend
+command: git grep -n -E 'commands/execute' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/web/src/backend.rs
+exit=1
+
+
+## commands_execute_register_shape
+command: git grep -n -E 'register_unary.*commands.*execute|commands.*execute' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/web/src rust/apps/dsh/src
+exit=1
+
+
+## command_runtime_creation_and_registration_in_host
+command: git grep -n -E 'CommandRuntime::new\\(\\)|command_runtime.*register|command_runtime\\(\\)\\.register' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/web/src rust/apps/dsh/src
+exit=0
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/web/src/backend.rs:2544:            command_runtime: Arc::new(CommandRuntime::new()),
+
+
+## plugin_manager_model_tool_in_active_backend
+command: git grep -n -E 'PluginManagerTool|tool-plugin-manager|plugin_manager_tool_definition' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/web rust/crates/api/session-controller rust/crates/core/tools
+exit=1
+
+
+## plugin_manager_tool_factory_in_profile_boot
+command: git grep -n -E 'PluginManagerToolNativeFactory|tool-plugin-manager' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh/src rust/crates/boot/plugin-manager
+exit=0
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/runtime_boot.rs:20:use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory;
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/runtime_boot.rs:1055:        Arc::new(PluginManagerToolNativeFactory::default()),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:495:        "tool-plugin-manager"
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:502:                dsh_prelude::anyhow::anyhow!("tool-plugin-manager requires the `tools` service")
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:510:                    "tool-plugin-manager requires the `pluginManager` service"
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:529:pub struct PluginManagerToolNativeFactory {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:533:impl Default for PluginManagerToolNativeFactory {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:545:impl dsh_vendor_loader::units::u101b::NativeFactory for PluginManagerToolNativeFactory {
+
+
+## plugin_manager_authorization
+command: git grep -n -E 'PluginManagerAuthorization|PLUGIN_MANAGER_AUTHORIZATION_SERVICE|pluginManagerAuthorization' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/**/*.rs
+exit=0
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382:pub trait PluginManagerAuthorization: Send + Sync {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:391:pub struct PluginManagerAuthorizationService(pub std::sync::Arc<dyn PluginManagerAuthorization>);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:393:pub const PLUGIN_MANAGER_AUTHORIZATION_SERVICE: &str = "pluginManagerAuthorization";
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:407:    authorization: Option<std::sync::Arc<dyn PluginManagerAuthorization>>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:514:            .get::<PluginManagerAuthorizationService>(PLUGIN_MANAGER_AUTHORIZATION_SERVICE)
+
+
+## render_command_node_view_references
+command: git grep -n -E 'render_command_node_view' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-chat/src rust/apps/dsh-gpui/src
+exit=0
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-chat/src/units/u126a/commands.rs:372:pub fn render_command_node_view(
+
+
+## mirror_service_wiring
+command: git grep -n -E 'JS_COMMAND_MIRROR_SERVICE_KEY|JS_TOOL_MIRROR_SERVICE_KEY|CommandRuntimeMirror|ToolRegistryMirror' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/boot/app-boot/src rust/crates/cordis/src/js_bridge rust/crates/interaction/commands/src rust/crates/core/tools/src
+exit=0
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/factories.rs:44:use dsh_interaction_commands::units::u007c::js_mirror::CommandRuntimeMirror;
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/factories.rs:971:            dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/factories.rs:975:            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/factories.rs:995:            CommandRuntimeMirror::new(self.runtime.clone());
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/factories.rs:997:            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/cordis/src/js_bridge/mod.rs:54:pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/cordis/src/js_bridge/mod.rs:91:pub const JS_COMMAND_MIRROR_SERVICE_KEY: &str = "cordis.jsCommandMirror";
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/cordis/src/js_bridge/mod.rs:1466:            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/cordis/src/js_bridge/mod.rs:1477:                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/core/tools/src/units/u022a/js_mirror.rs:43:pub struct ToolRegistryMirror {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/core/tools/src/units/u022a/js_mirror.rs:49:impl ToolRegistryMirror {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/core/tools/src/units/u022a/js_mirror.rs:122:impl JsToolMirror for ToolRegistryMirror {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/core/tools/src/units/u022a/js_mirror.rs:327:        mirror: Arc<ToolRegistryMirror>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/core/tools/src/units/u022a/js_mirror.rs:339:                dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/core/tools/src/units/u022a/js_mirror.rs:435:        let mirror = ToolRegistryMirror::new(registry.clone());
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/core/tools/src/units/u022a/js_mirror.rs:569:        let mirror = ToolRegistryMirror::new(registry.clone());
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/core/tools/src/units/u022a/js_mirror.rs:727:        let mirror = ToolRegistryMirror::new(registry.clone());
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/core/tools/src/units/u022a/js_mirror.rs:850:        let mirror = ToolRegistryMirror::new(registry.clone());
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/core/tools/src/units/u022a/js_mirror.rs:984:        let mirror = ToolRegistryMirror::new(registry.clone());
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:32:pub struct CommandRuntimeMirror {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:37:impl CommandRuntimeMirror {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:133:impl JsCommandMirror for CommandRuntimeMirror {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:181:        let mirror = CommandRuntimeMirror::new(runtime.clone());
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:258:        mirror: Arc<CommandRuntimeMirror>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:270:                dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:315:        let mirror = CommandRuntimeMirror::new(command_runtime.clone());

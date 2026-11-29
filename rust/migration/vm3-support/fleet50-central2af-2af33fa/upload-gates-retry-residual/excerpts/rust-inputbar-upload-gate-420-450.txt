@@ -1,0 +1,31 @@
+   420	#[derive(Clone, Debug, PartialEq)]
+   421	pub enum EnterSubmissionEffect {
+   422	    Ignore,
+   423	    SteerQueue,
+   424	    UploadsHeld,
+   425	    Submit { mode: InputSubmitMode },
+   426	}
+   427	
+   428	/// Mirror `installDraftKeymap`'s submit callback ordering exactly: editable
+   429	/// gate, empty-draft accelerated queue steering, pending-upload explanation,
+   430	/// then queue/steer delivery resolution. Empty ordinary drafts are submitted to
+   431	/// the input machine, whose frozen-slot rules reject them; the view must not
+   432	/// pre-decide that machine concern.
+   433	pub fn enter_submission_effect(
+   434	    facts: &InputBarFacts,
+   435	    decision: &InputBarDecision,
+   436	    accelerated: bool,
+   437	) -> EnterSubmissionEffect {
+   438	    if !decision.editable {
+   439	        return EnterSubmissionEffect::Ignore;
+   440	    }
+   441	    if accelerated && decision.can_steer_queue {
+   442	        return EnterSubmissionEffect::SteerQueue;
+   443	    }
+   444	    if facts.uploads_pending {
+   445	        return EnterSubmissionEffect::UploadsHeld;
+   446	    }
+   447	    EnterSubmissionEffect::Submit {
+   448	        mode: resolve_submit_mode(
+   449	            facts.busy_enter,
+   450	            facts.running,

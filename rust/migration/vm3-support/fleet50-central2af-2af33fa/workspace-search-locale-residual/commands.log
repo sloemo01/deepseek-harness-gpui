@@ -1,0 +1,17 @@
+artifact_created_at=2026-11-29T08:44:49Z
+candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564
+oracle_commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+extracted_exact_candidate_with_git_show=yes
+extracted_oracle_with_git_show=yes
+mechanical_locale_compare=python3 compare_sidebar_files_locales.py oracle locales.ts candidate locales.rs
+mechanical_rendered_key_scan=python3 scan_rendered_keys.py
+mechanical_unicode_order_highlight_probe=python3 probe_unicode_order_highlight.py
+ripgrep_symlink_probe=rg --files --sort=path --null --path-separator=/ in controlled temp directory
+integration_scan=python regex/line scan over exact candidate git-show extraction
+runtime_manifest_policy=no stale binary; exact fleet50 manifest required
+defects_json_written_at=2026-11-29T08:45:53Z
+pass_fail_matrix_written_at=2026-11-29T08:46:00Z
+runtime_manifest_final_poll_at=2026-11-29T08:46:13Z result=absent
+evidence_md_written_at=2026-11-29T08:46:30Z
+cleanup_completed_at=2026-11-29T08:47:19Z
+runtime_manifest_final_final_poll_at=2026-11-29T08:47:22Z result=absent

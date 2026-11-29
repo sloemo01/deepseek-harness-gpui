@@ -1,0 +1,192 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "started_at": "2026-11-29T08:49:14Z",
+  "completed_at": "2026-11-29T08:50:15Z",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "candidate_subject": "2af33fae601a4cfcadca2582fa313f4737286564 2026-11-29T00:37:51-08:00 Keep browser resize observers safe across session navigation",
+  "fleet45_commit_compared": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet45_subject": "94dca89161d346718661593dcac0d0b06be36273 2026-11-28T21:51:08-08:00 Merge remote-tracking branch 'origin/gpui-rust-rewrite' into vm3rem27/central7ee3-integration-validation",
+  "fleet48_commit_compared": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "fleet48_subject": "95f4830e7a686e3877023d3e25579d64674e42f2 2026-11-28T23:30:18-08:00 Merge commit '5fbcc5e8b9079460c0a6d3521b2fbdad21741dfd' into vm3rem27/central7ee3-integration-validation",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_worktree_status_short": "",
+  "checks": [
+    {
+      "id": "glyph-oracle-rect",
+      "result": "pass",
+      "detail": "oracle exact rect prefix occurrences=2; expected independent and primary stop seats"
+    },
+    {
+      "id": "glyph-candidate-consumer",
+      "result": "fail",
+      "detail": "candidate uses icon(\"stop-fill\") 2 times and composer-stop-exact 0 times; stop-fill SVG=<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1\"><path d=\"M12.5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V12.5C2.5 13.0523 2.94772 13.5 3.5 13.5H12.5C13.0523 13.5 13.5 13.0523 13.5 12.5V3.5C13.5 2.94772 13.0523 2.5 12.5 2.5Z\" fill=\"currentColor\"></path></svg>; exact registered SVG=<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"3\" fill=\"currentColor\"></rect></svg>"
+    },
+    {
+      "id": "primary-stops-derivation",
+      "result": "pass",
+      "detail": "candidate `running && !subagent && !sending && (empty || blocked)` matches oracle modulo fact encoding"
+    },
+    {
+      "id": "interruptible-derivation",
+      "result": "pass",
+      "detail": "candidate `running && (continuable_subagent || (sending && !subagent))` matches oracle modulo fact encoding"
+    },
+    {
+      "id": "blocked-composer-primary-stop-projection",
+      "result": "fail",
+      "detail": "main.rs hardcodes InputBarFacts.blocked=false even though the oracle owner passes composerBlock through to InputBar; therefore a running blocked composer with a retained draft cannot keep Stop primary and instead derives an enabled busy Send/Queue state"
+    },
+    {
+      "id": "access-denial-projection",
+      "result": "fail",
+      "detail": "hardcoded prompt/cancel false=True/True; main fileUploads/upload mention=False; main session/prompt mention=False; session/cancel mention=False; remote_access_state.global calls=0; resource calls=0; upload formula is capability shape rather than access snapshot=True; resource API exists=True"
+    },
+    {
+      "id": "primary-disabled-stop-action-equivalence",
+      "result": "pass-with-caveat",
+      "detail": "Oracle stopAction===undefined is cancelDenied in visible Session-backed states because apply.ts injects stop whenever sessionId exists and omits it only without a Session; candidate primary_disabled=cancel_denied is therefore narrow-expression equivalent. Hardwired facts remain defective."
+    },
+    {
+      "id": "show-primary-shape",
+      "result": "pass",
+      "detail": "the branch shape mirrors oracle, but its facts are hardwired false in main.rs"
+    },
+    {
+      "id": "tooltip-stopkeys",
+      "result": "fail",
+      "detail": "oracle supplies stopKeys to both stop tooltips and Tooltip renders ShortcutKeys plus joined aria-label; candidate ComposerTooltip single-label=True, keys parameter detected=False"
+    },
+    {
+      "id": "button-keyboard-aria-semantics",
+      "result": "fail",
+      "detail": "button region focus/key/aria hits={'.track_focus': False, '.on_key_down': False, 'KeyDownEvent': False, 'aria-label': False, 'aria-busy': False, 'focus_handle': False, 'window.focus': False}; hidden label present=True; candidate controls are Stateful Div click targets, not native buttons; KeyDownEvent/track_focus matches elsewhere in input_bar belong to the workspace trigger, not these controls"
+    },
+    {
+      "id": "mouse-down-and-click-stop-wiring",
+      "result": "pass-with-caveat",
+      "detail": "direct stop-seat mouse-down propagation present=False; card mouse-down editor focus=True; independent click emits Stop=True; primary click dispatches emit_primary=True; emit_primary stop branch present=True. At this candidate the direct propagation handler was removed, so the click lane must own runtime cancellation outcome; the remaining static focus outcome is only a caveat-level pass here."
+    },
+    {
+      "id": "fleet45-relevant-region-continuity",
+      "result": "info",
+      "detail": "blob equality candidate vs fleet45={'rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs': False, 'rust/crates/ui-prelude/src/generated/icons.rs': True, 'rust/apps/dsh-gpui/src/main.rs': False, 'rust/crates/api/remote-access/src/units/u009a/mod.rs': True}; exact relevant region equality={'circular_button': {'candidate_sha256': 'c4ece9e5e5a11339ed694fc3e1128802f2e977ffcc1a0ac81c1738a4df8ca444', 'fleet45_sha256': 'c4ece9e5e5a11339ed694fc3e1128802f2e977ffcc1a0ac81c1738a4df8ca444', 'same_as_fleet45': True, 'candidate_len': 1745, 'fleet45_len': 1745}, 'composer_tooltip': {'candidate_sha256': 'cd392427b1c28180a3eb82caee12884a2e59f9ca02eb24b2c9540e77e4b3d875', 'fleet45_sha256': 'cd392427b1c28180a3eb82caee12884a2e59f9ca02eb24b2c9540e77e4b3d875', 'same_as_fleet45': True, 'candidate_len': 559, 'fleet45_len': 559}, 'stop_seats': {'candidate_sha256': 'a28a64f9fdaa5b2033b3254e4fa7ace3ad50478f2dbb00aebe673c018f9237fa', 'fleet45_sha256': 'b012757c44268d5bcc9fd6b9abb89b1ea55623166ec303ea60a6a533d73ab002', 'same_as_fleet45': False, 'candidate_len': 2393, 'fleet45_len': 2998}}"
+    }
+  ],
+  "line_refs": {
+    "candidate_primary_stops": 175,
+    "candidate_primary_disabled": 187,
+    "candidate_interruptible": 192,
+    "candidate_show_primary": 237,
+    "candidate_composer_tooltip": 520,
+    "candidate_circular_button": 654,
+    "candidate_hidden_label": 703,
+    "candidate_independent_stop": 1102,
+    "candidate_independent_icon": 1109,
+    "candidate_primary_icon": 1116,
+    "candidate_primary_button": 1146,
+    "candidate_card_mouse_down": 929,
+    "candidate_editor_refocus": 933,
+    "candidate_hardcoded_blocked": 18820,
+    "candidate_hardcoded_prompt": 18837,
+    "candidate_hardcoded_cancel": 18838,
+    "candidate_upload_formula": 18839,
+    "candidate_remote_access_resource_api": 560,
+    "icons_stop_fill": 337,
+    "icons_exact_stop": 785,
+    "oracle_access_prompt": 63,
+    "oracle_stop_action": 66,
+    "oracle_primary_stops": 376,
+    "oracle_primary_disabled": 381,
+    "oracle_interruptible": 383,
+    "oracle_independent_rect": 559,
+    "oracle_primary_rect": 578,
+    "oracle_independent_tooltip_keys": 549,
+    "oracle_primary_tooltip_keys": 565
+  },
+  "blob_hashes": {
+    "candidate": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "a3e09020d2877d028e9ae078e1d9ee4ad473c92f",
+      "rust/crates/ui-prelude/src/generated/icons.rs": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "rust/apps/dsh-gpui/src/main.rs": "b27fb4dcdc8e1c590b6f26800f80cd6ade0f85e5",
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea"
+    },
+    "fleet45": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "rust/crates/ui-prelude/src/generated/icons.rs": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "rust/apps/dsh-gpui/src/main.rs": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea"
+    },
+    "fleet48": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "rust/crates/ui-prelude/src/generated/icons.rs": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "rust/apps/dsh-gpui/src/main.rs": "f64275145af0772fd9348afdebafc77001b2c40b",
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea"
+    },
+    "same_as_fleet45": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": false,
+      "rust/crates/ui-prelude/src/generated/icons.rs": true,
+      "rust/apps/dsh-gpui/src/main.rs": false,
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": true
+    },
+    "same_as_fleet48": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": false,
+      "rust/crates/ui-prelude/src/generated/icons.rs": true,
+      "rust/apps/dsh-gpui/src/main.rs": false,
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": true
+    }
+  },
+  "region_hash_comparison": {
+    "circular_button": {
+      "candidate_sha256": "c4ece9e5e5a11339ed694fc3e1128802f2e977ffcc1a0ac81c1738a4df8ca444",
+      "fleet45_sha256": "c4ece9e5e5a11339ed694fc3e1128802f2e977ffcc1a0ac81c1738a4df8ca444",
+      "same_as_fleet45": true,
+      "candidate_len": 1745,
+      "fleet45_len": 1745
+    },
+    "composer_tooltip": {
+      "candidate_sha256": "cd392427b1c28180a3eb82caee12884a2e59f9ca02eb24b2c9540e77e4b3d875",
+      "fleet45_sha256": "cd392427b1c28180a3eb82caee12884a2e59f9ca02eb24b2c9540e77e4b3d875",
+      "same_as_fleet45": true,
+      "candidate_len": 559,
+      "fleet45_len": 559
+    },
+    "stop_seats": {
+      "candidate_sha256": "a28a64f9fdaa5b2033b3254e4fa7ace3ad50478f2dbb00aebe673c018f9237fa",
+      "fleet45_sha256": "b012757c44268d5bcc9fd6b9abb89b1ea55623166ec303ea60a6a533d73ab002",
+      "same_as_fleet45": false,
+      "candidate_len": 2393,
+      "fleet45_len": 2998
+    }
+  },
+  "raw_facts": {
+    "oracle_rect_count": 2,
+    "candidate_stop_fill_consumers": 2,
+    "candidate_exact_glyph_consumers": 0,
+    "exact_glyph_registered": true,
+    "stop_fill_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1\"><path d=\"M12.5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V12.5C2.5 13.0523 2.94772 13.5 3.5 13.5H12.5C13.0523 13.5 13.5 13.0523 13.5 12.5V3.5C13.5 2.94772 13.0523 2.5 12.5 2.5Z\" fill=\"currentColor\"></path></svg>",
+    "exact_registered_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"3\" fill=\"currentColor\"></rect></svg>",
+    "tooltip_single_label": true,
+    "tooltip_has_keys": false,
+    "button_region_term_hits": {
+      ".track_focus": false,
+      ".on_key_down": false,
+      "KeyDownEvent": false,
+      "aria-label": false,
+      "aria-busy": false,
+      "focus_handle": false,
+      "window.focus": false
+    },
+    "hidden_label": true,
+    "direct_mouse_down_stop": false,
+    "hardcoded_blocked_false": true,
+    "hardcoded_prompt_denied_false": true,
+    "hardcoded_cancel_denied_false": true,
+    "upload_formula": true,
+    "main_file_upload_access_mention": false,
+    "main_session_prompt_access_mention": false,
+    "main_session_cancel_access_mention": false,
+    "main_remote_access_global_calls": 0,
+    "main_remote_access_resource_calls": 0,
+    "remote_access_resource_api": true
+  }
+}

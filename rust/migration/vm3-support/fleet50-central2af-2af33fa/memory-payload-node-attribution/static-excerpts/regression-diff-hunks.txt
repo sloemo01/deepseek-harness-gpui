@@ -1,0 +1,121 @@
+@@ -345,11 +345,8 @@ const generationKey = hashInputs();
+-  // only a tiny envelope; the parent reads the complete report from disk.
+-  const envelope = JSON.stringify({ root: outDir, report: markerPath, cached: true });
+-  await new Promise((resolve) => process.stdout.write(`${envelope}\n`, resolve));
+@@ -496,7 +493,7 @@ try {
++  console.log(JSON.stringify(report));
+@@ -22,7 +22,9 @@ use dsh_cordis::js_bridge::{
+@@ -41,10 +43,6 @@ const PROFILE_ROOT_CONFIG: &str = "# dsh profile root — an empty entry list. T
+@@ -385,28 +383,6 @@ fn legacy_payload_lock(parent: &Path) -> Result<LegacyPayloadLock> {
+-/// Read the materializer's small stdout envelope, then load the complete boot
+-fn legacy_payload_report(stdout: &str) -> Result<serde_json::Value> {
+-    let envelope: serde_json::Value = serde_json::from_str(line)
+-        .with_context(|| format!("parse legacy payload materializer envelope {line:?}"))?;
+-    let report_path = envelope
+-        .ok_or_else(|| anyhow!("legacy payload materializer envelope has no report path"))?;
+@@ -460,7 +436,13 @@ fn materialize_legacy_payload(
+-    let report = legacy_payload_report(&stdout)?;
+@@ -1064,10 +1046,6 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+-        app_boot::register_desktop_replaced_api_rows(&mut registry);
+-        app_boot::register_desktop_replaced_client_rows(&mut registry, &composition.tree.entries);
+@@ -1226,32 +1204,16 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+-    node_bridge.retire_metadata_worker().await;
+@@ -1294,6 +1256,7 @@ fn agent_roster_facts(registry: &LiveAgentRegistry) -> Vec<dsh_prelude::serde_js
+@@ -1316,6 +1279,9 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler
+@@ -1424,6 +1390,102 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler
+@@ -1475,10 +1537,12 @@ fn install_agent_plane_bridge(
+@@ -1561,27 +1625,6 @@ mod tests {
+-    fn legacy_payload_report_reads_complete_file_from_small_stdout_envelope() {
+-        let parsed = legacy_payload_report(&stdout).unwrap();
+@@ -103,10 +103,38 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
++        name: "@deepseek-ai/dsh-client-ui-action-cards",
+@@ -123,14 +151,94 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
+@@ -143,6 +251,10 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
+@@ -151,18 +263,78 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
+@@ -31,17 +31,15 @@ use dsh_prelude::{
+@@ -63,14 +61,6 @@ pub struct NodeJsBridgeConfig {
+-    pub worker_idle_timeout: Duration,
+@@ -79,7 +69,6 @@ impl Default for NodeJsBridgeConfig {
+-            worker_idle_timeout: DEFAULT_WORKER_IDLE_TIMEOUT,
+@@ -110,35 +99,10 @@ impl WorkerProcess {
++    worker: Mutex<Option<WorkerProcess>>,
+@@ -160,8 +124,7 @@ impl NodeJsBridge {
++            worker: Mutex::new(None),
+@@ -194,18 +157,18 @@ impl NodeJsBridge {
+@@ -213,68 +176,12 @@ impl NodeJsBridge {
+-    pub async fn retire_metadata_worker(&self) {
+-        let timeout = self.config.worker_idle_timeout;
+@@ -473,23 +380,16 @@ impl NodeJsBridge {
+@@ -502,7 +402,7 @@ impl NodeJsBridge {
+@@ -520,10 +420,8 @@ impl NodeJsBridge {
+@@ -535,9 +433,8 @@ impl NodeJsBridge {
+@@ -552,7 +449,6 @@ impl NodeJsBridge {
+@@ -560,28 +456,6 @@ impl NodeJsBridge {
+@@ -796,14 +670,15 @@ impl JsBridge for NodeJsBridge {
+@@ -815,9 +690,6 @@ impl JsBridge for NodeJsBridge {
+@@ -895,16 +767,6 @@ impl JsBridge for NodeJsBridge {
+@@ -917,17 +779,9 @@ impl JsBridge for NodeJsBridge {
+@@ -954,15 +808,12 @@ impl JsBridge for NodeJsBridge {
+@@ -984,7 +835,7 @@ impl JsBridge for NodeJsBridge {
+@@ -1014,7 +865,6 @@ impl JsBridge for NodeJsBridge {
+@@ -1022,6 +872,42 @@ impl JsBridge for NodeJsBridge {
+@@ -1114,7 +1000,7 @@ impl JsBridge for NodeJsBridge {
+@@ -1311,26 +1197,14 @@ impl JsBridge for NodeJsBridge {
+@@ -1436,9 +1310,17 @@ async fn answer_service_call(
+@@ -1671,8 +1553,7 @@ import fs from 'node:fs';
+@@ -1688,6 +1569,254 @@ console.warn = writeErr;
+@@ -1814,12 +1943,197 @@ function makeScopedProcess(scope, effectiveEnv) {
+@@ -1846,13 +2160,7 @@ function resolveEventDispatch(type, args) {
+@@ -1861,7 +2169,7 @@ function resolveEventDispatch(type, args) {
+@@ -1928,8 +2236,8 @@ const workerEvents = {
+@@ -1949,7 +2257,7 @@ function forgetPendingInject(pending) {
+@@ -1957,7 +2265,8 @@ function servicePresent(name, scopeServices, serviceNames) {
+@@ -1970,31 +2279,32 @@ function scheduleInjectCallback(pending) {
+@@ -2057,6 +2367,60 @@ function agentIdOf(value) {
+@@ -2070,8 +2434,16 @@ function mirrorAgent(id) {
+@@ -2328,7 +2700,7 @@ const llmStreamStates = new Map();
+@@ -2411,7 +2783,7 @@ function makeToolsProjection() {
+@@ -2492,7 +2864,7 @@ function makeCommandsProjection() {
+@@ -2716,7 +3088,7 @@ function makeSessionProjectionsProjection() {
+@@ -2747,13 +3119,13 @@ function makeSessionProjectionsProjection() {
+@@ -2962,7 +3334,7 @@ function makeSystemPromptProjection() {
+@@ -2990,7 +3362,7 @@ function makeSystemPromptProjection() {
+@@ -3025,7 +3397,7 @@ function makeSystemPromptProjection() {
+@@ -3054,7 +3426,7 @@ function makeSystemPromptProjection() {
+@@ -3076,16 +3448,18 @@ function makeSystemPromptProjection() {
+@@ -3093,7 +3467,7 @@ function makeSystemPromptProjection() {
+@@ -3105,7 +3479,7 @@ function makeSystemPromptProjection() {
+@@ -3146,7 +3520,7 @@ function captureWebRoute(kind, path, route, resourceStyle, auth) {
+@@ -3191,7 +3565,7 @@ function captureWebUpgrade(path, route, auth) {
+@@ -3210,7 +3584,7 @@ function captureWebUpgrade(path, route, auth) {
+@@ -3594,7 +3968,7 @@ function makeLlmProjection() {
+@@ -3648,9 +4022,9 @@ function makeLlmProjection() {
+@@ -3673,7 +4047,7 @@ function makeLlmProjection() {
+@@ -3984,6 +4358,37 @@ function makeWebServerProjection(scope) {
+@@ -4239,30 +4644,60 @@ function makeBridgeLoaderProjection() {
+@@ -4320,6 +4755,10 @@ function installBridgeProjections(scope, scopeServices) {
+@@ -4638,65 +5077,6 @@ async function handleInspect(params) {
+@@ -4720,7 +5100,7 @@ async function runDisposers(activation) {
+@@ -4742,12 +5122,11 @@ async function handleActivate(params) {
+@@ -4762,110 +5141,152 @@ async function handleActivate(params) {
+@@ -4913,61 +5334,117 @@ async function handleActivate(params) {
+@@ -4975,7 +5452,10 @@ async function handleActivate(params) {
+@@ -4991,7 +5471,7 @@ async function handleActivate(params) {
+@@ -5016,11 +5496,36 @@ async function handleActivate(params) {
+@@ -5030,6 +5535,7 @@ async function handleActivate(params) {
+@@ -5037,9 +5543,7 @@ async function handleActivate(params) {
+@@ -5056,10 +5560,8 @@ async function handleActivate(params) {
+@@ -5079,7 +5581,11 @@ async function handleActivate(params) {
+@@ -5110,13 +5616,94 @@ async function handleActivate(params) {
+@@ -5129,24 +5716,56 @@ async function handleActivate(params) {
+@@ -5174,12 +5793,15 @@ async function handleActivate(params) {
+@@ -5194,9 +5816,7 @@ async function handleActivate(params) {
+@@ -5220,7 +5840,7 @@ async function handleActivate(params) {
+@@ -5597,216 +6217,170 @@ async function handleInvokeWebIndexTap(params) {
+@@ -5995,6 +6569,101 @@ async function handleInvokeLlmAdapter(params) {
+@@ -6056,6 +6725,8 @@ rl.on('line', async (line) => {
+@@ -6096,254 +6767,23 @@ rl.on('line', async (line) => {
+-            worker_idle_timeout: Duration::from_millis(250),
+-    async fn retire_metadata_worker_releases_inspection_residency() {
+-        bridge.retire_metadata_worker().await;
+@@ -6738,7 +7178,7 @@ try {

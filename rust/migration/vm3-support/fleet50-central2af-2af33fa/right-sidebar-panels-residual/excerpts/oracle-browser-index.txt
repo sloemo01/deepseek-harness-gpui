@@ -1,0 +1,66 @@
+    40	export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs']
+    41	
+    42	/** Register the Browser type, localized guide entry, body, and title. */
+    43	export function apply(ctx: Context): void {
+    44	  const namespace = 'sidebarBrowser'
+    45	  const t = ctx.locale.bind(namespace)
+    46	  ctx.inject(['shortcuts'], (ctx) => {
+    47	    ctx.effect(() => ctx.shortcuts.register({
+    48	      id: 'browser.new' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['browser', 'new browser tab'],
+    49	      defaults: {
+    50	        'desktop:macos': { code: 'KeyT', modifiers: ['primary'] },
+    51	        'desktop:windows': { code: 'KeyT', modifiers: ['primary'] },
+    52	        'desktop:linux': { code: 'KeyT', modifiers: ['primary'] },
+    53	        'web:macos': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+    54	        'web:windows': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+    55	      },
+    56	      // Each tab plugin owns its command's availability, localized refusal, and tab kind.
+    57	      /* jscpd:ignore-start */
+    58	      regions: ['page', 'editable', 'terminal'], modals: [],
+    59	      resolve: ({ target: element }) => {
+    60	        const target = ctx.sidebarRight.commandTarget(element)
+    61	        if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
+    62	        return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('browser', target) } }
+    63	      },
+    64	      /* jscpd:ignore-end */
+    65	    }), 'ui-sidebar-browser: shortcut')
+    66	  })
+    67	  const store = createBrowserStore()
+    68	  const openTabs = ctx.sidebarRight.openTabs
+    69	  const carrier = (globalThis as typeof globalThis & {
+    70	    dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }
+    71	  }).dshDesktop
+    72	  const desktop = carrier?.protocolVersion === 1 ? carrier.browser : undefined
+    73	  ctx.effect(() => ctx.locale.register(namespace, { zh, en, ja, es, fr, de, ru, pt }), 'ui-sidebar-browser.copy')
+    74	  ctx.effect(() => ctx.sidebarRightTabs.register({ ...browserDefinition(t), keepMounted: desktop !== undefined }), 'ui-sidebar-browser.type')
+    75	  const installFrames = (scope: Context, factory: (sessionId: BrowserBodyProps['sessionId']) => BrowserPageFactory): void => {
+    76	    const controllers = new Map<BrowserBodyProps['sessionId'], BrowserInjected>()
+    77	    scope.effect(() => async () => {
+    78	      const pending = [...controllers.values()].map(controller => controller.dispose())
+    79	      controllers.clear()
+    80	      await Promise.all(pending)
+    81	    }, 'ui-sidebar-browser.frames')
+    82	    scope.effect(() => scope.slots.inject('sidebar.right.pane.tab', () => scope.slots.register({
+    83	      name: 'sidebar.right.pane.tab', key: BROWSER_ID, locale: namespace, store,
+    84	      inject: (sessionId, actions) => {
+    85	        const existing = controllers.get(sessionId)
+    86	        if (existing !== undefined) {
+    87	          existing.rebind(actions)
+    88	          return existing
+    89	        }
+    90	        const controller = createBrowserControllers(actions, factory(sessionId), tabId =>
+    91	          openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId))
+    92	        controllers.set(sessionId, controller)
+    93	        return controller
+    94	      },
+    95	    }, BrowserBody)), 'ui-sidebar-browser.body')
+    96	  }
+    97	  if (desktop === undefined) installFrames(ctx, () => createIframePage)
+    98	  else ctx.inject(['workspaces'], (scope) => {
+    99	    installFrames(scope, sessionId => options => createElectronPage(options, desktop,
+   100	      signal => browserWorkspace(scope.workspaces.list, sessionId, signal)))
+   101	  })
+   102	  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+   103	    name: 'sidebar.right.pane.tab.title', key: BROWSER_ID, store,
+   104	  }, BrowserTitle)), 'ui-sidebar-browser.title')
+   105	}

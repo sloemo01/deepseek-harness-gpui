@@ -1,0 +1,25 @@
+    80	    }
+    81	    this.load(this.navigation.reload())
+    82	  }
+    83	
+    84	  private load(request: ReturnType<BrowserNavigation['navigate']> | undefined): void {
+    85	    if (request === undefined) return
+    86	    this.error = undefined
+    87	    this.publish()
+    88	    this.presentation.show({ target: request.target, revision: request.revision, sandboxed: this.sandboxed })
+    89	  }
+    90	
+    91	  private snapshot(): BrowserFrameState {
+    92	    const state = this.navigation.snapshot
+    93	    const target = BrowserNavigation.current(state)
+    94	    return { target, address: target === undefined ? 'empty' : state.navigation.status === 'unknown' ? 'unknown' : 'requested',
+    95	      loading: state.navigation.status === 'loading' && this.error === undefined,
+    96	      canGoBack: this.navigation.canGoBack, canGoForward: this.navigation.canGoForward,
+    97	      error: this.error, sandboxEnabled: this.sandboxed }
+    98	  }
+    99	
+   100	  private publish(): void {
+   101	    this.store.set(this.snapshot())
+   102	    this.options.persist(this.navigation.snapshot)
+   103	  }
+   104	}

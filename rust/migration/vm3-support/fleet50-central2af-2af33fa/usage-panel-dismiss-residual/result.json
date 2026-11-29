@@ -1,0 +1,47 @@
+{
+  "lane": "usage-panel-dismiss-residual",
+  "status": "fail",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "central_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/usage-panel-dismiss-residual",
+  "defect_count": 5,
+  "binary_built_at": "",
+  "runtime_status": "blocked_static_only_no_exact_fleet50_manifest_or_binary",
+  "binary_sha256": null,
+  "binary_mtime": null,
+  "launch_time": null,
+  "screenshot_time": null,
+  "completed_at": "2026-11-29T08:46:53.426658+00:00",
+  "summary": "Static immutable-source validation at exact candidate found 5 open TurnUsagePanel divergences: outside dismissal regression, total Escape dismissal regression/worsening, sibling panel stacking, missing viewport clamp/scroll/flip behavior, and Space keydown-vs-browser-keyup activation timing. fleet45 D6 press-drag behavior is fixed; content/projection rows and session clearing pass. Runtime interaction was blocked because no fleet50 runtime directory/build manifest/build log existed; no stale binary was used.",
+  "fleet45_overlap": {
+    "fixed": [
+      "fleet45 D6 press/pointerdown trigger-close behavior"
+    ],
+    "residual": [
+      "fleet45 D3 sibling stacking (worsened to mouse too)",
+      "fleet45 D4 placement clamp/scroll/flip",
+      "fleet45 D7 Escape filtering (worsened to no Escape dismissal)"
+    ],
+    "stale_or_regressed_passes": [
+      "outside pointerdown dismissal",
+      "mouse sibling exclusion",
+      "keyboard timing PASS (Space activation phase was incorrectly passed)"
+    ],
+    "new": [
+      "F50-D1 outside dismissal regression at candidate"
+    ]
+  },
+  "artifacts": [
+    "result.json",
+    "evidence.md",
+    "defects.json",
+    "pass-fail-matrix.json",
+    "mechanical_compare.json",
+    "mechanical_compare.py",
+    "commands.txt",
+    "logs/runtime-blocked.json",
+    "logs/mechanical_compare.stdout.json",
+    "excerpts/"
+  ],
+  "no_product_mutation": true
+}

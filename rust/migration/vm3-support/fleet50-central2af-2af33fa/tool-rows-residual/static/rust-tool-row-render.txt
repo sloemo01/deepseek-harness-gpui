@@ -1,0 +1,252 @@
+  1147	pub fn tool_row(
+  1148	    model: &ToolRowRenderModel,
+  1149	    actions: &ToolRowActions,
+  1150	    t: &TranslateFn<'_>,
+  1151	    cx: &App,
+  1152	) -> AnyElement {
+  1153	    let p = cx.theme().palette;
+  1154	    let terminal_body = model.terminal.as_ref();
+  1155	    let card_present = model.ask_question.is_some()
+  1156	        || terminal_body.is_some()
+  1157	        || model.diff.is_some()
+  1158	        || model.read.is_some()
+  1159	        || model.image.is_some()
+  1160	        || model.search.is_some()
+  1161	        || model.web.is_some()
+  1162	        || model.details.is_some();
+  1163	    let expandable = model.state != ToolRowState::Preparing
+  1164	        && (model.body_raw.is_some() || model.output.is_some() || card_present);
+  1165	    let open = model.expanded && expandable;
+  1166	    let normal_summary = terminal_body
+  1167	        .and_then(|terminal| localize_terminal_card_model(terminal, t).description)
+  1168	        .or_else(|| {
+  1169	            if open {
+  1170	                model
+  1171	                    .details
+  1172	                    .as_ref()
+  1173	                    .and_then(|details| details.expanded_summary.clone())
+  1174	                    .or_else(|| Some(model.summary.clone()))
+  1175	            } else {
+  1176	                Some(model.summary.clone())
+  1177	            }
+  1178	        })
+  1179	        .unwrap_or_default();
+  1180	    let exit_label = terminal_exit_label(terminal_body, t);
+  1181	    let failure_line = if model.state == ToolRowState::Error && exit_label.is_none() {
+  1182	        model.error_summary.clone().or(Some(normal_summary.clone()))
+  1183	    } else {
+  1184	        None
+  1185	    };
+  1186	    let summary_text = failure_line.unwrap_or(normal_summary);
+  1187	    let running = matches!(model.state, ToolRowState::Running | ToolRowState::Preparing);
+  1188	    let settled_with_cue = matches!(model.state, ToolRowState::Error | ToolRowState::Stopped);
+  1189	    let suffix = if settled_with_cue {
+  1190	        None
+  1191	    } else {
+  1192	        model.summary_suffix.clone()
+  1193	    };
+  1194	    let totals = if settled_with_cue {
+  1195	        None
+  1196	    } else {
+  1197	        model
+  1198	            .diff
+  1199	            .as_ref()
+  1200	            .map(|diff| diff_totals(&diff.card.diffs))
+  1201	    };
+  1202	
+  1203	    let row_color = match model.state {
+  1204	        ToolRowState::Error if exit_label.is_none() => p.alias_state_error_primary,
+  1205	        ToolRowState::Stopped if exit_label.is_none() => p.alias_state_warn_label,
+  1206	        _ if running => p.alias_label_secondary,
+  1207	        _ => p.alias_label_tertiary,
+  1208	    };
+  1209	    let mut header = div()
+  1210	        .flex()
+  1211	        .items_center()
+  1212	        .h(px(24.0))
+  1213	        .min_w_0()
+  1214	        .text_color(row_color);
+  1215	    header = header.child(
+  1216	        div()
+  1217	            .flex_none()
+  1218	            .w(px(16.0))
+  1219	            .h(px(16.0))
+  1220	            .mr(px(6.0))
+  1221	            .flex()
+  1222	            .items_center()
+  1223	            .justify_center()
+  1224	            .child(if open && expandable {
+  1225	                icon("chevron-up-outline").size(14.0).color(row_color)
+  1226	            } else {
+  1227	                icon(icon_name(model.variant)).size(14.0).color(row_color)
+  1228	            }),
+  1229	    );
+  1230	    header = header.child(
+  1231	        div()
+  1232	            .flex_none()
+  1233	            .text_size(px(13.0))
+  1234	            .line_height(px(24.0))
+  1235	            .font_weight(
+  1236	                if model
+  1237	                    .tool_name
+  1238	                    .as_deref()
+  1239	                    .is_some_and(|name| name.starts_with("cordis_"))
+  1240	                {
+  1241	                    FontWeight::MEDIUM
+  1242	                } else {
+  1243	                    FontWeight::NORMAL
+  1244	                },
+  1245	            )
+  1246	            .child(SharedString::from(model.title.clone())),
+  1247	    );
+  1248	    if !summary_text.is_empty() {
+  1249	        header = header.child(
+  1250	            div()
+  1251	                .flex_none()
+  1252	                .w(px(2.0))
+  1253	                .h(px(2.0))
+  1254	                .rounded(px(1.0))
+  1255	                .mx(px(8.0))
+  1256	                .bg(p.alias_label_caption),
+  1257	        );
+  1258	        let can_open_file = model.file_path.is_some()
+  1259	            && actions.open_file.is_some()
+  1260	            && !settled_with_cue
+  1261	            && exit_label.is_none();
+  1262	        let can_open_url = model.href.is_some() && actions.open_url.is_some() && !settled_with_cue;
+
+--- row color/title ---
+  1183	    } else {
+  1184	        None
+  1185	    };
+  1186	    let summary_text = failure_line.unwrap_or(normal_summary);
+  1187	    let running = matches!(model.state, ToolRowState::Running | ToolRowState::Preparing);
+  1188	    let settled_with_cue = matches!(model.state, ToolRowState::Error | ToolRowState::Stopped);
+  1189	    let suffix = if settled_with_cue {
+  1190	        None
+  1191	    } else {
+  1192	        model.summary_suffix.clone()
+  1193	    };
+  1194	    let totals = if settled_with_cue {
+  1195	        None
+  1196	    } else {
+  1197	        model
+  1198	            .diff
+  1199	            .as_ref()
+  1200	            .map(|diff| diff_totals(&diff.card.diffs))
+  1201	    };
+  1202	
+  1203	    let row_color = match model.state {
+  1204	        ToolRowState::Error if exit_label.is_none() => p.alias_state_error_primary,
+  1205	        ToolRowState::Stopped if exit_label.is_none() => p.alias_state_warn_label,
+  1206	        _ if running => p.alias_label_secondary,
+  1207	        _ => p.alias_label_tertiary,
+  1208	    };
+  1209	    let mut header = div()
+  1210	        .flex()
+  1211	        .items_center()
+  1212	        .h(px(24.0))
+  1213	        .min_w_0()
+  1214	        .text_color(row_color);
+  1215	    header = header.child(
+  1216	        div()
+  1217	            .flex_none()
+  1218	            .w(px(16.0))
+  1219	            .h(px(16.0))
+  1220	            .mr(px(6.0))
+  1221	            .flex()
+  1222	            .items_center()
+  1223	            .justify_center()
+  1224	            .child(if open && expandable {
+  1225	                icon("chevron-up-outline").size(14.0).color(row_color)
+  1226	            } else {
+  1227	                icon(icon_name(model.variant)).size(14.0).color(row_color)
+  1228	            }),
+  1229	    );
+  1230	    header = header.child(
+  1231	        div()
+  1232	            .flex_none()
+  1233	            .text_size(px(13.0))
+  1234	            .line_height(px(24.0))
+  1235	            .font_weight(
+  1236	                if model
+  1237	                    .tool_name
+  1238	                    .as_deref()
+  1239	                    .is_some_and(|name| name.starts_with("cordis_"))
+  1240	                {
+  1241	                    FontWeight::MEDIUM
+  1242	                } else {
+  1243	                    FontWeight::NORMAL
+  1244	                },
+  1245	            )
+  1246	            .child(SharedString::from(model.title.clone())),
+  1247	    );
+  1248	    if !summary_text.is_empty() {
+
+--- state/summary ---
+    59	    pub href: Option<String>,
+    60	    pub expanded: bool,
+    61	}
+    62	
+    63	fn icon_name(variant: ToolRowVariant) -> &'static str {
+    64	    match variant {
+    65	        ToolRowVariant::Search => "search-outline",
+    66	        ToolRowVariant::Read => "browse-outline",
+    67	        ToolRowVariant::Bash => "api-outline",
+    68	        ToolRowVariant::Write | ToolRowVariant::Edit => "edit-outline",
+    69	        ToolRowVariant::Code => "code-outline",
+    70	        ToolRowVariant::Others => "sparkle",
+    71	    }
+    72	}
+    73	
+    74	/// Visually hidden run-state label for color-only running and settlement cues.
+    75	pub fn state_status(state: ToolRowState, t: &TranslateFn<'_>) -> Option<String> {
+    76	    match state {
+    77	        ToolRowState::Preparing => Some(tr(t, "row.preparing")),
+    78	        ToolRowState::Running => Some(tr(t, "row.running")),
+    79	        ToolRowState::Error => Some(tr(t, "row.failed")),
+    80	        ToolRowState::Stopped => Some(tr(t, "row.stopped")),
+    81	        ToolRowState::Ok => None,
+    82	    }
+    83	}
+    84	
+    85	fn content_lines(text: &str) -> Vec<&str> {
+    86	    if text.is_empty() {
+    87	        return Vec::new();
+    88	    }
+    89	    let body = text.strip_suffix('\n').unwrap_or(text);
+    90	    body.split('\n').collect()
+    91	}
+    92	
+    93	/// Count displayed additions and deletions with a line-level longest-common-subsequence diff.
+    94	pub fn diff_totals(diffs: &[DiffHunk]) -> (usize, usize) {
+    95	    let mut added = 0;
+    96	    let mut removed = 0;
+    97	    for diff in diffs {
+    98	        let old = content_lines(diff.old_text.as_deref().unwrap_or(""));
+    99	        let new = content_lines(&diff.new_text);
+   100	        // Exact small-file LCS; large fragments conservatively count a whole replacement,
+   101	        // matching the primitive's bounded edit-search posture.
+   102	        if old.len().saturating_mul(new.len()) > 65_536 {
+   103	            removed += old.len();
+   104	            added += new.len();
+   105	            continue;
+   106	        }
+   107	        let mut dp = vec![vec![0_usize; new.len() + 1]; old.len() + 1];
+   108	        for i in (0..old.len()).rev() {
+   109	            for j in (0..new.len()).rev() {
+   110	                dp[i][j] = if old[i] == new[j] {
+   111	                    dp[i + 1][j + 1] + 1
+   112	                } else {
+   113	                    dp[i + 1][j].max(dp[i][j + 1])
+   114	                };
+   115	            }
+   116	        }
+   117	        let common = dp[0][0];
+   118	        removed += old.len() - common;
+   119	        added += new.len() - common;
+   120	    }
+   121	    (added, removed)
+   122	}
+   123	
+   124	fn label_text(text: impl Into<String>, color: dsh_ui_prelude::gpui::Rgba, size: f32) -> Div {

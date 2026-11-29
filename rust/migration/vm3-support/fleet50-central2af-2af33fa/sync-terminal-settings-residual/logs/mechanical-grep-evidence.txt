@@ -1,0 +1,47 @@
+# Negative/positive mechanical grep at exact candidate 2af33fae601a4cfcadca2582fa313f4737286564
+
+## dsh-gpui waterfall/downlink/result integration
+NO MATCHES in rust/apps/dsh-gpui
+
+## assistant revision validation in NativeSessionEventStream follow
+
+## durable sequence continuity/repair terms in session Remote follow + client session
+/tmp/fleet50-sync-exact-src/rust/crates/api/session-controller/src/units/u003/session.rs:834:    /// Publish a prepared older page synchronously when generation and cursor still match.
+/tmp/fleet50-sync-exact-src/rust/crates/api/session-controller/src/units/u003/session.rs:1174:    /// Apply one contiguous journal update already reconciled by the Remote stream.
+/tmp/fleet50-sync-exact-src/rust/crates/api/session-controller/src/units/u003/session.rs:1224:    /// Replace the complete contiguous window and apply page-owned projection metadata.
+/tmp/fleet50-sync-exact-src/rust/crates/api/session-controller/src/units/u003/assistant_stream.rs:58:    durable_cursor: i64,
+/tmp/fleet50-sync-exact-src/rust/crates/api/session-controller/src/units/u003/assistant_stream.rs:65:            durable_cursor: -1,
+/tmp/fleet50-sync-exact-src/rust/crates/api/session-controller/src/units/u003/assistant_stream.rs:93:        self.durable_cursor = visible.iter().fold(-1_i64, |cursor, entry| {
+/tmp/fleet50-sync-exact-src/rust/crates/api/session-controller/src/units/u003/assistant_stream.rs:94:            cursor.max(entry.seq().ceil() as i64)
+/tmp/fleet50-sync-exact-src/rust/crates/api/session-controller/src/units/u003/assistant_stream.rs:104:                        self.durable_cursor as f64 + 1.0
+/tmp/fleet50-sync-exact-src/rust/crates/api/session-controller/src/units/u003/assistant_stream.rs:126:        self.durable_cursor = self.durable_cursor.max(entry.seq);
+/tmp/fleet50-sync-exact-src/rust/crates/api/session-controller/src/units/u003/assistant_stream.rs:185:                        self.durable_cursor as f64 + 1.0
+
+## model catalog invalidation/reset terms in dsh-gpui
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:3258:                            "event": "connection/reset",
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:3510:                        Some("settings/document-updated") => {
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:3511:                            ("settings/document-updated", settings_invalidation_pending)
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:4475:    model_catalog_generation: u64,
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:4476:    model_selection_generation: u64,
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:6047:            model_catalog_generation: 0,
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:6048:            model_selection_generation: 0,
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:6830:        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:6831:        let generation = self.model_catalog_generation;
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:6845:                if generation != this.model_catalog_generation {
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:6870:        self.model_selection_generation = self.model_selection_generation.saturating_add(1);
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:6871:        let generation = self.model_selection_generation;
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:6889:                if generation != this.model_selection_generation {
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:7090:                    "llm/adapters-updated"
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:7091:                        | "llm/models-updated"
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:7092:                        | "settings/document-updated"
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:7093:                        | "credentials/record-updated"
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:7094:                        | "credentials/reference-updated"
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:7124:                } else if name == "connection/reset" {
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:7134:                } else if name == "credentials/reference-updated" {
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:7145:                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/main.rs:7264:            "settings/document-updated" => {
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/models_host.rs:245:        "settings/document-updated"
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/models_host.rs:246:            | "credentials/record-updated"
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/models_host.rs:247:            | "credentials/reference-updated"
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/models_host.rs:248:            | "llm/adapters-updated"
+/tmp/fleet50-sync-exact-src/rust/apps/dsh-gpui/src/models_host.rs:294:                        // A ready event is the native connection/reset boundary: the Host

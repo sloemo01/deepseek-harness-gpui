@@ -1,0 +1,32 @@
+     1	import type { ContextMenuTriggerProps } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+     2	import type { ReactNode } from 'react'
+     3	import {
+     4	  IconApiOutlineRegular, IconBrowseOutlineRegular, IconCodeOutlineRegular, IconEditOutlineRegular, IconSearchOutlineRegular,
+     5	  IconSparkleRegular,
+     6	} from '@deepseek-ai/dsh-client-ui-primitives'
+     7	import type { ToolCallOwnerProps, ToolTreeProps } from '../../contract/slots.ts'
+     8	import { readCardModel } from '../models/read-card-model.ts'
+     9	import { diffCardModel } from '../models/diff-card-model.ts'
+    10	import { searchCardModel } from '../models/search-card-model.ts'
+    11	import { terminalCardModel, terminalFailed } from '../models/terminal-card-model.ts'
+    12	import { webCardModel } from '../models/web-card-model.ts'
+    13	import { toolRowModel, type ToolRowVariant } from '../models/tool-call-model.ts'
+    14	import { localizeAutoReviewDenial } from '../models/auto-review-denial.ts'
+    15	import { ToolRow } from '../components/ToolRow.tsx'
+    16	
+    17	/** Variant leading icons (figma table); all glyphs render at 14 inside the 16px leading box. */
+    18	const VARIANT_ICONS: Record<ToolRowVariant, ReactNode> = {
+    19	  search: <IconSearchOutlineRegular size={14} />,
+    20	  read: <IconBrowseOutlineRegular size={14} />,
+    21	  bash: <IconApiOutlineRegular size={14} />,
+    22	  write: <IconEditOutlineRegular size={14} />,
+    23	  edit: <IconEditOutlineRegular size={14} />,
+    24	  code: <IconCodeOutlineRegular size={14} />,
+    25	  others: <IconSparkleRegular size={14} />,
+    26	}
+    27	
+    28	/** Card props: the owner payload plus the render site's locale seat (plain prop). */
+    29	export type GenericToolCardProps = ToolCallOwnerProps & {
+    30	  t: ToolTreeProps['t']
+    31	  /** Bind the recorded file to the original Session. */
+    32	  getFileTriggerProps: (path: string) => ContextMenuTriggerProps

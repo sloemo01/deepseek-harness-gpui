@@ -1,0 +1,42 @@
+Exact candidate integration references in rust/apps/dsh-gpui/src/main.rs
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:333:use dsh_client_ui_workspace::units::u165c::ordering::{
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:337:use dsh_client_ui_workspace::units::u165c::{
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:338:    BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:4587:    workspace_browser: Entity<WorkspaceBrowser>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5119:        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5173:        let workspace_events = cx.subscribe(&workspace_browser, |this, _, event, cx| {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:5174:            this.handle_workspace_browser_event(event.clone(), cx);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:6148:            workspace_browser,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11579:        let browser = self.workspace_browser.clone();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11616:        let browser = self.workspace_browser.clone();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11645:    fn handle_workspace_browser_event(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11647:        event: WorkspaceBrowserEvent,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11651:            WorkspaceBrowserEvent::OpenSession(session) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11654:            WorkspaceBrowserEvent::NotifyArchivedNotOpenable => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11657:            WorkspaceBrowserEvent::SetGroupExpanded { key, expanded } => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11660:            WorkspaceBrowserEvent::SetSessionOrder { account_key, order } => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11670:            WorkspaceBrowserEvent::InsertWorkspaceBefore {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11676:            WorkspaceBrowserEvent::StartSession(workspace_id) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11679:            WorkspaceBrowserEvent::RequestSearch => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11683:            WorkspaceBrowserEvent::MarkSessionUnread { .. } => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11687:            WorkspaceBrowserEvent::RequestAddWorkspace => self.add_workspace(cx),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11688:            WorkspaceBrowserEvent::CloseAddWorkspace => {}
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11689:            WorkspaceBrowserEvent::ExpandSidebar => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11696:            WorkspaceBrowserEvent::RemoteSearchRequested(query) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11699:            WorkspaceBrowserEvent::UnarchiveSession(session_id) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11702:            WorkspaceBrowserEvent::ArchiveSession(session_id) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11705:            WorkspaceBrowserEvent::PinSession(session_id) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11708:            WorkspaceBrowserEvent::UnpinSession(session_id) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11711:            WorkspaceBrowserEvent::RenameWorkspaceRequest {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11735:            WorkspaceBrowserEvent::DeleteWorkspaceRequest {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11759:            WorkspaceBrowserEvent::RevealWorkspace { path, .. } => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11767:            WorkspaceBrowserEvent::RenameSessionRequest {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11781:            WorkspaceBrowserEvent::SetGroupBy(mode) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11785:            WorkspaceBrowserEvent::SetOrderBy(mode) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11794:            WorkspaceBrowserEvent::SetArchivedFilter(filter) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11798:            WorkspaceBrowserEvent::RetainAccountKeys(keys) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11801:            WorkspaceBrowserEvent::SyncSessionOrders(orders) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11804:            WorkspaceBrowserEvent::CopySessionId(session_id) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:11808:            WorkspaceBrowserEvent::ForkSession(session_id) => {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:14981:                                .child(self.workspace_browser.clone()),
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:20331:            self.workspace_browser.update(cx, |browser, cx| {

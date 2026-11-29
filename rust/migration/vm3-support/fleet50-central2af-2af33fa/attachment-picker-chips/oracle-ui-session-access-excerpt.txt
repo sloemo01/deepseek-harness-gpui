@@ -1,0 +1,29 @@
+   148	  interface SessionStandardProps {
+   149	    /** Current Session lifecycle and control state. */
+   150	    useSession: SessionSnapshotSelector
+   151	    /** Current Session identity. */
+   152	    sessionId: SessionId
+   153	    /** Host-computed projection values addressed by projection key. */
+   154	    useProjection: UseProjection
+   155	    /** Whether the current Peer may call `action` on this Session resource. */
+   156	    useAccess: (action: RemoteEndpoint) => boolean
+   157	  }
+   158	
+   159	  interface SessionMaybeStandardProps {
+   160	    /** Current Session state, absent while no Session is selected. */
+   625	    },
+   626	    keyedHooks: {
+   627	      sessionRetainInfo: key => ctx.sessions.retainInfo(key as SessionId),
+   628	      sessionAccess: (sessionId, action) => action === undefined
+   629	        ? undefined
+   630	        : ctx.remoteAccess.source('session', sessionId, action),
+   631	    },
+   632	  } satisfies RootStandardSourceContribution)
+   633	  ctx.slots.installScope('session', service.adapter)
+   634	  service.provide({
+   635	    keyedHooks: ['access'],
+   636	    resolve: binding => ({
+   637	      keyedHooks: { access: action => ctx.remoteAccess.source('session', binding.sessionId, action) },
+   638	    }),
+   639	  })
+   640	}

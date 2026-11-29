@@ -1,0 +1,119 @@
+--- rust/apps/dsh-gpui/src/main.rs:5909-5923 at 2af33fae601a4cfcadca2582fa313f4737286564
+5909:         let permission_session_picker = cx.new(|cx| {
+5910:             PermissionPicker::new(
+5911:                 PermissionSurface::Session {
+5912:                     current: String::new(),
+5913:                     locked: true,
+5914:                     compact: false,
+5915:                 },
+5916:                 locale,
+5917:                 cx,
+5918:             )
+5919:         });
+5920:         let permission_session_events =
+5921:             cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+5922:                 this.select_session_permission_preset(mutation.clone(), cx);
+5923:             });
+--- rust/apps/dsh-gpui/src/main.rs:6754-6765 at 2af33fae601a4cfcadca2582fa313f4737286564
+6754:         self.permission_session_picker.update(cx, |picker, cx| {
+6755:             picker.project(
+6756:                 catalog,
+6757:                 PermissionSurface::Session {
+6758:                     current,
+6759:                     locked,
+6760:                     compact: false,
+6761:                 },
+6762:                 locale,
+6763:                 cx,
+6764:             );
+6765:         });
+--- rust/apps/dsh-gpui/src/main.rs:18921-18967 at 2af33fae601a4cfcadca2582fa313f4737286564
+18921:         self.composer.update(cx, |bar, cx| {
+18922:             bar.update(
+18923:                 InputBarProps {
+18924:                     facts,
+18925:                     variant: if hero {
+18926:                         InputBarVariant::Hero
+18927:                     } else {
+18928:                         InputBarVariant::Docked
+18929:                     },
+18930:                     language: language.into(),
+18931:                     render_slot: Some(Box::new(move |slot, locked, viewport, cx| {
+18932:                         if slot == InputBarSlot::Overlay && !locked {
+18933:                             if let Some(menu) = command_menu.borrow_mut().take() {
+18934:                                 return Some(menu);
+18935:                             }
+18936:                         }
+18937:                         if slot == InputBarSlot::Attachments {
+18938:                             return Some(attachment_seat.clone().into_any_element());
+18939:                         }
+18940:                         if slot == InputBarSlot::Permission && permission_current.is_some() {
+18941:                             return Some(permission_seat.clone().into_any_element());
+18942:                         }
+18943:                         if slot == InputBarSlot::Model {
+18944:                             return Some(model_seat.clone().into_any_element());
+18945:                         }
+18946:                         if slot == InputBarSlot::Dock {
+18947:                             let stats = stats_renderer(slot, locked, viewport, cx);
+18948:                             if !goal_visible && stats.is_none() {
+18949:                                 return None;
+18950:                             }
+18951:                             let dock = div().flex().flex_col().w_full().gap(px(6.0));
+18952:                             let dock = if goal_visible {
+18953:                                 dock.child(goal_seat.clone())
+18954:                             } else {
+18955:                                 dock
+18956:                             };
+18957:                             return Some(
+18958:                                 if let Some(stats) = stats {
+18959:                                     dock.child(stats)
+18960:                                 } else {
+18961:                                     dock
+18962:                                 }
+18963:                                 .into_any_element(),
+18964:                             );
+18965:                         }
+18966:                         None
+18967:                     })),
+--- rust/apps/dsh-gpui/src/main.rs:19485-19517 at 2af33fae601a4cfcadca2582fa313f4737286564
+19485:                         .child(
+19486:                             div()
+19487:                                 .relative()
+19488:                                 .flex()
+19489:                                 .items_center()
+19490:                                 .gap(px(2.0))
+19491:                                 .w_full()
+19492:                                 .mt(px(4.0))
+19493:                                 .pl(px(20.0))
+19494:                                 .pr(px(16.0))
+19495:                                 .child(workspace_chip)
+19496:                                 .when_some(self.workspace_picker.clone(), |row, picker| {
+19497:                                     row.child(
+19498:                                         div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+19499:                                     )
+19500:                                 }),
+19501:                         )
+19502:                         .child(self.agent_preset_seat.clone())
+19503:                         .child({
+19504:                             let shell = cx.weak_entity();
+19505:                             div()
+19506:                                 .size_full()
+19507:                                 .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+19508:                                     style.bg(gpui::blue().opacity(0.08))
+19509:                                 })
+19510:                                 .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+19511:                                     let paths = paths.paths().to_vec();
+19512:                                     let _ = shell.update(cx, |this, cx| {
+19513:                                         this.intake_composer_paths(&paths, cx);
+19514:                                     });
+19515:                                 })
+19516:                                 .child(self.composer(true, column, &snapshot, window, cx))
+19517:                         }),
+--- rust/apps/dsh-gpui/src/main.rs:20294-20300 at 2af33fae601a4cfcadca2582fa313f4737286564
+20294:                     motion_phase: None,
+20295:                     dragged_section: None,
+20296:                     drop_target: None,
+20297:                     hovered_head: None,
+20298:                     movable_shown_sections: 0,
+20299:                     reduced_motion: false,
+20300:                 },

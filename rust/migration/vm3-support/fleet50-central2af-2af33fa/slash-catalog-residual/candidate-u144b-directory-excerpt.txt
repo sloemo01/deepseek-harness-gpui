@@ -1,0 +1,84 @@
+--- rust/crates/client/ui-commands/src/units/u144b/directory.rs:75-131 at 2af33fae601a4cfcadca2582fa313f4737286564
+    75	impl<C, E> Directory<C, E> {
+    76	    pub fn status(&self, session: &str) -> Status {
+    77	        self.entries
+    78	            .get(session)
+    79	            .map_or(Status::Cold, |entry| entry.status)
+    80	    }
+    81	
+    82	    pub fn snapshot(&self, session: &str) -> Option<Rc<[C]>> {
+    83	        let entry = self.entries.get(session)?;
+    84	        (entry.status == Status::Ready).then(|| entry.commands.clone())
+    85	    }
+    86	
+    87	    pub fn last_error(&self, session: &str) -> Option<&E> {
+    88	        self.entries.get(session)?.failure.as_ref()
+    89	    }
+    90	
+    91	    pub fn warm(&mut self, session: &str) -> Option<Pull> {
+    92	        matches!(self.status(session), Status::Cold | Status::Failed).then(|| self.refresh(session))
+    93	    }
+    94	
+    95	    pub fn refresh(&mut self, session: &str) -> Pull {
+    96	        self.begin(session, false)
+    97	    }
+    98	
+    99	    pub fn reset_session(&mut self, session: &str) -> Pull {
+   100	        self.begin(session, true)
+   101	    }
+   102	
+   103	    pub fn invalidate_all(&mut self) -> Vec<Pull> {
+   104	        self.refresh_all(false)
+   105	    }
+   106	
+   107	    pub fn reset_connected(&mut self) -> Vec<Pull> {
+   108	        self.refresh_all(true)
+   109	    }
+   110	
+   111	    pub fn settle(&mut self, pull: Pull, result: Result<Vec<C>, E>) -> bool {
+   112	        let Some(entry) = self.entries.get_mut(&pull.session_id) else {
+   113	            return false;
+   114	        };
+   115	        if pull.epoch != entry.epoch {
+   116	            return false;
+   117	        }
+   118	        match result {
+   119	            Ok(commands) => {
+   120	                entry.commands = commands.into();
+   121	                entry.status = Status::Ready;
+   122	                entry.failure = None;
+   123	            }
+   124	            Err(error) => {
+   125	                entry.commands = Rc::from([]);
+   126	                entry.status = Status::Failed;
+   127	                entry.failure = Some(error);
+   128	            }
+   129	        }
+   130	        true
+   131	    }
+
+--- rust/crates/client/ui-commands/src/units/u144b/directory.rs:158-181 at 2af33fae601a4cfcadca2582fa313f4737286564
+   158	/// Oracle `resolveCommand`: exact registered spellings win first, then the
+   159	/// English and Simplified Chinese first-party aliases select their stable
+   160	/// definition ids. Aliases never override an exact scoped command name.
+   161	pub fn resolve_command<'a, C: Descriptor>(spelling: &str, commands: &'a [C]) -> Option<&'a C> {
+   162	    if let Some(exact) = commands.iter().find(|row| row.name() == spelling) {
+   163	        return Some(exact);
+   164	    }
+   165	    let builtin = BuiltinCommand::ALL
+   166	        .into_iter()
+   167	        .find(|command| command.resolver_tokens().contains(&spelling))?;
+   168	    commands
+   169	        .iter()
+   170	        .find(|row| row.definition_id() == Some(builtin.definition_id()))
+   171	}
+   172	
+   173	impl<C: Descriptor, E> Directory<C, E> {
+   174	    /// Synchronous oracle lookup over one session's ready catalog.
+   175	    pub fn resolve<'a>(&'a self, session: &str, spelling: &str) -> Option<&'a C> {
+   176	        let entry = self.entries.get(session)?;
+   177	        if entry.status != Status::Ready {
+   178	            return None;
+   179	        }
+   180	        resolve_command(spelling, &entry.commands)
+   181	    }

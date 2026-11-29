@@ -1,0 +1,20 @@
+# Targeted diff stat fleet45 central028 94dca89 -> fleet50 candidate 2af33fa
+ rust/apps/dsh-gpui/src/main.rs                     | 4690 +++++++++-----------
+ rust/apps/dsh-gpui/src/remote.rs                   |  255 +-
+ .../session-controller/src/units/u003/manager.rs   |  201 +-
+ .../session-controller/src/units/u003/session.rs   |  210 +-
+ .../api/session-controller/src/units/u003/wire.rs  |   28 +
+ .../src/units/u004b/terminal.rs                    |  273 +-
+ .../terminal-controller/src/units/u004c/model.rs   |    4 +
+ .../ui-model-selection/src/units/u142b/mod.rs      |    5 +-
+ 8 files changed, 2770 insertions(+), 2896 deletions(-)
+
+# Name status
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/apps/dsh-gpui/src/remote.rs
+M	rust/crates/api/session-controller/src/units/u003/manager.rs
+M	rust/crates/api/session-controller/src/units/u003/session.rs
+M	rust/crates/api/session-controller/src/units/u003/wire.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+M	rust/crates/api/terminal-controller/src/units/u004c/model.rs
+M	rust/crates/client/ui-model-selection/src/units/u142b/mod.rs

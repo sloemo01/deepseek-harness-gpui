@@ -1,0 +1,882 @@
+     TranscriptPreferenceSelection, TranscriptViewRowView,
+ };
+ use dsh_client_ui_chat::units::u120a::{
+     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
+ };
+@@ -128,36 +128,40 @@ use dsh_client_ui_conversation::units::u117a::{CommandClaim, InputPhase, InputSu
+ use dsh_client_ui_conversation::units::u117b::view_binding::{
+     ComposerSubmitGesture, resolve_submit_mode,
+ };
+ use dsh_client_ui_conversation::units::u117c::{
+     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
+     ContextPressureProjection, HeroGesture, PopoverViewport, render_context_meter,
+     render_workspace_chip,
+ };
+-use dsh_client_ui_conversation::units::u119a::slots::{
+-    ComposerAttachment, DraftFile, DraftFileUpload, DraftFileUploads,
+-};
+-use dsh_client_ui_conversation::units::u119a::{
+-    ConversationController, FileUploadProvider, UploadCancellation, UploadFailure, UploadOutcome,
+-};
+ use dsh_client_ui_conversation::units::u119c::{
+     InputBar, InputBarEvent, InputBarFacts, InputBarProps, InputBarSlot, InputBarVariant,
+-    derive_input_bar,
++    IntakeFile, derive_input_bar, intake_rejection,
+ };
+--
+ use dsh_client_ui_workflow_run::units::u156c::{SessionId, SubagentAddress, WorkflowRunPanel};
+ use dsh_client_ui_workspace::units::u163a::locales::workspace_copy;
+ use dsh_client_ui_workspace::units::u163a::model as ui_workspace_model;
+ use dsh_client_ui_workspace::units::u163a::stores::{
+     SessionGroupBy, WorkspaceViewStore, pin_order_accounts, pin_order_source,
+ };
+ use dsh_client_ui_workspace::units::u163a::tree::{ArchivedFilter, SessionOrderBy};
+ use dsh_client_ui_workspace::units::u163a::{
+@@ -330,19 +343,18 @@ use dsh_prelude::anyhow;
+ use dsh_ui_prelude::components::{
+     icon_button, list_scroll_area, scroll_area, switch_visual, truncated,
+ };
+ use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
+ use dsh_ui_prelude::gpui::{
+     self, AnyElement, App, Application, ClipboardItem, Context, CursorStyle, Div, ElementId,
+     Entity, ExternalPaths, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent,
+     KeyUpEvent, ListAlignment, ListState, MouseButton, MouseDownEvent, MouseMoveEvent,
+-    MouseUpEvent, PathPromptOptions, ScrollHandle, SharedString, Styled, Subscription, Task, Timer,
+-    Window, actions, anchored, deferred, div, linear_color_stop, linear_gradient, point,
+-    prelude::*, px, relative,
++    MouseUpEvent, ScrollHandle, SharedString, Styled, Subscription, Task, Timer, Window, actions,
++    anchored, deferred, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
+ };
+ use dsh_ui_prelude::layout::{self, SidebarPresentation};
+ use dsh_ui_prelude::locale::ns;
+--
+@@ -1708,28 +1546,26 @@ struct ChatRuntime {
+     /// Live Session state takes precedence once installed; this bridges the
+     /// selection before its binding finishes opening.
+     active_session_blank: Option<bool>,
+     /// The latest nonblank Session left by the main view. Retaining it before
+     /// the old main reference drops closes the zero-reference reopen race;
+     /// keeping only the latest left Session bounds native resident history.
+     recent_session_view: Option<(api::SessionId, RetainedRecentSession)>,
+     running_turn_start_ms: Option<i64>,
+-    running_turn_id: Option<u64>,
+     session_runtime: Option<SessionRuntimeOwner>,
+     session_generation: u64,
+     active_workspace_hint: Option<WorkspaceSessionHint>,
+     reference: Option<SessionReference>,
+     terminals: Option<Arc<ClientTerminals>>,
+     session_list_subscription: Option<Box<dyn Fn() + Send + Sync + 'static>>,
+     error: Option<String>,
+     backend_state: Option<launch::BackendState>,
+     backend_revision: u64,
+     revision: u64,
+-    main_selection: Option<Arc<MainSelectionStore>>,
+ }
+ 
+ fn runtime_event(entry: &api::SessionEventLikeEntry) -> BrowserEvent {
+     match entry {
+--
+-            submission.content.clone(),
++            content,
+             submission.mode,
+             None,
+             Some(submission.request_id.clone()),
+         )
+         .await
+ }
+ 
+ fn retain_recent_session_view(
+@@ -2154,26 +1848,18 @@ fn install_session_runtime(
+             || runtime
+                 .active_workspace_hint
+                 .as_ref()
+                 .map(|hint| &hint.session_id)
+                 != Some(&session_id);
+         if replace_hint {
+             runtime.active_workspace_hint = workspace_hint;
+         }
+-        if let Some(selection) = &runtime.main_selection {
+-            selection.set(MainSelection {
+-                session_id: Some(session_id.clone()),
+-                subagent_address: sessions.subagent_address(&session_id),
+-            });
+-        }
+         runtime.error = None;
+-        runtime.running_turn_id = None;
+-        runtime.running_turn_start_ms = None;
+-        runtime.replace_window(Arc::new(Vec::new()), ComposerProjectionValues::default());
++        runtime.replace_window(Vec::new(), ComposerProjectionValues::default());
+--
+ ) -> Result<WorkspaceSessionHint, String> {
+     let workspace_snapshot = workspaces.snapshot();
+     let workspace = workspace_snapshot
+@@ -2810,27 +2362,16 @@ fn workspace_location_for_session(
+     let cwd = select_session_directory(sessions, session_id)?;
+     workspace_snapshot
+         .items
+         .iter()
+         .find(|workspace| workspace.path == cwd)
+         .map(|workspace| (workspace.workspace_id.clone(), workspace.path.clone()))
+ }
+ 
+-fn workspace_picker_selection(
+-    pending: Option<&str>,
+-    located: Option<String>,
+-    active_hint: Option<&str>,
+-) -> Option<String> {
+-    pending
+-        .map(str::to_owned)
+-        .or(located)
+-        .or_else(|| active_hint.map(str::to_owned))
+-}
+-
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ enum FileWorkspaceTarget {
+--
++    composer_attachment_session: Option<String>,
+     command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
+     command_catalog_loading: BTreeSet<String>,
+     skill_catalog: BTreeMap<String, Vec<NativeSkillEntry>>,
+     skill_catalog_loading: BTreeSet<String>,
+     command_menu_candidates: Rc<
+         RefCell<
+             Vec<(
+                 NativeCommandDescriptor,
+@@ -4458,16 +4586,17 @@ struct HarnessShell {
+     running_clock_active: Cell<bool>,
+     workspace_browser: Entity<WorkspaceBrowser>,
+     workspace_picker: Option<Entity<WorkspacePicker>>,
+     workspace_picker_subscription: Option<Subscription>,
+     workspace_picker_open: bool,
+     pending_workspace_id: Option<String>,
+     hero_dispatch: Rc<dyn Fn(HeroGesture, &mut Window, &mut App)>,
+     right_sidebar: Entity<SidebarRightView>,
++    right_dockkit: NativeDockkitAdapter,
+     workspace_snapshot: BrowserSnapshot,
+     workspace_view_store: WorkspaceViewStore,
+     workspace_dirty: bool,
+     workspace_notice: Option<String>,
+     workspace_notice_generation: u64,
+     workspace_notice_timer: Option<Task<()>>,
+     session_rename_dialog: Entity<SessionRenameView>,
+     workspace_dialogs: Entity<WorkspaceDialogsView>,
+--
+                 InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+                 InputBarEvent::UploadsHeld(text) => {
+                     let text = text.to_string();
+@@ -4913,36 +5070,47 @@ impl HarnessShell {
+                 InputBarEvent::ToggleCommandMenu => {
+                     let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+                     window.focus(&focus);
+                     this.toggle_composer_command_menu(cx);
+                 }
+                 InputBarEvent::CommandMenuKey(key) => {
+                     this.handle_command_menu_key(key, cx);
+                 }
+-                InputBarEvent::Escape(escape) => {
+-                    let key_event = KeyDownEvent {
+-                        keystroke: gpui::Keystroke {
+-                            key: "escape".into(),
+-                            key_char: None,
+-                            modifiers: gpui::Modifiers {
+-                                control: escape.control,
+-                                alt: escape.alt,
+-                                shift: escape.shift,
+-                                platform: escape.platform,
+-                                function: false,
+-                            },
+-                        },
+-                        is_held: escape.held,
+-                    };
+-                    this.escape_key_down(&key_event, window, cx);
+-                }
+                 InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
+             },
+         );
++
++        let goal_projection = Rc::new(RefCell::new(None));
++        let goal_projection_slot = Rc::new(RefCell::new(SlotSnapshot::Loading));
++        let goal_current_ref = Rc::new(RefCell::new(None));
++        let goal_running = Rc::new(Cell::new(false));
++        let goal_session_id = Rc::new(RefCell::new(String::new()));
++        let goal_activation_bus = Rc::new(GoalActivationBus::new());
++        let goal_activation_host = Rc::new(NativeGoalActivationHost {
++            projection: goal_projection.clone(),
++            running: goal_running.clone(),
+--
++            composer_attachment_session: None,
+             command_catalog: BTreeMap::new(),
+             command_catalog_loading: BTreeSet::new(),
+             skill_catalog: BTreeMap::new(),
+             skill_catalog_loading: BTreeSet::new(),
+             command_menu_candidates: Rc::new(RefCell::new(Vec::new())),
+             command_menu_highlight: 0,
+             command_menu_dismissed: None,
+             reference_menu: Rc::new(RefCell::new(None)),
+@@ -5995,16 +6147,17 @@ impl HarnessShell {
+             running_clock_active: Cell::new(false),
+             workspace_browser,
+             workspace_picker: None,
+             workspace_picker_subscription: None,
+             workspace_picker_open: false,
+             pending_workspace_id: None,
+             hero_dispatch,
+             right_sidebar,
++            right_dockkit: NativeDockkitAdapter::new(),
+             workspace_snapshot,
+             workspace_view_store,
+             workspace_dirty: false,
+             workspace_notice: None,
+             workspace_notice_generation: 0,
+             workspace_notice_timer: None,
+             session_rename_dialog,
+             workspace_dialogs,
+--
+             .setting("ui-chat", "performanceUsage")
+             .and_then(Value::as_str)
+@@ -9122,24 +9373,16 @@ impl HarnessShell {
+         let identity = gpui_key_identity(&event.keystroke);
+         if self.shortcut_recording_active
+             || identity.code.is_empty()
+             || identity.composition
+             || identity.alt_graph
+         {
+             return;
+         }
+-        // Oracle stop-shortcut input is fixed window input, not a bubble-phase
+-        // fallback after editable children. Route Escape during capture so an
+-        // input/search/edit surface cannot consume the first press before the
+-        // double-press sequence sees it.
+-        if identity.code == "Escape" {
+-            self.escape_key_down(event, window, cx);
+-            return;
+-        }
+         if matches!(
+             identity.code.as_str(),
+             "ControlLeft"
+                 | "ControlRight"
+                 | "AltLeft"
+                 | "AltRight"
+                 | "ShiftLeft"
+                 | "ShiftRight"
+@@ -9303,169 +9546,26 @@ impl HarnessShell {
+--
+-            || (SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+-                == SidebarPresentation::Drawer
+-                && self.sidebar_open)
+-    }
+-
+     fn escape_key_down(
+         &mut self,
+         event: &KeyDownEvent,
+         window: &mut Window,
+         cx: &mut Context<Self>,
+     ) {
+-        let identity = gpui_key_identity(&event.keystroke);
+-        if identity.code != "Escape" {
+-            return;
+-        }
+-        stop_trace(format!(
+-            "escape key target resolution start held={} composing={}",
+-            event.is_held, identity.composition
+-        ));
+-        let modifiers = event.keystroke.modifiers;
+-        let plain = !event.is_held
+-            && !identity.composition
+-            && !modifiers.control
+-            && !modifiers.alt
+-            && !modifiers.shift
+-            && !modifiers.platform;
+-        // Browser menu/dialog handlers run before fixed window input and mark
+-        // Escape default-prevented. Preserve that ownership explicitly so an
+-        // open shell surface is closed rather than arming turn cancellation.
+-        if plain && self.escape_close_surface_open(window) {
+-            self.stop_sequence.reset();
++        if gpui_key_identity(&event.keystroke).code == "Escape" {
+             self.close_drawer_surface(window, cx);
+             cx.stop_propagation();
+-            return;
+-        }
+-        let region = self.shortcut_region(window, cx);
+-        if region == ShortcutRegion::Terminal {
+-            stop_trace("escape filtered region=Terminal; sequence reset without consumption");
+-            self.stop_sequence.reset();
+-            return;
+         }
+-        let filtered = event.is_held
+-            || identity.composition
+--
+                     .or_else(|| recent_workspace_id(&workspace_snapshot.items, &session_list))
+             };
+             let mut target = target;
+             if target.is_none() {
+                 let workspace_snapshot = workspaces.snapshot();
+                 let session_list = sessions.list_snapshot();
+                 if workspace_snapshot.items.is_empty() && session_list.ids.is_empty() {
+                     if let workspace_api::RemoteResult::Ok(Some(value)) =
+@@ -10714,30 +10895,26 @@ impl HarnessShell {
+         cx.notify();
+     }
+ 
+     fn workspace_choice_projection(&self, cx: &App) -> (Vec<WorkspaceChoice>, Option<String>) {
+         let runtime = self.runtime.read(cx);
+         let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
+         let sessions = runtime.sessions.as_ref().map(|model| model.list_snapshot());
+         let active = runtime.active_session_id.clone();
+-        let active_hint = runtime.active_workspace_hint.clone();
+-        let located = workspaces.as_ref().and_then(|snapshot| {
+-            sessions.as_ref().and_then(|list| {
+-                active.as_ref().and_then(|session| {
+-                    workspace_location_for_session(snapshot, list, session)
+-                        .map(|(workspace_id, _)| workspace_id)
++        let selected = self.pending_workspace_id.clone().or_else(|| {
++            workspaces.as_ref().and_then(|snapshot| {
++                sessions.as_ref().and_then(|list| {
++                    active.as_ref().and_then(|session| {
++                        workspace_location_for_session(snapshot, list, session)
++                            .map(|(workspace_id, _)| workspace_id)
++                    })
+                 })
+             })
+         });
+-        let selected = workspace_picker_selection(
+-            self.pending_workspace_id.as_deref(),
+-            located,
+-            active_hint.as_ref().map(|hint| hint.workspace_id.as_str()),
+-        );
+         let choices = workspaces
+             .map(|snapshot| {
+                 snapshot
+                     .items
+                     .iter()
+                     .map(|workspace| WorkspaceChoice {
+                         id: workspace.workspace_id.clone(),
+                         title: workspace.title.clone(),
+@@ -10874,22 +11051,16 @@ impl HarnessShell {
+         }
+         self.rebind_file_workspace(
+             workspace_snapshot.as_ref(),
+             &api_list,
+             active_session_id.as_ref(),
+             active_workspace_hint.as_ref(),
+             cx,
+         );
+-        if self.workspace_picker_open
+-            && let Some(picker) = self.workspace_picker.clone()
+-        {
+-            let (choices, _) = self.workspace_choice_projection(cx);
+-            picker.update(cx, |picker, cx| picker.replace_choices(choices, cx));
+-        }
+     }
+ 
+     fn invalidate_file_workspace(&mut self, cx: &mut Context<Self>) {
+         self.file_workspace_generation = self.file_workspace_generation.wrapping_add(1);
+         self.scan_generation = self.scan_generation.wrapping_add(1);
+         self.document_generation = self.document_generation.wrapping_add(1);
+         self.search_generation = self.search_generation.wrapping_add(1);
+         self.scan_pending = false;
+@@ -10961,16 +11132,17 @@ impl HarnessShell {
+             None => {
+                 *self.open_path_cell.borrow_mut() = None;
+--
+             command_menu_open: slash_trigger_open || reference_trigger_open,
+-            enter_claimed: (slash_trigger_open
+-                && !self.command_menu_candidates.borrow().is_empty()
+-                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+-                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+-                    !menu.loading
+-                        && !menu.rows.is_empty()
+-                        && self.reference_menu_highlight < menu.rows.len()
+-                }),
++            enter_claimed: slash_trigger_open || reference_trigger_open,
+             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+             workspace_trigger_available: true,
+             workspace_picker_open: self.workspace_picker_open,
+             prompt_denied: false,
+             cancel_denied: false,
+-            upload_denied: self.composer_upload_denied,
+-            file_intake_available: session_present && self.composer_controller.is_some(),
+-            uploads_pending,
+-            uploads_held_text: uploads_held_text.into(),
++            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
++            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
++            uploads_pending: composer_uploads_pending,
++            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+             notice: None,
+             toast: None,
+--
+-        // directory basename, then raw id; never transcript content chrome.
+-        let title: SharedString = {
+-            let runtime_state = self.runtime.read(cx);
+-            runtime_state
+-                .active_session_id
+-                .as_ref()
+-                .map(|id| {
+-                    let summary = runtime_state
+-                        .sessions
+-                        .as_ref()
+-                        .and_then(|sessions| sessions.list_snapshot().by_id.get(id).cloned());
+-                    let hint_path = runtime_state
+-                        .active_workspace_hint
+-                        .as_ref()
+-                        .filter(|hint| hint.session_id == *id)
+-                        .map(|hint| hint.path.as_str());
+-                    SharedString::from(oracle_session_display_title(
+-                        summary
+-                            .as_ref()
+-                            .and_then(|summary| summary.title.as_deref()),
+-                        summary.as_ref().and_then(|summary| summary.cwd.as_deref()),
+-                        hint_path,
+-                        &id.to_string(),
+-                    ))
+-                })
+--
+                 .min_w_0()
++                .px(px(conv::HERO_PADDING_X))
+                 .child(
+                     div()
+                         .flex()
+                         .flex_col()
+                         .items_center()
+                         .gap(px(8.0))
+                         .pb(px(32.0))
+                         .w_full()
+@@ -19709,17 +19495,31 @@ impl HarnessShell {
+                                 .child(workspace_chip)
+                                 .when_some(self.workspace_picker.clone(), |row, picker| {
+                                     row.child(
+                                         div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+                                     )
+                                 }),
+                         )
+                         .child(self.agent_preset_seat.clone())
+-                        .child(self.composer(true, column, &snapshot, window, cx)),
++                        .child({
++                            let shell = cx.weak_entity();
++                            div()
++                                .size_full()
++                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
++                                    style.bg(gpui::blue().opacity(0.08))
++                                })
++                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
++                                    let paths = paths.paths().to_vec();
++                                    let _ = shell.update(cx, |this, cx| {
++                                        this.intake_composer_paths(&paths, cx);
+--
+                 MouseButton::Left,
+                 cx.listener(|this, _, _, cx| {
+                     if InputModality::set(cx, InputModality::Pointer) {
+@@ -21119,32 +20985,16 @@ fn focus_primary_window(
+         Some(window) => {
+             let _ = window.update(cx, |_, window, _| window.activate_window());
+         }
+         None => open_main_window(runtime, host_bridge, cx),
+     }
+     cx.activate(true);
+ }
+ 
+-/// Startup keymap. Escape is deliberately absent: matching gpui actions are
+-/// dispatched before key-event listeners, so a CloseDrawer binding consumes the
+-/// fixed Conversation stop sequence before capture routing can observe it.
+-fn initial_shell_key_bindings() -> Vec<KeyBinding> {
+-    vec![
+-        KeyBinding::new("secondary-b", ToggleSidebar, None),
+-        KeyBinding::new("secondary-n", NewSession, None),
+-        KeyBinding::new("tab", FocusNext, None),
+-        KeyBinding::new("shift-tab", FocusPrevious, None),
+-        KeyBinding::new("secondary-j", ToggleTerminal, None),
+-        KeyBinding::new("ctrl-`", NewTerminal, None),
+-        KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+-        KeyBinding::new("cmd-q", Quit, None),
+--
+             .expect("composer prompt admission succeeds");
+ 
+@@ -22807,85 +22624,16 @@ mod composer_placeholder_tests {
+                 Some(true),
+                 false,
+             ),
+             ComposerPlaceholderMode::Session
+         );
+     }
+ }
+ 
+-#[cfg(test)]
+-mod workspace_picker_selection_tests {
+-    use super::*;
+-
+-    #[test]
+-    fn active_workspace_hint_fills_the_membership_hydration_gap() {
+-        assert_eq!(
+-            workspace_picker_selection(None, None, Some("workspace-live")),
+-            Some("workspace-live".to_owned())
+-        );
+-    }
+-
+-    #[test]
+-    fn workspace_membership_wins_over_the_creation_hint_once_hydrated() {
+-        assert_eq!(
+-            workspace_picker_selection(
+-                None,
+-                Some("workspace-hydrated".to_owned()),
+-                Some("workspace-stale-hint"),
+-            ),
+-            Some("workspace-hydrated".to_owned())
+-        );
+-    }
+-
+-    #[test]
+-    fn pending_user_choice_wins_while_the_pick_is_connecting() {
+-        assert_eq!(
+-            workspace_picker_selection(
+-                Some("workspace-picked"),
+-                Some("workspace-hydrated".to_owned()),
+-                Some("workspace-hint"),
+-            ),
+-            Some("workspace-picked".to_owned())
+-        );
+-    }
+-}
+-
+-#[cfg(test)]
+-mod stop_sequence_configuration_tests {
+-    use super::*;
+--
+-            stop_sequence_interval_ms(Some(&json!(2_147_483_647_u64))),
+-            500
+-        );
+-        assert_eq!(stop_sequence_interval_ms(Some(&json!("1250"))), 500);
+-    }
+-
+-    #[test]
+-    fn startup_keymap_does_not_bind_escape_as_an_action() {
+-        assert!(
+-            initial_shell_key_bindings()
+-                .iter()
+-                .all(|binding| !format!("{binding:?}").contains("escape")),
+-            "Escape must reach capture key routing instead of a preempting keymap action"
+-        );
+-    }
+-}
+-
+ #[cfg(test)]
+ mod terminal_shell_bounds_tests {
+     use super::*;
+ 
+     fn shell(name: &str, bytes: usize) -> HostTerminalShell {
+         HostTerminalShell {
+             path: format!("/bin/{name}"),
+             args: vec!["x".repeat(bytes)],
+--
+ //!
+ //! Decision logic is kept platform-neutral in [`derive_input_bar`] and the
+ //! intake/image-label helpers. The GPUI entity below owns only focusable text
+ //! presentation, pointer/keyboard gestures, slot invocation, localized copy,
+ //! and exact InputBar/ConversationRoot geometry.
+ 
+ use std::cell::Cell;
+-use std::path::PathBuf;
+ use std::rc::Rc;
+ use std::time::Duration;
+ 
+-use dsh_ui_prelude::composer::{
+-    ComposerClipboardImage, ComposerEscapeKey, ComposerInput, ComposerInputEvent, Draft,
+-};
++use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
+ use dsh_ui_prelude::gpui::{
+-    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, ExternalPaths,
+-    FocusHandle, Focusable, KeyDownEvent, Render, SharedString, Stateful, Subscription,
+-    Transformation, Window, div, prelude::*, px, radians, svg,
++    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, FocusHandle, Focusable,
++    KeyDownEvent, Render, SharedString, Stateful, Subscription, Transformation, Window, div,
++    prelude::*, px, radians, svg,
+ };
+ use dsh_ui_prelude::icons::icon_asset_path;
+ use dsh_ui_prelude::metrics::{composer as composer_metrics, radius};
+ use dsh_ui_prelude::{ActiveTheme, IconWeight, icon};
+ 
+--
+         mode: InputSubmitMode,
+         source: SubmissionSource,
+     },
+     /// Empty-draft accelerated Enter asks the owner to steer every pending queue row.
+     SteerQueue,
+     /// Enter is held by unfinished/failed uploads; payload is the exact localized explanation.
+     UploadsHeld(SharedString),
+     Stop,
+     RetryContinuation,
+     ToggleCommandMenu,
+     /// Keyboard navigation while a trigger menu owns the composer.
+     CommandMenuKey(String),
+-    /// Escape reached the focused composer editor.
+-    Escape(ComposerEscapeKey),
+     RequestWorkspace,
+ }
+ 
+ /// Complete construction/update inputs for the composer bar.
+ pub struct InputBarProps {
+     pub facts: InputBarFacts,
+     pub variant: InputBarVariant,
+     pub language: SharedString,
+@@ -563,17 +508,16 @@ pub struct InputBarProps {
+ pub struct InputBar {
+     props: InputBarProps,
+     editor: EntityInput,
+     subscription: Subscription,
+--
+         let editor = cx.new(|cx| {
+             let mut input = ComposerInput::new(Draft::new(&props.facts.draft), "", cx);
+             let submit_gate = Rc::clone(&can_submit);
+             input.set_can_submit(move |_| submit_gate.get());
+             let enter_gate = Rc::clone(&enter_claimed);
+             input.set_enter_arbitration(move |_| enter_gate.get());
+-            let menu_gate = Rc::clone(&menu_open);
+-            input.set_menu_open(move |_| menu_gate.get());
+             input
+         });
+         let subscription =
+             cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
+                 ComposerInputEvent::DraftChanged => {
+                     let text = editor.read(cx).draft().text().to_owned();
+                     this.props.facts.draft = text.clone();
+                     cx.emit(InputBarEvent::DraftChanged(text));
+@@ -651,38 +573,28 @@ impl InputBar {
+                             cx.emit(InputBarEvent::Submit {
+                                 draft,
+                                 mode,
+                                 source: SubmissionSource::Enter,
+                             });
+                         }
+                     }
+                 }
+-                ComposerInputEvent::PasteImages(images) => {
+-                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+-                }
+-                ComposerInputEvent::CommandKey(key) => {
+-                    cx.emit(InputBarEvent::CommandMenuKey(key.clone()));
+-                }
+-                ComposerInputEvent::Escape(escape) => {
+-                    cx.emit(InputBarEvent::Escape(*escape));
+-                }
+             });
+         let applied_draft_rev = props.facts.draft_rev;
+         let mut context_meter = ContextMeterState::default();
+         context_meter.update(props.facts.context_pressure, props.facts.context_breakdown);
+         Self {
+             props,
+             editor,
+             subscription,
+             applied_draft_rev,
+             context_meter,
+             can_submit,
+--
+             .mx_auto()
+             .flex()
+             .flex_col()
+             .gap(px(composer_metrics::CARD_GAP))
+             .pt(px(composer_metrics::CARD_PADDING_TOP))
+@@ -1023,22 +935,16 @@ impl Render for InputBar {
+                     }),
+                 )
+             })
+             .when(decision.workspace_trigger, |card| {
+                 card.on_click(cx.listener(|this, _, window, cx| {
+                     window.focus(&this.workspace_focus);
+                     cx.emit(InputBarEvent::RequestWorkspace);
+                 }))
+-            })
+-            .when(decision.can_accept_drop, |card| {
+-                card.on_drop(cx.listener(|_, paths: &ExternalPaths, _, cx| {
+-                    cx.emit(InputBarEvent::ExternalFiles(paths.paths().to_vec()));
+-                    cx.stop_propagation();
+-                }))
+             });
+         if decision.workspace_trigger {
+             card = card.child(
+                 div()
+                     .absolute()
+--
+diff --git a/rust/crates/client/ui-workspace/src/units/u163a/view.rs b/rust/crates/client/ui-workspace/src/units/u163a/view.rs
+index 5ef4de6e5..2fc8418d6 100644
+--- a/rust/crates/client/ui-workspace/src/units/u163a/view.rs
++++ b/rust/crates/client/ui-workspace/src/units/u163a/view.rs
+@@ -605,19 +605,16 @@ impl WorkspacePicker {
+     }
+ 
+     pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+         self.add_busy = busy;
+         cx.notify();
+     }
+ 
+     pub fn replace_choices(&mut self, choices: Vec<WorkspaceChoice>, cx: &mut Context<Self>) {
+-        if self.choices == choices {
+-            return;
+-        }
+         self.choices = choices;
+         self.refresh_rows(cx);
+     }
+ 
+     fn refresh_rows(&mut self, cx: &mut Context<Self>) {
+         // The real Window is required for focus-preserving row replacement; the
+         // next render performs it. Notify now so that render is scheduled.
+         cx.notify();
+diff --git a/rust/crates/ui-prelude/src/composer_view.rs b/rust/crates/ui-prelude/src/composer_view.rs
+--
+ };
+ 
+ use super::{Draft, EnterAction, EnterGesture, Motion};
+ use crate::theme::Theme;
+ 
+-#[derive(Clone, Debug, PartialEq, Eq)]
+-pub struct ComposerClipboardImage {
+-    pub media_type: String,
+-    pub bytes: Vec<u8>,
+-}
+-
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+-pub struct ComposerEscapeKey {
+-    pub held: bool,
+-    pub composing: bool,
+-    pub control: bool,
+-    pub alt: bool,
+-    pub shift: bool,
+-    pub platform: bool,
+-}
+-
+-#[derive(Clone, Debug, PartialEq, Eq)]
+ pub enum ComposerInputEvent {
+     DraftChanged,
+-    Submit {
+-        modified: bool,
+-    },
+-    PasteImages(Vec<ComposerClipboardImage>),
+-    /// A trigger/completion menu owns this navigation key.
+-    CommandKey(String),
+-    /// Escape reached the focused composer without a menu claim.
+-    Escape(ComposerEscapeKey),
++    Submit { modified: bool },
+ }
+ 
+ type DraftGate = Box<dyn FnMut(&Draft) -> bool>;
+ 
+ /// Focusable plain-text input. The owner decides if submission is available,
+ /// handles submit events, and decides when to clear or replace the draft.
+ pub struct ComposerInput {
+     draft: Draft,
+     focus: FocusHandle,
+     placeholder: SharedString,
+     layout: Option<DraftLayout>,
+--
+         self.claim_enter = Box::new(claim);
+     }
+ 
+-    /// Return true while a trigger/completion menu owns navigation keys.
+-    pub fn set_menu_open(&mut self, open: impl FnMut(&Draft) -> bool + 'static) {
+-        self.menu_open = Box::new(open);
+-    }
+-
+     fn edited(&mut self, changed: bool, cx: &mut Context<Self>) {
+         self.preferred_x = None;
+         if changed {
+             self.layout = None;
+             cx.emit(ComposerInputEvent::DraftChanged);
+         }
+         cx.notify();
+     }
+ 
+     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+         let key = event.keystroke.key.as_str();
+         let mods = event.keystroke.modifiers;
+-        // Trigger/completion overlays are rendered by the InputBar owner, outside
+-        // this editor entity. GPUI key propagation does not cross that entity
+-        // boundary into the owner, so the focused editor publishes their owned
+-        // keys explicitly instead of relying on bubble propagation.
+-        let menu_open = (self.menu_open)(&self.draft) && !self.draft.composition_guard();
+-        if menu_open {
+-            let menu_key = match key {
+-                "up" | "down" | "escape" => Some(key),
+-                "tab" if mods.shift || (self.claim_enter)(&self.draft) => {
+-                    Some(if mods.shift { "tabBack" } else { "tab" })
+-                }
+-                _ => None,
+-            };
+-            if let Some(menu_key) = menu_key {
+-                cx.emit(ComposerInputEvent::CommandKey(menu_key.to_owned()));
+-                window.prevent_default();
+-                cx.stop_propagation();
+-                return;
+-            }
+-        }
+-        if key == "escape" {
+-            cx.emit(ComposerInputEvent::Escape(ComposerEscapeKey {
+-                held: event.is_held,
+-                composing: self.draft.is_composing(),
+-                control: mods.control,
+-                alt: mods.alt,
+-                shift: mods.shift,
+-                platform: mods.platform,
+-            }));
+-            window.prevent_default();
+-            cx.stop_propagation();
+-            return;
+-        }
+-        let mut overlay_claimed_enter = false;
+--
+             if gesture.resolve() == EnterAction::Consume {
+-                gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);
+-                overlay_claimed_enter = gesture.claimed_by_overlay;
++                gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);
+                 if !gesture.claimed_by_overlay && !gesture.repeat {
+                     gesture.can_submit = (self.can_submit)(&self.draft);
+                 }
+             }
+             match gesture.resolve() {
+                 EnterAction::Pass => return,
+-                EnterAction::Consume => {
+-                    if overlay_claimed_enter {
+-                        cx.emit(ComposerInputEvent::CommandKey("enter".to_owned()));
+-                    }
+-                }
++                EnterAction::Consume => {}
+                 EnterAction::Newline => {
+                     let changed = self.draft.insert("\n");
+                     self.edited(changed, cx);
+                 }
+                 EnterAction::Submit { modified } => {
+                     cx.emit(ComposerInputEvent::Submit { modified })
+                 }
+             }
+@@ -287,50 +196,29 @@ impl ComposerInput {
+                         ));
+                         if key == "x" {
+                             changed = self.draft.delete(Motion::Left);
+                         }
+                     }
+                     false
+                 }
+                 "v" if shortcut && !mods.alt && !mods.shift => {
+-                    if let Some(item) = cx.read_from_clipboard() {
+-                        let images = item
+-                            .entries()
+-                            .iter()
+-                            .filter_map(|entry| match entry {
+-                                ClipboardEntry::Image(image) => Some(ComposerClipboardImage {
+-                                    media_type: image.format.mime_type().to_owned(),
+-                                    bytes: image.bytes.clone(),
+-                                }),
+-                                ClipboardEntry::String(_) => None,
+-                            })
+-                            .collect::<Vec<_>>();
+-                        if !images.is_empty() {
+-                            cx.emit(ComposerInputEvent::PasteImages(images));
+-                        }
+-                        if let Some(text) = item.text() {
+-                            changed = self.draft.insert(&text);
+-                        }
++                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
++                        changed = self.draft.insert(&text);
+                     }
+                     false
+                 }
+                 _ => return,
+             };
+             if !vertical {

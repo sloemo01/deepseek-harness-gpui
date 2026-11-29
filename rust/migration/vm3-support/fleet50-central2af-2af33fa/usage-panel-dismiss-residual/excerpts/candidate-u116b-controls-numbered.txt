@@ -1,0 +1,74 @@
+     1	//! Small native control adapters shared by this unit's rows.
+     2	
+     3	use dsh_ui_prelude::gpui::prelude::*;
+     4	use std::rc::Rc;
+     5	
+     6	use dsh_ui_prelude::gpui::{
+     7	    AnyElement, App, Div, ElementId, IntoElement, Render, SharedString, Stateful, Window, div, px,
+     8	};
+     9	use dsh_ui_prelude::{ActiveTheme, FluentBuilder, FocusRing};
+    10	
+    11	/// Callback used by row-local disclosure and action controls.
+    12	pub type RowCallback = Rc<dyn Fn(&mut Window, &mut App)>;
+    13	
+    14	/// Keyboard- and pointer-operable row control. Enter and Space activate once;
+    15	/// held key repeats do not, matching the browser button activation shape.
+    16	pub fn action_control(
+    17	    id: impl Into<ElementId>,
+    18	    element: Div,
+    19	    action: RowCallback,
+    20	    cx: &App,
+    21	) -> Stateful<Div> {
+    22	    let click = action.clone();
+    23	    element
+    24	        .id(id)
+    25	        .focusable()
+    26	        .tab_index(0)
+    27	        .focus_ring(cx)
+    28	        .cursor_pointer()
+    29	        .on_click(move |_, window, cx| click(window, cx))
+    30	        .on_key_down(move |event, window, cx| {
+    31	            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+    32	                cx.stop_propagation();
+    33	                action(window, cx);
+    34	            }
+    35	        })
+    36	}
+    37	
+    38	/// Non-interactive container used when a source row is explicitly not expandable.
+    39	pub fn static_control(element: Div) -> Div {
+    40	    element
+    41	}
+    42	
+    43	/// Compact product tooltip matching the shared primitive surface.
+    44	pub struct TextTooltip(pub SharedString);
+    45	
+    46	impl Render for TextTooltip {
+    47	    fn render(
+    48	        &mut self,
+    49	        _: &mut Window,
+    50	        cx: &mut dsh_ui_prelude::gpui::Context<Self>,
+    51	    ) -> impl IntoElement {
+    52	        let palette = cx.theme().palette;
+    53	        div()
+    54	            .rounded(px(8.0))
+    55	            .max_w(px(360.0))
+    56	            .px(px(8.0))
+    57	            .py(px(4.0))
+    58	            .text_size(px(12.0))
+    59	            .bg(palette.alias_tooltip_bg)
+    60	            .text_color(palette.alias_tooltip_label)
+    61	            .child(self.0.clone())
+    62	    }
+    63	}
+    64	
+    65	/// Attach a plain text tooltip whose copy is resolved when GPUI requests it.
+    66	pub fn with_tooltip(element: Stateful<Div>, label: impl Into<SharedString>) -> Stateful<Div> {
+    67	    let label = label.into();
+    68	    element.tooltip(move |_, cx| cx.new(|_| TextTooltip(label.clone())).into())
+    69	}
+    70	
+    71	/// Render optional inline content without forcing callers to know GPUI's builder type.
+    72	pub fn optional_children(element: Div, children: Vec<AnyElement>) -> Div {
+    73	    element.when(!children.is_empty(), |element| element.children(children))
+    74	}

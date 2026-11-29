@@ -1,0 +1,80 @@
+{
+  "active_render_path": "terminal_sidebar() invokes terminal_pane() at main.rs:15127,15184,15232; terminal_pane() starts at main.rs:15361 and contains the else-branch guide construction at main.rs:16153-16588.",
+  "browser_guide_card_present": false,
+  "candidate_card_order": [
+    "Workspace files",
+    "New terminal",
+    "More tools"
+  ],
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "candidate_main_sha256": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc",
+  "exact_source_method": "git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs",
+  "fleet45_comparison": {
+    "guide_segment_candidate_sha256": "359d5b802778680a52676b824823d3a77fece67c7f920a92a434a10562d256f4",
+    "guide_segment_change_summary": "Only artwork construction changed to guide_artwork/icon assets and files click added sync_workspace_watch; card set/order, hardcoded shortcut keys, centering, and More placement are unchanged.",
+    "guide_segment_changed": true,
+    "guide_segment_diff_file": "fleet45-to-candidate-guide-diff.txt",
+    "guide_segment_fleet45_sha256": "a1d87e5f63e5022df85070ab7efacbb76449e4887df89fa564fc1f35273fed27",
+    "open_dock_page_byte_identical": true,
+    "open_dock_page_sha256": "7741b7ac7fd5ca489a7384482894efecfd306fdb2ce048b74f43f81af571ff0c"
+  },
+  "generated_at": "2026-11-29T08:46:58Z",
+  "lane": "right-sidebar-start-cards-residual",
+  "oracle_card_order_before_more": [
+    "Workspace files",
+    "New terminal",
+    "Browser"
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_references": {
+    "browser_entry": "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25",
+    "card_geometry": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:41-84",
+    "files_entry": "packages/client/ui-sidebar-files/src/client/definition.tsx:31-38",
+    "files_shortcut": "packages/client/ui-sidebar-files/src/client/index.ts:131-139",
+    "guide_open_close": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142",
+    "guide_render_order": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-173",
+    "registry_sort": "packages/client/ui-sidebar-right/src/client/tab-registry.ts:407-412",
+    "safe_center": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-20",
+    "terminal_entry": "packages/client/ui-sidebar-terminal/src/client/index.ts:72-75"
+  },
+  "oracle_required_visible_order": [
+    "Workspace files",
+    "New terminal",
+    "Browser",
+    "More tools"
+  ],
+  "positions": {
+    "browser_copy_in_main": null,
+    "browser_guide_card_id": null,
+    "browser_tabstrip_icon_only": 15574,
+    "existing_page_early_return": 13890,
+    "files_card_id": 16374,
+    "files_keys_rendered": 16428,
+    "files_mac_hardcoded_keys": 16364,
+    "files_nonmac_hardcoded_keys": 16366,
+    "guide_close": 13904,
+    "guide_justify_center": 16161,
+    "guide_scroll_id": 16165,
+    "guide_start": 16156,
+    "more_card_id": 16465,
+    "open_dock_page": 13878,
+    "terminal_card_id": 16433,
+    "terminal_keys_rendered": 16462,
+    "terminal_pane_fn": 15361,
+    "terminal_sidebar_invokes_terminal_pane": [
+      15127,
+      15184,
+      15232
+    ],
+    "toggle_files_keybindings": [
+      21009,
+      21065
+    ],
+    "trailing_lift": 16587
+  },
+  "runtime_manifest": {
+    "checked_at": "2026-11-29T08:46:58Z",
+    "exists": false,
+    "path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json"
+  }
+}

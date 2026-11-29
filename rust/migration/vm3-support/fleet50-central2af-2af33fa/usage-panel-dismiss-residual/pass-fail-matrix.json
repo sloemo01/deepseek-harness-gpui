@@ -1,0 +1,113 @@
+{
+  "generated_at": "2026-11-29T08:45:55.402053+00:00",
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "matrix": [
+    {
+      "behavior": "Detail row set/order/content: model?, cacheHit?, input, cacheRead?, cacheWrite?, output(+reasoning suffix)",
+      "verdict": "pass",
+      "evidence": "candidate usage.rs:40-110 mechanically matches oracle TurnUsagePanel.tsx:68-104; optional facts omitted rather than invented"
+    },
+    {
+      "behavior": "Exact counts in dialog and compact total in trigger; cache-hit rounding; reasoning suffix separation",
+      "verdict": "pass",
+      "evidence": "candidate usage.rs:12-26 and 61-109; oracle TurnUsagePanel.tsx:18-23,34-38,75-103"
+    },
+    {
+      "behavior": "Usage pill only rendered in detailed mode and only for closing/token-usage data",
+      "verdict": "pass",
+      "evidence": "candidate turn_tail.rs:157-174; detailed_usage gate and token_usage presence"
+    },
+    {
+      "behavior": "Mouse trigger activation is completed click, not pointerdown",
+      "verdict": "pass",
+      "evidence": "candidate controls.rs:29 uses on_click; oracle TurnUsagePanel.tsx:47 uses click"
+    },
+    {
+      "behavior": "Trigger click toggles open state",
+      "verdict": "pass",
+      "evidence": "candidate main.rs:19928-19930 insert/remove; oracle TurnUsagePanel.tsx:47 setOpen(!open)"
+    },
+    {
+      "behavior": "Press-drag-release-away leaves an already-open panel open",
+      "verdict": "pass",
+      "fleet45_overlap": "fleet45 D6 fixed",
+      "evidence": "fleet45 mousedown outside-close was removed; candidate has no pointerdown close in usage.rs and activates only through on_click, matching oracle root-inside pointerdown/no-click-away behavior"
+    },
+    {
+      "behavior": "Outside pointerdown closes panel",
+      "verdict": "fail",
+      "defect": "F50-D1",
+      "fleet45_overlap": "new regression; fleet45 PASS stale",
+      "evidence": "oracle stat-dialog.ts:33 + primitive:24-31; candidate has no outside-close listener"
+    },
+    {
+      "behavior": "Outside capture click without pointerdown closes panel (keyboard sibling activation)",
+      "verdict": "fail",
+      "defect": "F50-D1/F50-D3",
+      "fleet45_overlap": "residual/worsened",
+      "evidence": "oracle stat-dialog.ts:39-47; candidate no capture click listener"
+    },
+    {
+      "behavior": "Same-trigger completed click after an outside close does not reopen incorrectly",
+      "verdict": "blocked-indeterminate",
+      "evidence": "The antecedent outside close cannot occur in candidate because F50-D1 removes outside dismissal; direct trigger toggle itself is simple insert/remove."
+    },
+    {
+      "behavior": "Plain unmodified Escape closes panel",
+      "verdict": "fail",
+      "defect": "F50-D2",
+      "fleet45_overlap": "residual/worsened",
+      "evidence": "oracle stat-dialog.ts:36-38; candidate escape_key_down main.rs:9554-9564 never clears usage_open_turns"
+    },
+    {
+      "behavior": "Escape with modifiers/held/composition/terminal-region focus/active modal matches oracle",
+      "verdict": "fail",
+      "defect": "F50-D2",
+      "fleet45_overlap": "fleet45 D7 residual but now all Escape paths fail",
+      "evidence": "candidate has no usage close on any Escape path"
+    },
+    {
+      "behavior": "Keyboard activation of sibling trigger leaves exactly one panel open",
+      "verdict": "fail",
+      "defect": "F50-D3",
+      "fleet45_overlap": "fleet45 D3 residual",
+      "evidence": "candidate uses multi-member BTreeSet and evicts only at resource cap, main.rs:19928-19936"
+    },
+    {
+      "behavior": "Mouse activation of sibling trigger leaves exactly one panel open",
+      "verdict": "fail",
+      "defect": "F50-D1/F50-D3",
+      "fleet45_overlap": "regression from fleet45 mouse-sibling PASS",
+      "evidence": "no outside pointerdown/click close remains in candidate"
+    },
+    {
+      "behavior": "Browser-native keyboard timing (notably Space keyup activation)",
+      "verdict": "fail",
+      "defect": "F50-D5",
+      "fleet45_overlap": "fleet45 timing PASS stale/incorrect",
+      "evidence": "oracle native button only onClick; candidate controls.rs:30-34 activates Space on keydown"
+    },
+    {
+      "behavior": "Panel clamps/flips within viewport and scrolls long content",
+      "verdict": "fail",
+      "defect": "F50-D4",
+      "fleet45_overlap": "fleet45 D4 residual unchanged",
+      "evidence": "oracle css:24-34,106-149; candidate fixed absolute bottom/left usage.rs:245-250"
+    },
+    {
+      "behavior": "Session switch/replacement clears stale usage panels",
+      "verdict": "pass",
+      "evidence": "candidate main.rs:10751,11927,20349 clear usage_open_turns on start/select/session-id replacement"
+    },
+    {
+      "behavior": "Runtime interaction/screenshot confirmation",
+      "verdict": "blocked",
+      "evidence": "/Users/devin/dsh-fleet50-runtime/build-manifest.json and even runtime/build-log paths absent; no stale binary used; see logs/runtime-blocked.json"
+    }
+  ],
+  "summary": {
+    "pass": 7,
+    "fail": 8,
+    "blocked_or_indeterminate": 2
+  }
+}

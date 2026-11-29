@@ -1,0 +1,61 @@
+--- ComposerFileIntake
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:913:pub struct ComposerFileIntakeTarget {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:919:pub type ComposerFileIntakeDisposer = Box<dyn FnOnce() + Send>;
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:921:pub type ComposerFileIntake =
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:922:    Arc<dyn Fn(ComposerFileIntakeTarget) -> ComposerFileIntakeDisposer + Send + Sync>;
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:928:    pub register_file_intake: ComposerFileIntake,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:30:pub trait ComposerFileIntakeTarget {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:56:pub struct ComposerFileIntake {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:64:    targets: Vec<Arc<dyn ComposerFileIntakeTarget>>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:68:impl ComposerFileIntake {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:71:    pub fn register(&mut self, target: Arc<dyn ComposerFileIntakeTarget>) -> impl FnMut() + use<> {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:116:    ) -> impl Iterator<Item = &'a Arc<dyn ComposerFileIntakeTarget>> {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:121:    pub fn paste_target(&self) -> Option<Arc<dyn ComposerFileIntakeTarget>> {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:181:    impl ComposerFileIntakeTarget for Target {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:216:        let mut intake = ComposerFileIntake::default();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:245:        let mut intake = ComposerFileIntake::default();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/mod.rs:9:    ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent, clipboard_files,
+--- PasteEvent
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:48:pub struct PasteEvent {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:138:    pub fn paste(&self, event: PasteEvent) -> bool {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:234:        assert!(intake.paste(PasteEvent {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:254:        assert!(!intake.paste(PasteEvent {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:259:        assert!(!intake.paste(PasteEvent {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:264:        assert!(intake.paste(PasteEvent {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u125a/mod.rs:9:    ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent, clipboard_files,
+--- classify_file_intake
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+--- install_host_path_bridge
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:33:pub fn install_host_path_bridge(bridge: Arc<dyn HostPathBridge>) {
+--- \.on_drop
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/desktop/src/units/u018a/presentation.rs:135:        if let Some(on_drop) = self.on_drop.take() {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:19510:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:20078:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:137:        let dropped = s.on_drop(vec!["/tmp/a.rs".into()]);
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-settings-models/src/units/u150a/model_rows.rs:686:                .on_drop(cx.listener(move |view, drag: &DraggedModel, _, cx| {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-settings-models/src/units/u155b/catalog_view.rs:656:                .on_drop(cx.listener(move |view, drag: &DraggedModel, _, cx| {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-subagent/src/units/u156b/view.rs:129:        zone = zone.on_drop(
+--- drag_enter
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/browser.rs:298:    let drag_enter = Closure::wrap(Box::new(move |event: DragEvent| {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/browser.rs:310:        document.add_event_listener_with_callback("dragenter", drag_enter.as_ref().unchecked_ref());
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/browser.rs:405:    drag_enter.forget();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/units/u146a/view.rs:230:    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:30:    pub fn on_drag_enter(&mut self) {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:133:        s.on_drag_enter();
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:134:        s.on_drag_enter();
+--- drop_items
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/units/u146a/view.rs:249:    pub fn drop_items<T>(
+--- AttachmentView
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:86:    Attachment as ComposerAttachmentProjection, AttachmentEvent, AttachmentView,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:4563:    composer_attachment_view: Entity<AttachmentView>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:4983:            AttachmentView::new(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/units/u146a/README.md:5:Mount `AttachmentView` as a composer rail or a message gallery. Supply thumbnail and original images from the authorized loader, and route `AttachmentEvent` retry and removal requests back to the conversation owner. The window owner forwards native drag events and uses the returned `Intake` to dispatch accepted uploads.
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:17:    Attachment, AttachmentEvent, AttachmentView, MessageImageGallery, Presentation, Upload,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/units/u146a/view.rs:138:pub struct AttachmentView {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/units/u146a/view.rs:155:impl EventEmitter<AttachmentEvent> for AttachmentView {}
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/units/u146a/view.rs:157:impl AttachmentView {
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/units/u146a/view.rs:838:/// geometry/preview presentation to [`AttachmentView`].
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/units/u146a/view.rs:842:    view: Entity<AttachmentView>,
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/units/u146a/view.rs:854:            AttachmentView::new(
+2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1245:impl Render for AttachmentView {

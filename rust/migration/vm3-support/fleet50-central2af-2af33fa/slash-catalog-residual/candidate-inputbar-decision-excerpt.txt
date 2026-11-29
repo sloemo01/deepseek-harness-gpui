@@ -1,0 +1,64 @@
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:153-167 at 2af33fae601a4cfcadca2582fa313f4737286564
+   153	pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+   154	    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+   155	    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+   156	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+   157	    let locked = disabled;
+   158	    let model_seat_locked = facts.removed || facts.inert || !live;
+   159	    let machine_busy = matches!(
+   160	        facts.phase,
+   161	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+   162	    );
+   163	    let sending = facts.phase == InputPhase::Sending;
+   164	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+   165	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+   166	    let editable = live && !locked && !machine_busy;
+   167	    let steering_available = !facts.subagent || facts.continuable_subagent;
+
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:700-716 at 2af33fae601a4cfcadca2582fa313f4737286564
+   700	            button = button
+   701	                .tooltip(move |_, cx| cx.new(|_| ComposerTooltip(tooltip_label.clone())).into());
+   702	        }
+   703	        button.child(div().hidden().child(label))
+   704	    }
+   705	
+   706	    fn render_slot(
+   707	        &self,
+   708	        slot: InputBarSlot,
+   709	        locked: bool,
+   710	        viewport: PopoverViewport,
+   711	        cx: &App,
+   712	    ) -> Option<AnyElement> {
+   713	        self.props
+   714	            .render_slot
+   715	            .as_ref()
+   716	            .and_then(|render| render(slot, locked, viewport, cx))
+
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:800-812 at 2af33fae601a4cfcadca2582fa313f4737286564
+   800	                    .line_height(px(18.0))
+   801	                    .text_color(palette.alias_state_error_primary)
+   802	                    .child(icon("warning-outline").size(14.0))
+   803	                    .child(text.clone()),
+   804	            );
+   805	        }
+   806	
+   807	        let input_present = facts.live_input && facts.session_present;
+   808	        let overlay = if facts.session_present {
+   809	            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx)
+   810	        } else {
+   811	            None
+   812	        };
+
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:753-764 at 2af33fae601a4cfcadca2582fa313f4737286564
+   753	            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+   754	                if !this.props.facts.command_menu_open {
+   755	                    return;
+   756	                }
+   757	                let key = event.keystroke.key.as_str();
+   758	                if matches!(
+   759	                    key,
+   760	                    "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+   761	                ) {
+   762	                    cx.stop_propagation();
+   763	                    cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+   764	                }

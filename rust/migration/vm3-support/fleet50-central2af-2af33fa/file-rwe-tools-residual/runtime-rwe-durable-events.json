@@ -1,0 +1,349 @@
+[
+  {
+    "seq": 0,
+    "type": "agent/inbox/spliced",
+    "time": 1795942953969
+  },
+  {
+    "seq": 1,
+    "type": "turn/start",
+    "time": 1795942953969
+  },
+  {
+    "seq": 2,
+    "type": "agent/inbox/spliced",
+    "time": 1795942953969
+  },
+  {
+    "seq": 3,
+    "type": "step/start",
+    "time": 1795942953969
+  },
+  {
+    "seq": 4,
+    "type": "system/message",
+    "time": 1795942953970
+  },
+  {
+    "seq": 5,
+    "type": "user/message",
+    "time": 1795942953970
+  },
+  {
+    "seq": 6,
+    "type": "request/header",
+    "time": 1795942953970
+  },
+  {
+    "seq": 7,
+    "type": "session/title",
+    "time": 1795942953970
+  },
+  {
+    "seq": 8,
+    "type": "session/title-llm-request",
+    "time": 1795942953970
+  },
+  {
+    "seq": 9,
+    "type": "session/title-llm-request",
+    "time": 1795942953971
+  },
+  {
+    "seq": 10,
+    "type": "assistant/message",
+    "time": 1795942954574,
+    "data": {
+      "turn": 1,
+      "step": 1,
+      "message": {
+        "id": "2585ec71-83e2-4f3e-a400-0df905fa7936",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool-call",
+            "id": "call-48e6e192-4eb8-403d-a09f-dcb1ce9aeb17",
+            "name": "file",
+            "arguments": "{\"operation\":\"write\",\"path\":\"probe.py\",\"content\":\"alpha\\nbeta\\ngamma\\n\"}"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "nvidia-nim",
+          "model": "nvidia/nemotron-3.5-bolt-e4b"
+        }
+      },
+      "stream": [
+        {
+          "type": "tool-call-chunks",
+          "time0": 1795942954563,
+          "index": 2,
+          "dt": [],
+          "id": "call-48e6e192-4eb8-403d-a09f-dcb1ce9aeb17",
+          "name": "file",
+          "args": [
+            "{\"operation\":\"write\",\"path\":\"probe.py\",\"content\":\"alpha\\nbeta\\ngamma\\n\"}"
+          ]
+        },
+        {
+          "type": "chunk",
+          "time": 1795942954574,
+          "chunk": {
+            "type": "block-end",
+            "index": 2,
+            "block": {
+              "type": "tool-call",
+              "id": "call-48e6e192-4eb8-403d-a09f-dcb1ce9aeb17",
+              "name": "file",
+              "arguments": "{\"operation\":\"write\",\"path\":\"probe.py\",\"content\":\"alpha\\nbeta\\ngamma\\n\"}"
+            }
+          }
+        },
+        {
+          "type": "chunk",
+          "time": 1795942954574,
+          "chunk": {
+            "type": "usage",
+            "usage": {
+              "inputTokens": 274,
+              "outputTokens": 32,
+              "totalTokens": 306
+            }
+          }
+        },
+        {
+          "type": "chunk",
+          "time": 1795942954574,
+          "chunk": {
+            "type": "finish",
+            "reason": {
+              "kind": "tool-calls"
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 274,
+        "outputTokens": 32,
+        "totalTokens": 306
+      }
+    }
+  },
+  {
+    "seq": 11,
+    "type": "tool/call",
+    "time": 1795942954575,
+    "name": "file",
+    "callId": "call-48e6e192-4eb8-403d-a09f-dcb1ce9aeb17",
+    "arguments": "{\"operation\":\"write\",\"path\":\"probe.py\",\"content\":\"alpha\\nbeta\\ngamma\\n\"}"
+  },
+  {
+    "seq": 12,
+    "type": "tool/result",
+    "time": 1795942954575,
+    "callId": "call-48e6e192-4eb8-403d-a09f-dcb1ce9aeb17",
+    "isError": true,
+    "meta": null,
+    "error": {
+      "name": "ToolNotFoundError",
+      "code": "UNKNOWN_TOOL"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Error: unknown tool \"file\""
+      }
+    ]
+  },
+  {
+    "seq": 13,
+    "type": "step/end",
+    "time": 1795942954575
+  },
+  {
+    "seq": 14,
+    "type": "step/start",
+    "time": 1795942954576
+  },
+  {
+    "seq": 15,
+    "type": "session/title",
+    "time": 1795942954717
+  },
+  {
+    "seq": 16,
+    "type": "session/title",
+    "time": 1795942954720
+  },
+  {
+    "seq": 17,
+    "type": "assistant/message",
+    "time": 1795942955319,
+    "data": {
+      "turn": 1,
+      "step": 2,
+      "message": {
+        "id": "6b071279-c826-4515-b3a2-ec75f5a1bcbb",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "The request cannot be completed because the available tools do not include a `file` tool with the specified operations (write, read, edit, overwrite). The available tool is `bash`, which was explicitly forbidden to use in the instructions."
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "nvidia-nim",
+          "model": "nvidia/nemotron-3.5-bolt-e4b"
+        }
+      },
+      "stream": [
+        {
+          "type": "text-chunks",
+          "time0": 1795942954845,
+          "index": 1,
+          "dt": [
+            0,
+            0,
+            6,
+            10,
+            11,
+            11,
+            10,
+            11,
+            58,
+            0,
+            0,
+            0,
+            0,
+            5,
+            11,
+            11,
+            19,
+            2,
+            11,
+            10,
+            11,
+            13,
+            8,
+            10,
+            11,
+            11,
+            10,
+            10,
+            12,
+            10,
+            10,
+            11,
+            11,
+            10,
+            11,
+            10,
+            11,
+            11,
+            11,
+            10,
+            10,
+            11,
+            11,
+            11,
+            10,
+            11
+          ],
+          "texts": [
+            "The",
+            " request",
+            " cannot",
+            " be",
+            " completed",
+            " because",
+            " the",
+            " available",
+            " tools",
+            " do",
+            " not",
+            " include",
+            " a",
+            " `",
+            "file",
+            "`",
+            " tool",
+            " with",
+            " the",
+            " specified",
+            " operations",
+            " (",
+            "write",
+            ",",
+            " read",
+            ",",
+            " edit",
+            ",",
+            " overwrite",
+            ").",
+            " The",
+            " available",
+            " tool",
+            " is",
+            " `",
+            "bash",
+            "`,",
+            " which",
+            " was",
+            " explicitly",
+            " forbidden",
+            " to",
+            " use",
+            " in",
+            " the",
+            " instructions",
+            "."
+          ]
+        },
+        {
+          "type": "chunk",
+          "time": 1795942955318,
+          "chunk": {
+            "type": "usage",
+            "usage": {
+              "inputTokens": 67,
+              "outputTokens": 48,
+              "totalTokens": 371
+            }
+          }
+        },
+        {
+          "type": "chunk",
+          "time": 1795942955318,
+          "chunk": {
+            "type": "finish",
+            "reason": {
+              "kind": "stop"
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 67,
+        "outputTokens": 48,
+        "totalTokens": 371
+      }
+    }
+  },
+  {
+    "seq": 18,
+    "type": "step/end",
+    "time": 1795942955319
+  },
+  {
+    "seq": 19,
+    "type": "turn/end",
+    "time": 1795942955319,
+    "data": {
+      "turn": 1,
+      "reason": {
+        "kind": "completed"
+      }
+    }
+  }
+]

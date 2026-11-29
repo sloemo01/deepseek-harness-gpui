@@ -1,0 +1,29 @@
+{
+  "policy": "poll no more than once per minute while static comparison proceeded; stop after static validation rather than consume shared fleet time for a failure already proven by immutable source",
+  "polls": [
+    {
+      "utc": "2026-11-29T08:43:15Z",
+      "path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+      "exists": false,
+      "method": "shell test -f"
+    },
+    {
+      "utc": "2026-11-29T08:46:58Z",
+      "path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+      "exists": false,
+      "method": "static_validate.py pathlib.Path.exists at completion"
+    },
+    {
+      "utc": "2026-11-29T08:47:06Z",
+      "path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+      "exists": false,
+      "method": "shell test -f"
+    },
+    {
+      "utc": "2026-11-29T08:49:45Z",
+      "path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+      "exists": false,
+      "method": "shell test -f"
+    }
+  ]
+}

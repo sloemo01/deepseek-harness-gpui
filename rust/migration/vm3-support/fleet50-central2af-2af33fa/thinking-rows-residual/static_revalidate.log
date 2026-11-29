@@ -1,0 +1,12 @@
+{
+  "binary_verified": false,
+  "checks": 19,
+  "failing_checks": 17,
+  "main_sections_equal_fleet48": {
+    "chat_preference_settings_exact_text_equal_fleet48": true,
+    "flat_pipeline_exact_text_equal_fleet48": true,
+    "process_interaction_exact_text_equal_fleet48": true
+  },
+  "manifest_exists": false,
+  "passing_checks": 2
+}

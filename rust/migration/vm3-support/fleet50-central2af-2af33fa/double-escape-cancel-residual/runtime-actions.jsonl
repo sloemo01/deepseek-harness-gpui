@@ -1,0 +1,29 @@
+{"action": "runtime_script_start", "utc": "2026-11-29T09:03:41.019396Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T08:54:13.563823+00:00", "utc": "2026-11-29T09:03:41.068541Z"}
+{"action": "lock_busy", "owner": "lane=choose-workspace-picker pid=39784 token=1795942838977084000 acquired=2026-11-29T09:03:31.760083Z", "utc": "2026-11-29T09:03:41.068665Z"}
+{"action": "lock_acquired", "pid": 61860, "utc": "2026-11-29T09:03:44.324251Z"}
+{"action": "mock_launch", "pid": 61916, "port": 49377, "utc": "2026-11-29T09:03:44.326496Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet50-runtime/dsh-gpui", "launch_utc": "2026-11-29T09:03:44.582052Z", "utc": "2026-11-29T09:03:44.582174Z"}
+{"action": "launched", "launched_at": "2026-11-29T09:03:44.585351Z", "pid": 61917, "utc": "2026-11-29T09:03:44.585400Z"}
+{"action": "backend_ready_wait", "ready": true, "returncode": null, "utc": "2026-11-29T09:04:00.717474Z"}
+{"action": "screenshot", "bytes": 73373, "file": "01-initial.png", "screenshot_utc": "2026-11-29T09:04:04.020424Z", "sha256": "310fe736d601878641573c8a03f4c749d4ebfda28c753e757499df2dc166f701", "utc": "2026-11-29T09:04:04.020479Z", "window": [160, 190, 1280, 820], "window_id": "969"}
+{"action": "click", "label": "hero-composer-focus", "rx": 0.55, "ry": 0.48, "utc": "2026-11-29T09:04:04.153609Z", "x": 864, "y": 584}
+{"action": "type", "label": "primary", "text": "ESCAPETEST PRIMARY WRITE EVERY INTEGER FROM 1 THROUGH 1000 ONE PER LINE WITH NO ELLIPSIS NO ABBREVIATION NO SUMMARY CONTINUE UNTIL 1000 DO NOT USE TOOLS", "utc": "2026-11-29T09:04:04.445163Z"}
+{"action": "enter", "label": "primary-submit", "utc": "2026-11-29T09:04:04.779550Z"}
+{"action": "wait_satisfied", "event_summary": {"assistant_interrupted": false, "files": [{"chars": 3530, "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-96be3e29-9420-45ec-90dd-57641612d097/session.v4.jsonl.zstd"}], "primary_prompt_events": 4, "turn_end_reasons": [], "turn_start": 1}, "label": "primary-stream-started", "mock_counts": {"client_closed": 0, "request_complete": 0, "request_start": 0}, "utc": "2026-11-29T09:04:04.946429Z"}
+{"action": "screenshot", "bytes": 79604, "file": "02-live-stream-before-escape.png", "screenshot_utc": "2026-11-29T09:04:09.005996Z", "sha256": "71d8424b5be145667f6bb08ed0fbdef367c750cfec5c92859d6a02a064030ed8", "utc": "2026-11-29T09:04:09.006052Z", "window": [0, 0, 0, 0], "window_id": "969"}
+{"action": "before_double_escape", "event_summary": {"assistant_interrupted": false, "files": [{"chars": 3797, "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-96be3e29-9420-45ec-90dd-57641612d097/session.v4.jsonl.zstd"}], "primary_prompt_events": 4, "turn_end_reasons": [], "turn_start": 1}, "mock_counts": {"client_closed": 0, "request_complete": 0, "request_start": 0}, "utc": "2026-11-29T09:04:09.009535Z"}
+{"action": "escape_before", "label": "first-escape", "utc": "2026-11-29T09:04:09.009679Z"}
+{"action": "escape_after", "label": "first-escape", "utc": "2026-11-29T09:04:09.092245Z"}
+{"action": "escape_before", "label": "second-escape-within-500ms", "utc": "2026-11-29T09:04:09.214431Z"}
+{"action": "escape_after", "label": "second-escape-within-500ms", "utc": "2026-11-29T09:04:09.291979Z"}
+{"action": "screenshot", "bytes": 79604, "file": "03-after-double-escape.png", "screenshot_utc": "2026-11-29T09:04:14.669227Z", "sha256": "71d8424b5be145667f6bb08ed0fbdef367c750cfec5c92859d6a02a064030ed8", "utc": "2026-11-29T09:04:14.669291Z", "window": [0, 0, 0, 0], "window_id": "969"}
+{"action": "after_double_escape", "event_summary": {"assistant_interrupted": false, "files": [{"chars": 3797, "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-96be3e29-9420-45ec-90dd-57641612d097/session.v4.jsonl.zstd"}], "primary_prompt_events": 4, "turn_end_reasons": [], "turn_start": 1}, "mock_counts": {"client_closed": 0, "request_complete": 0, "request_start": 0}, "utc": "2026-11-29T09:04:14.673416Z"}
+{"action": "blue_detection_before_control_stop", "circular": [], "components": [], "height": 820, "utc": "2026-11-29T09:04:15.091683Z", "width": 1280}
+{"action": "click", "label": "control-visible-stop-fallback", "rx": 0.858, "ry": 0.939, "utc": "2026-11-29T09:04:16.717299Z", "x": 0, "y": 0}
+{"action": "wait_timeout", "event_summary": {"assistant_interrupted": false, "files": [{"chars": 3797, "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-96be3e29-9420-45ec-90dd-57641612d097/session.v4.jsonl.zstd"}], "primary_prompt_events": 4, "turn_end_reasons": [], "turn_start": 1}, "label": "control-stop-cancelled", "mock_counts": {"client_closed": 0, "request_complete": 0, "request_start": 0}, "utc": "2026-11-29T09:04:22.876257Z"}
+{"action": "screenshot", "bytes": 79604, "file": "04-after-control-stop.png", "screenshot_utc": "2026-11-29T09:04:25.727585Z", "sha256": "71d8424b5be145667f6bb08ed0fbdef367c750cfec5c92859d6a02a064030ed8", "utc": "2026-11-29T09:04:25.727655Z", "window": [0, 0, 0, 0], "window_id": "969"}
+{"action": "runtime_verdict", "assistant_interrupted": false, "control_stop_cancelled": false, "escape_cancelled": false, "expected_oracle_escape_cancelled": true, "generated_at": "2026-11-29T09:04:25.736896Z", "interpretation": "double Escape did not cancel the live stream", "runtime_matches_oracle": false, "utc": "2026-11-29T09:04:25.737056Z"}
+{"action": "runtime_done", "utc": "2026-11-29T09:04:25.737109Z"}
+{"action": "kill_tree", "pids": [61923, 62114, 61917], "utc": "2026-11-29T09:04:25.745965Z"}
+{"action": "lock_release", "pid": 61860, "utc": "2026-11-29T09:04:26.969504Z"}

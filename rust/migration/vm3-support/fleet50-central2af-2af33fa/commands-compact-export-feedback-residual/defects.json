@@ -1,0 +1,126 @@
+[
+  {
+    "id": "CEF50-01",
+    "severity": "critical",
+    "classification": "new at 2af33fae; supersedes fleet45 execution evidence",
+    "surface": "all slash-command execution",
+    "title": "commands/execute is not composed and the two command registries are disconnected",
+    "reproduction": "Launch the desktop/GPUI host, create or open a session, and submit /compact, /feedback text, or /export. The GPUI client posts to commands/execute, but exact candidate migration documentation and dispatcher composition show no implementation; the request cannot reach any command handler.",
+    "evidence": [
+      "rust/migration/validation/gpui-desktop-backend-contract.md:35,65 states commands/execute is consumed but not composed and requires a production CommandAgent adapter.",
+      "rust/apps/dsh/src/desktop_remote.rs:748-823 composes only dispatcher-inventory unary endpoints; the dispatcher inventory has commands/list but no commands/execute.",
+      "rust/apps/web/src/backend.rs:2219-2223,2544,5063-5070 creates a backend-private CommandRuntime solely for commands/list.",
+      "rust/crates/boot/app-boot/src/units/u093a/factories.rs:982-1014 creates a separate boot-profile CommandRuntime and mirror. No production code connects this registry to the backend registry or install_desktop_remote.",
+      "commands.log exact grep for \"commands\", \"execute\" and commands/execute server composition returned no production hit."
+    ],
+    "oracle_ref": "packages/interaction/commands/src/index.ts:314-320,360-430 expose @Remote list and execute with lifecycle logging.",
+    "impact": "No slash command, including compact, feedback, export, or an unmatched command probe, can execute through the production GPUI remote path. This is worse than fleet45, where a direct endpoint existed and returned handler-level results."
+  },
+  {
+    "id": "CEF50-02",
+    "severity": "major",
+    "classification": "fleet45 CEF-01 residual but changed",
+    "surface": "/compact execution",
+    "title": "the compact handler cannot run oracle semantics through the hollow command mirror",
+    "reproduction": "Even after composing commands/execute, register the legacy command-compact plugin and invoke /compact. The mirrored invocation supplies a plain object containing only agent/session ids, not the oracle Agent; ctx.compaction is also absent or a methodless placeholder in the JS worker, so compactNow cannot be called.",
+    "evidence": [
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:83-100 deliberately projects agent as only id/sessionId/session.id.",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:5942-5963 passes that plain object directly as invocation.agent.",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:4708-4773 installs projections only for tools/systemPrompt/commands/sessionProjections/workingDirectory/connection/webServer/llm/approval/credentials/agents/subagents; compaction has no faithful projection.",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:4798-4809 returns scope data or {} for a named but unprojected service, never the live native compaction service."
+    ],
+    "oracle_ref": "packages/compaction/command-compact/src/index.ts:60-79 calls ctx.compaction.compactNow(invocation.agent, invocation.signal, invocation.commandId) and returns exact success/error results; :69 expects a fresh session to return \"No compactable history yet.\"",
+    "impact": "The fleet45 unsupported direct handler is gone, but production compact remains non-oracle and nonfunctional rather than fixed."
+  },
+  {
+    "id": "CEF50-03",
+    "severity": "major",
+    "classification": "fleet45 CEF-02 residual but changed",
+    "surface": "/feedback execution and durable event",
+    "title": "the feedback handler cannot append feedback/record through the mirrored hollow Session",
+    "reproduction": "Even after composing commands/execute, invoke /feedback hello through the mirrored legacy plugin. executeFeedbackCommand calls invocation.agent.session.append; the mirrored session object has only an id property, so the append method does not exist and no durable feedback/record event is written.",
+    "evidence": [
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:83-100 creates session as a plain object with only id.",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:5955-5962 forwards it unmodified to the legacy handler.",
+      "The fleet45 direct Rust handler and its literal anonymous/feedback-kind implementation were deleted with rust/apps/web/src/command_handlers.rs, but no faithful production replacement is exposed."
+    ],
+    "oracle_ref": "packages/feedback/command-feedback/src/index.ts:59-64 appends feedback/record; :74-82 returns feedback acknowledgement with getOrCreateAnonymousUserId; :118-127 registers the command with recordInput:false.",
+    "impact": "The durable oracle feedback contract remains absent. This is not proof of the old literal anonymous result, but it is still a failure, now earlier in execution."
+  },
+  {
+    "id": "CEF50-04",
+    "severity": "major",
+    "classification": "fleet45 CEF-03 residual",
+    "surface": "detached unmatched admission",
+    "title": "GPUI detached command execution still discards Ok(false)",
+    "reproduction": "Race or alter composition so a visible bare no-input command is not admitted by the Host, then type or menu-pick it. session.command returns Ok(false), but execute_command_line handles only Err(error); the false admission is dropped with no local unknown/malformed notice.",
+    "evidence": [
+      "rust/apps/dsh-gpui/src/main.rs:12116-12136 executes session.command(line).await inside `if let Err(error)` and has no Ok(false) branch.",
+      "rust/crates/api/session-controller/src/units/u003/session.rs:650-670 maps the wire result to bool.",
+      "rust/crates/client/ui-commands/src/units/u144b/surface.rs:601-623 has the correct admit_outcome mapper (None -> unknown or malformed command), but the GPUI production function does not use it."
+    ],
+    "oracle_ref": "packages/client/ui-commands/src/client/service.ts maps an undefined host result to an error outcome and surfaces detached admission failure (fleet45 oracle comparison; unchanged in oracle 4b399c39).",
+    "impact": "When commands/execute is eventually composed, unmatched admission remains silent on exactly the detached no-input path."
+  },
+  {
+    "id": "CEF50-05",
+    "severity": "major",
+    "classification": "fleet45 CEF-04 residual",
+    "surface": "/export post-success behavior",
+    "title": "successful /export has no GPUI command/executed download/modal hook",
+    "reproduction": "Submit bare /export in GPUI. Even assuming command execution succeeds, the GPUI detached execution path performs no post-success action and exact production grep finds no command/executed listener in the GPUI/desktop host path.",
+    "evidence": [
+      "rust/apps/dsh-gpui/src/main.rs:12116-12136 only awaits session.command and records transport errors.",
+      "commands.log exact grep for command/executed under rust/apps/dsh-gpui, rust/apps/web/src, and rust/apps/dsh/src returned no production hit.",
+      "The Rust client port is not used by GPUI and does not implement the oracle browser download controller."
+    ],
+    "oracle_ref": "packages/session-query/session-log-export/src/client/index.ts:82-84 listens for successful command/executed export acknowledgements and invokes controller.download; controller.ts:113-126 HEADs includeDescendants=true and invokes browser save/modal behavior.",
+    "impact": "The textual success acknowledgement cannot initiate the oracle ZIP download/modal flow in GPUI."
+  },
+  {
+    "id": "CEF50-06",
+    "severity": "major",
+    "classification": "fleet45 CEF-05 residual",
+    "surface": "session-menu download artifact",
+    "title": "Download session log still writes fixed pretty JSON instead of the oracle ZIP flow",
+    "reproduction": "Open a GPUI session header/menu and choose Download session log. The candidate serializes the in-memory snapshot and writes/overwrites $HOME/Downloads/dsh-session-log.json, ignoring write failure, instead of starting the authenticated includeDescendants ZIP download/save flow.",
+    "evidence": [
+      "rust/apps/dsh-gpui/src/main.rs:20139-20149 builds serde_json::to_string_pretty(&snapshot) and writes dsh-session-log.json.",
+      "The same menu block performs no HEAD/GET export route call, no descendant/attachment inclusion, and no error surface."
+    ],
+    "oracle_ref": "packages/session-query/session-log-export/src/client/index.ts:62-71 registers the sessionHeader download action through SessionLogDownloadController; controller.ts:113-126 performs the oracle includeDescendants=true ZIP download flow.",
+    "impact": "Users receive a fixed JSON file with different content, durability, error, and artifact semantics from the oracle ZIP archive."
+  },
+  {
+    "id": "CEF50-07",
+    "severity": "major",
+    "classification": "fleet45 CEF-06 changed/superseded; production archive path still defective",
+    "surface": "export ZIP route/archive generation",
+    "title": "the legacy export route cannot access faithful export services and its streaming response is fully buffered across the JS bridge",
+    "reproduction": "Register/run the oracle session-log-export legacy module through the hybrid profile and request /api/session.export?sessionId=<id>&includeDescendants=true. In the JS worker ctx.get(sessionQuery/sessionPersistence/attachments) is absent or a methodless placeholder rather than the live native service, so archive generation cannot faithfully read/flush/stream the log. If a Response is produced, serializeWebRouteResponse awaits response.arrayBuffer(), buffering the whole ZIP before base64 IPC and Rust reassembly.",
+    "evidence": [
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:4708-4773 has no sessionQuery, sessionPersistence, attachments, sessions, or sessionPersistence projection.",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:4798-4809 falls back to scope data or `{}` for named services, not live methods.",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:5995-5999 uses `await response.arrayBuffer()` and base64 for the complete body; js_mirror.rs:140-154 decodes another complete body in Rust.",
+      "The inactive Rust-native archive port remains byte-identical and non-oracle, but the production defect has moved to the hybrid bridge path rather than that inactive port."
+    ],
+    "oracle_ref": "packages/session-query/session-log-export/src/index.ts:187-225 requires sessionQuery, sessionPersistence, and attachments, then returns streamSessionLogZip; archive.ts:620-690 streams compressed entries incrementally with bounded backpressure.",
+    "impact": "Even if authentication and client triggering are fixed, the production hybrid route cannot faithfully generate the oracle archive and loses bounded streaming behavior."
+  },
+  {
+    "id": "CEF50-08",
+    "severity": "major",
+    "classification": "fleet45 CEF-07 residual",
+    "surface": "export route authentication",
+    "title": "desktop owner cookie still is not composed as a Connection authentication provider",
+    "reproduction": "Launch desktop-host, create a session using the private desktop owner cookie, then HEAD or GET /api/session.export?sessionId=<id>&includeDescendants=true with the same dsh-desktop-session cookie. The webserver authorization chain has only profile Connection authentication providers; no authentication-desktop provider is composed, so the owner cookie is not accepted.",
+    "evidence": [
+      "rust/apps/dsh/src/desktop.rs:166-168 uses the private secret only for RpcRouter DesktopAdmission.",
+      "rust/apps/dsh/src/desktop.rs:245-253 attaches the composition webserver, while rust/crates/boot/app-boot/src/units/u093a/factories.rs:607-615 installs connection.install_webserver_admission on it.",
+      "commands.log exact grep for authentication-desktop in bundles, boot, and apps/dsh returned no composition hit.",
+      "rust/crates/host/authentication-desktop exists as a migration crate but is not activated by desktop-host."
+    ],
+    "oracle_ref": "packages/host/authentication-desktop/src/index.ts:23-41 creates the owner peer and registers a connection.authentication verifier for the dsh-desktop-session cookie; oracle desktop-host activates that plugin.",
+    "impact": "The oracle owner-credential ZIP route remains unavailable to the desktop owner even before archive generation is reached."
+  }
+]

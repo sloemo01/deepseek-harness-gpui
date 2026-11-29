@@ -1,0 +1,87 @@
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:70-155
+    70	  // Tool-call heads render as tool rows in the chat view's grouping pass, so
+    71	  // a node that is only those heads (or empty) would paint an empty root
+    72	  // between tool groups — skip the shell unless something visible remains.
+    73	  const hasVisible = streaming
+    74	    || interrupted === true
+    75	    || blocks.some(block => block.kind !== 'tool-call')
+    76	  if (!hasVisible) return null
+    77	  const rendered: ReactNode[] = []
+    78	  for (let i = 0; i < blocks.length; i++) {
+    79	    const block = blocks[i]
+    80	    if (block === undefined) continue
+    81	    if (groupPart === 'reasoning' && block.kind !== 'reasoning') continue
+    82	    if (groupPart === 'response' && block.kind === 'reasoning') continue
+    83	    switch (block.kind) {
+    84	      case 'text':
+    85	        rendered.push(
+    86	          <MarkdownText
+    87	            key={i}
+    88	            text={block.text}
+    89	            streaming={streaming}
+    90	            labels={labels}
+    91	            fileMentions={mentions}
+    92	            pathImages={pathImages}
+    93	            textInteractionSource={textInteractionSource}
+    94	          />,
+    95	        )
+    96	        break
+    97	      case 'reasoning':
+    98	        if (block.text.trim() === '') break
+    99	        rendered.push(
+   100	          <ProcessReasoning
+   101	            key={i}
+   102	            hidden={reasoningHidden}
+   103	            reveal={revealProcess}
+   104	            useGroupAction={useGroupAction}
+   105	          >
+   106	            <ReasoningRow text={block.text} running={streaming && i === last} usePresentation={usePresentation}
+   107	              useDisclosure={useDisclosure} renderSlot={renderSlot} textInteractionSource={textInteractionSource} t={t} />
+   108	          </ProcessReasoning>,
+   109	        )
+   110	        break
+   111	      case 'image': {
+   112	        // Consecutive image blocks share one gallery so several images tile
+   113	        // into rows instead of each opening a one-image group of its own.
+   114	        // Keyed by the group's FIRST block index: a streaming append that
+   115	        // extends the group then only grows `images` instead of remounting
+   116	        // the gallery under a shifted key.
+   117	        const start = i
+   118	        const group = [block]
+   119	        while (i + 1 < blocks.length) {
+   120	          const next = blocks[i + 1]
+   121	          if (next === undefined || next.kind !== 'image') break
+   122	          group.push(next)
+   123	          i += 1
+   124	        }
+   125	        rendered.push(
+   126	          <Fragment key={start}>
+   127	            {renderSlot('conversation.chat.message.images', {
+   128	              images: group.map(({ attachment }) => ({ attachment })), loadImage, align: 'start',
+   129	            })}
+   130	          </Fragment>,
+   131	        )
+   132	        break
+   133	      }
+   134	      // Grouped into tool rows by ChatView; hasVisible above skips an empty shell.
+   135	      case 'tool-call':
+   136	        break
+   137	      default:
+   138	        rendered.push(
+   139	          <JsonBlock
+   140	            key={i}
+   141	            label={t('message.unknownBlock')}
+   142	            payload={block.block}
+   143	            truncatedLabel={total => t('json.truncated', { total })}
+   144	          />,
+   145	        )
+   146	    }
+   147	  }
+   148	  return (
+   149	    <div className={css.root} data-streaming={streaming || undefined}>
+   150	      <div className={css.body}>
+   151	        {rendered}
+   152	        {interrupted && (groupPart === undefined || groupPart === 'response'
+   153	          || !blocks.some(block => block.kind !== 'reasoning' && block.kind !== 'tool-call'))
+   154	          && <span className={css.stopped}>{t('message.stopped')}</span>}
+   155	      </div>

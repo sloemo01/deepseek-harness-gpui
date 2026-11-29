@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-11-29T08:44:23.254464+00:00",
+  "commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "greps": [
+    {
+      "label": "selection-key-in-native-app",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E dsh\\.sessions\\.current|restoreSelection|restorationNavigation 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs",
+      "exit": 1,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "planner-consumers",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E UiWorkspaceNavigator|RestorationPlan 2af33fae601a4cfcadca2582fa313f4737286564 -- rust",
+      "exit": 0,
+      "stdout": "2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {\n2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {\n2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:331:    ) -> RestorationPlan {\n2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:333:            return RestorationPlan::RestoreSubagent(address.clone());\n2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:348:                return RestorationPlan::RestoreSession(summary.id.clone());\n2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:365:        RestorationPlan::ConnectWorkspace {\n2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:420:pub enum RestorationPlan {\n2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)\n2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(\n",
+      "stderr": ""
+    },
+    {
+      "label": "subagent-in-native-startup",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n subagent_address 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs",
+      "exit": 0,
+      "stdout": "2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:1784:        .subagent_address(session_id)\n2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:3046:    fn subagent_address(&self, session_id: &str) -> Option<SubagentSessionAddress> {\n2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:3049:            .subagent_address(&api::SessionId::from(session_id))?;\n",
+      "stderr": ""
+    }
+  ]
+}

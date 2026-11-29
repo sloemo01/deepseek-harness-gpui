@@ -1,0 +1,72 @@
+# exact candidate 2af33fae601a4cfcadca2582fa313f4737286564 rust/crates/boot/app-boot/src/units/u093a/host_factories.rs
+# sha256 8ae535d0a2f4909ad8e1caf895a964db91628bc4df6c3b1e463d4731e19dad0c
+
+## lines 100-142
+  100	        }
+  101	    }
+  102	}
+  103	
+  104	struct TypertGatewayPlugin {
+  105	    config: GatewayConfig,
+  106	}
+  107	
+  108	#[async_trait]
+  109	impl Plugin for TypertGatewayPlugin {
+  110	    fn name(&self) -> &'static str {
+  111	        "api-gateway"
+  112	    }
+  113	
+  114	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  115	        if !ctx.has("typert") {
+  116	            return Err(anyhow!("api-gateway requires the typert service"));
+  117	        }
+  118	        let access = ctx
+  119	            .get::<remote_access::RemoteAccessService>("remoteAccess")
+  120	            .ok_or_else(|| anyhow!("api-gateway requires the remoteAccess service"))?;
+  121	        let policy = Arc::new(GatewayAccessPolicy(access));
+  122	        ctx.provide(
+  123	            "typertGateway",
+  124	            Arc::new(TypertGateway::new(self.config.clone(), policy)),
+  125	        )?;
+  126	        Ok(())
+  127	    }
+  128	}
+  129	
+  130	struct TypertGatewayFactory([String; 2]);
+  131	
+  132	impl NativeFactory for TypertGatewayFactory {
+  133	    fn required_services(&self) -> &[String] {
+  134	        &self.0
+  135	    }
+  136	
+  137	    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+  138	        let config = GatewayConfig::resolve(Some(&config)).map_err(|error| anyhow!("{error}"))?;
+  139	        Ok(Arc::new(TypertGatewayPlugin { config }))
+  140	    }
+  141	}
+  142	
+
+## lines 548-570
+  548	}
+  549	
+  550	/// Install product Host factories whose backends expose complete public service behavior.
+  551	pub fn register_host_factories(registry: &mut Registry) {
+  552	    registry.register_default(
+  553	        "@deepseek-ai/dsh-api-remote-access",
+  554	        Arc::new(RemoteAccessFactory),
+  555	    );
+  556	    registry.register_default(
+  557	        "@deepseek-ai/dsh-api-gateway",
+  558	        Arc::new(TypertGatewayFactory([
+  559	            "typert".into(),
+  560	            "remoteAccess".into(),
+  561	        ])),
+  562	    );
+  563	    registry.register_default(
+  564	        "@deepseek-ai/dsh-api-remotes",
+  565	        Arc::new(ApiRemotesFactory(["typertGateway".into()])),
+  566	    );
+  567	    registry.register_default("@deepseek-ai/dsh-otel", Arc::new(OTelFactory));
+  568	    registry.register_default(
+  569	        "@deepseek-ai/dsh-host-product-telemetry-otel",
+  570	        Arc::new(ProductTelemetryFactory(["otel".into()])),

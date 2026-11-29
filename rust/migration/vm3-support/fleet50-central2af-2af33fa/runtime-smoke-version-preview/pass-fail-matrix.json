@@ -1,0 +1,84 @@
+[
+  {
+    "check": "manifest candidate exact",
+    "status": "pass",
+    "evidence": "build-manifest-copy.json candidate_commit=2af33fae601a4cfcadca2582fa313f4737286564; built_at=2026-11-29T08:54:13.563823+00:00"
+  },
+  {
+    "check": "binary sha256/size/mtime freshness",
+    "status": "pass",
+    "evidence": "binary-verification.json/runtime-summary.json: both sha256 and sizes exact"
+  },
+  {
+    "check": "runtime serialization lock discipline",
+    "status": "pass",
+    "evidence": "run_validation acquired /tmp/dsh50-runtime-lock before CLI/GUI, held through measurement, released after cleanup; logs/lock-observation.txt"
+  },
+  {
+    "check": "GPUI launch/no crash/backend ready",
+    "status": "pass",
+    "evidence": "pid 54220 launched 2026-11-29T09:01:51.118190Z; backend Starting/Ready only; alive through interactions; no panic"
+  },
+  {
+    "check": "window geometry and macOS chrome",
+    "status": "pass",
+    "evidence": "pid-owned window 925 x=160 y=190 w=1280 h=820 in every window capture"
+  },
+  {
+    "check": "clean boot/first observable paint",
+    "status": "pass",
+    "evidence": "first pid-owned capture 00a at +0.495s is fully composed shell; no blank frame/torn text/garbled compositing"
+  },
+  {
+    "check": "preview modal atomicity/compositing",
+    "status": "pass-with-sampling-caveat",
+    "evidence": "00a no modal; 00b at +0.709s samples normal opacity/mask entrance and 00c at +0.931s reaches stable final pixels. This matches oracle/Rust normal enter animation; reduced-motion mismatch is RSVP-003."
+  },
+  {
+    "check": "preview copy exactness in source",
+    "status": "pass-static",
+    "evidence": "static-analysis.json copy_comparison exact_match=true for title/body/Continue/error"
+  },
+  {
+    "check": "preview modal initial content completeness",
+    "status": "fail",
+    "defect": "RSVP-001",
+    "evidence": "00c and 04 clip second paragraph and Continue"
+  },
+  {
+    "check": "implicit dismissal blocked (Escape/backdrop)",
+    "status": "pass",
+    "evidence": "05/06 byte-identical to settled modal; runtime-capture-analysis implicit_dismissal_static=true"
+  },
+  {
+    "check": "keyboard containment/inert underlay",
+    "status": "fail",
+    "defect": "RSVP-002",
+    "evidence": "Enter collapses/expands underlying sidebar while modal remains; global action dispatch precedes overlay bubble handler"
+  },
+  {
+    "check": "positive acknowledgement/dismissal path",
+    "status": "fail",
+    "defects": [
+      "RSVP-001",
+      "RSVP-002"
+    ],
+    "evidence": "Continue hidden; Enter activates underlay; 08/09/10 byte-identical"
+  },
+  {
+    "check": "normal enter-motion oracle parity",
+    "status": "pass-static-and-sampled",
+    "evidence": "oracle/Rust both use opacity enter; 00b shows coherent mid-fade composite, no tearing"
+  },
+  {
+    "check": "reduced-motion modal behavior",
+    "status": "fail",
+    "defect": "RSVP-003",
+    "evidence": "main.rs:8651 hardcodes reduce_motion=false"
+  },
+  {
+    "check": "dsh --version oracle behavior",
+    "status": "pass",
+    "evidence": "exit 0, stdout exactly 0.2.3-alpha.2\\n, stderr empty at 2026-11-29T09:01:51.108376Z"
+  }
+]

@@ -1,0 +1,13 @@
+--- lines 1-12 ---
+     1	[package]
+     2	name = "dsh"
+     3	version = "0.0.0"
+     4	edition = "2024"
+     5	license = "MIT"
+     6	publish = false
+     7	
+     8	[[bin]]
+     9	name = "dsh"
+    10	path = "src/main.rs"
+    11	
+    12	[dependencies]

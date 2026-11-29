@@ -1,0 +1,35 @@
+--- lines 24-57 ---
+    24	.mask::after {
+    25	  content: '';
+    26	  position: absolute;
+    27	  inset: 0;
+    28	  background: var(--dsw-alias-bg-mask-1);
+    29	  animation: modalEnter var(--ds-transition-duration) var(--ds-ease-in-out);
+    30	}
+    31	
+    32	/* Dialogs use the prominent elevation on the secondary layer. */
+    33	.dialog {
+    34	  box-sizing: border-box;
+    35	  position: relative;
+    36	  z-index: 1;
+    37	  display: flex;
+    38	  flex-direction: column;
+    39	  gap: 20px;
+    40	  width: min(380px, 100%);
+    41	  padding: 0 0 24px;
+    42	  overflow: hidden;
+    43	  border: 0;
+    44	  border-radius: var(--dsw-radius-panel);
+    45	  background: var(--dsw-alias-bg-layer-2);
+    46	  box-shadow: var(--dsw-elevation-prominent);
+    47	  animation: modalEnter var(--ds-transition-duration) var(--ds-ease-in-out);
+    48	}
+    49	
+    50	@keyframes modalEnter {
+    51	  from { opacity: 0; }
+    52	  to { opacity: 1; }
+    53	}
+    54	
+    55	@media (prefers-reduced-motion: reduce) {
+    56	  .mask::after, .dialog { animation: none; }
+    57	}

@@ -1,0 +1,24 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:264-286
+   264	fn push_blocks(
+   265	    rows: &mut Vec<Row>,
+   266	    seq: u64,
+   267	    blocks: &[AssistantBlock],
+   268	    streaming: bool,
+   269	    lang: &str,
+   270	) {
+   271	    for b in blocks {
+   272	        match b {
+   273	            AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
+   274	                seq,
+   275	                text: r.clone(),
+   276	                language: lang.to_owned(),
+   277	            }),
+   278	            AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
+   279	                seq,
+   280	                text: s.clone(),
+   281	                streaming,
+   282	            }),
+   283	            _ => {}
+   284	        }
+   285	    }
+   286	}

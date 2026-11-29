@@ -1,0 +1,1114 @@
+### bundle selection persistence and validation actually performed
+# rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:223-266
+223:     /// Persist one bundle selection change. The caller holds the profile write
+224:     /// lock; validation is the same whether the gesture is direct enablement or
+225:     /// the deselection phase of removal.
+226:     fn persist_bundle_selection(&self, name: &str, enabled: bool) -> Result<bool, ManagementError> {
+227:         let mut manifest = read_profile_manifest("dsh", &self.config.profile_dir)
+228:             .map_err(ManagementError::operation)?;
+229:         let mut bundles = manifest.bundles();
+230:         let present = bundles.iter().position(|bundle| bundle == name);
+231:         if enabled || present.is_none() {
+232:             let package_dir = resolve_bundle_dir(
+233:                 "dsh",
+234:                 name,
+235:                 &self.config.install_anchor,
+236:                 &self.config.profile_dir,
+237:             )
+238:             .map_err(ManagementError::operation)?;
+239:             let bundle_manifest =
+240:                 read_profile_manifest("dsh", &package_dir).map_err(ManagementError::operation)?;
+241:             if bundle_manifest
+242:                 .bundle()
+243:                 .and_then(|bundle| bundle.get("patch"))
+244:                 .is_none()
+245:             {
+246:                 return Err(ManagementError::new(ManagementErrorCode::NotBundle));
+247:             }
+248:         }
+249:         let changed = match (enabled, present) {
+250:             (true, Some(_)) | (false, None) => false,
+251:             (true, None) => {
+252:                 bundles.push(name.to_owned());
+253:                 true
+254:             }
+255:             (false, Some(index)) => {
+256:                 bundles.remove(index);
+257:                 true
+258:             }
+259:         };
+260:         if changed {
+261:             manifest = manifest.with_bundles(&bundles);
+262:             write_profile_bundles(&self.config.profile_dir, &manifest, &bundles)
+263:                 .map_err(ManagementError::operation)?;
+264:         }
+265:         Ok(changed)
+266:     }
+
+### reload/reconciliation seam
+# rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:352-379
+352:     /// Apply the saved composition through the lifecycle owner. Startup-only
+353:     /// profiles still validate the saved composition and truthfully report
+354:     /// `restart-required`; HMR-capable profiles reconcile before the result is
+355:     /// called applied.
+356:     async fn apply_reload(&self, result: &mut ChangeResult, required_ids: &[String]) {
+357:         if let Some(hmr) = &self.hmr {
+358:             match hmr.reconcile_profile(required_ids).await {
+359:                 Ok((warnings, restart)) => {
+360:                     if !warnings.is_empty() {
+361:                         result.warnings = Some(warnings);
+362:                     }
+363:                     if let Some(reason) = restart {
+364:                         result.application = ChangeApplication::RestartRequired;
+365:                         result.restart_reason = Some(reason);
+366:                     }
+367:                 }
+368:                 Err(error) => {
+369:                     result.application = ChangeApplication::Failed;
+370:                     result.restart_reason = None;
+371:                     result.error = Some(ManagementError::operation(error));
+372:                 }
+373:             }
+374:         } else if let Err(error) = self.composed_profile_rows() {
+375:             result.application = ChangeApplication::Failed;
+376:             result.restart_reason = None;
+377:             result.error = Some(ManagementError::operation(error));
+378:         }
+379:     }
+
+### plugin row patch addressing
+# rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:477-512
+477:     /// Read current plugins with oracle management patch addressing.
+478:     pub fn list_plugins(&self) -> Result<Vec<PluginInfo>, String> {
+479:         let rows = self.composed_profile_rows()?;
+480:         let inventory = self.inventory_entries();
+481:         Ok(inventory
+482:             .into_iter()
+483:             .map(|mut entry| {
+484:                 let runtime_id = entry
+485:                     .entry_id
+486:                     .rsplit(':')
+487:                     .next()
+488:                     .unwrap_or(entry.entry_id.as_str());
+489:                 let candidates: Vec<&Value> = rows
+490:                     .iter()
+491:                     .filter(|row| row.get("id").and_then(Value::as_str) == Some(runtime_id))
+492:                     .collect();
+493:                 if self.config.protected_plugins.contains(&entry.module_name) {
+494:                     entry.read_only_reason = Some(ReadOnlyReason::ManagementRequired);
+495:                     entry.patch_id = None;
+496:                 } else if candidates.len() != 1
+497:                     || candidates[0].get("name").and_then(Value::as_str)
+498:                         != Some(entry.module_name.as_str())
+499:                 {
+500:                     entry.read_only_reason = Some(ReadOnlyReason::Unaddressable);
+501:                     entry.patch_id = None;
+502:                 } else {
+503:                     entry.patch_id = candidates[0]
+504:                         .get("id")
+505:                         .and_then(Value::as_str)
+506:                         .map(str::to_owned);
+507:                     entry.read_only_reason = None;
+508:                 }
+509:                 entry
+510:             })
+511:             .collect())
+512:     }
+
+### bundle and row enablement writes
+# rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:983-1068
+983:     /// Run a persistent bundle/profile enablement change.
+984:     pub async fn set_bundle_enabled(
+985:         &self,
+986:         name: &str,
+987:         enabled: bool,
+988:     ) -> Result<ChangeResult, String> {
+989:         self.locked(|| async {
+990:             let changed = match self.persist_bundle_selection(name, enabled) {
+991:                 Ok(changed) => changed,
+992:                 Err(error) => {
+993:                     return Ok(self.failed_result(ChangeStage::Enable, name, error));
+994:                 }
+995:             };
+996:             let mut result = self.success_result(ChangeStage::Enable, name, Some(enabled));
+997:             result.changed = changed;
+998:             let required = if enabled {
+999:                 self.bundle_row_ids(name)
+1000:             } else {
+1001:                 Vec::new()
+1002:             };
+1003:             self.apply_reload(&mut result, &required).await;
+1004:             self.emit_changed(&result, PluginChangeReason::Bundle);
+1005:             Ok(result)
+1006:         })
+1007:         .await
+1008:     }
+1009: 
+1010:     /// Write one plugin enablement override through the comment-preserving patch editor.
+1011:     pub async fn set_plugin_enabled(
+1012:         &self,
+1013:         entry_id: &str,
+1014:         enabled: bool,
+1015:     ) -> Result<ChangeResult, String> {
+1016:         let inventory = self.list_plugins().unwrap_or_default();
+1017:         let Some(entry) = inventory.iter().find(|entry| entry.entry_id == entry_id) else {
+1018:             return Ok(self.failed_result(
+1019:                 ChangeStage::Enable,
+1020:                 entry_id,
+1021:                 ManagementError::new(ManagementErrorCode::UnknownPlugin),
+1022:             ));
+1023:         };
+1024:         if entry.read_only_reason == Some(ReadOnlyReason::ManagementRequired) {
+1025:             return Ok(self.failed_result(
+1026:                 ChangeStage::Enable,
+1027:                 entry_id,
+1028:                 ManagementError::new(ManagementErrorCode::ManagementRequired),
+1029:             ));
+1030:         }
+1031:         let Some(patch_id) = entry.patch_id.clone() else {
+1032:             return Ok(self.failed_result(
+1033:                 ChangeStage::Enable,
+1034:                 entry_id,
+1035:                 ManagementError::new(ManagementErrorCode::Unaddressable),
+1036:             ));
+1037:         };
+1038:         self.locked(|| async {
+1039:             match write_plugin_enabled(
+1040:                 &self.profile_patch_context(),
+1041:                 &patch_id,
+1042:                 &entry.module_name,
+1043:                 enabled,
+1044:             )
+1045:             .await
+1046:             {
+1047:                 Ok(changed) => {
+1048:                     let mut result =
+1049:                         self.success_result(ChangeStage::Enable, entry_id, Some(enabled));
+1050:                     result.changed = changed;
+1051:                     let required: &[String] = if enabled {
+1052:                         std::slice::from_ref(&patch_id)
+1053:                     } else {
+1054:                         &[]
+1055:                     };
+1056:                     self.apply_reload(&mut result, required).await;
+1057:                     self.emit_changed(&result, PluginChangeReason::Plugin);
+1058:                     Ok(result)
+1059:                 }
+1060:                 Err(error) => Ok(self.failed_result(
+1061:                     ChangeStage::Enable,
+1062:                     entry_id,
+1063:                     ManagementError::operation(error),
+1064:                 )),
+1065:             }
+1066:         })
+1067:         .await
+1068:     }
+
+### install operation and cancellation
+# rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1070-1335
+1070:     /// Install a bundle through pnpm, including cancellation bookkeeping and result classification.
+1071:     pub async fn install_bundle(
+1072:         &self,
+1073:         spec: &str,
+1074:         options: Option<InstallBundleOptions>,
+1075:     ) -> Result<ChangeResult, String> {
+1076:         let options = options.unwrap_or_default();
+1077:         if spec.trim().is_empty() || spec.starts_with('-') || parse_install_spec(spec).is_err() {
+1078:             return Ok(self.failed_result(
+1079:                 ChangeStage::Install,
+1080:                 spec,
+1081:                 ManagementError::new(ManagementErrorCode::InvalidSpec),
+1082:             ));
+1083:         }
+1084:         let request_id = options.request_id.clone();
+1085:         let cancellation = OperationCancellation::default();
+1086:         let result_slot = Arc::new(Mutex::new(None::<ChangeResult>));
+1087:         if let Some(id) = &request_id {
+1088:             self.emit_event(
+1089:                 PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+1090:                 serde_json::json!({"requestId": id, "phase": "installing"}),
+1091:             );
+1092:             if let Ok(mut installs) = self.installs.lock() {
+1093:                 installs.insert(
+1094:                     id.clone(),
+1095:                     InstallControl {
+1096:                         cancellation: cancellation.clone(),
+1097:                         applying: false,
+1098:                         result: result_slot.clone(),
+1099:                     },
+1100:                 );
+1101:             }
+1102:         }
+1103:         let cleanup = request_id.clone();
+1104:         let this = self;
+1105:         let outcome = async move {
+1106:             if let Some(approved) = options.approved_builds.clone() {
+1107:                 if let Err(error) = approve_builds(&this.config.profile_dir, &approved) {
+1108:                     return Ok(this.failed_result(
+1109:                         ChangeStage::Install,
+1110:                         spec,
+1111:                         ManagementError::operation(error),
+1112:                     ));
+1113:                 }
+1114:             }
+1115:             let mut package_options = this.operation_options();
+1116:             package_options.cancellation = Some(cancellation.clone());
+1117:             package_options.expected = options.expected.clone();
+1118:             let configured = PluginRegistries {
+1119:                 registry: this.config.registry.clone(),
+1120:                 fallback_registries: this.config.fallback_registries.clone(),
+1121:                 resolved: None,
+1122:             };
+1123:             let plan = registry_plan(options.registry.as_ref(), &configured)
+1124:                 .unwrap_or_else(|_| vec![this.config.registry.clone()]);
+1125:             let parsed_for_failure = parse_install_spec(spec).ok();
+1126:             let mut registries_asked = Vec::new();
+1127:             let mut used_registry = None;
+1128:             let mut failed_at = None;
+1129:             let mut run = None;
+1130:             for registry in plan {
+1131:                 if cancellation.is_cancelled() {
+1132:                     break;
+1133:                 }
+1134:                 let mut args = vec!["add".into(), anchor_path_spec(spec, &this.config.cwd)];
+1135:                 if options.save_exact == Some(true) {
+1136:                     args.push("--save-exact".into());
+1137:                 }
+1138:                 args.extend(registry_arguments(&registry));
+1139:                 registries_asked.push(registry.clone());
+1140:                 let attempt =
+1141:                     run_plugin_command(&this.operation_context(), &args, &package_options).await;
+1142:                 let attribution = attempt.as_ref().ok().and_then(|package| {
+1143:                     package.kind.and_then(|kind| {
+1144:                         parsed_for_failure
+1145:                             .as_ref()
+1146:                             .map(|parsed| attribute_failure(kind, &package.output, parsed))
+1147:                     })
+1148:                 });
+1149:                 let registry_failed = attribution == Some(RegistryFailureAttribution::Registry);
+1150:                 let finished = attempt.as_ref().ok().is_some_and(|package| {
+1151:                     package.exit_code == 0 && package.timed_out != Some(true)
+1152:                         || package.incompatible.is_some()
+1153:                         || package.unmet.is_some()
+1154:                 }) || cancellation.is_cancelled();
+1155:                 used_registry = Some(registry);
+1156:                 if !finished {
+1157:                     failed_at = match attribution {
+1158:                         Some(RegistryFailureAttribution::Registry) => {
+1159:                             Some(FailureLocation::Registry)
+1160:                         }
+1161:                         Some(RegistryFailureAttribution::SpecHost) => {
+1162:                             Some(FailureLocation::SpecHost)
+1163:                         }
+1164:                         _ => None,
+1165:                     };
+1166:                 }
+1167:                 run = Some(attempt);
+1168:                 if finished || !registry_failed {
+1169:                     break;
+1170:                 }
+1171:             }
+1172:             let run = run.unwrap_or_else(|| Err("no registry was asked".into()));
+1173:             match run {
+1174:                 Ok(package) if package.exit_code == 0 && package.timed_out != Some(true) => {
+1175:                     let manifest = read_profile_manifest("dsh", &this.config.profile_dir)?;
+1176:                     let dependencies = direct_dependencies(&manifest);
+1177:                     let parsed_name =
+1178:                         parse_install_spec(spec)
+1179:                             .ok()
+1180:                             .and_then(|parsed| match parsed {
+1181:                                 ParsedInstallSpec::Registry { name, .. } => Some(name),
+1182:                                 ParsedInstallSpec::Path { path, .. } => {
+1183:                                     fs::read_to_string(PathBuf::from(path).join("package.json"))
+1184:                                         .ok()
+1185:                                         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+1186:                                         .and_then(|value| {
+1187:                                             value
+1188:                                                 .get("name")
+1189:                                                 .and_then(Value::as_str)
+1190:                                                 .map(str::to_owned)
+1191:                                         })
+1192:                                 }
+1193:                                 _ => None,
+1194:                             });
+1195:                     let name = options
+1196:                         .expected
+1197:                         .as_ref()
+1198:                         .map(|expected| expected.name.clone())
+1199:                         .or(parsed_name)
+1200:                         .or_else(|| dependencies.keys().last().cloned());
+1201:                     let Some(name) = name else {
+1202:                         return Ok(this.failed_result(
+1203:                             ChangeStage::Install,
+1204:                             spec,
+1205:                             ManagementError::new(ManagementErrorCode::AmbiguousInstall),
+1206:                         ));
+1207:                     };
+1208:                     if options.enabled != Some(false) {
+1209:                         let selected = this.set_bundle_enabled(&name, true).await?;
+1210:                         if selected.application == ChangeApplication::Failed {
+1211:                             return Ok(selected);
+1212:                         }
+1213:                     }
+1214:                     let mut result = this.success_result(
+1215:                         ChangeStage::Enable,
+1216:                         name.clone(),
+1217:                         Some(options.enabled != Some(false)),
+1218:                     );
+1219:                     result.registries = Some(registries_asked.clone());
+1220:                     result.package_result = Some(package);
+1221:                     result.bundle = Some(name.clone());
+1222:                     if let Some(package_dir) = resolve_bundle_dir(
+1223:                         "dsh",
+1224:                         &name,
+1225:                         &this.config.install_anchor,
+1226:                         &this.config.profile_dir,
+1227:                     )
+1228:                     .ok()
+1229:                     {
+1230:                         if let Ok(manifest) = read_profile_manifest("dsh", &package_dir) {
+1231:                             result.version = manifest.version;
+1232:                         }
+1233:                     }
+1234:                     if let Ok(mut installed) = this.installed_from.lock() {
+1235:                         installed.insert(name, used_registry.clone().unwrap_or(None));
+1236:                     }
+1237:                     Ok(result)
+1238:                 }
+1239:                 Ok(package) => {
+1240:                     let cancelled = cancellation.is_cancelled();
+1241:                     let mut result = if cancelled {
+1242:                         let mut result =
+1243:                             ChangeResult::initial(ChangeStage::Install, spec, this.config.hmr);
+1244:                         result.application = ChangeApplication::Cancelled;
+1245:                         result.restart_reason = None;
+1246:                         result
+1247:                     } else {
+1248:                         let code = match package.unmet {
+1249:                             Some(PackageUnmet::NotBundle) => ManagementErrorCode::NotBundle,
+1250:                             Some(PackageUnmet::UnexpectedPackage) => {
+1251:                                 ManagementErrorCode::UnexpectedPackage
+1252:                             }
+1253:                             None if package.incompatible.is_some() => {
+1254:                                 ManagementErrorCode::IncompatibleVersion
+1255:                             }
+1256:                             None => ManagementErrorCode::OperationError,
+1257:                         };
+1258:                         let mut error = ManagementError::new(code);
+1259:                         error.diagnostic = Some(package.output.clone());
+1260:                         error.incompatible = package.incompatible.clone();
+1261:                         this.failed_result(ChangeStage::Install, spec, error)
+1262:                     };
+1263:                     result.pending_builds =
+1264:                         record_pending_builds(&this.config.profile_dir, &package.output)
+1265:                             .ok()
+1266:                             .filter(|builds| !builds.is_empty());
+1267:                     result.approved_builds = options.approved_builds.clone();
+1268:                     result.registries = Some(registries_asked.clone());
+1269:                     result.failed_at = failed_at;
+1270:                     result.package_result = Some(package);
+1271:                     Ok(result)
+1272:                 }
+1273:                 Err(error) => Ok(this.failed_result(
+1274:                     ChangeStage::Install,
+1275:                     spec,
+1276:                     ManagementError::operation(error),
+1277:                 )),
+1278:             }
+1279:         }
+1280:         .await;
+1281:         if let Ok(result) = &outcome {
+1282:             if let Ok(mut slot) = result_slot.lock() {
+1283:                 *slot = Some(result.clone());
+1284:             }
+1285:         }
+1286:         if let Some(id) = cleanup {
+1287:             if let Ok(mut installs) = self.installs.lock() {
+1288:                 installs.remove(&id);
+1289:             }
+1290:         }
+1291:         if let Ok(result) = &outcome {
+1292:             self.emit_changed(result, PluginChangeReason::Install);
+1293:         }
+1294:         outcome
+1295:     }
+1296: 
+1297:     /// Wait for an active installation this process owns. Completed results are
+1298:     /// not retained after the operation is removed from the active map.
+1299:     pub async fn wait_for_install(&self, request_id: &str) -> Option<ChangeResult> {
+1300:         loop {
+1301:             let state = self.installs.lock().ok().and_then(|installs| {
+1302:                 installs
+1303:                     .get(request_id)
+1304:                     .map(|control| control.result.lock().ok().and_then(|result| result.clone()))
+1305:             });
+1306:             match state {
+1307:                 Some(Some(result)) => return Some(result),
+1308:                 Some(None) => {
+1309:                     dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+1310:                 }
+1311:                 None => return None,
+1312:             }
+1313:         }
+1314:     }
+1315: 
+1316:     /// Stop an active installation this process owns.
+1317:     pub fn cancel_install(&self, request_id: &str) -> PluginInstallCancellation {
+1318:         let control = self.installs.lock().ok().and_then(|installs| {
+1319:             installs
+1320:                 .get(request_id)
+1321:                 .map(|control| (control.cancellation.clone(), control.applying))
+1322:         });
+1323:         let Some((cancellation, applying)) = control else {
+1324:             return PluginInstallCancellation::NotRunning;
+1325:         };
+1326:         if applying {
+1327:             return PluginInstallCancellation::TooLate;
+1328:         };
+1329:         self.emit_event(
+1330:             PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+1331:             serde_json::json!({"requestId": request_id, "phase": "cancelling"}),
+1332:         );
+1333:         cancellation.cancel();
+1334:         PluginInstallCancellation::Cancelled
+1335:     }
+
+### removal lifecycle
+# rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1348-1484
+1348:     /// Unload, unselect, and remove a profile-owned bundle dependency.
+1349:     ///
+1350:     /// The oracle orders the resource lifecycle strictly: persistent selection
+1351:     /// is removed and the live composition is reconciled first, retained rows
+1352:     /// are re-checked before payload deletion, `pnpm remove` then deletes the
+1353:     /// dependency payload, and a second reconciliation publishes the generation
+1354:     /// whose package routes no longer contain the removed bundle. Both the file
+1355:     /// mutation and package command run inside this method's single profile
+1356:     /// write lock, so no second manager operation can observe the half-removed
+1357:     /// state. No payload bytes, generations, or routes are cached here; HMR and
+1358:     /// the Loader remain their owners.
+1359:     pub async fn remove_bundle(&self, name: &str) -> Result<ChangeResult, String> {
+1360:         self.locked(|| async {
+1361:             let before = match self.disk_state() {
+1362:                 Ok(before) => before,
+1363:                 Err(error) => {
+1364:                     return Ok(self.failed_result(
+1365:                         ChangeStage::Remove,
+1366:                         name,
+1367:                         ManagementError::operation(error),
+1368:                     ));
+1369:                 }
+1370:             };
+1371:             let bundle = match self.list_bundles() {
+1372:                 Ok(bundles) => bundles.into_iter().find(|bundle| bundle.name == name),
+1373:                 Err(error) => {
+1374:                     return Ok(self.remove_failure(
+1375:                         before,
+1376:                         name,
+1377:                         ManagementError::operation(error),
+1378:                     ));
+1379:                 }
+1380:             };
+1381:             let Some(bundle) = bundle else {
+1382:                 return Ok(self.remove_failure(
+1383:                     before,
+1384:                     name,
+1385:                     ManagementError::new(ManagementErrorCode::NotRemovable),
+1386:                 ));
+1387:             };
+1388:             if !bundle.removable {
+1389:                 return Ok(self.remove_failure(
+1390:                     before,
+1391:                     name,
+1392:                     ManagementError::new(ManagementErrorCode::NotRemovable),
+1393:                 ));
+1394:             }
+1395: 
+1396:             let contributions = if bundle.error.is_none() {
+1397:                 bundle.rows.clone()
+1398:             } else {
+1399:                 Vec::new()
+1400:             };
+1401:             if !self.config.hmr
+1402:                 && (self
+1403:                     .config
+1404:                     .started_bundles
+1405:                     .iter()
+1406:                     .any(|bundle| bundle == name)
+1407:                     || self.contributions_in_use(&contributions))
+1408:             {
+1409:                 return Ok(self.remove_failure(
+1410:                     before,
+1411:                     name,
+1412:                     ManagementError::new(ManagementErrorCode::StopProfile),
+1413:                 ));
+1414:             }
+1415: 
+1416:             let mut result = ChangeResult::initial(ChangeStage::Remove, name, self.config.hmr);
+1417:             if bundle.enabled {
+1418:                 if let Err(error) = self.persist_bundle_selection(name, false) {
+1419:                     return Ok(self.remove_failure(before, name, error));
+1420:                 }
+1421:                 self.apply_reload(&mut result, &[]).await;
+1422:                 if result.application == ChangeApplication::Failed {
+1423:                     return Ok(self.finish_remove_result(before, result));
+1424:                 }
+1425:             }
+1426: 
+1427:             // A higher-priority overlay can retain the same row after the
+1428:             // bundle layer is gone. Its fiber still owns services and routes,
+1429:             // so deleting the package payload would strand the running code.
+1430:             if self.contributions_in_use(&contributions) {
+1431:                 return Ok(self.remove_failure(
+1432:                     before,
+1433:                     name,
+1434:                     ManagementError::new(ManagementErrorCode::BundleInUse),
+1435:                 ));
+1436:             }
+1437:             if !bundle.installed {
+1438:                 return Ok(self.finish_remove_result(before, result));
+1439:             }
+1440: 
+1441:             let mut package_options = self.operation_options();
+1442:             package_options.activate_new_bundles = Some(false);
+1443:             let registry = self
+1444:                 .installed_from
+1445:                 .lock()
+1446:                 .ok()
+1447:                 .and_then(|installed| installed.get(name).cloned())
+1448:                 .unwrap_or_else(|| self.config.registry.clone());
+1449:             let mut args = vec!["remove".into(), name.to_owned()];
+1450:             if let Some(registry) = registry {
+1451:                 args.push(format!("--config.registry={registry}"));
+1452:             }
+1453:             match run_profile_pnpm(&self.operation_context(), &args, &package_options).await {
+1454:                 Ok(package) if package.exit_code == 0 && package.timed_out != Some(true) => {
+1455:                     if let Ok(mut installed) = self.installed_from.lock() {
+1456:                         installed.remove(name);
+1457:                     }
+1458:                     result.package_result = Some(package);
+1459:                     // Dependency removal changes package resolution even when
+1460:                     // no patch row remains. Reconcile again so the successor
+1461:                     // generation revokes the removed package routes and the
+1462:                     // retired generation can be collected by its owner.
+1463:                     self.apply_reload(&mut result, &[]).await;
+1464:                     Ok(self.finish_remove_result(before, result))
+1465:                 }
+1466:                 Ok(package) => {
+1467:                     let mut error = ManagementError::new(ManagementErrorCode::OperationError);
+1468:                     error.diagnostic = Some(package.output.clone());
+1469:                     result.application = ChangeApplication::Failed;
+1470:                     result.restart_reason = None;
+1471:                     result.error = Some(error);
+1472:                     result.package_result = Some(package);
+1473:                     Ok(self.finish_remove_result(before, result))
+1474:                 }
+1475:                 Err(error) => {
+1476:                     result.application = ChangeApplication::Failed;
+1477:                     result.restart_reason = None;
+1478:                     result.error = Some(ManagementError::operation(error));
+1479:                     Ok(self.finish_remove_result(before, result))
+1480:                 }
+1481:             }
+1482:         })
+1483:         .await
+1484:     }
+
+### version listing
+# rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1486-1645
+1486:     /// List newer versions of an installed registry bundle.
+1487:     pub async fn list_versions(
+1488:         &self,
+1489:         name: &str,
+1490:         options: Option<ListVersionsOptions>,
+1491:     ) -> PluginVersionList {
+1492:         let bundles = match self.list_bundles() {
+1493:             Ok(bundles) => bundles,
+1494:             Err(error) => {
+1495:                 return PluginVersionList::Refused {
+1496:                     problem: VersionListProblem::Unknown,
+1497:                     reason: error,
+1498:                     attempts: vec![],
+1499:                 };
+1500:             }
+1501:         };
+1502:         let Some(bundle) = bundles.into_iter().find(|bundle| bundle.name == name) else {
+1503:             return PluginVersionList::Refused {
+1504:                 problem: VersionListProblem::NotUpdatable,
+1505:                 reason: format!("{name} is not an installed updatable bundle"),
+1506:                 attempts: vec![],
+1507:             };
+1508:         };
+1509:         if bundle.update == Some(BundleUpdateKind::Git) {
+1510:             return PluginVersionList::Refused {
+1511:                 problem: VersionListProblem::NotUpdatable,
+1512:                 reason: format!("{name} is installed from Git, which lists no versions"),
+1513:                 attempts: vec![],
+1514:             };
+1515:         }
+1516:         let Some(installed) = bundle.version else {
+1517:             return PluginVersionList::Refused {
+1518:                 problem: VersionListProblem::NotUpdatable,
+1519:                 reason: format!("{name} is not installed"),
+1520:                 attempts: vec![],
+1521:             };
+1522:         };
+1523:         let configured = PluginRegistries {
+1524:             registry: self.config.registry.clone(),
+1525:             fallback_registries: self.config.fallback_registries.clone(),
+1526:             resolved: None,
+1527:         };
+1528:         let requested = options.and_then(|options| options.registry);
+1529:         let plan = registry_plan(requested.as_ref(), &configured)
+1530:             .unwrap_or_else(|_| vec![configured.registry.clone()]);
+1531:         let mut attempts = Vec::new();
+1532:         for registry in plan {
+1533:             let answer = view_profile_package(
+1534:                 &self.config.profile_dir,
+1535:                 name,
+1536:                 &PackageViewOptions {
+1537:                     command: Some(self.config.pnpm_command.clone()),
+1538:                     args: vec![],
+1539:                     env: BTreeMap::new(),
+1540:                     cancellation: None,
+1541:                     timeout_ms: self.config.inspect_timeout_ms,
+1542:                     registry: Some(registry.clone()),
+1543:                     fields: VERSION_LIST_FIELDS
+1544:                         .iter()
+1545:                         .map(|field| field.to_string())
+1546:                         .collect(),
+1547:                 },
+1548:             )
+1549:             .await;
+1550:             let Ok(answer) = answer else { continue };
+1551:             if answer.exit_code != Some(0) {
+1552:                 attempts.push(RegistryAttempt {
+1553:                     registry,
+1554:                     problem: Some(RegistryAttemptProblem::NotFound),
+1555:                     reason: Some(answer.stderr),
+1556:                 });
+1557:                 continue;
+1558:             }
+1559:             let Ok(value) = serde_json::from_str::<Value>(&answer.stdout) else {
+1560:                 return PluginVersionList::Refused {
+1561:                     problem: VersionListProblem::Unknown,
+1562:                     reason: "pnpm view answered no package".into(),
+1563:                     attempts,
+1564:                 };
+1565:             };
+1566:             let newer = match newer_versions(&value, &installed) {
+1567:                 Ok(newer) => newer,
+1568:                 Err(reason) => {
+1569:                     return PluginVersionList::Refused {
+1570:                         problem: VersionListProblem::Unknown,
+1571:                         reason,
+1572:                         attempts,
+1573:                     };
+1574:                 }
+1575:             };
+1576:             let total_newer = newer.len();
+1577:             let listed: Vec<_> = newer
+1578:                 .into_iter()
+1579:                 .take(self.config.version_list_limit)
+1580:                 .collect();
+1581:             let omitted = total_newer.saturating_sub(listed.len());
+1582:             let exemptions = read_profile_version_exemptions(&self.config.profile_dir);
+1583:             let mut versions = Vec::new();
+1584:             for published in &listed {
+1585:                 let spec = format!("{name}@{}", published.version);
+1586:                 let detail = view_profile_package(
+1587:                     &self.config.profile_dir,
+1588:                     &spec,
+1589:                     &PackageViewOptions {
+1590:                         command: Some(self.config.pnpm_command.clone()),
+1591:                         args: vec![],
+1592:                         env: BTreeMap::new(),
+1593:                         cancellation: None,
+1594:                         timeout_ms: self.config.inspect_timeout_ms,
+1595:                         registry: Some(registry.clone()),
+1596:                         fields: VERSION_FIELDS
+1597:                             .iter()
+1598:                             .map(|field| field.to_string())
+1599:                             .collect(),
+1600:                     },
+1601:                 )
+1602:                 .await;
+1603:                 let Ok(detail) = detail else { break };
+1604:                 let Ok(answer) = serde_json::from_str::<Value>(&detail.stdout) else {
+1605:                     break;
+1606:                 };
+1607:                 let facts = version_facts(&answer, name, &published.version);
+1608:                 let incompatible = evaluate_plugin_compatibility(
+1609:                     &facts.manifest,
+1610:                     &exemptions,
+1611:                     &self.config.runtime_version,
+1612:                 )
+1613:                 .ok()
+1614:                 .flatten()
+1615:                 .filter(|issue| !issue.exempted)
+1616:                 .map(|issue| IncompatiblePlugin {
+1617:                     name: issue.name,
+1618:                     version: issue.version,
+1619:                     runtime_version: issue.runtime_version,
+1620:                     requirements: issue.requirements,
+1621:                 });
+1622:                 versions.push(PluginVersion {
+1623:                     version: published.version.clone(),
+1624:                     published_at: published.published_at.clone(),
+1625:                     tags: published.tags.clone(),
+1626:                     prerelease: published.prerelease,
+1627:                     deprecated: facts.deprecated,
+1628:                     bundle: facts.bundle,
+1629:                     incompatible,
+1630:                 });
+1631:             }
+1632:             return PluginVersionList::Listed {
+1633:                 installed,
+1634:                 registry,
+1635:                 attempts,
+1636:                 versions,
+1637:                 omitted,
+1638:             };
+1639:         }
+1640:         PluginVersionList::Refused {
+1641:             problem: VersionListProblem::Network,
+1642:             reason: format!("no registry could list {name}"),
+1643:             attempts,
+1644:         }
+1645:     }
+
+### update planning and recovery
+# rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1646-1863
+1646:     /// Replace an installed bundle with a newer version. Registry targets are
+1647:     /// checked before installation; Git targets must pin the same repository
+1648:     /// directory as the installed copy. HMR-capable hosts remove first so the
+1649:     /// old plugins stop, then restore the previous copy on failure.
+1650:     pub async fn update_bundle(
+1651:         &self,
+1652:         name: &str,
+1653:         version: &str,
+1654:         options: Option<UpdateBundleOptions>,
+1655:     ) -> PluginUpdateResult {
+1656:         let failed = |step: PluginUpdateResultStep, error: ManagementError, from: String| {
+1657:             let mut result = ChangeResult::initial(ChangeStage::Install, name, self.config.hmr);
+1658:             result.application = ChangeApplication::Failed;
+1659:             result.restart_reason = None;
+1660:             result.error = Some(error);
+1661:             PluginUpdateResult {
+1662:                 from,
+1663:                 to: version.to_owned(),
+1664:                 step,
+1665:                 result,
+1666:                 restore: None,
+1667:             }
+1668:         };
+1669:         let bundles = match self.list_bundles() {
+1670:             Ok(bundles) => bundles,
+1671:             Err(error) => {
+1672:                 return failed(
+1673:                     PluginUpdateResultStep::Check,
+1674:                     ManagementError::operation(error),
+1675:                     String::new(),
+1676:                 );
+1677:             }
+1678:         };
+1679:         let Some(bundle) = bundles.into_iter().find(|bundle| bundle.name == name) else {
+1680:             return failed(
+1681:                 PluginUpdateResultStep::Check,
+1682:                 ManagementError::new(ManagementErrorCode::InvalidSpec),
+1683:                 String::new(),
+1684:             );
+1685:         };
+1686:         let from = bundle.version.clone().unwrap_or_default();
+1687:         let valid = semver::Version::parse(version).ok();
+1688:         let installed = semver::Version::parse(&from).ok();
+1689:         if valid.is_none() || installed.is_none() || valid.as_ref() <= installed.as_ref() {
+1690:             return failed(
+1691:                 PluginUpdateResultStep::Check,
+1692:                 ManagementError {
+1693:                     code: ManagementErrorCode::InvalidSpec,
+1694:                     diagnostic: Some(format!(
+1695:                         "{version} is not a version newer than the installed {from}"
+1696:                     )),
+1697:                     incompatible: None,
+1698:                 },
+1699:                 from,
+1700:             );
+1701:         }
+1702:         let options = options.unwrap_or_default();
+1703:         let (spec, save_exact) = if bundle.update == Some(BundleUpdateKind::Git) {
+1704:             let origin = bundle
+1705:                 .source
+1706:                 .as_deref()
+1707:                 .and_then(crate::units::u094b::install_spec::pinned_git_origin);
+1708:             let pinned = options
+1709:                 .spec
+1710:                 .as_deref()
+1711:                 .and_then(crate::units::u094b::install_spec::pinned_git_origin);
+1712:             let Some(spec) = options.spec.clone() else {
+1713:                 return failed(
+1714:                     PluginUpdateResultStep::Check,
+1715:                     ManagementError {
+1716:                         code: ManagementErrorCode::InvalidSpec,
+1717:                         diagnostic: Some(format!(
+1718:                             "{name} is installed from Git and updates only to a Git spec pinned to a full commit"
+1719:                         )),
+1720:                         incompatible: None,
+1721:                     },
+1722:                     from,
+1723:                 );
+1724:             };
+1725:             if pinned.is_none() || origin.as_deref() != pinned.as_deref() {
+1726:                 return failed(
+1727:                     PluginUpdateResultStep::Check,
+1728:                     ManagementError {
+1729:                         code: ManagementErrorCode::InvalidSpec,
+1730:                         diagnostic: Some(format!(
+1731:                             "{spec} is not in the repository directory {name} is installed from, {}",
+1732:                             origin.unwrap_or_default()
+1733:                         )),
+1734:                         incompatible: None,
+1735:                     },
+1736:                     from,
+1737:                 );
+1738:             }
+1739:             (spec, false)
+1740:         } else {
+1741:             if options.spec.is_some() {
+1742:                 return failed(
+1743:                     PluginUpdateResultStep::Check,
+1744:                     ManagementError {
+1745:                         code: ManagementErrorCode::InvalidSpec,
+1746:                         diagnostic: Some(format!(
+1747:                             "{name} is installed from a registry and updates only to {name}@{version}"
+1748:                         )),
+1749:                         incompatible: None,
+1750:                     },
+1751:                     from,
+1752:                 );
+1753:             }
+1754:             (format!("{name}@{version}"), true)
+1755:         };
+1756:         let install_target = || {
+1757:             self.install_bundle(
+1758:                 &spec,
+1759:                 Some(InstallBundleOptions {
+1760:                     enabled: Some(bundle.enabled),
+1761:                     save_exact: Some(save_exact),
+1762:                     request_id: options.request_id.clone(),
+1763:                     approved_builds: None,
+1764:                     registry: options.registry.clone(),
+1765:                     expected: Some(ExpectedPackage {
+1766:                         name: name.to_owned(),
+1767:                         version: version.to_owned(),
+1768:                     }),
+1769:                 }),
+1770:             )
+1771:         };
+1772:         if !self.config.hmr {
+1773:             return match install_target().await {
+1774:                 Ok(result) => PluginUpdateResult {
+1775:                     from,
+1776:                     to: version.to_owned(),
+1777:                     step: PluginUpdateResultStep::Install,
+1778:                     result,
+1779:                     restore: None,
+1780:                 },
+1781:                 Err(error) => failed(
+1782:                     PluginUpdateResultStep::Install,
+1783:                     ManagementError::operation(error),
+1784:                     from,
+1785:                 ),
+1786:             };
+1787:         }
+1788:         let removal = match self.remove_bundle(name).await {
+1789:             Ok(result) => result,
+1790:             Err(error) => {
+1791:                 return failed(
+1792:                     PluginUpdateResultStep::Remove,
+1793:                     ManagementError::operation(error),
+1794:                     from,
+1795:                 );
+1796:             }
+1797:         };
+1798:         if matches!(
+1799:             removal.application,
+1800:             ChangeApplication::Failed | ChangeApplication::Cancelled
+1801:         ) {
+1802:             return PluginUpdateResult {
+1803:                 from,
+1804:                 to: version.to_owned(),
+1805:                 step: PluginUpdateResultStep::Remove,
+1806:                 result: removal,
+1807:                 restore: None,
+1808:             };
+1809:         }
+1810:         let result = match install_target().await {
+1811:             Ok(result) => result,
+1812:             Err(error) => {
+1813:                 return failed(
+1814:                     PluginUpdateResultStep::Install,
+1815:                     ManagementError::operation(error),
+1816:                     from,
+1817:                 );
+1818:             }
+1819:         };
+1820:         if !matches!(
+1821:             result.application,
+1822:             ChangeApplication::Failed | ChangeApplication::Cancelled
+1823:         ) {
+1824:             return PluginUpdateResult {
+1825:                 from,
+1826:                 to: version.to_owned(),
+1827:                 step: PluginUpdateResultStep::Install,
+1828:                 result,
+1829:                 restore: None,
+1830:             };
+1831:         }
+1832:         let previous = bundle
+1833:             .source
+1834:             .clone()
+1835:             .unwrap_or_else(|| format!("{name}@{from}"));
+1836:         let restore = self
+1837:             .install_bundle(
+1838:                 &previous,
+1839:                 Some(InstallBundleOptions {
+1840:                     enabled: Some(bundle.enabled),
+1841:                     save_exact: Some(save_exact),
+1842:                     request_id: None,
+1843:                     approved_builds: None,
+1844:                     registry: options.registry.clone(),
+1845:                     expected: None,
+1846:                 }),
+1847:             )
+1848:             .await
+1849:             .unwrap_or_else(|error| {
+1850:                 self.failed_result(
+1851:                     ChangeStage::Install,
+1852:                     previous.clone(),
+1853:                     ManagementError::operation(error),
+1854:                 )
+1855:             });
+1856:         PluginUpdateResult {
+1857:             from,
+1858:             to: version.to_owned(),
+1859:             step: PluginUpdateResultStep::Install,
+1860:             result,
+1861:             restore: Some(Box::new(restore)),
+1862:         }
+1863:     }
+
+### event constants
+# rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1900-1912
+1900:         Ok(BundleDetail::None)
+1901:     }
+1902: }
+1903: 
+1904: /// Exact forwarded Host event names owned by the plugin manager.
+1905: pub const PLUGIN_MANAGER_CHANGED_EVENT: &str = "plugin-manager/changed";
+1906: pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+1907: pub const PLUGIN_MANAGER_INSTALL_STATE_EVENT: &str = "plugin-manager/install-state";
+1908: pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+1909: pub const PLUGIN_MANAGER_SERVICE_KEY: &str = "pluginManager";
+1910: pub const PROFILE_CONTEXT_SERVICE_KEY: &str = "profileContext";
+1911: 
+1912: /// Event publication seam. Implementations are owned by the Cordis remote/event
+
+### HMR facade
+# rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2018-2065
+2018: /// HMR facade seam. The concrete native implementation is `dsh_boot_hmr::Hmr`;
+2019: /// this narrow interface lets production construction prove presence while test
+2020: /// or embedding owners supply the exact runtime they own.
+2021: #[async_trait]
+2022: pub trait PluginHmrFacade: Send + Sync {
+2023:     async fn reconcile_profile(
+2024:         &self,
+2025:         required: &[String],
+2026:     ) -> Result<(Vec<String>, Option<RestartReason>), String>;
+2027: }
+2028: 
+2029: #[async_trait]
+2030: impl PluginHmrFacade for dsh_boot_hmr::units::u100a::Hmr {
+2031:     async fn reconcile_profile(
+2032:         &self,
+2033:         required: &[String],
+2034:     ) -> Result<(Vec<String>, Option<RestartReason>), String> {
+2035:         let result = dsh_boot_hmr::units::u100a::Hmr::reconcile_profile(self, required)
+2036:             .await
+2037:             .map_err(|error| error.to_string())?;
+2038:         let restart = result
+2039:             .restart_reason
+2040:             .map(|reason| match reason {
+2041:                 dsh_boot_hmr::units::u100a::RestartReason::PackageMoved => {
+2042:                     RestartReason::PackageMoved
+2043:                 }
+2044:                 dsh_boot_hmr::units::u100a::RestartReason::ModuleComparison => {
+2045:                     RestartReason::ModuleComparison
+2046:                 }
+2047:             })
+2048:             .or_else(|| {
+2049:                 result.pending.first().map(|pending| match pending.reason {
+2050:                     dsh_boot_hmr::units::u100a::PendingReason::HostModule => {
+2051:                         RestartReason::HostModule
+2052:                     }
+2053:                     dsh_boot_hmr::units::u100a::PendingReason::UnmanagedPlugin => {
+2054:                         RestartReason::UnmanagedPlugin
+2055:                     }
+2056:                     dsh_boot_hmr::units::u100a::PendingReason::ModuleComparison => {
+2057:                         RestartReason::ModuleComparison
+2058:                     }
+2059:                 })
+2060:             });
+2061:         Ok((result.warnings, restart))
+2062:     }
+2063: }
+2064: 
+2065: /// Official catalog facade. Entries are value snapshots at construction time;
+
+### production service construction
+# rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2279-2323
+2279:     async fn apply(&self, ctx: &CordisContext) -> dsh_prelude::anyhow::Result<()> {
+2280:         let profile = ctx
+2281:             .get::<JsServiceValue>(PROFILE_CONTEXT_SERVICE_KEY)
+2282:             .ok_or_else(|| {
+2283:                 dsh_prelude::anyhow::anyhow!("plugin-manager requires the `profileContext` service")
+2284:             })?;
+2285:         let profile: PluginManagerProfileContext = serde_json::from_value(profile.0.clone())?;
+2286:         let hmr =
+2287:             ctx.get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE);
+2288:         let events: Arc<dyn PluginManagerEventSink> = ctx
+2289:             .get::<EventPlane>(EVENT_PLANE_SERVICE_KEY)
+2290:             .map(|plane| {
+2291:                 Arc::new(CordisPluginManagerEvents::new(plane)) as Arc<dyn PluginManagerEventSink>
+2292:             })
+2293:             .unwrap_or_else(|| Arc::new(NullPluginManagerEvents));
+2294:         let mut manager = PluginManager::new(self.config.manager_config(
+2295:             &profile,
+2296:             hmr.is_some(),
+2297:             self.catalog.as_ref(),
+2298:         ))
+2299:         .with_events(events);
+2300:         if let Some(hmr) = hmr {
+2301:             manager = manager.with_hmr(hmr);
+2302:         }
+2303:         if let Some(loader) = ctx.get::<dsh_vendor_loader::units::u101b::LoaderService>("loader") {
+2304:             let packages =
+2305:                 ctx.get::<dsh_boot_app_boot::units::u093d::PluginPackages>("pluginPackages");
+2306:             let parent_url = url::Url::from_directory_path(&profile.dir)
+2307:                 .ok()
+2308:                 .map(|url| url.to_string());
+2309:             manager = manager.with_inventory_facade(Arc::new(LoaderPluginInventoryFacade {
+2310:                 loader: (*loader).clone(),
+2311:                 packages,
+2312:                 parent_url,
+2313:             }));
+2314:         } else if let Some(inventory) = ctx.get::<Arc<dyn PluginInventoryFacade>>("pluginInventory")
+2315:         {
+2316:             manager = manager.with_inventory_facade(inventory.as_ref().clone());
+2317:         }
+2318:         let manager = Arc::new(manager);
+2319:         ctx.provide(PLUGIN_MANAGER_SERVICE_KEY, manager.clone())?;
+2320:         ctx.effect(move || async move {
+2321:             manager.cancel_all_installs();
+2322:         })?;
+2323:         Ok(())
+

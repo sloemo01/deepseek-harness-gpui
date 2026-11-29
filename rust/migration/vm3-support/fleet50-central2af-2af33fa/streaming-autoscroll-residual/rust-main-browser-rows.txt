@@ -1,0 +1,11 @@
+# 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs:19553-19562
+ 19553	            let browser_rows = browser_rows_tail_within(
+ 19554	                &snapshot,
+ 19555	                chat_language,
+ 19556	                self.transcript_limits.max_item_bytes,
+ 19557	                self.transcript_limits.max_items,
+ 19558	                self.transcript_limits.max_bytes,
+ 19559	            );
+ 19560	            let mut base_rows = browser_rows;
+ 19561	            base_rows.extend(terminal_rows);
+ 19562	            base_rows.sort_by_key(Row::seq);

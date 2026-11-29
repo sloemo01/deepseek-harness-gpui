@@ -1,0 +1,381 @@
+     1	use dsh_prelude::serde::{Deserialize, Serialize};
+     2	use dsh_shell_shell::units::u109b::{DSH_ENV_PREFIX, ManagedEnvironment};
+     3	use std::{
+     4	    collections::BTreeMap,
+     5	    ffi::OsString,
+     6	    fmt,
+     7	    path::{Path, PathBuf},
+     8	    sync::{Arc, Mutex, Weak},
+     9	};
+    10	
+    11	/// Plugin export name of the TypeScript oracle.
+    12	pub const NAME: &str = "shell-env";
+    13	/// The oracle plugin has no injected services.
+    14	pub const INJECT: &[&str] = &[];
+    15	/// Environment variable that overrides the default harness home.
+    16	pub const DSH_HOME_ENV: &str = "DSH_HOME";
+    17	/// Built-in managed shell marker key.
+    18	pub const DSH_SHELL_KEY: &str = "DSH_SHELL";
+    19	/// Built-in session identifier key.
+    20	pub const DSH_SESSION_ID_KEY: &str = "DSH_SESSION_ID";
+    21	/// Built-in profile-name key.
+    22	pub const DSH_PROFILE_KEY: &str = "DSH_PROFILE";
+    23	/// Built-in profile-directory key.
+    24	pub const DSH_PROFILE_DIR_KEY: &str = "DSH_PROFILE_DIR";
+    25	/// Built-in installation-directory key.
+    26	pub const DSH_INSTALL_DIR_KEY: &str = "DSH_INSTALL_DIR";
+    27	/// Built-in Node executable key.
+    28	pub const DSH_NODE_EXECUTABLE_KEY: &str = "DSH_NODE_EXECUTABLE";
+    29	
+    30	const RESERVED: &[&str] = &[
+    31	    DSH_HOME_ENV,
+    32	    DSH_SHELL_KEY,
+    33	    DSH_SESSION_ID_KEY,
+    34	    DSH_PROFILE_KEY,
+    35	    DSH_PROFILE_DIR_KEY,
+    36	    DSH_INSTALL_DIR_KEY,
+    37	    DSH_NODE_EXECUTABLE_KEY,
+    38	];
+    39	
+    40	pub fn resolve_home(
+    41	    configured: Option<&Path>,
+    42	    environment: Option<&str>,
+    43	    home: &Path,
+    44	    cwd: &Path,
+    45	) -> PathBuf {
+    46	    let path = configured
+    47	        .map(Path::to_path_buf)
+    48	        .or_else(|| {
+    49	            environment
+    50	                .filter(|value| !value.trim().is_empty())
+    51	                .map(PathBuf::from)
+    52	        })
+    53	        .unwrap_or_else(|| home.join(".dsh"));
+    54	    let path = expand_home_path(&path, home);
+    55	    let path = cwd.join(path);
+    56	    let mut normalized = PathBuf::new();
+    57	    for component in path.components() {
+    58	        match component {
+    59	            std::path::Component::ParentDir => {
+    60	                normalized.pop();
+    61	            }
+    62	            std::path::Component::CurDir => {}
+    63	            component => normalized.push(component),
+    64	        }
+    65	    }
+    66	    normalized
+    67	}
+    68	
+    69	/// Expand exactly the tilde prefixes supported by the oracle: `~`, `~/`, and
+    70	/// `~\`. Other strings beginning with `~` remain ordinary relative paths.
+    71	fn expand_home_path(path: &Path, home: &Path) -> PathBuf {
+    72	    let text = path.as_os_str().to_string_lossy();
+    73	    if text == "~" {
+    74	        home.to_path_buf()
+    75	    } else if let Some(rest) = text.strip_prefix("~/").or_else(|| text.strip_prefix("~\\")) {
+    76	        home.join(rest)
+    77	    } else {
+    78	        path.to_path_buf()
+    79	    }
+    80	}
+    81	
+    82	/// Compare the ASCII key alphabet as Node's default ICU `localeCompare` does:
+    83	/// `_` sorts before digits, digits before uppercase letters. Registration
+    84	/// restricts keys to exactly this alphabet, making the comparator total for
+    85	/// every legal environment key.
+    86	fn compare_env_keys(left: &str, right: &str) -> std::cmp::Ordering {
+    87	    fn rank(byte: u8) -> u8 {
+    88	        match byte {
+    89	            b'_' => 0,
+    90	            b'0'..=b'9' => byte - b'0' + 1,
+    91	            b'A'..=b'Z' => byte - b'A' + 11,
+    92	            _ => u8::MAX,
+    93	        }
+    94	    }
+    95	    left.bytes().map(rank).cmp(right.bytes().map(rank))
+    96	}
+    97	
+    98	/// Runtime configuration of the shell-env plugin.
+    99	#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+   100	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+   101	pub struct Config {
+   102	    /// Harness home override exposed as `DSH_HOME`.
+   103	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   104	    pub dsh_home: Option<String>,
+   105	}
+   106	
+   107	/// Model-visible metadata for one managed `DSH_*` environment variable.
+   108	#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   109	#[serde(crate = "dsh_prelude::serde")]
+   110	pub struct BashEnvVariable {
+   111	    /// Concise description of the environment fact represented by the variable.
+   112	    pub description: String,
+   113	}
+   114	
+   115	/// One complete plugin contribution: stable name, declared keys, and resolver.
+   116	pub struct BashEnvContributor {
+   117	    /// Stable contributor name used in diagnostics and duplicate detection.
+   118	    pub name: String,
+   119	    /// Complete set of `DSH_*` keys this contributor may return, mapped to metadata.
+   120	    pub variables: BTreeMap<String, BashEnvVariable>,
+   121	    /// Per-execution resolver. It may return only keys declared in `variables`.
+   122	    pub resolver: Arc<dyn Contributor>,
+   123	}
+   124	
+   125	/// An enumerable declaration returned by [`ShellEnvironment::list`].
+   126	#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   127	#[serde(crate = "dsh_prelude::serde")]
+   128	pub struct BashEnvVariableInfo {
+   129	    /// Contributor that owns the variable.
+   130	    pub contributor: String,
+   131	    /// Declared `DSH_*` environment variable name.
+   132	    pub key: String,
+   133	    /// Concise description of the environment fact represented by the variable.
+   134	    pub description: String,
+   135	}
+   136	
+   137	/// Back-compatible concise name for [`BashEnvVariableInfo`].
+   138	pub type Variable = BashEnvVariableInfo;
+   139	
+   140	#[derive(Default)]
+   141	pub struct ExecutionFacts<'a> {
+   142	    pub session_id: Option<&'a str>,
+   143	    pub profile: Option<ProfileFacts<'a>>,
+   144	    pub node_executable: Option<&'a Path>,
+   145	}
+   146	
+   147	pub struct ProfileFacts<'a> {
+   148	    pub name: &'a str,
+   149	    pub directory: &'a Path,
+   150	    pub install_anchor: &'a Path,
+   151	}
+   152	
+   153	pub trait Contributor: Send + Sync {
+   154	    fn resolve(&self, facts: &ExecutionFacts<'_>) -> BTreeMap<String, String>;
+   155	}
+   156	
+   157	/// Every `ShellEnvError` code of the TypeScript oracle.
+   158	#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+   159	pub enum ShellEnvErrorCode {
+   160	    /// A contributor returned an undeclared key; the shell command must not run.
+   161	    ContributionInvalid,
+   162	}
+   163	
+   164	impl ShellEnvErrorCode {
+   165	    /// Stable machine-routable code spelling.
+   166	    pub fn as_str(self) -> &'static str {
+   167	        match self {
+   168	            Self::ContributionInvalid => "SHELL_ENV_CONTRIBUTION_INVALID",
+   169	        }
+   170	    }
+   171	}
+   172	
+   173	/// Shell environment failure carrying a stable [`ShellEnvErrorCode`].
+   174	#[derive(Debug, PartialEq, Eq)]
+   175	pub struct ShellEnvError {
+   176	    /// Stable machine-routable failure class.
+   177	    pub code: ShellEnvErrorCode,
+   178	    /// Error type name of the oracle, retained because consumers quote it.
+   179	    pub name: &'static str,
+   180	    /// Human-readable message naming the contributor and offending key.
+   181	    pub message: String,
+   182	}
+   183	
+   184	impl ShellEnvError {
+   185	    /// Construct one coded shell-env failure.
+   186	    pub fn new(message: impl Into<String>, code: ShellEnvErrorCode) -> Self {
+   187	        Self {
+   188	            code,
+   189	            name: "ShellEnvError",
+   190	            message: message.into(),
+   191	        }
+   192	    }
+   193	}
+   194	
+   195	impl fmt::Display for ShellEnvError {
+   196	    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+   197	        f.write_str(&self.message)
+   198	    }
+   199	}
+   200	impl std::error::Error for ShellEnvError {}
+   201	
+   202	/// Ordinary registration failure. In TypeScript these validation failures are
+   203	/// plain `Error`s; unlike resolver drift they deliberately carry no `code`.
+   204	#[derive(Debug, PartialEq, Eq)]
+   205	pub struct RegistrationError {
+   206	    /// Validation failure message.
+   207	    pub message: String,
+   208	}
+   209	
+   210	impl RegistrationError {
+   240	                .expect("shell environment registry")
+   241	                .remove(&self.name);
+   242	        }
+   243	    }
+   244	}
+   245	
+   246	pub struct ShellEnvironment {
+   247	    home: PathBuf,
+   248	    contributors: Arc<Contributions>,
+   249	}
+   250	
+   251	impl ShellEnvironment {
+   252	    pub fn new(home: PathBuf) -> Self {
+   253	        Self {
+   254	            home,
+   255	            contributors: Arc::default(),
+   256	        }
+   257	    }
+   258	
+   259	    pub fn register(
+   260	        &self,
+   261	        name: String,
+   262	        variables: BTreeMap<String, String>,
+   263	        resolver: Arc<dyn Contributor>,
+   264	    ) -> Result<Registration, RegistrationError> {
+   265	        let invalid = RegistrationError::new;
+   266	        let mut contributions = self
+   267	            .contributors
+   268	            .lock()
+   269	            .expect("shell environment registry");
+   270	        if name.trim().is_empty() {
+   271	            return Err(invalid(
+   272	                "bash env contributor name must be non-empty".into(),
+   273	            ));
+   274	        }
+   275	        if contributions.contains_key(&name) {
+   276	            return Err(invalid(format!(
+   277	                "bash env contributor \"{name}\" is already registered"
+   278	            )));
+   279	        }
+   280	        for (key, description) in &variables {
+   281	            if !valid_key(key) {
+   282	                return Err(invalid(format!(
+   283	                    "bash env contributor \"{name}\" declared invalid key \"{key}\""
+   284	                )));
+   285	            }
+   286	            if RESERVED.contains(&key.as_str()) {
+   287	                return Err(invalid(format!(
+   288	                    "bash env contributor \"{name}\" cannot own reserved key \"{key}\""
+   289	                )));
+   290	            }
+   291	            if description.trim().is_empty() {
+   292	                return Err(invalid(format!(
+   293	                    "bash env contributor \"{name}\" must describe \"{key}\""
+   294	                )));
+   295	            }
+   296	            if let Some((owner, _)) = contributions
+   297	                .iter()
+   298	                .find(|(_, contribution)| contribution.variables.contains_key(key))
+   299	            {
+   300	                return Err(invalid(format!(
+   301	                    "bash env key \"{key}\" is already owned by contributor \"{owner}\"; contributor \"{name}\" cannot also own it"
+   302	                )));
+   303	            }
+   304	        }
+   305	        contributions.insert(
+   306	            name.clone(),
+   307	            Arc::new(Contribution {
+   308	                variables,
+   309	                resolver,
+   310	            }),
+   311	        );
+   312	        Ok(Registration {
+   313	            registry: Arc::downgrade(&self.contributors),
+   314	            name,
+   315	        })
+   316	    }
+   317	
+   318	    /// Register one complete contributor, mirroring the object-shaped oracle API.
+   319	    pub fn register_contributor(
+   320	        &self,
+   321	        contributor: BashEnvContributor,
+   322	    ) -> Result<Registration, RegistrationError> {
+   323	        self.register(
+   324	            contributor.name,
+   325	            contributor
+   326	                .variables
+   327	                .into_iter()
+   328	                .map(|(key, variable)| (key, variable.description))
+   329	                .collect(),
+   330	            contributor.resolver,
+   331	        )
+   332	    }
+   333	
+   334	    pub fn collect(&self, facts: &ExecutionFacts<'_>) -> Result<ManagedEnvironment, ShellEnvError> {
+   335	        let contributions = self
+   336	            .contributors
+   337	            .lock()
+   338	            .expect("shell environment registry")
+   339	            .clone();
+   340	        let mut values = ManagedEnvironment::from([
+   341	            (DSH_HOME_ENV.into(), self.home.as_os_str().into()),
+   342	            (DSH_SHELL_KEY.into(), "1".into()),
+   343	        ]);
+   344	        if let Some(session_id) = facts.session_id {
+   345	            values.insert(DSH_SESSION_ID_KEY.into(), session_id.into());
+   346	        }
+   347	        if let Some(profile) = &facts.profile {
+   348	            values.insert(DSH_PROFILE_KEY.into(), profile.name.into());
+   349	            values.insert(
+   350	                DSH_PROFILE_DIR_KEY.into(),
+   351	                profile.directory.as_os_str().into(),
+   352	            );
+   353	            let install_dir = profile
+   354	                .install_anchor
+   355	                .parent()
+   356	                .filter(|path| !path.as_os_str().is_empty())
+   357	                .unwrap_or(Path::new("."));
+   358	            values.insert(DSH_INSTALL_DIR_KEY.into(), install_dir.as_os_str().into());
+   359	        }
+   360	        if let Some(node) = facts.node_executable {
+   361	            values.insert(DSH_NODE_EXECUTABLE_KEY.into(), node.as_os_str().into());
+   362	        }
+   363	        for (name, contribution) in contributions {
+   364	            for (key, value) in contribution.resolver.resolve(facts) {
+   365	                if !contribution.variables.contains_key(&key) {
+   366	                    return Err(ShellEnvError::new(
+   367	                        format!(
+   368	                            "bash env contributor \"{name}\" returned undeclared key \"{key}\""
+   369	                        ),
+   370	                        ShellEnvErrorCode::ContributionInvalid,
+   371	                    ));
+   372	                }
+   373	                values.insert(OsString::from(key), value.into());
+   374	            }
+   375	        }
+   376	        Ok(values)
+   377	    }
+   378	
+   379	    pub fn list(&self) -> Vec<Variable> {
+   380	        let contributions = self
+   381	            .contributors
+   382	            .lock()
+   383	            .expect("shell environment registry");
+   384	        let mut values: Vec<_> = contributions
+   385	            .iter()
+   386	            .flat_map(|(name, contribution)| {
+   387	                contribution
+   388	                    .variables
+   389	                    .iter()
+   390	                    .map(move |(key, description)| Variable {
+   391	                        key: key.clone(),
+   392	                        contributor: name.clone(),
+   393	                        description: description.clone(),
+   394	                    })
+   395	            })
+   396	            .collect();
+   397	        values.sort_by(|left, right| compare_env_keys(&left.key, &right.key));
+   398	        values
+   399	    }
+   400	}
+   401	
+   402	/// Load the shell-env plugin core with process ambient home settings.
+   403	///
+   404	/// Cordis service installation is an integration hook outside this unit; this
+   405	/// function performs the oracle `apply` behavior that is platform-neutral:
+   406	/// resolve the configured/ambient/default home and construct the registry.
+   407	pub fn apply(config: Config) -> ShellEnvironment {
+   408	    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+   409	    let home = std::env::var_os("HOME")
+   410	        .map(PathBuf::from)

@@ -1,0 +1,345 @@
+{
+  "candidate_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "checks": [
+    {
+      "evidence": "latest_completed_paragraph_first_line and signature-aware reasoning_row_model remain present; mechanical corpus passed separately",
+      "id": "P1.pure_reasoning_model_present",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": [
+          63,
+          108
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "evidence": "closed-turn duration fragments still use code font with tnum shaping",
+      "id": "P2.closed_footer_numeric_shaping_present",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          921,
+          936
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "evidence": "Row::Reasoning contains only seq/text/language; no running bit",
+      "exact_variant": "    Reasoning {\n        seq: u64,\n        text: String,\n        language: String,\n    },\n",
+      "id": "D1.row_reasoning_running_field_absent",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          91
+        ]
+      },
+      "running_token_in_reasoning_variant": false,
+      "status": "fail"
+    },
+    {
+      "evidence": "BrowserAssistantBlock::Reasoning projection does not consult row.status while adjacent text rows do",
+      "exact_projection": "                    BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {\n                        out(Row::Reasoning {\n                            seq: browser_seq(row.anchor_seq),\n                            text: text.clone(),\n                            language: lang.to_owned(),\n                        });\n                    }\n",
+      "id": "D1.browser_projection_drops_status",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          554
+        ]
+      },
+      "row_status_present_in_reasoning_projection": false,
+      "status": "fail"
+    },
+    {
+      "evidence": "production flat reasoning_row_model call hard-codes running=false",
+      "id": "D1.renderer_hardcodes_running_false",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          1628
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "chevron_down_occurrences": [],
+      "chevron_up_occurrences": [],
+      "evidence": "candidate always uses think-outline; no oracle idle/hover chevron-down nor open chevron-up state",
+      "id": "D2.no_oracle_disclosure_chevron_states",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": [
+          167
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "candidate no longer calls text_shimmer from reasoning rows; running summaries only recolor and still cannot be running in production because D1",
+      "id": "D2.running_shimmer_now_absent",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": [
+          191
+        ]
+      },
+      "oracle_requirement": "ReasoningRow.tsx:70-74,95-102; DisclosureRow.tsx:114-117",
+      "status": "fail",
+      "text_shimmer_occurrences": []
+    },
+    {
+      "evidence": "running preview still uses text_ellipsis clipping rather than oracle streaming fade mask with clip overflow",
+      "id": "D2.streaming_preview_clipping_not_oracle_fade",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": [
+          189
+        ]
+      },
+      "oracle_requirement": "ReasoningRow.module.css:59-66",
+      "status": "fail"
+    },
+    {
+      "evidence": "expanded body remains fixed pl 22, text 13, line-height 20 rather than oracle delta-aware secondary/body geometry",
+      "id": "D2.expanded_body_metrics_not_delta_aware",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": [
+          214,
+          215,
+          216
+        ]
+      },
+      "oracle_requirement": "ReasoningRow.module.css:41-50,73-76",
+      "status": "fail"
+    },
+    {
+      "evidence": "the only text_shimmer implementation remains opacity-pulse rather than opposed translated masks, and exact-commit grep shows no caller at all",
+      "id": "D2_D9.shared_shimmer_primitive_not_oracle_and_dead",
+      "lines": {
+        "rust/crates/client/ui-primitives/src/units/u131b/controls.rs": [
+          527,
+          554
+        ]
+      },
+      "oracle_requirement": "TextShimmer.module.css:34-77",
+      "status": "fail",
+      "steps_48_present": false,
+      "translate_occurrences": []
+    },
+    {
+      "disclosure_reset_occurrences": [],
+      "evidence": "process_open_rows stores reasoning:<seq> manually toggled state and no disclosureReset equivalent exists",
+      "id": "D3.no_nested_disclosure_reset_generation",
+      "lines": {
+        "rust/apps/dsh-gpui/src/main.rs": [
+          19831
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "production process-row retain closure still has no Aborted/Interrupted/Error or always_open exception",
+      "id": "D4.no_terminal_reason_always_open_exception",
+      "lines": {
+        "rust/apps/dsh-gpui/src/main.rs": [
+          19569,
+          19585
+        ]
+      },
+      "status": "fail",
+      "terminal_tokens_present_in_pipeline": {
+        "Aborted": false,
+        "Error": false,
+        "Interrupted": false,
+        "always_open": false,
+        "end_reason": false
+      }
+    },
+    {
+      "evidence": "production Row::TurnStatus suppression still compares localized labels rather than typed end reason",
+      "id": "D4.footer_suppression_uses_localized_label_strings",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          2045,
+          2047
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "running label is plain text; no TextShimmer and no tabular numeric shaping",
+      "id": "D5.running_label_shimmer_and_tabular_numeric_absent",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs": [
+          16,
+          83
+        ]
+      },
+      "oracle_requirement": "RunningStatus.tsx:41-45; ChatView.module.css:276-279",
+      "status": "fail",
+      "text_shimmer_occurrences": [],
+      "tnum_occurrences_in_running_rs": []
+    },
+    {
+      "divider_conditional_preceding_row_logic_present": false,
+      "evidence": "running divider child is painted unconditionally; oracle opacity depends on preceding visible row kind",
+      "id": "D5.running_divider_unconditional",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs": [
+          67,
+          72
+        ]
+      },
+      "oracle_requirement": "ChatView.module.css:237-264",
+      "status": "fail"
+    },
+    {
+      "evidence": "running status API and GPUI row construction have no paused input; Utc::now is injected each render/clock tick",
+      "id": "D6.no_paused_input_or_connection_freeze",
+      "lines": {
+        "rust/apps/dsh-gpui/src/main.rs": [
+          19610,
+          122
+        ],
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs": [
+          42
+        ]
+      },
+      "oracle_requirement": "RunningStatus.tsx:10-32; ChatFlow.tsx:32-46,94-98",
+      "paused_in_signature": false,
+      "status": "fail"
+    },
+    {
+      "evidence": "candidate passes APNG directly to gpui::img; gpui 0.2.2 expands frames only for GIF/WebP and PNG falls through to one frame",
+      "gpui_dependency": "rust/Cargo.toml:454 gpui = \"0.2.2\"; see gpui-img-frames-excerpt.txt",
+      "id": "D7.whale_apng_passed_to_single_frame_png_path",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs": [
+          30,
+          37
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "transcriptView/collapseTiming/foldedReplies are mirrored into settings rows but absent from the exact flat transcript filter/open-state pipeline",
+      "id": "D8.presentation_policy_not_consumed_by_pipeline",
+      "lines": {
+        "rust/apps/dsh-gpui/src/main.rs": {
+          "pipeline_start": [
+            19529
+          ],
+          "settings_sync": [
+            7659,
+            7685
+          ]
+        }
+      },
+      "oracle_requirement": "presentation-policy.ts:7-23,25-86; ChatNodeSeat.tsx:61-117",
+      "pipeline_preference_tokens": {
+        "answerStep": false,
+        "collapseTiming": false,
+        "foldedReplies": false,
+        "groupPart": false,
+        "interleavedInput": false,
+        "presentationPolicy": false,
+        "transcriptView": false
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "footer rotation and hover color remain immediate GPUI state/style changes; no 100ms transition equivalent",
+      "id": "D9.footer_chrome_transition_absent",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          2070,
+          2107
+        ]
+      },
+      "oracle_requirement": "TurnProcessNodeView.module.css:15-18,30-40,57-61",
+      "status": "fail",
+      "transition_tokens_near_footer": {
+        "100ms": false,
+        "Duration::from_millis(100)": false,
+        "transition": false
+      }
+    }
+  ],
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet48_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "fleet48_fleet45_relevant_file_comparison": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "bytes": 930920,
+      "candidate_sha256": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "fleet48_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "identical_to_fleet45": false,
+      "identical_to_fleet48": false
+    },
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": {
+      "bytes": 105660,
+      "candidate_sha256": "404d974ed0c4e24ade4eead4e6552db519b250584205e75939b7d942d82f63b0",
+      "fleet45_sha256": "e12c548b322aca81d72c1b929b6972acaf1081ef78bea46aeb2c77aadb3c4aa0",
+      "fleet48_sha256": "e12c548b322aca81d72c1b929b6972acaf1081ef78bea46aeb2c77aadb3c4aa0",
+      "identical_to_fleet45": false,
+      "identical_to_fleet48": false
+    },
+    "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": {
+      "bytes": 8666,
+      "candidate_sha256": "9d4eef0a629cc99c583f498e59c3ecc363ad2ba37af074aae24e8ab4a5b6d716",
+      "fleet45_sha256": "f2c3a476e49ad6e1e70c5c82ea45e27439274bcc5b66d05bce2dc6ed7cbe81fa",
+      "fleet48_sha256": "f2c3a476e49ad6e1e70c5c82ea45e27439274bcc5b66d05bce2dc6ed7cbe81fa",
+      "identical_to_fleet45": false,
+      "identical_to_fleet48": false
+    },
+    "rust/crates/client/ui-chat/src/units/u126a/running.rs": {
+      "bytes": 3886,
+      "candidate_sha256": "816582a72b9797986aaaa241959d3c642dd26d66a727d65313d6991fa3b4577f",
+      "fleet45_sha256": "19f5a04045e11d98fdaf5434d77b15af3d83f7d34e153223b83b5bf925821c81",
+      "fleet48_sha256": "19f5a04045e11d98fdaf5434d77b15af3d83f7d34e153223b83b5bf925821c81",
+      "identical_to_fleet45": false,
+      "identical_to_fleet48": false
+    },
+    "rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs": {
+      "bytes": 19421,
+      "candidate_sha256": "c8c6b1602a74d00837c39be6a4b99cbed7c3d7dd613c49302edcf4f35c6f7b9d",
+      "fleet45_sha256": "b1b82fb62a413768201b08a72ffaf4b59bd01ad71140579f85e61157aaf53f69",
+      "fleet48_sha256": "b1b82fb62a413768201b08a72ffaf4b59bd01ad71140579f85e61157aaf53f69",
+      "identical_to_fleet45": false,
+      "identical_to_fleet48": false
+    },
+    "rust/crates/client/ui-core/src/chat/format.rs": {
+      "bytes": 10165,
+      "candidate_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "fleet45_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "fleet48_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "identical_to_fleet45": true,
+      "identical_to_fleet48": true
+    },
+    "rust/crates/client/ui-primitives/src/units/u131b/controls.rs": {
+      "bytes": 17793,
+      "candidate_sha256": "9f9378166544c17a0a9725ee726ae3b4006e774be333c8fe70ec995417f94da5",
+      "fleet45_sha256": "9f9378166544c17a0a9725ee726ae3b4006e774be333c8fe70ec995417f94da5",
+      "fleet48_sha256": "9f9378166544c17a0a9725ee726ae3b4006e774be333c8fe70ec995417f94da5",
+      "identical_to_fleet45": true,
+      "identical_to_fleet48": true
+    },
+    "rust/crates/ui-prelude/assets/ui-chat/running-whale@2x.png": {
+      "bytes": 21631,
+      "candidate_sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+      "fleet45_sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+      "fleet48_sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+      "identical_to_fleet45": true,
+      "identical_to_fleet48": true
+    }
+  },
+  "generated_at": "2026-11-29T08:45:39.952290Z",
+  "interpretation": "Production flat pipeline/process interaction/settings sections are byte-exact with fleet48. Reasoning/running rendering changed only to remove shimmer calls, which changes the manifestation but does not satisfy the oracle. All nine fleet45 behavioral findings therefore remain residual.",
+  "main_relevant_section_exact_equality": {
+    "chat_preference_settings_exact_text_equal_fleet48": true,
+    "flat_pipeline_exact_text_equal_fleet48": true,
+    "process_interaction_exact_text_equal_fleet48": true
+  },
+  "method": "exact candidate source through git show; oracle source read at recorded oracle HEAD; no mutable candidate checkout authority",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_binary_verification": {
+    "error": "manifest absent at probe time; fleet48 or older binaries were not used",
+    "generated_at": "2026-11-29T08:45:39.952171Z",
+    "manifest_exists": false,
+    "manifest_path": "/Users/devin/dsh-fleet50-runtime/build-manifest.json",
+    "verified": false
+  }
+}

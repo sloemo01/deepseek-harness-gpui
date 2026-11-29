@@ -1,0 +1,119 @@
+{
+  "counts": {
+    "pass": 7,
+    "fail": 18
+  },
+  "implementation_identity": [
+    {
+      "path": "rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+      "fleet45_sha256": "8a1a58697f701b0cb6c14104be27b94f379a72fb041460d0eda01415887f7637",
+      "candidate_sha256": "d1df6e9eef63194d2cedb7751fa1a3b89c4532c332fff4669e939b87dd4b0d17",
+      "byte_identical": false,
+      "candidate_bytes": 27163
+    },
+    {
+      "path": "rust/crates/client/ui-core/src/workspace/text_search.rs",
+      "fleet45_sha256": "bac8e928ff83105c15d914482e63406ea3b43041539de6f127d260fb844c595c",
+      "candidate_sha256": "bac8e928ff83105c15d914482e63406ea3b43041539de6f127d260fb844c595c",
+      "byte_identical": true,
+      "candidate_bytes": 8633
+    },
+    {
+      "path": "rust/crates/ui-prelude/src/navigation.rs",
+      "fleet45_sha256": "fd8184bd86ff93d410a9a9917697b9808ea2dbfe3b2cecf84966232824f609ee",
+      "candidate_sha256": "8fa3321c5fe04755d0d720232deaa9a5589e8ad9437b98878f660252a8155284",
+      "byte_identical": false,
+      "candidate_bytes": 24510
+    },
+    {
+      "path": "rust/crates/ui-prelude/src/panel.rs",
+      "fleet45_sha256": "eec7808b53dcc553179bac49fb5109376000660f235835f38eb367065fc879b8",
+      "candidate_sha256": "eec7808b53dcc553179bac49fb5109376000660f235835f38eb367065fc879b8",
+      "byte_identical": true,
+      "candidate_bytes": 5611
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u117c/hero.rs",
+      "fleet45_sha256": "54098c75c22debb2a4eb5941a0b0468309198ea3dd4631bb906b2f3f135fdd47",
+      "candidate_sha256": "54098c75c22debb2a4eb5941a0b0468309198ea3dd4631bb906b2f3f135fdd47",
+      "byte_identical": true,
+      "candidate_bytes": 6985
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u117c/session.rs",
+      "fleet45_sha256": "b33b44aa8efbcfbdc81ab34fc72ba88fe2f7ed18735cfe746fed2c57ebb80ac3",
+      "candidate_sha256": "b33b44aa8efbcfbdc81ab34fc72ba88fe2f7ed18735cfe746fed2c57ebb80ac3",
+      "byte_identical": true,
+      "candidate_bytes": 20101
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "fleet45_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "candidate_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "byte_identical": false,
+      "candidate_bytes": 51015
+    },
+    {
+      "path": "rust/crates/client/ui-core/src/states.rs",
+      "fleet45_sha256": "3e8eed0b4209416310ee09a649a2f7ac190d423c604d4ff596e845fb8354c11c",
+      "candidate_sha256": "3e8eed0b4209416310ee09a649a2f7ac190d423c604d4ff596e845fb8354c11c",
+      "byte_identical": true,
+      "candidate_bytes": 47725
+    },
+    {
+      "path": "rust/crates/client/ui-workspace/src/units/u163a/locales.rs",
+      "fleet45_sha256": "be4c91d894f5835081d44452d3888ff3e2b008e4300356cac1498b521f8e212a",
+      "candidate_sha256": "be4c91d894f5835081d44452d3888ff3e2b008e4300356cac1498b521f8e212a",
+      "byte_identical": true,
+      "candidate_bytes": 75850
+    },
+    {
+      "path": "rust/crates/client/ui-workspace/src/units/u163a/path_suffix.rs",
+      "fleet45_sha256": "51407df845852dc469a97feb25409641919a241ebdbce8db8639a8f26d3bf6bd",
+      "candidate_sha256": "51407df845852dc469a97feb25409641919a241ebdbce8db8639a8f26d3bf6bd",
+      "byte_identical": true,
+      "candidate_bytes": 120
+    },
+    {
+      "path": "rust/crates/ui-prelude/src/composer_view.rs",
+      "fleet45_sha256": "95b48acec90124bb991d00d433473150618e1e4a04b15f34046bf9192aa4d0f9",
+      "candidate_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "byte_identical": false,
+      "candidate_bytes": 21312
+    }
+  ],
+  "main_blocks": {
+    "close_workspace_picker": {
+      "fleet45_equals_candidate": true
+    },
+    "workspace_choice_projection": {
+      "fleet45_equals_candidate": false
+    },
+    "toggle_workspace_picker": {
+      "fleet45_equals_candidate": true
+    },
+    "add_workspace": {
+      "fleet45_equals_candidate": true
+    },
+    "sync_workspace_sessions": {
+      "fleet45_equals_candidate": false
+    }
+  },
+  "negative_hooks_present": {
+    "main_uses_derive_workspace_picker": false,
+    "main_uses_workspace_display_title": false,
+    "main_uses_resolve_workspace_chip_title": false,
+    "main_clears_pending_workspace_after_initialization": false,
+    "main_uses_workspace_folder_error": false,
+    "main_calls_set_add_busy": false,
+    "main_updates_open_picker_choices": false,
+    "view_handles_command_key": false,
+    "view_handles_escape_event": false,
+    "view_mentions_tab_key": false,
+    "view_or_panel_has_mouse_down_outside": false,
+    "composer_emits_command_key": false,
+    "composer_emits_escape": false,
+    "main_references_render_hero_workspace_row": false,
+    "workspace_picker_inserted_through_deferred_or_anchored": false
+  }
+}

@@ -1,0 +1,8 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 4690 +++++++++----------
+ rust/apps/dsh-gpui/src/remote.rs                   |  255 +-
+ rust/apps/dsh/src/desktop_remote.rs                |  462 +-
+ rust/apps/web/src/backend.rs                       | 4934 ++++++++++++--------
+ rust/apps/web/src/command_handlers.rs              |  828 ----
+ .../boot/app-boot/src/units/u093a/factories.rs     |  529 +--
+ .../boot/app-boot/src/units/u093a/inventory.rs     |  174 +
+ 7 files changed, 5868 insertions(+), 6004 deletions(-)

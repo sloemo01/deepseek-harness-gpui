@@ -1,0 +1,35 @@
+# Exact command/operation log — prompt-error-cancel-surface fleet50
+# Timestamps are UTC. Entries with minute precision (…TZ) were executed within that minute; entries with seconds were emitted by date at execution time.
+# All Rust candidate source reads used exact commit 2af33fae601a4cfcadca2582fa313f4737286564 through git show/git grep/git diff; no checkout or branch switch.
+
+2026-11-29T08:39Z  mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/prompt-error-cancel-surface
+2026-11-29T08:39Z  test -f /Users/devin/dsh-fleet50-runtime/build-manifest.json && cat ... || echo MISSING    # missing
+2026-11-29T08:39Z  find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support -maxdepth 3 -type d -iname '*prompt*'
+2026-11-29T08:39Z  sed -n '1,220p' fleet45..fleet48/prompt-error-cancel-surface/{result.json,evidence.md}    # prior-art review only
+2026-11-29T08:40Z  git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' 2af33fae601a4cfcadca2582fa313f4737286564
+2026-11-29T08:40Z  git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_error|PromptError|promptError' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps    # zero hits
+2026-11-29T08:40Z  git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_error|PromptError|promptError' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates
+2026-11-29T08:40Z  git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'toast:\s*None|notice:\s*None|session\.cancel|runtime\.error|Row::Error|InputBarFacts' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs
+2026-11-29T08:40Z  git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs | sed -n '18780,18860p;13490,13545p;19730,19765p;4948,4985p'
+2026-11-29T08:40Z  git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/session-controller/src/units/u003/session.rs | sed -n '600,640p'
+2026-11-29T08:40Z  git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/session-controller/src/units/u003/wire.rs | sed -n '115,135p'
+2026-11-29T08:40Z  git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs | sed -n '1,135p'
+2026-11-29T08:40Z  git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'facts\.toast|toast|struct InputBarFacts' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+2026-11-29T08:40Z  git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | sed -n '72,88p;780,806p'
+2026-11-29T08:40Z  sed -n '365,392p;60,150p;430,452p;255,270p' packages/api/session-controller/src/client/sessions/session.ts packages/client/ui-conversation/src/client/skeleton/InputBar.tsx packages/client/ui-conversation/src/client/apply.ts   # oracle read in /Users/devin/repos/deepseek-harness
+2026-11-29T08:40Z  sed -n '1,105p' /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/Toast.tsx
+2026-11-29T08:40Z  grep -n -E 'lands an interrupt business failure|cancel business error|successful cancel leaves|announces promptError as a fading toast' /Users/devin/repos/deepseek-harness/packages/api/session-controller/tests/session.client.spec.ts /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+2026-11-29T08:41Z  git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 95f4830e7a686e3877023d3e25579d64674e42f2:<focused-file> and 2af33fae601a4cfcadca2582fa313f4737286564:<focused-file>    # blob comparison for six files
+2026-11-29T08:41Z  git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- <six focused files>
+2026-11-29T08:41Z  git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=5 95f4830e7a686e3877023d3e25579d64674e42f2 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs | awk '/stop_composer|toast: None|runtime\.error = Some\(error\.to_string\(\)\)|transcript_rows\.push\(Row::Error/{show=1; n=0} show{print; n++; if(n>45) show=0}'
+2026-11-29T08:41:50Z  test -e /Users/devin/dsh-fleet50-runtime/build-manifest.json; ls -ld /Users/devin/dsh-fleet50-runtime    # both absent
+2026-11-29T08:42Z  mkdir -p $ARTIFACT/excerpts $ARTIFACT/logs $ARTIFACT/runtime
+2026-11-29T08:42Z  git show/sed/grep excerpt generation redirected to excerpts/rust-candidate.txt and excerpts/oracle.txt
+2026-11-29T08:42Z  exact grep/diff generation redirected to logs/static-grep.log, logs/blob-equality.txt, logs/focused-diff.log
+2026-11-29T08:43Z  if [ -d /tmp/dsh50-runtime-lock ]; then inspect; else echo LOCK_ABSENT; fi    # absent; lock not acquired because no exact binary existed
+2026-11-29T08:45:00Z  test -e /Users/devin/dsh-fleet50-runtime/build-manifest.json; ls -ld /Users/devin/dsh-fleet50-runtime    # both absent
+2026-11-29T08:45Z  python3 artifact JSON/markdown writers for pass-fail-matrix.json, logs/binary-verification.json, logs/build-manifest.snapshot.json, runtime/not-run.json, evidence.md, result.json
+2026-11-29T08:47:54Z  git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'DraftBindingEffect|ShowToast|submit_effect|SteerQueue' 2af33fae601a4cfcadca2582fa313f4737286564 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u117b rust/crates/client/ui-conversation/src/units/u119c
+2026-11-29T08:47:58Z  test -e /Users/devin/dsh-fleet50-runtime/build-manifest.json; ls -ld /Users/devin/dsh-fleet50-runtime    # both absent
+2026-11-29T08:48:11Z  python3 -m json.tool result.json pass-fail-matrix.json runtime/not-run.json artifact-hashes.json; du -sh artifact directory; find artifact -type f -size +1M    # validation/cleanup audit
+2026-11-29T08:48:30Z  final JSON/artifact-size audit; all JSON valid, no files >1M, artifact total 104K

@@ -1,0 +1,37 @@
+# /Users/devin/dsh-central2af-release.log tail observed while waiting for fleet50 manifest
+2026-11-29T08:52:53Z
+    |
+310 | impl WorkspaceBackend {
+    | --------------------- associated items in this implementation
+...
+352 |     pub fn root_title(&self) -> String {
+    |            ^^^^^^^^^^
+...
+568 |     pub fn search_entries(&self, query: &str) -> Result<WorkspaceScan, String> {
+    |            ^^^^^^^^^^^^^^
+...
+705 |     pub fn exists(&self, workspace_path: &str) -> bool {
+    |            ^^^^^^
+...
+722 |     fn unique_destination(&self, directory: &Path, name: &str) -> PathBuf {
+    |        ^^^^^^^^^^^^^^^^^^
+...
+746 |     fn copy_recursive(source: &Path, destination: &Path) -> Result<(), String> {
+    |        ^^^^^^^^^^^^^^
+...
+777 |     pub fn import_paths(
+    |            ^^^^^^^^^^^^
+...
+805 |     pub fn perform_operation(
+    |            ^^^^^^^^^^^^^^^^^
+
+warning: `dsh` (bin "dsh") generated 5 warnings
+warning: `dsh-gpui` (bin "dsh-gpui") generated 73 warnings (run `cargo fix --bin "dsh-gpui" -p dsh-gpui` to apply 34 suggestions)
+    Finished `release` profile [optimized] target(s) in 11m 37s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+# central checkout identity
+2af33fae601a4cfcadca2582fa313f4737286564 2026-11-29T00:37:51-08:00 Keep browser resize observers safe across session navigation
+# target binary metadata (not used without fleet50 manifest)
+-rwxr-xr-x  1 devin  wheel  57361360 Nov 29 00:50 /tmp/dshcentralrel-target/release/dsh
+-rwxr-xr-x  1 devin  wheel  59251584 Nov 29 00:51 /tmp/dshcentralrel-target/release/dsh-gpui

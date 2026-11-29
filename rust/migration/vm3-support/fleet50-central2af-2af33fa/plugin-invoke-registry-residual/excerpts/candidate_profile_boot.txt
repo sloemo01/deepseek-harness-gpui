@@ -1,0 +1,87 @@
+--- candidate rust/apps/dsh/src/runtime_boot.rs lines 1047-1057
+ 1047	    let mut registry = Registry::default();
+ 1048	    app_boot::register_builtin_factories(&mut registry);
+ 1049	    registry.register_default(
+ 1050	        "@deepseek-ai/dsh-plugin-manager",
+ 1051	        Arc::new(PluginManagerNativeFactory::default()),
+ 1052	    );
+ 1053	    registry.register_default(
+ 1054	        "@deepseek-ai/dsh-plugin-manager/tools",
+ 1055	        Arc::new(PluginManagerToolNativeFactory::default()),
+ 1056	    );
+ 1057	    let inventory = app_boot::inventory_composition(&composition, &registry);
+--- candidate rust/apps/dsh/src/runtime_boot.rs lines 1089-1162
+ 1089	    let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
+ 1090	        dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
+ 1091	            resolution: Some(resolution.clone()),
+ 1092	        },
+ 1093	    );
+ 1094	    let packages = resolution
+ 1095	        .entries
+ 1096	        .iter()
+ 1097	        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
+ 1098	        .collect();
+ 1099	    let resolution_loader = write_resolution_loader(&options.home, &resolution)?;
+ 1100	    let node_bridge = bridge_with_loader(Some(&resolution_loader));
+ 1101	    let bridge: Arc<dyn JsBridge> = node_bridge.clone();
+ 1102	    let facade = JsCompatFacade::new(bridge.clone());
+ 1103	    let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
+ 1104	
+ 1105	    let profile_directory = composition.directory.clone();
+ 1106	    registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
+ 1107	        install_directory: options.install_directory.clone(),
+ 1108	        profile_directory,
+ 1109	        packages,
+ 1110	    }));
+ 1111	
+ 1112	    let (exit_sender, exit_requests) = watch::channel(None::<u8>);
+ 1113	    let exit = Arc::new(AppExit(Arc::new(move |code| {
+ 1114	        exit_sender.send_replace(Some(code));
+ 1115	    })));
+ 1116	    let ready = Arc::new(AppReady::default());
+ 1117	    let launcher = Launcher {
+ 1118	        args: options.args.clone(),
+ 1119	        exit,
+ 1120	        ready: Some(ready.clone()),
+ 1121	    };
+ 1122	    let required = options.required_entries.unwrap_or_else(|| {
+ 1123	        required_startup_entry_ids()
+ 1124	            .into_iter()
+ 1125	            .map(str::to_owned)
+ 1126	            .collect()
+ 1127	    });
+ 1128	    let profile_context_provider = PluginManagerProfileContextProvider {
+ 1129	        context: PluginManagerProfileContext {
+ 1130	            name: options.profile_name.clone(),
+ 1131	            dir: composition.directory.clone(),
+ 1132	            patch_path: resolution_profile.patch_path.clone(),
+ 1133	            install_anchor: install_anchor.clone(),
+ 1134	            started_bundles: resolution_profile
+ 1135	                .layers
+ 1136	                .iter()
+ 1137	                .map(|layer| layer.package_name.clone())
+ 1138	                .collect(),
+ 1139	            cwd: options.cwd.clone(),
+ 1140	            home: options.home.clone(),
+ 1141	            overlay_paths: options
+ 1142	                .overlays
+ 1143	                .iter()
+ 1144	                .map(|path| options.cwd.join(path))
+ 1145	                .collect(),
+ 1146	            telemetry_disabled_env: std::env::var("DSH_TELEMETRY_DISABLED").ok(),
+ 1147	        },
+ 1148	    };
+ 1149	    tracing::info!(
+ 1150	        required_entries = required.len(),
+ 1151	        "profile boot: activation started"
+ 1152	    );
+ 1153	    let booted = boot_with(
+ 1154	        composition,
+ 1155	        &registry,
+ 1156	        bridge,
+ 1157	        &environment,
+ 1158	        &options.cwd,
+ 1159	        &options.home,
+ 1160	        &required,
+ 1161	        &[&plugin_packages, &launcher, &profile_context_provider],
+ 1162	    )

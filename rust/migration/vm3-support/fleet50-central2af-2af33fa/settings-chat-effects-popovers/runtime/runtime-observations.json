@@ -1,0 +1,155 @@
+{
+ "generated_at": "2026-11-29T09:08:01Z",
+ "status": "captured_partial",
+ "binary": {
+  "path": "/Users/devin/dsh-fleet50-runtime/dsh-gpui",
+  "built_at": "2026-11-29T08:54:13.563823+00:00",
+  "launch_at": "2026-11-29T09:04:27Z",
+  "pid": 62474
+ },
+ "lock": {
+  "path": "/tmp/dsh50-runtime-lock",
+  "acquired_at": "2026-11-29T09:04:27Z",
+  "released_at": "2026-11-29T09:04:47Z",
+  "wait_seconds": 353
+ },
+ "capture_complete_at": "2026-11-29T09:04:46Z",
+ "window_captures": [
+  {
+   "action": "screenshot",
+   "at": "2026-11-29T09:04:38Z",
+   "bytes": 129374,
+   "file": "01-settings-general.png",
+   "sha256": "91f6fe874fd6d3579324c0752dcbb4e23113f517ed1a92de8eec6abd91ed06f7",
+   "utc": "2026-11-29T09:04:38Z",
+   "window_id": "982"
+  },
+  {
+   "action": "screenshot",
+   "at": "2026-11-29T09:04:40Z",
+   "bytes": 136726,
+   "file": "02-permission-menu-open.png",
+   "sha256": "d5a8f1e41e95ad7e8879f4a1dee06c9c8bcc0b8aaefb3817f05f7fb894e9846a",
+   "utc": "2026-11-29T09:04:40Z",
+   "window_id": "982"
+  },
+  {
+   "action": "screenshot",
+   "at": "2026-11-29T09:04:41Z",
+   "bytes": 127747,
+   "file": "03-permission-menu-after-outside-click.png",
+   "sha256": "ec21dab8ba39725795fee12f7934f6b86344fad089051a1b7459a4030f3966b9",
+   "utc": "2026-11-29T09:04:41Z",
+   "window_id": "982"
+  },
+  {
+   "action": "screenshot",
+   "at": "2026-11-29T09:04:44Z",
+   "bytes": 143867,
+   "file": "04-full-access-confirmation.png",
+   "sha256": "2ac824ee89bf6fb736daeba027108213238c52feef6ef6cb91e0e9b2e6064a3f",
+   "utc": "2026-11-29T09:04:44Z",
+   "window_id": "982"
+  },
+  {
+   "action": "screenshot",
+   "at": "2026-11-29T09:04:44Z",
+   "bytes": 143867,
+   "file": "05-risk-acknowledged.png",
+   "sha256": "2ac824ee89bf6fb736daeba027108213238c52feef6ef6cb91e0e9b2e6064a3f",
+   "utc": "2026-11-29T09:04:44Z",
+   "window_id": "982"
+  },
+  {
+   "action": "screenshot",
+   "at": "2026-11-29T09:04:46Z",
+   "bytes": 143867,
+   "file": "06-after-risk-enable.png",
+   "sha256": "2ac824ee89bf6fb736daeba027108213238c52feef6ef6cb91e0e9b2e6064a3f",
+   "utc": "2026-11-29T09:04:46Z",
+   "window_id": "982"
+  }
+ ],
+ "visual_observations": [
+  {
+   "check": "settings general visible",
+   "status": "pass",
+   "evidence": "01-settings-general.png shows General rows Permission, Language, Appearance, Font size, Work details, When to Collapse Work Details, Replies After Collapse"
+  },
+  {
+   "check": "permission menu opens",
+   "status": "pass",
+   "evidence": "02-permission-menu-open.png shows Read Only / Workspace Write / Full access options"
+  },
+  {
+   "check": "permission menu outside pointer dismissal",
+   "status": "pass",
+   "evidence": "03-permission-menu-after-outside-click.png no longer shows menu after outside click"
+  },
+  {
+   "check": "full-access risk confirmation appears",
+   "status": "pass",
+   "evidence": "04-full-access-confirmation.png shows Enable Full access? modal with acknowledgement and disabled action"
+  },
+  {
+   "check": "risk acknowledgement/enable interaction",
+   "status": "inconclusive",
+   "evidence": "attempt2 click coordinates were above the checkbox; 04/05/06 hashes are identical, so no mutation or persistence conclusion is drawn"
+  },
+  {
+   "check": "settings mutation persistence scan",
+   "status": "inconclusive",
+   "evidence": "scan found seeded/default settings files only; no positive mutation proof"
+  }
+ ],
+ "persistence_scan": {
+  "utc": "2026-11-29T09:04:47Z",
+  "hits": [
+   {
+    "path": "project/settings.json",
+    "size": 1051,
+    "excerpt": [
+     "    \"revision\": 1",
+     "    \"revision\": 0",
+     "        \"transcriptView\": \"compact\",",
+     "        \"performanceUsage\": \"compact\"",
+     "    \"revision\": 0",
+     "    \"revision\": 0",
+     "    \"revision\": 0",
+     "    \"revision\": 0",
+     "    \"revision\": 0"
+    ]
+   },
+   {
+    "path": "project/desktop-backend/settings.json",
+    "size": 1646,
+    "excerpt": [
+     "    \"revision\": 1",
+     "    \"revision\": 0",
+     "        \"transcriptView\": \"compact\",",
+     "        \"performanceUsage\": \"compact\"",
+     "    \"revision\": 0",
+     "    \"revision\": 0",
+     "    \"revision\": 0",
+     "    \"revision\": 0",
+     "    \"revision\": 0",
+     "      \"transcriptView\": null,",
+     "      \"collapseTiming\": \"completion\",",
+     "      \"foldedReplies\": \"all\",",
+     "      \"performanceUsage\": \"detailed\",",
+     "      \"linkOpening\": \"sidebar\"",
+     "    \"revision\": 0",
+     "    \"revision\": 0",
+     "      \"defaultPreset\": null",
+     "    \"revision\": 0",
+     "    \"revision\": 0",
+     "    \"revision\": 0"
+    ]
+   }
+  ]
+ },
+ "notes": [
+  "Preview Notice was suppressed after seeding project/desktop-backend/settings.json; the first attempt had seeded the wrong project/settings.json path.",
+  "A third coordinate-correction run failed to reopen Settings (home screen remained visible), so its screenshots were discarded and the valid second capture was restored as canonical."
+ ]
+}

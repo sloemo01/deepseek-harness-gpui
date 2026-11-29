@@ -1,0 +1,111 @@
+# exact candidate 2af33fae601a4cfcadca2582fa313f4737286564 rust/crates/interaction/commands/src/units/u007c/runtime.rs
+# sha256 5107c99683ebceab1db4e6419108656867e815fa50d498ddcac41c1f3e806205
+
+## lines 552-625
+  552	impl Default for CommandRuntime {
+  553	    fn default() -> Self {
+  554	        Self::new()
+  555	    }
+  556	}
+  557	
+  558	impl CommandRuntime {
+  559	    pub fn new() -> Self {
+  560	        // First 8 characters of a randomUUID, mirroring the TypeScript token.
+  561	        let instance_token = dsh_prelude::uuid::Uuid::new_v4()
+  562	            .to_string()
+  563	            .chars()
+  564	            .take(8)
+  565	            .collect();
+  566	        Self {
+  567	            state: Arc::new(RwLock::new(RegistryState {
+  568	                global: Layer {
+  569	                    commands: HashMap::new(),
+  570	                },
+  571	                scoped: HashMap::new(),
+  572	                file_receipt_resolver: None,
+  573	                attachment_store: None,
+  574	            })),
+  575	            command_seq: AtomicU64::new(0),
+  576	            instance_token,
+  577	            listeners: Arc::new(Mutex::new(Vec::new())),
+  578	            next_listener_id: AtomicU64::new(0),
+  579	        }
+  580	    }
+  581	
+  582	    /// Install or remove the deployment attachment store, mirroring the
+  583	    /// optional `attachments` service composition.
+  584	    pub fn set_attachment_store(&self, store: Option<Arc<dyn CommandAttachmentStore>>) {
+  585	        self.state
+  586	            .write()
+  587	            .expect("commands registry poisoned")
+  588	            .attachment_store = store;
+  589	    }
+  590	
+  591	    /// Observe registry mutations. Observer failures are contained and cannot
+  592	    /// veto the mutation. Returns the exact disposer.
+  593	    pub fn on_change(&self, callback: ChangeCallback) -> ChangeListenerRegistration {
+  594	        let id = self.next_listener_id.fetch_add(1, Ordering::Relaxed);
+  595	        self.listeners
+  596	            .lock()
+  597	            .expect("commands listeners poisoned")
+  598	            .push((id, callback));
+  599	        ChangeListenerRegistration {
+  600	            listeners: Arc::downgrade(&self.listeners),
+  601	            id,
+  602	        }
+  603	    }
+  604	
+  605	    /// Register a global (`scope: None`) or agent-scoped command.
+  606	    ///
+  607	    /// Returns the exact effect disposer that unregisters this definition.
+  608	    pub fn register(
+  609	        self: &Arc<Self>,
+  610	        definition: CommandDefinition,
+  611	        scope: Option<ScopeKey>,
+  612	    ) -> Result<CommandRegistration, CommandDefinitionError> {
+  613	        let registered = Arc::new(normalize_definition(definition)?);
+  614	        let name = registered.descriptor.name.clone();
+  615	        {
+  616	            let mut state = self.state.write().expect("commands registry poisoned");
+  617	            let layer = match &scope {
+  618	                None => &mut state.global,
+  619	                Some(key) => state.scoped.entry(key.clone()).or_insert_with(|| Layer {
+  620	                    commands: HashMap::new(),
+  621	                }),
+  622	            };
+  623	            if layer.commands.contains_key(&name) {
+  624	                return Err(CommandDefinitionError(match &scope {
+  625	                    None => format!(
+
+## lines 660-690
+  660	        })
+  661	    }
+  662	
+  663	    /// List the effective immutable command descriptors for one agent scope,
+  664	    /// name-sorted after scoped shadowing. Mirrors the `list` Remote.
+  665	    pub fn list(&self, scope: Option<&ScopeKey>) -> Vec<CommandDescriptor> {
+  666	        let view = self.view(scope);
+  667	        let mut descriptors: Vec<CommandDescriptor> = view
+  668	            .values()
+  669	            .map(|command| command.descriptor.clone())
+  670	            .collect();
+  671	        // Names are unique in the effective view, so equality is impossible.
+  672	        descriptors.sort_by(|left, right| left.name.cmp(&right.name));
+  673	        descriptors
+  674	    }
+  675	
+  676	    /// Resolve one effective command definition's handler-free descriptor and
+  677	    /// registration by exact name. Mirrors `find`.
+  678	    pub fn find(&self, scope: Option<&ScopeKey>, name: &str) -> Option<CommandDescriptor> {
+  679	        self.view(scope).get(name).map(|c| c.descriptor.clone())
+  680	    }
+  681	
+  682	    /// Effective name-keyed view: global definitions overlaid by exact scoped
+  683	    /// shadows. Mirrors `ScopedLayers.merge`.
+  684	    fn view(&self, scope: Option<&ScopeKey>) -> HashMap<String, Arc<RegisteredCommand>> {
+  685	        let state = self.state.read().expect("commands registry poisoned");
+  686	        let mut view = state.global.commands.clone();
+  687	        if let Some(key) = scope
+  688	            && let Some(layer) = state.scoped.get(key)
+  689	        {
+  690	            for (name, command) in &layer.commands {

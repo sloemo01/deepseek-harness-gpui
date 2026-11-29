@@ -1,0 +1,290 @@
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-workspace/src/units/u163a/view.rs:500-624
+   500	                    .min_w_0()
+   501	                    .child(body),
+   502	            )
+   503	    }
+   504	}
+   505	
+   506	#[derive(Clone, Debug, PartialEq)]
+   507	pub enum WorkspacePickerEvent {
+   508	    Pick(WorkspaceId),
+   509	    AddWorkspace,
+   510	    Dismiss,
+   511	}
+   512	
+   513	impl EventEmitter<WorkspacePickerEvent> for WorkspacePicker {}
+   514	
+   515	/// Existing Workspace choice projected for the picker.
+   516	#[derive(Clone, Debug, PartialEq)]
+   517	pub struct WorkspaceChoice {
+   518	    pub id: WorkspaceId,
+   519	    pub title: String,
+   520	    pub path: String,
+   521	    pub selected: bool,
+   522	}
+   523	
+   524	impl WorkspaceChoice {
+   525	    pub fn from_view(view: &WorkspaceView, selected: Option<&str>) -> Self {
+   526	        Self {
+   527	            id: view.workspace_id.clone(),
+   528	            title: view.title.clone(),
+   529	            path: view.path.clone(),
+   530	            selected: selected == Some(view.workspace_id.as_str()),
+   531	        }
+   532	    }
+   533	}
+   534	
+   535	/// Native workspace picker popover content: fuzzy filtered rows, exact six-row
+   536	/// height, pinned add action footer, Escape/arrow/Enter behavior from NavigationList.
+   537	pub struct WorkspacePicker {
+   538	    copy: WorkspaceCopy,
+   539	    choices: Vec<WorkspaceChoice>,
+   540	    list: Entity<NavigationList>,
+   541	    search_input: Entity<ComposerInput>,
+   542	    query: String,
+   543	    add_available: bool,
+   544	    add_busy: bool,
+   545	    add_only: bool,
+   546	    add_focus: FocusHandle,
+   547	    _subscriptions: Vec<Subscription>,
+   548	}
+   549	
+   550	impl WorkspacePicker {
+   551	    pub fn new(
+   552	        choices: Vec<WorkspaceChoice>,
+   553	        selected: Option<&str>,
+   554	        add_available: bool,
+   555	        add_only: bool,
+   556	        window: &mut Window,
+   557	        cx: &mut Context<Self>,
+   558	    ) -> Self {
+   559	        let mut choices = choices;
+   560	        for choice in &mut choices {
+   561	            choice.selected = selected == Some(choice.id.as_str());
+   562	        }
+   563	        let rows = picker_rows(&choices, "");
+   564	        let list = cx.new(|cx| NavigationList::new(NavigationMode::WorkspacePicker, rows, cx));
+   565	        let search_input = cx.new(|cx| {
+   566	            let mut input = ComposerInput::new(Draft::new(""), "", cx);
+   567	            input.set_can_submit(|_| false);
+   568	            input.set_enter_arbitration(|_| true);
+   569	            input
+   570	        });
+   571	        let mut subscriptions = Vec::new();
+   572	        subscriptions.push(cx.subscribe(&list, |_, _, event, cx| {
+   573	            match event {
+   574	                NavigationEvent::SwitchWorkspace(id) => {
+   575	                    cx.emit(WorkspacePickerEvent::Pick(id.to_string()))
+   576	                }
+   577	                NavigationEvent::Dismiss => cx.emit(WorkspacePickerEvent::Dismiss),
+   578	                _ => {}
+   579	            }
+   580	            cx.notify();
+   581	        }));
+   582	        subscriptions.push(cx.subscribe(&search_input, |view, input, event, cx| {
+   583	            if *event == ComposerInputEvent::DraftChanged {
+   584	                view.query = input.read(cx).draft().text().replace('\n', "");
+   585	                view.refresh_rows(cx);
+   586	            }
+   587	        }));
+   588	        let locale = cx
+   589	            .try_global::<Catalog>()
+   590	            .map_or(Locale::En, |catalog| catalog.locale());
+   591	        let this = Self {
+   592	            copy: workspace_copy(locale),
+   593	            choices,
+   594	            list,
+   595	            search_input,
+   596	            query: String::new(),
+   597	            add_available,
+   598	            add_busy: false,
+   599	            add_only,
+   600	            add_focus: cx.focus_handle().tab_stop(true),
+   601	            _subscriptions: subscriptions,
+   602	        };
+   603	        this.list.read(cx).focus_current(window);
+   604	        this
+   605	    }
+   606	
+   607	    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+   608	        self.add_busy = busy;
+   609	        cx.notify();
+   610	    }
+   611	
+   612	    pub fn replace_choices(&mut self, choices: Vec<WorkspaceChoice>, cx: &mut Context<Self>) {
+   613	        self.choices = choices;
+   614	        self.refresh_rows(cx);
+   615	    }
+   616	
+   617	    fn refresh_rows(&mut self, cx: &mut Context<Self>) {
+   618	        // The real Window is required for focus-preserving row replacement; the
+   619	        // next render performs it. Notify now so that render is scheduled.
+   620	        cx.notify();
+   621	    }
+   622	
+   623	    fn filtered_indices(&self) -> Vec<usize> {
+   624	        filtered_choice_indices(&self.choices, &self.query)
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-workspace/src/units/u163a/view.rs:630-705
+   630	        }
+   631	        let p = cx.theme().palette;
+   632	        let copy = self.copy;
+   633	        let busy = self.add_busy;
+   634	        Some(
+   635	            div()
+   636	                .id("workspace-picker-add")
+   637	                .flex()
+   638	                .items_center()
+   639	                .h(px(36.0))
+   640	                .mx(px(-4.0))
+   641	                .px(px(12.0))
+   642	                .gap(px(8.0))
+   643	                .cursor_pointer()
+   644	                .text_color(if busy {
+   645	                    p.alias_label_dimmed
+   646	                } else {
+   647	                    p.alias_label_primary
+   648	                })
+   649	                .hover(move |s| {
+   650	                    if busy {
+   651	                        s
+   652	                    } else {
+   653	                        s.bg(p.alias_interactive_bg_hover)
+   654	                    }
+   655	                })
+   656	                .track_focus(&self.add_focus)
+   657	                .focus_ring(cx)
+   658	                .on_click(cx.listener(|_, _, _, cx| cx.emit(WorkspacePickerEvent::AddWorkspace)))
+   659	                .child(
+   660	                    icon("plus-outline")
+   661	                        .size(16.0)
+   662	                        .color(p.alias_label_secondary),
+   663	                )
+   664	                .child(copy.t("menu.addWorkspace"))
+   665	                .into_any_element(),
+   666	        )
+   667	    }
+   668	}
+   669	
+   670	fn picker_rows(choices: &[WorkspaceChoice], query: &str) -> Vec<NavigationRow> {
+   671	    let suffix_rows: Vec<(String, String, String)> = choices
+   672	        .iter()
+   673	        .map(|choice| (choice.id.clone(), choice.title.clone(), choice.path.clone()))
+   674	        .collect();
+   675	    let suffixes = distinguishing_path_suffixes(&suffix_rows);
+   676	    filtered_choice_indices(choices, query)
+   677	        .into_iter()
+   678	        .map(|index| {
+   679	            let choice = &choices[index];
+   680	            NavigationRow::WorkspaceChoice {
+   681	                id: choice.id.clone().into(),
+   682	                title: choice.title.clone().into(),
+   683	                detail: suffixes.get(&choice.id).cloned().map(Into::into),
+   684	                path: Some(choice.path.clone().into()),
+   685	                selected: choice.selected,
+   686	            }
+   687	        })
+   688	        .collect()
+   689	}
+   690	
+   691	fn filtered_choice_indices(choices: &[WorkspaceChoice], query: &str) -> Vec<usize> {
+   692	    if query.trim().is_empty() {
+   693	        return (0..choices.len()).collect();
+   694	    }
+   695	    let indexed: Vec<(usize, WorkspaceChoice)> = choices.iter().cloned().enumerate().collect();
+   696	    let index = TextSearchIndex::new(indexed, |(_, choice)| SearchKeys {
+   697	        fuzzy: vec![choice.title.clone()],
+   698	        substring: vec![choice.path.clone(), choice.id.clone()],
+   699	    });
+   700	    index
+   701	        .search(query)
+   702	        .into_iter()
+   703	        .map(|(index, _)| index)
+   704	        .collect()
+   705	}
+
+--- 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-workspace/src/units/u163a/view.rs:707-790
+   707	impl Render for WorkspacePicker {
+   708	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   709	        // Query edits can originate from the input entity before this parent is
+   710	        // repainted; perform focus-preserving publication here where Window exists.
+   711	        let rows = picker_rows(&self.choices, &self.query);
+   712	        self.list
+   713	            .update(cx, |list, cx| list.replace_rows(rows, window, cx));
+   714	        let p = cx.theme().palette;
+   715	        let copy = self.copy;
+   716	        let input = self.search_input.clone();
+   717	        let show_search = !self.add_only && self.choices.len() > 1;
+   718	        let header = show_search.then(|| {
+   719	            div()
+   720	                .flex()
+   721	                .items_center()
+   722	                .h(px(32.0))
+   723	                .mx(px(4.0))
+   724	                .mb(px(4.0))
+   725	                .px(px(8.0))
+   726	                .gap(px(6.0))
+   727	                .rounded(px(8.0))
+   728	                .border(px(0.5))
+   729	                .border_color(p.alias_border_l3)
+   730	                .child(
+   731	                    icon("search-outline")
+   732	                        .size(16.0)
+   733	                        .color(p.alias_label_tertiary),
+   734	                )
+   735	                .child(div().flex_1().min_w_0().child(input))
+   736	                .into_any_element()
+   737	        });
+   738	        let choices: AnyElement = if self.filtered_indices().is_empty() {
+   739	            div()
+   740	                .h(px(72.0))
+   741	                .flex()
+   742	                .items_center()
+   743	                .justify_center()
+   744	                .text_size(px(13.0))
+   745	                .text_color(p.alias_label_tertiary)
+   746	                .child(copy.t("picker.noResults"))
+   747	                .into_any_element()
+   748	        } else if self.add_only {
+   749	            div().into_any_element()
+   750	        } else {
+   751	            self.list.clone().into_any_element()
+   752	        };
+   753	        workspace_picker(header, choices, self.render_footer(cx), cx)
+   754	    }
+   755	}
+   756	
+   757	/// Pure presentation data for the workspace adoption error dialog.
+   758	#[derive(Clone, Debug, PartialEq)]
+   759	pub struct WorkspaceFolderError {
+   760	    pub message: String,
+   761	    pub retrying: bool,
+   762	}
+   763	
+   764	/// Render the folder error dialog content in the same 360px modal family.
+   765	pub fn workspace_folder_error(
+   766	    error: &WorkspaceFolderError,
+   767	    copy: WorkspaceCopy,
+   768	    cx: &gpui::App,
+   769	) -> impl IntoElement {
+   770	    let p = cx.theme().palette;
+   771	    div()
+   772	        .flex()
+   773	        .flex_col()
+   774	        .w(px(360.0))
+   775	        .rounded(px(16.0))
+   776	        .bg(p.alias_bg_layer_2)
+   777	        .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+   778	        .p(px(20.0))
+   779	        .gap(px(12.0))
+   780	        .child(
+   781	            div()
+   782	                .text_size(px(16.0))
+   783	                .font_weight(gpui::FontWeight::SEMIBOLD)
+   784	                .child(copy.t("folderError.title")),
+   785	        )
+   786	        .child(
+   787	            div()
+   788	                .text_size(px(13.0))
+   789	                .line_height(px(20.0))
+   790	                .text_color(p.alias_label_secondary)

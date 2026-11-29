@@ -1,0 +1,15 @@
+{
+  "generated_at": "2026-11-29T09:12:17.505141Z",
+  "lock": "/tmp/dsh50-runtime-lock",
+  "events": [
+    {
+      "action": "runtime_lock_acquired",
+      "utc": "2026-11-29T09:04:48.101796Z"
+    },
+    {
+      "action": "runtime_lock_released",
+      "utc": "2026-11-29T09:05:09.390033Z"
+    }
+  ],
+  "observations_file": "runtime-lock-observations.json"
+}

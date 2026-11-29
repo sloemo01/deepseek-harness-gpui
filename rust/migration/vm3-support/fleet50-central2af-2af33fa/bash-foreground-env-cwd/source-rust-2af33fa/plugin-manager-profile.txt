@@ -1,0 +1,67 @@
+  1945	        let _ = self.plane.event::<Vec<Value>>(event).emit(&args);
+  1946	    }
+  1947	}
+  1948	
+  1949	/// Profile facts the oracle reads from `profileContext`. The composition root
+  1950	/// owns construction; the manager never rediscoveres a different profile.
+  1951	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+  1952	#[serde(rename_all = "camelCase")]
+  1953	pub struct PluginManagerProfileContext {
+  1954	    pub name: String,
+  1955	    pub dir: PathBuf,
+  1956	    pub patch_path: PathBuf,
+  1957	    pub install_anchor: PathBuf,
+  1958	    pub started_bundles: Vec<String>,
+  1959	    pub cwd: PathBuf,
+  1960	    pub home: PathBuf,
+  1961	    pub overlay_paths: Vec<PathBuf>,
+  1962	    #[serde(default, skip_serializing_if = "Option::is_none")]
+  1963	    pub telemetry_disabled_env: Option<String>,
+  1964	}
+  1965	
+  1966	/// Live inventory facade supplied by the host plugin-inventory service. The
+  1967	/// manager reads a snapshot for every list call rather than retaining a second
+  1968	/// authority.
+  1969	pub trait PluginInventoryFacade: Send + Sync {
+  1970	    fn plugin_inventory(&self) -> Vec<PluginInfo>;
+  1971	}
+  1972	
+  1973	/// Loader-backed inventory projection. The Loader service already owns the
+  1974	/// bounded entry table; this facade translates it at each read and retains no
+  1975	/// snapshot cache of its own.
+  2560	pub struct PluginManagerProfileContextProvider {
+  2561	    pub context: PluginManagerProfileContext,
+  2562	}
+  2563	
+  2564	#[async_trait]
+  2565	impl Plugin for PluginManagerProfileContextProvider {
+  2566	    fn name(&self) -> &'static str {
+  2567	        "plugin-manager-profile-context"
+  2568	    }
+  2569	
+  2570	    async fn apply(&self, ctx: &CordisContext) -> dsh_prelude::anyhow::Result<()> {
+  2571	        ctx.provide(
+  2572	            PROFILE_CONTEXT_SERVICE_KEY,
+  2573	            Arc::new(JsServiceValue(serde_json::to_value(&self.context)?)),
+  2574	        )?;
+  2575	        Ok(())
+  2576	    }
+  2577	}
+  2578	
+  2579	/// Native Loader factory for `@deepseek-ai/dsh-plugin-manager`.
+  2580	pub struct PluginManagerNativeFactory {
+  2581	    required: Vec<String>,
+  2582	}
+  2583	
+  2584	impl Default for PluginManagerNativeFactory {
+  2585	    fn default() -> Self {
+  2586	        Self {
+  2587	            required: vec!["profileContext".into()],
+  2588	        }
+  2589	    }
+  2590	}
+  2591	
+  2592	impl dsh_vendor_loader::units::u101b::NativeFactory for PluginManagerNativeFactory {
+  2593	    fn required_services(&self) -> &[String] {
+  2594	        &self.required
+  2595	    }

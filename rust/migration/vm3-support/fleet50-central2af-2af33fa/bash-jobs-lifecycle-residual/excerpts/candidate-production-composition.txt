@@ -1,0 +1,373 @@
+===== backend_options_legacy_default: rust/apps/web/src/backend.rs:1774-1799 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+ 1774	/// Explicit backend-composition choices that the oracle exposes as Workspace
+ 1775	/// controller and directory-picker configuration.
+ 1776	pub struct BrowserBackendOptions {
+ 1777	    pub documents_directory: Option<String>,
+ 1778	    pub documents_lookup_timeout: Duration,
+ 1779	    pub directory_picker: DirectoryPickerBackendKind,
+ 1780	    pub legacy_tools: Option<LegacyToolingConfig>,
+ 1781	    /// Compose the standalone Web profile's persistent manager. Desktop Hosts
+ 1782	    /// set this false and inject the booted profile's manager instead.
+ 1783	    pub compose_plugin_manager: bool,
+ 1784	    /// Deployment cap matching the oracle workspace-files `maxEntries` config.
+ 1785	    pub workspace_file_max_entries: usize,
+ 1786	}
+ 1787	
+ 1788	impl Default for BrowserBackendOptions {
+ 1789	    fn default() -> Self {
+ 1790	        Self {
+ 1791	            documents_directory: None,
+ 1792	            documents_lookup_timeout: Duration::from_secs(10),
+ 1793	            directory_picker: DirectoryPickerBackendKind::Browse,
+ 1794	            legacy_tools: None,
+ 1795	            compose_plugin_manager: true,
+ 1796	            workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+ 1797	        }
+ 1798	    }
+ 1799	}
+
+===== backend_native_bash_renderer_schema_execute: rust/apps/web/src/backend.rs:1864-2085 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+ 1864	/// Oracle-faithful foreground `bash` tool surface used by the native browser
+ 1865	/// command plane while the legacy JavaScript compatibility lane is migrated.
+ 1866	/// It executes through the real shell and preserves the oracle's model-visible
+ 1867	/// output markers for foreground completion and timeout.
+ 1868	fn bash_result_text(value: &Value) -> String {
+ 1869	    let stream = |key: &str| {
+ 1870	        value
+ 1871	            .get(key)
+ 1872	            .and_then(|stream| stream.get("text"))
+ 1873	            .and_then(Value::as_str)
+ 1874	            .unwrap_or_default()
+ 1875	            .to_owned()
+ 1876	    };
+ 1877	    let mut body = stream("stdout");
+ 1878	    let stderr = stream("stderr");
+ 1879	    if !stderr.is_empty() {
+ 1880	        if !body.is_empty() && !body.ends_with('\n') {
+ 1881	            body.push('\n');
+ 1882	        }
+ 1883	        body.push_str("[stderr]\n");
+ 1884	        body.push_str(&stderr);
+ 1885	    }
+ 1886	    if body.is_empty() {
+ 1887	        body.push_str("(no output)");
+ 1888	    }
+ 1889	    let mut markers = Vec::new();
+ 1890	    if value.get("timedOut").and_then(Value::as_bool) == Some(true) {
+ 1891	        markers.push(format!(
+ 1892	            "[timed out after {}ms]",
+ 1893	            value
+ 1894	                .get("timeoutMs")
+ 1895	                .and_then(Value::as_f64)
+ 1896	                .unwrap_or_default()
+ 1897	        ));
+ 1898	    }
+ 1899	    if let Some(signal) = value.get("signal").and_then(Value::as_str) {
+ 1900	        markers.push(format!("[killed by signal: {signal}]"));
+ 1901	    } else if value.get("exitCode").and_then(Value::as_i64) != Some(0) {
+ 1902	        markers.push(format!(
+ 1903	            "[exit code: {}]",
+ 1904	            value
+ 1905	                .get("exitCode")
+ 1906	                .and_then(Value::as_i64)
+ 1907	                .unwrap_or_default()
+ 1908	        ));
+ 1909	    }
+ 1910	    if markers.is_empty() {
+ 1911	        return body;
+ 1912	    }
+ 1913	    if !body.ends_with('\n') {
+ 1914	        body.push('\n');
+ 1915	    }
+ 1916	    body + &markers.join("\n")
+ 1917	}
+ 1918	
+ 1919	struct BashTempFiles {
+ 1920	    script: PathBuf,
+ 1921	    stdout: PathBuf,
+ 1922	    stderr: PathBuf,
+ 1923	}
+ 1924	
+ 1925	impl BashTempFiles {
+ 1926	    fn create() -> Result<(Self, std::fs::File, std::fs::File), HarnessError> {
+ 1927	        let id = uuid::Uuid::new_v4();
+ 1928	        let root = std::env::temp_dir();
+ 1929	        let files = Self {
+ 1930	            script: root.join(format!("dsh-bash-{id}.sh")),
+ 1931	            stdout: root.join(format!("dsh-bash-{id}.stdout")),
+ 1932	            stderr: root.join(format!("dsh-bash-{id}.stderr")),
+ 1933	        };
+ 1934	        let stdout = std::fs::File::create(&files.stdout).map_err(|error| {
+ 1935	            HarnessError::type_error(format!("bash output file failed: {error}"))
+ 1936	        })?;
+ 1937	        let stderr = std::fs::File::create(&files.stderr).map_err(|error| {
+ 1938	            HarnessError::type_error(format!("bash error file failed: {error}"))
+ 1939	        })?;
+ 1940	        Ok((files, stdout, stderr))
+ 1941	    }
+ 1942	
+ 1943	    fn read_capped(path: &std::path::Path) -> (String, bool) {
+ 1944	        const CAP: usize = 64 * 1024;
+ 1945	        let bytes = std::fs::read(path).unwrap_or_default();
+ 1946	        let truncated = bytes.len() > CAP;
+ 1947	        (
+ 1948	            String::from_utf8_lossy(&bytes[..bytes.len().min(CAP)]).into_owned(),
+ 1949	            truncated,
+ 1950	        )
+ 1951	    }
+ 1952	
+ 1953	    fn stdout(&self) -> (String, bool) {
+ 1954	        Self::read_capped(&self.stdout)
+ 1955	    }
+ 1956	    fn stderr(&self) -> (String, bool) {
+ 1957	        Self::read_capped(&self.stderr)
+ 1958	    }
+ 1959	}
+ 1960	
+ 1961	impl Drop for BashTempFiles {
+ 1962	    fn drop(&mut self) {
+ 1963	        let _ = std::fs::remove_file(&self.script);
+ 1964	        let _ = std::fs::remove_file(&self.stdout);
+ 1965	        let _ = std::fs::remove_file(&self.stderr);
+ 1966	    }
+ 1967	}
+ 1968	
+ 1969	fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration, String> {
+ 1970	    let definition = define_tool(DefineToolOptions {
+ 1971	        name: "bash".into(),
+ 1972	        description: "Run a bash command in the shell and return its output.".into(),
+ 1973	        parameters: json!({
+ 1974	            "description": {"type":"string","required":true,"description":"Clear, concise description of what this command does in active voice, 5-10 words."},
+ 1975	            "command": {"type":"string","required":true,"description":"The bash command to execute."},
+ 1976	            "timeoutMs": {"type":"number","description":"Timeout in milliseconds."}
+ 1977	        }),
+ 1978	        output_schema: json!({"type":"object","additionalProperties":true}),
+ 1979	        render: Arc::new(|_args, value| {
+ 1980	            Ok(vec![ContentBlock::Text {
+ 1981	                text: bash_result_text(value),
+ 1982	                extra: Default::default(),
+ 1983	            }])
+ 1984	        }),
+ 1985	        presentation_meta: None,
+ 1986	        defer_loading: None,
+ 1987	        timeout_ms: Some(120_000.0),
+ 1988	        is_concurrency_safe: Some(Arc::new(|_| true)),
+ 1989	        execute: Arc::new(|args, exec| {
+ 1990	            Box::pin(async move {
+ 1991	                let command = args
+ 1992	                    .get("command")
+ 1993	                    .and_then(Value::as_str)
+ 1994	                    .ok_or_else(|| HarnessError::type_error("bash command must be a string"))?
+ 1995	                    .to_owned();
+ 1996	                let timeout_ms = args
+ 1997	                    .get("timeoutMs")
+ 1998	                    .and_then(Value::as_f64)
+ 1999	                    .unwrap_or(120_000.0)
+ 2000	                    .max(1.0);
+ 2001	                if exec.signal().aborted() {
+ 2002	                    return Err(HarnessError::abort(
+ 2003	                        "tool call aborted before dispatch",
+ 2004	                        "ABORTED_BEFORE_DISPATCH",
+ 2005	                    ));
+ 2006	                }
+ 2007	                let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
+ 2008	                let (files, stdout_file, stderr_file) = BashTempFiles::create()?;
+ 2009	                std::fs::write(&files.script, &command).map_err(|error| {
+ 2010	                    HarnessError::type_error(format!("bash script file failed: {error}"))
+ 2011	                })?;
+ 2012	                let mut process = tokio::process::Command::new("/bin/bash");
+ 2013	                process
+ 2014	                    .arg(&files.script)
+ 2015	                    .current_dir(&cwd)
+ 2016	                    .stdin(std::process::Stdio::null())
+ 2017	                    .stdout(std::process::Stdio::from(stdout_file))
+ 2018	                    .stderr(std::process::Stdio::from(stderr_file))
+ 2019	                    .kill_on_drop(true);
+ 2020	                let child = process.spawn().map_err(|error| {
+ 2021	                    HarnessError::named(
+ 2022	                        "ShellExecutionError",
+ 2023	                        format!("failed to spawn bash: {error}"),
+ 2024	                        "SPAWN_FAILED",
+ 2025	                    )
+ 2026	                })?;
+ 2027	                let wait = child.wait_with_output();
+ 2028	                let output = match tokio::time::timeout(
+ 2029	                    Duration::from_millis(timeout_ms as u64),
+ 2030	                    wait,
+ 2031	                )
+ 2032	                .await
+ 2033	                {
+ 2034	                    Ok(Ok(output)) => output,
+ 2035	                    Ok(Err(error)) => {
+ 2036	                        return Err(HarnessError::named(
+ 2037	                            "ShellExecutionError",
+ 2038	                            format!("bash execution failed: {error}"),
+ 2039	                            "EXECUTION_FAILED",
+ 2040	                        ));
+ 2041	                    }
+ 2042	                    Err(_) => {
+ 2043	                        return Ok(json!({
+ 2044	                            "kind":"foreground",
+ 2045	                            "cwd":cwd,
+ 2046	                            "exitCode":null,
+ 2047	                            "signal":null,
+ 2048	                            "timedOut":true,
+ 2049	                            "aborted":false,
+ 2050	                            "timeoutMs":timeout_ms,
+ 2051	                            "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+ 2052	                            "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+ 2053	                        }));
+ 2054	                    }
+ 2055	                };
+ 2056	                let code = output.status.code();
+ 2057	                #[cfg(unix)]
+ 2058	                let signal = {
+ 2059	                    use std::os::unix::process::ExitStatusExt;
+ 2060	                    output.status.signal().map(|signal| signal.to_string())
+ 2061	                };
+ 2062	                #[cfg(not(unix))]
+ 2063	                let signal: Option<String> = None;
+ 2064	                Ok(json!({
+ 2065	                    "kind":"foreground",
+ 2066	                    "cwd":cwd,
+ 2067	                    "exitCode":code,
+ 2068	                    "signal":signal,
+ 2069	                    "timedOut":false,
+ 2070	                    "aborted":false,
+ 2071	                    "timeoutMs":timeout_ms,
+ 2072	                    "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+ 2073	                    "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+ 2074	                }))
+ 2075	            })
+ 2076	        }),
+ 2077	        project_content: None,
+ 2078	        finalize_content: None,
+ 2079	        present_call: None,
+ 2080	        present_result: None,
+ 2081	    })
+ 2082	    .map_err(|error| format!("native bash tool definition failed: {error}"))?;
+ 2083	    registry
+ 2084	        .register(Arc::new(definition))
+ 2085	        .map_err(|error| format!("native bash tool registration failed: {error}"))
+
+===== backend_production_tool_registry_composition: rust/apps/web/src/backend.rs:2460-2505 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+ 2460	            model: std::env::var("DSH_BROWSER_MODEL")
+ 2461	                .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+ 2462	            reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+ 2463	        };
+ 2464	        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+ 2465	            credentials.provider.clone(),
+ 2466	        ));
+ 2467	        let attachments = crate::command_plane::open_attachment_store(state_root);
+ 2468	        let tool_registry = Arc::new(ToolRegistry::new());
+ 2469	        let bash_registration = register_native_bash_tool(&tool_registry)?;
+ 2470	        let legacy_runtime = match &options.legacy_tools {
+ 2471	            Some(tooling) => {
+ 2472	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+ 2473	            }
+ 2474	            None => None,
+ 2475	        };
+ 2476	        // The session-title plane composes over the same live-agent registry
+ 2477	        // the persistence runtime hands to the session host, so titles
+ 2478	        // generate and stream for every agent the composition activates.
+ 2479	        let title_plane = crate::title_plane::install_title_plane(
+ 2480	            projections.as_ref(),
+ 2481	            runtime.agents(),
+ 2482	            api_key_resolver.clone(),
+ 2483	        )?;
+ 2484	        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+ 2485	            title_plane.service(),
+ 2486	            runtime.agents(),
+ 2487	        ));
+ 2488	        let (services, shared) = crate::command_plane::command_plane_services(
+ 2489	            workspace.clone(),
+ 2490	            projections.clone(),
+ 2491	            settings.clone(),
+ 2492	            api_key_resolver.clone(),
+ 2493	            attachments,
+ 2494	            runtime.clone(),
+ 2495	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+ 2496	                tool_registry,
+ 2497	                api_key_resolver,
+ 2498	            ),
+ 2499	            crate::command_plane::ComposedModelRoute {
+ 2500	                provider: default_model.provider.clone(),
+ 2501	                model: default_model.model.clone(),
+ 2502	            },
+ 2503	            cwd.clone(),
+ 2504	            Some(titles),
+ 2505	        );
+
+===== desktop_booted_service_extraction: rust/apps/dsh/src/desktop.rs:164-190 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+  164	    runtime.log_composition_diff();
+  165	
+  166	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+  167	    let mut router = RpcRouter::new(Arc::new(admission));
+  168	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+  169	    let default_model = runtime
+  170	        .booted
+  171	        .runtime
+  172	        .get::<AgentDefaultModelConfig>("agentDefaultModel");
+  173	    let agent_presets =
+  174	        runtime
+  175	            .booted
+  176	            .runtime
+  177	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+  178	    let permission_presets = runtime.permission_presets.clone();
+  179	    let plugin_manager = runtime
+  180	        .booted
+  181	        .runtime
+  182	        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+  183	        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+  184	    );
+  185	    let gateway = match install_desktop_remote(
+  186	        &mut router,
+  187	        &backend_state_root,
+  188	        llm_runtime,
+  189	        default_model,
+  190	        agent_presets,
+
+===== desktop_remote_backend_options: rust/apps/dsh/src/desktop_remote.rs:755-770 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+  755	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+  756	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+  757	    permission_presets: Option<PermissionPresetComposition>,
+  758	    plugin_manager: Option<Arc<PluginManager>>,
+  759	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+  760	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+  761	        state_root,
+  762	        dsh_app_web::backend::BrowserBackendOptions {
+  763	            compose_plugin_manager: false,
+  764	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+  765	        },
+  766	    )
+  767	    .await
+  768	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+  769	    if let Some(manager) = plugin_manager {
+  770	        backend.install_plugin_manager(manager);
+
+===== web_dispatcher_backend_options: rust/apps/web/src/backend.rs:4614-4632 @ 2af33fae601a4cfcadca2582fa313f4737286564 =====
+
+ 4614	    allows_remote_authorities: bool,
+ 4615	) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+ 4616	    let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+ 4617	    let facts = sample_host_facts(
+ 4618	        bind_host,
+ 4619	        allows_remote_authorities,
+ 4620	        environment,
+ 4621	        environment,
+ 4622	    );
+ 4623	    let state_root = state_root();
+ 4624	    let backend = BrowserBackend::open_with_options(
+ 4625	        &state_root,
+ 4626	        BrowserBackendOptions {
+ 4627	            directory_picker: resolve_directory_picker_backend(&facts),
+ 4628	            ..BrowserBackendOptions::default()
+ 4629	        },
+ 4630	    )
+ 4631	    .await?;
+ 4632	    Ok((compose_dispatcher_with_backend(backend.clone()), backend))

@@ -1,0 +1,50 @@
+[
+  {
+    "check": "runtime binary manifest exactness and sha256/mtime freshness",
+    "result": "pass",
+    "evidence": "binary-verification.json; manifest candidate exactly 2af33fae601a4cfcadca2582fa313f4737286564; dsh/dsh-gpui sha256 and size match current exact manifest; built_at 2026-11-29T08:54:13.563823+00:00"
+  },
+  {
+    "check": "Rust InputBar primary-stop derivation mechanically matches oracle shape",
+    "result": "pass-static",
+    "evidence": "candidate input_bar.rs:175-196 vs oracle InputBar.tsx:376-384; static-analysis.json"
+  },
+  {
+    "check": "Rust primary click emits Stop and reaches session.cancel",
+    "result": "pass-static, runtime-unreachable",
+    "evidence": "candidate input_bar.rs:640-641 and main.rs:5068; runtime could not expose the control because SCC-2 kept running=false"
+  },
+  {
+    "check": "Cancel operation preserves queued inbox work",
+    "result": "pass-static, runtime-inconclusive",
+    "evidence": "candidate session.rs:608-633, commands.rs:837-860, live.rs:268-272, agent/live.rs:995-1023; oracle commands.ts:540 and agent.ts:189-199. Runtime queue insertion failed because the first harness focus click was below the composer, before any valid queue measurement; SCC-2 independently prevents Stop-path runtime validation."
+  },
+  {
+    "check": "Live running state exposes square Stop during an in-flight streaming turn",
+    "result": "fail",
+    "defect": "SCC-2",
+    "evidence": "02-streaming-before-queue.png at 2026-11-29T08:57:08.880578Z shows partial streamed assistant output and pale disabled up-arrow Send; blue_detection_before_stop circular=[]; exact candidate deleted/omitted api-session/status client handling while replacement control stream applies projections only"
+  },
+  {
+    "check": "Live streaming Stop click cancellation",
+    "result": "fail-blocked-by-defect",
+    "defect": "SCC-2",
+    "evidence": "No Stop control existed to click; no cancellation/turn-end occurred before timeout. This is a product absence, but the old fallback click coordinates are not treated as proof of a hit."
+  },
+  {
+    "check": "Live queue preservation after Stop",
+    "result": "inconclusive",
+    "evidence": "No queued message inserted due harness coordinate mismatch, and no Stop control existed due SCC-2; static cancellation semantics are correct"
+  },
+  {
+    "check": "Live UI reset after cancellation/queued completion",
+    "result": "inconclusive",
+    "evidence": "Cancellation never occurred because Stop was absent; final reset path unreachable"
+  },
+  {
+    "check": "Cancellation failure uses composer promptError toast rather than shell transcript error row",
+    "result": "fail",
+    "defect": "SCC-1",
+    "evidence": "main.rs:13518-13520 writes failure to runtime.error; main.rs:18843-18844 hardcodes notice/toast None; main.rs:19745-19749 renders runtime.error as Row::Error; no prompt_error consumer under rust/apps"
+  }
+]

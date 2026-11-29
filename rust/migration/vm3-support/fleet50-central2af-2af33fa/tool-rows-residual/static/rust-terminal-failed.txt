@@ -1,0 +1,59 @@
+   938	pub fn terminal_failed(model: &TerminalCardModel) -> bool {
+   939	    !model.card.running
+   940	        && (model
+   941	            .card
+   942	            .exit_code
+   943	            .flatten()
+   944	            .is_some_and(|exit_code| exit_code != 0)
+   945	            || model.card.signal.is_some())
+   946	}
+   947	
+   948	/// Localize a settled foreground command's exit status without inventing a code.
+   949	pub fn terminal_exit_label(
+   950	    model: Option<&TerminalCardModel>,
+   951	    t: &TranslateFn<'_>,
+   952	) -> Option<String> {
+   953	    let model = model?;
+   954	    if model.card.background == Some(true) || !terminal_failed(model) {
+   955	        return None;
+   956	    }
+   957	    if let Some(signal) = &model.card.signal {
+   958	        return Some(trp(t, "terminal.signal", &[("signal", signal.clone())]));
+   959	    }
+   960	    match model.card.exit_code {
+   961	        Some(Some(code)) => Some(trp(t, "terminal.exitCode", &[("code", code.to_string())])),
+   962	        Some(None) | None => Some(tr(t, "terminal.noExitCode")),
+   963	    }
+   964	}
+   965	
+   966	fn collapse_path_body(body: &str, rooted: bool, separator: char) -> String {
+   967	    let mut kept: Vec<&str> = Vec::new();
+   968	    for segment in body.split(['/', '\\']) {
+   969	        if segment.is_empty() || segment == "." {
+   970	            continue;
+   971	        }
+   972	        if segment == ".." {
+   973	            if kept.last().is_some_and(|last| *last != "..") {
+   974	                kept.pop();
+   975	            } else if !rooted {
+   976	                kept.push(segment);
+   977	            }
+   978	            continue;
+   979	        }
+   980	        kept.push(segment);
+   981	    }
+   982	    kept.join(&separator.to_string())
+   983	}
+   984	
+   985	fn normalize_segments(path: &str) -> String {
+   986	    if !path
+   987	        .split(['/', '\\'])
+   988	        .any(|segment| segment == "." || segment == "..")
+   989	    {
+   990	        return path.to_string();
+   991	    }
+   992	    if path.starts_with("\\\\") || path.starts_with("//") {
+   993	        let rest = &path[2..];
+
+--- assembly promotion ---
+PATTERN NOT FOUND: terminal_failed_state

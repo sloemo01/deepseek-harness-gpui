@@ -1,0 +1,105 @@
+# exact candidate 2af33fae601a4cfcadca2582fa313f4737286564 rust/crates/client/connection/src/host.rs
+# sha256 0b68a12b2f80e725971d0eb8386ce2889fbfb05635cd29af2f6543b40f7328e2
+
+## lines 250-350
+  250	            provider: self.provider.clone(),
+  251	        }
+  252	    }
+  253	}
+  254	
+  255	/// Host Connection transport owner. RPC registration lanes mount channels on
+  256	/// this same object; this type owns the oracle's central source checks and
+  257	/// credential decisions either way.
+  258	pub struct HostConnectionService {
+  259	    authentication: Arc<ConnectionAuthentication>,
+  260	    browser_peer: Arc<HostPeer>,
+  261	    trusted_hosts: Vec<String>,
+  262	    disposed: AtomicBool,
+  263	}
+  264	
+  265	impl HostConnectionService {
+  266	    pub fn new(trusted_hosts: Vec<String>) -> Arc<Self> {
+  267	        Arc::new(Self {
+  268	            authentication: Arc::new(ConnectionAuthentication::new()),
+  269	            browser_peer: Arc::new(HostPeer::owner(
+  270	                crate::units::u139b::ConnectionInteractions::Answer,
+  271	            )),
+  272	            trusted_hosts,
+  273	            disposed: AtomicBool::new(false),
+  274	        })
+  275	    }
+  276	
+  277	    pub fn authentication(&self) -> Arc<ConnectionAuthentication> {
+  278	        self.authentication.clone()
+  279	    }
+  280	
+  281	    pub fn browser_peer(&self) -> Arc<HostPeer> {
+  282	        self.browser_peer.clone()
+  283	    }
+  284	
+  285	    pub fn create_peer(
+  286	        &self,
+  287	        interactions: crate::units::u139b::ConnectionInteractions,
+  288	    ) -> Result<Arc<HostPeer>, String> {
+  289	        if self.disposed.load(Ordering::SeqCst) {
+  290	            return Err("connection: cannot create a Peer after disposal".to_owned());
+  291	        }
+  292	        Ok(Arc::new(HostPeer::owner(interactions)))
+  293	    }
+  294	
+  295	    pub fn dispose(&self) {
+  296	        self.disposed.store(true, Ordering::SeqCst);
+  297	        self.browser_peer.dispose();
+  298	        self.authentication.dispose();
+  299	    }
+  300	
+  301	    fn is_trusted(
+  302	        &self,
+  303	        request: &ConnectionTrustRequest,
+  304	        bind_host: Option<&str>,
+  305	        protocol: &str,
+  306	    ) -> bool {
+  307	        is_trusted_api_request_with_protocol(request, &self.trusted_hosts, bind_host, protocol)
+  308	    }
+  309	
+  310	    /// Apply the carrier source policy and accept the first successful provider.
+  311	    pub fn admit(
+  312	        &self,
+  313	        request: &ConnectionTrustRequest,
+  314	        bind_host: Option<&str>,
+  315	        protocol: &str,
+  316	    ) -> HostPeerAdmission {
+  317	        if !self.is_trusted(request, bind_host, protocol) {
+  318	            return HostPeerAdmission::Rejection(403);
+  319	        }
+  320	        if self.disposed.load(Ordering::SeqCst) {
+  321	            return HostPeerAdmission::Rejection(401);
+  322	        }
+  323	        self.authentication.authenticate(request)
+  324	    }
+  325	
+  326	    /// Compose the oracle `webserver/authorize` bail listener on one native
+  327	    /// WebServer. Anonymous admission still passes the active source checks;
+  328	    /// required admission must produce a live Peer.
+  329	    pub fn install_webserver_admission(
+  330	        self: &Arc<Self>,
+  331	        webserver: &Arc<WebServer>,
+  332	    ) -> dsh_host_webserver::units::u007c::RegistrationGuard {
+  333	        let connection = self.clone();
+  334	        let server = webserver.clone();
+  335	        webserver.on_authorize(Arc::new(move |request, policy| {
+  336	            let facts = trust_request_from_web(request);
+  337	            if !connection.is_trusted(&facts, Some(server.host()), server.protocol()) {
+  338	                return Some(WebAdmission::deny(403));
+  339	            }
+  340	            if policy == WebAuthPolicy::Anonymous {
+  341	                return Some(WebAdmission::allow(None));
+  342	            }
+  343	            match connection.admit(&facts, Some(server.host()), server.protocol()) {
+  344	                HostPeerAdmission::Peer(peer) => Some(WebAdmission::allow(Some(peer.web_peer()))),
+  345	                HostPeerAdmission::Rejection(status) => Some(WebAdmission::deny(status)),
+  346	            }
+  347	        }))
+  348	    }
+  349	}
+  350	

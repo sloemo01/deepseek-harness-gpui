@@ -1,0 +1,48 @@
+89-@@ -529,8 +478,6 @@ pub type InputBarSlotRenderer =
+90- #[derive(Clone, Debug, PartialEq)]
+91- pub enum InputBarEvent {
+92-     DraftChanged(String),
+93--    ExternalFiles(Vec<PathBuf>),
+94:-    PasteFiles(Vec<DraftFile>),
+95-     Submit {
+96-         draft: String,
+97-         mode: InputSubmitMode,
+98-@@ -545,8 +492,6 @@ pub enum InputBarEvent {
+99-     ToggleCommandMenu,
+--
+114- }
+115-@@ -593,25 +537,6 @@ impl Render for ComposerTooltip {
+116- 
+117- type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
+118- 
+119:-fn paste_image_files(images: &[ComposerClipboardImage]) -> Vec<DraftFile> {
+120--    images
+121--        .iter()
+122--        .map(|image| {
+123--            let extension = match image.media_type.as_str() {
+124--                "image/jpeg" => "jpg",
+--
+156-         let subscription =
+157-@@ -656,15 +578,6 @@ impl InputBar {
+158-                         }
+159-                     }
+160-                 }
+161:-                ComposerInputEvent::PasteImages(images) => {
+162:-                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+163--                }
+164--                ComposerInputEvent::CommandKey(key) => {
+165--                    cx.emit(InputBarEvent::CommandMenuKey(key.clone()));
+166--                }
+167--                ComposerInputEvent::Escape(escape) => {
+--
+347--        ));
+348--    }
+349--
+350--    #[test]
+351--    fn pasted_clipboard_images_become_draft_files_without_losing_bytes() {
+352:-        let files = paste_image_files(&[
+353--            ComposerClipboardImage {
+354--                media_type: "image/png".into(),
+355--                bytes: vec![1, 2, 3],
+356--            },
+357--            ComposerClipboardImage {

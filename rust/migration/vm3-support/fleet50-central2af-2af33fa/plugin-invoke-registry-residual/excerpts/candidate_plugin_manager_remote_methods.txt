@@ -1,0 +1,18 @@
+--- candidate rust/crates/boot/plugin-manager/src/units/u094b/manager.rs lines 2397-2413
+ 2397	    pub const METHODS: [&'static str; 15] = [
+ 2398	        "readBundleDetail",
+ 2399	        "listVersionExemptions",
+ 2400	        "setVersionExemption",
+ 2401	        "listPlugins",
+ 2402	        "listBundles",
+ 2403	        "registries",
+ 2404	        "inspect",
+ 2405	        "listVersions",
+ 2406	        "updateBundle",
+ 2407	        "setPluginEnabled",
+ 2408	        "setBundleEnabled",
+ 2409	        "installBundle",
+ 2410	        "waitForInstall",
+ 2411	        "cancelInstall",
+ 2412	        "removeBundle",
+ 2413	    ];

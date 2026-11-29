@@ -1,0 +1,370 @@
+### node_worker.rs 42-75 config
+    42	const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+    43	
+    44	/// Upper bound on one newline-delimited worker frame. Legitimate frames carry
+    45	/// tool schemas and bounded service facts — kilobytes, not megabytes — while a
+    46	/// runaway worker serialization grows without limit. 32 MiB is two orders of
+    47	/// magnitude above the largest legitimate activation report the bounded
+    48	/// worker-side sanitizer can produce (16384 nodes of small JSON), so crossing
+    49	/// it means the worker is malfunctioning and the frame is a transport fault.
+    50	const MAX_WORKER_FRAME_BYTES: usize = 32 * 1024 * 1024;
+    51	
+    52	/// Configuration for [`NodeJsBridge`].
+    53	#[derive(Debug, Clone)]
+    54	pub struct NodeJsBridgeConfig {
+    55	    /// Executable name or path for Node.js (defaults to `"node"`).
+    56	    pub node_bin: PathBuf,
+    57	    /// Per-RPC request timeout for control-plane methods (eval, inspect,
+    58	    /// activate, dispose). Tool invocations size their own timeout from the
+    59	    /// captured `timeoutMs` facet plus this margin.
+    60	    pub request_timeout: Duration,
+    61	    /// Extra `node` arguments, e.g. `--experimental-strip-types` or loader
+    62	    /// hooks for workspace resolution in source checkouts.
+    63	    pub node_args: Vec<String>,
+    64	}
+    65	
+    66	impl Default for NodeJsBridgeConfig {
+    67	    fn default() -> Self {
+    68	        Self {
+    69	            node_bin: PathBuf::from("node"),
+    70	            request_timeout: DEFAULT_REQUEST_TIMEOUT,
+    71	            node_args: Vec::new(),
+    72	        }
+    73	    }
+    74	}
+    75	
+### node_worker.rs 185-214 spawn
+   185	    fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
+   186	        let mut cmd = Command::new(&self.config.node_bin);
+   187	        // The Electron compatibility shim ships inside the worker script as a
+   188	        // JSON-encoded string literal; the worker materializes it to a
+   189	        // worker-private module file at startup so both the CJS and ESM
+   190	        // resolution interception can point at a real module.
+   191	        let shim_json =
+   192	            serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
+   193	        let worker_script = WORKER_SCRIPT.replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json);
+   194	        cmd.args(&self.config.node_args)
+   195	            .args(["--input-type=module", "-e", &worker_script])
+   196	            .stdin(Stdio::piped())
+   197	            .stdout(Stdio::piped())
+   198	            // Plugin console output is diagnostic product output in the oracle's
+   199	            // single process. stdout is the bridge protocol, so the worker
+   200	            // redirects console methods to stderr; inheriting that stream keeps
+   201	            // activation failures and plugin diagnostics visible instead of
+   202	            // silently discarding them.
+   203	            .stderr(Stdio::inherit())
+   204	            .kill_on_drop(true);
+   205	
+   206	        let mut child = cmd
+   207	            .spawn()
+   208	            .map_err(|err| JsBridgeError::BridgeUnavailable {
+   209	                operation: "spawn_node_worker",
+   210	                reason: format!(
+   211	                    "failed to launch Node.js ({}): {err}",
+   212	                    self.config.node_bin.display()
+   213	                ),
+   214	            })?;
+### node_worker.rs 241-294 bounded frame
+   241	        let reader = tokio::spawn(async move {
+   242	            // Frames are newline-delimited JSON. The worker bounds its own
+   243	            // serialized output, but the host must never buffer an unbounded
+   244	            // line: one runaway frame otherwise multiplies the worker's own
+   245	            // memory explosion into the host process (observed: host RSS
+   246	            // ballooning past 8 GiB before readiness while one oversized
+   247	            // activation frame was still being written). Any frame beyond
+   248	            // this budget is a transport fault handled exactly like worker
+   249	            // death: every pending request fails and the caller retires the
+   250	            // worker.
+   251	            let mut lines = BufReader::new(stdout);
+   252	            let mut line: Vec<u8> = Vec::new();
+   253	            let mut overlong = false;
+   254	            loop {
+   255	                let (take, newline) = {
+   256	                    match lines.fill_buf().await {
+   257	                        Ok(fill) if fill.is_empty() => {
+   258	                            // Worker exited or the pipe broke: fail every pending
+   259	                            // request so callers never hang.
+   260	                            reader_pending.lock().await.clear();
+   261	                            return;
+   262	                        }
+   263	                        Ok(fill) => {
+   264	                            let newline = fill.iter().position(|byte| *byte == b'\n');
+   265	                            let take = newline.map_or(fill.len(), |index| index + 1);
+   266	                            if !overlong {
+   267	                                let content = newline.map_or(take, |index| index);
+   268	                                if line.len() + content <= MAX_WORKER_FRAME_BYTES {
+   269	                                    line.extend_from_slice(&fill[..content]);
+   270	                                } else {
+   271	                                    overlong = true;
+   272	                                    line.clear();
+   273	                                }
+   274	                            }
+   275	                            (take, newline.is_some())
+   276	                        }
+   277	                        Err(_) => {
+   278	                            reader_pending.lock().await.clear();
+   279	                            return;
+   280	                        }
+   281	                    }
+   282	                };
+   283	                lines.consume(take);
+   284	                if !newline {
+   285	                    continue;
+   286	                }
+   287	                if overlong {
+   288	                    tracing::error!(
+   289	                        budget = MAX_WORKER_FRAME_BYTES,
+   290	                        "cordis js worker frame exceeded the memory budget; retiring worker"
+   291	                    );
+   292	                    reader_pending.lock().await.clear();
+   293	                    return;
+   294	                }
+### node_worker.rs 379-467 lazy single worker
+   379	    /// Multiplexed request/response against the worker. Transport failures
+   380	    /// (EOF, write errors) retire the worker; per-request timeouts leave the
+   381	    /// worker alive because a slow plugin or tool body is not a transport
+   382	    /// fault.
+   383	    async fn call_worker_with_timeout(
+   384	        &self,
+   385	        method: &str,
+   386	        params: Value,
+   387	        timeout: Duration,
+   388	    ) -> Result<WorkerResponse, JsBridgeError> {
+   389	        let mut guard = self.worker.lock().await;
+   390	        if guard.is_none() {
+   391	            *guard = Some(self.spawn_worker()?);
+   392	        }
+   393	        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+   394	        let request = json!({
+   395	            "id": id,
+   396	            "method": method,
+   397	            "params": params,
+   398	        });
+   399	        let mut line =
+   400	            serde_json::to_string(&request).map_err(|err| JsBridgeError::RuntimeTransport {
+   401	                message: format!("failed to serialize bridge request: {err}"),
+   402	            })?;
+   403	        line.push('\n');
+   404	
+   405	        let worker = guard.as_mut().expect("worker just initialized");
+   406	        let (sender, receiver) = oneshot::channel();
+   407	        worker.pending.lock().await.insert(id, sender);
+   408	        let stdin = worker.stdin.clone();
+   409	        let pending = worker.pending.clone();
+   410	        // Release the worker lock before awaiting so concurrent requests
+   411	        // multiplex; the write itself stays serialized through the stdin mutex.
+   412	        drop(guard);
+   413	
+   414	        let write_result = {
+   415	            let mut stdin = stdin.lock().await;
+   416	            match stdin.write_all(line.as_bytes()).await {
+   417	                Ok(()) => stdin.flush().await,
+   418	                Err(err) => Err(err),
+   419	            }
+   420	        };
+   421	        if let Err(err) = write_result {
+   422	            pending.lock().await.remove(&id);
+   423	            let mut guard = self.worker.lock().await;
+   424	            if let Some(mut dead) = guard.take() {
+   425	                dead.kill().await;
+   426	            }
+   427	            return Err(JsBridgeError::RuntimeTransport {
+   428	                message: format!("node worker write error during {method}: {err}"),
+   429	            });
+   430	        }
+   431	
+   432	        let frame = match time::timeout(timeout, receiver).await {
+   433	            Ok(Ok(frame)) => frame,
+   434	            Ok(Err(_)) => {
+   435	                // Reader task died — the worker exited underneath us.
+   436	                let mut guard = self.worker.lock().await;
+   437	                if let Some(mut dead) = guard.take() {
+   438	                    dead.kill().await;
+   439	                }
+   440	                return Err(JsBridgeError::RuntimeTransport {
+   441	                    message: format!("node worker exited during {method}"),
+   442	                });
+   443	            }
+   444	            Err(_) => {
+   445	                pending.lock().await.remove(&id);
+   446	                return Err(JsBridgeError::RuntimeTransport {
+   447	                    message: format!("node worker timed out after {timeout:?} during {method}"),
+   448	                });
+   449	            }
+   450	        };
+   451	
+   452	        serde_json::from_value::<WorkerResponse>(frame).map_err(|err| {
+   453	            JsBridgeError::RuntimeTransport {
+   454	                message: format!("invalid response from node worker: {err}"),
+   455	            }
+   456	        })
+   457	    }
+   458	
+   459	    async fn call_worker(
+   460	        &self,
+   461	        method: &str,
+   462	        params: Value,
+   463	    ) -> Result<WorkerResponse, JsBridgeError> {
+   464	        self.call_worker_with_timeout(method, params, self.config.request_timeout)
+   465	            .await
+   466	    }
+   467	}
+### node_worker.rs 688-762 eval inspect same worker
+   688	    async fn eval_expression(
+   689	        &self,
+   690	        expr: &str,
+   691	        scope: &EvalScope,
+   692	    ) -> Result<EvalValue, JsBridgeError> {
+   693	        let response = self
+   694	            .call_worker(
+   695	                "eval",
+   696	                json!({
+   697	                    "expr": expr,
+   698	                    "scope": WireScope::from(scope),
+   699	                }),
+   700	            )
+   701	            .await?;
+   702	
+   703	        if !response.ok {
+   704	            let err = response.error.unwrap_or(WorkerError {
+   705	                kind: "eval".to_owned(),
+   706	                message: "unknown evaluation failure".to_owned(),
+   707	                stack: None,
+   708	                specifier: None,
+   709	            });
+   710	            return Err(JsBridgeError::ExpressionEval {
+   711	                expr: expr.to_owned(),
+   712	                message: err.message,
+   713	                stack: err.stack,
+   714	                location: None,
+   715	            });
+   716	        }
+   717	
+   718	        let parsed: EvalWireResult = serde_json::from_value(response.result).map_err(|err| {
+   719	            JsBridgeError::RuntimeTransport {
+   720	                message: format!("malformed eval response: {err}"),
+   721	            }
+   722	        })?;
+   723	
+   724	        Ok(if parsed.is_undefined {
+   725	            EvalValue::Undefined
+   726	        } else {
+   727	            EvalValue::Value(parsed.value)
+   728	        })
+   729	    }
+   730	
+   731	    async fn inspect_plugin(
+   732	        &self,
+   733	        specifier: &str,
+   734	        base_url: Option<&str>,
+   735	    ) -> Result<JsPluginMetadata, JsBridgeError> {
+   736	        let response = self
+   737	            .call_worker(
+   738	                "inspect",
+   739	                json!({
+   740	                    "specifier": specifier,
+   741	                    "baseUrl": base_url,
+   742	                }),
+   743	            )
+   744	            .await?;
+   745	
+   746	        if !response.ok {
+   747	            return Err(map_import_error(specifier, response.error));
+   748	        }
+   749	
+   750	        let parsed: InspectWireResult = serde_json::from_value(response.result).map_err(|err| {
+   751	            JsBridgeError::RuntimeTransport {
+   752	                message: format!("malformed inspect response: {err}"),
+   753	            }
+   754	        })?;
+   755	
+   756	        Ok(JsPluginMetadata {
+   757	            specifier: specifier.to_owned(),
+   758	            resolved_name: parsed.resolved_name,
+   759	            declared_inject: parsed.declared_inject,
+   760	            has_default_export: parsed.has_default_export,
+   761	        })
+   762	    }
+### node_worker.rs 836-873 dispose
+   836	    async fn dispose_plugin(&self, activation_id: &str) -> Result<JsDisposeReport, JsBridgeError> {
+   837	        // If no worker is running, nothing is left to dispose.
+   838	        if self.worker.lock().await.is_none() {
+   839	            return Ok(JsDisposeReport::default());
+   840	        }
+   841	
+   842	        let response = self
+   843	            .call_worker(
+   844	                "dispose",
+   845	                json!({
+   846	                    "activationId": activation_id,
+   847	                }),
+   848	            )
+   849	            .await?;
+   850	
+   851	        if !response.ok {
+   852	            let message = response
+   853	                .error
+   854	                .map(|err| err.message)
+   855	                .unwrap_or_else(|| "unknown dispose failure".to_owned());
+   856	            return Err(JsBridgeError::PluginDispose {
+   857	                plugin_id: activation_id.to_owned(),
+   858	                message,
+   859	            });
+   860	        }
+   861	
+   862	        let parsed: DisposeWireResult = serde_json::from_value(response.result).map_err(|err| {
+   863	            JsBridgeError::RuntimeTransport {
+   864	                message: format!("malformed dispose response: {err}"),
+   865	            }
+   866	        })?;
+   867	
+   868	        Ok(JsDisposeReport {
+   869	            disposed_effects: parsed.disposed_effects,
+   870	            errors: parsed.errors,
+   871	            logs: convert_logs(parsed.logs),
+   872	        })
+   873	    }
+### node_worker.rs 1199-1210 shutdown only
+  1199	    async fn shutdown(&self) -> Result<(), JsBridgeError> {
+  1200	        let has_worker = self.worker.lock().await.is_some();
+  1201	        if !has_worker {
+  1202	            return Ok(());
+  1203	        }
+  1204	        let _ = self.call_worker("shutdown", json!({})).await;
+  1205	        if let Some(mut worker) = self.worker.lock().await.take() {
+  1206	            let _ = time::timeout(Duration::from_secs(5), worker.child.wait()).await;
+  1207	            worker.kill().await;
+  1208	        }
+  1209	        Ok(())
+  1210	    }
+
+### node_worker.rs 5048-5076 inspect imports module into same process cache
+  5048	async function importPluginModule(specifier, baseUrl) {
+  5049	  const target = resolveSpecifier(specifier, baseUrl);
+  5050	  try {
+  5051	    const ns = await import(target);
+  5052	    return ns;
+  5053	  } catch (error) {
+  5054	    const kind = isDirectModuleNotFound(error, target) ? 'module_not_found' : 'import';
+  5055	    const err = new Error(error?.message ?? String(error));
+  5056	    err.__bridgeKind = kind;
+  5057	    err.__bridgeSpecifier = specifier;
+  5058	    err.stack = error?.stack;
+  5059	    throw err;
+  5060	  }
+  5061	}
+  5062	
+  5063	async function handleInspect(params) {
+  5064	  const { specifier, baseUrl } = params;
+  5065	  const ns = await importPluginModule(specifier, baseUrl);
+  5066	  const plugin = unwrapExports(ns);
+  5067	  const resolvedName = (typeof plugin?.name === 'string' && plugin.name)
+  5068	    || (typeof ns?.name === 'string' && ns.name)
+  5069	    || specifier;
+  5070	  const declaredInject = extractInject(plugin?.inject ?? ns?.inject);
+  5071	  return {
+  5072	    resolvedName,
+  5073	    declaredInject,
+  5074	    hasDefaultExport: Boolean(ns && Object.prototype.hasOwnProperty.call(ns, 'default')),
+  5075	  };
+  5076	}

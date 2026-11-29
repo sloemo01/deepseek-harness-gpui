@@ -1,0 +1,19 @@
+candidate commit
+2af33fae601a4cfcadca2582fa313f4737286564
+2026-11-29T00:37:51-08:00
+Keep browser resize observers safe across session navigation
+oracle commit
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+2026-11-22T16:50:28+08:00
+Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2
+artifact hygiene initial
+7931 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/source-oracle/bash-local-index.txt
+8959 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/source-oracle/tool-bash-schema-exec.txt
+10180 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/source-rust-2af33fa/working-directory-service.txt
+11046 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/source-rust-2af33fa/runtime-boot.txt
+11161 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/inventory-95f4830-to-2af33fa.diff
+11618 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/source-rust-2af33fa/bash-sandbox.txt
+12247 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/runtime-boot-95f4830-to-2af33fa.diff
+15680 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/source-rust-2af33fa/shell-env.txt
+22177 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/source-oracle/tool-bash-index.txt
+70416 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet50-central2af-2af33fa/bash-foreground-env-cwd/source-rust-2af33fa/sandbox_factories.txt
