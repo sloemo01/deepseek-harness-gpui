@@ -900,6 +900,7 @@ impl JsBridge for NodeJsBridge {
                     "agentId": invocation.agent_id,
                     "sessionCwd": invocation.session_cwd,
                     "parentSessionId": invocation.parent_session_id,
+                    "delegationDepth": invocation.delegation_depth,
                     "nextStepInbox": invocation.next_step_inbox,
                     "turn": invocation.turn,
                     "step": invocation.step,
@@ -2489,6 +2490,7 @@ const subagentMirror = {
   links: new Map(),
   providers: new Map(),
   maxActive: 0,
+  maxDepth: undefined,
 };
 const residentMirror = new Map();
 
@@ -2517,6 +2519,7 @@ function mirrorSessionFacts(agentId, invocation) {
   session.header = {
     ...session.header,
     parentSession: invocation.parentSessionId ?? facts.parentSessionId ?? session.header.parentSession,
+    delegationDepth: invocation.delegationDepth ?? facts.delegationDepth ?? session.header.delegationDepth,
     cwd: invocation.sessionCwd ?? facts.cwd ?? session.header.cwd,
   };
   return { agent, session };
@@ -2564,9 +2567,11 @@ function mirrorAgent(id) {
   const listeners = new Map();
   const agent = {
     id,
+    options: {},
     session: {
       header: {
         parentSession: facts.parentSessionId,
+        delegationDepth: facts.delegationDepth,
         cwd: facts.cwd,
         origin: facts.isSubagent ? 'subagent' : undefined,
       },
@@ -2657,6 +2662,7 @@ function applyAgentFacts(facts) {
   const agent = agentMirror.get(facts.id);
   if (agent !== undefined) {
     agent.session.header.parentSession = facts.parentSessionId;
+    agent.session.header.delegationDepth = facts.delegationDepth;
     agent.session.header.cwd = facts.cwd;
     agent.session.header.origin = facts.isSubagent ? 'subagent' : undefined;
   }
@@ -2690,12 +2696,15 @@ function applySubagentSnapshot(snapshot) {
       ancestors: Array.isArray(child.ancestors) ? [...child.ancestors] : [],
     });
   }
-  subagentMirror.providers.clear();
+  const providers = new Map();
   for (const provider of snapshot.providers ?? []) {
     if (!provider || typeof provider.name !== 'string') continue;
-    subagentMirror.providers.set(provider.name, provider);
+    const previous = subagentMirror.providers.get(provider.name);
+    providers.set(provider.name, sameJson(previous, provider) ? previous : provider);
   }
+  subagentMirror.providers = providers;
   subagentMirror.maxActive = typeof snapshot.maxActive === 'number' ? snapshot.maxActive : 0;
+  subagentMirror.maxDepth = snapshot.maxDepth;
   residentMirror.clear();
   for (const [childId, link] of subagentMirror.links) {
     const root = agentMirror.get(link.rootId);
@@ -2846,6 +2855,12 @@ function makeSubagentsProjection() {
     },
     getProvider(name) {
       return subagentMirror.providers.get(name);
+    },
+    get maxActiveSubagents() {
+      return subagentMirror.maxActive;
+    },
+    resolveMaxDepth(configured) {
+      return configured === 'provider-managed' ? undefined : configured ?? subagentMirror.maxDepth;
     },
   };
 }
@@ -5044,6 +5059,9 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
     serviceRegistry.subagents = makeSubagentsProjection();
     serviceOwners.set('subagents', 'bridge-projection');
+  }
+  if (scope?.services?.subagentSnapshot !== undefined) {
+    applySubagentSnapshot(scope.services.subagentSnapshot);
   }
   // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
   // host pushes afterwards; this pull covers everything admitted before the
@@ -7611,8 +7629,11 @@ try {
   agentFiber.assertActive();
   const session = applySessionEventsToMirror('agent-fiber-test', { sessionCwd: '/session/workspace' });
   if (session.header.cwd !== '/session/workspace') throw new Error('native session cwd was not mirrored');
-  mirrorSessionFacts('agent-fiber-test', {});
+  mirrorSessionFacts('agent-fiber-test', { delegationDepth: 1 });
   if (session.header.cwd !== '/session/workspace') throw new Error('mirrored session cwd was lost');
+  if (session.header.delegationDepth !== 1 || mirrorAgent('agent-fiber-test').options === undefined) {
+    throw new Error('delegation depth must be readable from the agent mirror');
+  }
   applyAgentSnapshot([{ id: 'agent-fiber-test' }, { id: 'child-fiber-test', isSubagent: true }]);
   applySubagentSnapshot({ children: [{
     childId: 'child-fiber-test', parentId: 'agent-fiber-test', rootId: 'agent-fiber-test',
@@ -7621,6 +7642,15 @@ try {
   if (subagents.namesOf(mirrorAgent('agent-fiber-test')).self !== 'lead'
       || !sameJson(subagents.namesOf(mirrorAgent('child-fiber-test')), { self: 'child-fiber-test', parent: 'lead' })) {
     throw new Error('subagent names must be resolved synchronously from the mirror');
+  }
+  const snapshot = { providers: [{ name: 'spawn', capabilities: { depthLimit: true } }], maxActive: 8, maxDepth: 1 };
+  applySubagentSnapshot(snapshot);
+  const provider = subagents.getProvider('spawn');
+  applySubagentSnapshot(JSON.parse(JSON.stringify(snapshot)));
+  if (provider === undefined || provider !== subagents.getProvider('spawn')
+      || subagents.resolveMaxDepth() !== 1 || subagents.resolveMaxDepth('provider-managed') !== undefined
+      || subagents.maxActiveSubagents !== 8) {
+    throw new Error('subagent providers must retain their identity across mirror updates');
   }
   applySubagentSnapshot({});
   applyAgentSnapshot([]);

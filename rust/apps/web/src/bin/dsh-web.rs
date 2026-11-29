@@ -21,6 +21,7 @@ use dsh_app_web::webhost::{
 };
 use dsh_boot_app_boot::units::u093a::{
     Platform, Registry, register_builtin_factories, required_startup_entry_ids, resolve_home,
+    agent_plane_bridge::install_agent_plane_bridge, subagent_service::NativeSubagentService,
 };
 use dsh_boot_app_boot::units::u093d::{PluginPackagesConfig, PluginPackagesPlugin};
 use dsh_boot_plugin_manager::units::u094b::manager::{
@@ -392,11 +393,18 @@ async fn open_profile(config: &WebHostConfig) -> Result<ProfileRuntime, String> 
         &location,
         &environment,
         &registry,
-        bridge,
+        bridge.clone(),
         &required,
         &[&plugin_packages, &profile_context],
     ).await.map_err(|error| error.to_string())? {
         BootOutcome::Running(profile) => {
+            let runtime = &profile.booted.runtime;
+            if let (Some(agents), Some(subagents)) = (
+                runtime.get::<dsh_core_agent::LiveAgentRegistry>("agents"),
+                runtime.get::<NativeSubagentService>("subagents.runtime"),
+            ) {
+                install_agent_plane_bridge(&bridge, (*agents).clone(), subagents, None);
+            }
             tracing::info!(services = ?profile.booted.runtime.service_names(), "web root services after profile boot");
             Ok(profile)
         }
