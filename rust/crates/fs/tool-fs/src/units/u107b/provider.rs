@@ -349,11 +349,11 @@ impl PatchMutationProvider for LocalPatchProvider<'_> {
         content: &str,
         intent: Option<&DestinationGuard>,
         cancellation: &CancellationToken,
-        _policy: Option<&SandboxExecutionPolicy>,
+        policy: Option<&SandboxExecutionPolicy>,
     ) -> Result<WriteOutcome, PatchError> {
         throw_if_aborted(cancellation, "write")?;
         self.fs
-            .write_text(target, content, write_intent(intent))
+            .write_text_with_policy(target, content, write_intent(intent), policy)
             .map_err(PatchError::from)
     }
 
@@ -363,7 +363,7 @@ impl PatchMutationProvider for LocalPatchProvider<'_> {
         hunks: &[PatchHunk],
         expected: Option<&SourceGuard>,
         cancellation: &CancellationToken,
-        _policy: Option<&SandboxExecutionPolicy>,
+        policy: Option<&SandboxExecutionPolicy>,
     ) -> Result<EditOutcome, PatchError> {
         let _guard = self.lock()?;
         let info = require_file(self.fs, target, expected, "patch")?;
@@ -375,7 +375,7 @@ impl PatchMutationProvider for LocalPatchProvider<'_> {
         let version = Some(WriteIntent::ReplaceIfVersion(&info.version));
         let outcome = self
             .fs
-            .write_text(target, &storage, version)
+            .write_text_with_policy(target, &storage, version, policy)
             .map_err(PatchError::from)?;
         Ok(EditOutcome {
             version: outcome.version,
@@ -389,13 +389,17 @@ impl PatchMutationProvider for LocalPatchProvider<'_> {
         target: &FsTarget,
         expected: Option<&SourceGuard>,
         cancellation: &CancellationToken,
-        _policy: Option<&SandboxExecutionPolicy>,
+        policy: Option<&SandboxExecutionPolicy>,
     ) -> Result<DeleteOutcome, PatchError> {
         let _guard = self.lock()?;
         require_file(self.fs, target, expected, "delete")?;
         let before = self.read_diff_basis(target);
         throw_if_aborted(cancellation, "delete")?;
-        remove_file(target)?;
+        let confined = self
+            .fs
+            .check_write_access(target, policy)
+            .map_err(PatchError::from)?;
+        remove_file(&confined)?;
         Ok(DeleteOutcome { before })
     }
 
@@ -407,7 +411,7 @@ impl PatchMutationProvider for LocalPatchProvider<'_> {
         expected_source: Option<&SourceGuard>,
         expected_destination: Option<&DestinationGuard>,
         cancellation: &CancellationToken,
-        _policy: Option<&SandboxExecutionPolicy>,
+        policy: Option<&SandboxExecutionPolicy>,
     ) -> Result<MoveOutcome, PatchError> {
         if source.key == destination.key {
             return Err(PatchError::new(
@@ -424,28 +428,41 @@ impl PatchMutationProvider for LocalPatchProvider<'_> {
             .ok()
             .map(|metadata| metadata.permissions());
         let existing_destination = write_target(self.fs, destination, expected_destination)?;
-        let (original, crlf) = read_for_edit(self.fs, source)?;
+        let confined_source = self
+            .fs
+            .check_write_access(source, policy)
+            .map_err(PatchError::from)?;
+        let confined_destination = self
+            .fs
+            .check_write_access(destination, policy)
+            .map_err(PatchError::from)?;
+        let (original, crlf) = read_for_edit(self.fs, &confined_source)?;
         let after = patch_content(source, &original, hunks)?;
         let content = restore_line_endings(&after, crlf);
         let destination_before =
             if existing_destination.is_some() && content.len() < self.diff_basis_limit {
-                self.read_diff_basis(destination)
+                self.read_diff_basis(&confined_destination)
             } else {
                 None
             };
         throw_if_aborted(cancellation, "move")?;
         let outcome = self
             .fs
-            .write_text(destination, &content, write_intent(expected_destination))
+            .write_text_with_policy(
+                &confined_destination,
+                &content,
+                write_intent(expected_destination),
+                policy,
+            )
             .map_err(PatchError::from)?;
         if let Some(permissions) = source_permissions {
-            std::fs::set_permissions(&destination.key, permissions).map_err(|error| {
+            std::fs::set_permissions(&confined_destination.key, permissions).map_err(|error| {
                 PatchError::from(FsError::from_io("write", &destination.display_path, error))
             })?;
         }
         let version = self
             .fs
-            .stat(destination)
+            .stat(&confined_destination)
             .map_err(PatchError::from)?
             .map(|info| info.version)
             .unwrap_or(outcome.version);
@@ -460,7 +477,7 @@ impl PatchMutationProvider for LocalPatchProvider<'_> {
         } else {
             None
         };
-        match remove_file(source) {
+        match remove_file(&confined_source) {
             Ok(()) => Ok(MoveOutcome {
                 source_before,
                 destination: destination_outcome,

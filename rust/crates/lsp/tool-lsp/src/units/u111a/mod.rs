@@ -229,6 +229,7 @@ mod tests {
         let context = ToolContext {
             cwd: "/repo".into(),
             cancellation: CancellationToken::new(),
+            ..Default::default()
         };
         let args = json!({"operation":"hover","file_path":"main.rs","line":3.0,"character":4});
         assert_eq!(

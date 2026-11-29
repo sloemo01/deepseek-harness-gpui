@@ -1,3 +1,4 @@
+mod sandbox;
 mod window;
 
 use async_trait::async_trait;
@@ -33,29 +34,31 @@ pub struct FsTool {
     operation: Operation,
     provider: Arc<dyn FileSystem>,
     observations: ObservationPolicy,
+    sandbox: FsSandboxController,
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct ReadArgs {
     file_path: String,
     offset: Option<f64>,
     limit: Option<f64>,
 }
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct WriteArgs {
     file_path: String,
     content: String,
+    sandbox_permissions: Option<String>,
+    justification: Option<String>,
 }
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct EditArgs {
     file_path: String,
     old_string: String,
     new_string: String,
     #[serde(default)]
     replace_all: bool,
+    sandbox_permissions: Option<String>,
+    justification: Option<String>,
 }
 
 fn parse<T: serde::de::DeserializeOwned>(input: Value) -> Result<T, ToolError> {
@@ -92,10 +95,35 @@ impl FsTool {
         provider: Arc<dyn FileSystem>,
         observations: ObservationPolicy,
     ) -> Self {
+        if provider.sandbox_mode().is_some() {
+            panic!(
+                "tool-fs: the mounted filesystem confines but no FsSandboxController was composed"
+            )
+        }
+        Self::with_sandbox(
+            operation,
+            provider,
+            observations,
+            FsSandboxController::unconfined(),
+        )
+    }
+
+    pub fn with_sandbox(
+        operation: Operation,
+        provider: Arc<dyn FileSystem>,
+        observations: ObservationPolicy,
+        sandbox: FsSandboxController,
+    ) -> Self {
+        if provider.sandbox_mode().is_some() != sandbox.confined() {
+            panic!(
+                "tool-fs: filesystem sandbox capability and escalation controller composition disagree"
+            )
+        }
         Self {
             operation,
             provider,
             observations,
+            sandbox,
         }
     }
 
@@ -120,7 +148,12 @@ impl FsTool {
         }
     }
 
-    fn run(&self, input: Value, context: &ToolContext) -> Result<Value, ToolError> {
+    fn run(
+        &self,
+        input: Value,
+        context: &ToolContext,
+        sandbox_policy: Option<&dsh_sandbox_sandbox::units::u110b::SandboxExecutionPolicy>,
+    ) -> Result<Value, ToolError> {
         context.check_cancelled()?;
         match self.operation {
             Operation::Read(caps) => {
@@ -177,8 +210,13 @@ impl FsTool {
                 context.check_cancelled()?;
                 let outcome = self
                     .provider
-                    .write_text(&target, &args.content, intent)
-                    .map_err(|error| remediated(error, &target.display_path))?;
+                    .write_text_with_policy(&target, &args.content, intent, sandbox_policy)
+                    .map_err(|error| {
+                        remediated(
+                            self.sandbox.map_error(error, sandbox_policy),
+                            &target.display_path,
+                        )
+                    })?;
                 self.observe(&target, Some(outcome.version));
                 Ok(
                     json!({"path":display_path(&target.key), "operation": if outcome.created { "create" } else { "update" },
@@ -215,7 +253,7 @@ impl FsTool {
                 context.check_cancelled()?;
                 let outcome = self
                     .provider
-                    .edit_text(
+                    .edit_text_with_policy(
                         &target,
                         EditRequest {
                             old: &args.old_string,
@@ -223,8 +261,14 @@ impl FsTool {
                             replace_all: args.replace_all,
                         },
                         guard.as_ref(),
+                        sandbox_policy,
                     )
-                    .map_err(|error| remediated(error, &target.display_path))?;
+                    .map_err(|error| {
+                        remediated(
+                            self.sandbox.map_error(error, sandbox_policy),
+                            &target.display_path,
+                        )
+                    })?;
                 self.observe(&target, Some(outcome.version));
                 Ok(
                     json!({"path":display_path(&target.key), "before":outcome.before, "after":outcome.after}),
@@ -274,6 +318,20 @@ impl Tool for FsTool {
                 vec!["file_path", "old_string", "new_string"],
             ),
         };
+        let mut properties = properties;
+        if matches!(self.operation, Operation::Write | Operation::Edit)
+            && !self.sandbox.escalation_modes().is_empty()
+        {
+            let object = properties.as_object_mut().expect("tool properties object");
+            for (key, value) in self
+                .sandbox
+                .schema_fields()
+                .as_object()
+                .expect("escalation schema fields object")
+            {
+                object.insert(key.clone(), value.clone());
+            }
+        }
         canonical_tool_schema(
             name,
             description,
@@ -307,9 +365,60 @@ impl Tool for FsTool {
     }
 
     async fn execute(&self, input: Value, context: &ToolContext) -> Result<Value, ToolError> {
+        let sandbox_policy = match self.operation {
+            Operation::Read(_) => None,
+            Operation::Write => {
+                // Validate the tool arguments before policy resolution, exactly
+                // as the oracle does; a malformed mutation must never request approval.
+                let args: WriteArgs = parse(input.clone())?;
+                if args.file_path.trim().is_empty() {
+                    return Err(ToolError::invalid_args(
+                        "file_path must be a non-empty string",
+                    ));
+                }
+                self.sandbox
+                    .resolve_policy(
+                        "write",
+                        FsEscalationArgs {
+                            sandbox_permissions: args.sandbox_permissions.as_deref(),
+                            justification: args.justification.as_deref(),
+                        },
+                        context,
+                    )
+                    .await?
+            }
+            Operation::Edit => {
+                let args: EditArgs = parse(input.clone())?;
+                if args.file_path.trim().is_empty() {
+                    return Err(ToolError::invalid_args(
+                        "file_path must be a non-empty string",
+                    ));
+                }
+                if args.old_string.is_empty() {
+                    return Err(ToolError::invalid_args(
+                        "old_string must be a non-empty string",
+                    ));
+                }
+                if args.old_string == args.new_string {
+                    return Err(ToolError::invalid_args(
+                        "old_string and new_string must differ",
+                    ));
+                }
+                self.sandbox
+                    .resolve_policy(
+                        "edit",
+                        FsEscalationArgs {
+                            sandbox_permissions: args.sandbox_permissions.as_deref(),
+                            justification: args.justification.as_deref(),
+                        },
+                        context,
+                    )
+                    .await?
+            }
+        };
         let tool = self.clone();
         let context = context.clone();
-        tokio::task::spawn_blocking(move || tool.run(input, &context))
+        tokio::task::spawn_blocking(move || tool.run(input, &context, sandbox_policy.as_ref()))
             .await
             .map_err(|error| ToolError::new("FsError", "FS_IO_ERROR", error.to_string()))?
     }
@@ -327,6 +436,7 @@ mod tests {
         let context = ToolContext {
             cwd: cwd.clone(),
             cancellation: Default::default(),
+            ..Default::default()
         };
         let provider = Arc::new(LocalFileSystem::new(&cwd, 1024).unwrap());
         let obs = ObservationPolicy::Session(Arc::new(Observations::default()));
@@ -385,6 +495,122 @@ mod tests {
             json!([])
         );
     }
+
+    #[tokio::test]
+    async fn confining_write_edit_matrix_advertises_escalation_and_maps_denials() {
+        use dsh_fs_fs_sandbox::units::u113a::SandboxedFileSystem;
+        use dsh_sandbox_sandbox::units::u110b::{Policy, SandboxMode};
+
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path().canonicalize().unwrap();
+        let workspace = cwd.join("workspace");
+        std::fs::create_dir(&workspace).unwrap();
+        let local = Arc::new(LocalFileSystem::new(&cwd, 1024).unwrap());
+        let fallback = Policy {
+            mode: SandboxMode::ReadOnly,
+            workspace_root: workspace.clone(),
+            additional_writable_roots: Vec::new(),
+        };
+        let provider: Arc<dyn FileSystem> = Arc::new(SandboxedFileSystem {
+            provider: local,
+            policy: fallback.clone(),
+        });
+        let standing = dsh_sandbox_sandbox::units::u110b::SandboxExecutionPolicy {
+            mode: SandboxMode::ReadOnly,
+            workspace_root: workspace.to_string_lossy().into_owned(),
+            additional_writable_roots: None,
+            session_id: Some("session-1".into()),
+        };
+        let controller = || {
+            FsSandboxController::confining(
+                Arc::new(StaticSandboxPolicyResolver(standing.clone())),
+                None,
+            )
+        };
+        let write = FsTool::with_sandbox(
+            Operation::Write,
+            provider.clone(),
+            ObservationPolicy::Disabled,
+            controller(),
+        );
+        let edit = FsTool::with_sandbox(
+            Operation::Edit,
+            provider.clone(),
+            ObservationPolicy::Disabled,
+            controller(),
+        );
+        let read = FsTool::with_sandbox(
+            Operation::Read(ReadCaps {
+                limit: 2000,
+                max_line_length: 2000,
+                max_bytes: 50 * 1024,
+                max_file_bytes: 10 * 1024 * 1024,
+            }),
+            provider,
+            ObservationPolicy::Disabled,
+            controller(),
+        );
+        for tool in [&write, &edit] {
+            let properties = &tool.schema().parameters["properties"];
+            assert_eq!(
+                properties["sandbox_permissions"]["enum"],
+                json!(["workspace-write", "danger-full-access"])
+            );
+            assert!(properties["justification"].is_object());
+        }
+        assert!(
+            read.schema().parameters["properties"]
+                .get("sandbox_permissions")
+                .is_none()
+        );
+        let context = ToolContext {
+            cwd: cwd.clone(),
+            cancellation: Default::default(),
+            ..Default::default()
+        };
+        let denied = write
+            .execute(
+                json!({"file_path":"outside.txt","content":"blocked"}),
+                &context,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(denied.code, "FS_SANDBOX_DENIED");
+        assert_eq!(
+            denied.message,
+            concat!(
+                "[sandbox: file access denied under read-only mode]
+",
+                "[sandbox: escalation available — retry this exact operation once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]"
+            )
+        );
+
+        let plain_provider: Arc<dyn FileSystem> =
+            Arc::new(LocalFileSystem::new(&cwd, 1024).unwrap());
+        let plain = FsTool::new(
+            Operation::Write,
+            plain_provider,
+            ObservationPolicy::Disabled,
+        );
+        assert!(
+            plain.schema().parameters["properties"]
+                .get("sandbox_permissions")
+                .is_none()
+        );
+        let unavailable = plain
+            .execute(
+                json!({"file_path":"a.txt","content":"x","justification":"why"}),
+                &context,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(unavailable.code, "INVALID_ARGS");
+        assert!(
+            unavailable
+                .message
+                .contains("not available in this composition")
+        );
+    }
 }
 
 pub mod diff;
@@ -397,4 +623,5 @@ pub use diff::*;
 pub use executor::*;
 pub use image::*;
 pub use patch::*;
+pub use sandbox::*;
 pub use text::*;

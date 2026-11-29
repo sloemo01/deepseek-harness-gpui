@@ -4,19 +4,10 @@ use dsh_fs_fs::units::u113a::tool_facade::CancellationToken;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-/// Resolved per-call sandbox policy. This mirrors the sandbox service wire
-/// shape; the sandbox lane owns its construction, while patch execution only
-/// passes it through to the mutation provider and denial mapper.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SandboxExecutionPolicy {
-    pub mode: String,
-    pub workspace_root: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub additional_writable_roots: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub session_id: Option<String>,
-}
+/// Resolved per-call sandbox policy. The sandbox crate owns this single
+/// typed wire shape; patch execution only passes a borrowed snapshot through
+/// to the mutation provider and denial mapper.
+pub use dsh_sandbox_sandbox::units::u110b::SandboxExecutionPolicy;
 
 /// One request after the caller resolves its per-call sandbox policy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

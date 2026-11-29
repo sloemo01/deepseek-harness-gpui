@@ -107,14 +107,12 @@ impl PatchObservationPolicy for ObservationPolicy {
     }
 }
 
-pub fn sandbox_denial_marker(mode: &str) -> String {
-    format!("[sandbox: file access denied under {mode} mode]")
+pub fn sandbox_denial_marker(mode: dsh_sandbox_sandbox::units::u110b::SandboxMode) -> String {
+    dsh_sandbox_sandbox::units::u110b::sandbox_denial_marker(mode)
 }
 
 pub fn escalation_hint_marker(subject: &str) -> String {
-    format!(
-        "[sandbox escalation available: retry this exact {subject} once with sandbox_permissions set to a wider mode and a justification if the user approves]"
-    )
+    dsh_sandbox_sandbox::units::u110b::escalation_hint_marker(subject)
 }
 
 /// Denial mapper seam mirroring `FsSandboxController.mapError`. Construction
@@ -140,7 +138,7 @@ impl SandboxErrorMapper for FsSandboxController {
             "FS_SANDBOX_DENIED",
             format!(
                 "{}\n{}",
-                sandbox_denial_marker(&policy.mode),
+                sandbox_denial_marker(policy.mode),
                 escalation_hint_marker("operation")
             ),
         )

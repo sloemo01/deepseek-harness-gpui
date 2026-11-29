@@ -412,6 +412,7 @@ done"#;
         let context = ToolContext {
             cwd: PathBuf::new(),
             cancellation,
+            ..Default::default()
         };
         assert!(manager.tools(Some(&agent)).is_empty());
         manager

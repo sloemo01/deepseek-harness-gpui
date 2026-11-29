@@ -383,6 +383,7 @@ mod tests {
         let context = ToolContext {
             cwd: Default::default(),
             cancellation: CancellationToken::new(),
+            ..Default::default()
         };
         let tool = FetchTool::new(Arc::new(Provider), FetchTool::DEFAULT_MAX_OUTPUT_CHARS);
         let result = tool

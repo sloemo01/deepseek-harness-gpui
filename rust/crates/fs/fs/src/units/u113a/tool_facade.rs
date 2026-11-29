@@ -3,13 +3,63 @@ use dsh_core::error::HarnessError;
 pub use dsh_llm_llm::units::u085b::ToolSchema;
 use serde::Serialize;
 use serde_json::Value;
+use std::any::Any;
+use std::fmt;
 use std::path::PathBuf;
+use std::sync::Arc;
 pub use tokio_util::sync::CancellationToken;
 
-#[derive(Clone, Debug)]
+/// Type-erased agent identity carried by the migration tool facade.
+/// Production adapters downcast through [`ToolAgent::as_any`]; the facade
+/// itself never inspects or retains per-call state beyond the borrowed context.
+pub trait ToolAgent: Send + Sync + fmt::Debug + 'static {
+    fn as_any(&self) -> &dyn Any;
+}
+
+impl<T> ToolAgent for T
+where
+    T: Send + Sync + fmt::Debug + 'static,
+{
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+#[derive(Clone)]
 pub struct ToolContext {
     pub cwd: PathBuf,
     pub cancellation: CancellationToken,
+    /// Calling agent, when the execution was routed through one. Sandbox
+    /// escalation fails closed without it, matching the oracle approval seam.
+    pub agent: Option<Arc<dyn ToolAgent>>,
+    /// Stable tool-call identity used by approval audit entries.
+    pub call_id: Option<String>,
+}
+
+impl Default for ToolContext {
+    fn default() -> Self {
+        Self {
+            cwd: PathBuf::new(),
+            cancellation: CancellationToken::new(),
+            agent: None,
+            call_id: None,
+        }
+    }
+}
+
+impl fmt::Debug for ToolContext {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("ToolContext")
+            .field("cwd", &self.cwd)
+            .field("cancellation", &self.cancellation)
+            .field(
+                "agent",
+                &self.agent.as_ref().map(|agent| format!("{agent:?}")),
+            )
+            .field("call_id", &self.call_id)
+            .finish()
+    }
 }
 
 impl ToolContext {
@@ -105,6 +155,7 @@ mod tests {
         let context = ToolContext {
             cwd: PathBuf::new(),
             cancellation: CancellationToken::new(),
+            ..Default::default()
         };
         assert!(context.check_cancelled().is_ok());
         context.clone().cancellation.cancel();

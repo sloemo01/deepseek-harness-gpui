@@ -234,6 +234,12 @@ impl Preflight<'_> {
             }
         }
         let state = self.state(&operation.target)?;
+        // Enforce the same filesystem capability in preflight that commit
+        // will enforce. This is a non-mutating access check, so a denial can
+        // never leave a partially applied patch behind.
+        self.fs
+            .check_write_access(&operation.target, self.policy)
+            .map_err(PatchError::from)?;
         match &operation.kind {
             PlannedOperationKind::Add { content } => {
                 self.destination(&state, &operation.target)?;
@@ -254,6 +260,9 @@ impl Preflight<'_> {
                 self.source(&state, &operation.target, "move")?;
                 self.failure_path = destination.display_path.display().to_string();
                 let destination_state = self.state(destination)?;
+                self.fs
+                    .check_write_access(destination, self.policy)
+                    .map_err(PatchError::from)?;
                 self.destination(&destination_state, destination)?;
                 self.failure_path = operation.target.display_path.display().to_string();
                 let content = self.content(&operation.target)?;

@@ -691,6 +691,7 @@ mod tests {
         ToolContext {
             cwd: Default::default(),
             cancellation: CancellationToken::new(),
+            ..Default::default()
         }
     }
 

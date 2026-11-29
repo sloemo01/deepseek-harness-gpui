@@ -659,7 +659,7 @@ fn preflight_rejects_repeated_delete_against_simulated_absence() {
 #[test]
 fn sandbox_denial_mapping_uses_exact_marker_and_escalation_hint() {
     let policy = SandboxExecutionPolicy {
-        mode: "read-only".into(),
+        mode: dsh_sandbox_sandbox::units::u110b::SandboxMode::ReadOnly,
         workspace_root: "/workspace".into(),
         additional_writable_roots: None,
         session_id: None,
@@ -673,6 +673,64 @@ fn sandbox_denial_mapping_uses_exact_marker_and_escalation_hint() {
     assert_eq!(failure.code, "FS_SANDBOX_DENIED");
     assert_eq!(
         failure.message,
-        "[sandbox: file access denied under read-only mode]\n[sandbox escalation available: retry this exact operation once with sandbox_permissions set to a wider mode and a justification if the user approves]"
+        "[sandbox: file access denied under read-only mode]\n[sandbox: escalation available — retry this exact operation once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]"
     );
+}
+
+#[test]
+fn sandbox_fence_is_consulted_in_preflight_and_denies_every_patch_write() {
+    use dsh_fs_fs_sandbox::units::u113a::SandboxedFileSystem;
+    use dsh_sandbox_sandbox::units::u110b::{Policy, SandboxMode};
+
+    // Place the fixture outside the platform temp dir: workspace-write intentionally
+    // grants /tmp and the per-user temp area, so a tempdir fixture would not exercise
+    // the workspace boundary at all.
+    let dir = tempfile::Builder::new()
+        .prefix(".patch-sandbox-test-")
+        .tempdir_in(std::env::current_dir().unwrap())
+        .unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let workspace = root.join("workspace");
+    std::fs::create_dir(&workspace).unwrap();
+    let local: Arc<dyn FileSystem> = Arc::new(LocalFileSystem::new(&root, 4096).unwrap());
+    let fs = SandboxedFileSystem {
+        provider: local,
+        policy: Policy {
+            mode: SandboxMode::WorkspaceWrite,
+            workspace_root: workspace.clone(),
+            additional_writable_roots: Vec::new(),
+        },
+    };
+    let policy = SandboxExecutionPolicy {
+        mode: SandboxMode::WorkspaceWrite,
+        workspace_root: workspace.to_string_lossy().into_owned(),
+        additional_writable_roots: None,
+        session_id: Some("session-1".into()),
+    };
+    let provider = LocalPatchProvider::new(&fs);
+    let exec = PatchExecution::new(root.clone());
+    let report = execute_patch(
+        &fs,
+        &provider,
+        &NoObservationPolicy,
+        &FsSandboxController,
+        &exec,
+        &PatchExecutionRequest {
+            patch: patch(&[&add("outside.txt", "blocked")]),
+            sandbox_policy: Some(policy),
+        },
+    );
+    let PatchExecutionReport::Preflight { refusals } = report else {
+        panic!("expected preflight report: {report:?}")
+    };
+    assert_eq!(refusals.len(), 1);
+    assert_eq!(refusals[0].failure.code, "FS_SANDBOX_DENIED");
+    assert_eq!(
+        refusals[0].failure.message,
+        concat!(
+            "[sandbox: file access denied under workspace-write mode]\n",
+            "[sandbox: escalation available — retry this exact operation once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]"
+        )
+    );
+    assert!(!root.join("outside.txt").exists());
 }

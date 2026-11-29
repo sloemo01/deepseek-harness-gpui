@@ -116,6 +116,7 @@ async fn reuses_a_shell_and_resets_it_on_timeout() {
     let context = ToolContext {
         cwd: Default::default(),
         cancellation: CancellationToken::new(),
+        ..Default::default()
     };
     assert_eq!(
         tool.execute(json!({"command":"  "}), &context)

@@ -66,7 +66,11 @@ pub(crate) fn is_javascript_trim_whitespace(value: char) -> bool {
     )
 }
 
-pub(crate) fn javascript_trim(value: &str) -> &str {
+/// ECMAScript `String.prototype.trim` without copying the input.
+///
+/// Exposed for enforcing tool families that must apply the oracle's exact
+/// whitespace vocabulary before delegating to the shared escalation validator.
+pub fn javascript_trim(value: &str) -> &str {
     value.trim_matches(is_javascript_trim_whitespace)
 }
 
