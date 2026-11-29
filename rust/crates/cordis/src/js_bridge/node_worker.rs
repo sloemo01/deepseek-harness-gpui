@@ -885,14 +885,22 @@ impl JsBridge for NodeJsBridge {
     async fn invoke_agent_pre_step(
         &self,
         invocation: crate::js_bridge::JsPreStepInvocation,
+        host: Arc<dyn JsToolInvocationHost>,
     ) -> Result<crate::js_bridge::JsPreStepOutcome, JsBridgeError> {
         let invocation_id = format!("pre-step-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+        self.invocation_hosts
+            .lock()
+            .await
+            .insert(invocation_id.clone(), host);
         let response = self
             .call_worker_with_timeout(
                 "invokePreStep",
                 json!({
                     "invocationId": invocation_id,
                     "agentId": invocation.agent_id,
+                    "sessionCwd": invocation.session_cwd,
+                    "parentSessionId": invocation.parent_session_id,
+                    "nextStepInbox": invocation.next_step_inbox,
                     "turn": invocation.turn,
                     "step": invocation.step,
                     "modelSelection": invocation.model_selection,
@@ -904,7 +912,9 @@ impl JsBridge for NodeJsBridge {
                 }),
                 Duration::from_secs(120),
             )
-            .await?;
+            .await;
+        self.invocation_hosts.lock().await.remove(&invocation_id);
+        let response = response?;
         if !response.ok {
             return Err(JsBridgeError::RuntimeTransport {
                 message: response
@@ -2554,6 +2564,13 @@ function mirrorAgent(id) {
       snapshotEvents(from = 0, to = this.seq) {
         return this.events.slice(from, to);
       },
+      append(kind, data) {
+        const invocation = invocationContext.getStore();
+        if (invocation?.agentId !== id || !invocation.appendSessionEvent) {
+          throw new Error('session append is only available during its mirrored pre-step');
+        }
+        invocation.appendSessionEvent(kind, data);
+      },
     },
     followup(message) {
       return hostServiceCall('agents/message', { agentId: id, kind: 'followup', message });
@@ -2568,7 +2585,15 @@ function mirrorAgent(id) {
       return hostServiceCall('agents/whenIdle', { agentId: id }).then(() => undefined);
     },
   };
+  Object.defineProperty(agent, 'inbox', { get() {
+    const invocation = invocationContext.getStore();
+    if (!invocation || invocation.agentId !== id || invocation.inbox === undefined) {
+      throw new Error('agent inbox is only available during its mirrored pre-step');
+    }
+    return invocation.inbox;
+  } });
   agent.ctx = {
+    fiber: { uid: id, assertActive: assertBridgeFiberActive },
     effect(disposer) {
       if (typeof disposer === 'function') disposers.add(disposer);
     },
@@ -6145,7 +6170,6 @@ async function handleInvokeCordisInspect({ invocationId, request }) {
     activeInvocations.delete(invocationId);
   }
 }
-
 async function handleInvoke(params) {
   const { callbackId, invocationId, kind, args, exec, value } = params;
   const definition = toolCallbacks.get(callbackId);
@@ -6895,11 +6919,53 @@ function projectRuntimeContextMessage(session, sections) {
   };
 }
 
+function preStepInbox(nextStep, edits) {
+  return {
+    nextStep,
+    prepend(target, message) {
+      if (target !== 'next-step') throw new Error(`unsupported pre-step inbox target ${target}`);
+      nextStep.unshift(message);
+      edits.push({ kind: 'prepend', message });
+    },
+    replace(id, message) {
+      const index = nextStep.findIndex((pending) => pending.id === id);
+      if (index < 0) return false;
+      nextStep[index] = message;
+      edits.push({ kind: 'replace', id, message });
+      return true;
+    },
+    remove(id) {
+      const index = nextStep.findIndex((pending) => pending.id === id);
+      if (index < 0) return false;
+      nextStep.splice(index, 1);
+      edits.push({ kind: 'remove', id });
+      return true;
+    },
+  };
+}
+
 async function handleInvokePreStep(params) {
   const session = applySessionEventsToMirror(params.agentId, params);
   const agent = mirrorAgent(params.agentId);
+  agent.routingKey = params.routingKey ?? undefined;
   const controller = new AbortController();
   const invocationId = params.invocationId;
+  let appends = Promise.resolve();
+  const inboxEdits = [];
+  const inbox = preStepInbox(params.nextStepInbox ?? [], inboxEdits);
+  const invocation = {
+    agentId: agent.id,
+    invocationId,
+    inbox,
+    appendSessionEvent(kind, data) {
+      const eventData = sanitizeJson(data);
+      appends = appends.then(async () => {
+        const sessionEvents = await hostInvoke('session', 'append', { kind, data: eventData, from: session.seq });
+        applySessionEventsToMirror(agent.id, { sessionEvents });
+      });
+      void appends.catch(() => undefined);
+    },
+  };
   if (typeof invocationId === 'string') activeInvocations.set(invocationId, controller);
   try {
     const payload = {
@@ -6916,13 +6982,14 @@ async function handleInvokePreStep(params) {
     let fallbackMessages = [...(params.fallbackMessages ?? [])];
     if (!fallbackMessages.some((message) => message?.source?.kind === 'runtime-context')
         && serviceRegistry.systemPrompt !== undefined) {
-      const assembly = await serviceRegistry.systemPrompt.assemble({
+      const assembly = await invocationContext.run(invocation, () => serviceRegistry.systemPrompt.assemble({
         agent,
         session,
         scope: agent,
         signal: controller.signal,
         modelSelection: params.modelSelection,
-      });
+      }));
+      await appends;
       const runtime = projectRuntimeContextMessage(session, runtimeContextSectionsFromAssembly(assembly));
       if (runtime !== undefined) fallbackMessages.push(runtime);
     }
@@ -6931,15 +6998,26 @@ async function handleInvokePreStep(params) {
       messages: fallbackMessages,
       startsRequestSeries: false,
     });
-    const decision = await workerEvents.waterfall({}, 'agent/pre-step', payload, fallback);
+    const receiver = {
+      [CORDIS_FILTER_SYMBOL](ctx) {
+        const scope = presetScopeOf(ctx);
+        return scope === undefined || scope.key === agent.routingKey;
+      },
+    };
+    const decision = await invocationContext.run(invocation, () =>
+      workerEvents.waterfall(receiver, 'agent/pre-step', payload, fallback));
     if (session?.seq !== undefined) {
       // Ensure worker session projections observed the complete suffix before
       // any listener state is serialized back through the decision path.
       session.seq = Math.max(session.seq, session.events.length);
     }
-    return { decision: sanitizeJson(decision) };
+    return { decision: sanitizeJson(decision), inboxEdits: sanitizeJson(inboxEdits) };
   } finally {
-    if (typeof invocationId === 'string') activeInvocations.delete(invocationId);
+    try {
+      await appends;
+    } finally {
+      if (typeof invocationId === 'string') activeInvocations.delete(invocationId);
+    }
   }
 }
 
@@ -7091,6 +7169,18 @@ export function apply(ctx) {
         bridge.dispose_plugin(&activation.activation_id).await.unwrap();
         assert!(bridge.invoke_cordis_inspect("inspect-test", json!({ "kind": "list" })).await.is_err());
         let _ = fs::remove_dir_all(directory);
+    }
+
+    #[tokio::test]
+    async fn web_app_advertises_the_listener_url_to_plugins() {
+        let bridge = NodeJsBridge::default();
+        let scope = EvalScope {
+            service_names: vec!["webApp".to_owned()],
+            ..EvalScope::default()
+        };
+        bridge.set_web_app_url("https://example.test:8943/web/").await.unwrap();
+        let value = bridge.eval_expression("ctx.webApp.getAdvertisedUrl()", &scope).await.unwrap();
+        assert_eq!(value, EvalValue::Value(json!("https://example.test:8943/web/")));
     }
 
     #[tokio::test]
