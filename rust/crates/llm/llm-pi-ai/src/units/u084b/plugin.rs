@@ -330,12 +330,13 @@ impl dsh_cordis::Plugin for PiAiPlugin {
         let auth_context = crate::units::u084a::auth::auth_context_from(ctx);
         let request_auth = PiAiAuthResolver::new(credential_store, auth_context.clone());
         let configured_for_adapter = configured.clone();
+        let adapter_auth_context = auth_context.clone();
         let resolve_api_key: Box<crate::units::u084a::adapter::ResolveApiKeyFn> = Box::new(
             move |provider, _profile| -> BoxFuture<'_, Result<Option<String>, LlmError>> {
                 let reference = configured_for_adapter
                     .get(provider)
                     .and_then(|profile| profile.api_key_env.clone());
-                let auth_context = auth_context.clone();
+                let auth_context = adapter_auth_context.clone();
                 Box::pin(async move {
                     let Some(name) = reference else {
                         return Ok(None);

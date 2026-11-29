@@ -534,7 +534,7 @@ impl Plugin for ClientModulesPlugin {
                             },
                             src,
                         }),
-                        "script-preload" => row.src.map(IndexInjection::ScriptPreload),
+                        "script-preload" => row.src.map(|src| IndexInjection::ScriptPreload { src }),
                         "style" => row.text.map(|text| IndexInjection::Style { text }),
                         "html" => row.text.map(|html| IndexInjection::Html {
                             placement: if row.placement.as_deref() == Some("body") {

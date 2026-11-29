@@ -17,8 +17,8 @@ use dsh_core_agent_loop::{
     ModelAdapter, ModelMessage, ModelRequest, ModelRoute, RequestHeader, StepPosition, StreamChunk,
 };
 use dsh_prelude::{futures::StreamExt, serde_json::{Value, json}, tokio, tracing};
-use dsh_session_title::units::u037c::{fallback_session_title, normalize_session_title, truncate_title_utf8};
-use dsh_session_title_first_prompt_llm::units::u025c::{
+use dsh_session_session_title::units::u037c::{fallback_session_title, normalize_session_title, truncate_title_utf8};
+use dsh_session_session_title_first_prompt_llm::units::u025c::{
     FirstPromptConfig, FirstPromptUserMessage, frame_messages, system_prompt, title_from_output,
 };
 
