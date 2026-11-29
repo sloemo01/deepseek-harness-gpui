@@ -439,6 +439,8 @@ pub struct JsToolCapture {
     pub defer_loading: Option<bool>,
     #[serde(default)]
     pub has_render: bool,
+    #[serde(default)]
+    pub has_presentation_meta: bool,
 }
 
 /// One human-command registration captured from a JS plugin's
@@ -529,7 +531,10 @@ pub struct JsToolExecFacts {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JsToolInvokeOutcome {
+    #[serde(default)]
     pub value: Value,
+    #[serde(default)]
+    pub sandbox_rejection: Option<String>,
     #[serde(default)]
     pub deferred_contexts: Vec<Value>,
     #[serde(default)]
@@ -1094,6 +1099,20 @@ pub trait JsBridge: Send + Sync {
                 "{} backend does not capture tool callbacks",
                 self.backend_name()
             ),
+        })
+    }
+
+    /// Invoke the pure metadata projection for a captured tool result.
+    async fn project_tool_meta(
+        &self,
+        callback_id: &str,
+        args: Value,
+        value: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (callback_id, args, value);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "project_tool_meta",
+            reason: format!("{} backend does not capture tool callbacks", self.backend_name()),
         })
     }
 

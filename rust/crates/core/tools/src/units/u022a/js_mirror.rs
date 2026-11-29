@@ -12,13 +12,14 @@
 //! validation, execution, and rendering behavior byte-for-byte because the
 //! same JavaScript closures perform them.
 
+use std::future::Future;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
 };
 
 use dsh_cordis::js_bridge::{
-    JsBridge, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
+    JsBridge, JsBridgeError, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
 };
 use dsh_core_agent::Agent;
 use dsh_prelude::{
@@ -35,7 +36,7 @@ use dsh_session_working_directory::units::u030c::{
 use super::ToolRegistry;
 use dsh_core_scope::units::u041a::ScopeKey;
 use crate::units::u022b::{
-    BoxFuture, HarnessError, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition, ToolSignal,
+    BoxFuture, HarnessError, PresentationMetaFn, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition, ToolSignal,
 };
 
 pub type ToolEventHandler = Arc<
@@ -136,6 +137,26 @@ fn execute_error(message: String) -> HarnessError {
     HarnessError::named("HarnessError", message, "JS_TOOL_INVOCATION_FAILED")
 }
 
+fn dispatch_projection(
+    invoke: impl Future<Output = Result<Value, JsBridgeError>> + Send + 'static,
+) -> Result<Value, HarnessError> {
+    let invoke = async move { invoke.await.map_err(|error| execute_error(error.to_string())) };
+    match tokio::runtime::Handle::try_current() {
+        Ok(handle) if matches!(handle.runtime_flavor(), tokio::runtime::RuntimeFlavor::MultiThread) => {
+            tokio::task::block_in_place(|| handle.block_on(invoke))
+        }
+        _ => std::thread::spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|error| execute_error(format!("render runtime failed: {error}")))?;
+            runtime.block_on(invoke)
+        })
+        .join()
+        .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))?,
+    }
+}
+
 impl JsToolMirror for ToolRegistryMirror {
     fn mirror_tool(
         &self,
@@ -234,7 +255,12 @@ impl JsToolMirror for ToolRegistryMirror {
                                 "error": outcome.as_ref().err().map(|error| error.message.clone()),
                             }),
                         );
-                        Ok(outcome?.value)
+                        let outcome = outcome?;
+                        if let Some(message) = outcome.sandbox_rejection {
+                            Err(HarnessError::named("SandboxEscalationError", message, "SANDBOX_ESCALATION_REJECTED"))
+                        } else {
+                            Ok(outcome.value)
+                        }
                     }
                     _ = signal.wait() => {
                         let abort_bridge = bridge.clone();
@@ -256,42 +282,24 @@ impl JsToolMirror for ToolRegistryMirror {
             // use block_in_place and the owning runtime when available: the worker's
             // stdout reader must remain scheduled while this thread waits. The thread
             // fallback only serves render calls made outside a runtime.
-            let invoke = {
-                let args = args.clone();
-                let value = value.clone();
-                let bridge = render_bridge.clone();
-                let callback_id = render_callback.clone();
-                async move {
-                    bridge
-                        .render_tool(&callback_id, args, value)
-                        .await
-                        .map_err(|error| execute_error(error.to_string()))
-                }
-            };
-            let content = match tokio::runtime::Handle::try_current() {
-                Ok(handle)
-                    if matches!(
-                        handle.runtime_flavor(),
-                        tokio::runtime::RuntimeFlavor::MultiThread
-                    ) =>
-                {
-                    tokio::task::block_in_place(|| handle.block_on(invoke))?
-                }
-                _ => std::thread::spawn(move || {
-                    let runtime = tokio::runtime::Builder::new_current_thread()
-                        .enable_all()
-                        .build()
-                        .map_err(|error| {
-                            execute_error(format!("render runtime failed: {error}"))
-                        })?;
-                    runtime.block_on(invoke)
-                })
-                .join()
-                .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))??,
-            };
+            let (args, value) = (args.clone(), value.clone());
+            let bridge = render_bridge.clone();
+            let callback_id = render_callback.clone();
+            let content =
+                dispatch_projection(async move { bridge.render_tool(&callback_id, args, value).await })?;
             serde_json::from_value(content)
                 .map_err(|error| execute_error(format!("malformed render content: {error}")))
         };
+        let presentation_meta = capture.has_presentation_meta.then(|| {
+            let bridge = bridge.clone();
+            let callback_id = callback_id.clone();
+            Arc::new(move |args: &Value, value: &Value| {
+                let (args, value) = (args.clone(), value.clone());
+                let bridge = bridge.clone();
+                let callback_id = callback_id.clone();
+                dispatch_projection(async move { bridge.project_tool_meta(&callback_id, args, value).await })
+            }) as Arc<PresentationMetaFn>
+        });
 
         let definition = ToolDefinition {
             name: capture.name.clone(),
@@ -302,7 +310,7 @@ impl JsToolMirror for ToolRegistryMirror {
             output: ToolOutputDefinition {
                 schema: capture.output_schema.clone(),
                 render: Arc::new(render),
-                presentation_meta: None,
+                presentation_meta,
             },
             execute: Arc::new(execute),
             project_content: None,
@@ -517,9 +525,17 @@ export function apply(ctx) {
       render(args, value) {
         return [{ type: 'text', text: `rendered:${value.echo}` }];
       },
+      presentationMeta(args, value) {
+        return { input: args.text, output: value.echo };
+      },
     },
     async execute(args, exec) {
       if (args.text === 'boom') throw new Error('oracle failure');
+      if (args.text === 'reject') {
+        throw Object.assign(new Error('Sandbox escalation declined.'), {
+          name: 'SandboxEscalationError', code: 'SANDBOX_ESCALATION_REJECTED',
+        });
+      }
       return { echo: args.text, callId: exec.callId ?? null };
     },
   });
@@ -582,6 +598,32 @@ export function apply(ctx) {
             _ => panic!("expected text content"),
         };
         assert_eq!(text, "rendered:rv");
+        let meta = (definition.output.presentation_meta.as_ref().expect("metadata projection"))(
+            &json!({ "text": "hello-interop" }),
+            &value,
+        )
+        .expect("metadata projects");
+        assert_eq!(meta, json!({ "input": "hello-interop", "output": "hello-interop" }));
+
+        for (input_text, code, message) in [
+            ("reject", "SANDBOX_ESCALATION_REJECTED", "Sandbox escalation declined."),
+            ("boom", "JS_TOOL_INVOCATION_FAILED", "JS bridge transport error: tool invocation failed: oracle failure"),
+        ] {
+            let args = json!({ "text": input_text });
+            let input = crate::units::u022b::ToolExecutionInput::root(
+                "test-failure",
+                "oracle_echo",
+                args.clone(),
+                crate::units::u022b::ToolSignal::new(),
+            );
+            let exec = crate::units::u022b::ToolRunContext::from_input(
+                &input,
+                crate::units::u022b::contracts::create_execution_token(),
+            );
+            let error = (definition.execute)(args, exec).await.expect_err("tool fails");
+            assert_eq!(error.code.as_deref(), Some(code));
+            assert_eq!(error.message, message);
+        }
 
         runtime.shutdown().await;
         // After disposal the callback is gone; the registry entry fails loud
@@ -1083,6 +1125,7 @@ export function apply(ctx) {
             timeout_ms: None,
             defer_loading: None,
             has_render: true,
+            has_presentation_meta: false,
         };
         let registry = ToolRegistry::new();
         let mirror = ToolRegistryMirror::new(registry.clone());
