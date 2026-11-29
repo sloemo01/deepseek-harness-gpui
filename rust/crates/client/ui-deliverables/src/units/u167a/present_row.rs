@@ -34,7 +34,9 @@ pub struct PresentToolError {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PresentResultBlock {
     Text(String),
-    Structured(String),
+    /// A non-text content block exactly as it crossed the tool-result wire;
+    /// display uses JavaScript `JSON.stringify(item)` field order and spacing.
+    Structured(serde_json::Value),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -95,9 +97,11 @@ impl PresentCall {
                 let output = content
                     .iter()
                     .map(|part| match part {
-                        PresentResultBlock::Text(text) | PresentResultBlock::Structured(text) => {
-                            text.as_str()
-                        }
+                        PresentResultBlock::Text(text) => text.clone(),
+                        PresentResultBlock::Structured(value) => serde_json::to_string(value)
+                            .unwrap_or_else(|error| {
+                                unreachable!("structured tool-result JSON must serialize: {error}")
+                            }),
                     })
                     .collect::<Vec<_>>()
                     .join("\n");
@@ -369,5 +373,25 @@ mod tests {
             r#"{"files":[{"path":"a""#
         );
         assert_eq!(file_names("plain"), "plain");
+    }
+
+    #[test]
+    fn structured_result_blocks_serialize_like_json_stringify() {
+        let call = PresentCall::Settled {
+            args_raw: None,
+            is_error: false,
+            error: None,
+            content: vec![
+                PresentResultBlock::Text("first".into()),
+                PresentResultBlock::Structured(dsh_prelude::serde_json::json!({
+                    "type": "image",
+                    "source": { "media_type": "image/png", "data": "AA==" }
+                })),
+            ],
+        };
+        assert_eq!(
+            call.model().details,
+            "first\n{\"type\":\"image\",\"source\":{\"media_type\":\"image/png\",\"data\":\"AA==\"}}"
+        );
     }
 }
