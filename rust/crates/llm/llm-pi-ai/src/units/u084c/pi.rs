@@ -188,19 +188,6 @@ impl PiAssistantMessage {
             extra: Map::new(),
         }
     }
-
-    /// pi-ai's own usage-based context-overflow heuristic: non-error output
-    /// whose input plus output fills the configured window is overflow even
-    /// when the provider still says stop/length.
-    pub fn usage_overflow(&self, context_window: Option<u64>) -> bool {
-        let Some(context_window) = context_window else {
-            return false;
-        };
-        if self.stop_reason == "error" || context_window == 0 {
-            return false;
-        }
-        self.usage.input + self.usage.output >= context_window
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

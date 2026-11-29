@@ -12,7 +12,7 @@ use dsh_llm_llm::units::u085a::{
     is_context_window_exceeded_error, is_quota_exceeded_error,
 };
 
-use super::pi::{PiAssistantContent, PiAssistantMessage, PiUsage};
+use super::pi::{PiAssistantMessage, PiUsage};
 use super::replay::to_pi_replay_state;
 
 pub const CONTEXT_WINDOW_EXCEEDED_CODE: &str = "CONTEXT_WINDOW_EXCEEDED";
@@ -266,6 +266,10 @@ pub struct PiStreamTranslator {
 #[derive(Debug)]
 pub struct Translation {
     pub chunks: Vec<StreamChunk>,
+    /// Error thrown only after `chunks` have been yielded. pi-ai uses this
+    /// ordering for billed malformed tool arguments: terminal usage is visible
+    /// before the translation failure.
+    pub trailing_error: Option<LlmError>,
     pub terminal: bool,
 }
 
@@ -298,6 +302,7 @@ impl PiStreamTranslator {
             .and_then(Value::as_u64)
             .unwrap_or_default() as f64;
         let mut chunks = Vec::new();
+        let mut trailing_error = None;
         let mut terminal = false;
         match kind {
             "start" => {}
@@ -436,7 +441,13 @@ impl PiStreamTranslator {
                 });
                 if let Some(error) = &self.arguments_error {
                     if message.stop_reason != "length" {
-                        return Err(LlmError::new(error.clone(), "MALFORMED_RESPONSE"));
+                        trailing_error = Some(LlmError::new(error.clone(), "MALFORMED_RESPONSE"));
+                        terminal = true;
+                        return Ok(Translation {
+                            chunks,
+                            trailing_error,
+                            terminal,
+                        });
                     }
                 }
                 chunks.push(StreamChunk::Finish {
@@ -469,7 +480,11 @@ impl PiStreamTranslator {
             }
             _ => {}
         }
-        Ok(Translation { chunks, terminal })
+        Ok(Translation {
+            chunks,
+            trailing_error,
+            terminal,
+        })
     }
 }
 
@@ -498,6 +513,9 @@ pub fn to_stream_chunks(
             for chunk in translated.chunks {
                 yield chunk;
             }
+            if let Some(error) = translated.trailing_error {
+                Err::<StreamChunk, LlmError>(error)?;
+            }
             if terminal {
                 return;
             }
@@ -513,7 +531,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::units::u084c::pi::PiCost;
+    use crate::units::u084c::pi::{PiAssistantContent, PiCost};
 
     fn assistant(stop: &str) -> PiAssistantMessage {
         PiAssistantMessage {
@@ -590,10 +608,171 @@ mod tests {
             "type":"toolcall_end", "contentIndex":0,
             "toolCall":{"id":"x","name":"bad","arguments":{},"argumentsError":"unexpected token"}
         })).unwrap();
-        let error = translator
+        let translated = translator
             .process(&json!({"type":"done","message":message}))
-            .unwrap_err();
+            .unwrap();
+        assert!(translated.terminal);
+        assert!(matches!(
+            translated.chunks.as_slice(),
+            [StreamChunk::Usage { .. }]
+        ));
+        let error = translated.trailing_error.expect("trailing malformed error");
         assert_eq!(error.failure.code, "MALFORMED_RESPONSE");
         assert!(error.failure.message.contains("Tool call \"bad\""));
+    }
+
+    #[tokio::test]
+    async fn stream_yields_terminal_usage_before_malformed_tool_error() {
+        let mut message = assistant("stop");
+        message.usage.input = 7;
+        let events = futures::stream::iter(vec![
+            json!({
+                "type":"toolcall_end", "contentIndex":0,
+                "toolCall":{"id":"x","name":"bad","arguments":{},"argumentsError":"unexpected token"}
+            }),
+            json!({"type":"done","message":message}),
+        ]);
+        let chunks = to_stream_chunks(events, None, None, None, None)
+            .collect::<Vec<_>>()
+            .await;
+        assert!(matches!(
+            chunks.as_slice(),
+            [Ok(StreamChunk::Usage { .. }), Err(_)]
+        ));
+        assert_eq!(
+            chunks[1].as_ref().unwrap_err().failure.code,
+            "MALFORMED_RESPONSE"
+        );
+    }
+
+    #[test]
+    fn length_terminal_suppresses_incomplete_tool_arguments() {
+        let message = assistant("length");
+        let mut translator = PiStreamTranslator::new(None, None, None, None);
+        translator.process(&json!({
+            "type":"toolcall_end", "contentIndex":0,
+            "toolCall":{"id":"x","name":"bad","arguments":{},"argumentsError":"unexpected token"}
+        })).unwrap();
+        let translated = translator
+            .process(&json!({"type":"done","message":message}))
+            .unwrap();
+        assert!(translated.trailing_error.is_none());
+        assert!(matches!(
+            translated.chunks.as_slice(),
+            [
+                StreamChunk::Usage { .. },
+                StreamChunk::Finish {
+                    reason: FinishReason::MaxTokens,
+                    ..
+                }
+            ]
+        ));
+    }
+
+    #[test]
+    fn terminal_usage_edges_map_empty_and_overflow_responses() {
+        let mut empty = assistant("stop");
+        empty.content.clear();
+        assert!(matches!(
+            map_stop_reason(&empty, None),
+            FinishReason::Error { ref failure } if failure.code == EMPTY_RESPONSE_CODE
+        ));
+
+        let mut silent = assistant("stop");
+        silent.usage.input = 100;
+        silent.usage.cache_read = 1;
+        assert!(matches!(
+            map_stop_reason(&silent, Some(100)),
+            FinishReason::Error { ref failure } if failure.code == CONTEXT_WINDOW_EXCEEDED_CODE
+        ));
+
+        let mut filled = assistant("length");
+        filled.usage.input = 99;
+        filled.usage.output = 0;
+        assert!(matches!(
+            map_stop_reason(&filled, Some(100)),
+            FinishReason::Error { ref failure } if failure.code == CONTEXT_WINDOW_EXCEEDED_CODE
+        ));
+        filled.usage.input = 98;
+        assert!(matches!(
+            map_stop_reason(&filled, Some(100)),
+            FinishReason::MaxTokens
+        ));
+    }
+
+    #[tokio::test]
+    async fn event_wire_matrix_maps_reasoning_tool_usage_and_replay_in_order() {
+        let tool = PiAssistantContent::ToolCall {
+            id: "call-1".into(),
+            name: "f".into(),
+            arguments: json!({"a":1}),
+            thought_signature: None,
+            namespace: None,
+        };
+        let thinking = PiAssistantContent::Thinking {
+            thinking: "mull".into(),
+            thinking_signature: None,
+            redacted: None,
+        };
+        let mut partial = assistant("stop");
+        partial.content = vec![thinking.clone(), tool.clone()];
+        let mut done = assistant("toolUse");
+        done.content = vec![thinking, tool];
+        done.usage.input = 3;
+        done.usage.output = 2;
+        done.usage.total_tokens = 5;
+        let events = futures::stream::iter(vec![
+            json!({"type":"thinking_start","contentIndex":0,"partial":partial.clone()}),
+            json!({"type":"thinking_delta","contentIndex":0,"delta":"mull","partial":{}}),
+            json!({"type":"thinking_end","contentIndex":0,"content":"mull","partial":{}}),
+            json!({"type":"toolcall_start","contentIndex":1,"partial":partial}),
+            json!({"type":"toolcall_delta","contentIndex":1,"delta":"{\"a\"","partial":{}}),
+            json!({"type":"toolcall_delta","contentIndex":1,"delta":":1}","partial":{}}),
+            json!({"type":"toolcall_end","contentIndex":1,"toolCall":{"type":"toolCall","id":"call-1","name":"f","arguments":{"a":1}},"partial":{}}),
+            json!({"type":"done","reason":"toolUse","message":done}),
+        ]);
+        let chunks = to_stream_chunks(events, None, None, Some("requested".into()), None)
+            .collect::<Vec<_>>()
+            .await
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert!(matches!(chunks.as_slice(), [
+            StreamChunk::BlockStart { index: 0.0, block_type },
+            StreamChunk::ReasoningDelta { index: 0.0, text },
+            StreamChunk::BlockEnd { index: 0.0, block: ContentBlock::Reasoning { text: end_text, .. } },
+            StreamChunk::BlockStart { index: 1.0, .. },
+            StreamChunk::ToolCallDelta { index: 1.0, id, name: Some(name), arguments_delta: first_args },
+            StreamChunk::ToolCallDelta { index: 1.0, id: second_id, name: Some(second_name), arguments_delta: second_args },
+            StreamChunk::BlockEnd { index: 1.0, block: ContentBlock::ToolCall { id: end_id, name: end_name, arguments, .. } },
+            StreamChunk::Usage { .. },
+            StreamChunk::Finish { reason: FinishReason::ToolCalls, replay_state: Some(_) },
+        ] if block_type == "reasoning" && text == "mull" && end_text == "mull"
+            && id == "call-1" && name == "f" && first_args == "{\"a\""
+            && second_id == "call-1" && second_name == "f" && second_args == ":1}"
+            && end_id == "call-1" && end_name == "f" && arguments == "{\"a\":1}"
+        ));
+    }
+
+    #[test]
+    fn caller_cancellation_rewrites_in_band_error_to_aborted() {
+        let token = CancellationToken::new();
+        token.cancel();
+        let mut message = assistant("error");
+        message.error_message = Some("stream ended before message_stop".into());
+        let mut translator = PiStreamTranslator::new(None, Some(token), None, None);
+        let translated = translator
+            .process(&json!({"type":"error","error":message}))
+            .unwrap();
+        assert!(matches!(
+            translated.chunks.as_slice(),
+            [
+                StreamChunk::Usage { .. },
+                StreamChunk::Finish {
+                    reason: FinishReason::Aborted { .. },
+                    ..
+                }
+            ]
+        ));
     }
 }
