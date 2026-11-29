@@ -183,11 +183,26 @@ impl LocalAttachmentStore {
 
     /// Open the store with explicit admission limits and default normalization.
     pub fn with_limits(dsh_home: &Path, limits: ImageAttachmentLimits) -> Self {
+        Self::with_policy(
+            dsh_home,
+            limits,
+            NormalizationPolicy::default(),
+            DEFAULT_IMAGE_COMPRESSION_CONCURRENCY,
+        )
+    }
+
+    /// Open the store with the complete oracle deployment policy.
+    pub fn with_policy(
+        dsh_home: &Path,
+        limits: ImageAttachmentLimits,
+        policy: NormalizationPolicy,
+        compression_concurrency: usize,
+    ) -> Self {
         Self {
             root: dsh_home.join("attachments").join("v1"),
             limits,
-            policy: NormalizationPolicy::default(),
-            compression: CompressionLimiter::new(DEFAULT_IMAGE_COMPRESSION_CONCURRENCY),
+            policy,
+            compression: CompressionLimiter::new(compression_concurrency),
         }
     }
 

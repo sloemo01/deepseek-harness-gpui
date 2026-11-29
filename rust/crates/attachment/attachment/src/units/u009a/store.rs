@@ -36,6 +36,27 @@ fn supports_type(limits: &ImageAttachmentLimits, media_type: ImageMediaType) -> 
     limits.media_types.contains(&media_type)
 }
 
+/// Sized service cell for the trait-object provider. The native Cordis service
+/// map stores typed `Arc` values, so the trait object is published behind this
+/// newtype to keep lookup type inference exact.
+pub struct AttachmentStoreProvider(pub std::sync::Arc<dyn AttachmentStore>);
+
+/// Register a backend under the `attachments` service key, mirroring the
+/// TypeScript `Service` constructor. Cordis removes the provider when the
+/// registering activation is disposed.
+pub fn provide(
+    ctx: &dsh_cordis::Context,
+    service: std::sync::Arc<dyn AttachmentStore>,
+) -> Result<(), dsh_cordis::ContextError> {
+    ctx.provide("attachments", std::sync::Arc::new(AttachmentStoreProvider(service)))
+}
+
+/// Read the registered backend, mirroring `ctx.attachments` for declared consumers.
+pub fn locate(ctx: &dsh_cordis::Context) -> Option<std::sync::Arc<dyn AttachmentStore>> {
+    ctx.get::<AttachmentStoreProvider>("attachments")
+        .map(|cell| cell.0.clone())
+}
+
 /// Immutable binary attachment service. Implementations validate bytes before
 /// publishing references and own all persistence/cancellation details.
 #[async_trait]

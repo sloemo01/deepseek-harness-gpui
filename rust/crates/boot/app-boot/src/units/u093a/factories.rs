@@ -6,9 +6,16 @@
 //! their memory use.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
+use serde::Deserialize;
+
 use super::subagent_service::{NativeSubagentService, SubagentProviderDescriptor};
+use dsh_attachment_attachment::units::u009a::AttachmentStore;
+use dsh_attachment_attachment::units::u009a::types::{ImageAttachmentLimits, ImageMediaType};
+use dsh_attachment_attachment_local::units::u009b;
+use dsh_attachment_attachment_local::units::u009b::canonical_store::LocalAttachmentStore;
 use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
 use dsh_account_deepseek_auth::units::u004a::{
     CredentialRef, CredentialRefResolver, DeepSeekAuth, LaunchEnvironment,
@@ -136,6 +143,174 @@ impl Plugin for BrowserOnlyHostNoopPlugin {
 
     async fn apply(&self, _ctx: &Context) -> Result<()> {
         Ok(())
+    }
+}
+
+/// Oracle `attachment-local` deployment configuration. Numeric request-image
+/// policy is validated here even though the canonical Rust attachment seam does
+/// not expose request variants yet; preserving validation keeps composition
+/// behavior loud and makes the remaining seam integration additive.
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct AttachmentLocalConfig {
+    dsh_home: Option<String>,
+    max_image_bytes: Option<u64>,
+    max_images_per_message: Option<u32>,
+    max_message_image_bytes: Option<u64>,
+    max_image_pixels: Option<u64>,
+    max_image_dimension: Option<u32>,
+    normalized_image_max_pixels: Option<u64>,
+    normalized_image_max_dimension: Option<u32>,
+    normalized_image_max_bytes: Option<usize>,
+    request_image_min_shrink_factor: Option<f64>,
+    request_image_byte_headroom: Option<f64>,
+    image_compression_concurrency: Option<usize>,
+}
+
+fn nonzero<T>(value: T, name: &str) -> Result<T>
+where
+    T: PartialOrd + From<u8> + Copy,
+{
+    if value <= T::from(0u8) {
+        return Err(anyhow!("attachment-local: {name} must be positive"));
+    }
+    Ok(value)
+}
+
+fn attachment_home(configured: Option<String>) -> PathBuf {
+    if let Some(home) = configured.filter(|home| !home.trim().is_empty()) {
+        return PathBuf::from(home);
+    }
+    if let Some(home) = std::env::var_os("DSH_HOME") {
+        return PathBuf::from(home);
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        return PathBuf::from(home).join(".dsh");
+    }
+    PathBuf::from(".dsh")
+}
+
+struct LocalAttachmentPlugin {
+    store: Arc<LocalAttachmentStore>,
+}
+
+#[async_trait]
+impl Plugin for LocalAttachmentPlugin {
+    fn name(&self) -> &'static str {
+        "attachment-local"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        dsh_attachment_attachment::units::u009a::store::provide(
+            ctx,
+            self.store.clone() as Arc<dyn AttachmentStore>,
+        )?;
+        Ok(())
+    }
+}
+
+struct AttachmentLocalFactory;
+
+impl NativeFactory for AttachmentLocalFactory {
+    fn required_services(&self) -> &[String] {
+        &[]
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: AttachmentLocalConfig = serde_json::from_value(config)?;
+        let max_image_bytes = nonzero(
+            config.max_image_bytes.unwrap_or(u009b::DEFAULT_MAX_IMAGE_BYTES),
+            "maxImageBytes",
+        )?;
+        let max_images_per_message = nonzero(
+            config
+                .max_images_per_message
+                .unwrap_or(u009b::DEFAULT_MAX_IMAGES_PER_MESSAGE as u32),
+            "maxImagesPerMessage",
+        )?;
+        let max_message_image_bytes = nonzero(
+            config
+                .max_message_image_bytes
+                .unwrap_or(u009b::DEFAULT_MAX_MESSAGE_IMAGE_BYTES),
+            "maxMessageImageBytes",
+        )?;
+        let max_image_pixels = nonzero(
+            config.max_image_pixels.unwrap_or(u009b::DEFAULT_MAX_IMAGE_PIXELS),
+            "maxImagePixels",
+        )?;
+        let max_image_dimension = nonzero(
+            config
+                .max_image_dimension
+                .unwrap_or(u009b::DEFAULT_MAX_IMAGE_DIMENSION),
+            "maxImageDimension",
+        )?;
+        let policy = u009b::NormalizationPolicy {
+            max_pixels: nonzero(
+                config
+                    .normalized_image_max_pixels
+                    .unwrap_or(u009b::DEFAULT_NORMALIZED_IMAGE_MAX_PIXELS),
+                "normalizedImageMaxPixels",
+            )?,
+            max_dimension: nonzero(
+                config
+                    .normalized_image_max_dimension
+                    .unwrap_or(u009b::DEFAULT_NORMALIZED_IMAGE_MAX_DIMENSION),
+                "normalizedImageMaxDimension",
+            )?,
+            max_bytes: nonzero(
+                config
+                    .normalized_image_max_bytes
+                    .unwrap_or(u009b::DEFAULT_NORMALIZED_IMAGE_MAX_BYTES),
+                "normalizedImageMaxBytes",
+            )?,
+        };
+        if let Some(factor) = config.request_image_min_shrink_factor {
+            if !factor.is_finite() || factor <= 1.0 {
+                return Err(anyhow!(
+                    "attachment-local: requestImageMinShrinkFactor must be a finite number greater than one"
+                ));
+            }
+        }
+        if let Some(headroom) = config.request_image_byte_headroom {
+            if !headroom.is_finite() || headroom <= 0.0 || headroom > 1.0 {
+                return Err(anyhow!(
+                    "attachment-local: requestImageByteHeadroom must be a finite number in (0, 1]"
+                ));
+            }
+        }
+        let compression_concurrency = nonzero(
+            config
+                .image_compression_concurrency
+                .unwrap_or(u009b::DEFAULT_IMAGE_COMPRESSION_CONCURRENCY),
+            "imageCompressionConcurrency",
+        )?;
+        if compression_concurrency > u009b::MAX_IMAGE_COMPRESSION_CONCURRENCY {
+            return Err(anyhow!(
+                "attachment-local: imageCompressionConcurrency must be an integer from 1 through {}",
+                u009b::MAX_IMAGE_COMPRESSION_CONCURRENCY
+            ));
+        }
+        let limits = ImageAttachmentLimits {
+            max_image_bytes,
+            max_images_per_message,
+            max_message_image_bytes,
+            max_image_pixels,
+            max_image_dimension,
+            media_types: vec![
+                ImageMediaType::Png,
+                ImageMediaType::Jpeg,
+                ImageMediaType::WebP,
+                ImageMediaType::Gif,
+            ],
+        };
+        Ok(Arc::new(LocalAttachmentPlugin {
+            store: Arc::new(LocalAttachmentStore::with_policy(
+                &attachment_home(config.dsh_home),
+                limits,
+                policy,
+                compression_concurrency,
+            )),
+        }))
     }
 }
 
@@ -1448,6 +1623,10 @@ pub fn register_core_factories(registry: &mut Registry) {
     );
     registry.register_default("@deepseek-ai/dsh-spill-local", Arc::new(SpillFactory));
     registry.register_default(
+        "@deepseek-ai/dsh-attachment-local",
+        Arc::new(AttachmentLocalFactory),
+    );
+    registry.register_default(
         "@deepseek-ai/dsh-host-webserver",
         Arc::new(WebServerFactory),
     );
@@ -1674,6 +1853,52 @@ mod core_chain_tests {
                 .all(|activation| activation.kind == ActivationKind::Native)
         );
         boot.runtime.shutdown().await;
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn attachment_local_activates_natively_and_provides_canonical_store() {
+        let mut registry = Registry::default();
+        register_core_factories(&mut registry);
+        let root = tempfile::tempdir().unwrap();
+        let boot = activate(
+            vec![serde_json::json!({
+                "id":"attachment-local",
+                "name":"@deepseek-ai/dsh-attachment-local",
+                "config":{"dshHome":root.path().to_string_lossy(),"imageCompressionConcurrency":1}
+            })],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &["attachment-local".into()],
+        )
+        .await
+        .expect("attachment-local boots natively");
+        assert_eq!(boot.activations[0].kind, ActivationKind::Native);
+        let cell = boot
+            .runtime
+            .get::<dsh_attachment_attachment::units::u009a::store::AttachmentStoreProvider>(
+                "attachments",
+            )
+            .expect("attachments service is mounted");
+        assert_eq!(
+            cell.0.image_limits().max_image_bytes,
+            u009b::DEFAULT_MAX_IMAGE_BYTES
+        );
+        boot.runtime.shutdown().await;
+    }
+
+    #[test]
+    fn attachment_local_rejects_invalid_oracle_policy() {
+        let outcome =
+            AttachmentLocalFactory.create(serde_json::json!({"imageCompressionConcurrency": 9}));
+        let Err(error) = outcome else {
+            panic!("oracle concurrency bound is enforced");
+        };
+        assert!(
+            error
+                .to_string()
+                .contains("imageCompressionConcurrency must be an integer")
+        );
     }
 
     #[dsh_prelude::tokio::test]

@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-cordis = { path = "../../cordis" }
 dsh-prelude = { path = "../../prelude" }
 serde.workspace = true
 thiserror.workspace = true
