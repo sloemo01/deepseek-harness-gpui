@@ -9,6 +9,8 @@ publish = false
 dsh-prelude = { path = "../../crates/prelude" }
 dsh-ui-prelude = { path = "../../crates/ui-prelude" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
+dsh-api-job-controller = { path = "../../crates/api/job-controller" }
+dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-client-connection = { path = "../../crates/client/connection" }
 dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
@@ -22,6 +24,8 @@ dsh-host-directory-picker-native = { path = "../../crates/host/directory-picker-
 dsh-host-frontend-static = { path = "../../crates/host/frontend-static" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
 dsh-interaction-commands = { path = "../../crates/interaction/commands" }
+dsh-jobs-jobs-local = { path = "../../crates/jobs/jobs-local" }
+dsh-jobs-tool-jobs = { path = "../../crates/jobs/tool-jobs" }
 dsh-feedback-command-feedback = { path = "../../crates/feedback/command-feedback" }
 dsh-goal-command-goal = { path = "../../crates/goal/command-goal" }
 dsh-goal-goal = { path = "../../crates/goal/goal" }

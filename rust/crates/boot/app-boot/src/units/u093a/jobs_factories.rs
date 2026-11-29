@@ -74,7 +74,10 @@ impl std::fmt::Debug for JobsService {
 }
 
 impl JobsService {
-    fn new(
+    /// Construct the oracle-local registry adapter over one live-agent registry.
+    /// Application composition roots use the same service the `jobs-local`
+    /// factory mounts rather than owning a parallel owner directory.
+    pub fn new(
         config: JobsConfig,
         agents: Option<Arc<LiveAgentRegistry>>,
         services: Option<WeakServices>,
@@ -120,7 +123,8 @@ impl JobsService {
         }
     }
 
-    fn bind_agents(self: &Arc<Self>) {
+    /// Bind owner registration and disposal to this service's live-agent registry.
+    pub fn bind_agents(self: &Arc<Self>) {
         let Some(agents) = &self.agents else { return };
         let weak: Weak<Self> = Arc::downgrade(self);
         agents.observe_lifecycle(move |agent, edge| {
@@ -334,7 +338,9 @@ fn convert_event(event: LocalEvent) -> ToolJobsEvent {
     }
 }
 
-struct ComposedJobsFacade(Arc<JobsService>);
+/// `tool-jobs` facade over the same composed jobs service, public for
+/// application composition roots that mount the model-facing tools natively.
+pub struct ComposedJobsFacade(pub Arc<JobsService>);
 
 impl ComposedJobsFacade {
     fn list_sync(&self, caller: Option<&str>) -> Vec<JobView> {
@@ -457,6 +463,44 @@ impl NativeFactory for ToolJobsFactory {
 }
 
 struct ToolJobsPlugin(ResolvedConfig);
+
+/// Mount the three oracle `tool-jobs` model-facing tools over an already
+/// composed jobs service. Direct native application composition uses the same
+/// definitions and executor logic as the Cordis plugin; lifecycle/notice wiring
+/// remains owned by the composition root.
+pub fn register_tool_jobs_tools(
+    tools: &dsh_core_tools::units::u022a::ToolRegistry,
+    jobs: Arc<JobsService>,
+    config: ResolvedConfig,
+) -> std::result::Result<
+    (
+        Vec<dsh_core_tools::units::u022a::ToolRegistration>,
+        tj::SharedController,
+    ),
+    String,
+> {
+    let shared: tj::SharedController = Arc::new(Mutex::new(ToolJobsController::new(config)));
+    let facade = ComposedJobsFacade(jobs);
+    let registrations = vec![
+        tools
+            .register(Arc::new(
+                job_output_tool(facade.clone(), shared.clone(), config)
+                    .map_err(|error| error.message)?,
+            ))
+            .map_err(|error| error.message)?,
+        tools
+            .register(Arc::new(
+                job_list_tool(facade.clone()).map_err(|error| error.message)?,
+            ))
+            .map_err(|error| error.message)?,
+        tools
+            .register(Arc::new(
+                job_kill_tool(facade, shared.clone()).map_err(|error| error.message)?,
+            ))
+            .map_err(|error| error.message)?,
+    ];
+    Ok((registrations, shared))
+}
 
 #[async_trait]
 impl Plugin for ToolJobsPlugin {
