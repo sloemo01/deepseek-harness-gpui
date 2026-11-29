@@ -464,6 +464,21 @@ export function apply(ctx) {
     }));
     disposers.push(ctx.webServer.register({
       kind: 'exact',
+      path: '/hub/submit-events',
+      auth: 'anonymous',
+      handler: async (request, response) => {
+        const chunks = [];
+        await new Promise((resolve, reject) => {
+          request.on('data', (chunk) => chunks.push(chunk));
+          request.on('end', resolve);
+          request.on('error', reject);
+        });
+        response.writeHead(202, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({ eventEcho: Buffer.concat(chunks).toString('utf8') }));
+      },
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
       path: '/hub/pocket-rpc',
       auth: 'anonymous',
       handler: async (request, response) => {
@@ -586,6 +601,15 @@ export function apply(ctx) {
             .await;
         assert_eq!(response.status, 413);
         assert_eq!(response.body, br#"{"error":"too large"}"#);
+
+        // node:http-style event consumers receive the same buffered body and
+        // settle at `end`; registry plugins read JSON through this surface.
+        let response = server
+            .serve_http(read("POST", "http://x/hub/submit-events", b"event-payload"))
+            .await;
+        assert_eq!(response.status, 202);
+        let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(body["eventEcho"], "event-payload");
 
         // Byte chunks written through a raw handler keep their binary value.
         // dsh-pocket's reverse RPC route reaches this path because Fetch
