@@ -803,10 +803,7 @@ impl Render for InputBar {
                     return;
                 }
                 let key = event.keystroke.key.as_str();
-                if matches!(
-                    key,
-                    "up" | "down" | "enter" | "tab" | "escape"
-                ) {
+                if matches!(key, "up" | "down" | "enter" | "tab" | "escape") {
                     cx.stop_propagation();
                     cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
                 }

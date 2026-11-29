@@ -183,8 +183,7 @@ impl ComposerInput {
                 ..EnterGesture::default()
             };
             if gesture.resolve() == EnterAction::Consume {
-                gesture.claimed_by_overlay =
-                    !gesture.composing && (self.claim_enter)(&self.draft);
+                gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);
                 overlay_claimed_enter = gesture.claimed_by_overlay;
                 if !gesture.claimed_by_overlay && !gesture.repeat {
                     gesture.can_submit = (self.can_submit)(&self.draft);

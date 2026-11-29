@@ -16,7 +16,6 @@ use std::time::Duration;
 use async_stream::stream;
 use async_trait::async_trait;
 use dsh_api_gateway::units::u001::error::RemoteFailure;
-use dsh_api_job_controller::units::u008a as api_jobs;
 use dsh_api_gateway::units::u001::gateway::{
     GatewayInvocation, LookupProvider, RegisteredRemoteMethod, RemoteMethodHandler,
     TypertGatewayDispatcher,
@@ -26,12 +25,13 @@ use dsh_api_gateway::units::u001::types::{
     InvocationDescriptor, InvocationParameterDescriptor, InvocationParameterSource,
     InvocationReceiver, RemoteMethodMode, TypertCodec, UplinkDescriptor,
 };
+use dsh_api_job_controller::units::u008a as api_jobs;
+use dsh_api_session_controller::units::u002::agent::ApiSessionAgentController;
 use dsh_api_session_controller::units::u002::catalog::{
     LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
     build_model_catalog,
 };
 use dsh_api_session_controller::units::u002::commands::CommandAgentResolver;
-use dsh_api_session_controller::units::u002::agent::ApiSessionAgentController;
 use dsh_api_session_controller::units::u002::composer::{
     ModelApiKeyResolver, TurnCompositionServices,
 };
@@ -72,6 +72,12 @@ use dsh_api_workspace_controller::units::u005a::{
     WorkspaceUnarchiveSessionRequest, WorkspaceUnpinSessionRequest, WorkspaceValue, WorkspaceView,
     default_workspace_directory,
 };
+use dsh_boot_app_boot::units::u093a::jobs_factories::{JobsService, register_tool_jobs_tools};
+use dsh_client_file_upload::units::u167a::host::{AgentRegistryFacade, HostUploadError};
+use dsh_client_file_upload::units::u167a::live_agent::LiveAgentRegistryFacade as UploadLiveAgents;
+use dsh_client_file_upload::units::u167a::types::{
+    EncodedFileUploadRequest, SessionId as UploadSessionId,
+};
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
@@ -103,19 +109,15 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
-use dsh_boot_app_boot::units::u093a::jobs_factories::{JobsService, register_tool_jobs_tools};
-use dsh_client_file_upload::units::u167a::host::{AgentRegistryFacade, HostUploadError};
-use dsh_client_file_upload::units::u167a::live_agent::LiveAgentRegistryFacade as UploadLiveAgents;
-use dsh_client_file_upload::units::u167a::types::{EncodedFileUploadRequest, SessionId as UploadSessionId};
-use dsh_jobs_jobs_local::units::u039c::{
-    JobHooks, JobOutcome, JobOutcomeStatus, JobSpec as LocalJobSpec, JobToolCall,
-    ControllerRegistration as JobControllerRegistration, SessionId as JobSessionId,
-};
 use dsh_interaction_commands::units::u007c::{
     AbortController as CommandAbortController, CommandAgent, CommandDefinition,
     CommandDefinitionId, CommandHandler, CommandInputDescriptor, CommandLogError,
     CommandRegistration as InteractionCommandRegistration, CommandResult, CommandRuntime,
     CommandSessionLog, CommandSubmitAttachment, ScopeKey as CommandScopeKey,
+};
+use dsh_jobs_jobs_local::units::u039c::{
+    ControllerRegistration as JobControllerRegistration, JobHooks, JobOutcome, JobOutcomeStatus,
+    JobSpec as LocalJobSpec, JobToolCall, SessionId as JobSessionId,
 };
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
@@ -2184,7 +2186,10 @@ fn start_native_bash_job(
         ));
     }
     let (files, _, _) = BashTempFiles::create()?;
-    let agent_id = exec.agent.as_ref().map(|agent| agent.id().as_str().to_owned());
+    let agent_id = exec
+        .agent
+        .as_ref()
+        .map(|agent| agent.id().as_str().to_owned());
     let child = spawn_native_bash_job_process(&command, &cwd, &files, agent_id)?;
     let shared = Arc::new(NativeBashJobShared {
         child: tokio::sync::Mutex::new(child),
@@ -2219,9 +2224,14 @@ fn start_native_bash_job(
                         detail: if killed {
                             Some("killed".to_owned())
                         } else {
-                            code.filter(|code| *code != 0).map(|code| format!("exit code: {code}"))
+                            code.filter(|code| *code != 0)
+                                .map(|code| format!("exit code: {code}"))
                         },
-                        exit_code: if killed { None } else { code.map(|code| code as f64) },
+                        exit_code: if killed {
+                            None
+                        } else {
+                            code.map(|code| code as f64)
+                        },
                         result: None,
                     })
                 }
@@ -2820,7 +2830,9 @@ fn api_job_view(job: dsh_jobs_jobs_local::units::u039c::JobView) -> api_jobs::Jo
         status: match job.status {
             dsh_jobs_jobs_local::units::u039c::JobStatus::Running => api_jobs::JobStatus::Running,
             dsh_jobs_jobs_local::units::u039c::JobStatus::Stopping => api_jobs::JobStatus::Stopping,
-            dsh_jobs_jobs_local::units::u039c::JobStatus::Completed => api_jobs::JobStatus::Completed,
+            dsh_jobs_jobs_local::units::u039c::JobStatus::Completed => {
+                api_jobs::JobStatus::Completed
+            }
             dsh_jobs_jobs_local::units::u039c::JobStatus::Killed => api_jobs::JobStatus::Killed,
             dsh_jobs_jobs_local::units::u039c::JobStatus::Failed => api_jobs::JobStatus::Failed,
         },
@@ -2863,16 +2875,22 @@ impl BrowserJobsRegistryFacade {
             Arc::new(move |event| {
                 let event = match event {
                     dsh_jobs_jobs_local::units::u039c::JobEvent::Output { id, .. } => {
-                        api_jobs::JobRegistryEvent::Output { id: id.as_str().to_owned() }
+                        api_jobs::JobRegistryEvent::Output {
+                            id: id.as_str().to_owned(),
+                        }
                     }
                     dsh_jobs_jobs_local::units::u039c::JobEvent::Removed { job } => {
-                        api_jobs::JobRegistryEvent::Removed { job: api_job_view(job) }
+                        api_jobs::JobRegistryEvent::Removed {
+                            job: api_job_view(job),
+                        }
                     }
                     dsh_jobs_jobs_local::units::u039c::JobEvent::Registered { job }
                     | dsh_jobs_jobs_local::units::u039c::JobEvent::Progress { job }
                     | dsh_jobs_jobs_local::units::u039c::JobEvent::Stopping { job }
                     | dsh_jobs_jobs_local::units::u039c::JobEvent::Settled { job, .. } => {
-                        api_jobs::JobRegistryEvent::Changed { job: api_job_view(job) }
+                        api_jobs::JobRegistryEvent::Changed {
+                            job: api_job_view(job),
+                        }
                     }
                 };
                 let _ = sender.send(event);
@@ -3108,12 +3126,8 @@ impl BrowserBackend {
         let attachments = crate::command_plane::open_attachment_store(state_root);
         let tool_registry = Arc::new(ToolRegistry::new());
         let jobs_service = Arc::new(
-            JobsService::new(
-                Default::default(),
-                Some(Arc::new(runtime.agents())),
-                None,
-            )
-            .map_err(|error| error.message)?,
+            JobsService::new(Default::default(), Some(Arc::new(runtime.agents())), None)
+                .map_err(|error| error.message)?,
         );
         jobs_service.bind_agents();
         let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
@@ -4760,10 +4774,7 @@ impl BrowserBackend {
         .boxed())
     }
 
-    async fn jobs_kill(
-        &self,
-        request: api_jobs::JobKillRequest,
-    ) -> Result<Value, RemoteFailure> {
+    async fn jobs_kill(&self, request: api_jobs::JobKillRequest) -> Result<Value, RemoteFailure> {
         let registry = BrowserJobsRegistryFacade::new(self._jobs_service.clone());
         api_jobs::JobRegistryFacade::kill(&registry, &request.session_id, &request.job_id)
             .map_err(|message| failure("jobs/not-found", message))
@@ -8462,7 +8473,6 @@ alpha tail
         let _ = std::fs::remove_dir_all(root);
     }
 
-
     #[tokio::test]
     async fn production_composition_exposes_file_upload_remote_endpoint() {
         let (backend, session_id, root) = backend_with_session().await;
@@ -8478,7 +8488,11 @@ alpha tail
         )
         .await
         .expect("file upload endpoint composes");
-        assert!(uploaded["receiptId"].as_str().is_some_and(|id| !id.is_empty()));
+        assert!(
+            uploaded["receiptId"]
+                .as_str()
+                .is_some_and(|id| !id.is_empty())
+        );
         assert_eq!(uploaded["file"]["name"], json!("note.txt"));
         assert_eq!(uploaded["file"]["bytes"], json!(5));
         let _ = std::fs::remove_dir_all(root);
@@ -8527,8 +8541,8 @@ alpha tail
         );
         jobs.bind_agents();
         let controller = jobs.registry().attach_controller(None, "tool-jobs");
-        let registration = register_native_bash_tool(&registry, &cwd, Some(jobs.clone()))
-            .expect("register bash");
+        let registration =
+            register_native_bash_tool(&registry, &cwd, Some(jobs.clone())).expect("register bash");
         let result = registry
             .execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
                 format!("call-{}", uuid::Uuid::new_v4()),
@@ -8542,7 +8556,11 @@ alpha tail
                 dsh_core_tools::units::u022b::ToolSignal::new(),
             ))
             .await;
-        assert!(!result.is_error, "background bash failed: {:?}", result.error);
+        assert!(
+            !result.is_error,
+            "background bash failed: {:?}",
+            result.error
+        );
         let value = result.value.as_ref().expect("background value");
         assert_eq!(value["kind"], json!("background"));
         let job_id = value["jobId"].as_str().expect("job id").to_owned();

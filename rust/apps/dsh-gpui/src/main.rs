@@ -857,15 +857,25 @@ fn resolve_native_command<'a>(
     token: &str,
     descriptors: &'a [NativeCommandDescriptor],
 ) -> Option<&'a NativeCommandDescriptor> {
-    if let Some(exact) = descriptors.iter().find(|descriptor| descriptor.name == token) {
+    if let Some(exact) = descriptors
+        .iter()
+        .find(|descriptor| descriptor.name == token)
+    {
         return Some(exact);
     }
-    let builtin = ["goal", "plan", "feedback", "compact", "permission", "export"]
-        .into_iter()
-        .find(|name| {
-            native_builtin_token(name, false) == Some(token)
-                || native_builtin_token(name, true) == Some(token)
-        })?;
+    let builtin = [
+        "goal",
+        "plan",
+        "feedback",
+        "compact",
+        "permission",
+        "export",
+    ]
+    .into_iter()
+    .find(|name| {
+        native_builtin_token(name, false) == Some(token)
+            || native_builtin_token(name, true) == Some(token)
+    })?;
     descriptors
         .iter()
         .find(|descriptor| native_builtin_command_name(descriptor) == Some(builtin))
@@ -884,7 +894,6 @@ fn native_command_token_spellings(descriptor: &NativeCommandDescriptor) -> Vec<S
     }
     spellings
 }
-
 
 /// Exact-bytes fallback for hosts whose raw upload route is unavailable.
 #[derive(Clone)]
@@ -11454,10 +11463,12 @@ impl HarnessShell {
                 .and_then(|commands| {
                     commands.iter().find(|command| {
                         command.input.is_some()
-                            && native_command_token_spellings(command).iter().any(|spelling| {
-                                draft == format!("/{spelling} ")
-                                    || draft.starts_with(&format!("/{spelling} "))
-                            })
+                            && native_command_token_spellings(command)
+                                .iter()
+                                .any(|spelling| {
+                                    draft == format!("/{spelling} ")
+                                        || draft.starts_with(&format!("/{spelling} "))
+                                })
                     })
                 })
                 .cloned();
@@ -11480,17 +11491,13 @@ impl HarnessShell {
             let Some(session_id) = runtime.active_session_id.clone() else {
                 return false;
             };
-            let Some(claim) = runtime
-                .session_client
-                .as_ref()
-                .and_then(|client| {
-                    self.command_catalog
-                        .get(session_id.as_str())
-                        .and_then(|commands| resolve_native_command(typed_name, commands))
-                        .cloned()
-                        .map(|claim| (client.clone(), claim))
-                })
-            else {
+            let Some(claim) = runtime.session_client.as_ref().and_then(|client| {
+                self.command_catalog
+                    .get(session_id.as_str())
+                    .and_then(|commands| resolve_native_command(typed_name, commands))
+                    .cloned()
+                    .map(|claim| (client.clone(), claim))
+            }) else {
                 return false;
             };
             (claim.0, session_id, claim.1)

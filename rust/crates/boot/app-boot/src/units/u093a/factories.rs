@@ -12,15 +12,15 @@ use std::sync::Arc;
 use serde::Deserialize;
 
 use super::subagent_service::{NativeSubagentService, SubagentProviderDescriptor};
-use dsh_attachment_attachment::units::u009a::AttachmentStore;
-use dsh_attachment_attachment::units::u009a::types::{ImageAttachmentLimits, ImageMediaType};
-use dsh_attachment_attachment_local::units::u009b;
-use dsh_attachment_attachment_local::units::u009b::canonical_store::LocalAttachmentStore;
 use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
 use dsh_account_deepseek_auth::units::u004a::{
     CredentialRef, CredentialRefResolver, DeepSeekAuth, LaunchEnvironment,
 };
 use dsh_api_session_controller::units::u002::composer::TurnCompositionServices;
+use dsh_attachment_attachment::units::u009a::AttachmentStore;
+use dsh_attachment_attachment::units::u009a::types::{ImageAttachmentLimits, ImageMediaType};
+use dsh_attachment_attachment_local::units::u009b;
+use dsh_attachment_attachment_local::units::u009b::canonical_store::LocalAttachmentStore;
 use dsh_bundle_headless::units::u103a::runner::HeadlessTreeWorkService;
 use dsh_client_modules::units::u137b::{ClientModuleRegistry, release_for_version};
 use dsh_cordis::{Context, Plugin};
@@ -219,7 +219,9 @@ impl NativeFactory for AttachmentLocalFactory {
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
         let config: AttachmentLocalConfig = serde_json::from_value(config)?;
         let max_image_bytes = nonzero(
-            config.max_image_bytes.unwrap_or(u009b::DEFAULT_MAX_IMAGE_BYTES),
+            config
+                .max_image_bytes
+                .unwrap_or(u009b::DEFAULT_MAX_IMAGE_BYTES),
             "maxImageBytes",
         )?;
         let max_images_per_message = nonzero(
@@ -235,7 +237,9 @@ impl NativeFactory for AttachmentLocalFactory {
             "maxMessageImageBytes",
         )?;
         let max_image_pixels = nonzero(
-            config.max_image_pixels.unwrap_or(u009b::DEFAULT_MAX_IMAGE_PIXELS),
+            config
+                .max_image_pixels
+                .unwrap_or(u009b::DEFAULT_MAX_IMAGE_PIXELS),
             "maxImagePixels",
         )?;
         let max_image_dimension = nonzero(

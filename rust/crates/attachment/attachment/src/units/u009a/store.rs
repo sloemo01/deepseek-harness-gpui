@@ -48,7 +48,10 @@ pub fn provide(
     ctx: &dsh_cordis::Context,
     service: std::sync::Arc<dyn AttachmentStore>,
 ) -> Result<(), dsh_cordis::ContextError> {
-    ctx.provide("attachments", std::sync::Arc::new(AttachmentStoreProvider(service)))
+    ctx.provide(
+        "attachments",
+        std::sync::Arc::new(AttachmentStoreProvider(service)),
+    )
 }
 
 /// Read the registered backend, mirroring `ctx.attachments` for declared consumers.
