@@ -48,6 +48,8 @@ dsh-util-native-command = { path = "../../crates/util/native-command" }
 dsh-util-ripgrep = { path = "../../crates/util/ripgrep" }
 dsh-util-package-manifest = { path = "../../crates/util/package-manifest" }
 dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
+dsh-web-web = { path = "../../crates/web/web" }
+dsh-web-web-fetch-http = { path = "../../crates/web/web-fetch-http" }
 dsh-attachment-attachment-local = { path = "../../crates/attachment/attachment-local" }
 dsh-attachment-attachment = { path = "../../crates/attachment/attachment" }
 dsh-interaction-commands = { path = "../../crates/interaction/commands" }
