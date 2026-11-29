@@ -1638,9 +1638,15 @@ serviceRegistry.events = workerEvents;
 serviceOwners.set('events', 'cordis-core');
 
 function servicePresent(name, scopeServices, serviceNames) {
+  // Injection is a live-service dependency, not topology knowledge. Native
+  // service names cross in serviceNames so `!!js` feature tests can observe
+  // the composition, but their objects do not exist inside this worker unless
+  // an explicit bridge projection was installed or a legacy plugin publishes
+  // the service here. Treating the bare name as present fired callbacks with
+  // the `{}` lookup placeholder before the real legacy provider activated.
+  void serviceNames;
   if (serviceRegistry[name] !== undefined) return true;
   if (scopeServices && Object.prototype.hasOwnProperty.call(scopeServices, name)) return true;
-  if (serviceNames && serviceNames.has(name)) return true;
   return false;
 }
 
