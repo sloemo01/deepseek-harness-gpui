@@ -756,6 +756,7 @@ glow = "0.16"
 js-sys = "0.3.107"
 rustybuzz = "0.20"
 tiny-skia = { version = "0.11.4", default-features = false, features = ["std"] }
+uuid = { version = "1.1.2", features = ["js"] }
 ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout", "apple-layout", "variable-fonts", "glyph-names"] }
 wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4.80"
