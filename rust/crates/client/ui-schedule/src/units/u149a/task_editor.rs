@@ -588,14 +588,28 @@ pub fn render_task_editor_fields(
             value.clone()
         };
         let mut input = dsh_ui_prelude::div()
-            .min_h(px(if multiline { 66. } else { 36. }))
-            .px(px(10.))
-            .py(px(if multiline { 8. } else { 7. }))
-            .rounded(px(radius::MD))
+            .min_h(px(if multiline { 112. } else { 32. }))
+            .px(px(if multiline { 12. } else { 8. }))
+            .py(px(if multiline { 12. } else { 4.5 }))
+            .rounded(px(if multiline { radius::LG } else { radius::MD }))
             .border(px(0.5))
-            .border_color(p.alias_border_l3)
+            .border_color(if multiline {
+                p.alias_border_l3
+            } else {
+                p.alias_border_l4
+            })
+            .bg(if multiline {
+                p.alias_bg_base
+            } else {
+                p.alias_bg_layer_1
+            })
+            .line_height(px(if multiline { 24. } else { 22. }))
             .text_color(if value.is_empty() {
-                p.alias_label_secondary
+                if multiline {
+                    p.alias_label_secondary
+                } else {
+                    p.alias_label_tertiary
+                }
             } else {
                 p.alias_label_primary
             })
