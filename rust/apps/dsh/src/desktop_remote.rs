@@ -22,7 +22,7 @@ use dsh_api_gateway::units::u001::types::{
     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
 };
 use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
-use dsh_core_agent_default_model::units::u041a::ModelSelection;
+use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
 use dsh_interaction_permission_presets::units::u006b::{
     ApprovalPolicy, LiveSessions, PermissionPresetService, PermissionPresetsConfig,
@@ -682,7 +682,7 @@ pub async fn install_desktop_remote(
     router: &mut RpcRouter,
     state_root: &Path,
     llm_runtime: Option<Arc<LlmRuntime>>,
-    default_model: Option<ModelSelection>,
+    default_model: Option<Arc<AgentDefaultModelConfig>>,
     agent_presets: Option<Arc<AgentPresetRegistry>>,
     permission_presets: Option<PermissionPresetComposition>,
     plugin_manager: Option<Arc<PluginManager>>,
@@ -1353,8 +1353,7 @@ mod tests {
             .runtime
             .get::<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>(
                 "agentDefaultModel",
-            )
-            .map(|service| service.current_selection());
+            );
 
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));

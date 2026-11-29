@@ -2196,6 +2196,7 @@ dependencies = [
  "dsh-api-settings-controller",
  "dsh-api-terminal-controller",
  "dsh-api-workspace-controller",
+ "dsh-api-workspace-files",
  "dsh-attachment-attachment",
  "dsh-attachment-attachment-local",
  "dsh-boot-app-boot",
@@ -2771,6 +2772,7 @@ dependencies = [
 name = "dsh-client-ui-agent-team"
 version = "0.0.0"
 dependencies = [
+ "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",
 ]
@@ -2781,6 +2783,12 @@ version = "0.0.0"
 dependencies = [
  "dsh-prelude",
  "dsh-ui-prelude",
+ "gloo-timers 0.4.1",
+ "js-sys",
+ "leptos",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
@@ -2789,6 +2797,10 @@ version = "0.0.0"
 dependencies = [
  "dsh-prelude",
  "dsh-ui-prelude",
+ "js-sys",
+ "leptos",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -2970,6 +2982,7 @@ version = "0.0.0"
 dependencies = [
  "dsh-prelude",
  "dsh-ui-prelude",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -3014,6 +3027,7 @@ dependencies = [
 name = "dsh-client-ui-message-feedback"
 version = "0.0.0"
 dependencies = [
+ "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",
  "serde",

@@ -29,6 +29,9 @@ pub mod board {
     pub const ERROR_FONT: f32 = 12.0;
     pub const ERROR_LINE: f32 = 18.0;
     pub const PROGRESS_FONT: f32 = 12.0;
+    pub const PROGRESS_LINE: f32 = 18.0;
+    pub const FOLD_FONT: f32 = 12.0;
+    pub const FOLD_LINE: f32 = 18.0;
 }
 
 /// `TeamCommandRow.module.css` plus `DisclosureRow.module.css`.

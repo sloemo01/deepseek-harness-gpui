@@ -451,7 +451,7 @@ impl Plugin for AgentDefaultModelPlugin {
     }
 }
 
-struct PiAiFactory([String; 2]);
+struct PiAiFactory([String; 1]);
 struct DeepSeekAuthFactory;
 struct DeepSeekApiKeyFactory([String; 2]);
 struct DeepSeekAccountFactory([String; 2]);
@@ -1619,7 +1619,7 @@ pub fn register_core_factories(registry: &mut Registry) {
     );
     registry.register_default(
         "@deepseek-ai/dsh-llm-pi-ai",
-        Arc::new(PiAiFactory(["llm".into(), "authorization".into()])),
+        Arc::new(PiAiFactory(["llm".into()])),
     );
     registry.register_default(
         "@deepseek-ai/dsh-deepseek-auth",

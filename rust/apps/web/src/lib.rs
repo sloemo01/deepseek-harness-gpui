@@ -13,3 +13,4 @@ pub mod terminal;
 pub mod title_plane;
 pub mod units;
 pub mod webhost;
+pub mod workspace_files;

@@ -11,6 +11,10 @@ use super::types::{
     TeamTaskView,
 };
 
+/// Hover dwell before a compact task card opens (`HoverCard`'s default).
+pub const HOVER_OPEN_DELAY_MS: u64 = 500;
+/// Grace covering the 8px anchor→card gap (`POINTER_GRACE_MS`).
+pub const POINTER_GRACE_MS: u64 = 200;
 /// Tasks the list shows before its fold control holds the rest back.
 pub const FOLD_LIMIT: usize = 5;
 /// The fold control itself occupies a row, so folding must hide at least two rows.

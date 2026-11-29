@@ -58,6 +58,31 @@ use crate::units::u038a::{
     ProjectionWire, SessionProjection, SessionProjectionRegistry,
 };
 
+fn title_definition() -> ProjectionDefinition {
+    ProjectionDefinition {
+        key: "title".to_owned(),
+        init: Box::new(|_, _| Value::Null),
+        apply: Box::new(|state, event| {
+            if event.kind == "session/title" {
+                event
+                    .data
+                    .get("title")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+                    .map(Value::String)
+                    .unwrap_or_else(|| state.clone())
+            } else {
+                state.clone()
+            }
+        }),
+        wire: Some(ProjectionWire {
+            view: Box::new(|state| state.clone()),
+            summary: true,
+        }),
+        state_version: 1,
+    }
+}
+
 /// Convert one committed session-log envelope into the registry's reduced
 /// fold input.
 pub fn projection_event(event: &EventEnvelope) -> ProjectionEvent {
@@ -223,6 +248,7 @@ impl SessionProjectionRuntime {
             context_pressure_definition(),
             context_breakdown_definition(),
             session_list_metadata_definition(),
+            title_definition(),
         ] {
             keys.push(self.register(definition)?.key);
         }

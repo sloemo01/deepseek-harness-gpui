@@ -2,6 +2,8 @@
 
 use std::{collections::HashMap, rc::Rc};
 
+use dsh_prelude::futures::future::LocalBoxFuture;
+
 use crate::units::u167a::foundation::{
     ActiveTheme, Locale,
     gpui::{App, Context, Entity, Render, ScrollHandle, Window, div, prelude::*, px},
@@ -97,12 +99,23 @@ pub struct PresentedActionInput {
     pub application: Option<String>,
 }
 
+/// Execute the selected native action and resolve every settlement to the
+/// outcome a contributed control reports; exactly the oracle owner's
+/// `onAction(action, application)` promise face.
+pub type OnFileAction = Rc<
+    dyn Fn(
+        super::wire::PresentedAction,
+        Option<String>,
+    ) -> LocalBoxFuture<'static, super::host::PresentedOpenOutcome>,
+>;
+
 /// File-action owner payload shared by the turn-tail and review slots.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct FileActionOwner {
     pub action_url: String,
     pub available: bool,
     pub pending: bool,
+    pub on_action: OnFileAction,
 }
 
 /// The review definition's registry-independent facts.

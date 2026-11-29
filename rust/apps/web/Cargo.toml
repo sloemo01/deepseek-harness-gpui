@@ -50,6 +50,7 @@ dsh-llm-llm = { path = "../../crates/llm/llm" }
 dsh-api-session-controller = { path = "../../crates/api/session-controller" }
 dsh-core-agent-loop = { path = "../../crates/core/agent-loop" }
 dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
+dsh-api-workspace-files = { path = "../../crates/api/workspace-files" }
 dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
 dsh-api-settings-controller = { path = "../../crates/api/settings-controller" }
 dsh-subprocess-subprocess = { path = "../../crates/subprocess/subprocess" }

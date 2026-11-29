@@ -678,6 +678,7 @@ pub struct LiveAgentHost {
     persistence: Option<SessionPersistenceRuntime>,
     composers: Arc<Mutex<HashMap<CoreSessionId, Arc<AgentTurnComposer>>>>,
     assistant_streams: Arc<SessionAssistantStreamsListener>,
+    title_backend: Option<Arc<crate::units::u002::titles::SessionTitleBackend>>,
 }
 
 impl LiveAgentHost {
@@ -761,11 +762,16 @@ impl LiveAgentHost {
             persistence: None,
             composers,
             assistant_streams,
+            title_backend: None,
         }
     }
 
     /// Attach production turn-execution services to every facade this host creates.
     pub fn with_turn_composition(mut self, services: TurnCompositionServices) -> Self {
+        self.title_backend = Some(crate::units::u002::titles::SessionTitleBackend::install(
+            &self.registry,
+            services.model.clone(),
+        ));
         self.turn_composition = Some(services);
         self
     }

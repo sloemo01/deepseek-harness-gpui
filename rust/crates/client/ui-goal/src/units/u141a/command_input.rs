@@ -17,6 +17,16 @@ pub struct GoalCommandInputGeometry {
 }
 
 impl GoalCommandInputGeometry {
+    /// Geometry of the standard chat row: its containing block is exactly the
+    /// live `--dsh-chat-content-width` axis. Mounts outside that row still pass
+    /// their measured parent width explicitly.
+    pub fn chat_row(chat_content_width: f32) -> Self {
+        Self {
+            chat_content_width: Some(chat_content_width),
+            parent_width: chat_content_width,
+        }
+    }
+
     /// `min(chat-axis * 0.702, parent-width * 0.82)` with the oracle's 748px
     /// fallback axis.
     pub fn stack_max_width(self) -> f32 {
@@ -94,9 +104,34 @@ pub fn goal_command_text(run: &CommandRun) -> String {
     )
 }
 
+/// Role emitted by this definition for a matched durable run. `/goal` never
+/// updates an existing node; every run starts an independent echo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GoalCommandMatchRole {
+    Start,
+}
+
+impl GoalCommandMatchRole {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Start => "start",
+        }
+    }
+}
+
+/// Conversation-engine match object for one `/goal` run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GoalCommandMatch {
+    pub id: String,
+    pub role: GoalCommandMatchRole,
+}
+
 /// The goal definition matches only a `/goal` run and starts one independent node.
-pub fn match_goal_command(event_type: &str, run: &CommandRun) -> Option<String> {
-    (event_type == "command/run" && run.name == GOAL_COMMAND).then(|| run.command_id.clone())
+pub fn match_goal_command(event_type: &str, run: &CommandRun) -> Option<GoalCommandMatch> {
+    (event_type == "command/run" && run.name == GOAL_COMMAND).then(|| GoalCommandMatch {
+        id: run.command_id.clone(),
+        role: GoalCommandMatchRole::Start,
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -244,10 +279,9 @@ mod tests {
     #[test]
     fn projection_matches_goal_and_preserves_internal_multiline_arguments() {
         let goal = run(2, Some("\nfirst line\nsecond line \n"));
-        assert_eq!(
-            match_goal_command("command/run", &goal).as_deref(),
-            Some("command-goal")
-        );
+        let matched = match_goal_command("command/run", &goal).expect("goal run matches");
+        assert_eq!(matched.id, "command-goal");
+        assert_eq!(matched.role.as_str(), "start");
         assert_eq!(goal_command_text(&goal), "/goal\nfirst line\nsecond line");
         let plan = CommandRun {
             name: "plan".into(),
@@ -280,6 +314,9 @@ mod tests {
             parent_width: 600.0,
         };
         assert!((narrow.stack_max_width() - 492.0).abs() < 0.001);
+        let standard = GoalCommandInputGeometry::chat_row(680.0);
+        assert_eq!(standard.parent_width, 680.0);
+        assert!((standard.stack_max_width() - 477.36).abs() < 0.001);
     }
 
     #[test]
