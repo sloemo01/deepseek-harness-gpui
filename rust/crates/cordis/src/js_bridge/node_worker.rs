@@ -4344,6 +4344,15 @@ function makeConnectionProjection() {
           dispose();
         };
       },
+      intercept(channel, matches, handler) {
+        if (channel !== '/api') {
+          throw new Error(`connection: invalid shared RPC channel ${JSON.stringify(channel)}`);
+        }
+        if (typeof matches !== 'function' || typeof handler !== 'function') {
+          throw new TypeError('connection.rpc.intercept expects an endpoint matcher and handler');
+        }
+        throw new Error('connection: shared /api RPC interception is unavailable in the isolated JavaScript bridge');
+      },
     },
     fetch: {
       register(route) {
