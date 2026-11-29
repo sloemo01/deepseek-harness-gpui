@@ -4186,6 +4186,21 @@ fn wire_content_text(content: &Value) -> String {
         .join("\n")
 }
 
+/// Oracle system-prompt extraction (`extractTextContent` with a blank-line
+/// separator and trim), distinct from ContextBody's adjacent-text runs.
+fn wire_system_prompt_text(content: &Value) -> String {
+    content
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|block| block.get("type").and_then(Value::as_str) == Some("text"))
+        .filter_map(|block| block.get("text").and_then(Value::as_str))
+        .collect::<Vec<_>>()
+        .join("\n\n")
+        .trim()
+        .to_owned()
+}
+
 /// Oracle retention of systemic events the shared bounded projection does not
 /// classify. The oracle's chat and trajectory surfaces fold `system/message`,
 /// non-user `user/message` and `developer/message` context injections, and the
@@ -4225,7 +4240,7 @@ fn preserve_systemic_surface_rows(
             "turn/start" => current_turn = data.get("turn").and_then(Value::as_u64),
             "turn/end" => current_turn = None,
             "system/message" => {
-                let text = wire_content_text(
+                let text = wire_system_prompt_text(
                     data.get("message")
                         .and_then(|message| message.get("content"))
                         .or_else(|| data.get("content"))
@@ -4286,6 +4301,55 @@ fn preserve_systemic_surface_rows(
                     text,
                     data: surface_data_with_turn(data, current_turn),
                 }));
+            }
+            "agent/inbox/spliced" => {
+                // Injected inputs enter the durable transcript inside the
+                // inbox splice, not as top-level user/message events. The
+                // oracle unfolds those inserted messages into context rows;
+                // user-authored inserts are already projected by the shared
+                // turn input path and stay excluded here.
+                for (index, message) in data
+                    .get("inserted")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .enumerate()
+                {
+                    let source_kind = message
+                        .get("source")
+                        .and_then(|source| source.get("kind"))
+                        .and_then(Value::as_str);
+                    let role = message.get("role").and_then(Value::as_str);
+                    if role == Some("user")
+                        && (source_kind.is_none() || matches!(source_kind, Some("user" | "retry")))
+                    {
+                        continue;
+                    }
+                    if source_kind == Some("user-question-reply")
+                        && message.pointer("/source/outcome").and_then(Value::as_str)
+                            == Some("answered")
+                    {
+                        continue;
+                    }
+                    let text = wire_content_text(message.get("content").unwrap_or(&Value::Null));
+                    if text.trim().is_empty() {
+                        continue;
+                    }
+                    let mut row_data = message.clone();
+                    if let Some(source) = message.get("source").cloned() {
+                        if let Some(object) = row_data.as_object_mut() {
+                            object.insert("source".into(), source);
+                        }
+                    }
+                    extra.push(BrowserChatRow::Surface(BrowserSurfaceRow {
+                        key: format!("context:{seq}:{}", index),
+                        seq: seq + (index as f64 / 1000.0),
+                        time_ms: event.time,
+                        kind: "context".into(),
+                        text,
+                        data: surface_data_with_turn(&row_data, current_turn),
+                    }));
+                }
             }
             "compaction/start" | "compaction/end" | "compaction/summary" => {
                 if data.get("sourceCommandId").is_some() {
@@ -9371,6 +9435,72 @@ fn context_producer_label(data: &Value) -> String {
     }
 }
 
+fn context_message_content(data: &Value) -> Value {
+    data.get("message")
+        .and_then(|message| message.get("content"))
+        .or_else(|| data.get("content"))
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
+fn context_message_source(data: &Value) -> Value {
+    data.get("source")
+        .or_else(|| {
+            data.get("message")
+                .and_then(|message| message.get("source"))
+        })
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
+/// Oracle ContextBody contentRuns: adjacent text blocks concatenate with no
+/// separator; unknown blocks interrupt the run and remain visible as JSON.
+fn context_content_runs(content: &Value) -> Vec<Result<String, String>> {
+    let mut runs: Vec<Result<String, String>> = Vec::new();
+    for block in content.as_array().into_iter().flatten() {
+        if block.get("type").and_then(Value::as_str) == Some("text") {
+            let text = block
+                .get("text")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            if let Some(Ok(last)) = runs.last_mut() {
+                last.push_str(text);
+            } else {
+                runs.push(Ok(text.to_owned()));
+            }
+        } else {
+            runs.push(Err(serde_json::to_string_pretty(block).unwrap_or_default()));
+        }
+    }
+    runs
+}
+
+fn context_named_text_list(source: &Value, member: &str) -> Option<Vec<(String, String)>> {
+    let list = source.get(member)?.as_array()?;
+    let mut rows = Vec::new();
+    for item in list {
+        let name = item.get("name")?.as_str()?;
+        let text = item
+            .get("text")
+            .or_else(|| item.get("description"))?
+            .as_str()?;
+        if name.is_empty() {
+            return None;
+        }
+        rows.push((name.to_owned(), text.to_owned()));
+    }
+    Some(rows)
+}
+
+fn context_field_value(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Number(number) => number.to_string(),
+        Value::Bool(value) => value.to_string(),
+        _ => serde_json::to_string(value).unwrap_or_default(),
+    }
+}
+
 /// Oracle SystemPromptRow / ContextInjectionRow: model-facing system and
 /// injected context never render as transcript prose. Each is a 24px tertiary
 /// disclosure; expanding reveals bounded preformatted model-facing text.
@@ -9393,11 +9523,99 @@ fn surface_context_row_view(
     } else {
         context_producer_label(&row.data)
     };
-    let text = row.text.clone();
+    let content = if system {
+        json!([{ "type": "text", "text": row.text.clone() }])
+    } else {
+        context_message_content(&row.data)
+    };
+    let source = context_message_source(&row.data);
+    let form = source
+        .get("form")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    let runs = context_content_runs(&content);
+    let fields = if system {
+        Vec::new()
+    } else {
+        source
+            .as_object()
+            .map(|object| {
+                object
+                    .iter()
+                    .filter(|(key, _)| key.as_str() != "kind")
+                    .map(|(key, value)| (key.clone(), context_field_value(value)))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+    };
+    let snapshot_sections =
+        context_named_text_list(&source, "sections").filter(|sections| !sections.is_empty());
+    let catalog_entries = context_named_text_list(&source, "entries");
+    let catalog_update = source.get("update").and_then(Value::as_bool) == Some(true);
+    let snapshot_notice = chat_t(locale, "message.context.snapshot.supersedes");
+    let catalog_notice = chat_t(locale, "message.context.catalog.replaced");
     let body = move || {
+        let runs = runs.clone();
+        let fields = fields.clone();
+        let form = form.clone();
+        let rendered_form = match form.as_deref() {
+            Some("snapshot") if snapshot_sections.is_some() => Some("snapshot"),
+            Some("catalog") if catalog_entries.is_some() => Some("catalog"),
+            _ => None,
+        };
+        let inner = if rendered_form == Some("snapshot") {
+            let sections = snapshot_sections.clone().unwrap_or_default();
+            view! {
+                <>
+                    <p class="ctx-catalogNotice" data-context-snapshot-supersedes>{snapshot_notice.clone()}</p>
+                    <dl class="ctx-sections" data-context-sections>
+                        {sections.into_iter().map(|(name, text)| view! {
+                            <div class="ctx-section"><dt class="ctx-sectionName">{name}</dt><dd class="ctx-sectionText">{text}</dd></div>
+                        }).collect_view()}
+                    </dl>
+                </>
+            }.into_any()
+        } else if rendered_form == Some("catalog") {
+            let entries = catalog_entries.clone().unwrap_or_default();
+            let shown = entries.iter().take(200).cloned().collect::<Vec<_>>();
+            let remaining = entries.len().saturating_sub(shown.len());
+            view! {
+                <>
+                    {catalog_update.then(|| view! { <p class="ctx-catalogNotice" data-context-catalog-update>{catalog_notice.clone()}</p> })}
+                    <ul class="ctx-entries" data-context-entries>
+                        {shown.into_iter().map(|(name, description)| view! {
+                            <li class="ctx-entry"><code class="ctx-entryName">{name}</code><span class="ctx-entryDescription">{description}</span></li>
+                        }).collect_view()}
+                    </ul>
+                    {(remaining > 0).then(|| view! {
+                        <p class="ctx-catalogNotice" data-context-entries-truncated>{chat_t_with(locale, "message.context.catalog.more", &[("count", remaining.to_string())])}</p>
+                    })}
+                </>
+            }.into_any()
+        } else {
+            view! {
+                <>
+                    {runs.into_iter().map(|run| match run {
+                        Ok(text) => view! { <pre class="ctx-text" data-context-text>{text}</pre> }.into_any(),
+                        Err(json) => view! { <pre class="ctx-jsonBlock" data-context-unknown-block>{json}</pre> }.into_any(),
+                    }).collect_view()}
+                    {(!fields.is_empty()).then(|| view! {
+                        <dl class="ctx-fields" data-context-fields>
+                            {fields.into_iter().map(|(key, value)| view! {
+                                <div class="ctx-field"><dt class="ctx-fieldKey">{key}</dt><dd class="ctx-fieldValue">{value}</dd></div>
+                            }).collect_view()}
+                        </dl>
+                    })}
+                </>
+            }.into_any()
+        };
         view! {
-            <div class="ctx-body" data-context-injection-body>
-                <pre class="ctx-text" data-context-text>{text.clone()}</pre>
+            <div class="ctx-body"
+                attr:data-system-prompt-body=system.then_some("")
+                attr:data-context-injection-body=(!system).then_some("")
+                attr:data-context-form=rendered_form.map(str::to_owned)
+            >
+                {inner}
             </div>
         }
         .into_any()
@@ -13274,13 +13492,26 @@ fn plugin_package_card(state: ShellState, package: Value) -> impl IntoView {
         "pluginManager:enableToggle",
         &[("name", title.clone())],
     );
+    let open_label = copy_format(
+        &locale.get_untracked(),
+        "pluginManager:openDetail",
+        &[("name", title.clone())],
+    );
     view! {
         <li class="pg-card pg-cardLink" data-plugin-package=name.clone()>
-            <button type="button" class="pg-cardMain" on:click=move |_| state.plugins_selected.set(Some(click_name.clone()))>
+            <div class="pg-cardHead">
                 <span class="pg-artwork" aria-hidden="true">{artwork}</span>
-                <span class="pg-cardText"><span class="pg-cardTitleRow"><span class="pg-cardTitle">{title}</span>{beta.then(|| view!{<span class="pg-statusTag" data-tone="info">{beta_label.clone()}</span>})}</span><span class="pg-cardDescription">{description}</span></span>
-            </button>
-            <label class="pg-switchWrap"><input type="checkbox" class="pg-switch" checked=enabled aria-label=toggle_label disabled=move || state.plugins_action_pending.get().is_some() on:change=move |_| spawn_plugin_bundle_toggle(state, toggle_package.clone(), !enabled)/><span class="st-hiddenLabel">{name.clone()}</span></label>
+                <div class="pg-cardMain">
+                    <div class="pg-cardTitleRow">
+                        <button type="button" class="pg-cardTitle pg-cardOpen" aria-label=open_label on:click=move |_| state.plugins_selected.set(Some(click_name.clone()))>{title}</button>
+                        {beta.then(|| view!{<span class="pg-statusTag" data-tone="info">{beta_label.clone()}</span>})}
+                    </div>
+                    <span class="pg-cardDescription">{description}</span>
+                </div>
+                <div class="pg-cardEnd">
+                    <button type="button" role="switch" class="pg-switch" aria-checked=enabled.to_string() aria-label=toggle_label disabled=move || state.plugins_action_pending.get().is_some() on:click=move |_| spawn_plugin_bundle_toggle(state, toggle_package.clone(), !enabled)><span class="pg-switchThumb"></span></button>
+                </div>
+            </div>
         </li>
     }
 }
@@ -13538,7 +13769,7 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                                             ("agent-loop", "Agent loop", "Control how the Agent dispatches tool calls."),
                                             ("shell", "Shell", "Limit how long each command may run and how much it may output."),
                                         ].into_iter().map(|(id,title,description)| view! {
-                                            <li class="pg-card pg-cardLink" data-plugin-item=id><button type="button" class="pg-cardMain"><span class="pg-artwork" aria-hidden="true">{plugin_builtin_artwork(id,30)}</span><span class="pg-cardText"><span class="pg-cardTitleRow"><span class="pg-cardTitle">{title}</span></span><span class="pg-cardDescription">{description}</span></span></button></li>
+                                            <li class="pg-card pg-cardLink" data-plugin-item=id><div class="pg-cardHead"><span class="pg-artwork" aria-hidden="true">{plugin_builtin_artwork(id,36)}</span><div class="pg-cardMain"><div class="pg-cardTitleRow"><button type="button" class="pg-cardTitle pg-cardOpen">{title}</button></div><span class="pg-cardDescription">{description}</span></div></div></li>
                                         }).collect_view()}
                                     </ul></section>
                                     {(!extensions.is_empty() || offers_more).then(|| view! {
