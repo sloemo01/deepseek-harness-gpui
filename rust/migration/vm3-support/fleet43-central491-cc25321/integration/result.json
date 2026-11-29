@@ -1,0 +1,16 @@
+{
+  "central": "491af4ad465a14ef9c20e631b883a0a7f7db41a1",
+  "created_at": "2026-11-29T04:59:14.958328+00:00",
+  "merge_resolution": [
+    "main.rs gpui import conflict combined ElementId with PathPromptOptions",
+    "native session frame retained while oracle displayTitleOf durable-title logic preserved",
+    "session_reading_ready set false until host reading projection is composed; MarkSessionUnread remains unreachable behind disabled menu contract"
+  ],
+  "status": "integrated-validated-fleet43-running",
+  "validation": {
+    "cargo_fmt": "pass",
+    "release_build": "pass: cargo build --locked --release -p dsh -p dsh-gpui -j 4"
+  },
+  "validation_head": "cc253215c9cb701b6c407fdefc5bcaa8782c0dff",
+  "workflow": "wfr-5daba4327a3b4a36804cec00fb30998a"
+}
