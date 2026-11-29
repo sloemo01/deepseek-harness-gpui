@@ -35,6 +35,8 @@ use dsh_core_system_prompt::units::u042a::{
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
 use dsh_host_webserver::units::u007c::{WebServer, WebServerConfig};
+use dsh_interaction_commands::units::u007c::CommandRuntime;
+use dsh_interaction_commands::units::u007c::js_mirror::CommandRuntimeMirror;
 use dsh_interaction_user_approval::units::u009c::{
     ApprovalConfig, ApprovalPlugin, ApprovalService as UserApprovalService,
     ToolPipelineApprovalService,
@@ -867,7 +869,54 @@ impl Plugin for ToolsPlugin {
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
         ctx.provide("tools", self.registry.clone())?;
+        // Captured legacy-JS tool registrations commit into this exact native
+        // registry, just as the oracle's `ctx.tools.register` commits inside
+        // plugin apply. The mirror owns no per-invocation state after settlement.
+        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> =
+            dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new(
+                (*self.registry).clone(),
+            );
+        ctx.provide(
+            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+        )?;
         Ok(())
+    }
+}
+
+struct CommandsPlugin {
+    runtime: Arc<CommandRuntime>,
+}
+
+#[async_trait]
+impl Plugin for CommandsPlugin {
+    fn name(&self) -> &'static str {
+        "commands"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        ctx.provide("commands", self.runtime.clone())?;
+        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+            CommandRuntimeMirror::new(self.runtime.clone());
+        ctx.provide(
+            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+        )?;
+        Ok(())
+    }
+}
+
+struct CommandsFactory;
+
+impl NativeFactory for CommandsFactory {
+    fn required_services(&self) -> &[String] {
+        &[]
+    }
+
+    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+        Ok(Arc::new(CommandsPlugin {
+            runtime: Arc::new(CommandRuntime::new()),
+        }))
     }
 }
 
@@ -1277,6 +1326,7 @@ pub fn register_core_factories(registry: &mut Registry) {
         "@deepseek-ai/dsh-system-prompt",
         Arc::new(SystemPromptFactory(["sessionProjections".into()])),
     );
+    registry.register_default("@deepseek-ai/dsh-commands", Arc::new(CommandsFactory));
     registry.register_default(
         "@deepseek-ai/dsh-tools",
         Arc::new(ToolsFactory(["systemPrompt".into()])),
