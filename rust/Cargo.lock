@@ -2239,6 +2239,8 @@ dependencies = [
  "dsh-util-native-command",
  "dsh-util-package-manifest",
  "dsh-util-ripgrep",
+ "dsh-web-web",
+ "dsh-web-web-fetch-http",
  "dsh-workspace-workspace",
  "futures",
  "image",

@@ -14,9 +14,9 @@ use crate::js_bridge::{
     EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
     JsBridgeError, JsCommandInvocationFacts, JsDisposeReport, JsHostServiceHandler,
     JsHostSurfaceRegistration, JsLlmTopologyHandler, JsLogLevel, JsLogRecord, JsPluginMetadata,
-    JsPluginSpec, JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome, JsWebIndexTapCapture,
-    JsWebRouteCapture, JsWebRouteMirror, JsWebRouteRequest, JsWebRouteResponse,
-    JsWebUpgradeSocketSink,
+    JsPluginSpec, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome,
+    JsToolMirror, JsWebIndexTapCapture, JsWebRouteCapture, JsWebRouteMirror, JsWebRouteRequest,
+    JsWebRouteResponse, JsWebUpgradeSocketSink,
 };
 use base64::Engine as _;
 use dsh_prelude::{
@@ -78,11 +78,15 @@ type PendingMap = Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>;
 
 type PendingWebRoutes = Arc<std::sync::Mutex<Vec<JsWebRouteCapture>>>;
 type PendingWebDisposals = Arc<std::sync::Mutex<Vec<String>>>;
+type PendingToolCaptures = Arc<std::sync::Mutex<Vec<JsToolCapture>>>;
+type PendingToolDisposals = Arc<std::sync::Mutex<Vec<String>>>;
 
 /// Worker topology frames can race activation commit across the process
-/// boundary. Keep a small replay log until the composition arms the mirror;
-/// 512 is far above legitimate plugin route counts and bounds a malfunctioning
-/// worker's native memory growth.
+/// boundary. Keep a small replay log until the composition arms each mirror;
+/// 512 is far above legitimate plugin route/tool counts and bounds a
+/// malfunctioning worker's native memory growth. Replayed entries are removed
+/// as soon as their mirror is armed, so the queue does not grow with runtime
+/// registrations.
 const MAX_PENDING_WEB_TOPOLOGY_EVENTS: usize = 512;
 
 struct WorkerProcess {
@@ -108,6 +112,9 @@ pub struct NodeJsBridge {
     invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
     approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
     llm_topology_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsLlmTopologyHandler>>>>,
+    tool_mirror: Arc<std::sync::Mutex<Option<(Arc<dyn JsToolMirror>, Arc<dyn JsBridge>)>>>,
+    pending_tool_captures: PendingToolCaptures,
+    pending_tool_disposals: PendingToolDisposals,
     web_route_mirror: Arc<std::sync::Mutex<Option<(Arc<dyn JsWebRouteMirror>, Arc<dyn JsBridge>)>>>,
     pending_web_routes: PendingWebRoutes,
     pending_web_disposals: PendingWebDisposals,
@@ -131,6 +138,9 @@ impl NodeJsBridge {
             invocation_hosts: Arc::new(Mutex::new(HashMap::new())),
             approval_handler: Arc::new(std::sync::Mutex::new(None)),
             llm_topology_handler: Arc::new(std::sync::Mutex::new(None)),
+            tool_mirror: Arc::new(std::sync::Mutex::new(None)),
+            pending_tool_captures: Arc::new(std::sync::Mutex::new(Vec::new())),
+            pending_tool_disposals: Arc::new(std::sync::Mutex::new(Vec::new())),
             web_route_mirror: Arc::new(std::sync::Mutex::new(None)),
             pending_web_routes: Arc::new(std::sync::Mutex::new(Vec::new())),
             pending_web_disposals: Arc::new(std::sync::Mutex::new(Vec::new())),
@@ -236,6 +246,9 @@ impl NodeJsBridge {
         let reader_hosts = self.invocation_hosts.clone();
         let approval_handler = self.approval_handler.clone();
         let llm_topology_handler = self.llm_topology_handler.clone();
+        let tool_mirror = self.tool_mirror.clone();
+        let pending_tool_captures = self.pending_tool_captures.clone();
+        let pending_tool_disposals = self.pending_tool_disposals.clone();
         let web_route_mirror = self.web_route_mirror.clone();
         let pending_web_routes = self.pending_web_routes.clone();
         let pending_web_disposals = self.pending_web_disposals.clone();
@@ -326,6 +339,9 @@ impl NodeJsBridge {
                         .lock()
                         .expect("js llm topology handler poisoned")
                         .clone();
+                    let tool_mirror = tool_mirror.lock().expect("js tool mirror poisoned").clone();
+                    let pending_tool_captures = pending_tool_captures.clone();
+                    let pending_tool_disposals = pending_tool_disposals.clone();
                     let web_mirror = web_route_mirror
                         .lock()
                         .expect("js web route mirror poisoned")
@@ -344,6 +360,9 @@ impl NodeJsBridge {
                             frame,
                             handler,
                             llm_handler,
+                            tool_mirror,
+                            pending_tool_captures,
+                            pending_tool_disposals,
                             web_mirror,
                             pending_routes,
                             pending_disposals,
@@ -664,6 +683,41 @@ impl JsBridge for NodeJsBridge {
             .llm_topology_handler
             .lock()
             .expect("js llm topology handler poisoned") = handler;
+    }
+
+    fn set_tool_mirror(&self, mirror: Arc<dyn JsToolMirror>, bridge: Arc<dyn JsBridge>) {
+        let pending_captures = {
+            let mut pending = self
+                .pending_tool_captures
+                .lock()
+                .expect("pending tool topology poisoned");
+            std::mem::take(&mut *pending)
+        };
+        let pending_disposals = {
+            let mut pending = self
+                .pending_tool_disposals
+                .lock()
+                .expect("pending tool topology poisoned");
+            std::mem::take(&mut *pending)
+        };
+        *self.tool_mirror.lock().expect("js tool mirror poisoned") =
+            Some((mirror.clone(), bridge.clone()));
+        for capture in pending_captures {
+            if pending_disposals
+                .iter()
+                .any(|id| id == &capture.callback_id)
+            {
+                continue;
+            }
+            if let Err(error) = mirror.mirror_tool(&capture, bridge.clone()) {
+                tracing::error!(%error, callback_id = %capture.callback_id, "failed to replay pending tool topology");
+            }
+        }
+        for callback_id in pending_disposals {
+            if let Err(error) = mirror.dispose_tool(&callback_id) {
+                tracing::debug!(%error, %callback_id, "pending tool disposal had no live registration");
+            }
+        }
     }
 
     fn set_web_route_mirror(&self, mirror: Arc<dyn JsWebRouteMirror>, bridge: Arc<dyn JsBridge>) {
@@ -1329,6 +1383,9 @@ async fn answer_service_call(
     frame: Value,
     handler: Option<Arc<dyn JsApprovalHandler>>,
     llm_handler: Option<Arc<dyn JsLlmTopologyHandler>>,
+    tool_mirror: Option<(Arc<dyn JsToolMirror>, Arc<dyn JsBridge>)>,
+    pending_tool_captures: PendingToolCaptures,
+    pending_tool_disposals: PendingToolDisposals,
     web_mirror: Option<(Arc<dyn JsWebRouteMirror>, Arc<dyn JsBridge>)>,
     pending_web_routes: PendingWebRoutes,
     pending_web_disposals: PendingWebDisposals,
@@ -1432,6 +1489,67 @@ async fn answer_service_call(
                 handler.cancel(request_id);
             }
             json!({"serviceCall": call_id, "ok": true, "result": Value::Null})
+        }
+        Some("tools/registerTool") => {
+            let parsed = serde_json::from_value::<JsToolCapture>(
+                frame.get("params").cloned().unwrap_or(Value::Null),
+            );
+            let outcome = match (tool_mirror.as_ref(), parsed) {
+                (Some((mirror, bridge)), Ok(capture)) => {
+                    mirror.mirror_tool(&capture, bridge.clone())
+                }
+                (_, Err(error)) => Err(format!("invalid tool topology projection: {error}")),
+                (None, Ok(capture)) => {
+                    let mut pending = pending_tool_captures
+                        .lock()
+                        .expect("pending tool topology poisoned");
+                    if pending.len() >= MAX_PENDING_WEB_TOPOLOGY_EVENTS {
+                        Err("pending tool topology budget exhausted".to_owned())
+                    } else {
+                        pending.retain(|existing| existing.callback_id != capture.callback_id);
+                        pending.push(capture);
+                        Ok(())
+                    }
+                }
+            };
+            match outcome {
+                Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
+                Err(message) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+                }
+            }
+        }
+        Some("tools/disposeTool") => {
+            let callback_id = frame
+                .get("params")
+                .and_then(|params| params.get("callbackId"))
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            let outcome = match (tool_mirror.as_ref(), callback_id) {
+                (Some((mirror, _)), Some(callback_id)) => mirror.dispose_tool(&callback_id),
+                (_, None) => Err("invalid tool disposal projection".to_owned()),
+                (None, Some(callback_id)) => {
+                    pending_tool_captures
+                        .lock()
+                        .expect("pending tool topology poisoned")
+                        .retain(|capture| capture.callback_id != callback_id);
+                    let mut pending = pending_tool_disposals
+                        .lock()
+                        .expect("pending tool topology poisoned");
+                    if pending.len() >= MAX_PENDING_WEB_TOPOLOGY_EVENTS {
+                        Err("pending tool topology budget exhausted".to_owned())
+                    } else {
+                        pending.push(callback_id);
+                        Ok(())
+                    }
+                }
+            };
+            match outcome {
+                Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
+                Err(message) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+                }
+            }
         }
         Some("llm/replaceAdapter") => {
             let parsed = serde_json::from_value::<crate::js_bridge::JsLlmAdapterCapture>(
@@ -2878,29 +2996,43 @@ function makeToolsProjection() {
         throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
       }
       const callbackId = `tool-cb-${nextCallbackId++}`;
+      const capture = {
+        callbackId,
+        name: definition.name,
+        description: typeof definition.description === 'string' ? definition.description : '',
+        parameters: sanitizeJson(definition.parameters ?? {}),
+        outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+        timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+        deferLoading: definition.deferLoading === true ? true : undefined,
+        hasRender: typeof definition.output?.render === 'function',
+      };
       toolCallbacks.set(callbackId, definition);
       registrations.set(definition.name, { definition, callbackId });
-      const activation = activationContext.getStore();
-      if (activation) {
-        activation.toolCaptures.push({
-          callbackId,
-          name: definition.name,
-          description: typeof definition.description === 'string' ? definition.description : '',
-          parameters: sanitizeJson(definition.parameters ?? {}),
-          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
-          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
-          deferLoading: definition.deferLoading === true ? true : undefined,
-          hasRender: typeof definition.output?.render === 'function',
-        });
-        activation.disposers.push(() => {
-          toolCallbacks.delete(callbackId);
-          registrations.delete(definition.name);
+      const activation = owningBridgeActivation();
+      if (activation && !activation.committed) {
+        activation.toolCaptures.push(capture);
+      } else {
+        // Oracle registrations commit synchronously against the live registry.
+        // Deferred inject callbacks deliberately restore their activation, so
+        // `committed` is the serialization boundary: captures added after that
+        // point can no longer ride the activation response and must use the
+        // topology channel instead. The bridge transport is necessarily
+        // asynchronous, but failure is loud in worker diagnostics instead of
+        // silently leaving a worker-local registration.
+        void hostServiceCall('tools/registerTool', capture).catch((error) => {
+          writeErr(`dynamic tool registration ${definition.name} failed to reach the native registry:`, error?.message ?? String(error));
         });
       }
-      return () => {
+      let active = true;
+      const dispose = () => {
+        if (!active) return;
+        active = false;
         toolCallbacks.delete(callbackId);
         registrations.delete(definition.name);
+        void hostServiceCall('tools/disposeTool', { callbackId }).catch(() => {});
       };
+      if (activation) activation.disposers.push(dispose);
+      return dispose;
     },
     get(name, scope) {
       return registrations.get(name)?.definition;
