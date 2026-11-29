@@ -14,11 +14,13 @@
 use std::sync::{Arc, Mutex};
 
 use base64::Engine as _;
-use dsh_cordis::js_bridge::{JsBridge, JsWebRouteCapture, JsWebRouteMirror, JsWebRouteRequest};
+use dsh_cordis::js_bridge::{
+    JsBridge, JsWebIndexTapCapture, JsWebRouteCapture, JsWebRouteMirror, JsWebRouteRequest,
+};
 
 use super::server::{
-    RegistrationGuard, WebAuthPolicy, WebAuthenticationRule, WebResourceRoute, WebResponse,
-    WebRouteKind, WebServer, resource,
+    AsyncIndexTap, RegistrationGuard, WebAuthPolicy, WebAuthenticationRule, WebResourceRoute,
+    WebResponse, WebRouteKind, WebServer, resource,
 };
 
 /// Native mirror sink bound to one [`WebServer`].
@@ -146,6 +148,30 @@ impl JsWebRouteMirror for WebServerRouteMirror {
             .push(guard);
         Ok(())
     }
+
+    fn mirror_index_tap(
+        &self,
+        capture: &JsWebIndexTapCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String> {
+        let callback_id = capture.callback_id.clone();
+        let tap: AsyncIndexTap = Arc::new(move |html| {
+            let bridge = bridge.clone();
+            let callback_id = callback_id.clone();
+            Box::pin(async move {
+                bridge
+                    .invoke_web_index_tap(&callback_id, &html)
+                    .await
+                    .map_err(|error| anyhow::anyhow!(error.to_string()))
+            })
+        });
+        let guard = self.server.tap_index_async(tap);
+        self.registrations
+            .lock()
+            .expect("web route mirror poisoned")
+            .push(guard);
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -264,6 +290,7 @@ export function apply(ctx) {
       path: '/hub/private',
       resource: async () => new Response('never-without-admission'),
     }));
+    disposers.push(ctx.webServer.tapIndex((html) => html.replace('</head>', '<script>window.__HUB_TAP__=1</script></head>')));
     return () => {
       for (const dispose of disposers) dispose();
     };
@@ -294,7 +321,7 @@ export function apply(ctx) {
             .with_base_url(dir.to_string_lossy().into_owned());
         runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
 
-        assert_eq!(mirror.mirrored_count(), 4);
+        assert_eq!(mirror.mirrored_count(), 5);
 
         // Exact resource route: the oracle JS closure computes the response.
         let response = server
@@ -342,6 +369,18 @@ export function apply(ctx) {
             .serve_http(read("GET", "http://x/nowhere", &[]))
             .await;
         assert_eq!(response.status, 404);
+
+        // The captured tapIndex closure returns into the native render chain
+        // after structured rows, preserving the oracle's document transform.
+        let peer = WebPeer {
+            id: "tap-peer".into(),
+            signal: tokio_util::sync::CancellationToken::new(),
+        };
+        let rendered = server
+            .render_index("<html><head></head><body>shell</body></html>", &peer)
+            .await
+            .expect("index tap renders");
+        assert!(rendered.contains("window.__HUB_TAP__=1"));
 
         runtime.shutdown().await;
     }

@@ -32,10 +32,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-agent-default-model",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-agent-instructions",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
@@ -81,10 +77,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-attachment-local",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-authorization",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
@@ -404,15 +396,7 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-credentials-local",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-deepseek-account",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-deepseek-auth",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
@@ -478,18 +462,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
     LegacyAdmission {
         name: "@deepseek-ai/dsh-host-plugin-inventory",
         reason: "host integration compatibility admission pending its owning migration unit",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-llm-deepseek-account",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-llm-deepseek-api-key",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-llm-pi-ai",
-        reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
         name: "@deepseek-ai/dsh-llm-retry",

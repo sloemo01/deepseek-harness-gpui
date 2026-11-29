@@ -72,11 +72,11 @@ use dsh_subprocess_subprocess::{CancellationToken, OutputStream};
 use dsh_subprocess_subprocess_local::LocalExecutionProvider;
 use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 
-const SANDBOX_MODE_PROJECTION_KEY: &str = "sandboxMode";
-
-fn is_execution_world_path(path: &Path) -> bool {
-    path.is_absolute() && !path.as_os_str().as_encoded_bytes().contains(&0)
-}
+use dsh_sandbox_sandbox_policy::units::u106c::service::{
+    ComposedSandboxPolicy, SandboxPolicyService, WritableRootRegistration, is_execution_world_path,
+    sandbox_mode_projection_definition,
+};
+use dsh_sandbox_sandbox_policy::units::u106c::service::SANDBOX_MODE_PROJECTION_KEY;
 
 fn positive_duration(milliseconds: f64, name: &str) -> Result<Duration> {
     if !milliseconds.is_finite() || milliseconds <= 0.0 {
@@ -145,236 +145,29 @@ fn mode_from_value(value: Option<&Value>) -> Result<SandboxMode> {
     }
 }
 
-/// Fully resolved per-call policy shared by the enforcing shell backends.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ComposedSandboxPolicy {
-    pub mode: SandboxMode,
-    pub workspace_root: PathBuf,
-    pub additional_writable_roots: Vec<PathBuf>,
-    pub session_id: Option<String>,
-}
-
-impl ComposedSandboxPolicy {
-    fn bash(&self) -> BashExecutionPolicy {
-        BashExecutionPolicy {
-            mode: self.mode,
-            workspace_root: self.workspace_root.clone(),
-            additional_writable_roots: self.additional_writable_roots.clone(),
-            session_id: self.session_id.clone(),
-        }
-    }
-
-    fn pwsh(&self) -> PwshExecutionPolicy {
-        PwshExecutionPolicy {
-            mode: self.mode,
-            workspace_root: self.workspace_root.clone(),
-            additional_writable_roots: self.additional_writable_roots.clone(),
-            session_id: self.session_id.clone(),
-        }
-    }
-
-    fn legacy(&self) -> Policy {
-        Policy {
-            mode: self.mode,
-            workspace_root: self.workspace_root.clone(),
-            additional_writable_roots: self.additional_writable_roots.clone(),
-        }
+fn bash_execution_policy(policy: &ComposedSandboxPolicy) -> BashExecutionPolicy {
+    BashExecutionPolicy {
+        mode: policy.mode,
+        workspace_root: policy.workspace_root.clone(),
+        additional_writable_roots: policy.additional_writable_roots.clone(),
+        session_id: policy.session_id.clone(),
     }
 }
 
-#[derive(Default)]
-struct WritableRootState {
-    next: AtomicU64,
-    by_session: Mutex<HashMap<String, BTreeMap<u64, PathBuf>>>,
-}
-
-/// RAII registration of one session-scoped additional writable root.
-///
-/// Dropping the registration removes exactly this grant. Existing operations
-/// keep the policy snapshot they were launched with, matching the oracle.
-pub struct WritableRootRegistration {
-    state: Arc<WritableRootState>,
-    session_id: String,
-    id: u64,
-    active: bool,
-}
-
-impl Drop for WritableRootRegistration {
-    fn drop(&mut self) {
-        if !self.active {
-            return;
-        }
-        self.active = false;
-        let mut sessions = self
-            .state
-            .by_session
-            .lock()
-            .expect("sandbox writable roots poisoned");
-        if let Some(entries) = sessions.get_mut(&self.session_id) {
-            entries.remove(&self.id);
-            if entries.is_empty() {
-                sessions.remove(&self.session_id);
-            }
-        }
+fn pwsh_execution_policy(policy: &ComposedSandboxPolicy) -> PwshExecutionPolicy {
+    PwshExecutionPolicy {
+        mode: policy.mode,
+        workspace_root: policy.workspace_root.clone(),
+        additional_writable_roots: policy.additional_writable_roots.clone(),
+        session_id: policy.session_id.clone(),
     }
 }
 
-/// The `sandboxPolicy` service: deployment defaults plus per-session resolution.
-pub struct SandboxPolicyService {
-    default_mode: SandboxMode,
-    workspace_root: PathBuf,
-    additional_writable_roots: Vec<PathBuf>,
-    projections: Arc<SessionProjectionRuntime>,
-    writable_roots: Arc<WritableRootState>,
-}
-
-impl SandboxPolicyService {
-    fn new(
-        default_mode: SandboxMode,
-        workspace_root: PathBuf,
-        additional_writable_roots: Vec<PathBuf>,
-        projections: Arc<SessionProjectionRuntime>,
-    ) -> Result<Self> {
-        if !is_execution_world_path(&workspace_root) {
-            return Err(anyhow!(
-                "sandbox-policy: workspace root must be an absolute execution-world path without NUL bytes"
-            ));
-        }
-        for root in &additional_writable_roots {
-            if !is_execution_world_path(root) {
-                return Err(anyhow!(
-                    "sandbox-policy: writable directories must be absolute execution-world paths without NUL bytes"
-                ));
-            }
-        }
-        Ok(Self {
-            default_mode,
-            workspace_root,
-            additional_writable_roots,
-            projections,
-            writable_roots: Arc::default(),
-        })
-    }
-
-    pub fn default_mode(&self) -> SandboxMode {
-        self.default_mode
-    }
-
-    /// Register one runtime-only writable root grant for future calls of one session.
-    pub fn register_writable_root(
-        &self,
-        session: &LiveSession,
-        directory: PathBuf,
-    ) -> Result<WritableRootRegistration, String> {
-        if !is_execution_world_path(&directory) {
-            return Err(
-                "sandbox-policy: writable directories must be absolute execution-world paths without NUL bytes"
-                    .into(),
-            );
-        }
-        let session_id = session.id().to_string();
-        let id = self.writable_roots.next.fetch_add(1, Ordering::SeqCst) + 1;
-        self.writable_roots
-            .by_session
-            .lock()
-            .expect("sandbox writable roots poisoned")
-            .entry(session_id.clone())
-            .or_default()
-            .insert(id, directory);
-        Ok(WritableRootRegistration {
-            state: self.writable_roots.clone(),
-            session_id,
-            id,
-            active: true,
-        })
-    }
-
-    fn projected_mode(&self, session: &LiveSession) -> Option<SandboxMode> {
-        if self.projections.facade_of(&session.id()).is_none() {
-            self.projections.attach_retained(session);
-        }
-        let facade = self.projections.facade_of(&session.id())?;
-        let state = self
-            .projections
-            .registry()
-            .state_of(SANDBOX_MODE_PROJECTION_KEY, facade.as_ref())?;
-        SandboxMode::from_str(state.as_str()?).ok()
-    }
-
-    /// Resolve the complete policy for one operation boundary.
-    ///
-    /// An approved explicit mode outranks the session projection, which outranks
-    /// the deployment default. Additional roots are snapshotted into the result.
-    pub fn resolve(
-        &self,
-        agent: Option<&Arc<Agent>>,
-        approved_mode: Option<SandboxMode>,
-    ) -> Result<ComposedSandboxPolicy, String> {
-        let session = agent.map(|agent| agent.session());
-        let mut roots = self.additional_writable_roots.clone();
-        if let Some(session) = &session {
-            if let Some(entries) = self
-                .writable_roots
-                .by_session
-                .lock()
-                .expect("sandbox writable roots poisoned")
-                .get(&session.id().to_string())
-            {
-                roots.extend(entries.values().cloned());
-            }
-        }
-        let mut unique_roots = Vec::with_capacity(roots.len());
-        for root in roots {
-            if !unique_roots.contains(&root) {
-                unique_roots.push(root);
-            }
-        }
-        let roots = unique_roots;
-        let workspace_root = if let Some(session) = &session {
-            match session.header().cwd.as_deref() {
-                Some(cwd) => {
-                    let path = PathBuf::from(cwd);
-                    if !is_execution_world_path(&path) {
-                        return Err(format!(
-                            "sandbox workspace root: the Session working directory must be an absolute execution-world path without NUL bytes: {cwd}"
-                        ));
-                    }
-                    path
-                }
-                None => self.workspace_root.clone(),
-            }
-        } else {
-            self.workspace_root.clone()
-        };
-        let session_mode = session
-            .as_ref()
-            .and_then(|session| self.projected_mode(session));
-        Ok(ComposedSandboxPolicy {
-            mode: approved_mode.or(session_mode).unwrap_or(self.default_mode),
-            workspace_root,
-            additional_writable_roots: roots,
-            session_id: session.map(|session| session.id().to_string()),
-        })
-    }
-}
-
-fn sandbox_mode_projection_definition() -> ProjectionDefinition {
-    ProjectionDefinition {
-        key: SANDBOX_MODE_PROJECTION_KEY.into(),
-        init: Box::new(|_, _| Value::Null),
-        apply: Box::new(|state, event| {
-            if event.kind != "sandbox/mode" {
-                return state.clone();
-            }
-            match event.data.get("mode").and_then(Value::as_str) {
-                Some("read-only" | "workspace-write" | "danger-full-access") => {
-                    event.data.get("mode").cloned().unwrap_or(Value::Null)
-                }
-                _ => state.clone(),
-            }
-        }),
-        wire: None,
-        state_version: 1,
+fn legacy_policy(policy: &ComposedSandboxPolicy) -> Policy {
+    Policy {
+        mode: policy.mode,
+        workspace_root: policy.workspace_root.clone(),
+        additional_writable_roots: policy.additional_writable_roots.clone(),
     }
 }
 
@@ -798,10 +591,11 @@ impl Plugin for BashSandboxFactoryPlugin {
         let policy_service = ctx
             .get::<SandboxPolicyService>("sandboxPolicy")
             .ok_or_else(|| anyhow!("bash-sandbox: missing required service sandboxPolicy"))?;
-        let default_policy = policy_service
-            .resolve(None, None)
-            .map_err(dsh_prelude::anyhow::Error::msg)?
-            .bash();
+        let default_policy = bash_execution_policy(
+            &policy_service
+                .resolve(None, None)
+                .map_err(dsh_prelude::anyhow::Error::msg)?,
+        );
         let executor = SandboxBashExecutor::with_async_provider(
             config.clone(),
             default_policy,
@@ -846,10 +640,11 @@ impl Plugin for PwshSandboxFactoryPlugin {
         let policy_service = ctx
             .get::<SandboxPolicyService>("sandboxPolicy")
             .ok_or_else(|| anyhow!("pwsh-sandbox: missing required service sandboxPolicy"))?;
-        let default_policy = policy_service
-            .resolve(None, None)
-            .map_err(dsh_prelude::anyhow::Error::msg)?
-            .legacy();
+        let default_policy = legacy_policy(
+            &policy_service
+                .resolve(None, None)
+                .map_err(dsh_prelude::anyhow::Error::msg)?,
+        );
         let executor = SandboxPwshExecutor::with_async_sandbox(
             self.config.clone(),
             default_policy,
@@ -2176,7 +1971,7 @@ async fn execute_composed_shell(
                     on_expiry: ExpiryPolicy::None,
                     cancellation,
                     dsh_env: managed_env,
-                    sandbox_policy: Some(policy.bash()),
+                    sandbox_policy: Some(bash_execution_policy(&policy)),
                     ..Default::default()
                 };
                 let spec = executor
@@ -2206,7 +2001,7 @@ async fn execute_composed_shell(
                     on_expiry: ExpiryPolicy::None,
                     cancellation: cancellation.clone(),
                     dsh_env: managed_env.clone(),
-                    sandbox_policy: Some(policy.bash()),
+                    sandbox_policy: Some(bash_execution_policy(&policy)),
                     ..Default::default()
                 };
                 let spec = executor
@@ -2240,7 +2035,7 @@ async fn execute_composed_shell(
                 timeout,
                 cancellation,
                 dsh_env: managed_env,
-                sandbox_policy: Some(policy.bash()),
+                sandbox_policy: Some(bash_execution_policy(&policy)),
                 ..Default::default()
             };
             let spec = executor
@@ -2269,7 +2064,7 @@ async fn execute_composed_shell(
                         .collect(),
                     ..Default::default()
                 },
-                sandbox_policy: Some(policy.pwsh()),
+                sandbox_policy: Some(pwsh_execution_policy(&policy)),
             };
             let spec = executor
                 .resolve(request)
