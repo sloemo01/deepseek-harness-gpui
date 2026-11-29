@@ -386,6 +386,9 @@ async fn open_profile(config: &WebHostConfig) -> Result<ProfileRuntime, String> 
             telemetry_disabled_env: env::var("DSH_TELEMETRY_DISABLED").ok(),
         },
     };
+    let models_source = dsh_app_web::profile_settings::ProfileModelsSource::new(
+        profile_context.context.clone(), &profile,
+    );
     let required = required_startup_entry_ids().into_iter().map(str::to_owned).collect::<Vec<_>>();
     match boot_profile(
         profile,
@@ -397,7 +400,11 @@ async fn open_profile(config: &WebHostConfig) -> Result<ProfileRuntime, String> 
         &required,
         &[&plugin_packages, &profile_context],
     ).await.map_err(|error| error.to_string())? {
-        BootOutcome::Running(profile) => {
+        BootOutcome::Running(mut profile) => {
+            if let Err(error) = models_source.mount(&mut profile.booted).await {
+                profile.shutdown().await;
+                return Err(format!("mount native profile settings: {error:#}"));
+            }
             let runtime = &profile.booted.runtime;
             if let (Some(agents), Some(subagents)) = (
                 runtime.get::<dsh_core_agent::LiveAgentRegistry>("agents"),
