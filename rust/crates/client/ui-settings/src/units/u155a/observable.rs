@@ -6,6 +6,10 @@ use std::{
 
 pub type Listener = Rc<dyn Fn()>;
 
+/// Per-snapshot subscriber ceiling. Product surfaces use a handful of shared
+/// observers; unbounded subscription churn is a leak and must fail loudly.
+pub(crate) const MAX_SNAPSHOT_LISTENERS: usize = 1024;
+
 /// Releases one registration on drop.
 #[must_use = "dropping this handle immediately disposes the registration"]
 pub struct Subscription(Option<Box<dyn FnOnce()>>);
@@ -51,6 +55,10 @@ impl<T> SnapshotStore<T> {
     }
 
     pub fn subscribe(&self, listener: Listener) -> Subscription {
+        assert!(
+            self.observers.listeners.borrow().len() < MAX_SNAPSHOT_LISTENERS,
+            "settings snapshot listener memory budget exceeded"
+        );
         let id = self.observers.next_id.get();
         self.observers.next_id.set(id + 1);
         self.observers.listeners.borrow_mut().insert(id, listener);

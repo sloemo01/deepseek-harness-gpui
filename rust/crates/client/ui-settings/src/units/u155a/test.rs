@@ -44,6 +44,7 @@ type Reply<T> = oneshot::Sender<Result<T, RemoteFailure>>;
 enum Call {
     Describe(Reply<SettingsDescribeView>),
     Mutate(
+        String,
         Vec<SettingsPathOp>,
         Option<u64>,
         Reply<SettingsNamespaceView>,
@@ -61,13 +62,13 @@ impl SettingsRemote for Wire {
 
     fn mutate(
         &self,
-        _: String,
+        ns: String,
         ops: Vec<SettingsPathOp>,
         revision: Option<u64>,
     ) -> LocalBoxFuture<'_, Result<SettingsNamespaceView, RemoteFailure>> {
         let (send, receive) = oneshot::channel();
         self.0
-            .unbounded_send(Call::Mutate(ops, revision, send))
+            .unbounded_send(Call::Mutate(ns, ops, revision, send))
             .ok()
             .unwrap();
         async move { receive.await.unwrap() }.boxed_local()
@@ -85,15 +86,16 @@ async fn describe(calls: &mut mpsc::UnboundedReceiver<Call>) -> Reply<SettingsDe
 async fn write(
     calls: &mut mpsc::UnboundedReceiver<Call>,
 ) -> (
+    String,
     Vec<SettingsPathOp>,
     Option<u64>,
     Reply<SettingsNamespaceView>,
 ) {
     use dsh_prelude::futures::StreamExt;
-    let Some(Call::Mutate(ops, revision, reply)) = calls.next().await else {
+    let Some(Call::Mutate(ns, ops, revision, reply)) = calls.next().await else {
         panic!("expected mutate");
     };
-    (ops, revision, reply)
+    (ns, ops, revision, reply)
 }
 
 fn row(revision: u64, enabled: bool) -> SettingsNamespaceView {
@@ -160,12 +162,14 @@ fn leaves_the_latest_write_visible_and_discards_a_stale_read() {
             let stale = describe(&mut calls).await;
             let before = form.set("enabled", Value::Bool(true));
             let after = form.unset("enabled");
-            let (_, fence, reply) = write(&mut calls).await;
+            let (ns, _ops, fence, reply) = write(&mut calls).await;
+            assert_eq!(ns, DEVELOPER_TOOLS_NAMESPACE);
             assert_eq!(fence, Some(1));
             reply.send(Ok(row(2, true))).unwrap();
             assert_eq!(before.await, Ok(true));
             assert!(published.borrow().is_empty());
-            let (ops, fence, reply) = write(&mut calls).await;
+            let (ns, ops, fence, reply) = write(&mut calls).await;
+            assert_eq!(ns, DEVELOPER_TOOLS_NAMESPACE);
             assert_eq!(
                 ops,
                 vec![SettingsPathOp::Unset {
@@ -191,6 +195,56 @@ fn leaves_the_latest_write_visible_and_discards_a_stale_read() {
 }
 
 #[test]
+fn mirrored_documents_reject_unbounded_namespace_growth() {
+    let mut namespaces = Vec::new();
+    for index in 0..=MAX_MIRRORED_SETTINGS_NAMESPACES {
+        let mut row = row(1, true);
+        row.ns = format!("namespace-{index}");
+        namespaces.push(row);
+    }
+    let view = SettingsDescribeView {
+        namespaces,
+        writable: true,
+        has_document: true,
+    };
+    assert_eq!(
+        MirroredDocument::try_from(view).unwrap_err(),
+        SETTINGS_NAMESPACE_BUDGET_ERROR
+    );
+
+    let mut row = row(1, true);
+    row.ns = "x".repeat(MAX_MIRRORED_NAMESPACE_BYTES + 1);
+    let view = SettingsDescribeView {
+        namespaces: vec![row],
+        writable: true,
+        has_document: true,
+    };
+    assert_eq!(
+        MirroredDocument::try_from(view).unwrap_err(),
+        SETTINGS_NAMESPACE_BUDGET_ERROR
+    );
+}
+
+#[test]
+#[should_panic(expected = "settings form namespace memory budget exceeded")]
+fn form_cache_rejects_unbounded_namespace_growth() {
+    let (sender, _calls) = mpsc::unbounded();
+    let remote: Rc<dyn SettingsRemote> = Rc::new(Wire(sender));
+    let spawn: Spawn = Rc::new(|task| drop(task));
+    let mirror = SettingsDescribeMirror::new(remote.clone(), spawn.clone());
+    let forms = ConfigForms::new(
+        mirror,
+        Rc::new(SettingsSchemaService::default()),
+        remote,
+        spawn,
+    );
+    for index in 0..MAX_CONFIG_FORM_NAMESPACES - 1 {
+        forms.get(&format!("namespace-{index}"));
+    }
+    forms.get("overflow");
+}
+
+#[test]
 fn refusal_recovers_and_disposal_drains_active_but_skips_queued_writes() {
     tokio::runtime::Builder::new_current_thread()
         .build()
@@ -211,7 +265,7 @@ fn refusal_recovers_and_disposal_drains_active_but_skips_queued_writes() {
             mirror.ensure().await;
             let form = forms.get(DEVELOPER_TOOLS_NAMESPACE);
             let refused = form.set("enabled", json!(false));
-            let (_, _, reply) = write(&mut calls).await;
+            let (_, _, _, reply) = write(&mut calls).await;
             reply
                 .send(Err(RemoteFailure::Refused("conflict".into())))
                 .unwrap();
@@ -223,7 +277,7 @@ fn refusal_recovers_and_disposal_drains_active_but_skips_queued_writes() {
             assert_eq!(form.get_snapshot().revision, Some(2));
 
             let active = form.set("enabled", json!(false));
-            let (_, _, reply) = write(&mut calls).await;
+            let (_, _, _, reply) = write(&mut calls).await;
             let queued = form.set("enabled", json!(true));
             let drained = form.dispose();
             reply.send(Ok(row(3, false))).unwrap();
