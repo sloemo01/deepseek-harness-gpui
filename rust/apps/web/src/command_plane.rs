@@ -52,6 +52,7 @@ use dsh_client_file_upload::units::u167a::types::{
     FileUploadReceiptId, SessionId as UploadSessionId, StagedAttachment,
 };
 use dsh_core::ids::SessionId;
+use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_session_session_persistence::SessionPersistenceRuntime;
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
 use dsh_session_session_projection::units::u038a::{ProjectionEvent, SessionProjection};
@@ -277,11 +278,12 @@ impl LlmCommandFacade for ComposedLlmCommands {
 pub struct SettingsDefaultModel {
     settings: SettingsBackend,
     fallback: ModelSelection,
+    profile: Option<Arc<AgentDefaultModelConfig>>,
 }
 
 impl SettingsDefaultModel {
     pub fn new(settings: SettingsBackend, fallback: ModelSelection) -> Self {
-        Self { settings, fallback }
+        Self { settings, fallback, profile: None }
     }
 
     pub fn current_model(&self) -> ModelSelection {
@@ -295,7 +297,17 @@ impl SettingsDefaultModel {
                 model: selection.model,
                 reasoning_effort: selection.reasoning_effort,
             },
-            None => self.fallback.clone(),
+            None => self.profile.as_ref().map_or_else(
+                || self.fallback.clone(),
+                |profile| {
+                    let selection = profile.current_selection();
+                    ModelSelection {
+                        provider: selection.provider,
+                        model: selection.model,
+                        reasoning_effort: selection.reasoning_effort,
+                    }
+                },
+            ),
         }
     }
 }
@@ -890,20 +902,26 @@ pub fn command_plane_services(
     attachments: Arc<dyn AttachmentStore>,
     runtime: SessionPersistenceRuntime,
     turn_composition: dsh_api_session_controller::units::u002::composer::TurnCompositionServices,
-    route: ComposedModelRoute,
+    fallback_selection: ModelSelection,
+    profile_default: Option<Arc<AgentDefaultModelConfig>>,
+    profile_llm: Option<(Arc<dyn LlmRegistryFacade>, Arc<dyn LlmCommandFacade>)>,
     default_cwd: String,
     titles: Option<Arc<dyn SessionTitleFacade>>,
 ) -> (NativeSessionServices, CommandPlaneShared) {
     let host = Arc::new(OnceLock::new());
-    let fallback_selection = ModelSelection {
-        provider: route.provider.clone(),
-        model: route.model.clone(),
-        reasoning_effort: None,
-    };
-    let default_model = Arc::new(SettingsDefaultModel::new(
-        settings,
-        fallback_selection.clone(),
-    ));
+    let (llm, llm_commands) = profile_llm.unwrap_or_else(|| {
+        let route = || ComposedModelRoute {
+            provider: fallback_selection.provider.clone(),
+            model: fallback_selection.model.clone(),
+        };
+        (
+            Arc::new(ComposedLlmRegistry::new(route())),
+            Arc::new(ComposedLlmCommands::new(route(), api_keys)),
+        )
+    });
+    let mut default_model = SettingsDefaultModel::new(settings, fallback_selection);
+    default_model.profile = profile_default;
+    let default_model = Arc::new(default_model);
     let current_model = default_model.clone();
     let uploads = Arc::new(FileUploads::new(
         Arc::new(UploadStoreAttachments {
@@ -919,17 +937,8 @@ pub fn command_plane_services(
         turn_composition,
         presets: None,
         workspaces: Arc::new(BackendWorkspaceRegistry::new(workspace, catalog, runtime)),
-        llm: Arc::new(ComposedLlmRegistry::new(ComposedModelRoute {
-            provider: route.provider.clone(),
-            model: route.model.clone(),
-        })),
-        llm_commands: Arc::new(ComposedLlmCommands::new(
-            ComposedModelRoute {
-                provider: route.provider.clone(),
-                model: route.model.clone(),
-            },
-            api_keys,
-        )),
+        llm,
+        llm_commands,
         default_model: default_model.clone(),
         logger: Arc::new(TracingCommandLogger),
         titles,

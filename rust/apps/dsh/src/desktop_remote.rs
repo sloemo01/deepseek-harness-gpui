@@ -846,7 +846,8 @@ pub async fn install_desktop_remote(
         dsh_app_web::backend::BrowserBackendOptions {
             compose_plugin_manager: false,
             profile_tooling,
-            profile_llm: llm_runtime.clone(),
+            profile_llm: llm_runtime,
+            profile_default_model: default_model,
             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
             profile_settings: profile
                 .as_ref()
@@ -873,11 +874,7 @@ pub async fn install_desktop_remote(
         .and_then(|profile| profile.event_broker.clone())
         .unwrap_or_default();
     backend.install_settings_event_broker(events.clone());
-    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
-        backend.clone(),
-        llm_runtime,
-        default_model,
-    );
+    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend.clone());
     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
 
@@ -1260,6 +1257,7 @@ mod tests {
         let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
             root.path(),
             dsh_app_web::backend::BrowserBackendOptions {
+                profile_llm: Some(llm.clone()),
                 profile_settings: Some((
                     crate::settings_profile::PROVIDER_NAMESPACES,
                     Arc::new(forms),
@@ -1269,11 +1267,7 @@ mod tests {
         )
         .await
         .unwrap();
-        let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
-            backend,
-            Some(llm.clone()),
-            None,
-        );
+        let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend);
         let endpoints = dispatcher.unary_endpoints();
         let gateway = Arc::new(TypertGatewayRuntime::new(
             dispatcher,
