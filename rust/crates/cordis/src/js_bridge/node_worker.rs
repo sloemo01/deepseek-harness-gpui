@@ -14,7 +14,8 @@ use crate::js_bridge::{
     EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
     JsBridgeError, JsDisposeReport, JsHostServiceHandler, JsLlmTopologyHandler, JsLogLevel,
     JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts, JsToolInvocationHost,
-    JsToolInvokeOutcome, JsWebIndexTapCapture, JsWebRouteRequest, JsWebRouteResponse,
+    JsToolInvokeOutcome, JsWebIndexTapCapture, JsWebRouteCapture, JsWebRouteMirror,
+    JsWebRouteRequest, JsWebRouteResponse,
 };
 use dsh_prelude::{
     async_trait,
@@ -73,6 +74,15 @@ impl Default for NodeJsBridgeConfig {
 
 type PendingMap = Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>;
 
+type PendingWebRoutes = Arc<std::sync::Mutex<Vec<JsWebRouteCapture>>>;
+type PendingWebDisposals = Arc<std::sync::Mutex<Vec<String>>>;
+
+/// Worker topology frames can race activation commit across the process
+/// boundary. Keep a small replay log until the composition arms the mirror;
+/// 512 is far above legitimate plugin route counts and bounds a malfunctioning
+/// worker's native memory growth.
+const MAX_PENDING_WEB_TOPOLOGY_EVENTS: usize = 512;
+
 struct WorkerProcess {
     child: Child,
     stdin: Arc<Mutex<ChildStdin>>,
@@ -96,6 +106,9 @@ pub struct NodeJsBridge {
     invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
     approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
     llm_topology_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsLlmTopologyHandler>>>>,
+    web_route_mirror: Arc<std::sync::Mutex<Option<(Arc<dyn JsWebRouteMirror>, Arc<dyn JsBridge>)>>>,
+    pending_web_routes: PendingWebRoutes,
+    pending_web_disposals: PendingWebDisposals,
     host_service_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>>,
 }
 
@@ -114,6 +127,9 @@ impl NodeJsBridge {
             invocation_hosts: Arc::new(Mutex::new(HashMap::new())),
             approval_handler: Arc::new(std::sync::Mutex::new(None)),
             llm_topology_handler: Arc::new(std::sync::Mutex::new(None)),
+            web_route_mirror: Arc::new(std::sync::Mutex::new(None)),
+            pending_web_routes: Arc::new(std::sync::Mutex::new(Vec::new())),
+            pending_web_disposals: Arc::new(std::sync::Mutex::new(Vec::new())),
             host_service_handler: Arc::new(std::sync::Mutex::new(None)),
         }
     }
@@ -207,6 +223,9 @@ impl NodeJsBridge {
         let reader_hosts = self.invocation_hosts.clone();
         let approval_handler = self.approval_handler.clone();
         let llm_topology_handler = self.llm_topology_handler.clone();
+        let web_route_mirror = self.web_route_mirror.clone();
+        let pending_web_routes = self.pending_web_routes.clone();
+        let pending_web_disposals = self.pending_web_disposals.clone();
         let host_service_handler = self.host_service_handler.clone();
         let reader = tokio::spawn(async move {
             // Frames are newline-delimited JSON. The worker bounds its own
@@ -292,13 +311,29 @@ impl NodeJsBridge {
                         .lock()
                         .expect("js llm topology handler poisoned")
                         .clone();
+                    let web_mirror = web_route_mirror
+                        .lock()
+                        .expect("js web route mirror poisoned")
+                        .clone();
                     let host_handler = host_service_handler
                         .lock()
                         .expect("js host service handler poisoned")
                         .clone();
                     let stdin = reader_stdin.clone();
+                    let pending_routes = pending_web_routes.clone();
+                    let pending_disposals = pending_web_disposals.clone();
                     tokio::spawn(async move {
-                        answer_service_call(frame, handler, llm_handler, host_handler, stdin).await;
+                        answer_service_call(
+                            frame,
+                            handler,
+                            llm_handler,
+                            web_mirror,
+                            pending_routes,
+                            pending_disposals,
+                            host_handler,
+                            stdin,
+                        )
+                        .await;
                     });
                     continue;
                 }
@@ -554,6 +589,43 @@ impl JsBridge for NodeJsBridge {
             .llm_topology_handler
             .lock()
             .expect("js llm topology handler poisoned") = handler;
+    }
+
+    fn set_web_route_mirror(&self, mirror: Arc<dyn JsWebRouteMirror>, bridge: Arc<dyn JsBridge>) {
+        let pending_routes = {
+            let mut pending = self
+                .pending_web_routes
+                .lock()
+                .expect("pending web route topology poisoned");
+            std::mem::take(&mut *pending)
+        };
+        let pending_disposals = {
+            let mut pending = self
+                .pending_web_disposals
+                .lock()
+                .expect("pending web route topology poisoned");
+            std::mem::take(&mut *pending)
+        };
+        for capture in pending_routes {
+            if pending_disposals
+                .iter()
+                .any(|id| id == &capture.callback_id)
+            {
+                continue;
+            }
+            if let Err(error) = mirror.mirror_route(&capture, bridge.clone()) {
+                tracing::error!(%error, callback_id = %capture.callback_id, "failed to replay pending web route topology");
+            }
+        }
+        for callback_id in pending_disposals {
+            if let Err(error) = mirror.dispose_capture(&callback_id) {
+                tracing::debug!(%error, %callback_id, "pending web route disposal had no live registration");
+            }
+        }
+        *self
+            .web_route_mirror
+            .lock()
+            .expect("js web route mirror poisoned") = Some((mirror, bridge));
     }
 
     async fn eval_expression(
@@ -1069,6 +1141,9 @@ async fn answer_service_call(
     frame: Value,
     handler: Option<Arc<dyn JsApprovalHandler>>,
     llm_handler: Option<Arc<dyn JsLlmTopologyHandler>>,
+    web_mirror: Option<(Arc<dyn JsWebRouteMirror>, Arc<dyn JsBridge>)>,
+    pending_web_routes: PendingWebRoutes,
+    pending_web_disposals: PendingWebDisposals,
     host_handler: Option<Arc<dyn JsHostServiceHandler>>,
     stdin: Arc<Mutex<ChildStdin>>,
 ) {
@@ -1139,6 +1214,67 @@ async fn answer_service_call(
                 (Some(handler), Some(callback_id)) => handler.dispose_adapter(&callback_id),
                 (_, None) => Err("invalid llm adapter disposal projection".to_owned()),
                 (None, _) => Err("llm topology service is unavailable".to_owned()),
+            };
+            match outcome {
+                Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
+                Err(message) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+                }
+            }
+        }
+        Some("web/registerRoute") => {
+            let parsed = serde_json::from_value::<JsWebRouteCapture>(
+                frame.get("params").cloned().unwrap_or(Value::Null),
+            );
+            let outcome = match (web_mirror.as_ref(), parsed) {
+                (Some((mirror, bridge)), Ok(capture)) => {
+                    mirror.mirror_route(&capture, bridge.clone())
+                }
+                (_, Err(error)) => Err(format!("invalid web route topology projection: {error}")),
+                (None, Ok(capture)) => {
+                    let mut pending = pending_web_routes
+                        .lock()
+                        .expect("pending web route topology poisoned");
+                    if pending.len() >= MAX_PENDING_WEB_TOPOLOGY_EVENTS {
+                        Err("pending web route topology budget exhausted".to_owned())
+                    } else {
+                        pending.retain(|existing| existing.callback_id != capture.callback_id);
+                        pending.push(capture);
+                        Ok(())
+                    }
+                }
+            };
+            match outcome {
+                Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
+                Err(message) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+                }
+            }
+        }
+        Some("web/disposeRoute") => {
+            let callback_id = frame
+                .get("params")
+                .and_then(|params| params.get("callbackId"))
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            let outcome = match (web_mirror.as_ref(), callback_id) {
+                (Some((mirror, _)), Some(callback_id)) => mirror.dispose_capture(&callback_id),
+                (_, None) => Err("invalid web route disposal projection".to_owned()),
+                (None, Some(callback_id)) => {
+                    pending_web_routes
+                        .lock()
+                        .expect("pending web route topology poisoned")
+                        .retain(|capture| capture.callback_id != callback_id);
+                    let mut pending = pending_web_disposals
+                        .lock()
+                        .expect("pending web route topology poisoned");
+                    if pending.len() >= MAX_PENDING_WEB_TOPOLOGY_EVENTS {
+                        Err("pending web route topology budget exhausted".to_owned())
+                    } else {
+                        pending.push(callback_id);
+                        Ok(())
+                    }
+                }
             };
             match outcome {
                 Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
@@ -1420,7 +1556,16 @@ function scheduleInjectCallback(pending) {
     const previous = currentActivation;
     if (pending.activation) currentActivation = pending.activation;
     try {
-      pending.callback(pending.ctx);
+      const result = pending.callback(pending.ctx);
+      if (result && typeof result.then === 'function') {
+        // Oracle inject bodies may be async fibers. Their eventual rejection is
+        // a plugin activation diagnostic, never a worker-process fatal
+        // unhandled rejection: one plugin must not take every other plugin's
+        // live callbacks down with it.
+        Promise.resolve(result).catch((error) => {
+          writeErr(`cordis async inject callback failed: ${error?.message ?? error}`);
+        });
+      }
     } catch (error) {
       writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
     } finally {
@@ -2412,21 +2557,41 @@ function captureWebRoute(kind, path, route, resourceStyle, auth) {
   // what the selector could have decided.
   const capturedAuth = typeof auth === 'string' ? auth : 'required';
   const activation = currentActivation;
-  if (activation) {
-    activation.webRouteCaptures.push({
-      callbackId,
-      kind,
-      path,
-      auth: capturedAuth,
-      resourceStyle,
-    });
-    activation.disposers.push(() => {
-      webRouteCallbacks.delete(callbackId);
+  const capture = {
+    callbackId,
+    kind,
+    path,
+    auth: capturedAuth,
+    resourceStyle,
+  };
+  // Initial activation captures are mirrored atomically by the host. After
+  // the activation frame has committed, oracle registration still commits
+  // immediately, so the worker pushes the same capture through the topology
+  // service instead of waiting for a snapshot that will never be retaken.
+  let mirroredLive = false;
+  if (activation && !activation.committed) {
+    activation.webRouteCaptures.push(capture);
+  } else {
+    mirroredLive = true;
+    hostServiceCall('web/registerRoute', capture).catch((error) => {
+      writeErr(`web route topology registration failed: ${error?.message ?? error}`);
     });
   }
-  return () => {
+  let disposed = false;
+  const disposeCapture = () => {
+    if (disposed) return;
+    disposed = true;
     webRouteCallbacks.delete(callbackId);
+    if (mirroredLive || activation?.committed) {
+      hostServiceCall('web/disposeRoute', { callbackId }).catch((error) => {
+        writeErr(`web route topology disposal failed: ${error?.message ?? error}`);
+      });
+    }
   };
+  if (activation) {
+    activation.disposers.push(disposeCapture);
+  }
+  return disposeCapture;
 }
 
 function captureWebUpgrade(path, route, auth) {
@@ -3038,6 +3203,97 @@ function makeLlmProjection() {
   return runtime;
 }
 
+function makeConnectionProjection() {
+  const validEndpointSegment = (segment) => /^[A-Za-z0-9_$.-]+$/.test(segment) && segment !== '.' && segment !== '..';
+  const endpointFromApiPath = (path) => {
+    if (typeof path !== 'string' || !path.startsWith('/api/')) return undefined;
+    const endpoint = path.slice('/api/'.length);
+    const segments = endpoint.split('/');
+    if (segments.some((segment) => segment === '' || !validEndpointSegment(segment))) return undefined;
+    return endpoint;
+  };
+  return {
+    __bridgeProjection: 'connection',
+    admit(request) {
+      // The webserver authorization listener is connection.admit in the
+      // oracle composition. Mirrored routes therefore carry the peer fact only
+      // after exactly that decision; reusing it preserves the synchronous
+      // oracle shape without a second credential verification.
+      const peerId = request?.__bridgePeerId;
+      if (typeof peerId !== 'string' || peerId.length === 0) return { rejection: 401 };
+      return { peer: { id: peerId, principal: { kind: 'owner' } } };
+    },
+    requestRejection(request) {
+      const admission = this.admit(request);
+      return 'rejection' in admission ? admission.rejection : undefined;
+    },
+    fetch: {
+      register(route) {
+        // Mirrors packages/client/connection/src/rpc-host.ts assertFetchRoute:
+        // exact routes live below /api, own a non-repeating non-empty method
+        // set, and expose one Fetch closure. The node:http exchange adapts
+        // back into a Fetch Request exactly like the oracle bridge() does.
+        if (!route || typeof route !== 'object') {
+          throw new TypeError('connection.fetch.register expects a route object');
+        }
+        if (endpointFromApiPath(route.path) === undefined) {
+          throw new Error(`connection: invalid exact Fetch route ${JSON.stringify(route.path)}`);
+        }
+        if (!Array.isArray(route.methods) || route.methods.length === 0) {
+          throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} declares no methods`);
+        }
+        const methods = new Set(route.methods);
+        if (methods.size !== route.methods.length) {
+          throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} repeats a method`);
+        }
+        for (const method of methods) {
+          if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') {
+            throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} declares unsupported method ${JSON.stringify(method)}`);
+          }
+        }
+        if (route.requestBody !== 'buffered' && route.requestBody !== 'streaming') {
+          throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} declares invalid requestBody`);
+        }
+        if (typeof route.fetch !== 'function') {
+          throw new TypeError('connection.fetch.register route requires a fetch function');
+        }
+        const handler = async (req, res) => {
+          if (!methods.has(req.method)) {
+            res.writeHead(404, { 'content-type': 'text/plain' });
+            res.end('not found');
+            return;
+          }
+          const headers = new Headers();
+          for (const [name, raw] of Object.entries(req.headers ?? {})) {
+            for (const value of Array.isArray(raw) ? raw : [raw]) {
+              try { headers.append(name, String(value)); } catch { /* the socket already admitted this header */ }
+            }
+          }
+          const chunks = [];
+          for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+          const body = chunks.length === 0 ? undefined : Buffer.concat(chunks);
+          const target = (() => {
+            try { return new URL(req.url, 'http://127.0.0.1').href; } catch { return 'http://127.0.0.1/'; }
+          })();
+          const init = { method: req.method, headers };
+          if (req.method !== 'GET' && req.method !== 'HEAD' && body !== undefined) init.body = body;
+          const request = new Request(target, init);
+          const response = await route.fetch(request);
+          const outHeaders = {};
+          response.headers.forEach((value, name) => { outHeaders[name] = value; });
+          res.writeHead(response.status, outHeaders);
+          const bytes = Buffer.from(await response.arrayBuffer());
+          res.end(bytes);
+        };
+        const dispose = captureWebRoute('exact', route.path, { handler }, false, 'required');
+        return async () => {
+          dispose();
+        };
+      },
+    },
+  };
+}
+
 function makeWebServerProjection(scope) {
   const startup = scope?.services?.webStartup ?? {};
   const configuredPort = typeof startup.port === 'number' ? startup.port : 3080;
@@ -3438,6 +3694,10 @@ function installBridgeProjections(scope, scopeServices) {
     serviceRegistry.webServer = makeWebServerProjection(scope);
     serviceOwners.set('webServer', 'bridge-projection');
   }
+  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+    serviceRegistry.connection = makeConnectionProjection();
+    serviceOwners.set('connection', 'bridge-projection');
+  }
   if (names.includes('llm') && serviceRegistry.llm === undefined) {
     serviceRegistry.llm = makeLlmProjection();
     serviceOwners.set('llm', 'bridge-projection');
@@ -3809,6 +4069,7 @@ async function handleActivate(params) {
     toolCaptures: [],
     promptSectionCaptures: [],
     webRouteCaptures: [],
+    committed: false,
     webIndexTapCaptures: [],
     llmAdapterCaptures: [],
     llmDirectoryCaptures: [],
@@ -4243,6 +4504,7 @@ async function handleActivate(params) {
     throw err;
   }
 
+  activation.committed = true;
   activations.set(activationId, activation);
   return {
     activationId,
@@ -4614,6 +4876,7 @@ async function handleInvokeWebRoute(params) {
       init.body = bodyBytes;
     }
     const request = new Request(url, init);
+    Object.defineProperty(request, '__bridgePeerId', { value: facts?.peerId, configurable: true });
     const response = await route.resource(request, undefined);
     return await serializeWebRouteResponse(response);
   }
@@ -4627,6 +4890,7 @@ async function handleInvokeWebRoute(params) {
       }
     })();
     const { req, res, state, settled } = makeSyntheticNodeExchange(method, target, headerList, bodyBytes);
+    Object.defineProperty(req, '__bridgePeerId', { value: facts?.peerId, configurable: true });
     let thrown;
     try {
       await route.handler(req, res, undefined);

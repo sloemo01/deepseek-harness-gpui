@@ -153,6 +153,13 @@ mod server {
         State(state): State<Arc<HostState>>,
         request: Request,
     ) -> Response {
+        serve_webserver_route(state, request).await
+    }
+
+    /// Dispatch one request through the composition webserver. This is shared
+    /// by the Axum fallback and by `/api` dispatch when a plugin route is a
+    /// longer/more specific match than the host-native unary transport.
+    pub(crate) async fn serve_webserver_route(state: Arc<HostState>, request: Request) -> Response {
         let Some(webserver) = state.webserver.clone() else {
             return axum::http::StatusCode::NOT_FOUND.into_response();
         };
@@ -456,6 +463,17 @@ mod server {
                     auth: anonymous,
                 })
                 .unwrap();
+            let _api_seat = server
+                .register_handler_resource(WebResourceRoute {
+                    kind: WebRouteKind::Exact,
+                    path: "/api/plugin-route".into(),
+                    resource: resource(|_, _| async {
+                        WebResponse::new(200, b"plugin-api-served".to_vec())
+                            .header("content-type", "text/plain")
+                    }),
+                    auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+                })
+                .unwrap();
             let state = Arc::new(HostState::default().with_webserver(server));
             let (stop, shutdown) = oneshot::channel::<()>();
             let host = tokio::spawn(serve_until(
@@ -495,6 +513,17 @@ mod server {
             )
             .await;
             assert!(response.starts_with("HTTP/1.1 404"), "{response}");
+
+            // An explicit plugin route below /api is a more specific owner than
+            // the host-native unary transport: it reaches the webserver table
+            // before unary admission rather than being swallowed by /api/{*endpoint}.
+            let response = raw_http(
+                address,
+                "POST /api/plugin-route HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            )
+            .await;
+            assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+            assert!(response.ends_with("plugin-api-served"), "{response}");
 
             // Host-native routes still win over the plugin dispatch fallback.
             let response = raw_http(
