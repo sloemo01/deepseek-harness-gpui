@@ -217,6 +217,34 @@ pub struct SessionProjectionBaseline {
     pub values: SessionProjectionValues,
 }
 
+/// Base64-encoded browser image input accompanying a command invocation.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EncodedImageAttachment {
+    pub media_type: ImageMediaType,
+    pub data: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+/// One browser-submitted command attachment: encoded image input or a staged
+/// file receipt. This is the exact `submittedAttachments` element shape of
+/// the oracle `commands.execute` Remote method; forwarding it performs no
+/// validation or receipt resolution in the client.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all_fields = "camelCase")]
+pub enum CommandSubmitAttachment {
+    #[serde(rename = "image")]
+    Image {
+        media_type: ImageMediaType,
+        data: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+    },
+    #[serde(rename = "file")]
+    File { receipt_id: String },
+}
+
 /// Browser-submitted prompt content.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(
