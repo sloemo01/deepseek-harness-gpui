@@ -1018,12 +1018,19 @@ impl AgentHostFacade for LiveAgentHost {
                 request.session_id
             )));
         }
+        // Oracle parity: `endSeq` is `min(boundary + 1, persistedEventCount)`,
+        // which legitimately trails the inherited count when the source log
+        // was balanced with synthetic interrupted-turn closers past its
+        // durable prefix (a writer crashed mid-turn). The sharing backend
+        // persists the child's private suffix after `endSeq`; only an end
+        // beyond the inherited cut is incoherent, because the shared parent
+        // prefix would then carry events the child never inherits.
         if let (Some((_, parent_end)), Some(inherited)) =
             (&request.parent_source, request.inherited_event_count)
-            && *parent_end != inherited
+            && *parent_end > inherited
         {
             return Err(AgentServiceFailure::Internal(format!(
-                "parent source end {parent_end} does not match inherited event count {inherited}"
+                "parent source end {parent_end} exceeds inherited event count {inherited}"
             )));
         }
         let seed_events = request
@@ -1496,6 +1503,61 @@ mod tests {
         assert_eq!(child.header().parent_session, None);
         assert!(child.header().is_seeded);
         assert_eq!(child.events()[inherited].event_type, "session/end-seed");
+    }
+
+    #[tokio::test]
+    async fn seeded_create_accepts_parent_end_trailing_the_inherited_count() {
+        // Oracle parity: endSeq is min(boundary + 1, persistedEventCount) and
+        // legitimately trails the inherited count when the source was balanced
+        // with synthetic interrupted-turn closers past its durable prefix.
+        let (host, _) = harness();
+        let parent = LiveSession::new(core_header("parent"), vec![]).unwrap();
+        parent
+            .append(SessionEventInput {
+                kind: "turn/start".into(),
+                data: json!({ "turn": 1 }),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: Some(10),
+            })
+            .unwrap();
+        parent
+            .append(SessionEventInput {
+                kind: "turn/end".into(),
+                data: json!({ "turn": 1, "reason": { "kind": "completed" } }),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: Some(11),
+            })
+            .unwrap();
+        let seed = build_fork_seed_events(&parent.events(), 1).unwrap();
+        let inherited = parent.events().len();
+        let wire_seed = seed.iter().map(core_event_to_wire).collect::<Vec<_>>();
+        let mut request = composition("child-trailing");
+        request.seed_events = Some(wire_seed);
+        request.parent_source = Some(("parent".into(), inherited - 1));
+        request.inherited_event_count = Some(inherited);
+        request.is_seeded = true;
+        host.create_agent(request)
+            .await
+            .expect("an end seq below the inherited count is a valid crash-balanced fork");
+
+        let mut incoherent = composition("child-incoherent");
+        incoherent.seed_events = Some(seed.iter().map(core_event_to_wire).collect::<Vec<_>>());
+        incoherent.parent_source = Some(("parent".into(), inherited + 1));
+        incoherent.inherited_event_count = Some(inherited);
+        incoherent.is_seeded = true;
+        let result = host.create_agent(incoherent).await;
+        let error = match result {
+            Ok(_) => panic!("an end seq beyond the inherited cut is incoherent"),
+            Err(error) => error,
+        };
+        assert!(
+            matches!(error, AgentServiceFailure::Internal(ref message) if message.contains("exceeds inherited event count")),
+            "unexpected failure: {error}"
+        );
     }
 
     #[tokio::test]
