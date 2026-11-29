@@ -28,6 +28,7 @@ use dsh_boot_app_boot::units::u093a::{
     read_profile_compatibility, read_profile_manifest, read_profile_version_exemptions,
     resolve_bundle_dir, set_profile_version_exemption, write_profile_bundles,
 };
+use dsh_boot_app_boot::units::u093d::{PluginPackages, PluginPackagesConfig};
 use dsh_cordis::events::{EVENT_PLANE_SERVICE_KEY, EventPlane};
 use dsh_cordis::js_bridge::JsServiceValue;
 use dsh_cordis::{Context as CordisContext, Plugin};
@@ -588,6 +589,7 @@ impl PluginManager {
         names.extend(installation_dependencies.keys().cloned());
         names.extend(catalog.keys().cloned());
         let exemptions = read_profile_version_exemptions(&self.config.profile_dir);
+        let packages = PluginPackages::new(PluginPackagesConfig { resolution: None });
         let mut bundles = Vec::new();
         for name in names {
             let installed = recorded.contains_key(&name);
@@ -644,6 +646,12 @@ impl PluginManager {
                         BundleAvailability::Profile
                     };
                     if info.bundle().is_some() {
+                        if meta.is_none() {
+                            meta = url::Url::from_file_path(package_dir.join("package.json"))
+                                .ok()
+                                .and_then(|parent| packages.meta_of(&name, parent.as_str()))
+                                .and_then(|meta| serde_json::to_value(meta).ok());
+                        }
                         version = info.version.clone();
                         description = info
                             .extra
@@ -2651,6 +2659,44 @@ mod tests {
         for file in ["package.json", "cordis.yml"] {
             fs::copy(source.join(file), target.join(file)).expect("copy profile bundle payload");
         }
+    }
+
+    #[test]
+    fn shipped_bundle_lists_package_owned_display_metadata() {
+        let (root, config) = fixture();
+        let name = "@example/metadata-bundle";
+        write_bundle(&root, name);
+        let package = root.path().join("node_modules").join(name);
+        fs::write(
+            package.join("package.json"),
+            serde_json::json!({
+                "name": name,
+                "version": "0.1.0",
+                "exports": {
+                    "./package.json": "./package.json",
+                    "./locale/*.json": "./locale/*.json"
+                },
+                "icon": "./icon.svg",
+                "dsh": {"bundle": {"patch": "cordis.yml"}}
+            }).to_string(),
+        ).unwrap();
+        fs::create_dir(package.join("locale")).unwrap();
+        fs::write(
+            package.join("locale/en.json"),
+            r#"{"meta":{"title":"Fixture bundle","description":"Fixture description"}}"#,
+        ).unwrap();
+        fs::write(package.join("icon.svg"), r#"<svg xmlns="http://www.w3.org/2000/svg"/>"#).unwrap();
+        fs::write(
+            &config.install_anchor,
+            format!(r#"{{"name":"installation","dependencies":{{"{name}":"0.1.0"}}}}"#),
+        )
+        .unwrap();
+
+        let rows = PluginManager::new(config).list_bundles().unwrap();
+        let meta = rows.iter().find(|row| row.name == name).unwrap().meta.as_ref().unwrap();
+        assert_eq!(meta["title"]["en"], "Fixture bundle");
+        assert_eq!(meta["description"]["en"], "Fixture description");
+        assert!(meta["icon"].as_str().unwrap().starts_with("data:image/svg+xml;base64,"));
     }
 
     #[tokio::test]

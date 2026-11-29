@@ -3089,6 +3089,7 @@ dependencies = [
 name = "dsh-client-ui-plugin-manager"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
  "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",

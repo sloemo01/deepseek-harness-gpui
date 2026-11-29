@@ -37,6 +37,7 @@ pub const HIDDEN_BUNDLES: &[&str] = &[
 /// Optional bundles ranked first, in exactly the Web page's order.
 pub const EXTENSION_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-experimental-voice-input-bundle",
+    "@deepseek-ai/dsh-read-aloud-bundle",
     "@deepseek-ai/dsh-experimental-plugin-market-bundle",
     "@deepseek-ai/dsh-experimental-auto-review",
 ];
