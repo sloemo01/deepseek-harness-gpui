@@ -2941,9 +2941,6 @@ impl BrowserBackend {
         &self,
         request: WorkspaceCreateRequest,
     ) -> Result<Value, RemoteFailure> {
-        if request.path.trim().is_empty() {
-            return Err(bad_request("workspace/create requires a non-empty path"));
-        }
         let _mutation = self.workspace_mutations.lock().await;
         let invalid_path = |error: WorkspaceError| {
             let mut details = serde_json::Map::new();
@@ -3387,10 +3384,6 @@ impl BrowserBackend {
         }
         items.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
         encode(SessionListValue { items })
-    }
-
-    async fn workspace_state(&self) -> Result<Value, RemoteFailure> {
-        encode(self.baseline())
     }
 
     async fn session_search(&self, request: SessionSearchRequest) -> Result<Value, RemoteFailure> {
@@ -4382,13 +4375,6 @@ pub fn compose_dispatcher_with_backend_and_llm(
                     .workspace_initialize_default(invocation.signal.clone())
                     .await
             })
-        })
-    });
-    register_unary(&mut dispatcher, "workspace", "state", vec![], {
-        let backend = backend.clone();
-        Arc::new(move |_args, _invocation| {
-            let backend = backend.clone();
-            Box::pin(async move { backend.workspace_state().await })
         })
     });
     register_unary(&mut dispatcher, "workspace", "create", vec!["request"], {
@@ -7374,6 +7360,204 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(again, value);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn workspace_unary_surface_matches_oracle_exactly() {
+        let root = labeled_root("workspace-oracle-surface");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let endpoints = dispatcher
+            .unary_endpoints()
+            .into_iter()
+            .filter(|endpoint| endpoint.starts_with("workspace/"))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            endpoints,
+            vec![
+                "workspace/archiveSession",
+                "workspace/create",
+                "workspace/delete",
+                "workspace/initializeDefault",
+                "workspace/insertBefore",
+                "workspace/insertSessionBefore",
+                "workspace/pinSession",
+                "workspace/rename",
+                "workspace/unarchiveSession",
+                "workspace/unpinSession",
+            ]
+        );
+        assert!(
+            !dispatcher.claims_endpoint("workspace/state"),
+            "workspace/state is not an oracle Remote endpoint; workspace/follow owns state transport"
+        );
+
+        for path in ["", "   "] {
+            let invalid = invoke(
+                &dispatcher,
+                "workspace",
+                "create",
+                json!({"request": {"path": path}}),
+            )
+            .await
+            .unwrap_err();
+            assert_eq!(invalid.code, "workspace/invalid-path");
+            assert_eq!(invalid.details["path"], json!(path));
+        }
+        let missing_path = root.join("missing");
+        let missing = invoke(
+            &dispatcher,
+            "workspace",
+            "create",
+            json!({"request": {"path": missing_path.display().to_string()}}),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(missing.code, "workspace/invalid-path");
+        assert_eq!(
+            missing.details["path"],
+            json!(missing_path.display().to_string())
+        );
+        assert!(!missing_path.exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn workspace_archive_pin_and_session_reorder_routes_match_oracle() {
+        let root = labeled_root("workspace-archive-pin-routes");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let workspace_path = root.join("workspace");
+        std::fs::create_dir_all(&workspace_path).unwrap();
+        let created = invoke(
+            &dispatcher,
+            "workspace",
+            "create",
+            json!({"request": {"path": workspace_path.display().to_string()}}),
+        )
+        .await
+        .unwrap();
+        let workspace_id = created["workspace"]["workspaceId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        for session_id in ["session-one", "session-two"] {
+            backend
+                .session_create(SessionCreateRequest {
+                    workspace_id: Some(workspace_id.clone().into()),
+                    cwd: None,
+                    session_id: Some(session_id.into()),
+                    agent_preset: None,
+                })
+                .await
+                .unwrap();
+        }
+
+        let reordered = invoke(
+            &dispatcher,
+            "workspace",
+            "insertSessionBefore",
+            json!({"request": {"workspaceId": workspace_id, "sessionId": "session-two", "beforeSessionId": "session-one"}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            reordered["workspace"]["sessionIds"],
+            json!(["session-two", "session-one"])
+        );
+        let invalid_move = invoke(
+            &dispatcher,
+            "workspace",
+            "insertSessionBefore",
+            json!({"request": {"workspaceId": workspace_id, "sessionId": "session-one", "beforeSessionId": "missing-anchor"}}),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(invalid_move.code, "workspace/move-invalid");
+        assert_eq!(
+            invalid_move.details["beforeSessionId"],
+            json!("missing-anchor")
+        );
+
+        let unknown_archive = invoke(
+            &dispatcher,
+            "workspace",
+            "archiveSession",
+            json!({"request": {"sessionId": "unknown-session"}}),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(unknown_archive.code, "session/not-found");
+        assert_eq!(
+            unknown_archive.details["sessionId"],
+            json!("unknown-session")
+        );
+
+        let archived = invoke(
+            &dispatcher,
+            "workspace",
+            "archiveSession",
+            json!({"request": {"sessionId": "session-one"}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(archived, json!({"archivedSessionIds": ["session-one"]}));
+        let archived_pin = invoke(
+            &dispatcher,
+            "workspace",
+            "pinSession",
+            json!({"request": {"sessionId": "session-one"}}),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(archived_pin.code, "gateway/bad-request");
+        let unarchived = invoke(
+            &dispatcher,
+            "workspace",
+            "unarchiveSession",
+            json!({"request": {"sessionId": "session-one"}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(unarchived, json!({"archivedSessionIds": []}));
+
+        let pinned = invoke(
+            &dispatcher,
+            "workspace",
+            "pinSession",
+            json!({"request": {"sessionId": "session-one"}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(pinned, json!({"pinnedSessionIds": ["session-one"]}));
+        let rearchive = invoke(
+            &dispatcher,
+            "workspace",
+            "archiveSession",
+            json!({"request": {"sessionId": "session-one"}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(rearchive, json!({"archivedSessionIds": ["session-one"]}));
+        let pinned_after_archive = invoke(
+            &dispatcher,
+            "workspace",
+            "unpinSession",
+            json!({"request": {"sessionId": "session-one"}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(pinned_after_archive, json!({"pinnedSessionIds": []}));
+        let unpinned_unknown_idempotent = invoke(
+            &dispatcher,
+            "workspace",
+            "unpinSession",
+            json!({"request": {"sessionId": "unknown-session"}}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(unpinned_unknown_idempotent, json!({"pinnedSessionIds": []}));
         std::fs::remove_dir_all(root).unwrap();
     }
 
