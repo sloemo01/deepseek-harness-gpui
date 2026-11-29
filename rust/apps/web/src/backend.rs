@@ -59,7 +59,6 @@ use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCa
 use dsh_api_terminal_controller::units::u004b::types::{
     TerminalCreateRequest, TerminalInput, TerminalRetentionFrame,
 };
-use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
     WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
@@ -86,6 +85,7 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
+use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_session_session_persistence::{
@@ -1330,6 +1330,37 @@ fn settings_cancellation(
         forwarded.cancel();
     });
     ScopedSettingsCancellation {
+        token,
+        forward_task,
+    }
+}
+
+struct ScopedLlmCancellation {
+    token: TokioCancellationToken,
+    forward_task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for ScopedLlmCancellation {
+    fn drop(&mut self) {
+        self.forward_task.abort();
+        self.token.cancel();
+    }
+}
+
+fn llm_cancellation(
+    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+) -> ScopedLlmCancellation {
+    let token = TokioCancellationToken::new();
+    if signal.is_cancelled() {
+        token.cancel();
+    }
+    let gateway = signal.clone();
+    let forwarded = token.clone();
+    let forward_task = tokio::spawn(async move {
+        gateway.wait().await;
+        forwarded.cancel();
+    });
+    ScopedLlmCancellation {
         token,
         forward_task,
     }
@@ -4620,7 +4651,7 @@ pub fn compose_dispatcher_with_backend_and_llm(
         vec!["settingsNs", "request"],
         {
             let llm = llm.clone();
-            Arc::new(move |args, _invocation| {
+            Arc::new(move |args, invocation| {
                 let llm = llm.clone();
                 Box::pin(async move {
                     let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
@@ -4640,16 +4671,19 @@ pub fn compose_dispatcher_with_backend_and_llm(
                         .map_err(|error| bad_request(error.to_string()))?
                         .unwrap_or_default();
                     let base_url = request.base_url.clone();
-                    llm.discover_models(&settings_ns, request, None)
+                    let cancellation = llm_cancellation(&invocation.signal);
+                    llm.discover_models(&settings_ns, request, Some(cancellation.token.clone()))
                         .await
                         .map_err(|error| {
+                            let mut details = serde_json::Map::new();
+                            details.insert("settingsNs".into(), Value::String(settings_ns));
+                            if let Some(base_url) = base_url {
+                                details.insert("baseURL".into(), Value::String(base_url));
+                            }
                             RemoteFailure::with_details(
                                 "llm/model-discovery-rejected",
                                 error.failure.message,
-                                json!({"settingsNs": settings_ns, "baseURL": base_url})
-                                    .as_object()
-                                    .expect("details object")
-                                    .clone(),
+                                details,
                             )
                         })
                         .and_then(|models| encode(models))

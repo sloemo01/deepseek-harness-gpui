@@ -652,10 +652,8 @@ impl DeepSeekAccountPlugin {
                             serde_json::to_value(info)
                                 .ok()
                                 .and_then(|value| {
-                                    serde_json::from_value::<canonical_types::LlmDiscoveredModel>(
-                                        value,
-                                    )
-                                    .ok()
+                                    serde_json::from_value::<canonical_types::LlmModelInfo>(value)
+                                        .ok()
                                 })
                                 .ok_or_else(|| {
                                     LlmError::new(
@@ -668,14 +666,14 @@ impl DeepSeekAccountPlugin {
                     Ok(out)
                 })
                     as deepseek::types::BoxFutureSend<
-                        Result<Vec<canonical_types::LlmDiscoveredModel>, LlmError>,
+                        Result<Vec<canonical_types::LlmModelInfo>, LlmError>,
                     >
             })
                 as Arc<
                     dyn Fn(
                             String,
                         ) -> deepseek::types::BoxFutureSend<
-                            Result<Vec<canonical_types::LlmDiscoveredModel>, LlmError>,
+                            Result<Vec<canonical_types::LlmModelInfo>, LlmError>,
                         > + Send
                         + Sync,
                 >
@@ -684,7 +682,6 @@ impl DeepSeekAccountPlugin {
         let registration = register_deepseek_provider(
             &runtime,
             PROVIDER,
-            PLUGIN_NAME,
             DeepSeekProviderDependencies {
                 provider_name: DISPLAY_NAME.into(),
                 client_version: self.client_version.clone(),
