@@ -643,9 +643,22 @@ fn parse_workspace(value: &Value) -> Option<WorkspaceRow> {
 }
 
 const WORKSPACE_VIEW_STORAGE_KEY: &str = "dsh.workspace.view.v5";
+const TERMINAL_SHELL_STORAGE_KEY: &str = "dsh.terminal.shell";
 
 fn browser_local_storage() -> Option<web_sys::Storage> {
     web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+}
+
+fn load_terminal_shell_preference() -> String {
+    browser_local_storage()
+        .and_then(|storage| storage.get_item(TERMINAL_SHELL_STORAGE_KEY).ok().flatten())
+        .unwrap_or_default()
+}
+
+fn remember_terminal_shell_preference(path: &str) {
+    if let Some(storage) = browser_local_storage() {
+        let _ = storage.set_item(TERMINAL_SHELL_STORAGE_KEY, path);
+    }
 }
 
 fn load_workspace_expansion() -> Vec<(String, bool)> {
@@ -1085,6 +1098,13 @@ struct SidebarTerminalState {
     max_cols: usize,
     max_rows: usize,
     scrollback: usize,
+    cols: usize,
+    rows: usize,
+    origin: String,
+    control: String,
+    sandbox_mode: Option<String>,
+    input_window_max_bytes: Option<usize>,
+    input_window_frame_overhead_bytes: usize,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -1176,10 +1196,15 @@ const MAX_SIDEBAR_FILE_ENTRIES: usize = 512;
 const MAX_TERMINAL_SCREEN_CHARS: usize = 32_768;
 
 struct BrowserResizeObservation {
-    #[allow(dead_code)]
     observer: web_sys::ResizeObserver,
     #[allow(dead_code)]
     callback: Closure<dyn FnMut()>,
+}
+
+impl Drop for BrowserResizeObservation {
+    fn drop(&mut self) {
+        self.observer.disconnect();
+    }
 }
 
 type BrowserResizeSlot = StoredValue<Vec<BrowserResizeObservation>, LocalStorage>;
@@ -1368,9 +1393,11 @@ struct ShellState {
     rightbar_expanded: RwSignal<bool>,
     rightbar_fullscreen: RwSignal<bool>,
     rightbar_split: RwSignal<bool>,
+    rightbar_split_ratio: RwSignal<f64>,
     rightbar_tabs: RwSignal<Vec<RightSidebarTab>>,
     rightbar_tab_menu: RwSignal<Option<RightbarTabMenuState>>,
     rightbar_file_menu: RwSignal<Option<RightbarFileMenuState>>,
+    terminal_title_editing: RwSignal<Option<String>>,
     guide_unpinned: RwSignal<Vec<String>>,
     terminal_attachments: RwSignal<Vec<(String, String)>>,
     plan_previews_opened: RwSignal<Vec<String>>,
@@ -10028,7 +10055,26 @@ async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
         }
     });
     let terminal_id = format!("web-terminal-{}", Uuid::new_v4());
-    let shell_path = state.terminal_shell.get_untracked();
+    let mut shell_path = state.terminal_shell.get_untracked();
+    if shell_path.is_empty() {
+        if let Ok(shells) = unary_call("terminal/shells", json!({"agentId": session_id})).await {
+            let rows = shells.as_array().cloned().unwrap_or_default();
+            shell_path = rows
+                .iter()
+                .filter_map(|row| row.get("path").and_then(Value::as_str))
+                .find(|path| *path == load_terminal_shell_preference())
+                .or_else(|| {
+                    rows.first()
+                        .and_then(|row| row.get("path").and_then(Value::as_str))
+                })
+                .unwrap_or_default()
+                .to_owned();
+            if !shell_path.is_empty() {
+                remember_terminal_shell_preference(&shell_path);
+                state.terminal_shell.set(shell_path.clone());
+            }
+        }
+    }
     let mut terminal_request = json!({"id": terminal_id, "cols": 80.min(max_cols).max(2), "rows": 24.min(max_rows).max(1)});
     if !shell_path.is_empty() {
         terminal_request["shellPath"] = json!(shell_path);
@@ -10055,6 +10101,11 @@ async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
                     terminal.status = "connecting".to_owned();
                     terminal.terminal_id = Some(id);
                     terminal.title = title;
+                    let next_title = apply_terminal_info(terminal, &value);
+                    if let Some(next_title) = next_title {
+                        terminal.title = next_title.clone();
+                        tab.title = next_title;
+                    }
                     terminal.screen = "\n".to_owned();
                     terminal.writable = true;
                     terminal.error = None;
@@ -10064,7 +10115,15 @@ async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
         Err(error) => update_rightbar_tab(state, &tab_id, |tab| {
             if let Some(terminal) = &mut tab.terminal {
                 terminal.status = "error".to_owned();
-                terminal.error = Some(error);
+                if error.to_ascii_lowercase().contains("limit") {
+                    terminal.issue = Some("terminalLimit".to_owned());
+                    terminal.error = Some(copy_value(
+                        &state.locale.get_untracked(),
+                        "sidebarTerminal:terminalLimit",
+                    ));
+                } else {
+                    terminal.error = Some(error);
+                }
             }
         }),
     }
@@ -10250,11 +10309,87 @@ fn append_terminal_output(screen: &mut String, data: &str) {
     }
 }
 
-fn apply_terminal_frame(state: ShellState, tab_id: &str, frame: &Value) {
+fn terminal_input_window(frame: &Value) -> (Option<usize>, usize) {
+    let window = frame
+        .get("inputWindow")
+        .or_else(|| frame.get("input_window"));
+    (
+        window
+            .and_then(|window| window.get("maxBytes"))
+            .and_then(Value::as_u64)
+            .map(|value| value as usize),
+        window
+            .and_then(|window| window.get("frameOverheadBytes"))
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as usize,
+    )
+}
+
+fn apply_terminal_info(terminal: &mut SidebarTerminalState, info: &Value) -> Option<String> {
+    let title = info.get("title").and_then(Value::as_str).map(str::to_owned);
+    if let Some(title) = title.as_ref() {
+        terminal.title = title.clone();
+    }
+    terminal.process_state = info
+        .get("state")
+        .and_then(Value::as_str)
+        .unwrap_or("running")
+        .to_owned();
+    terminal.exit_code = info.get("exitCode").and_then(Value::as_i64);
+    terminal.cols = info
+        .get("cols")
+        .and_then(Value::as_u64)
+        .unwrap_or(terminal.cols as u64) as usize;
+    terminal.rows = info
+        .get("rows")
+        .and_then(Value::as_u64)
+        .unwrap_or(terminal.rows as u64) as usize;
+    terminal.origin = info
+        .get("origin")
+        .and_then(Value::as_str)
+        .unwrap_or("user")
+        .to_owned();
+    terminal.control = info
+        .get("control")
+        .and_then(Value::as_str)
+        .unwrap_or("user")
+        .to_owned();
+    terminal.sandbox_mode = info
+        .get("sandboxMode")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    if let Some(error) = info.get("error").and_then(Value::as_str) {
+        terminal.error = Some(error.to_owned());
+    }
+    title
+}
+
+fn fail_terminal_issue(state: ShellState, tab_id: &str, issue: &'static str) {
+    update_rightbar_tab(state, tab_id, |tab| {
+        if let Some(terminal) = &mut tab.terminal {
+            terminal.status = "failed".to_owned();
+            terminal.issue = Some(issue.to_owned());
+            terminal.error = Some(copy_value(
+                &state.locale.get_untracked(),
+                match issue {
+                    "inputFull" => "sidebarTerminal:inputFull",
+                    "attachmentEnded" => "sidebarTerminal:attachmentEnded",
+                    "invalidOutput" => "sidebarTerminal:invalidOutput",
+                    "terminalLimit" => "sidebarTerminal:terminalLimit",
+                    _ => "sidebarTerminal:unavailable",
+                },
+            ));
+            terminal.writable = false;
+        }
+    });
+}
+
+fn apply_terminal_frame(state: ShellState, tab_id: &str, frame: &Value) -> bool {
     let kind = frame
         .get("type")
         .and_then(Value::as_str)
         .unwrap_or_default();
+    let mut valid = true;
     update_rightbar_tab(state, tab_id, |tab| {
         let Some(terminal) = &mut tab.terminal else {
             return;
@@ -10273,16 +10408,15 @@ fn apply_terminal_frame(state: ShellState, tab_id: &str, frame: &Value) {
                     .get("writable")
                     .and_then(Value::as_bool)
                     .unwrap_or(false);
-                if let Some(title) = frame.pointer("/info/title").and_then(Value::as_str) {
-                    terminal.title = title.to_owned();
-                    tab.title = title.to_owned();
+                let next_title = frame
+                    .get("info")
+                    .and_then(|info| apply_terminal_info(terminal, info));
+                if let Some(title) = next_title {
+                    tab.title = title;
                 }
-                terminal.process_state = frame
-                    .pointer("/info/state")
-                    .and_then(Value::as_str)
-                    .unwrap_or("running")
-                    .to_owned();
-                terminal.exit_code = frame.pointer("/info/exitCode").and_then(Value::as_i64);
+                let (window_max, window_overhead) = terminal_input_window(frame);
+                terminal.input_window_max_bytes = window_max;
+                terminal.input_window_frame_overhead_bytes = window_overhead;
                 terminal.error = None;
                 terminal.issue = None;
             }
@@ -10296,18 +10430,11 @@ fn apply_terminal_frame(state: ShellState, tab_id: &str, frame: &Value) {
                     .get("writable")
                     .and_then(Value::as_bool)
                     .unwrap_or(terminal.writable);
-                if let Some(title) = frame.pointer("/info/title").and_then(Value::as_str) {
-                    terminal.title = title.to_owned();
-                    tab.title = title.to_owned();
-                }
-                terminal.process_state = frame
-                    .pointer("/info/state")
-                    .and_then(Value::as_str)
-                    .unwrap_or("running")
-                    .to_owned();
-                terminal.exit_code = frame.pointer("/info/exitCode").and_then(Value::as_i64);
-                if let Some(error) = frame.pointer("/info/error").and_then(Value::as_str) {
-                    terminal.error = Some(error.to_owned());
+                let next_title = frame
+                    .get("info")
+                    .and_then(|info| apply_terminal_info(terminal, info));
+                if let Some(title) = next_title {
+                    tab.title = title;
                 }
             }
             "ack" => {
@@ -10315,9 +10442,10 @@ fn apply_terminal_frame(state: ShellState, tab_id: &str, frame: &Value) {
                     terminal.writable = false;
                 }
             }
-            _ => {}
+            _ => valid = false,
         }
     });
+    valid
 }
 
 async fn attach_sidebar_terminal(
@@ -10326,7 +10454,7 @@ async fn attach_sidebar_terminal(
     terminal_id: String,
     sender_signal: RwSignal<Option<mpsc::UnboundedSender<Value>>>,
     input_acknowledged: RwSignal<u64>,
-    input_inflight: RwSignal<Vec<(u64, usize)>>,
+    input_inflight: RwSignal<Vec<(u64, usize, usize)>>,
 ) {
     update_rightbar_tab(state, &tab_id, |tab| {
         if let Some(terminal) = &mut tab.terminal {
@@ -10371,6 +10499,8 @@ async fn attach_sidebar_terminal(
     };
     let (sender, mut receiver) = mpsc::unbounded::<Value>();
     sender_signal.set(Some(sender));
+    let mut generation_started = false;
+    let mut output_sequence = 0_u64;
     'outer: loop {
         while let Ok(command) = receiver.try_recv() {
             if let Err(error) = stream.push_uplink(Some(command)) {
@@ -10395,15 +10525,56 @@ async fn attach_sidebar_terminal(
         let Some(frame) = frame else { continue };
         match frame {
             Ok(Some(Some(value))) => {
-                if value.get("type").and_then(Value::as_str) == Some("ack") {
-                    if let Some(sequence) = value.get("sequence").and_then(Value::as_u64) {
-                        input_acknowledged.set(sequence);
-                        input_inflight.update(|pending| {
-                            pending.retain(|(pending_sequence, _)| *pending_sequence > sequence)
-                        });
+                let kind = value
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
+                let mut ordered = match kind {
+                    "snapshot" if !generation_started => {
+                        generation_started = true;
+                        output_sequence =
+                            value.get("sequence").and_then(Value::as_u64).unwrap_or(0);
+                        true
                     }
+                    "output" if generation_started => {
+                        let sequence = value.get("sequence").and_then(Value::as_u64).unwrap_or(0);
+                        if sequence == output_sequence + 1 {
+                            output_sequence = sequence;
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    "state" => true,
+                    "ack" => {
+                        let sequence = value.get("sequence").and_then(Value::as_u64).unwrap_or(0);
+                        let expected = input_acknowledged.get_untracked() + 1;
+                        let mut acknowledged_pending = false;
+                        input_inflight.update(|pending| {
+                            if let Some(position) = pending
+                                .iter()
+                                .position(|(pending_sequence, _, _)| *pending_sequence == sequence)
+                            {
+                                pending.remove(position);
+                                acknowledged_pending = true;
+                            }
+                        });
+                        if sequence == expected && acknowledged_pending {
+                            input_acknowledged.set(sequence);
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    _ => false,
+                };
+                if ordered {
+                    ordered = apply_terminal_frame(state, &tab_id, &value);
                 }
-                apply_terminal_frame(state, &tab_id, &value);
+                if !ordered {
+                    fail_terminal_issue(state, &tab_id, "invalidOutput");
+                    break;
+                }
             }
             Ok(Some(None)) => {}
             Ok(None) => break,
@@ -10456,14 +10627,40 @@ fn terminal_grid_dimensions(
     Some((cols.min(max_cols.max(2)), rows.min(max_rows.max(1))))
 }
 
-fn send_terminal_resize(
+fn terminal_frame_cost(command: &Value, overhead: usize) -> usize {
+    command.to_string().len().saturating_add(overhead)
+}
+
+fn terminal_input_budget_exceeded(
+    terminal: &SidebarTerminalState,
+    input_inflight: &[(u64, usize, usize)],
+    input_bytes: usize,
+    frame_bytes: usize,
+) -> bool {
+    let unacknowledged_input = input_inflight
+        .iter()
+        .map(|(_, bytes, _)| *bytes)
+        .sum::<usize>();
+    let buffered = input_inflight
+        .iter()
+        .map(|(_, _, bytes)| *bytes)
+        .sum::<usize>();
+    unacknowledged_input.saturating_add(input_bytes) > terminal.max_input_bytes.max(1)
+        || buffered.saturating_add(frame_bytes) > terminal.max_buffered_bytes.max(1)
+        || terminal
+            .input_window_max_bytes
+            .is_some_and(|max_bytes| frame_bytes > max_bytes)
+}
+
+fn send_terminal_input_command(
     state: ShellState,
     tab_id: String,
     sender_signal: RwSignal<Option<mpsc::UnboundedSender<Value>>>,
     sequence_signal: RwSignal<u64>,
-    cols: usize,
-    rows: usize,
-) {
+    input_inflight: RwSignal<Vec<(u64, usize, usize)>>,
+    command: Value,
+    input_bytes: usize,
+) -> bool {
     let Some(terminal) = state
         .rightbar_tabs
         .get_untracked()
@@ -10471,19 +10668,55 @@ fn send_terminal_resize(
         .find(|tab| tab.id == tab_id)
         .and_then(|tab| tab.terminal)
     else {
-        return;
+        return false;
     };
     if !terminal.writable || terminal.process_state != "running" {
-        return;
+        return false;
     }
     let Some(sender) = sender_signal.get_untracked() else {
-        return;
+        return false;
     };
     let sequence = sequence_signal.get_untracked() + 1;
-    let command = json!({"type": "resize", "sequence": sequence, "cols": cols, "rows": rows});
+    let frame_bytes = terminal_frame_cost(&command, terminal.input_window_frame_overhead_bytes);
+    if terminal_input_budget_exceeded(
+        &terminal,
+        &input_inflight.get_untracked(),
+        input_bytes,
+        frame_bytes,
+    ) {
+        fail_terminal_issue(state, &tab_id, "inputFull");
+        sender_signal.set(None);
+        return false;
+    }
     if sender.unbounded_send(command).is_ok() {
         sequence_signal.set(sequence);
+        input_inflight.update(|pending| pending.push((sequence, input_bytes, frame_bytes)));
+        true
+    } else {
+        false
     }
+}
+
+fn send_terminal_resize(
+    state: ShellState,
+    tab_id: String,
+    sender_signal: RwSignal<Option<mpsc::UnboundedSender<Value>>>,
+    sequence_signal: RwSignal<u64>,
+    input_inflight: RwSignal<Vec<(u64, usize, usize)>>,
+    cols: usize,
+    rows: usize,
+) -> bool {
+    let sequence = sequence_signal.get_untracked() + 1;
+    let command = json!({"type": "resize", "sequence": sequence, "cols": cols, "rows": rows});
+    send_terminal_input_command(
+        state,
+        tab_id,
+        sender_signal,
+        sequence_signal,
+        input_inflight,
+        command,
+        0,
+    )
 }
 
 fn send_terminal_input(
@@ -10491,62 +10724,24 @@ fn send_terminal_input(
     tab_id: String,
     sender_signal: RwSignal<Option<mpsc::UnboundedSender<Value>>>,
     sequence_signal: RwSignal<u64>,
-    _acknowledged_signal: RwSignal<u64>,
-    input_inflight: RwSignal<Vec<(u64, usize)>>,
-    input_total: RwSignal<usize>,
+    input_inflight: RwSignal<Vec<(u64, usize, usize)>>,
     data: String,
 ) {
     if data.is_empty() {
         return;
     }
-    let Some(terminal) = state
-        .rightbar_tabs
-        .get_untracked()
-        .into_iter()
-        .find(|tab| tab.id == tab_id)
-        .and_then(|tab| tab.terminal)
-    else {
-        return;
-    };
-    if !terminal.writable || terminal.process_state != "running" {
-        return;
-    }
     let bytes = data.len();
-    let pending_bytes = input_inflight
-        .get_untracked()
-        .iter()
-        .map(|(_, bytes)| *bytes)
-        .sum::<usize>();
-    let over_input =
-        input_total.get_untracked().saturating_add(bytes) > terminal.max_input_bytes.max(1024);
-    let over_buffered =
-        pending_bytes.saturating_add(bytes + 96) > terminal.max_buffered_bytes.max(64 * 1024);
-    if over_input || over_buffered {
-        update_rightbar_tab(state, &tab_id, |tab| {
-            if let Some(terminal) = &mut tab.terminal {
-                terminal.status = "failed".to_owned();
-                terminal.issue = Some("inputFull".to_owned());
-                terminal.error = Some(copy_value(
-                    &state.locale.get_untracked(),
-                    "sidebarTerminal:inputFull",
-                ));
-                terminal.writable = false;
-            }
-        });
-        sender_signal.set(None);
-        return;
-    }
-    let Some(sender) = sender_signal.get_untracked() else {
-        return;
-    };
     let sequence = sequence_signal.get_untracked() + 1;
-    let frame_bytes = bytes + 96;
     let command = json!({"type": "write", "sequence": sequence, "data": data, "typed": true});
-    if sender.unbounded_send(command).is_ok() {
-        sequence_signal.set(sequence);
-        input_total.update(|total| *total += bytes);
-        input_inflight.update(|pending| pending.push((sequence, frame_bytes)));
-    }
+    send_terminal_input_command(
+        state,
+        tab_id,
+        sender_signal,
+        sequence_signal,
+        input_inflight,
+        command,
+        bytes,
+    );
 }
 
 fn terminal_key_data(event: &web_sys::KeyboardEvent) -> Option<String> {
@@ -10678,6 +10873,27 @@ fn commit_browser_address(state: ShellState, tab_id: String) {
     }
 }
 
+fn create_plugin_from_guide(state: ShellState) {
+    state.rightbar_more_open.set(false);
+    let prompt = settings_copy(
+        &state.locale.get_untracked(),
+        "entryCustomization",
+        "createPrompt.rightbar",
+    );
+    let existing = state.draft.get_untracked();
+    let prompt = if existing.trim().is_empty() {
+        prompt
+    } else {
+        format!("{}\n\n{}", existing.trim_end(), prompt)
+    };
+    state.draft.set(prompt.clone());
+    if let Some(element) = composer_input_element() {
+        element.set_text_content(Some(&prompt));
+    }
+    state.selected_preset.set("cordis".to_owned());
+    open_session_draft(state, None);
+}
+
 #[component]
 fn RightbarGuide(state: ShellState) -> impl IntoView {
     let locale = state.locale;
@@ -10746,6 +10962,7 @@ fn RightbarGuide(state: ShellState) -> impl IntoView {
               view! {
               <button type="button" class="st-menuItem" role="menuitem" data-selected=move || (shell_selected.get() == selected_path).then_some("true") on:click=move |_| {
                 shell_selected.set(click_path.clone());
+                remember_terminal_shell_preference(&click_path);
                 state.active_menu.set(None);
                 open_sidebar_kind(state, RightDockTabKind::Terminal);
               }><span class="st-menuItemLabel">{name}</span>{move || (shell_selected.get() == check_path).then(|| view! { <span class="st-menuCheck">{check_icon(14)}</span> })}</button>
@@ -10765,8 +10982,7 @@ fn RightbarGuide(state: ShellState) -> impl IntoView {
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarRight:tab.guide.more")}</span></span>
         </button>
         <Show when=move || state.rightbar_more_open.get()><div class="rs-guideMoreMenu" role="menu">
-          <button type="button" role="menuitem" on:click=move |_| { state.rightbar_more_open.set(false); state.notice.set(Some("Plugin navigation endpoint unavailable in the Rust web backend".to_owned())); }><span class="rs-guideMenuIcon">{plugin_icon(16)}</span><span>{move || settings_copy(&locale.get(), "entryCustomization", "install")}</span></button>
-          <button type="button" role="menuitem" on:click=move |_| { state.rightbar_more_open.set(false); state.notice.set(Some("Plugin creation endpoint unavailable in the Rust web backend".to_owned())); }><span class="rs-guideMenuIcon">{plus_icon(16)}</span><span>{move || settings_copy(&locale.get(), "entryCustomization", "create")}</span></button>
+          <button type="button" role="menuitem" on:click=move |_| create_plugin_from_guide(state)><span class="rs-guideMenuIcon">{plus_icon(16)}</span><span>{move || settings_copy(&locale.get(), "entryCustomization", "create")}</span></button>
         </div></Show>
         </div>
       </div>
@@ -10973,8 +11189,7 @@ fn RightbarTerminal(state: ShellState, tab_id: String) -> impl IntoView {
     let sender_signal = RwSignal::new(None::<mpsc::UnboundedSender<Value>>);
     let input_sequence = RwSignal::new(0u64);
     let input_acknowledged = RwSignal::new(0u64);
-    let input_inflight = RwSignal::new(Vec::<(u64, usize)>::new());
-    let input_total = RwSignal::new(0usize);
+    let input_inflight = RwSignal::new(Vec::<(u64, usize, usize)>::new());
     let screen_ref = NodeRef::<leptos::html::Div>::new();
     let resize_slot: BrowserResizeSlot = StoredValue::new_local(Vec::new());
     let last_dimensions = RwSignal::new(None::<(usize, usize)>);
@@ -11010,7 +11225,6 @@ fn RightbarTerminal(state: ShellState, tab_id: String) -> impl IntoView {
         input_sequence.set(0);
         input_acknowledged.set(0);
         input_inflight.set(Vec::new());
-        input_total.set(0);
         terminal_at_bottom.set(true);
         wasm_bindgen_futures::spawn_local(attach_sidebar_terminal(
             state,
@@ -11046,49 +11260,59 @@ fn RightbarTerminal(state: ShellState, tab_id: String) -> impl IntoView {
             pre.set_scroll_top(pre.scroll_height());
         }
     });
-    screen_ref.on_load({
-        let resize_tab_id = tab_id.clone();
-        move |element| {
-            let observed = element.clone();
-            let callback = Closure::wrap(Box::new(move || {
-                let font_size = state.theme_settings.get_untracked().terminal_font_size;
-                let Some((max_cols, max_rows)) = state
-                    .rightbar_tabs
-                    .get_untracked()
-                    .into_iter()
-                    .find(|tab| tab.id == resize_tab_id)
-                    .and_then(|tab| tab.terminal)
-                    .map(|terminal| (terminal.max_cols, terminal.max_rows))
-                else {
-                    return;
-                };
-                if let Some((cols, rows)) = terminal_grid_dimensions(
-                    observed.unchecked_ref::<web_sys::HtmlElement>(),
-                    f64::from(font_size),
-                    max_cols,
-                    max_rows,
-                ) {
-                    if last_dimensions.get_untracked() != Some((cols, rows)) {
-                        last_dimensions.set(Some((cols, rows)));
-                        send_terminal_resize(
-                            state,
-                            resize_tab_id.clone(),
-                            sender_signal,
-                            input_sequence,
-                            cols,
-                            rows,
-                        );
-                    }
+    let observer_started = RwSignal::new(false);
+    let observer_tab_id = tab_id.clone();
+    Effect::new(move |_| {
+        let Some(element) = screen_ref.get() else {
+            return;
+        };
+        if observer_started.get_untracked() {
+            return;
+        }
+        observer_started.set(true);
+        let resize_tab_id = observer_tab_id.clone();
+        let observed = element.clone();
+        let callback = Closure::wrap(Box::new(move || {
+            let font_size = state.theme_settings.get_untracked().terminal_font_size;
+            let Some((max_cols, max_rows)) = state
+                .rightbar_tabs
+                .get_untracked()
+                .into_iter()
+                .find(|tab| tab.id == resize_tab_id)
+                .and_then(|tab| tab.terminal)
+                .map(|terminal| (terminal.max_cols, terminal.max_rows))
+            else {
+                return;
+            };
+            if let Some((cols, rows)) = terminal_grid_dimensions(
+                observed.unchecked_ref::<web_sys::HtmlElement>(),
+                f64::from(font_size),
+                max_cols,
+                max_rows,
+            ) {
+                if last_dimensions.get_untracked() != Some((cols, rows))
+                    && send_terminal_resize(
+                        state,
+                        resize_tab_id.clone(),
+                        sender_signal,
+                        input_sequence,
+                        input_inflight,
+                        cols,
+                        rows,
+                    )
+                {
+                    last_dimensions.set(Some((cols, rows)));
                 }
-            }) as Box<dyn FnMut()>);
-            if let Ok(observer) = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()) {
-                observer.observe(element.unchecked_ref::<web_sys::HtmlElement>());
-                resize_slot.update_value(|rows| {
-                    rows.push(BrowserResizeObservation { observer, callback });
-                });
             }
+        }) as Box<dyn FnMut()>);
+        if let Ok(observer) = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()) {
+            observer.observe(element.unchecked_ref::<web_sys::HtmlElement>());
+            resize_slot.update_value(|rows| {
+                rows.push(BrowserResizeObservation { observer, callback });
+            });
         }
     });
+
     view! {
       {move || {
         let Some(tab) = state.rightbar_tabs.get().into_iter().find(|tab| tab.id == tab_id) else {
@@ -11140,9 +11364,9 @@ fn RightbarTerminal(state: ShellState, tab_id: String) -> impl IntoView {
                       let font_size = state.theme_settings.get_untracked().terminal_font_size;
                       if let Some((max_cols, max_rows)) = state.rightbar_tabs.get_untracked().into_iter().find(|tab| tab.id == focus_tab_id).and_then(|tab| tab.terminal).map(|terminal| (terminal.max_cols, terminal.max_rows)) {
                         if let Some((cols, rows)) = terminal_grid_dimensions(&element, f64::from(font_size), max_cols, max_rows) {
-                          if last_dimensions.get_untracked() != Some((cols, rows)) {
+                          if last_dimensions.get_untracked() != Some((cols, rows))
+                            && send_terminal_resize(state, focus_tab_id.clone(), sender_signal, input_sequence, input_inflight, cols, rows) {
                             last_dimensions.set(Some((cols, rows)));
-                            send_terminal_resize(state, focus_tab_id.clone(), sender_signal, input_sequence, cols, rows);
                           }
                         }
                       }
@@ -11150,12 +11374,12 @@ fn RightbarTerminal(state: ShellState, tab_id: String) -> impl IntoView {
                   } on:keydown=move |event| {
                   if let Some(data) = terminal_key_data(&event) {
                     event.prevent_default();
-                    send_terminal_input(state, key_tab_id.clone(), sender_signal, input_sequence, input_acknowledged, input_inflight, input_total, data);
+                    send_terminal_input(state, key_tab_id.clone(), sender_signal, input_sequence, input_inflight, data);
                   }
                 } on:paste=move |event: web_sys::ClipboardEvent| {
                   event.prevent_default();
                   if let Some(text) = event.clipboard_data().and_then(|data| data.get_data("text").ok()) {
-                    send_terminal_input(state, paste_tab_id.clone(), sender_signal, input_sequence, input_acknowledged, input_inflight, input_total, text);
+                    send_terminal_input(state, paste_tab_id.clone(), sender_signal, input_sequence, input_inflight, text);
                   }
                 }><pre on:scroll=move |event| {
                     if let Some(pre) = event.target().and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) {
@@ -11361,6 +11585,54 @@ fn close_secondary_rightbar_pane(state: ShellState) {
     close_rightbar_tabs(state, ids);
 }
 
+fn rename_sidebar_terminal(state: ShellState, tab_id: String, title: String) {
+    state.terminal_title_editing.set(None);
+    let title = title.trim().to_owned();
+    if title.is_empty() || title.chars().count() > 120 {
+        return;
+    }
+    let Some((session_id, terminal_id, current_title)) =
+        state.session_id.get_untracked().and_then(|session_id| {
+            state
+                .rightbar_tabs
+                .get_untracked()
+                .into_iter()
+                .find(|tab| tab.id == tab_id)
+                .and_then(|tab| tab.terminal)
+                .and_then(|terminal| {
+                    terminal
+                        .terminal_id
+                        .map(|id| (session_id, id, terminal.title))
+                })
+        })
+    else {
+        return;
+    };
+    if title == current_title {
+        return;
+    }
+    wasm_bindgen_futures::spawn_local(async move {
+        match unary_call(
+            "terminal/rename",
+            json!({"agentId": session_id, "id": terminal_id, "title": title}),
+        )
+        .await
+        {
+            Ok(_) => update_rightbar_tab(state, &tab_id, |tab| {
+                if let Some(terminal) = &mut tab.terminal {
+                    terminal.title = title.clone();
+                    tab.title = title.clone();
+                }
+            }),
+            Err(error) => update_rightbar_tab(state, &tab_id, |tab| {
+                if let Some(terminal) = &mut tab.terminal {
+                    terminal.error = Some(error);
+                }
+            }),
+        }
+    });
+}
+
 #[component]
 fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoView {
     let locale = state.locale;
@@ -11375,6 +11647,8 @@ fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoVi
     let menu_id = tab.id.clone();
     let key_id = tab.id.clone();
     let aux_id = tab.id.clone();
+    let title_tab = tab.clone();
+    let title_tab_id = tab.id.clone();
     let pane = tab.pane;
     let sole_guide = tab.kind == RightDockTabKind::Guide;
     let quiet = move || {
@@ -11415,7 +11689,58 @@ fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoVi
           }
         }
       >
-        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => guide_terminal_artwork(15).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any() }}</span><span>{tab.title.clone()}</span></div>
+        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any() }}</span>{move || {
+          let current = state.rightbar_tabs.get().into_iter().find(|candidate| candidate.id == title_tab_id).unwrap_or_else(|| title_tab.clone());
+          if current.kind != RightDockTabKind::Terminal {
+            return view! { <span class="rs-tabTitleText">{current.title.clone()}</span> }.into_any();
+          }
+          let terminal = current.terminal.clone().unwrap_or_default();
+          let agent_control = terminal.origin == "agent" && terminal.control == "agent";
+          let sandbox_hint = terminal.sandbox_mode.as_deref().and_then(|mode| match mode {
+            "read-only" => Some(copy_value(&locale.get(), "sidebarTerminal:badge.readOnlyHint")),
+            "workspace-write" => Some(copy_value(&locale.get(), "sidebarTerminal:badge.workspaceWriteHint")),
+            _ => None,
+          });
+          let badge_title = if agent_control {
+            let base = copy_value(&locale.get(), "sidebarTerminal:badge.agentHint");
+            sandbox_hint.as_ref().map(|hint| format!("{base} {hint}")).unwrap_or(base)
+          } else {
+            sandbox_hint.clone().unwrap_or_default()
+          };
+          if state.terminal_title_editing.get().as_deref() == Some(current.id.as_str()) {
+            let edit_tab_id = current.id.clone();
+            view! { <input class="rs-terminalName" data-terminal-rename=current.id.clone() prop:value=terminal.title.clone() maxlength="120" aria-label=copy_value(&locale.get(), "sidebarTerminal:rename")
+              on:pointerdown=move |event| event.stop_propagation()
+              on:click=move |event| event.stop_propagation()
+              on:dblclick=move |event| event.stop_propagation()
+              on:blur=move |event| rename_sidebar_terminal(state, edit_tab_id.clone(), event_target_value(&event))
+              on:keydown=move |event: web_sys::KeyboardEvent| {
+                event.stop_propagation();
+                if event.key() == "Escape" { state.terminal_title_editing.set(None); }
+                else if event.key() == "Enter" {
+                  if let Some(target) = event.target().and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) { let _ = target.blur(); }
+                }
+              }/> }.into_any()
+          } else {
+            let edit_id = current.id.clone();
+            view! { <>
+              {agent_control.then(|| view! { <span class="rs-terminalBadge" title=badge_title.clone()><span class="rs-tag rs-tagInfo">{copy_value(&locale.get(), "sidebarTerminal:badge.agent")}</span></span> })}
+              {(!agent_control && sandbox_hint.is_some()).then(|| view! { <span class="rs-terminalBadge" title=badge_title.clone()><span class="rs-tag rs-tagNeutral">{copy_value(&locale.get(), "sidebarTerminal:badge.sandbox")}</span></span> })}
+              <span class="rs-terminalTitle" on:dblclick=move |event| {
+                event.stop_propagation();
+                state.terminal_title_editing.set(Some(edit_id.clone()));
+                let selector = format!("[data-terminal-rename='{}']", edit_id);
+                wasm_bindgen_futures::spawn_local(async move {
+                  gloo_timers::future::TimeoutFuture::new(0).await;
+                  if let Some(input) = web_sys::window().and_then(|window| window.document()).and_then(|document| document.query_selector(&selector).ok().flatten()).and_then(|node| node.dyn_into::<web_sys::HtmlInputElement>().ok()) {
+                    let _ = input.focus();
+                    input.select();
+                  }
+                });
+              }>{terminal.title.clone()}</span>
+            </> }.into_any()
+          }
+        }}</div>
         <button type="button" class=move || {
           let tabs = state.rightbar_tabs.get();
           if sole_guide && !can_close_rightbar_tab(&tabs, &close_class_id, state.rightbar_split.get()) { "rs-tabClose rs-tabCloseHidden" } else { "rs-tabClose" }
@@ -11449,6 +11774,14 @@ fn rightbar_body(state: ShellState, tab: RightSidebarTab) -> AnyView {
 #[component]
 fn RightSidebarPane(state: ShellState, pane: u8) -> impl IntoView {
     let locale = state.locale;
+    let pane_tabs = move || {
+        state
+            .rightbar_tabs
+            .get()
+            .into_iter()
+            .filter(|tab| tab.pane == pane)
+            .collect::<Vec<_>>()
+    };
     view! {
       <div class=move || if pane == 1 { "rs-pane rs-paneSecondary" } else { "rs-pane" } data-dockkit-pane data-dockkit-column=move || pane.to_string() tabindex="-1" on:click=move |_| state.rightbar_focused_pane.set(pane)>
         <div class="rs-tabStrip" role="tablist" data-dockkit-strip>
@@ -11477,15 +11810,24 @@ fn RightSidebarPane(state: ShellState, pane: u8) -> impl IntoView {
         </div>
         <div class="rs-paneBody">
           {move || {
-            let tabs = state.rightbar_tabs.get();
-            let active = active_id_for_pane(state, pane);
-            let Some(tab) = tabs.iter().filter(|tab| tab.pane == pane).find(|tab| Some(&tab.id) == active.as_ref()).or_else(|| tabs.iter().find(|tab| tab.pane == pane)).cloned() else {
-              return view! { <p class="rs-emptyPane">{copy_value(&locale.get(), "sidebarRight:dock.emptyPane")}</p> }.into_any();
-            };
-            let tab_key = tab.id.clone();
-            let body = rightbar_body(state, tab);
-            view! { <div class="rs-tabBody" data-sidebar-right-tab=tab_key>{body}</div> }.into_any()
+            (!state.rightbar_tabs.get().iter().any(|tab| tab.pane == pane))
+              .then(|| view! { <p class="rs-emptyPane">{copy_value(&locale.get(), "sidebarRight:dock.emptyPane")}</p> })
           }}
+          <For
+            each=pane_tabs
+            key=|tab| tab.id.clone()
+            children=move |tab| {
+              let tab_key = tab.id.clone();
+              let hidden_tab = tab.id.clone();
+              let body = rightbar_body(state, tab);
+              view! { <div class="rs-tabBody" data-sidebar-right-tab=tab_key hidden=move || {
+                let tabs = state.rightbar_tabs.get();
+                let active = active_id_for_pane(state, pane);
+                let visible = tabs.iter().filter(|tab| tab.pane == pane).find(|tab| Some(&tab.id) == active.as_ref()).or_else(|| tabs.iter().find(|tab| tab.pane == pane)).map(|tab| tab.id.as_str());
+                visible != Some(hidden_tab.as_str())
+              }>{body}</div> }
+            }
+          />
         </div>
       </div>
     }
@@ -11547,9 +11889,36 @@ fn RightbarFileContextMenu(state: ShellState) -> impl IntoView {
     }}}
 }
 
+fn apply_rightbar_split_ratio(surface: &web_sys::HtmlElement, ratio: f64) {
+    let Ok(panes) = surface.query_selector_all(":scope > .rs-pane") else {
+        return;
+    };
+    for (index, grow) in [(0_u32, ratio), (1_u32, 1.0 - ratio)] {
+        if let Some(pane) = panes
+            .item(index)
+            .and_then(|node| node.dyn_into::<web_sys::HtmlElement>().ok())
+        {
+            let _ = pane
+                .style()
+                .set_property("flex-grow", &format!("{grow:.5}"));
+        }
+    }
+}
+
 #[component]
 fn RightSidebar(state: ShellState) -> impl IntoView {
     let panel_ref = NodeRef::<leptos::html::Div>::new();
+    let dock_surface_ref = NodeRef::<leptos::html::Div>::new();
+    Effect::new(move |_| {
+        let split = state.rightbar_split.get();
+        let ratio = state.rightbar_split_ratio.get();
+        if !split {
+            return;
+        }
+        if let Some(surface) = dock_surface_ref.get() {
+            apply_rightbar_split_ratio(surface.unchecked_ref::<web_sys::HtmlElement>(), ratio);
+        }
+    });
     // The oracle panel owns its width locally: AppFrame's track is only the
     // layout concession, while this surface keeps the measured normal width and
     // slides as one fixed box. CSSOM is required both by the continuous value
@@ -11571,10 +11940,29 @@ fn RightSidebar(state: ShellState) -> impl IntoView {
     });
     view! {
       <div node_ref=panel_ref class="rs-panel" data-sidebar-right-open=move || state.rightbar_expanded.get().then_some("") data-sidebar-right-panel=move || if state.rightbar_fullscreen.get() || state.layout.with(|layout| layout.frame().rightbar.fullscreen()) { "fullscreen" } else { "push" } aria-hidden=move || (!state.rightbar_expanded.get()).to_string()>
-        <div class="rs-panelBody"><div class="rs-dockSurface" data-split=move || state.rightbar_split.get().then_some("")>
+        <div class="rs-panelBody"><div node_ref=dock_surface_ref class="rs-dockSurface" data-split=move || state.rightbar_split.get().then_some("")>
           <RightSidebarPane state=state pane=0/>
           <Show when=move || state.rightbar_split.get()>
-            <div class="rs-divider" aria-hidden="true"></div>
+            <div class="rs-divider" role="separator" aria-orientation="vertical" aria-label=move || copy_value(&state.locale.get(), "sidebarFiles:navigator.resize") on:pointerdown=move |event: web_sys::PointerEvent| {
+              if event.button() != 0 { return; }
+              event.prevent_default();
+              if let Some(handle) = event.current_target().and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) {
+                let _ = handle.set_pointer_capture(event.pointer_id());
+              }
+            } on:pointermove=move |event: web_sys::PointerEvent| {
+              if event.buttons() & 1 == 0 { return; }
+              let Some(handle) = event.current_target().and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) else { return };
+              let Some(surface) = handle.parent_element().and_then(|parent| parent.dyn_into::<web_sys::HtmlElement>().ok()) else { return };
+              let rect = surface.get_bounding_client_rect();
+              if rect.width() <= 0.0 { return; }
+              let ratio = ((f64::from(event.client_x()) - rect.left()) / rect.width()).clamp(0.2, 0.8);
+              state.rightbar_split_ratio.set(ratio);
+              apply_rightbar_split_ratio(&surface, ratio);
+            } on:pointerup=move |event: web_sys::PointerEvent| {
+              if let Some(handle) = event.current_target().and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) {
+                let _ = handle.release_pointer_capture(event.pointer_id());
+              }
+            }></div>
             <RightSidebarPane state=state pane=1/>
           </Show>
         </div></div>
@@ -12057,9 +12445,11 @@ fn BrowserApp() -> impl IntoView {
         rightbar_expanded: RwSignal::new(false),
         rightbar_fullscreen: RwSignal::new(false),
         rightbar_split: RwSignal::new(false),
+        rightbar_split_ratio: RwSignal::new(0.5),
         rightbar_tabs: RwSignal::new(Vec::new()),
         rightbar_tab_menu: RwSignal::new(None),
         rightbar_file_menu: RwSignal::new(None),
+        terminal_title_editing: RwSignal::new(None),
         guide_unpinned: RwSignal::new(Vec::new()),
         terminal_attachments: RwSignal::new(Vec::new()),
         plan_previews_opened: RwSignal::new(Vec::new()),
@@ -12070,7 +12460,7 @@ fn BrowserApp() -> impl IntoView {
         rightbar_active_secondary: RwSignal::new(None),
         rightbar_focused_pane: RwSignal::new(0),
         rightbar_more_open: RwSignal::new(false),
-        terminal_shell: RwSignal::new(String::new()),
+        terminal_shell: RwSignal::new(load_terminal_shell_preference()),
         preset_dialog_open: RwSignal::new(false),
         preset_guide: RwSignal::new(None),
         layout,

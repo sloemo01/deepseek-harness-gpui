@@ -80,7 +80,8 @@ pub struct AccountUi {
     settings_shortcut: Option<Vec<String>>,
     pending: Option<(u64, Pending)>,
     serial: u64,
-    failed: bool,
+    login_failed: bool,
+    sign_out_failed: bool,
     sign_out_impact: Option<SignOutImpact>,
     copy_feedback: Option<&'static str>,
     copy_generation: u64,
@@ -95,6 +96,21 @@ pub struct AccountUi {
     layer: Option<Layer>,
     previous_focus: Option<FocusHandle>,
     notifications: Option<Notices>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FailureSlot {
+    SignIn,
+    SignOut,
+    None,
+}
+
+fn failure_slot(operation: Pending) -> FailureSlot {
+    match operation {
+        Pending::SignOut => FailureSlot::SignOut,
+        Pending::CheckRunning => FailureSlot::None,
+        _ => FailureSlot::SignIn,
+    }
 }
 
 impl EventEmitter<Command> for AccountUi {}
@@ -117,7 +133,8 @@ impl AccountUi {
             settings_shortcut: None,
             pending: None,
             serial: 0,
-            failed: false,
+            login_failed: false,
+            sign_out_failed: false,
             sign_out_impact: None,
             copy_feedback: None,
             copy_generation: 0,
@@ -306,7 +323,7 @@ impl AccountUi {
 
     /// Mark the user-visible login control failed when the start operation cannot even initiate.
     pub fn fail_sign_in(&mut self, cx: &mut Context<Self>) {
-        self.failed = true;
+        self.login_failed = true;
         cx.notify();
     }
 
@@ -464,7 +481,11 @@ impl AccountUi {
                 self.sign_out_impact =
                     Some(result.ok().flatten().unwrap_or(SignOutImpact::Unknown));
             }
-            _ if result.is_err() => self.failed = true,
+            _ if result.is_err() => match failure_slot(operation) {
+                FailureSlot::SignIn => self.login_failed = true,
+                FailureSlot::SignOut => self.sign_out_failed = true,
+                FailureSlot::None => {}
+            },
             Pending::CancelThenClose => self.close_login(cx),
             Pending::CancelThenStart => self.request(Pending::Start, cx),
             Pending::SignOut => self.sign_out_impact = None,
@@ -579,7 +600,11 @@ impl AccountUi {
             }
         };
         self.pending = Some((request, op));
-        self.failed = false;
+        match failure_slot(op) {
+            FailureSlot::SignIn => self.login_failed = false,
+            FailureSlot::SignOut => self.sign_out_failed = false,
+            FailureSlot::None => {}
+        }
         cx.emit(command);
         cx.notify();
     }
@@ -677,5 +702,20 @@ impl AccountUi {
                 selected: button.and(selected),
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn operation_failure_slots_do_not_leak_between_dialogs() {
+        assert_eq!(failure_slot(Pending::SignOut), FailureSlot::SignOut);
+        assert_eq!(failure_slot(Pending::Start), FailureSlot::SignIn);
+        assert_eq!(failure_slot(Pending::Cancel), FailureSlot::SignIn);
+        assert_eq!(failure_slot(Pending::CancelThenClose), FailureSlot::SignIn);
+        assert_eq!(failure_slot(Pending::CancelThenStart), FailureSlot::SignIn);
+        assert_eq!(failure_slot(Pending::CheckRunning), FailureSlot::None);
     }
 }

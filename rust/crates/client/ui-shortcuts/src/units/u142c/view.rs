@@ -18,8 +18,9 @@ use dsh_ui_prelude::{
 
 use super::copy::interpolate;
 use super::feedback::{Runtime, SaveResult, shortcut_failure, shortcut_read_failure};
+use super::icons::edit_icon;
 use super::search::search_rows;
-use super::{Capture, Chord, Group, KeyResolver, Platform, Row, Snapshot};
+use super::{Capture, Chord, Group, KeyResolver, Platform, Row, Snapshot, present_chord};
 
 const TOAST_ENTER: Duration = Duration::from_millis(160);
 const TOAST_HOLD: Duration = Duration::from_secs(3);
@@ -136,7 +137,6 @@ pub struct ReferenceView {
     toast: Option<Toast>,
     toast_sequence: u64,
     toast_task: Option<gpui::Task<()>>,
-    describe: Describe,
     validate: Validate,
     recording_hook: Option<RecordingHook>,
     recording_active: bool,
@@ -175,7 +175,7 @@ impl ReferenceView {
         locale: Locale,
         platform: Platform,
         resolver: KeyResolver,
-        describe: Describe,
+        _describe: Describe,
         validate: Validate,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -208,7 +208,6 @@ impl ReferenceView {
             toast: None,
             toast_sequence: 0,
             toast_task: None,
-            describe,
             validate,
             recording_hook: None,
             recording_active: false,
@@ -601,7 +600,7 @@ impl ReferenceView {
         if self.pending.is_some() {
             return;
         }
-        let Some(revision) = self.reset_revision.take() else {
+        let Some(revision) = self.reset_revision else {
             return;
         };
         self.send(Write::ResetAll { revision }, cx);
@@ -654,11 +653,11 @@ impl ReferenceView {
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.pending.is_some() {
-            cx.stop_propagation();
+        if !self.recording_focus.is_focused(window) {
             return;
         }
-        if !self.recording_focus.is_focused(window) {
+        if self.pending.is_some() {
+            cx.stop_propagation();
             return;
         }
         match self.capture.down(event, true, self.pending.is_some()) {
@@ -718,7 +717,9 @@ impl ReferenceView {
         if let Some(chord) = self.capture.up(event) {
             self.submit(chord, cx);
         }
-        cx.stop_propagation();
+        if self.capture.desktop_chords() {
+            cx.stop_propagation();
+        }
     }
 
     fn modifiers(
@@ -746,11 +747,11 @@ impl ReferenceView {
         let readonly = self.pending.is_some()
             || edit.revision != self.snapshot.revision
             || self.snapshot.status != super::ConfigStatus::Ready;
-        let recorder_text = if edit.message.is_none() && edit.captured {
+        let recorder_keys = if edit.message.is_none() && edit.captured {
             edit.preview
                 .as_ref()
                 .or(edit.draft.as_ref())
-                .map(|binding| (self.describe)(binding))
+                .map(|binding| present_chord(binding, self.platform).0)
         } else {
             None
         };
@@ -769,6 +770,7 @@ impl ReferenceView {
             "shortcut-reset",
             super::copy::message(self.locale, "reset"),
             readonly,
+            p.alias_label_tertiary,
             cx.listener(move |this, _, _, cx| this.save_reset(&id.clone(), cx)),
         ));
         if row.has_binding {
@@ -777,12 +779,11 @@ impl ReferenceView {
                 "shortcut-clear",
                 super::copy::message(self.locale, "clear"),
                 readonly,
+                p.alias_label_tertiary,
                 cx.listener(move |this, _, _, cx| this.save_clear(&clear_id.clone(), cx)),
             ));
         }
-        let recording_label = recorder_text
-            .clone()
-            .unwrap_or_else(|| super::copy::message(self.locale, "record").to_owned());
+        let border_width = if edit.message.is_some() { 1.0 } else { 0.5 };
         let mut recorder = div()
             .id("shortcut-recorder")
             .track_focus(&self.recording_focus)
@@ -793,19 +794,20 @@ impl ReferenceView {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(radius::MD))
-            .border(px(0.5))
+            .rounded(px(10.))
+            .border(px(border_width))
             .border_color(border)
-            .bg(p.alias_bg_layer_2)
+            .bg(p.alias_bg_module_platform)
             .text_size(px(12.))
             .line_height(px(18.))
-            .text_color(if recorder_text.is_some() {
-                p.alias_label_primary
-            } else {
-                p.alias_label_tertiary
-            })
-            .focus_ring(cx)
-            .child(truncated(recording_label));
+            .whitespace_nowrap()
+            .text_color(p.alias_label_secondary)
+            .focus_ring(cx);
+        if let Some(keys) = &recorder_keys {
+            recorder = recorder.child(keycaps(keys));
+        } else {
+            recorder = recorder.child(super::copy::message(self.locale, "record"));
+        }
         if self.native_ready && !self.pending.is_some() {
             recorder = recorder
                 .cursor_pointer()
@@ -822,8 +824,8 @@ impl ReferenceView {
                     }
                 }));
         }
-        if !self.native_ready {
-            recorder = recorder.opacity(0.4);
+        if !self.native_ready || self.pending.is_some() {
+            recorder = recorder.opacity(0.45);
         }
         controls.child(recorder)
     }
@@ -832,20 +834,21 @@ impl ReferenceView {
         id: impl Into<ElementId>,
         label: &'static str,
         disabled: bool,
+        color: gpui::Rgba,
         listener: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Stateful<Div> {
         let mut button = div()
             .id(id)
-            .px(px(10.))
-            .h(px(28.))
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(radius::SM))
+            .rounded(px(4.))
             .text_size(px(12.))
-            .line_height(px(18.));
+            .line_height(px(18.))
+            .whitespace_nowrap()
+            .text_color(color);
         if disabled {
-            button = button.opacity(0.4);
+            button = button.opacity(0.45);
         } else {
             button = button.cursor_pointer().on_click(listener);
         }
@@ -855,38 +858,38 @@ impl ReferenceView {
     fn render_edit_panel(&self, edit: &Edit, row: &Row, cx: &mut Context<Self>) -> Div {
         let p = cx.theme().palette;
         let mut panel = div()
-            .mt(px(8.))
             .w_full()
             .flex()
             .flex_col()
             .items_end()
-            .gap(px(6.));
+            .gap(px(6.))
+            .child(self.edit_controls(edit, row, cx));
         if edit.revision != self.snapshot.revision {
-            let review = div()
-                .w_full()
-                .flex()
-                .items_center()
-                .justify_end()
-                .gap(px(8.))
-                .text_size(px(12.))
-                .line_height(px(18.))
-                .text_color(p.alias_state_warn_label)
-                .child(super::copy::message(self.locale, "stale"))
-                .child(Self::inline_button(
-                    "shortcut-review",
-                    super::copy::message(self.locale, "review"),
-                    self.pending.is_some(),
-                    cx.listener(|this, _, _, cx| {
-                        if let Some(editor) = &mut this.editor {
-                            editor.revision = this.snapshot.revision;
-                            editor.message = None;
-                        }
-                        cx.notify();
-                    }),
-                ));
-            panel = panel.child(review);
+            panel = panel.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_end()
+                    .gap(px(4.))
+                    .text_size(px(12.))
+                    .line_height(px(18.))
+                    .text_color(p.alias_label_tertiary)
+                    .child(super::copy::message(self.locale, "stale"))
+                    .child(Self::inline_button(
+                        "shortcut-review",
+                        super::copy::message(self.locale, "review"),
+                        self.pending.is_some(),
+                        p.alias_label_tertiary,
+                        cx.listener(|this, _, _, cx| {
+                            if let Some(editor) = &mut this.editor {
+                                editor.revision = this.snapshot.revision;
+                                editor.message = None;
+                            }
+                            cx.notify();
+                        }),
+                    )),
+            );
         }
-        panel = panel.child(self.edit_controls(edit, row, cx));
         if let Some(retry) = edit.retry.clone()
             && edit.revision == self.snapshot.revision
         {
@@ -896,6 +899,7 @@ impl ReferenceView {
                 "shortcut-retry-save",
                 super::copy::message(self.locale, "retry-save"),
                 disabled,
+                p.alias_label_tertiary,
                 cx.listener(move |this, _, _, cx| this.submit(retry.clone(), cx)),
             ));
         }
@@ -918,38 +922,21 @@ impl ReferenceView {
             .items_center()
             .justify_between()
             .group("shortcut-row".to_owned());
-        if row.editable {
+        if row.editable
+            && !editing
+            && self.pending.is_none()
+            && self.snapshot.status == super::ConfigStatus::Ready
+        {
             frame = frame
                 .cursor_pointer()
-                .hover(|style| style.bg(p.alias_interactive_bg_hover))
-                .active(|style| style.bg(p.alias_interactive_bg_active));
+                .hover(|style| style.bg(p.alias_interactive_bg_hover));
         }
-        let label_id = row.id.clone();
-        let mut label = div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .child(
-                truncated(row.label.clone())
-                    .text_size(px(13.))
-                    .line_height(px(18.))
-                    .text_color(if row.editable {
-                        p.alias_label_primary
-                    } else {
-                        p.alias_label_secondary
-                    }),
-            );
-        if row.modified {
-            label = label.child(
-                div()
-                    .size(px(6.))
-                    .flex_none()
-                    .rounded_full()
-                    .bg(p.alias_state_warn_primary),
-            );
-        }
+        let label = div().flex_1().min_w_0().flex().items_center().child(
+            truncated(row.label.clone())
+                .text_size(px(13.))
+                .line_height(px(18.))
+                .text_color(p.alias_label_primary),
+        );
         frame = frame.child(label);
         if editing {
             if let Some(edit) = &self.editor {
@@ -990,12 +977,7 @@ impl ReferenceView {
                     .text_color(p.alias_label_secondary)
                     .child(keycaps(&row.keys))
             };
-            let mut right = div()
-                .flex_none()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .child(keys_view);
+            let mut right = div().flex_none().flex().items_center().gap(px(8.));
             if row.editable {
                 let edit_id = row.id.clone();
                 let button = div()
@@ -1008,16 +990,14 @@ impl ReferenceView {
                     .justify_center()
                     .opacity(0.)
                     .group_hover("shortcut-row", |button| button.opacity(1.))
-                    .text_color(p.alias_label_tertiary)
-                    .child(icon("edit-outline").size(12.));
+                    .child(edit_icon(p.alias_label_tertiary.into()));
                 right = right.child(button);
                 frame = frame.on_click(cx.listener(move |this, _, window, cx| {
                     this.start_edit(&edit_id.clone(), window, cx)
                 }));
             }
-            frame = frame.child(right);
+            frame = frame.child(right.child(keys_view));
         }
-        let _ = label_id;
         frame
     }
 
@@ -1184,7 +1164,7 @@ impl ReferenceView {
             .track_focus(&self.input_focus)
             .h(px(36.))
             .w_full()
-            .rounded(px(radius::MD))
+            .rounded(px(12.))
             .bg(p.alias_markdown_code_block)
             .border(px(0.5))
             .border_color(p.alias_border_l2)
@@ -1192,6 +1172,7 @@ impl ReferenceView {
             .py(px(8.))
             .flex()
             .items_center()
+            .gap(px(8.))
             .text_size(px(13.))
             .line_height(px(18.))
             .focus_ring(cx)
@@ -1208,7 +1189,6 @@ impl ReferenceView {
                 div()
                     .id("shortcut-clear-search")
                     .size(px(16.))
-                    .ml(px(6.))
                     .flex_none()
                     .flex()
                     .items_center()
@@ -1218,6 +1198,7 @@ impl ReferenceView {
                     .border_color(p.alias_label_tertiary)
                     .cursor_pointer()
                     .text_color(p.alias_label_secondary)
+                    .hover(|style| style.bg(p.alias_interactive_bg_hover))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.reference.search("");
                         this.input
@@ -1347,6 +1328,7 @@ impl ReferenceView {
                     .text_size(px(16.))
                     .line_height(px(24.))
                     .font_weight(FontWeight::MEDIUM)
+                    .text_color(p.alias_label_primary)
                     .child(super::copy::message(self.locale, "title"))
                     .child(close_button),
             )
@@ -1398,8 +1380,16 @@ impl ReferenceView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if event.keystroke.key == "escape" {
-            self.close_reference(window, cx);
+        let modifiers = event.keystroke.modifiers;
+        if event.keystroke.key == "escape"
+            && !modifiers.control
+            && !modifiers.alt
+            && !modifiers.shift
+            && !modifiers.platform
+        {
+            if !event.is_held {
+                self.close_reference(window, cx);
+            }
             cx.stop_propagation();
         }
     }

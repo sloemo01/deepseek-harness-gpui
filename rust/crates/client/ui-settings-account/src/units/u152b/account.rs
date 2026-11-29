@@ -1,15 +1,18 @@
-use dsh_client_ui_primitives::units::u146c::shortcut_keys;
 use dsh_ui_prelude::FluentBuilder;
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Palette, div,
     gpui::{
-        self, AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ObjectFit,
-        ParentElement, Stateful, StatefulInteractiveElement, Styled, StyledImage, Window, img,
+        self, Animation, AnimationExt, AnyElement, Context, Div, FontWeight, InteractiveElement,
+        IntoElement, ObjectFit, ParentElement, Stateful, StatefulInteractiveElement, Styled,
+        StyledImage, Window, img,
     },
-    icon, px,
+    icon,
+    metrics::motion,
+    px,
 };
 
 use super::*;
+use std::time::Duration;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Treatment {
@@ -17,6 +20,13 @@ pub(super) enum Treatment {
     Outline,
     Primary,
     Link,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DialogStyle {
+    SignIn,
+    Standard,
+    Onboarding,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,13 +42,40 @@ pub(super) fn row() -> Div {
     div().flex().items_center().min_w_0()
 }
 
-fn wallet_separator(locale: Locale) -> char {
-    match locale {
-        Locale::De | Locale::Pt => '.',
-        Locale::Fr => '\u{202f}',
-        Locale::Ru => '\u{a0}',
-        _ => ',',
+fn menu_shortcut_keys(keys: &[&str], palette: &Palette) -> Div {
+    let mut caps = row()
+        .flex_none()
+        .gap(px(3.0))
+        .text_size(px(11.0))
+        .line_height(px(16.0))
+        .whitespace_nowrap()
+        .text_color(palette.alias_label_caption);
+    for key in keys {
+        caps = caps.child((*key).to_string());
     }
+    caps
+}
+
+fn grouping_separator_for_tag(tag: &str) -> Option<char> {
+    let lower = tag.to_ascii_lowercase();
+    let primary = lower.split(['-', '_', '.']).next()?;
+    Some(match primary {
+        "es" | "de" => '.',
+        "fr" => '\u{202f}',
+        "ru" => '\u{a0}',
+        "pt" if lower.starts_with("pt-pt") || lower.starts_with("pt_pt") => '\u{a0}',
+        "pt" => '.',
+        "en" | "zh" | "ja" => ',',
+        _ => return None,
+    })
+}
+
+fn wallet_separator(fallback: Locale) -> char {
+    ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .filter_map(|key| std::env::var(key).ok())
+        .find_map(|tag| grouping_separator_for_tag(&tag))
+        .unwrap_or_else(|| grouping_separator_for_tag(fallback.code()).unwrap_or(','))
 }
 
 impl AccountUi {
@@ -92,7 +129,7 @@ impl AccountUi {
             Treatment::Ghost => {}
         }
         if disabled {
-            return control.opacity(0.45);
+            return control.opacity(0.4);
         }
         if matches!(treatment, Treatment::Outline | Treatment::Ghost) {
             control = control.hover(move |s| s.bg(hover));
@@ -183,7 +220,7 @@ impl AccountUi {
     }
 
     /// Sidebar launcher (wide account/More row or narrow icon button).
-    pub fn render_menu(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub fn render_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let palette = cx.theme().palette.clone();
         let signed = self.snapshot.signed_in();
         let label = if signed {
@@ -242,6 +279,12 @@ impl AccountUi {
                 s.w_full()
                     .justify_start()
                     .h(px(if signed { 44.0 } else { 32.0 }))
+                    .line_height(px(if signed { 22.0 } else { 20.0 }))
+            })
+            .when(self.wide && !signed, |s| {
+                s.border_l(px(3.0))
+                    .border_r(px(3.0))
+                    .border_color(gpui::transparent_black())
             })
             .when(!self.wide, |s| s.size(px(36.0)));
         let mut root = column()
@@ -251,6 +294,9 @@ impl AccountUi {
             .when(signed && self.wide, |s| s.mx(px(2.0)))
             .child(trigger);
         if self.menu_open {
+            let viewport_width = (f32::from(window.viewport_size().width) - 24.0).max(0.0);
+            let min_width = (if signed { 144.0_f32 } else { 124.0 }).min(viewport_width);
+            let max_width = (if signed { 360.0_f32 } else { 280.0 }).min(viewport_width);
             let mut panel = column()
                 .id("account-popover")
                 .occlude()
@@ -259,13 +305,15 @@ impl AccountUi {
                 .left_0()
                 .mb(px(4.0))
                 .p(px(4.0))
-                .min_w(px(124.0))
-                .max_w(px(280.0))
+                .min_w(px(min_width))
+                .max_w(px(max_width))
                 .rounded(px(16.0))
-                .border(px(0.5))
-                .border_color(palette.alias_border_l2)
-                .bg(palette.alias_bg_layer_2)
-                .shadow_md()
+                .bg(palette.menu_surface_fill)
+                .shadow(cx.theme().elevation_prominent(if Self::dark(cx) {
+                    palette.alias_border_l3
+                } else {
+                    palette.alias_border_l1
+                }))
                 .on_mouse_down_out(cx.listener(|ui, _: &gpui::MouseDownEvent, _, cx| {
                     ui.menu_open = false;
                     cx.notify();
@@ -277,10 +325,36 @@ impl AccountUi {
                         "account-menu-session",
                     ];
                     match event.keystroke.key.as_str() {
-                        "escape" | "tab" => {
+                        "escape" => {
                             ui.close_menu(window, cx);
-                            if event.keystroke.key == "escape" {
-                                cx.stop_propagation();
+                            cx.stop_propagation();
+                        }
+                        "tab" => {
+                            cx.stop_propagation();
+                            if event.keystroke.modifiers.shift {
+                                ui.close_menu(window, cx);
+                            } else {
+                                let focused = choices.iter().copied().find(|id| {
+                                    ui.handles.get(id).is_some_and(|h| h.is_focused(window))
+                                });
+                                if let Some(id) = focused {
+                                    if id == "account-menu-session"
+                                        && ui.pending.is_some()
+                                        && ui.snapshot.signed_in()
+                                    {
+                                        ui.close_menu(window, cx);
+                                    } else {
+                                        let label = match id {
+                                            "account-menu-settings" => "settings",
+                                            "account-menu-contact" => "contactUs",
+                                            _ if ui.snapshot.signed_in() => "signOut",
+                                            _ => "signIn",
+                                        };
+                                        ui.activate_menu_action(label, window, cx);
+                                    }
+                                } else {
+                                    ui.focus_handle(choices[0], cx).focus(window);
+                                }
                             }
                         }
                         "up" | "down" | "home" | "end" => {
@@ -329,9 +403,12 @@ impl AccountUi {
             ];
             for (id, label, glyph, disabled) in options {
                 let artwork = if label == "signOut" {
-                    logout_icon(palette.alias_label_primary.into())
+                    logout_icon(palette.alias_menu_icon.into())
                 } else {
-                    icon(glyph).size(14.0).into_any_element()
+                    icon(glyph)
+                        .size(14.0)
+                        .color(palette.alias_menu_icon)
+                        .into_any_element()
                 };
                 let shortcut_key_labels = if label == "settings" {
                     self.settings_shortcut
@@ -341,7 +418,7 @@ impl AccountUi {
                     None
                 };
                 let content = row()
-                    .gap(px(8.0))
+                    .gap(px(if signed { 6.0 } else { 8.0 }))
                     .w_full()
                     .child(artwork)
                     .child(div().truncate().child(self.t(label)))
@@ -349,7 +426,7 @@ impl AccountUi {
                         div()
                             .ml_auto()
                             .pl(px(8.0))
-                            .child(shortcut_keys(&keys, false, cx))
+                            .child(menu_shortcut_keys(&keys, &palette))
                     }));
                 panel = panel.child(
                     self.control(
@@ -357,27 +434,32 @@ impl AccountUi {
                         content,
                         Treatment::Ghost,
                         disabled,
-                        move |ui, window, cx| {
-                            if label == "signOut" {
-                                ui.request(Pending::CheckRunning, cx);
-                            } else {
-                                ui.close_menu(window, cx);
-                                match label {
-                                    "settings" => cx.emit(Command::OpenSettings { account: false }),
-                                    "contactUs" => cx.emit(Command::Contact),
-                                    _ => ui.request(Pending::Start, cx),
-                                }
-                            }
-                        },
+                        move |ui, window, cx| ui.activate_menu_action(label, window, cx),
                         cx,
                     )
                     .min_w_0()
                     .w_full()
-                    .px(px(10.0))
-                    .h(px(40.0))
+                    .px(px(if signed { 8.0 } else { 10.0 }))
+                    .min_h(px(if signed { 34.0 } else { 40.0 }))
+                    .h_auto()
+                    .text_size(px(if signed { 13.0 } else { 14.0 }))
+                    .line_height(px(if signed { 20.0 } else { 22.0 }))
                     .justify_start(),
                 );
             }
+            let panel = if self.reduced_motion {
+                panel.into_any_element()
+            } else {
+                panel
+                    .with_animation(
+                        "account-menu-enter",
+                        Animation::new(Duration::from_millis(40)).with_easing(|progress| {
+                            motion::cubic_bezier((0.0, 0.0, 0.2, 1.0), progress)
+                        }),
+                        |panel, progress| panel.opacity(progress),
+                    )
+                    .into_any_element()
+            };
             root = root.child(gpui::deferred(panel).with_priority(1));
         }
         if let Some(message) = self.notice {
@@ -398,6 +480,19 @@ impl AccountUi {
         root.into_any_element()
     }
 
+    fn activate_menu_action(&mut self, label: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if label == "signOut" {
+            self.request(Pending::CheckRunning, cx);
+        } else {
+            self.close_menu(window, cx);
+            match label {
+                "settings" => cx.emit(Command::OpenSettings { account: false }),
+                "contactUs" => cx.emit(Command::Contact),
+                _ => self.request(Pending::Start, cx),
+            }
+        }
+    }
+
     fn close_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.menu_open = false;
         self.focus_handle("account-menu", cx).focus(window);
@@ -410,7 +505,7 @@ impl AccountUi {
         let phase = self.snapshot.attempt().map(|a| a.phase);
         let busy = self.pending.is_some();
         let signed = self.snapshot.signed_in();
-        let failed = self.failed || self.snapshot.stream_failed;
+        let failed = self.login_failed || self.snapshot.stream_failed;
         if !signed && !phase.is_some_and(Phase::active) {
             let title = self.t("settingsSignedOutTitle");
             let description = self.t(if failed {
@@ -432,22 +527,33 @@ impl AccountUi {
                 .size_full()
                 .justify_center()
                 .items_center()
-                .gap(px(20.0))
+                .pb(px(8.0))
+                .mb(px(-16.0))
                 .text_color(p.alias_label_primary)
                 .child(
                     column()
-                        .gap(px(4.0))
-                        .text_center()
-                        .child(div().text_size(px(14.0)).line_height(px(22.0)).child(title))
+                        .w_full()
+                        .min_h(px(60.0))
+                        .py(px(12.0))
+                        .justify_center()
+                        .items_center()
+                        .gap(px(20.0))
                         .child(
-                            div()
-                                .text_size(px(12.0))
-                                .line_height(px(18.0))
-                                .text_color(p.alias_label_tertiary)
-                                .child(description),
-                        ),
+                            column()
+                                .w_full()
+                                .gap(px(4.0))
+                                .text_center()
+                                .child(div().text_size(px(14.0)).line_height(px(22.0)).child(title))
+                                .child(
+                                    div()
+                                        .text_size(px(12.0))
+                                        .line_height(px(18.0))
+                                        .text_color(p.alias_label_tertiary)
+                                        .child(description),
+                                ),
+                        )
+                        .child(button),
                 )
-                .child(button)
                 .into_any_element();
         }
 
@@ -559,19 +665,22 @@ impl AccountUi {
                 .attempt()
                 .and_then(|attempt| attempt.authorize_url.clone())
             {
-                actions = actions.child(self.control(
-                    "account-section-browser",
-                    self.t("open"),
-                    Treatment::Outline,
-                    false,
-                    move |_, _, cx| {
-                        cx.emit(Command::OpenAuthorization {
-                            dark: Self::dark(cx),
-                            url: url.clone(),
-                        });
-                    },
-                    cx,
-                ));
+                actions = actions.child(
+                    self.control(
+                        "account-section-browser",
+                        self.t("open"),
+                        Treatment::Outline,
+                        false,
+                        move |_, _, cx| {
+                            cx.emit(Command::OpenAuthorization {
+                                dark: Self::dark(cx),
+                                url: url.clone(),
+                            });
+                        },
+                        cx,
+                    )
+                    .min_w(px(58.0)),
+                );
             }
             section = section.child(actions.child(self.control(
                 "account-section-cancel",
@@ -655,6 +764,11 @@ impl AccountUi {
             },
             cx,
         )
+        .min_w(px(if treatment == Treatment::Link {
+            0.0
+        } else {
+            58.0
+        }))
         .when(treatment == Treatment::Link, |s| {
             s.text_size(px(13.0))
                 .text_color(p.alias_label_tertiary)
@@ -759,7 +873,7 @@ impl AccountUi {
         let expired = phase == Some(Phase::Expired);
         let active = busy || phase.is_some_and(Phase::active);
         let local_failure =
-            self.failed || self.snapshot.login_failed || self.snapshot.stream_failed;
+            self.login_failed || self.snapshot.login_failed || self.snapshot.stream_failed;
         let error = local_failure || phase == Some(Phase::Failed);
         let waiting = active && !error;
         let title = self.t(if error {
@@ -831,7 +945,8 @@ impl AccountUi {
                 },
                 cx,
             )
-            .min_w(px(72.0));
+            .min_w(px(72.0))
+            .border_color(cx.theme().palette.alias_border_l2);
         let primary = if waiting {
             super::onboarding::spinner(
                 16.0,
@@ -860,13 +975,16 @@ impl AccountUi {
                 },
                 cx,
             )
-            .min_w(px(72.0));
+            .min_w(px(72.0))
+            .px(px(16.0))
+            .when(waiting, |control| control.opacity(1.0));
         self.dialog(
             title,
             description,
             side,
             primary,
-            busy || committing,
+            DialogStyle::SignIn,
+            false,
             Self::dismiss_login,
             cx,
         )
@@ -887,7 +1005,8 @@ impl AccountUi {
                 |ui, _, cx| ui.dismiss_sign_out(cx),
                 cx,
             )
-            .min_w(px(72.0));
+            .min_w(px(72.0))
+            .border_color(cx.theme().palette.alias_border_l2);
         let confirm = self
             .control(
                 "account-dialog-primary",
@@ -897,16 +1016,17 @@ impl AccountUi {
                 |ui, _, cx| ui.request(Pending::SignOut, cx),
                 cx,
             )
-            .min_w(px(72.0));
+            .min_w(px(72.0))
+            .px(px(16.0));
         let text = column()
-            .gap(px(8.0))
             .child(self.t(impact.description()))
-            .children(self.failed.then(|| self.t("failed")));
+            .children(self.sign_out_failed.then(|| self.t("failed")));
         self.dialog(
             self.t("signOut"),
             text,
             cancel,
             confirm,
+            DialogStyle::SignIn,
             busy,
             Self::dismiss_sign_out,
             cx,
@@ -932,25 +1052,28 @@ impl AccountUi {
             },
             cx,
         );
-        let top_up = self.control(
-            "account-dialog-primary",
-            self.t("quotaTopUp"),
-            Treatment::Primary,
-            false,
-            |ui, _, cx| {
-                if !ui.holding_quota {
-                    ui.holding_quota = true;
-                    cx.emit(Command::HoldQuota);
-                }
-                ui.view_platform(Page::TopUp, Owner::Quota, cx);
-            },
-            cx,
-        );
+        let top_up = self
+            .control(
+                "account-dialog-primary",
+                self.t("quotaTopUp"),
+                Treatment::Primary,
+                false,
+                |ui, _, cx| {
+                    if !ui.holding_quota {
+                        ui.holding_quota = true;
+                        cx.emit(Command::HoldQuota);
+                    }
+                    ui.view_platform(Page::TopUp, Owner::Quota, cx);
+                },
+                cx,
+            )
+            .font_weight(FontWeight::NORMAL);
         self.dialog(
             self.t("quotaTitle"),
             self.t("quotaDescription"),
             cancel,
             top_up,
+            DialogStyle::Standard,
             false,
             |ui, cx| {
                 ui.dismiss_quota(cx);
@@ -966,6 +1089,7 @@ impl AccountUi {
         description: impl IntoElement,
         secondary: impl IntoElement,
         primary: impl IntoElement,
+        style: DialogStyle,
         blocked: bool,
         dismiss: fn(&mut Self, &mut Context<Self>),
         cx: &mut Context<Self>,
@@ -983,17 +1107,29 @@ impl AccountUi {
             .min_w_0()
             .size(px(28.0))
             .px_0()
-            .rounded(px(8.0));
+            .rounded(px(if style == DialogStyle::Onboarding {
+                28.0
+            } else {
+                8.0
+            }))
+            .text_color(if style == DialogStyle::SignIn {
+                p.alias_label_primary
+            } else {
+                p.alias_label_secondary
+            });
         let panel = column()
             .id("account-dialog-panel")
             .occlude()
             .w(px(380.0))
             .max_w_full()
-            .rounded(px(20.0))
+            .max_h_full()
+            .overflow_hidden()
+            .rounded(px(28.0))
             .bg(p.alias_bg_layer_2)
-            .border(px(0.5))
-            .border_color(p.alias_border_inverted)
-            .shadow_lg()
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l4))
+            .when(style == DialogStyle::SignIn, |panel| {
+                panel.border(px(0.5)).border_color(p.alias_border_inverted)
+            })
             .child(
                 row()
                     .justify_between()
@@ -1027,7 +1163,7 @@ impl AccountUi {
                     .child(secondary)
                     .child(primary),
             );
-        row()
+        let surface = row()
             .id("account-dialog-mask")
             .occlude()
             .absolute()
@@ -1040,6 +1176,12 @@ impl AccountUi {
             .track_focus(&self.focus_handle("account-dialog-focus", cx))
             .on_mouse_down_out(|_, _, _| {})
             .on_key_down(cx.listener(move |ui, e: &gpui::KeyDownEvent, window, cx| {
+                if e.keystroke.modifiers.control
+                    || e.keystroke.modifiers.alt
+                    || e.keystroke.modifiers.platform
+                {
+                    return;
+                }
                 match e.keystroke.key.as_str() {
                     "escape" => {
                         cx.stop_propagation();
@@ -1075,8 +1217,25 @@ impl AccountUi {
             }))
             .child(panel.on_mouse_down_out(
                 cx.listener(move |ui, _: &gpui::MouseDownEvent, _, cx| dismiss(ui, cx)),
-            ))
-            .into_any_element()
+            ));
+        if self.reduced_motion {
+            surface.into_any_element()
+        } else {
+            let generation = match self.layer {
+                Some(Layer::Login) => 1,
+                Some(Layer::SignOut) => 2,
+                Some(Layer::Quota) => 3,
+                Some(Layer::Confirmation(kind)) => 4 + kind as usize,
+                _ => 0,
+            };
+            surface
+                .with_animation(
+                    ("account-dialog-enter", generation),
+                    Animation::new(motion::STANDARD).with_easing(motion::ease_in_out),
+                    |surface, progress| surface.opacity(progress),
+                )
+                .into_any_element()
+        }
     }
 
     pub(super) fn dialog_enabled(&self, id: &str) -> bool {
@@ -1085,7 +1244,7 @@ impl AccountUi {
             Some(Layer::Login) => {
                 let phase = self.snapshot.attempt().map(|a| a.phase);
                 let active = phase.is_some_and(Phase::active);
-                let failure = self.failed
+                let failure = self.login_failed
                     || self.snapshot.login_failed
                     || self.snapshot.stream_failed
                     || phase == Some(Phase::Failed);
@@ -1151,4 +1310,22 @@ fn logout_icon(color: gpui::Hsla) -> AnyElement {
     .size(px(14.0))
     .flex_none()
     .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn balance_grouping_follows_the_oracle_locale_rules() {
+        assert_eq!(grouping_separator_for_tag("en-US"), Some(','));
+        assert_eq!(grouping_separator_for_tag("zh-CN"), Some(','));
+        assert_eq!(grouping_separator_for_tag("ja-JP"), Some(','));
+        assert_eq!(grouping_separator_for_tag("es-ES"), Some('.'));
+        assert_eq!(grouping_separator_for_tag("de-DE.UTF-8"), Some('.'));
+        assert_eq!(grouping_separator_for_tag("fr-FR"), Some('\u{202f}'));
+        assert_eq!(grouping_separator_for_tag("ru-RU"), Some('\u{a0}'));
+        assert_eq!(grouping_separator_for_tag("pt-BR"), Some('.'));
+        assert_eq!(grouping_separator_for_tag("pt-PT"), Some('\u{a0}'));
+    }
 }

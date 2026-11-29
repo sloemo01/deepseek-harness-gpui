@@ -4,11 +4,17 @@
 //! composer flow behavior, and native GPUI render adapters for the generic card,
 //! plan-review takeover, and settled reply bubble.
 
+pub mod ask_row_view;
 pub mod composer_entity;
 pub mod draft_store;
 pub mod flow;
 pub mod view;
 
+pub use ask_row_view::{
+    AskInspectCallback, AskPanelCallback, AskQuestionRowActions, AskQuestionRowCopy,
+    AskQuestionRowEntity, ask_question_transcript_card, ask_row_metrics,
+    create_ask_question_row_entity,
+};
 pub use composer_entity::{
     QuestionComposerEntity, create_question_composer_entity, render_question_composer_entity,
 };

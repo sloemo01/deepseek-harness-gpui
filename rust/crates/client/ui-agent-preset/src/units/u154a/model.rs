@@ -532,6 +532,70 @@ mod tests {
     }
 
     #[test]
+    fn header_label_oracle_text_and_hover_title() {
+        let copy = AgentPresetCopy::new(Locale::En);
+        let standard = AgentPresetOption {
+            id: "standard".into(),
+            name: None,
+            description: None,
+        };
+        assert_eq!(header_label(None, &[standard.clone()], &copy), None);
+        assert_eq!(
+            header_label(Some("standard"), &[standard], &copy),
+            Some((
+                "Standard mode".into(),
+                "Work with code, files, and information. Suitable for most tasks, with search, editing, terminal commands, and other tools available as needed.".into(),
+            ))
+        );
+
+        // Until the roster resolves the id, the session projection is still the
+        // authority for the visible text and the generic hint is the hover copy.
+        assert_eq!(
+            header_label(Some("standard"), &[], &copy),
+            Some((
+                "standard".into(),
+                "The agent preset chosen when this task started".into(),
+            ))
+        );
+        assert_eq!(
+            header_label(Some("mine"), &[], &copy),
+            Some((
+                "mine".into(),
+                "The agent preset chosen when this task started".into(),
+            ))
+        );
+    }
+
+    #[test]
+    fn header_label_uses_user_metadata_without_translating_it() {
+        let copy = AgentPresetCopy::new(Locale::En);
+        let custom = AgentPresetOption {
+            id: "mine".into(),
+            name: Some("Mine".into()),
+            description: Some("Custom description".into()),
+        };
+        assert_eq!(
+            header_label(Some("mine"), &[custom], &copy),
+            Some(("Mine".into(), "Custom description".into()))
+        );
+
+        // `name ?? id` is nullish in the oracle: an empty published name is not
+        // replaced by the id or by built-in copy.
+        let empty_named_builtin = AgentPresetOption {
+            id: "standard".into(),
+            name: Some(String::new()),
+            description: None,
+        };
+        assert_eq!(
+            header_label(Some("standard"), &[empty_named_builtin], &copy),
+            Some((
+                String::new(),
+                "The agent preset chosen when this task started".into(),
+            ))
+        );
+    }
+
+    #[test]
     fn switch_event_rules() {
         let applied = AgentPresetApplyOutcome::Applied;
         let staged = AgentPresetApplyOutcome::Staged;

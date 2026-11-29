@@ -9,6 +9,7 @@ use std::{
 pub mod button;
 pub mod controller;
 pub mod feedback;
+pub mod geometry;
 pub mod locales;
 pub mod registry;
 pub mod store;

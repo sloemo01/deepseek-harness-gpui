@@ -104,6 +104,14 @@ mod browser {
         socket.set_onclose(None);
     }
 
+    /// Let already-dispatched socket events drain before wasm closures release.
+    fn retire_registration(registration: SocketRegistration) {
+        wasm_bindgen_futures::spawn_local(async move {
+            gloo_timers::future::TimeoutFuture::new(50).await;
+            drop(registration);
+        });
+    }
+
     /// Shared physical browser WebSocket carrying independent logical Remote streams.
     #[derive(Clone)]
     pub struct BrowserWebSocketMux {
@@ -181,6 +189,7 @@ mod browser {
                         .socket
                         .close_with_code_and_reason(4000, "reconnect requested");
                 }
+                retire_registration(old);
             }
             self.connect();
         }
@@ -206,6 +215,7 @@ mod browser {
                 if old.socket.ready_state() < WebSocket::CLOSING {
                     let _ = old.socket.close_with_code_and_reason(1000, "disposed");
                 }
+                retire_registration(old);
             }
         }
 
@@ -348,7 +358,14 @@ mod browser {
 
             let mut state = self.state.borrow_mut();
             if !state.running || state.disposed {
+                detach_socket_handlers(&socket);
                 let _ = socket.close_with_code_and_reason(1000, "disposed");
+                retire_registration(SocketRegistration {
+                    id,
+                    socket,
+                    alive: false,
+                    _callbacks: callbacks,
+                });
                 return;
             }
             state.connecting = true;

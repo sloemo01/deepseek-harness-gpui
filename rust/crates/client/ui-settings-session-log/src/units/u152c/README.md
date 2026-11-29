@@ -4,7 +4,8 @@ The workspace scaffold declares `units::u152c`. Create one `UploadPreference`
 per client feature lifetime when composing the app. The config-forms adapter subscribes to
 `session-log-deepseek`, sends its accepted value/status/writability to
 `update_form`, and implements `UploadForm::set_enabled` as the existing
-revision-checked `enabled` write. Do not build a second settings store, mutate
+revision-checked `enabled` write, resolving `Ok(false)` for refusal and `Err(())`
+for rejected/lost transport. Do not build a second settings store, mutate
 optimistically, or issue uploads in this adapter: the Host owns upload policy.
 
 Mount the preference as `settings.general.item` at order 90 only while the

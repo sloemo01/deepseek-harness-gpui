@@ -12,7 +12,7 @@ use dsh_client_ui_conversation::units::u117a::records::{
     AssistantBlock, CompactionProgress, ConversationNode, ToolCallBlock, content_text,
 };
 use dsh_ui_prelude::gpui::prelude::*;
-use dsh_ui_prelude::gpui::{App, Window};
+use dsh_ui_prelude::gpui::{App, StyledText, Window};
 use dsh_ui_prelude::locale::Catalog;
 use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, gpui, icon, metrics::radius, px};
 
@@ -134,6 +134,13 @@ pub enum Row {
         text: String,
         update: bool,
     },
+    /// Injected model-history context behind the oracle ContextInjectionRow
+    /// disclosure chrome. Unlike the grouped projection, the lossless browser
+    /// mirror keeps every injection as its own row in durable order.
+    Context {
+        seq: u64,
+        node: Box<crate::units::u115a::model::ContextMessageNode>,
+    },
     Error {
         seq: u64,
         text: String,
@@ -173,6 +180,7 @@ impl Row {
             | Self::Command { seq, .. }
             | Self::Notice { seq, .. }
             | Self::SystemPrompt { seq, .. }
+            | Self::Context { seq, .. }
             | Self::Error { seq, .. }
             | Self::TurnStatus { seq, .. }
             | Self::TurnTail { seq, .. } => *seq,
@@ -563,28 +571,37 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                         .collect(),
                 }),
                 "context" => {
-                    let body = surface_content_text(row)
-                        .split_whitespace()
-                        .collect::<Vec<_>>()
-                        .join(" ");
-                    let recall = row
-                        .data
-                        .as_ref()
-                        .and_then(|data| data.get("producer"))
-                        .and_then(serde_json::Value::as_str)
-                        == Some("recall");
-                    let title = if recall {
-                        t(lang, "message.contextRecall", &[])
-                    } else {
-                        t(lang, "message.contextInjection", &[])
-                    };
-                    out(Row::Notice {
+                    let source = row.source.clone().unwrap_or(serde_json::Value::Null);
+                    let producer = crate::units::u115c::context_producer(&source);
+                    let form = crate::units::u115c::context_form(&source);
+                    let content = row
+                        .content
+                        .iter()
+                        .map(|part| {
+                            serde_json::from_value::<crate::units::u115a::model::ContentBlock>(
+                                part.clone(),
+                            )
+                            .unwrap_or_else(|_| {
+                                crate::units::u115a::model::ContentBlock::Other(part.clone())
+                            })
+                        })
+                        .collect();
+                    out(Row::Context {
                         seq,
-                        text: if body.is_empty() {
-                            title
-                        } else {
-                            format!("{title} {body}")
-                        },
+                        node: Box::new(crate::units::u115a::model::ContextMessageNode {
+                            seq,
+                            time: row.time as u64,
+                            content,
+                            source,
+                            producer: crate::units::u115a::model::ContextProducerView {
+                                role: match producer.role {
+                                    crate::units::u115c::ContextRole::Recall => "recall".into(),
+                                    _ => "inject".into(),
+                                },
+                                producer: producer.label.clone().unwrap_or_default(),
+                            },
+                            form: form.map(|form| form.as_str().to_owned()),
+                        }),
                     });
                 }
                 "system-prompt" => {
@@ -796,6 +813,17 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
         Row::Notice { text, .. } | Row::SystemPrompt { text, .. } | Row::Error { text, .. } => {
             clip_budget(text, field_budget);
         }
+        Row::Context { node, .. } => {
+            // Model-facing text is bounded again at the disclosure body; the
+            // row budget only keeps one injection from dominating residency.
+            let mut remaining = field_budget;
+            for block in node.content.iter_mut() {
+                if let crate::units::u115a::model::ContentBlock::Text { text } = block {
+                    clip_budget(text, remaining.max(256));
+                    remaining = remaining.saturating_sub(text.len());
+                }
+            }
+        }
         Row::Process { title, running, .. } => {
             clip_budget(title, field_budget);
             if let Some(running) = running {
@@ -862,6 +890,55 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
         }
         Row::Process { .. } | Row::RunningStatus { .. } | Row::TurnStatus { .. } => {}
     }
+}
+
+/// Compose the closed-turn process label and duration fragments as one shaped
+/// inline flow, mirroring the oracle JSX's single `<span class=label>` run:
+/// whitespace inside units and the localized prefix survives exactly because
+/// no element boundary interrupts the shaped text. Numeric fragments carry
+/// the code family with tabular figures (`tnum`); prose keeps the text family.
+pub fn duration_label_styled_text(
+    label: &str,
+    parts: &[RunDurationPart],
+    color: gpui::Hsla,
+    cx: &App,
+) -> StyledText {
+    let mut text = String::with_capacity(
+        label.len() + parts.iter().map(|part| part.text.len()).sum::<usize>(),
+    );
+    text.push_str(label);
+    for part in parts {
+        text.push_str(&part.text);
+    }
+    let text_font = gpui::font(cx.theme().typography.text_family.clone());
+    let mut code_font = gpui::font(cx.theme().typography.code_family.clone());
+    code_font.features = gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
+    let mut runs = Vec::with_capacity(parts.len() + 1);
+    if !label.is_empty() || parts.is_empty() {
+        runs.push(gpui::TextRun {
+            len: label.len(),
+            font: text_font.clone(),
+            color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        });
+    }
+    for part in parts {
+        runs.push(gpui::TextRun {
+            len: part.text.len(),
+            font: if part.numeric {
+                code_font.clone()
+            } else {
+                text_font.clone()
+            },
+            color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        });
+    }
+    StyledText::new(text).with_runs(runs)
 }
 
 fn json_resident_bytes(value: &serde_json::Value) -> usize {
@@ -957,6 +1034,16 @@ pub fn row_resident_bytes(row: &Row) -> usize {
         Row::Reasoning { text, language, .. } => text.len() + language.len(),
         Row::Notice { text, .. } | Row::SystemPrompt { text, .. } | Row::Error { text, .. } => {
             text.len()
+        }
+        Row::Context { node, .. } => {
+            node.content
+                .iter()
+                .map(|block| match block {
+                    crate::units::u115a::model::ContentBlock::Text { text } => text.len(),
+                    other => serde_json::to_string(other).map_or(0, |text| text.len()),
+                })
+                .sum::<usize>()
+                + serde_json::to_string(&node.source).map_or(0, |text| text.len())
         }
         Row::Process { title, running, .. } => {
             title.len() + running.as_ref().map_or(0, String::len)
@@ -1869,10 +1956,6 @@ fn render_row_impl(
             ..
         } => {
             let delta = cx.theme().typography.delta();
-            let mut duration_font =
-                dsh_ui_prelude::gpui::font(cx.theme().typography.code_family.clone());
-            duration_font.features =
-                dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
             let mut content = div()
                 .flex()
                 .flex_row()
@@ -1881,15 +1964,12 @@ fn render_row_impl(
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .child(label.clone());
-            for part in duration {
-                let fragment = div().child(part.text.clone());
-                content = content.child(if part.numeric {
-                    fragment.font(duration_font.clone()).into_any_element()
-                } else {
-                    fragment.into_any_element()
-                });
-            }
+                .child(duration_label_styled_text(
+                    label,
+                    duration,
+                    c.alias_label_tertiary.into(),
+                    cx,
+                ));
             if let Some(state) = process {
                 let chevron = dsh_ui_prelude::gpui::svg()
                     .path(dsh_ui_prelude::icons::icon_asset_path(
@@ -1940,6 +2020,19 @@ fn render_row_impl(
                     .on_key_down(process_toggle_key(state.toggle.clone()));
             }
             root.into_any_element()
+        }
+        Row::Context { seq, node } => {
+            let open = process.is_some_and(|state| state.open);
+            let noop: RowCallback = Rc::new(|_, _| {});
+            let toggle = process.map_or(noop, |state| state.toggle.clone());
+            crate::units::u116b::context_injection::render_context_injection_row(
+                &format!("transcript-{seq}"),
+                node,
+                open,
+                toggle,
+                render_locale(cx),
+                cx,
+            )
         }
         Row::Error { text, .. } => div()
             .py(px(2.0))
@@ -2506,9 +2599,13 @@ mod tests {
         assert!(
             rows.iter().any(|row| matches!(
                 row,
-                Row::Notice { text, .. } if text == "Context injection typed context body"
+                Row::Context { node, .. }
+                    if node.content
+                        == vec![crate::units::u115a::model::ContentBlock::Text {
+                            text: "typed\n context body".into(),
+                        }]
             )),
-            "context rows must keep a localized typed title and content: {rows:?}"
+            "context rows must project as exact context-injection rows with lossless content: {rows:?}"
         );
         assert!(
             rows.iter().any(|row| matches!(

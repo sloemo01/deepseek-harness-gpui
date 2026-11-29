@@ -159,6 +159,7 @@ pub struct ProviderEditor {
     customized_open: bool,
     committed_original: Option<Value>,
     expected_revision: u64,
+    catalogs_stale: bool,
     key: Entity<ApiKeyField>,
     display_name: Entity<FieldInput>,
     base_url: Entity<FieldInput>,
@@ -403,6 +404,7 @@ impl ProviderEditor {
             customized_open: false,
             committed_original,
             expected_revision,
+            catalogs_stale: false,
             key,
             display_name,
             base_url,
@@ -448,6 +450,7 @@ impl ProviderEditor {
                 .node_at_path(&root, &path_refs(&self.config.settings_path))
                 .cloned();
             self.config.namespace = namespace;
+            self.catalogs_stale = true;
             cx.notify();
         }
     }
@@ -690,6 +693,42 @@ impl ProviderEditor {
                 }
             })
             .map(|failure| (failure.index, failure.key))
+    }
+
+    /// Bring inherited catalog rows current after a namespace refresh. Local
+    /// overrides remain authoritative; unoverridden rows reconcile by position
+    /// so expansion and unfinished capacity spelling survive the refresh.
+    fn reconcile_catalogs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.catalogs_stale {
+            return;
+        }
+        self.catalogs_stale = false;
+        let root = self.schema.rehydrate(&self.config.namespace.schema);
+        let inherited_value = inherited_models_value(
+            self.schema.as_ref(),
+            &self.config.namespace,
+            &self.config.settings_path,
+            &root,
+        );
+        let inherited = model_drafts(inherited_value.as_ref());
+        let models_key: [String; 1] = ["models".into()];
+        let override_models = self
+            .schema
+            .get_path(&self.draft, &models_key)
+            .map(|models| model_drafts(Some(models)));
+        match &self.catalog {
+            Some(Catalog::Deepseek(editor)) => {
+                editor.update(cx, |editor, cx| {
+                    editor.reconcile(inherited, override_models, window, cx)
+                });
+            }
+            Some(Catalog::PiAi(editor)) => {
+                editor.update(cx, |editor, cx| {
+                    editor.reconcile(inherited, override_models, window, cx)
+                });
+            }
+            None => {}
+        }
     }
 
     fn key_text<'a>(&self, cx: &'a App) -> &'a str {
@@ -1000,7 +1039,8 @@ impl ProviderEditor {
 }
 
 impl Render for ProviderEditor {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.reconcile_catalogs(window, cx);
         let p = cx.theme().palette;
         let copy = ModelsCopy::current(cx);
         let disabled = self.disabled();
@@ -1532,5 +1572,38 @@ impl ProviderEditor {
         }
 
         body.child(customized)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn model_round_trip_preserves_declared_reasoning_effort_order() {
+        let parsed: Value = serde_json::from_str(
+            r#"[{"id":"m","reasoningEfforts":{"high":"high","off":null,"low":"low"}}]"#,
+        )
+        .unwrap();
+        let rows = model_drafts(Some(&parsed));
+        assert_eq!(
+            rows[0]
+                .reasoning()
+                .unwrap()
+                .iter()
+                .map(|(level, _)| level.as_str())
+                .collect::<Vec<_>>(),
+            vec!["high", "off", "low"]
+        );
+        let written = serde_json::to_value(&rows).unwrap();
+        assert_eq!(
+            written[0]["reasoningEfforts"]
+                .as_object()
+                .unwrap()
+                .keys()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            vec!["high", "off", "low"]
+        );
     }
 }

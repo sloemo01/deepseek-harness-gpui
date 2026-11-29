@@ -1,5 +1,6 @@
 //! Native settings contracts, the Host document mirror, and queued form operations.
 
+mod composition;
 mod config_form;
 mod developer_tools;
 mod observable;
@@ -12,7 +13,11 @@ pub mod slots;
 #[cfg(test)]
 mod test;
 
-pub use config_form::{ConfigForm, ConfigFormSnapshot, ConfigFormStatus, ConfigForms};
+pub use composition::*;
+pub use config_form::{
+    ConfigForm, ConfigFormSnapshot, ConfigFormStatus, ConfigForms, MAX_CONFIG_FORM_NAMESPACES,
+    MAX_SETTINGS_NAMESPACE_BYTES,
+};
 pub use developer_tools::*;
 pub use observable::{Listener, Subscription};
 pub use plugin::{SettingsClient, SettingsEvents};
