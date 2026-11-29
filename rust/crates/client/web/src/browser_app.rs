@@ -12290,48 +12290,98 @@ fn ActivityStatsPill(state: ShellState) -> impl IntoView {
     }
 }
 
-fn trajectory_kind_label(kind: &str, locale: &str) -> String {
-    let key = match kind {
-        "user" => "trajectory:kind.user",
-        "assistant" => "trajectory:kind.assistant",
-        _ => "trajectory:kind.tool",
-    };
-    copy_value(locale, key)
-}
-
 #[component]
 fn TrajectoryView(state: ShellState) -> impl IntoView {
+    use dsh_client_ui_trajectory::units::u132a::{TrajectoryLocale, Translator};
+    use dsh_client_ui_trajectory::web::{
+        SwimlaneInputRow, SwimlaneRowKind, TrajectorySwimlaneView, build_turn_models,
+    };
     let locale = state.locale;
-    view! {
-      <div class="tj-root" data-trajectory-root="">
-        <div class="tj-column" data-trajectory-column="">
-          {move || {
-            let rows = state.browser_transcript.get().rows;
-            if rows.is_empty() {
-              return view! { <div class="tj-empty">{copy_value(&locale.get(), "trajectory:empty")}</div> }.into_any();
+    let turns = Memo::new(move |_| {
+        let translator = Translator::new(TrajectoryLocale::from_tag(&locale.get()));
+        let transcript = state.browser_transcript.get().rows;
+        // User rows carry no turn number: a user message opens the turn its
+        // answering assistant or tool row records, so the turn is resolved by
+        // looking ahead to the next turn-tagged row.
+        let turn_after = |position: usize| -> u64 {
+            for row in transcript.iter().skip(position + 1) {
+                match row {
+                    BrowserChatRow::Assistant(row) => return row.turn.max(1),
+                    BrowserChatRow::Tool(row) => return row.turn.max(1),
+                    BrowserChatRow::Turn(row) => return row.turn.max(1),
+                    _ => {}
+                }
             }
-            rows.into_iter().enumerate().filter_map(|(index, row)| {
-              let (kind, text) = match row {
-                BrowserChatRow::User(row) => ("user", row.text),
-                BrowserChatRow::Assistant(row) => ("assistant", row.text),
-                BrowserChatRow::Tool(row) => ("tool", if row.result_text.is_empty() { row.arguments } else { row.result_text }),
-                BrowserChatRow::Turn(_) => return None,
-                BrowserChatRow::Surface(_) => return None,
-              };
-              let text = text.trim().to_owned();
-              if text.is_empty() {
-                return None;
-              }
-              Some(view! {
-                <article class="tj-cell" data-trajectory-kind=kind>
-                  <header class="tj-cellHead"><span class="tj-index">{index + 1}</span><span class="tj-kind">{trajectory_kind_label(kind, &locale.get())}</span></header>
-                  <pre class="tj-text">{text}</pre>
-                </article>
-              })
-            }).collect_view().into_any()
-          }}
-        </div>
-      </div>
+            let mut last = 1;
+            for row in transcript.iter().take(position + 1) {
+                match row {
+                    BrowserChatRow::Assistant(row) => last = last.max(row.turn),
+                    BrowserChatRow::Tool(row) => last = last.max(row.turn),
+                    BrowserChatRow::Turn(row) => last = last.max(row.turn),
+                    _ => {}
+                }
+            }
+            last.max(1)
+        };
+        let mut rows = Vec::new();
+        for (position, row) in transcript.iter().enumerate() {
+            let (kind, time_ms, turn, text, tool_name, is_error, seq) = match row {
+                BrowserChatRow::User(row) => (
+                    SwimlaneRowKind::User,
+                    row.time_ms,
+                    turn_after(position),
+                    row.text.clone(),
+                    None,
+                    false,
+                    Some(row.seq as u64),
+                ),
+                BrowserChatRow::Assistant(row) => (
+                    SwimlaneRowKind::Assistant,
+                    row.time_ms,
+                    row.turn.max(1),
+                    row.text.clone(),
+                    None,
+                    row.interrupted,
+                    Some(row.seq as u64),
+                ),
+                BrowserChatRow::Tool(row) => (
+                    SwimlaneRowKind::Tool,
+                    row.time_ms,
+                    row.turn.max(1),
+                    if row.result_text.is_empty() {
+                        row.arguments.clone()
+                    } else {
+                        row.result_text.clone()
+                    },
+                    Some(row.name.clone()),
+                    row.phase == BrowserToolPhase::Failed || row.error.is_some(),
+                    Some(row.seq as u64),
+                ),
+                BrowserChatRow::Turn(_) => continue,
+                BrowserChatRow::Surface(_) => continue,
+            };
+            let text = text.trim().to_owned();
+            if text.is_empty() {
+                continue;
+            }
+            rows.push(SwimlaneInputRow {
+                kind,
+                turn,
+                time_ms,
+                end_time_ms: None,
+                text,
+                tool_name,
+                is_error,
+                source_seq: seq,
+            });
+        }
+        build_turn_models(&rows, &translator)
+    });
+    view! {
+      {move || {
+        let translator = Translator::new(TrajectoryLocale::from_tag(&locale.get()));
+        view! { <TrajectorySwimlaneView t=translator turns=Signal::derive(move || turns.get())/> }
+      }}
     }
 }
 

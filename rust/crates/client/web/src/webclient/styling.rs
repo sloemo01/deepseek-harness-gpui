@@ -105,6 +105,18 @@ pub const BROWSER_SHELL_STYLESHEET: StylesheetAsset = stylesheet!(
     "dsh-client-web"
 );
 
+/// Exact oracle trajectory swimlane/toolbar/ledger geometry ported by the
+/// trajectory crate's browser rendering layer. The oracle cascade reaches
+/// these rules through the plugin's CSS modules, which the renderer installs
+/// with the plugin; the closed native cascade concatenates the same sheet
+/// ahead of the shell sheet because the oracle module graph loads plugin
+/// styles before the shell-local overrides that may refine them.
+pub const TRAJECTORY_STYLESHEET: StylesheetAsset = stylesheet!(
+    "packages/client/ui-trajectory/src/client/TrajectoryTimeline.module.css",
+    "crates/client/ui-trajectory/src/web/trajectory.css",
+    "dsh-client-ui-trajectory"
+);
+
 /// Inputs in the same cascade order as the oracle entry/module graph, followed
 /// by the native component-only sheets. The table is closed and immutable.
 pub const REQUIRED_STYLESHEETS: &[StylesheetAsset] = &[
@@ -121,6 +133,7 @@ pub const REQUIRED_STYLESHEETS: &[StylesheetAsset] = &[
     LEPTOS_FOUNDATION_STYLESHEET,
     LEPTOS_SHELL_STYLESHEET,
     LEPTOS_GEOMETRY_STYLESHEET,
+    TRAJECTORY_STYLESHEET,
     BROWSER_SHELL_STYLESHEET,
 ];
 
