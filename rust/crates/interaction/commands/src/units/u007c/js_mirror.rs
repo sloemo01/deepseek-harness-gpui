@@ -8,14 +8,14 @@
 //! registry, while execution dispatches back to the exact JavaScript closure.
 //!
 //! Memory/lifetime: one registration handle is retained per captured command
-//! for the composition lifetime. No per-invocation state is retained after the
+//! for the activating fiber's lifetime. No per-invocation state is retained after the
 //! invocation settles; cancellation only sends the worker the invocation
 //! correlation id. The bounded registration set is therefore the set of
 //! commands the composed profile actually registers.
 
 use std::error::Error;
 use std::fmt;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use dsh_cordis::js_bridge::{
     JsBridge, JsCommandCapture, JsCommandInvocationFacts, JsCommandMirror,
@@ -25,29 +25,17 @@ use dsh_prelude::serde_json::{self, Value};
 
 use super::{
     CommandDefinition, CommandDefinitionId, CommandHandler, CommandInputDescriptor,
-    CommandInvocation, CommandRegistration, CommandResult, CommandRuntime,
+    CommandInvocation, CommandResult, CommandRuntime, ScopeKey,
 };
 
 /// Native mirror sink bound to one [`CommandRuntime`].
 pub struct CommandRuntimeMirror {
     runtime: Arc<CommandRuntime>,
-    registrations: Mutex<Vec<CommandRegistration>>,
 }
 
 impl CommandRuntimeMirror {
     pub fn new(runtime: Arc<CommandRuntime>) -> Arc<Self> {
-        Arc::new(Self {
-            runtime,
-            registrations: Mutex::new(Vec::new()),
-        })
-    }
-
-    /// Number of live mirrored registrations, exposed for interop diagnostics.
-    pub fn mirrored_count(&self) -> usize {
-        self.registrations
-            .lock()
-            .expect("command mirror poisoned")
-            .len()
+        Arc::new(Self { runtime })
     }
 }
 
@@ -135,7 +123,7 @@ impl JsCommandMirror for CommandRuntimeMirror {
         &self,
         capture: &JsCommandCapture,
         bridge: Arc<dyn JsBridge>,
-    ) -> Result<(), String> {
+    ) -> Result<Box<dyn FnOnce() + Send>, String> {
         let input = capture
             .input
             .clone()
@@ -158,13 +146,9 @@ impl JsCommandMirror for CommandRuntimeMirror {
         };
         let registration = self
             .runtime
-            .register(definition, None)
+            .register(definition, capture.routing_key.map(ScopeKey::preset))
             .map_err(|error| error.to_string())?;
-        self.registrations
-            .lock()
-            .expect("command mirror poisoned")
-            .push(registration);
-        Ok(())
+        Ok(Box::new(move || drop(registration)))
     }
 }
 
@@ -179,8 +163,9 @@ mod tests {
     fn mirrored_capture_registers_oracle_descriptor_shape() {
         let runtime = Arc::new(CommandRuntime::new());
         let mirror = CommandRuntimeMirror::new(runtime.clone());
-        let capture = JsCommandCapture {
+        let mut capture = JsCommandCapture {
             callback_id: "command-cb-1".into(),
+            routing_key: None,
             definition_id: Some("deja-command".into()),
             name: "deja".into(),
             description: "Search this machine's past AI coding sessions".into(),
@@ -189,8 +174,8 @@ mod tests {
         };
         let bridge: Arc<dyn JsBridge> = Arc::new(dsh_cordis::js_bridge::DisabledJsBridge::new());
 
-        mirror
-            .mirror_command(&capture, bridge)
+        let dispose_global = mirror
+            .mirror_command(&capture, bridge.clone())
             .expect("capture mirrors into native registry");
 
         let descriptors = runtime.list(None);
@@ -207,7 +192,23 @@ mod tests {
                 .map(|input| input.hint.as_str()),
             Some("what to look for")
         );
-        assert_eq!(mirror.mirrored_count(), 1);
+        capture.routing_key = Some(1);
+        capture.description = "First preset".into();
+        let dispose_first = mirror.mirror_command(&capture, bridge.clone()).unwrap();
+        assert!(mirror.mirror_command(&capture, bridge.clone()).is_err());
+        capture.routing_key = Some(2);
+        capture.description = "Second preset".into();
+        let dispose_second = mirror.mirror_command(&capture, bridge).unwrap();
+        let first = ScopeKey::preset(1);
+        let second = ScopeKey::preset(2);
+        assert_eq!(runtime.list(Some(&first))[0].description, "First preset");
+        assert_eq!(runtime.list(Some(&second))[0].description, "Second preset");
+        dispose_first();
+        assert_eq!(runtime.list(Some(&first))[0], descriptors[0]);
+        assert_eq!(runtime.list(Some(&second))[0].description, "Second preset");
+        dispose_second();
+        dispose_global();
+        assert!(runtime.list(None).is_empty());
     }
 
     struct TestLog;
@@ -349,7 +350,28 @@ export function apply(ctx) {
         let text = text.expect("oracle success text");
         assert!(text.starts_with(" hello|cmd-"), "oracle text: {text}");
         assert!(text.ends_with("|session-fixture"), "oracle text: {text}");
+        for key in [1, 2] {
+            runtime
+                .mount(
+                    &dsh_cordis::js_bridge::JsBridgePlugin::new(
+                        dsh_cordis::js_bridge::JsPluginSpec::new(
+                            format!("preset-command-{key}"),
+                            dir.join("oracle-command.mjs").display().to_string(),
+                        ),
+                    )
+                    .with_scope(
+                        dsh_cordis::js_bridge::EvalScope::new()
+                            .with_service("agentPresetRoutingScope", json!(key)),
+                    ),
+                )
+                .await
+                .expect("the same command activates in each preset scope");
+            assert_eq!(command_runtime.list(Some(&ScopeKey::preset(key))).len(), 1);
+        }
         runtime.shutdown().await;
+        assert!(command_runtime.list(None).is_empty());
+        assert!(command_runtime.list(Some(&ScopeKey::preset(1))).is_empty());
+        assert!(command_runtime.list(Some(&ScopeKey::preset(2))).is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

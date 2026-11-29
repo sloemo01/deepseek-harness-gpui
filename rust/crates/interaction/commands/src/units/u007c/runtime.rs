@@ -50,6 +50,10 @@ impl ScopeKey {
         Self(key.into())
     }
 
+    pub fn preset(routing_key: u64) -> Self {
+        Self(format!("preset:{routing_key}"))
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }

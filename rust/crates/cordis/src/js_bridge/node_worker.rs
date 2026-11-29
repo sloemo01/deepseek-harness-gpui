@@ -2820,7 +2820,8 @@ function makeToolsProjection() {
 }
 
 function makeCommandsProjection() {
-  const registrations = new Map();
+  const global = new Map();
+  const scoped = new Map();
   let fileReceiptResolver;
   const descriptor = (definition) => ({
     ...(definition.definitionId === undefined ? {} : { definitionId: definition.definitionId }),
@@ -2858,31 +2859,36 @@ function makeCommandsProjection() {
       if (typeof definition.handler !== 'function') {
         throw new TypeError(`command "${definition.name}" handler must be a function`);
       }
+      const activation = activationContext.getStore();
+      const routingKey = activation?.commandScope;
+      const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();
       if (registrations.has(definition.name)) {
+        if (routingKey !== undefined) throw new Error(`command "${definition.name}" is already registered in this scope`);
         throw new Error(`command "${definition.name}" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \`agent.ctx\`)`);
       }
       const callbackId = `command-cb-${nextCallbackId++}`;
       commandCallbacks.set(callbackId, definition);
       registrations.set(definition.name, { definition, callbackId });
-      const activation = activationContext.getStore();
+      if (routingKey !== undefined) scoped.set(routingKey, registrations);
+      const dispose = () => {
+        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+        commandCallbacks.delete(callbackId);
+        registrations.delete(definition.name);
+        if (routingKey !== undefined && registrations.size === 0) scoped.delete(routingKey);
+      };
       if (activation) {
         activation.commandCaptures.push({
           callbackId,
+          routingKey,
           definitionId: typeof definition.definitionId === 'string' ? definition.definitionId : undefined,
           name: definition.name,
           description: definition.description,
           input: sanitizeJson(definition.input),
           recordInput: definition.recordInput === false ? false : undefined,
         });
-        activation.disposers.push(() => {
-          commandCallbacks.delete(callbackId);
-          registrations.delete(definition.name);
-        });
+        activation.disposers.push(dispose);
       }
-      return () => {
-        commandCallbacks.delete(callbackId);
-        registrations.delete(definition.name);
-      };
+      return dispose;
     },
     registerFileReceiptResolver(resolver) {
       if (typeof resolver !== 'function') {
@@ -2896,13 +2902,15 @@ function makeCommandsProjection() {
         if (fileReceiptResolver === resolver) fileReceiptResolver = undefined;
       };
     },
-    list(_agent) {
-      return Object.freeze([...registrations.values()]
+    list(agent) {
+      const layer = scoped.get(agent?.routingKey ?? activationContext.getStore()?.commandScope);
+      return Object.freeze([...new Map([...global, ...(layer ?? [])]).values()]
         .map((record) => Object.freeze(descriptor(record.definition)))
         .sort((left, right) => left.name < right.name ? -1 : 1));
     },
-    find(_agent, name) {
-      return registrations.get(name)?.definition;
+    find(agent, name) {
+      const layer = scoped.get(agent?.routingKey ?? activationContext.getStore()?.commandScope);
+      return (layer?.get(name) ?? global.get(name))?.definition;
     },
     // Execution enters through the native mirrored registry in production.
     // The worker projection exposes registration/discovery during activation;
@@ -5126,6 +5134,7 @@ async function handleActivate(params) {
   const providedServices = Object.create(null);
   const activation = {
     disposers: [],
+    commandScope: scope?.services?.agentPresetRoutingScope,
     logs: [],
     active: true,
     toolCaptures: [],
@@ -5325,6 +5334,7 @@ async function handleActivate(params) {
       };
 
       const childActivation = {
+        commandScope: activation.commandScope,
         active: true,
         disposers: [],
         logs: activation.logs,
