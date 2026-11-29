@@ -172,6 +172,17 @@ fn valid_endpoint(endpoint: &str) -> bool {
 }
 
 pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request) -> Response {
+    // Oracle `/api` is one webserver prefix route whose exact Fetch routes and
+    // longer plugin prefixes win inside the webserver table. The Rust host keeps
+    // a native unary adapter for endpoints that have no webserver owner, but it
+    // must not shadow an explicitly registered plugin route such as
+    // `/api/bili-duty` or `/api/dsh-free-search-settings/describe`.
+    if state
+        .webserver()
+        .is_some_and(|webserver| webserver.has_named_route(request.uri().path()))
+    {
+        return crate::serve_webserver_route(state, request).await;
+    }
     let (parts, body) = request.into_parts();
     let uri = parts.uri.clone();
     let content_type = parts

@@ -489,11 +489,27 @@ pub struct JsWebRouteCapture {
     pub resource_style: bool,
 }
 
+/// Serializable facts of the admitted Peer passed to one captured web route.
+///
+/// The oracle passes the live Peer object across the same process. The native
+/// webserver facade deliberately exposes only identity and liveness to route
+/// owners, so exactly those facts cross here; the worker rehydrates them into
+/// the oracle-shaped `id`/`signal.aborted` projection rather than inventing
+/// principal or interaction state it does not own.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsWebPeer {
+    pub id: String,
+    #[serde(default)]
+    pub signal_aborted: bool,
+}
+
 /// One HTTP request projected into the bridge backend for a captured route.
 ///
 /// Mirrors the oracle's Fetch `Request` reconstruction: the URL is the request
 /// target resolved against the placeholder origin, headers repeat in wire
-/// order, and the body crosses as base64 because the transport is JSON.
+/// order, and the body crosses as base64 because the transport is JSON. `peer`
+/// is present exactly when oracle admission selected a live Peer.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JsWebRouteRequest {
@@ -503,6 +519,8 @@ pub struct JsWebRouteRequest {
     pub headers: Vec<(String, String)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body_base64: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peer: Option<JsWebPeer>,
 }
 
 /// One HTTP response produced by a captured route inside the bridge backend.
@@ -616,10 +634,10 @@ pub struct JsWebUpgradeCapture {
 /// upgrade handler.
 ///
 /// Carries the serializable half of the oracle upgrade dispatch: the request
-/// target, method, and headers. The oracle handler also receives the upgraded
-/// socket and head bytes; the native upgrade facade is byte-stream
-/// ownership-neutral and no socket transport integration exists yet, so the
-/// socket cannot cross and is not represented here.
+/// target, method, headers, already-read head bytes, and the native socket's
+/// correlation id. The live byte stream itself stays owned by the native
+/// transport; worker socket operations use `socket_id` and the bridge tunnels
+/// bytes in both directions with bounded per-connection queues.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JsWebUpgradeRequest {
@@ -630,6 +648,24 @@ pub struct JsWebUpgradeRequest {
     /// Base64 bytes the transport already read past the HTTP headers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub head_base64: Option<String>,
+    /// Native upgraded-socket correlation id for this invocation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub socket_id: Option<String>,
+    /// Admitted Peer facts, present exactly when upgrade admission selected one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peer: Option<JsWebPeer>,
+}
+
+/// Native write-side owner of one upgraded byte stream.
+///
+/// The worker calls these operations through service frames when the oracle
+/// handler writes, ends, or destroys its Duplex. Implementations are the live
+/// transport facade; all queueing bounds are owned there, not in the bridge.
+#[async_trait]
+pub trait JsWebUpgradeSocketSink: Send + Sync {
+    async fn write(&self, bytes: Vec<u8>) -> Result<(), String>;
+    async fn end(&self) -> Result<(), String>;
+    async fn destroy(&self) -> Result<(), String>;
 }
 
 /// Native mirror sink for captured JS web route registrations.
@@ -666,6 +702,14 @@ pub trait JsWebRouteMirror: Send + Sync {
         capture: &JsWebIndexTapCapture,
         bridge: Arc<dyn JsBridge>,
     ) -> Result<(), String>;
+
+    /// Dispose one mirrored registration by callback id. Oracle registration
+    /// effects own disposal, so post-activation topology traffic needs the same
+    /// reverse operation as initial activation mirroring.
+    fn dispose_capture(&self, callback_id: &str) -> Result<(), String> {
+        let _ = callback_id;
+        Err("web route topology disposal is unsupported".to_owned())
+    }
 }
 
 /// Sized service wrapper publishing one [`JsWebRouteMirror`] on a native
@@ -807,12 +851,10 @@ pub trait JsBridge: Send + Sync {
     /// Invoke one captured upgrade handler inside the bridge backend.
     ///
     /// In the oracle the handler runs in-process against the live upgraded
-    /// socket; here the serializable request facts cross into the worker and
+    /// socket. Here the serializable request facts cross into the worker and
     /// the worker's own JavaScript closure performs the oracle's negotiation
-    /// behavior. The socket itself cannot cross the bridge: the native
-    /// upgrade facade is byte-stream ownership-neutral and no socket
-    /// transport integration exists yet, so this invocation carries every
-    /// fact the native facade itself exposes.
+    /// behavior against a Duplex projection; bytes tunnel through the socket
+    /// correlation id carried by the request.
     async fn invoke_web_upgrade(
         &self,
         callback_id: &str,
@@ -826,6 +868,45 @@ pub trait JsBridge: Send + Sync {
                 self.backend_name()
             ),
         })
+    }
+
+    /// Attach the native write-side owner for one upgraded byte stream.
+    ///
+    /// Attachment lifetime is connection lifetime. Implementations keep one
+    /// entry per live connection (bounded by the listener's connection set)
+    /// and removal is RAII cleanup after either side closes. Duplicate live
+    /// ids are a composition/transport defect and must fail rather than
+    /// replacing the owner, which could route bytes onto the wrong socket.
+    fn attach_web_upgrade_socket(
+        &self,
+        socket_id: &str,
+        socket: Arc<dyn JsWebUpgradeSocketSink>,
+    ) -> Result<(), String> {
+        let _ = (socket_id, socket);
+        Err(format!(
+            "{} backend does not tunnel web upgrade sockets",
+            self.backend_name()
+        ))
+    }
+
+    /// Detach one upgraded byte stream after close. Missing entries are a
+    /// no-op because either side may observe close first.
+    fn detach_web_upgrade_socket(&self, socket_id: &str) {
+        let _ = socket_id;
+    }
+
+    /// Push one transport-originated socket event into the worker. `event` is
+    /// `data` or `close`; data is base64 when present. Backends without a live
+    /// worker treat this as a no-op because socket close racing worker shutdown
+    /// must never resurrect the process.
+    async fn push_web_upgrade_socket_event(
+        &self,
+        socket_id: &str,
+        event: &str,
+        data_base64: Option<String>,
+    ) -> Result<(), JsBridgeError> {
+        let _ = (socket_id, event, data_base64);
+        Ok(())
     }
 
     /// Invoke one captured raw index transform inside the bridge backend.
@@ -889,6 +970,13 @@ pub trait JsBridge: Send + Sync {
     /// updates. Backends without worker-originated service calls may leave this
     /// as a no-op; the node backend implements it.
     fn set_llm_topology_handler(&self, _handler: Option<Arc<dyn JsLlmTopologyHandler>>) {}
+
+    /// Install the native web-route mirror for post-activation registrations.
+    /// The bridge clone is supplied alongside the mirror so the mirror can
+    /// dispatch requests back into the same worker without a cyclic bridge
+    /// dependency inside the backend itself.
+    fn set_web_route_mirror(&self, _mirror: Arc<dyn JsWebRouteMirror>, _bridge: Arc<dyn JsBridge>) {
+    }
 
     /// Dispose any remaining activations and release backend resources.
     async fn shutdown(&self) -> Result<(), JsBridgeError>;
@@ -1258,12 +1346,17 @@ impl Plugin for JsBridgePlugin {
                     .map_err(anyhow::Error::msg)?;
             }
         }
-        if (!activation.web_route_captures.is_empty()
-            || !activation.web_index_tap_captures.is_empty()
-            || !activation.web_upgrade_captures.is_empty())
-            && let Some(mirror) =
-                ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+        if let Some(mirror) =
+            ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
         {
+            // Dynamic oracle registrations do not all occur inside activation:
+            // deferred inject callbacks and later service-binding events can
+            // register routes after the activation frame serializes. Arm the
+            // bridge-side topology sink before any post-activation worker frame
+            // can arrive; initial captures below remain atomic with activation.
+            facade
+                .bridge()
+                .set_web_route_mirror(mirror.0.clone(), facade.bridge().clone());
             for capture in &activation.web_route_captures {
                 mirror
                     .0

@@ -16,3 +16,5 @@ thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 yaml-rust2 = { workspace = true }
+
+base64 = "0.22"

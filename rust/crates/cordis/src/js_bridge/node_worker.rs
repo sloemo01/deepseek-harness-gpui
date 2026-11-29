@@ -14,8 +14,10 @@ use crate::js_bridge::{
     EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
     JsBridgeError, JsDisposeReport, JsHostServiceHandler, JsLlmTopologyHandler, JsLogLevel,
     JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts, JsToolInvocationHost,
-    JsToolInvokeOutcome, JsWebIndexTapCapture, JsWebRouteRequest, JsWebRouteResponse,
+    JsToolInvokeOutcome, JsWebIndexTapCapture, JsWebRouteCapture, JsWebRouteMirror,
+    JsWebRouteRequest, JsWebRouteResponse, JsWebUpgradeSocketSink,
 };
+use base64::Engine as _;
 use dsh_prelude::{
     async_trait,
     serde::{Deserialize, Serialize},
@@ -84,6 +86,15 @@ impl Default for NodeJsBridgeConfig {
 
 type PendingMap = Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>;
 
+type PendingWebRoutes = Arc<std::sync::Mutex<Vec<JsWebRouteCapture>>>;
+type PendingWebDisposals = Arc<std::sync::Mutex<Vec<String>>>;
+
+/// Worker topology frames can race activation commit across the process
+/// boundary. Keep a small replay log until the composition arms the mirror;
+/// 512 is far above legitimate plugin route counts and bounds a malfunctioning
+/// worker's native memory growth.
+const MAX_PENDING_WEB_TOPOLOGY_EVENTS: usize = 512;
+
 struct WorkerProcess {
     child: Child,
     stdin: Arc<Mutex<ChildStdin>>,
@@ -132,7 +143,11 @@ pub struct NodeJsBridge {
     invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
     approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
     llm_topology_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsLlmTopologyHandler>>>>,
+    web_route_mirror: Arc<std::sync::Mutex<Option<(Arc<dyn JsWebRouteMirror>, Arc<dyn JsBridge>)>>>,
+    pending_web_routes: PendingWebRoutes,
+    pending_web_disposals: PendingWebDisposals,
     host_service_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>>,
+    upgrade_sockets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn JsWebUpgradeSocketSink>>>>,
 }
 
 impl Default for NodeJsBridge {
@@ -151,7 +166,11 @@ impl NodeJsBridge {
             invocation_hosts: Arc::new(Mutex::new(HashMap::new())),
             approval_handler: Arc::new(std::sync::Mutex::new(None)),
             llm_topology_handler: Arc::new(std::sync::Mutex::new(None)),
+            web_route_mirror: Arc::new(std::sync::Mutex::new(None)),
+            pending_web_routes: Arc::new(std::sync::Mutex::new(Vec::new())),
+            pending_web_disposals: Arc::new(std::sync::Mutex::new(Vec::new())),
             host_service_handler: Arc::new(std::sync::Mutex::new(None)),
+            upgrade_sockets: Arc::new(std::sync::Mutex::new(HashMap::new())),
         }
     }
 
@@ -300,7 +319,11 @@ impl NodeJsBridge {
         let reader_hosts = self.invocation_hosts.clone();
         let approval_handler = self.approval_handler.clone();
         let llm_topology_handler = self.llm_topology_handler.clone();
+        let web_route_mirror = self.web_route_mirror.clone();
+        let pending_web_routes = self.pending_web_routes.clone();
+        let pending_web_disposals = self.pending_web_disposals.clone();
         let host_service_handler = self.host_service_handler.clone();
+        let upgrade_sockets = self.upgrade_sockets.clone();
         let reader = tokio::spawn(async move {
             // Frames are newline-delimited JSON. The worker bounds its own
             // serialized output, but the host must never buffer an unbounded
@@ -385,13 +408,31 @@ impl NodeJsBridge {
                         .lock()
                         .expect("js llm topology handler poisoned")
                         .clone();
+                    let web_mirror = web_route_mirror
+                        .lock()
+                        .expect("js web route mirror poisoned")
+                        .clone();
                     let host_handler = host_service_handler
                         .lock()
                         .expect("js host service handler poisoned")
                         .clone();
                     let stdin = reader_stdin.clone();
+                    let pending_routes = pending_web_routes.clone();
+                    let pending_disposals = pending_web_disposals.clone();
+                    let upgrade_sockets = upgrade_sockets.clone();
                     tokio::spawn(async move {
-                        answer_service_call(frame, handler, llm_handler, host_handler, stdin).await;
+                        answer_service_call(
+                            frame,
+                            handler,
+                            llm_handler,
+                            web_mirror,
+                            pending_routes,
+                            pending_disposals,
+                            host_handler,
+                            upgrade_sockets,
+                            stdin,
+                        )
+                        .await;
                     });
                     continue;
                 }
@@ -680,6 +721,84 @@ impl JsBridge for NodeJsBridge {
             .llm_topology_handler
             .lock()
             .expect("js llm topology handler poisoned") = handler;
+    }
+
+    fn set_web_route_mirror(&self, mirror: Arc<dyn JsWebRouteMirror>, bridge: Arc<dyn JsBridge>) {
+        let pending_routes = {
+            let mut pending = self
+                .pending_web_routes
+                .lock()
+                .expect("pending web route topology poisoned");
+            std::mem::take(&mut *pending)
+        };
+        let pending_disposals = {
+            let mut pending = self
+                .pending_web_disposals
+                .lock()
+                .expect("pending web route topology poisoned");
+            std::mem::take(&mut *pending)
+        };
+        for capture in pending_routes {
+            if pending_disposals
+                .iter()
+                .any(|id| id == &capture.callback_id)
+            {
+                continue;
+            }
+            if let Err(error) = mirror.mirror_route(&capture, bridge.clone()) {
+                tracing::error!(%error, callback_id = %capture.callback_id, "failed to replay pending web route topology");
+            }
+        }
+        for callback_id in pending_disposals {
+            if let Err(error) = mirror.dispose_capture(&callback_id) {
+                tracing::debug!(%error, %callback_id, "pending web route disposal had no live registration");
+            }
+        }
+        *self
+            .web_route_mirror
+            .lock()
+            .expect("js web route mirror poisoned") = Some((mirror, bridge));
+    }
+
+    fn attach_web_upgrade_socket(
+        &self,
+        socket_id: &str,
+        socket: Arc<dyn JsWebUpgradeSocketSink>,
+    ) -> Result<(), String> {
+        let mut sockets = self
+            .upgrade_sockets
+            .lock()
+            .expect("js upgrade sockets poisoned");
+        if sockets.contains_key(socket_id) {
+            return Err(format!("duplicate web upgrade socket tunnel {socket_id}"));
+        }
+        sockets.insert(socket_id.to_owned(), socket);
+        Ok(())
+    }
+
+    fn detach_web_upgrade_socket(&self, socket_id: &str) {
+        self.upgrade_sockets
+            .lock()
+            .expect("js upgrade sockets poisoned")
+            .remove(socket_id);
+    }
+
+    async fn push_web_upgrade_socket_event(
+        &self,
+        socket_id: &str,
+        event: &str,
+        data_base64: Option<String>,
+    ) -> Result<(), JsBridgeError> {
+        self.push_event(
+            "webUpgradeSocket",
+            json!({
+                "socketId": socket_id,
+                "event": event,
+                "dataBase64": data_base64,
+            }),
+        )
+        .await;
+        Ok(())
     }
 
     async fn eval_expression(
@@ -1232,7 +1351,11 @@ async fn answer_service_call(
     frame: Value,
     handler: Option<Arc<dyn JsApprovalHandler>>,
     llm_handler: Option<Arc<dyn JsLlmTopologyHandler>>,
+    web_mirror: Option<(Arc<dyn JsWebRouteMirror>, Arc<dyn JsBridge>)>,
+    pending_web_routes: PendingWebRoutes,
+    pending_web_disposals: PendingWebDisposals,
     host_handler: Option<Arc<dyn JsHostServiceHandler>>,
+    upgrade_sockets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn JsWebUpgradeSocketSink>>>>,
     stdin: Arc<Mutex<ChildStdin>>,
 ) {
     let Some(call_id) = frame
@@ -1242,6 +1365,53 @@ async fn answer_service_call(
     else {
         return;
     };
+    let service_name = frame.get("service").and_then(Value::as_str).unwrap_or("");
+    if let Some(operation) = service_name.strip_prefix("webUpgradeSocket/") {
+        let params = frame.get("params").cloned().unwrap_or(Value::Null);
+        let socket_id = params.get("socketId").and_then(Value::as_str).unwrap_or("");
+        let socket = upgrade_sockets
+            .lock()
+            .expect("js upgrade sockets poisoned")
+            .get(socket_id)
+            .cloned();
+        let outcome = match (socket, operation) {
+            (Some(socket), "write") => {
+                let bytes = params
+                    .get("dataBase64")
+                    .and_then(Value::as_str)
+                    .and_then(|encoded| {
+                        base64::engine::general_purpose::STANDARD
+                            .decode(encoded)
+                            .ok()
+                    })
+                    .ok_or_else(|| "invalid web upgrade socket write projection".to_owned());
+                match bytes {
+                    Ok(bytes) => socket.write(bytes).await,
+                    Err(message) => Err(message),
+                }
+            }
+            (Some(socket), "end") => socket.end().await,
+            (Some(socket), "destroy") => socket.destroy().await,
+            (None, _) => Err("web upgrade socket transport is closed".to_owned()),
+            (Some(_), other) => Err(format!("unknown web upgrade socket operation {other}")),
+        };
+        let response = match outcome {
+            Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
+            Err(message) => {
+                json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+            }
+        };
+        let Ok(mut line) = serde_json::to_string(&response) else {
+            return;
+        };
+        line.push('\n');
+        let mut stdin = stdin.lock().await;
+        if stdin.write_all(line.as_bytes()).await.is_ok() {
+            let _ = stdin.flush().await;
+        }
+        return;
+    }
+
     let response = match frame.get("service").and_then(Value::as_str) {
         Some("approval/request") => {
             let parsed = serde_json::from_value::<JsApprovalRequest>(
@@ -1302,6 +1472,67 @@ async fn answer_service_call(
                 (Some(handler), Some(callback_id)) => handler.dispose_adapter(&callback_id),
                 (_, None) => Err("invalid llm adapter disposal projection".to_owned()),
                 (None, _) => Err("llm topology service is unavailable".to_owned()),
+            };
+            match outcome {
+                Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
+                Err(message) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+                }
+            }
+        }
+        Some("web/registerRoute") => {
+            let parsed = serde_json::from_value::<JsWebRouteCapture>(
+                frame.get("params").cloned().unwrap_or(Value::Null),
+            );
+            let outcome = match (web_mirror.as_ref(), parsed) {
+                (Some((mirror, bridge)), Ok(capture)) => {
+                    mirror.mirror_route(&capture, bridge.clone())
+                }
+                (_, Err(error)) => Err(format!("invalid web route topology projection: {error}")),
+                (None, Ok(capture)) => {
+                    let mut pending = pending_web_routes
+                        .lock()
+                        .expect("pending web route topology poisoned");
+                    if pending.len() >= MAX_PENDING_WEB_TOPOLOGY_EVENTS {
+                        Err("pending web route topology budget exhausted".to_owned())
+                    } else {
+                        pending.retain(|existing| existing.callback_id != capture.callback_id);
+                        pending.push(capture);
+                        Ok(())
+                    }
+                }
+            };
+            match outcome {
+                Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
+                Err(message) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+                }
+            }
+        }
+        Some("web/disposeRoute") => {
+            let callback_id = frame
+                .get("params")
+                .and_then(|params| params.get("callbackId"))
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            let outcome = match (web_mirror.as_ref(), callback_id) {
+                (Some((mirror, _)), Some(callback_id)) => mirror.dispose_capture(&callback_id),
+                (_, None) => Err("invalid web route disposal projection".to_owned()),
+                (None, Some(callback_id)) => {
+                    pending_web_routes
+                        .lock()
+                        .expect("pending web route topology poisoned")
+                        .retain(|capture| capture.callback_id != callback_id);
+                    let mut pending = pending_web_disposals
+                        .lock()
+                        .expect("pending web route topology poisoned");
+                    if pending.len() >= MAX_PENDING_WEB_TOPOLOGY_EVENTS {
+                        Err("pending web route topology budget exhausted".to_owned())
+                    } else {
+                        pending.push(callback_id);
+                        Ok(())
+                    }
+                }
             };
             match outcome {
                 Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
@@ -1379,6 +1610,7 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
 ///   the oracle callback closures stay live in this process.
 const WORKER_SCRIPT: &str = r#"
 import { createInterface } from 'node:readline';
+import { EventEmitter } from 'node:events';
 import { createRequire, isBuiltin } from 'node:module';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import os from 'node:os';
@@ -1577,13 +1809,25 @@ function servicePresent(name, scopeServices, serviceNames) {
 
 function scheduleInjectCallback(pending) {
   // Fiber._reload yields once before executing a dependency body, so injection
-  // never re-enters the still-running outer apply frame.
+  // never re-enters the still-running outer apply frame. Each callback runs on
+  // the oracle fiber child (`parent.extend({ fiber })`), not the shared parent:
+  // scoped service-boundary shadows are own properties of that child and must
+  // not race with sibling injections.
   queueMicrotask(() => {
     if (pending.activation && !pending.activation.active) return;
     const previous = currentActivation;
     if (pending.activation) currentActivation = pending.activation;
     try {
-      pending.callback(pending.ctx);
+      const result = pending.callback(Object.create(pending.ctx));
+      if (result && typeof result.then === 'function') {
+        // Oracle inject bodies may be async fibers. Their eventual rejection is
+        // a plugin activation diagnostic, never a worker-process fatal
+        // unhandled rejection: one plugin must not take every other plugin's
+        // live callbacks down with it.
+        Promise.resolve(result).catch((error) => {
+          writeErr(`cordis async inject callback failed: ${error?.message ?? error}`);
+        });
+      }
     } catch (error) {
       writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
     } finally {
@@ -1784,6 +2028,7 @@ function applyPushEvent(event) {
   if (!event || typeof event.name !== 'string') return;
   if (event.name === 'agents/snapshot') applyAgentSnapshot(event.args);
   else if (event.name === 'subagents/snapshot') applySubagentSnapshot(event.args);
+  else if (event.name === 'webUpgradeSocket') deliverUpgradeSocketEvent(event.args);
 }
 
 function makeAgentsProjection() {
@@ -1963,6 +2208,17 @@ function settleHostInvocation(frame) {
   pendingHostInvocations.delete(frame.requestId);
   if (frame.ok) pending.resolve(frame.result);
   else pending.reject(new Error(typeof frame.error === 'string' ? frame.error : 'native service invocation failed'));
+}
+
+const BRIDGE_WEB_PEER = Symbol('dsh.bridge.webPeer');
+
+function annotateWebPeer(req, peer) {
+  Object.defineProperty(req, BRIDGE_WEB_PEER, {
+    value: peer,
+    enumerable: false,
+    configurable: true,
+  });
+  return req;
 }
 
 function makeToolsProjection() {
@@ -2575,21 +2831,41 @@ function captureWebRoute(kind, path, route, resourceStyle, auth) {
   // what the selector could have decided.
   const capturedAuth = typeof auth === 'string' ? auth : 'required';
   const activation = currentActivation;
-  if (activation) {
-    activation.webRouteCaptures.push({
-      callbackId,
-      kind,
-      path,
-      auth: capturedAuth,
-      resourceStyle,
-    });
-    activation.disposers.push(() => {
-      webRouteCallbacks.delete(callbackId);
+  const capture = {
+    callbackId,
+    kind,
+    path,
+    auth: capturedAuth,
+    resourceStyle,
+  };
+  // Initial activation captures are mirrored atomically by the host. After
+  // the activation frame has committed, oracle registration still commits
+  // immediately, so the worker pushes the same capture through the topology
+  // service instead of waiting for a snapshot that will never be retaken.
+  let mirroredLive = false;
+  if (activation && !activation.committed) {
+    activation.webRouteCaptures.push(capture);
+  } else {
+    mirroredLive = true;
+    hostServiceCall('web/registerRoute', capture).catch((error) => {
+      writeErr(`web route topology registration failed: ${error?.message ?? error}`);
     });
   }
-  return () => {
+  let disposed = false;
+  const disposeCapture = () => {
+    if (disposed) return;
+    disposed = true;
     webRouteCallbacks.delete(callbackId);
+    if (mirroredLive || activation?.committed) {
+      hostServiceCall('web/disposeRoute', { callbackId }).catch((error) => {
+        writeErr(`web route topology disposal failed: ${error?.message ?? error}`);
+      });
+    }
   };
+  if (activation) {
+    activation.disposers.push(disposeCapture);
+  }
+  return disposeCapture;
 }
 
 function captureWebUpgrade(path, route, auth) {
@@ -3201,6 +3477,99 @@ function makeLlmProjection() {
   return runtime;
 }
 
+function makeConnectionProjection() {
+  const validEndpointSegment = (segment) => /^[A-Za-z0-9_$.-]+$/.test(segment) && segment !== '.' && segment !== '..';
+  const endpointFromApiPath = (path) => {
+    if (typeof path !== 'string' || !path.startsWith('/api/')) return undefined;
+    const endpoint = path.slice('/api/'.length);
+    const segments = endpoint.split('/');
+    if (segments.some((segment) => segment === '' || !validEndpointSegment(segment))) return undefined;
+    return endpoint;
+  };
+  return {
+    __bridgeProjection: 'connection',
+    admit(request) {
+      // The webserver authorization listener is connection.admit in the
+      // oracle composition. Mirrored routes therefore carry the peer fact only
+      // after exactly that decision; reusing it preserves the synchronous
+      // oracle shape without a second credential verification.
+      const peer = request?.[BRIDGE_WEB_PEER];
+      if (!peer || typeof peer.id !== 'string' || peer.id.length === 0) {
+        return { rejection: 401 };
+      }
+      return { peer };
+    },
+    requestRejection(request) {
+      const admission = this.admit(request);
+      return 'rejection' in admission ? admission.rejection : undefined;
+    },
+    fetch: {
+      register(route) {
+        // Mirrors packages/client/connection/src/rpc-host.ts assertFetchRoute:
+        // exact routes live below /api, own a non-repeating non-empty method
+        // set, and expose one Fetch closure. The node:http exchange adapts
+        // back into a Fetch Request exactly like the oracle bridge() does.
+        if (!route || typeof route !== 'object') {
+          throw new TypeError('connection.fetch.register expects a route object');
+        }
+        if (endpointFromApiPath(route.path) === undefined) {
+          throw new Error(`connection: invalid exact Fetch route ${JSON.stringify(route.path)}`);
+        }
+        if (!Array.isArray(route.methods) || route.methods.length === 0) {
+          throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} declares no methods`);
+        }
+        const methods = new Set(route.methods);
+        if (methods.size !== route.methods.length) {
+          throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} repeats a method`);
+        }
+        for (const method of methods) {
+          if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') {
+            throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} declares unsupported method ${JSON.stringify(method)}`);
+          }
+        }
+        if (route.requestBody !== 'buffered' && route.requestBody !== 'streaming') {
+          throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} declares invalid requestBody`);
+        }
+        if (typeof route.fetch !== 'function') {
+          throw new TypeError('connection.fetch.register route requires a fetch function');
+        }
+        const handler = async (req, res) => {
+          if (!methods.has(req.method)) {
+            res.writeHead(404, { 'content-type': 'text/plain' });
+            res.end('not found');
+            return;
+          }
+          const headers = new Headers();
+          for (const [name, raw] of Object.entries(req.headers ?? {})) {
+            for (const value of Array.isArray(raw) ? raw : [raw]) {
+              try { headers.append(name, String(value)); } catch { /* the socket already admitted this header */ }
+            }
+          }
+          const chunks = [];
+          for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+          const body = chunks.length === 0 ? undefined : Buffer.concat(chunks);
+          const target = (() => {
+            try { return new URL(req.url, 'http://127.0.0.1').href; } catch { return 'http://127.0.0.1/'; }
+          })();
+          const init = { method: req.method, headers };
+          if (req.method !== 'GET' && req.method !== 'HEAD' && body !== undefined) init.body = body;
+          const request = annotateWebPeer(new Request(target, init), req?.[BRIDGE_WEB_PEER]);
+          const response = await route.fetch(request);
+          const outHeaders = {};
+          response.headers.forEach((value, name) => { outHeaders[name] = value; });
+          res.writeHead(response.status, outHeaders);
+          const bytes = Buffer.from(await response.arrayBuffer());
+          res.end(bytes);
+        };
+        const dispose = captureWebRoute('exact', route.path, { handler }, false, 'required');
+        return async () => {
+          dispose();
+        };
+      },
+    },
+  };
+}
+
 function makeWebServerProjection(scope) {
   const startup = scope?.services?.webStartup ?? {};
   const configuredPort = typeof startup.port === 'number' ? startup.port : 3080;
@@ -3212,6 +3581,7 @@ function makeWebServerProjection(scope) {
     get port() { return listenedPort; },
     get host() { return host; },
     get protocol() { return protocol; },
+    get origin() { return this.getOrigin(); },
     getOrigin() {
       if (listenedPort === undefined) throw new Error('webserver: origin read before the listener bound a port');
       const urlHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
@@ -3597,9 +3967,21 @@ function installBridgeProjections(scope, scopeServices) {
     serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
     serviceOwners.set('workingDirectory', 'bridge-projection');
   }
+  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+    serviceRegistry.connection = makeConnectionProjection();
+    serviceOwners.set('connection', 'bridge-projection');
+  }
+  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+    serviceRegistry['connection.authentication'] = {};
+    serviceOwners.set('connection.authentication', 'bridge-projection');
+  }
   if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
     serviceRegistry.webServer = makeWebServerProjection(scope);
     serviceOwners.set('webServer', 'bridge-projection');
+  }
+  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+    serviceRegistry.connection = makeConnectionProjection();
+    serviceOwners.set('connection', 'bridge-projection');
   }
   if (names.includes('llm') && serviceRegistry.llm === undefined) {
     serviceRegistry.llm = makeLlmProjection();
@@ -3645,29 +4027,26 @@ function makeContextView(scope, effectiveEnv) {
   ctxObj.dshHomePath = dshHomePath;
   ctxObj.dshPath = dshPath;
   ctxObj.baseUrl = bridgeLoaderBaseUrl;
-  for (const [k, v] of Object.entries(services)) {
-    ctxObj[k] = v;
-  }
   const lookup = (name) => {
-    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+    // A live worker provision always wins over the sanitized projection that
+    // may have crossed the native scope earlier. Generic bridge projections
+    // are only stand-ins for native services, though: when the native service
+    // itself was published as exact serializable data, that data remains the
+    // oracle value visible to loader expressions.
+    if (serviceRegistry[name] !== undefined && serviceOwners.get(name) !== 'bridge-projection') {
+      return serviceRegistry[name];
+    }
     if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
     if (serviceNames.has(name)) return {};
     return undefined;
   };
   ctxObj.get = (name) => lookup(name);
-  // Live service projections must not be shadowed by the serializable facts
-  // copied into EvalScope. Oracle ctx properties are service lookups, so expose
-  // accessors that resolve the worker registry at each access.
-  const contextOwnProperties = new Set(['provide', 'effect', 'inject', 'plugin', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber', 'get', 'ctx', 'dshHomePath', 'dshPath', 'baseUrl']);
-  for (const name of new Set([...serviceNames, ...Object.keys(services), ...Object.keys(serviceRegistry)])) {
-    if (contextOwnProperties.has(name)) continue;
-    if (name in ctxObj && serviceRegistry[name] === undefined) continue;
-    Object.defineProperty(ctxObj, name, {
-      configurable: true,
-      enumerable: true,
-      get: () => lookup(name),
-    });
-  }
+  // Oracle service reads are proxy-resolved context properties, never own
+  // data/accessor properties on the context target. Keeping them own here
+  // would both shadow live worker provisions and break scoped service-boundary
+  // code that legitimately inspects and temporarily shadows a service on its
+  // injected child context (the oracle permits exactly that ownership rule).
   ctxObj.ctx = ctxObj;
   return { ctxObj, dshHomePath, dshPath, services, serviceNames, lookup };
 }
@@ -3682,6 +4061,19 @@ function handleEval(params) {
   hydrateBridgeLoaderEntries(scope);
   configureBridgeLoaderBaseUrl(scope);
   const { ctxObj } = makeContextView(scope, effectiveEnv);
+  const evalCtx = new Proxy(ctxObj, {
+    get(target, prop) {
+      if (typeof prop === 'string' && !(prop in target)) {
+        const resolved = target.get(prop);
+        if (resolved !== undefined) return resolved;
+      }
+      return target[prop];
+    },
+    has(target, prop) {
+      if (prop in target) return true;
+      return typeof prop === 'string' && target.get(prop) !== undefined;
+    },
+  });
   const evalScope = new Proxy(ctxObj, {
     has(target, prop) {
       if (prop === 'process' || prop === 'ctx') return true;
@@ -3690,7 +4082,7 @@ function handleEval(params) {
     },
     get(target, prop) {
       if (prop === 'process') return scopedProcess;
-      if (prop === 'ctx') return target;
+      if (prop === 'ctx') return evalCtx;
       if (prop in target) return target[prop];
       return ctxObj.get(prop);
     },
@@ -4032,6 +4424,7 @@ async function handleActivate(params) {
     toolCaptures: [],
     promptSectionCaptures: [],
     webRouteCaptures: [],
+    committed: false,
     webIndexTapCaptures: [],
     llmAdapterCaptures: [],
     llmDirectoryCaptures: [],
@@ -4112,14 +4505,12 @@ async function handleActivate(params) {
       providedServices[key] = sanitizeJson(value);
       serviceRegistry[key] = value;
       serviceOwners.set(key, activationId);
-      ctxObj[key] = value;
       const unpublish = () => {
         delete providedServices[key];
         if (serviceOwners.get(key) === activationId) {
           delete serviceRegistry[key];
           serviceOwners.delete(key);
         }
-        delete ctxObj[key];
       };
       registerDisposer(unpublish);
       firePendingInjects();
@@ -4219,13 +4610,11 @@ async function handleActivate(params) {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
         serviceRegistry[key] = value;
         serviceOwners.set(key, activationId);
-        ctxObj[key] = value;
         const unpublish = () => {
           if (serviceOwners.get(key) === activationId) {
             delete serviceRegistry[key];
             serviceOwners.delete(key);
           }
-          delete ctxObj[key];
         };
         childDisposerRegister(unpublish);
         firePendingInjects();
@@ -4397,10 +4786,10 @@ async function handleActivate(params) {
     [CORDIS_INTERCEPT_SYMBOL]: Object.create(null),
   });
 
-  // Service property access (ctx.tools, ctx.fs, ...) resolves the shared
-  // worker registry before the activation's static scope copies: a service
-  // provided live inside the worker must never be shadowed by the sanitized
-  // JSON projection of the same service republished through the native scope.
+  // Service property access (ctx.tools, ctx.fs, ...) follows the oracle proxy
+  // order: own context properties (including a scoped service boundary's
+  // deliberate shadow) win first, then the live worker registry, then the
+  // serializable service facts supplied in the activation scope.
   const ctxMethodNames = new Set([
     'provide', 'effect', 'inject', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber',
     'get', 'ctx', 'dshHomePath', 'dshPath',
@@ -4408,14 +4797,16 @@ async function handleActivate(params) {
   const proxiedCtx = new Proxy(pluginCtx, {
     get(target, prop) {
       if (typeof prop === 'string' && !ctxMethodNames.has(prop)) {
-        if (serviceRegistry[prop] !== undefined) return serviceRegistry[prop];
-        if (!(prop in target)) {
-          const resolved = target.get(prop);
-          if (resolved !== undefined) return resolved;
-        }
+        if (prop in target) return target[prop];
+        const resolved = target.get(prop);
+        if (resolved !== undefined) return resolved;
       }
       const value = target[prop];
       return value;
+    },
+    has(target, prop) {
+      if (prop in target) return true;
+      return typeof prop === 'string' && target.get(prop) !== undefined;
     },
   });
   serviceHostCtx = proxiedCtx;
@@ -4482,6 +4873,7 @@ async function handleActivate(params) {
     throw err;
   }
 
+  activation.committed = true;
   activations.set(activationId, activation);
   return {
     activationId,
@@ -4707,9 +5099,22 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     flushHeaders() {
       state.headersSent = true;
     },
-    write(chunk) {
+    write(chunk, encoding) {
       if (chunk === undefined || chunk === null) return true;
-      state.chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+      // node:http accepts strings, Buffer, every TypedArray, and DataView here.
+      // Fetch response streams yield plain Uint8Array chunks rather than
+      // Buffer; coercing those through String() would emit decimal byte lists.
+      // Copy each chunk at the response boundary so retained wire bytes cannot
+      // pin a larger backing ArrayBuffer owned by the producer.
+      if (typeof chunk === 'string') {
+        state.chunks.push(Buffer.from(chunk, typeof encoding === 'string' ? encoding : 'utf8'));
+      } else if (chunk instanceof Uint8Array) {
+        state.chunks.push(Buffer.from(chunk));
+      } else if (ArrayBuffer.isView(chunk)) {
+        state.chunks.push(Buffer.from(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength)));
+      } else {
+        throw new TypeError('The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView.');
+      }
       return true;
     },
     end(chunk) {
@@ -4751,40 +5156,216 @@ async function handleInvokeWebIndexTap(params) {
   return transformed;
 }
 
-function makeBridgeUpgradeSocket() {
-  // The oracle handler receives the live upgraded socket; the bridge transport
-  // is frame-based JSON and carries no byte stream, so no real socket exists.
-  // Lifecycle methods are benign no-ops because fence-rejection paths in
-  // oracle-shaped handlers legitimately call `socket.destroy()` before any
-  // protocol use. Byte-carrying operations fail loudly naming the missing
-  // transport adaptation rather than blackholing protocol bytes.
-  const unsupported = (operation) => {
-    throw new Error(`webserver upgrade socket ${operation} cannot cross the compatibility bridge: no byte-stream transport integration exists for upgrade routes`);
+const webUpgradeSockets = new Map();
+const UPGRADE_SOCKET_WRITE_HIGH_WATER_BYTES = 1024 * 1024;
+
+function deliverUpgradeSocketEvent(args) {
+  const socketId = typeof args?.socketId === 'string' ? args.socketId : undefined;
+  const socket = socketId === undefined ? undefined : webUpgradeSockets.get(socketId);
+  if (!socket) return;
+  if (args?.event === 'data' && typeof args?.dataBase64 === 'string') {
+    socket.__receiveData(Buffer.from(args.dataBase64, 'base64'));
+  } else if (args?.event === 'close') {
+    socket.__transportClose();
+  }
+}
+
+function makeBridgeUpgradeSocket(socketId, options = {}) {
+  // Duplex projection of the native upgraded transport. Byte operations cross
+  // the bridge in order through a bounded promise queue. The high-water mark
+  // is memory policy, not a protocol constant: writers receive false and a
+  // later drain event rather than letting one peer grow worker memory without
+  // bound. Actual transport queues are bounded independently on the native side.
+  const emitter = new EventEmitter();
+  const pendingReads = [];
+  let writeChain = Promise.resolve();
+  let queuedWriteBytes = 0;
+  let writeEnded = false;
+  let closeEmitted = false;
+  let swallowingHandshake = options.swallowHttpResponseHead === true;
+  let handshakeBuffer = [];
+
+  const flushReads = () => {
+    while (pendingReads.length > 0 && emitter.listenerCount('data') > 0) {
+      emitter.emit('data', pendingReads.shift());
+    }
   };
+  const emitClose = (hadError) => {
+    if (closeEmitted) return;
+    closeEmitted = true;
+    socket.destroyed = true;
+    socket.readable = false;
+    socket.writable = false;
+    webUpgradeSockets.delete(socketId);
+    queueMicrotask(() => emitter.emit('close', hadError === true));
+  };
+  const listenerBindings = new Map();
+  const bindSocketListener = (listener) => {
+    if (typeof listener !== 'function') return listener;
+    if (!listenerBindings.has(listener)) listenerBindings.set(listener, listener.bind(socket));
+    return listenerBindings.get(listener);
+  };
+  const afterWrite = (chunk, callback, error) => {
+    queuedWriteBytes = Math.max(0, queuedWriteBytes - chunk.length);
+    socket._writableState.length = queuedWriteBytes;
+    socket.bytesWritten += chunk.length;
+    if (callback) callback(error ?? null);
+    if (queuedWriteBytes < UPGRADE_SOCKET_WRITE_HIGH_WATER_BYTES) emitter.emit('drain');
+  };
+  const enqueueWrite = (chunk, callback) => {
+    if (writeEnded || socket.destroyed) {
+      const error = new Error('web upgrade socket is destroyed');
+      if (callback) queueMicrotask(() => callback(error));
+      else queueMicrotask(() => emitter.emit('error', error));
+      return false;
+    }
+    queuedWriteBytes += chunk.length;
+    socket._writableState.length = queuedWriteBytes;
+    writeChain = writeChain.then(async () => {
+      try {
+        if (process.env.DSH_DEBUG_WEB_UPGRADE === '1') writeErr(`upgrade socket ${socketId} outbound ${chunk.length} ${chunk.subarray(0, 16).toString('hex')}`);
+        await hostServiceCall('webUpgradeSocket/write', {
+          socketId,
+          dataBase64: chunk.toString('base64'),
+        });
+        afterWrite(chunk, callback);
+      } catch (error) {
+        afterWrite(chunk, callback, error instanceof Error ? error : new Error(String(error)));
+        emitClose(true);
+      }
+    });
+    // Keep the chain observed even when every caller omits callbacks.
+    writeChain = writeChain.catch(() => undefined);
+    return queuedWriteBytes < UPGRADE_SOCKET_WRITE_HIGH_WATER_BYTES;
+  };
+  const enqueueEnd = (callback) => {
+    if (writeEnded) {
+      if (callback) queueMicrotask(callback);
+      return;
+    }
+    writeEnded = true;
+    writeChain = writeChain.then(async () => {
+      try {
+        await hostServiceCall('webUpgradeSocket/end', { socketId });
+      } catch {
+        // The close path is authoritative; end racing transport close is benign.
+      }
+      socket.writable = false;
+      emitter.emit('finish');
+      if (callback) callback();
+    });
+    writeChain = writeChain.catch(() => undefined);
+  };
+  const writeChunk = (chunk, callback) => {
+    let data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    if (swallowingHandshake) {
+      // hyper/axum has already emitted the HTTP 101 response needed to enter
+      // the upgrade state. The oracle ws stack writes the same response into
+      // its Duplex; consume exactly that response head here and forward every
+      // byte after it, preserving raw post-upgrade protocol bytes end to end.
+      handshakeBuffer.push(data);
+      const joined = Buffer.concat(handshakeBuffer);
+      const end = joined.indexOf('\r\n\r\n');
+      if (end === -1) {
+        if (callback) queueMicrotask(callback);
+        return true;
+      }
+      data = joined.subarray(end + 4);
+      swallowingHandshake = false;
+      handshakeBuffer = [];
+      if (data.length === 0) {
+        if (callback) queueMicrotask(callback);
+        return true;
+      }
+    }
+    return enqueueWrite(Buffer.from(data), callback);
+  };
+
   const socket = {
     destroyed: false,
-    destroy() { socket.destroyed = true; return socket; },
-    end() { socket.destroyed = true; return socket; },
+    readable: true,
+    writable: true,
+    bytesRead: 0,
+    bytesWritten: 0,
+    _readableState: { endEmitted: false, length: 0 },
+    _writableState: { length: 0 },
+    on(event, listener) {
+      emitter.on(event, bindSocketListener(listener));
+      if (event === 'data') flushReads();
+      return socket;
+    },
+    once(event, listener) {
+      emitter.once(event, bindSocketListener(listener));
+      if (event === 'data') flushReads();
+      return socket;
+    },
+    off(event, listener) { emitter.off(event, bindSocketListener(listener)); return socket; },
+    addListener(event, listener) { return socket.on(event, listener); },
+    removeListener(event, listener) { emitter.removeListener(event, bindSocketListener(listener)); return socket; },
+    removeAllListeners(event) { emitter.removeAllListeners(event); return socket; },
+    listenerCount(event) { return emitter.listenerCount(event); },
+    emit(event, ...args) { return emitter.emit(event, ...args); },
+    write(chunk, encoding, callback) {
+      const cb = typeof encoding === 'function' ? encoding : callback;
+      return writeChunk(chunk, cb);
+    },
+    end(chunk, encoding, callback) {
+      const cb = typeof encoding === 'function' ? encoding : callback;
+      if (chunk !== undefined && typeof chunk !== 'function') writeChunk(chunk);
+      enqueueEnd(typeof chunk === 'function' ? chunk : cb);
+      return socket;
+    },
+    destroy(error) {
+      if (!socket.destroyed) {
+        socket.destroyed = true;
+        socket.readable = false;
+        socket.writable = false;
+        void hostServiceCall('webUpgradeSocket/destroy', { socketId }).catch(() => undefined);
+        if (error) queueMicrotask(() => emitter.emit('error', error));
+        emitClose(error !== undefined);
+      }
+      return socket;
+    },
     pause() { return socket; },
-    resume() { return socket; },
+    resume() { flushReads(); return socket; },
+    read() {
+      const chunk = pendingReads.shift() ?? null;
+      socket._readableState.length = pendingReads.reduce((total, part) => total + part.length, 0);
+      return chunk;
+    },
+    unshift(chunk) {
+      if (chunk !== undefined && chunk !== null && chunk.length !== 0) pendingReads.unshift(Buffer.from(chunk));
+      socket._readableState.length = pendingReads.reduce((total, part) => total + part.length, 0);
+      return true;
+    },
+    pipe() { throw new Error('web upgrade socket pipe() is not supported by the compatibility bridge tunnel'); },
+    unpipe() { return socket; },
+    push() { throw new Error('web upgrade socket push() is not supported by the compatibility bridge tunnel'); },
+    cork() {},
+    uncork() {},
     setTimeout() { return socket; },
     setNoDelay() { return socket; },
     setKeepAlive() { return socket; },
     ref() { return socket; },
     unref() { return socket; },
-    cork() {},
-    uncork() {},
-    on() { return socket; },
-    once() { return socket; },
-    off() { return socket; },
-    addListener() { return socket; },
-    removeListener() { return socket; },
-    removeAllListeners() { return socket; },
-    unpipe() { return socket; },
-    write() { unsupported('write()'); },
-    read() { unsupported('read()'); },
-    pipe() { unsupported('pipe()'); },
-    push() { unsupported('push()'); },
+    __receiveData(chunk) {
+      socket.bytesRead += chunk.length;
+      if (process.env.DSH_DEBUG_WEB_UPGRADE === '1') writeErr(`upgrade socket ${socketId} inbound ${chunk.length} ${chunk.subarray(0, 16).toString('hex')}`);
+      if (emitter.listenerCount('data') === 0) {
+        pendingReads.push(chunk);
+        socket._readableState.length = pendingReads.reduce((total, part) => total + part.length, 0);
+      } else emitter.emit('data', chunk);
+    },
+    __transportClose() {
+      socket.readable = false;
+      socket._readableState.endEmitted = true;
+      emitter.emit('end');
+      emitClose(false);
+    },
+  };
+  webUpgradeSockets.set(socketId, socket);
+  socket.__disposeBridgeSocket = () => {
+    webUpgradeSockets.delete(socketId);
   };
   return socket;
 }
@@ -4822,11 +5403,42 @@ async function handleInvokeWebUpgrade(params) {
     off() { return req; },
     removeListener() { return req; },
   };
-  const socket = makeBridgeUpgradeSocket();
+  const socketId = typeof facts?.socketId === 'string' && facts.socketId.length > 0 ? facts.socketId : `${callbackId}-detached`;
+  const upgradeHeader = typeof headers.upgrade === 'string' ? headers.upgrade.toLowerCase() : '';
+  const socket = makeBridgeUpgradeSocket(socketId, {
+    swallowHttpResponseHead: upgradeHeader === 'websocket',
+  });
   req.socket = socket;
+  const upgradePeer = makeBridgePeer(facts?.peer);
+  annotateWebPeer(req, upgradePeer);
   const head = typeof facts?.headBase64 === 'string' ? Buffer.from(facts.headBase64, 'base64') : Buffer.alloc(0);
-  await route.handler(req, socket, head, undefined);
+  try {
+    await route.handler(req, socket, head, upgradePeer);
+  } finally {
+    if (socket.destroyed) socket.__disposeBridgeSocket();
+  }
   return {};
+}
+
+function makeBridgePeer(facts) {
+  // The canonical native facade exposes only identity and liveness. Rehydrate
+  // exactly those facts in the oracle's object shape; do not fabricate the
+  // principal, interaction, or disposal authority that remains host-owned.
+  if (!facts || typeof facts !== 'object') return undefined;
+  const aborted = facts.signalAborted === true;
+  const signal = {
+    get aborted() { return aborted; },
+    throwIfAborted() {
+      if (aborted) throw new Error('This operation was aborted');
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() { return false; },
+  };
+  return {
+    id: typeof facts.id === 'string' ? facts.id : '',
+    signal,
+  };
 }
 
 async function handleInvokeWebRoute(params) {
@@ -4839,6 +5451,7 @@ async function handleInvokeWebRoute(params) {
   const url = typeof facts?.url === 'string' ? facts.url : '/';
   const headerList = Array.isArray(facts?.headers) ? facts.headers : [];
   const bodyBytes = typeof facts?.bodyBase64 === 'string' ? Buffer.from(facts.bodyBase64, 'base64') : undefined;
+  const peer = makeBridgePeer(facts?.peer);
   if (typeof route.resource === 'function') {
     const headers = new Headers();
     for (const [name, value] of headerList) {
@@ -4852,8 +5465,8 @@ async function handleInvokeWebRoute(params) {
     if (method !== 'GET' && method !== 'HEAD' && bodyBytes !== undefined) {
       init.body = bodyBytes;
     }
-    const request = new Request(url, init);
-    const response = await route.resource(request, undefined);
+    const request = annotateWebPeer(new Request(url, init), peer);
+    const response = await route.resource(request, peer);
     return await serializeWebRouteResponse(response);
   }
   if (typeof route.handler === 'function') {
@@ -4866,13 +5479,15 @@ async function handleInvokeWebRoute(params) {
       }
     })();
     const { req, res, state, settled } = makeSyntheticNodeExchange(method, target, headerList, bodyBytes);
+    annotateWebPeer(req, peer);
     let thrown;
     try {
-      await route.handler(req, res, undefined);
+      await route.handler(req, res, peer);
     } catch (error) {
       thrown = error;
     }
     if (thrown !== undefined) {
+      writeErr(`web route handler failed: ${thrown?.message ?? thrown}`);
       if (!state.ended) {
         // Oracle: a handler failure before headers are written is a 400
         // last-resort response; the listener-level guard owns that mapping.

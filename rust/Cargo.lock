@@ -3680,6 +3680,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "base64 0.22.1",
  "dsh-prelude",
  "futures",
  "serde",
@@ -4850,11 +4851,14 @@ dependencies = [
  "dsh-util-byte-queue",
  "futures",
  "getrandom 0.4.3",
+ "hyper",
+ "hyper-util",
  "libc",
  "rustls",
  "rustls-pemfile",
  "serde",
  "serde_json",
+ "sha1",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite 0.27.0",
@@ -4994,6 +4998,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "uuid",
 ]
 
 [[package]]
