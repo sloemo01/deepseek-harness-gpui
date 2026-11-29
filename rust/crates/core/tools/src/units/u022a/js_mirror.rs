@@ -15,7 +15,8 @@
 use std::sync::{Arc, Mutex};
 
 use dsh_cordis::js_bridge::{
-    JsBridge, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
+    JsBridge, JsHostInvocationCancellation, JsHostInvokeError, JsToolCapture, JsToolExecFacts,
+    JsToolInvocationHost, JsToolMirror,
 };
 use dsh_prelude::{
     serde_json::{self, Value},
@@ -24,8 +25,9 @@ use dsh_prelude::{
 
 use dsh_prelude::async_trait;
 use dsh_session_working_directory::units::u030c::{
-    AgentFacade, HostFsFacade, LiveWorkingDirectoryAgent, WorkingDirectoryConfig,
-    WorkingDirectoryService,
+    AgentFacade, CancellationToken as WorkingDirectoryCancellation,
+    HarnessError as WorkingDirectoryHarnessError, HostFsFacade, LiveWorkingDirectoryAgent,
+    WorkingDirectoryConfig, WorkingDirectoryService,
 };
 
 use super::{ToolRegistration, ToolRegistry};
@@ -73,11 +75,51 @@ impl ToolRegistryMirror {
     pub fn mirrored_count(&self) -> usize {
         self.registrations.lock().expect("mirror poisoned").len()
     }
+
+    /// The native working-directory owner backing projected legacy-plugin
+    /// calls. Resource owners that coordinate directory removal register
+    /// `working-directory/access` listeners here and dispose those
+    /// registrations with their own lifecycle; the service itself is bounded
+    /// by the native runtime composition.
+    pub fn working_directory(&self) -> Arc<WorkingDirectoryService> {
+        self.working_directory.clone()
+    }
 }
 
 struct MirrorToolInvocationHost {
     working_directory: Arc<WorkingDirectoryService>,
     agent: Arc<dyn AgentFacade>,
+}
+
+fn working_directory_error(error: WorkingDirectoryHarnessError) -> JsHostInvokeError {
+    JsHostInvokeError::structured(error.message, error.name, error.code)
+}
+
+/// Run one native working-directory operation with the worker cancellation
+/// forwarded into the operation rather than racing/dropping it. Preserving the
+/// service future is load-bearing oracle behavior: an operation cancelled
+/// while queued still occupies its per-session chain position until the prior
+/// operation settles, then rejects before validation or commit.
+async fn invoke_cancellable_working_directory<Operation, Future>(
+    cancellation: JsHostInvocationCancellation,
+    operation: Operation,
+) -> Result<String, JsHostInvokeError>
+where
+    Operation: FnOnce(WorkingDirectoryCancellation) -> Future + Send,
+    Future: std::future::Future<Output = Result<String, WorkingDirectoryHarnessError>> + Send,
+{
+    let token = WorkingDirectoryCancellation::new();
+    let forward_token = token.clone();
+    let forward = tokio::spawn(async move {
+        if cancellation.await.is_ok() {
+            forward_token.abort(WorkingDirectoryHarnessError::plain(
+                "working-directory host invocation cancelled",
+            ));
+        }
+    });
+    let result = operation(token).await;
+    forward.abort();
+    result.map_err(working_directory_error)
 }
 
 #[async_trait]
@@ -87,30 +129,48 @@ impl JsToolInvocationHost for MirrorToolInvocationHost {
         service: &str,
         method: &str,
         args: Value,
-    ) -> Result<Value, String> {
+        cancellation: JsHostInvocationCancellation,
+    ) -> Result<Value, JsHostInvokeError> {
         if service != "workingDirectory" {
-            return Err(format!("unsupported native service projection {service}"));
+            return Err(JsHostInvokeError::plain(format!(
+                "unsupported native service projection {service}"
+            )));
+        }
+        let expected_session = self.agent.session().id();
+        let requested_session = args.pointer("/agent/session/id").and_then(Value::as_str);
+        if requested_session != Some(expected_session.as_str()) {
+            return Err(JsHostInvokeError::plain(
+                "workingDirectory invocation agent is not the mirrored execution agent",
+            ));
         }
         match method {
-            "ensure" => self
-                .working_directory
-                .ensure(self.agent.clone(), None)
+            "ensure" => {
+                let service = self.working_directory.clone();
+                let agent = self.agent.clone();
+                invoke_cancellable_working_directory(cancellation, move |signal| async move {
+                    service.ensure(agent, Some(signal)).await
+                })
                 .await
                 .map(Value::String)
-                .map_err(|error| error.message),
+            }
             "set" => {
                 let Some(path) = args.get("path").and_then(Value::as_str) else {
-                    return Err("workingDirectory.set requires a string path".to_owned());
+                    return Err(JsHostInvokeError::plain(
+                        "workingDirectory.set requires a string path",
+                    ));
                 };
-                self.working_directory
-                    .set(self.agent.clone(), path, None)
-                    .await
-                    .map(Value::String)
-                    .map_err(|error| error.message)
+                let service = self.working_directory.clone();
+                let agent = self.agent.clone();
+                let path = path.to_owned();
+                invoke_cancellable_working_directory(cancellation, move |signal| async move {
+                    service.set(agent, path, Some(signal)).await
+                })
+                .await
+                .map(Value::String)
             }
-            _ => Err(format!(
+            _ => Err(JsHostInvokeError::plain(format!(
                 "unsupported workingDirectory method projection {method}"
-            )),
+            ))),
         }
     }
 }
@@ -308,6 +368,7 @@ mod tests {
     use dsh_cordis::{Context, Plugin, Runtime};
     use dsh_prelude::async_trait;
     use dsh_prelude::serde_json::json;
+    use dsh_session_working_directory::units::u030c::AccessListener;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -705,6 +766,202 @@ export function apply(ctx) {
         );
         runtime.shutdown().await;
         let _ = fs_cleanup(&dir);
+        let _ = fs_cleanup(&work);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn working_directory_ctx_surface_tracks_commits_and_preserves_error_shape() {
+        let dir = temp_dir("wd-surface-plugin");
+        let work = temp_dir("wd-surface-work");
+        let moved = work.join("moved");
+        std::fs::create_dir_all(&moved).unwrap();
+        let canonical_moved = std::fs::canonicalize(&moved)
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        std::fs::write(
+            dir.join("wd-surface-tool.mjs"),
+            r#"
+export const name = 'wd-surface-tool';
+export const inject = ['tools', 'workingDirectory'];
+export function apply(ctx) {
+  ctx.tools.register({
+    name: 'wd_probe',
+    description: 'Probe workingDirectory ctx surface parity.',
+    parameters: { type: 'object', additionalProperties: true },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
+    },
+    async execute(args, exec) {
+      if (args.mode === 'move') {
+        const moved = await ctx.workingDirectory.set(exec.agent, args.path, exec.signal);
+        return {
+          moved,
+          projected: ctx.workingDirectory.get(exec.agent.session),
+          header: exec.agent.session.header.cwd,
+        };
+      }
+      try {
+        await ctx.workingDirectory.set(exec.agent, args.path, exec.signal);
+        return { unexpectedSuccess: true };
+      } catch (error) {
+        return {
+          name: error.name,
+          code: error.code ?? null,
+          message: error.message,
+          string: String(error),
+        };
+      }
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime.mount(&NativeToolsPresence).await.unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("wd-surface-tool", "./wd-surface-tool.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+            ))
+            .await
+            .unwrap();
+
+        let definition = registry.get("wd_probe", None).expect("wd probe mirrored");
+        let agent = live_agent(&work, "wd-surface-agent");
+        let args = json!({ "mode": "move", "path": moved.to_string_lossy().into_owned() });
+        let mut input = crate::units::u022b::ToolExecutionInput::root(
+            "wd-surface-move",
+            "wd_probe",
+            args.clone(),
+            crate::units::u022b::ToolSignal::new(),
+        );
+        input.agent = Some(agent.clone());
+        let token = crate::units::u022b::contracts::create_execution_token();
+        let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
+        let value = (definition.execute)(args, exec)
+            .await
+            .expect("working-directory move succeeds");
+        assert_eq!(value["moved"], json!(canonical_moved));
+        assert_eq!(
+            value["projected"], value["moved"],
+            "synchronous ctx.workingDirectory.get must observe the committed move"
+        );
+        assert_eq!(
+            value["header"],
+            json!(work.to_string_lossy().into_owned()),
+            "the immutable session header remains the original project"
+        );
+
+        let args = json!({ "mode": "missing", "path": "missing-directory" });
+        let mut input = crate::units::u022b::ToolExecutionInput::root(
+            "wd-surface-missing",
+            "wd_probe",
+            args.clone(),
+            crate::units::u022b::ToolSignal::new(),
+        );
+        input.agent = Some(agent.clone());
+        let token = crate::units::u022b::contracts::create_execution_token();
+        let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
+        let value = (definition.execute)(args, exec)
+            .await
+            .expect("the oracle closure captures the rejection");
+        assert_eq!(value["name"], json!("WorkingDirectoryError"));
+        assert_eq!(value["code"], json!("WORKING_DIRECTORY_NOT_FOUND"));
+        assert_eq!(
+            value["message"],
+            json!("working-directory: directory does not exist: \"missing-directory\"")
+        );
+        assert_eq!(
+            value["string"],
+            json!(
+                "WorkingDirectoryError: working-directory: directory does not exist: \"missing-directory\""
+            )
+        );
+
+        runtime.shutdown().await;
+        let _ = fs_cleanup(&dir);
+        let _ = fs_cleanup(&work);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn working_directory_host_cancellation_reaches_permission_wait_before_commit() {
+        let work = temp_dir("wd-cancel-work");
+        std::fs::create_dir_all(work.join("child")).unwrap();
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry);
+        let agent = live_agent(&work, "wd-cancel-agent");
+        let facade_agent = LiveWorkingDirectoryAgent::new(agent).into_facade();
+        let facade_session = facade_agent.session();
+        let host = MirrorToolInvocationHost {
+            working_directory: mirror.working_directory(),
+            agent: facade_agent,
+        };
+
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let release = Arc::new(tokio::sync::Notify::new());
+        let listener_entered = entered.clone();
+        let listener_release = release.clone();
+        let listener: AccessListener = Arc::new(move |request, next| {
+            let listener_entered = listener_entered.clone();
+            let listener_release = listener_release.clone();
+            Box::pin(async move {
+                listener_entered.notify_one();
+                listener_release.notified().await;
+                // A permission owner is expected to honor the access signal
+                // while waiting. The timeout only bounds a broken cancellation
+                // path; the fixed path wakes here as soon as the caller aborts.
+                let _ = tokio::time::timeout(
+                    std::time::Duration::from_millis(100),
+                    request.signal.wait_aborted(),
+                )
+                .await;
+                request.signal.check()?;
+                next.next().await
+            })
+        });
+        let _dispose_listener = mirror.working_directory().on_access(listener);
+
+        let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
+        let args = json!({
+            "agent": { "session": { "id": "wd-cancel-agent" } },
+            "path": "child",
+        });
+        let invocation = tokio::spawn(async move {
+            host.invoke_service("workingDirectory", "set", args, cancel_rx)
+                .await
+        });
+        entered.notified().await;
+        cancel_tx.send(()).expect("cancellation receiver live");
+        release.notify_one();
+        let result = invocation
+            .await
+            .expect("host invocation task completes")
+            .expect_err("cancellation rejects the access");
+        assert_eq!(
+            result.message,
+            "working-directory host invocation cancelled"
+        );
+        assert!(
+            facade_session.snapshot_events().is_empty(),
+            "no workspace-root/change commits after the caller cancelled"
+        );
         let _ = fs_cleanup(&work);
     }
 

@@ -570,6 +570,35 @@ async fn keeps_unchanged_reads_and_changes_free_of_transition_notices() {
 }
 
 #[dsh_prelude::tokio::test]
+async fn releases_per_session_serialization_locks_after_settled_operations() {
+    let fixture = launch(|_| WorkingDirectoryConfig::default());
+    mkdir(&fixture.child("child"));
+    assert_eq!(fixture.service.pending_lock_count_for_test(), 0);
+    fixture
+        .service
+        .set(fixture.agent.clone(), "child", None)
+        .await
+        .expect("set child");
+    assert_eq!(
+        fixture.service.pending_lock_count_for_test(),
+        0,
+        "settled operations must not retain one chain entry per session"
+    );
+
+    let caller = CancellationToken::new();
+    caller.abort(HarnessError::plain("cancel before queue position"));
+    let _ = fixture
+        .service
+        .set(fixture.agent.clone(), "child", Some(caller))
+        .await;
+    assert_eq!(
+        fixture.service.pending_lock_count_for_test(),
+        0,
+        "rejected operations release the same RAII chain entry"
+    );
+}
+
+#[dsh_prelude::tokio::test]
 async fn uses_and_records_launch_fallback_for_session_without_origin() {
     let fixture = launch(|_| WorkingDirectoryConfig::default());
     let session = TestSession::new("without-origin", None);
@@ -840,6 +869,102 @@ async fn access_listener_rejection_fails_access_without_changing_state() {
         .await
         .expect_err("listener rejection propagates");
     assert_eq!(error.message, "checkout removal in progress");
+    assert_eq!(
+        fixture.service.get(&dyn_session(&fixture.session)),
+        fixture.root_str()
+    );
+    assert!(
+        fixture
+            .session
+            .events_of_type("workspace-root/change")
+            .is_empty()
+    );
+}
+
+#[dsh_prelude::tokio::test]
+async fn access_rejection_during_ensure_blocks_recovery_without_changing_state() {
+    let fixture = launch(|_| WorkingDirectoryConfig::default());
+    let child = fixture.child("temporary");
+    mkdir(&child);
+    fixture
+        .service
+        .set(fixture.agent.clone(), child.clone(), None)
+        .await
+        .unwrap();
+    std::fs::remove_dir_all(&child).unwrap();
+
+    let observed_paths: Arc<Mutex<Vec<Option<String>>>> = Arc::new(Mutex::new(Vec::new()));
+    let observed = observed_paths.clone();
+    let _dispose = fixture.service.on_access(std::sync::Arc::new(
+        move |request: AccessRequest, _next: super::service::AccessChain| {
+            let observed = observed.clone();
+            Box::pin(async move {
+                observed.lock().unwrap().push(request.path.clone());
+                Err(HarnessError::plain("checkout removal in progress"))
+            })
+        },
+    ));
+
+    let error = fixture
+        .service
+        .ensure(fixture.agent.clone(), None)
+        .await
+        .expect_err("permission listener blocks ensure");
+    assert_eq!(error.message, "checkout removal in progress");
+    assert_eq!(observed_paths.lock().unwrap().as_slice(), &[None]);
+    assert_eq!(
+        fixture.service.get(&dyn_session(&fixture.session)),
+        child,
+        "a rejected access is not a recovery fallback"
+    );
+    assert_eq!(
+        fixture
+            .session
+            .events_of_type("workspace-root/change")
+            .len(),
+        1,
+        "only the original Host move is recorded"
+    );
+}
+
+#[dsh_prelude::tokio::test]
+async fn access_listener_receives_the_callers_cancellation_before_commit() {
+    let fixture = launch(|_| WorkingDirectoryConfig::default());
+    mkdir(&fixture.child("child"));
+    let (entered_tx, entered_rx) = oneshot::channel::<()>();
+    let entered_tx = Arc::new(Mutex::new(Some(entered_tx)));
+    let listener_entered = entered_tx.clone();
+    let _dispose = fixture.service.on_access(std::sync::Arc::new(
+        move |request: AccessRequest, next: super::service::AccessChain| {
+            let listener_entered = listener_entered.clone();
+            Box::pin(async move {
+                if let Some(tx) = listener_entered.lock().unwrap().take() {
+                    let _ = tx.send(());
+                }
+                request.signal.wait_aborted().await;
+                request.signal.check()?;
+                next.next().await
+            })
+        },
+    ));
+
+    let caller = CancellationToken::new();
+    let service = fixture.service.clone();
+    let agent = fixture.agent.clone();
+    let caller_token = caller.clone();
+    let pending =
+        dsh_prelude::tokio::spawn(
+            async move { service.set(agent, "child", Some(caller_token)).await },
+        );
+    entered_rx.await.expect("access listener entered");
+    caller.abort(HarnessError::plain(
+        "caller cancelled while permission wait",
+    ));
+    let error = pending
+        .await
+        .unwrap()
+        .expect_err("caller cancellation wins");
+    assert_eq!(error.message, "caller cancelled while permission wait");
     assert_eq!(
         fixture.service.get(&dyn_session(&fixture.session)),
         fixture.root_str()
