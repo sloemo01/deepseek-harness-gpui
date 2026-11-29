@@ -1518,6 +1518,7 @@ struct ChatRuntime {
     /// Latest central-event window awaiting one observer-time engine replacement.
     /// Superseded windows are dropped unread instead of retaining every raw event.
     pending_central_events: Option<Vec<CentralEvent>>,
+    pending_trajectory_tail: bool,
     composer_projections: ComposerProjectionValues,
     /// Scalar completed-turn evidence refolded with the transcript window.
     /// Payloads are dropped after assembly; each row keeps only ordering,
@@ -1648,12 +1649,35 @@ impl ChatRuntime {
         let central_events = entries.iter().map(runtime_central_event).collect();
         self.assembler.replace(entries.iter().map(runtime_event));
         self.pending_central_events = Some(central_events);
+        self.pending_trajectory_tail = false;
         self.composer_projections = composer_projections;
         self.revision = self.revision.saturating_add(1);
     }
 
     fn take_central_events(&mut self) -> Option<Vec<CentralEvent>> {
         self.pending_central_events.take()
+    }
+
+    fn apply_window_update(
+        &mut self,
+        update: api::SessionEventWindowUpdate,
+        projections: ComposerProjectionValues,
+    ) {
+        match update {
+            api::SessionEventWindowUpdate::Snapshot(window) => {
+                self.replace_window(window.entries, projections);
+                return;
+            }
+            api::SessionEventWindowUpdate::TransientTail { entries, .. } => {
+                for entry in &entries {
+                    self.assembler.apply(runtime_event(entry));
+                }
+                self.pending_trajectory_tail = true;
+                self.revision = self.revision.saturating_add(1);
+            }
+            api::SessionEventWindowUpdate::Unchanged => {}
+        }
+        self.composer_projections = projections;
     }
 
     fn begin_text_submission(
@@ -1883,7 +1907,6 @@ fn install_session_runtime(
             drop(entity);
 
             let session = binding.session.clone();
-            let watched_session_id = session_id.clone();
             cx.spawn(async move |cx| {
                 // Coalesce synchronous event/projection publication into one
                 // bounded notification. The latest window is reread once per
@@ -1908,6 +1931,7 @@ fn install_session_runtime(
                             if notice.is_none() {
                                 break;
                             }
+                            gpui::Timer::after(Duration::from_millis(16)).await;
                         }
                         _ = gpui::Timer::after(std::time::Duration::from_secs(1)) => {}
                     }
@@ -1921,22 +1945,26 @@ fn install_session_runtime(
                     if !session_still_active {
                         break;
                     }
-                    let window = source.snapshot();
+                    let update = source.update_since(revision);
                     let projections = composer_projection_values(&session);
-                    let events_changed = window.revision != revision;
                     let projections_changed = last_projections.as_ref() != Some(&projections);
-                    if !events_changed && !projections_changed {
+                    if matches!(update, api::SessionEventWindowUpdate::Unchanged)
+                        && !projections_changed
+                    {
                         continue;
                     }
-                    revision = window.revision;
+                    revision = match &update {
+                        api::SessionEventWindowUpdate::Unchanged => revision,
+                        api::SessionEventWindowUpdate::TransientTail { revision, .. } => *revision,
+                        api::SessionEventWindowUpdate::Snapshot(window) => window.revision,
+                    };
                     last_projections = Some(projections.clone());
-                    let entries = window.entries;
                     let keep_watching = entity
                         .update(cx, |runtime, cx| {
                             if !runtime.owns_session_generation(generation) {
                                 return false;
                             }
-                            runtime.replace_window(entries, projections);
+                            runtime.apply_window_update(update, projections);
                             cx.notify();
                             true
                         })
@@ -5136,21 +5164,27 @@ impl HarnessShell {
         let initial_backend_revision = runtime.read(cx).backend_revision;
         let launch_backend_error = host_bridge.backend_error.clone();
         let runtime_subscription = cx.observe(&runtime, |this, runtime, cx| {
-            let (projections, central_events, revision, state) =
+            let (projections, central_events, trajectory_tail, revision, state) =
                 runtime.update(cx, |runtime, _| {
                     (
                         runtime.composer_projections.clone(),
                         runtime.take_central_events(),
+                        std::mem::take(&mut runtime.pending_trajectory_tail),
                         runtime.backend_revision,
                         runtime.backend_state.clone(),
                     )
                 });
             if let Some(events) = central_events {
-                let trajectory_events = events.clone();
-                if let Err(error) = this.central_engine.replace_window(events) {
+                this.sync_trajectory_events(&events, cx);
+                if let Err(error) = this
+                    .central_engine
+                    .replace_window(events.into_iter().filter(|event| !event.transient))
+                {
                     eprintln!("dsh-gpui: conversation engine rejected window: {error}");
                 }
-                this.sync_trajectory_events(&trajectory_events, cx);
+            }
+            if trajectory_tail && this.session_view == NativeSessionView::Trajectory {
+                this.sync_live_trajectory(cx);
             }
             if revision != this.backend_revision {
                 this.backend_revision = revision;
@@ -9646,6 +9680,7 @@ impl HarnessShell {
     fn open_trajectory_inspect(&mut self, call_id: impl Into<String>, cx: &mut Context<Self>) {
         self.pending_trajectory_inspect_call_id = Some(call_id.into());
         self.session_view = NativeSessionView::Trajectory;
+        self.sync_live_trajectory(cx);
         self.trajectory_table.update(cx, |table, cx| {
             let mut snapshot = table.snapshot().clone();
             snapshot.inspect_call_id = self.pending_trajectory_inspect_call_id.clone();
@@ -9670,6 +9705,20 @@ impl HarnessShell {
                 cx,
             );
         });
+    }
+
+    fn sync_live_trajectory(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            return;
+        };
+        let events: Vec<_> = session
+            .event_source
+            .snapshot()
+            .entries
+            .iter()
+            .map(runtime_central_event)
+            .collect();
+        self.sync_trajectory_events(&events, cx);
     }
 
     fn sync_workflow_panels(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -19531,6 +19580,9 @@ impl HarnessShell {
                 })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.session_view = view;
+                    if view == NativeSessionView::Trajectory {
+                        this.sync_live_trajectory(cx);
+                    }
                     cx.notify();
                 }))
                 .child(label)
@@ -21805,6 +21857,49 @@ mod tests {
             this.request_model_catalog(cx);
             assert_eq!(this.model_catalog_generation, generation);
         });
+    }
+
+    #[test]
+    fn streaming_tail_matches_replay_without_republishing_the_central_window() {
+        let source = api::MutableSessionEventSource::new();
+        let event = |kind: &str, seq, data| {
+            api::SessionEventLikeEntry::Event(api::SessionWireEvent {
+                event_type: kind.into(),
+                seq,
+                time: seq,
+                data,
+                ignorable: None,
+                source_event_seqs: None,
+                surface_op: None,
+            })
+        };
+        let mut entries = vec![
+            event("turn/start", 1, json!({"turn": 1})),
+            event("step/start", 2, json!({"turn": 1, "step": 1})),
+        ];
+        source.replace(entries.clone(), false);
+        let mut runtime = ChatRuntime::default();
+        runtime.replace_window(entries.clone(), ComposerProjectionValues::default());
+        assert!(runtime.take_central_events().is_some());
+
+        for (seq, text) in [(2.1, "thinking"), (2.2, " through it")] {
+            let entry = api::SessionEventLikeEntry::Transient(api::AssistantLiveChunkEvent::new(
+                seq,
+                3,
+                "attempt".into(),
+                1,
+                1,
+                json!({"type": "reasoning-delta", "index": 0, "text": text}),
+            ));
+            source.append(entry.clone());
+            entries.push(entry);
+        }
+        runtime.apply_window_update(source.update_since(1), ComposerProjectionValues::default());
+        assert!(runtime.take_central_events().is_none());
+        assert_eq!(
+            runtime.snapshot(),
+            BrowserTranscriptAssembler::load(entries.iter().map(runtime_event)).snapshot(),
+        );
     }
 
     #[gpui::test]

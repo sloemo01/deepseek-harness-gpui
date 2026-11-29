@@ -2,9 +2,7 @@
 //!
 //! The TypeScript implementation uses a persistent concat tree for cheap
 //! prepend/append publication.  Rust keeps the same externally visible delta,
-//! ordering, revision, and settlement semantics with an immutable snapshot
-//! vector; transport-sized windows make the clone-on-publish cost bounded and
-//! substantially simpler to audit.
+//! ordering, revision, and settlement semantics with a contiguous event vector.
 
 use super::wire::{LlmAttemptId, SessionWireEvent};
 use serde::{Deserialize, Serialize};
@@ -126,9 +124,20 @@ impl Default for SessionEventWindow {
     }
 }
 
+#[derive(Debug, PartialEq)]
+pub enum SessionEventWindowUpdate {
+    Unchanged,
+    TransientTail {
+        revision: u64,
+        entries: Vec<SessionEventLikeEntry>,
+    },
+    Snapshot(SessionEventWindow),
+}
+
 #[derive(Default)]
 struct EventSourceInner {
     snapshot: SessionEventWindow,
+    last_non_transient_revision: u64,
     listeners: Vec<Listener>,
 }
 
@@ -152,6 +161,27 @@ impl MutableSessionEventSource {
             .clone()
     }
 
+    /// Read the suffix since a published revision if only transient appends
+    /// intervened; settlement and history changes require resynchronization.
+    pub fn update_since(&self, revision: u64) -> SessionEventWindowUpdate {
+        let inner = self.inner.read().expect("event source lock poisoned");
+        let current = &inner.snapshot;
+        if revision == current.revision {
+            return SessionEventWindowUpdate::Unchanged;
+        }
+        if revision >= inner.last_non_transient_revision
+            && let Some(count) = current.revision.checked_sub(revision)
+            && let Ok(count) = usize::try_from(count)
+            && let Some(start) = current.entries.len().checked_sub(count)
+        {
+            return SessionEventWindowUpdate::TransientTail {
+                revision: current.revision,
+                entries: current.entries[start..].to_vec(),
+            };
+        }
+        SessionEventWindowUpdate::Snapshot(current.clone())
+    }
+
     /// Subscribe to synchronous window publication.
     pub fn subscribe(&self, listener: Listener) -> impl Fn() + use<> {
         self.inner
@@ -172,7 +202,7 @@ impl MutableSessionEventSource {
     /// Replace the complete contiguous window.
     pub fn replace(&self, entries: Vec<SessionEventLikeEntry>, has_more: bool) {
         self.publish(
-            has_more,
+            Some(has_more),
             SessionEventChange::Replace {
                 entries: entries.clone(),
             },
@@ -185,7 +215,7 @@ impl MutableSessionEventSource {
     /// Prepend one older contiguous page.
     pub fn prepend(&self, entries: Vec<SessionEventLikeEntry>, has_more: bool) {
         self.publish(
-            has_more,
+            Some(has_more),
             SessionEventChange::Prepend {
                 entries: entries.clone(),
             },
@@ -238,26 +268,76 @@ impl MutableSessionEventSource {
         change: SessionEventChange,
         mutate: impl FnOnce(&mut SessionEventWindow),
     ) {
-        let has_more = self.snapshot().has_more;
-        self.publish(has_more, change, mutate);
+        self.publish(None, change, mutate);
     }
 
     fn publish(
         &self,
-        has_more: bool,
+        has_more: Option<bool>,
         change: SessionEventChange,
         mutate: impl FnOnce(&mut SessionEventWindow),
     ) {
         let listeners = {
             let mut inner = self.inner.write().expect("event source lock poisoned");
             mutate(&mut inner.snapshot);
-            inner.snapshot.has_more = has_more;
+            if let Some(has_more) = has_more {
+                inner.snapshot.has_more = has_more;
+            }
             inner.snapshot.revision += 1;
+            if !matches!(
+                &change,
+                SessionEventChange::Append { entries }
+                    if matches!(entries.as_slice(), [SessionEventLikeEntry::Transient(_)])
+            ) {
+                inner.last_non_transient_revision = inner.snapshot.revision;
+            }
             inner.snapshot.change = change;
             inner.listeners.clone()
         };
         for listener in listeners {
             listener();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn coalesced_transient_updates_read_only_the_new_suffix_until_settlement() {
+        let source = MutableSessionEventSource::new();
+        source.replace(Vec::new(), true);
+        let attempt = LlmAttemptId::from("attempt");
+        let entry = |seq| {
+            SessionEventLikeEntry::Transient(AssistantLiveChunkEvent::new(
+                seq,
+                0,
+                attempt.clone(),
+                1,
+                1,
+                json!({"type": "reasoning-delta", "index": 0, "text": "delta"}),
+            ))
+        };
+        source.append(entry(1.1));
+        source.append(entry(1.2));
+        source.append(entry(1.3));
+        assert_eq!(
+            source.update_since(2),
+            SessionEventWindowUpdate::TransientTail {
+                revision: 4,
+                entries: vec![entry(1.2), entry(1.3)],
+            }
+        );
+        assert_eq!(source.update_since(4), SessionEventWindowUpdate::Unchanged);
+        source.settle_assistant(&attempt, None);
+        source.append(entry(2.1));
+        let SessionEventWindowUpdate::Snapshot(window) = source.update_since(4) else {
+            panic!("settlement must invalidate the previous append suffix");
+        };
+        assert!(window.has_more);
+        assert_eq!(window.entries, vec![entry(2.1)]);
+        assert_eq!(window.revision, 6);
     }
 }
