@@ -6,21 +6,36 @@ use dsh_prelude::async_trait;
 use dsh_skill_skill::units::u031c as registry;
 use dsh_skill_skill_filesystem::units::u040b as filesystem;
 
+/// Oracle rank of bundled skill contributions (`BUNDLED_SKILL_RANK`).
+const BUNDLED_SKILL_RANK: i64 = 600;
+
+/// Dynamic catalog JSON producers for the recommendation skills. Each closure
+/// re-reads the live bundle projection so a `get` reflects the profile at
+/// load time, exactly like the oracle's per-load `listBundles` call.
+#[derive(Clone)]
+pub(crate) struct RecommendationCatalogs {
+    /// Eligible official optional bundles, JSON-array encoded.
+    pub official_plugins: Arc<dyn Fn() -> String + Send + Sync>,
+    /// Every official bundle, JSON-array encoded.
+    pub personalized_pages: Arc<dyn Fn() -> String + Send + Sync>,
+}
+
 pub(crate) struct BrowserSkills {
     registry: Arc<registry::SkillRegistry>,
     filesystem: registry::SkillRegistrationDisposer,
+    official_plugins: registry::SkillRegistrationDisposer,
+    personalized_pages: registry::SkillRegistrationDisposer,
 }
 
 impl BrowserSkills {
-    pub(crate) fn new() -> Result<Self, String> {
+    pub(crate) fn new(
+        bundled_dir: &Path,
+        catalogs: RecommendationCatalogs,
+    ) -> Result<Self, String> {
         let registry =
             registry::SkillRegistry::new(Default::default(), Arc::new(TracingSkillLogger));
-        let checkout_skills = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../packages/preset/agent-preset/skills");
         let config = filesystem::Config {
-            custom_skill_dirs: checkout_skills
-                .is_dir()
-                .then(|| vec![checkout_skills.to_string_lossy().into_owned()]),
+            bundled_skill_dir: Some(bundled_dir.to_string_lossy().into_owned()),
             ..Default::default()
         };
         let filesystem = registry
@@ -42,9 +57,28 @@ impl BrowserSkills {
                 Arc::new(FilesystemProvider(provider))
             })
             .map_err(|error| error.to_string())?;
+        let official_catalogs = catalogs.clone();
+        let official_plugins = registry
+            .register_provider(None, move |_control| {
+                Arc::new(RecommendationSkillProvider {
+                    skill: RecommendationSkill::OfficialPlugins,
+                    catalogs: official_catalogs.clone(),
+                })
+            })
+            .map_err(|error| error.to_string())?;
+        let personalized_pages = registry
+            .register_provider(None, move |_control| {
+                Arc::new(RecommendationSkillProvider {
+                    skill: RecommendationSkill::PersonalizedPages,
+                    catalogs: catalogs.clone(),
+                })
+            })
+            .map_err(|error| error.to_string())?;
         Ok(Self {
             registry,
             filesystem,
+            official_plugins,
+            personalized_pages,
         })
     }
 
@@ -76,6 +110,8 @@ impl BrowserSkills {
 
 impl Drop for BrowserSkills {
     fn drop(&mut self) {
+        self.personalized_pages.dispose();
+        self.official_plugins.dispose();
         self.filesystem.dispose();
     }
 }
@@ -185,5 +221,188 @@ impl registry::SkillProvider for FilesystemProvider {
                     metadata: row.metadata.map(|data| data.into_iter().collect()),
                 })
             })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Oracle recommendation skills: `official-plugins` and `personalized-pages`
+// are runtime-registered bundled skills whose instruction bodies splice the
+// live bundle catalog in at load time.
+// ---------------------------------------------------------------------------
+
+const OFFICIAL_PLUGINS_DESCRIPTION: &str = "Check DSH\u{2019}s optional plugins when the user asks how to do or use something in this app, whether it can, or says a capability is missing or should change: tools, input, thinking or title display, session search, terminals, worktrees, agent teams, desktop control, automation, access, approvals, badges or signatures, plugins or plugin sources. Not a request to develop DSH, even in its own repository: load before reading files or source. Not for ordinary tasks, quoted wishes or declined offers.";
+
+const PERSONALIZED_PAGES_DESCRIPTION: &str = "Plan an optional page or small tool when the user asks for a page, tab, panel, tool or interface in this app (even for one-off use), wants something to keep, revisit or update later, will keep changing data in your answer, or wants a live view of this app\u{2019}s own data (Sessions, tasks, logs, workspace). Load this before reading any files or source; it says how to submit the proposal. Not for requested files or code, ordinary answers, existing-feature questions, quoted wishes or declined offers.";
+
+fn recommendation_summary(name: &str, description: &str, provider: &str) -> registry::SkillSummary {
+    registry::SkillSummary {
+        path: None,
+        name: name.to_owned(),
+        description: description.to_owned(),
+        when_to_use: None,
+        invocation: registry::SkillInvocationPolicy {
+            model_invocable: true,
+            user_invocable: false,
+        },
+        source: "bundled".to_owned(),
+        provider: provider.to_owned(),
+        resource_base: None,
+    }
+}
+
+fn recommendation_candidate(
+    name: &str,
+    description: &str,
+    provider: &str,
+) -> registry::SkillCandidate {
+    registry::SkillCandidate {
+        summary: recommendation_summary(name, description, provider),
+        rank: BUNDLED_SKILL_RANK,
+        locator: Arc::new(name.to_owned()),
+        metadata: None,
+    }
+}
+
+#[derive(Clone, Copy)]
+enum RecommendationSkill {
+    OfficialPlugins,
+    PersonalizedPages,
+}
+
+impl RecommendationSkill {
+    fn name(self) -> &'static str {
+        match self {
+            Self::OfficialPlugins => "official-plugins",
+            Self::PersonalizedPages => "personalized-pages",
+        }
+    }
+
+    fn provider(self) -> &'static str {
+        match self {
+            Self::OfficialPlugins => "dsh-official-plugins",
+            Self::PersonalizedPages => "dsh-personalized-pages",
+        }
+    }
+
+    fn description(self) -> &'static str {
+        match self {
+            Self::OfficialPlugins => OFFICIAL_PLUGINS_DESCRIPTION,
+            Self::PersonalizedPages => PERSONALIZED_PAGES_DESCRIPTION,
+        }
+    }
+}
+
+struct RecommendationSkillProvider {
+    skill: RecommendationSkill,
+    catalogs: RecommendationCatalogs,
+}
+
+fn recommendation_content(name: &str, catalogs: &RecommendationCatalogs) -> Option<String> {
+    crate::skill_assets::SKILL_ASSETS
+        .iter()
+        .find(|(relative, _)| *relative == format!("{name}.md"))
+        .map(|(_, policy)| match name {
+            "official-plugins" => {
+                format!(
+                    "{policy}\n## Official plugins\n\n{}",
+                    (catalogs.official_plugins)()
+                )
+            }
+            _ => format!(
+                "{policy}\n## Existing capabilities to check against this page plan\n\n{}",
+                (catalogs.personalized_pages)()
+            ),
+        })
+}
+
+#[async_trait]
+impl registry::SkillProvider for RecommendationSkillProvider {
+    fn name(&self) -> &str {
+        self.skill.provider()
+    }
+
+    async fn list(
+        &self,
+        _options: &registry::SkillLookupOptions,
+    ) -> Result<registry::SkillProviderObservation, registry::SkillError> {
+        Ok(registry::SkillProviderObservation {
+            complete: true,
+            candidates: vec![recommendation_candidate(
+                self.skill.name(),
+                self.skill.description(),
+                self.skill.provider(),
+            )],
+        })
+    }
+
+    async fn get(
+        &self,
+        candidate: &registry::SkillCandidate,
+        _options: &registry::SkillLookupOptions,
+    ) -> Result<Option<registry::SkillDefinition>, registry::SkillError> {
+        let name = candidate.summary.name.clone();
+        let Some(content) = recommendation_content(&name, &self.catalogs) else {
+            return Ok(None);
+        };
+        Ok(Some(registry::SkillDefinition {
+            summary: candidate.summary.clone(),
+            content,
+            metadata: None,
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn materialized_bundled_catalog_lists_embedded_skills() {
+        let root = std::env::temp_dir().join(format!("dsh-skills-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("root");
+        let dir = crate::skill_assets::materialize_skill_assets(&root).expect("materialize");
+        assert!(dir.join("dsh-doc/SKILL.md").is_file());
+        let catalogs = RecommendationCatalogs {
+            official_plugins: Arc::new(|| "[]".to_owned()),
+            personalized_pages: Arc::new(|| "[]".to_owned()),
+        };
+        let skills = BrowserSkills::new(&dir, catalogs).expect("browser skills");
+        let catalog = skills
+            .list(root.to_string_lossy().into_owned())
+            .await
+            .expect("list");
+        let names = catalog
+            .skills
+            .iter()
+            .map(|row| row.name.clone())
+            .collect::<Vec<_>>();
+        assert!(names.contains(&"dsh-doc".to_owned()), "names: {names:?}");
+        assert!(names.contains(&"office".to_owned()), "names: {names:?}");
+        assert!(
+            !names.contains(&"official-plugins".to_owned())
+                && !names.contains(&"personalized-pages".to_owned()),
+            "model-only skills must not reach the human catalog: {names:?}"
+        );
+        // The model-invocation path still loads the runtime recommendation
+        // skills with their dynamic catalog splice.
+        let loaded = skills
+            .registry()
+            .get(
+                "official-plugins",
+                &registry::SkillViewOptions {
+                    cwd: Some(root.to_string_lossy().into_owned()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("get official-plugins")
+            .expect("official-plugins definition");
+        assert!(loaded.content.contains("## Official plugins"));
+        assert!(!loaded.summary.invocation.user_invocable);
+        assert!(loaded.summary.invocation.model_invocable);
+        assert_eq!(loaded.summary.provider, "dsh-official-plugins");
+        assert_eq!(loaded.summary.source, "bundled");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
