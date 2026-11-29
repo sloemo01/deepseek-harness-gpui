@@ -776,8 +776,17 @@ fn shell_tool_description(kind: ShellToolKind) -> String {
     )
 }
 
-fn shell_parameters(kind: ShellToolKind) -> Map<String, Value> {
+fn shell_parameters(kind: ShellToolKind, promote: bool) -> Map<String, Value> {
     let command_name = kind.tool_name();
+    let timeout_description = if promote {
+        "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed."
+    } else {
+        "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
+    };
+    let background_description = match kind {
+        ShellToolKind::Bash => "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.",
+        ShellToolKind::Pwsh => "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it.",
+    };
     json!({
         "type": "object",
         "additionalProperties": false,
@@ -793,7 +802,7 @@ fn shell_parameters(kind: ShellToolKind) -> Map<String, Value> {
             },
             "timeoutMs": {
                 "type": "number",
-                "description": "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
+                "description": timeout_description
             },
             "workdir": {
                 "type": "string",
@@ -801,7 +810,7 @@ fn shell_parameters(kind: ShellToolKind) -> Map<String, Value> {
             },
             "run_in_background": {
                 "type": "boolean",
-                "description": "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it."
+                "description": background_description
             },
             "sandbox_permissions": {
                 "type": "string",
@@ -2152,8 +2161,24 @@ fn shell_tool_definition(
     jobs: Option<Arc<JobsService>>,
     tool_config: ShellToolConfig,
 ) -> Result<ToolDefinition, HarnessError> {
-    let parameters = shell_parameters(kind);
+    let bash_background = kind == ShellToolKind::Bash
+        && tool_config.enable_run_in_background
+        && jobs.is_some();
+    let parameters = shell_parameters(kind, bash_background && tool_config.promote_on_timeout);
     let parameter_validation = Value::Object(parameters.clone());
+    let parameters = if kind == ShellToolKind::Bash {
+        let mut properties = parameters["properties"].as_object().expect("shell properties").clone();
+        if !bash_background {
+            properties.remove("run_in_background");
+        }
+        Map::from_iter([
+            ("type".into(), parameters["type"].clone()),
+            ("properties".into(), Value::Object(properties)),
+            ("required".into(), parameters["required"].clone()),
+        ])
+    } else {
+        parameters
+    };
     let execute = Arc::new(
         move |args: Value,
               exec: ToolRunContext|
