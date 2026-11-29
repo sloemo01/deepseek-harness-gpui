@@ -13,6 +13,9 @@ use std::rc::Rc;
 
 use dsh_ui_prelude::async_trait;
 
+pub mod replacement;
+pub mod view;
+
 /// Trigger character a source binds to.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum TriggerChar {
@@ -417,26 +420,21 @@ fn token_position(draft: &str, start: usize) -> TriggerPosition {
 pub fn active_at_token(line: &str, cursor_col: usize) -> Option<(usize, String, bool)> {
     let cursor = floor_char_boundary(line, cursor_col);
     let before = line.get(..cursor)?;
-    for (at_index, _) in before.char_indices().rev().filter(|&(_, ch)| ch == '@') {
+    for (at_index, _) in before.char_indices().filter(|&(_, ch)| ch == '@') {
         let boundary =
             at_index == 0 || prev_char(before, at_index).is_some_and(|(_, ch)| ch.is_whitespace());
         if !boundary {
             continue;
         }
         let after_at = at_index + 1;
-        if before
-            .get(after_at..)
-            .is_some_and(|rest| rest.starts_with('"'))
-        {
-            let query_start = after_at + 1;
-            let query = before.get(query_start..)?;
-            if !query.contains('"') {
-                return Some((at_index, query.to_string(), true));
+        let rest = before.get(after_at..)?;
+        if let Some(unquoted) = rest.strip_prefix('"') {
+            if !unquoted.contains('"') {
+                return Some((at_index, unquoted.to_string(), true));
             }
         }
-        let query = before.get(after_at..)?;
-        if !query.chars().any(char::is_whitespace) && !query.starts_with('"') {
-            return Some((at_index, query.to_string(), false));
+        if !rest.chars().any(char::is_whitespace) {
+            return Some((at_index, rest.to_string(), false));
         }
     }
     None
@@ -1684,8 +1682,21 @@ impl InputTriggerController {
             if let Some(hit) = hit.filter(|hit| {
                 hit.trigger == trigger && controller.inner.borrow().menu.snapshot().open
             }) {
-                let roster = controller.inner.borrow().roster.sources(hit.trigger);
-                controller.fetch_candidates(hit, roster);
+                let weak = Rc::downgrade(&controller.inner);
+                let spawner = controller.inner.borrow().spawner.clone();
+                spawner(Box::pin(async move {
+                    let Some(inner) = weak.upgrade() else { return };
+                    let controller = InputTriggerController { inner };
+                    let current = controller.inner.borrow().hit.clone();
+                    if controller.inner.borrow().disposed
+                        || current.as_ref() != Some(&hit)
+                        || !controller.inner.borrow().menu.snapshot().open
+                    {
+                        return;
+                    }
+                    let roster = controller.inner.borrow().roster.sources(hit.trigger);
+                    controller.fetch_candidates(hit, roster);
+                }));
             }
         });
         if let Some(off) = source.subscribe_lexicon(&session, listener) {
@@ -1925,6 +1936,22 @@ mod tests {
     }
 
     #[test]
+    fn at_grammar_preserves_oracle_leftmost_and_plain_token_edges() {
+        let nested = at_end("@\"a @b").unwrap();
+        assert_eq!(nested.query, "a @b");
+        assert!(nested.quoted);
+        assert_eq!(nested.span.start, 0);
+
+        let closed_quote = at_end("@\"abc\"def").unwrap();
+        assert_eq!(closed_quote.query, "\"abc\"def");
+        assert!(!closed_quote.quoted);
+
+        let compact = at_end("@x@y").unwrap();
+        assert_eq!(compact.query, "x@y");
+        assert!(!compact.quoted);
+    }
+
+    #[test]
     fn menu_settles_highlight_and_moves_cyclically() {
         let mut state = open_two();
         state = menu_reduce(
@@ -2023,6 +2050,7 @@ mod tests {
     struct TestSource {
         requests: Rc<std::cell::RefCell<Vec<CandidateRequest>>>,
         picked: Rc<std::cell::RefCell<Vec<String>>>,
+        lexicon_listener: Rc<std::cell::RefCell<Option<Rc<dyn Fn()>>>>,
     }
 
     #[async_trait(?Send)]
@@ -2058,6 +2086,15 @@ mod tests {
         fn lexicon(&self, _session: &ClientSessionContext) -> Option<Vec<String>> {
             Some(vec!["goal".into()])
         }
+
+        fn subscribe_lexicon(
+            &self,
+            _session: &ClientSessionContext,
+            listener: Rc<dyn Fn()>,
+        ) -> Option<Rc<dyn Fn()>> {
+            *self.lexicon_listener.borrow_mut() = Some(listener);
+            Some(Rc::new(|| {}))
+        }
     }
 
     #[derive(Default)]
@@ -2089,17 +2126,20 @@ mod tests {
         requests: Rc<std::cell::RefCell<Vec<CandidateRequest>>>,
         picked: Rc<std::cell::RefCell<Vec<String>>>,
         inserted: Rc<std::cell::RefCell<Vec<(String, usize, usize)>>>,
+        lexicon_listener: Rc<std::cell::RefCell<Option<Rc<dyn Fn()>>>>,
     }
 
     fn controller_fixture() -> ControllerFixture {
         let requests = Rc::new(std::cell::RefCell::new(Vec::new()));
         let picked = Rc::new(std::cell::RefCell::new(Vec::new()));
         let inserted = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let lexicon_listener = Rc::new(std::cell::RefCell::new(None));
         let registry = InputTriggerRegistryHandle::default();
         registry
             .register(Rc::new(TestSource {
                 requests: requests.clone(),
                 picked: picked.clone(),
+                lexicon_listener: lexicon_listener.clone(),
             }))
             .unwrap();
         let tasks: Rc<
@@ -2116,6 +2156,7 @@ mod tests {
             requests,
             picked,
             inserted,
+            lexicon_listener,
         }
     }
 
@@ -2161,6 +2202,26 @@ mod tests {
         assert!(!fixture.controller.menu().snapshot().open);
         fixture.controller.track("/gox", 4, PLAIN, 10);
         assert!(fixture.controller.menu().snapshot().open);
+    }
+
+    #[test]
+    fn lexicon_invalidation_defers_menu_refresh_and_drops_a_replaced_hit() {
+        let fixture = controller_fixture();
+        fixture.controller.track("/go", 3, PLAIN, 9);
+        fixture.flush();
+        assert_eq!(fixture.requests.borrow().len(), 1);
+
+        let listener = fixture.lexicon_listener.borrow().clone().unwrap();
+        listener();
+        assert_eq!(fixture.requests.borrow().len(), 1);
+        fixture.flush();
+        assert_eq!(fixture.requests.borrow().len(), 2);
+
+        listener();
+        fixture.controller.track("/ga", 3, PLAIN, 10);
+        fixture.flush();
+        assert_eq!(fixture.requests.borrow().len(), 3);
+        assert_eq!(fixture.requests.borrow()[2].query, "ga");
     }
 
     #[test]

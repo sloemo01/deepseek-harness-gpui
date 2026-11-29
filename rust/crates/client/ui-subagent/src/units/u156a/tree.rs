@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dsh_ui_prelude::gpui::prelude::*;
@@ -43,6 +44,13 @@ fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0)
+}
+
+/// `font-variant-numeric: tabular-nums` on the oracle text family.
+fn tabular_font(cx: &App) -> gpui::Font {
+    let mut font = gpui::font(cx.theme().typography.text_family.clone());
+    font.features = gpui::FontFeatures(Arc::new(vec![("tnum".into(), 1)]));
+    font
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,7 +122,7 @@ fn ongoing_dot(color: gpui::Hsla, reduced_motion: bool) -> AnyElement {
                 (-3.0 / 9.5, 18.0 / 9.5)
             } else {
                 (
-                    phase * TAU + 6.0 * breath / 9.5,
+                    phase * TAU - 6.0 * breath / 9.5,
                     (12.0 + 12.0 * breath) / 9.5,
                 )
             };
@@ -254,6 +262,7 @@ impl Render for DetailsTooltip {
                     .items_center()
                     .flex_wrap()
                     .gap(px(12.0))
+                    .font(tabular_font(cx))
                     .text_size(px(12.0))
                     .line_height(px(20.0))
                     .text_color(p.alias_hovercard_label_tertiary)
@@ -828,6 +837,7 @@ impl CatalogTreeView {
                 clickarea = clickarea.child(
                     div()
                         .flex_none()
+                        .font(tabular_font(cx))
                         .text_size(px(12.0))
                         .line_height(px(20.0))
                         .text_color(tertiary)
@@ -842,6 +852,7 @@ impl CatalogTreeView {
                     .flex()
                     .flex_col()
                     .items_end()
+                    .font(tabular_font(cx))
                     .text_size(px(10.0))
                     .line_height(px(15.0))
                     .text_color(tertiary)
@@ -940,10 +951,10 @@ impl CatalogTreeView {
             .pb(px(4.0))
             .pl(px(if dense { 6.0 } else { 9.0 }))
             .pr(px(6.0))
-            .rounded(px(if dense { radius::SM } else { radius::MD }))
+            .rounded(px(radius::MD))
             .text_color(p.alias_label_primary)
             .text_size(px(12.0))
-            .line_height(px(if dense { 20.0 } else { 17.0 }));
+            .line_height(px(17.0));
 
         if can_expand {
             row = row.child(
@@ -991,12 +1002,12 @@ impl CatalogTreeView {
             );
         }
 
+        row = row.cursor_pointer();
         if !model.external {
             row = row
                 .focusable()
                 .tab_index(0)
                 .track_focus(&handle)
-                .cursor_pointer()
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.focus_for(&focus_id, cx).focus(window);
                     this.open_row(&parent_for_click, &entry_for_click, window, cx);

@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use dsh_prelude::serde_json::{self, Value};
 
 use super::wire::{
-    basename, is_absolute_workspace_path, is_changes_event, is_presented_data,
+    basename, is_absolute_workspace_path, is_changes_event, is_presented_data, json_safe_integer,
     presented_file_from_json,
 };
 
@@ -156,7 +156,7 @@ fn editor_mutation_path(args: &serde_json::Map<String, Value>) -> Option<String>
                 .then_some(path)
         }
         "insert" => {
-            let line = args.get("insert_line").and_then(Value::as_i64)?;
+            let line = args.get("insert_line").and_then(json_safe_integer)?;
             (line >= 0 && args.get("new_str").is_some_and(Value::is_string)).then_some(path)
         }
         _ => None,
@@ -271,7 +271,7 @@ mod tests {
         state.tool_call(
             "ok",
             "str_replace_editor",
-            r#"{"command":"insert","path":"rel","insert_line":0,"new_str":"x"}"#,
+            r#"{"command":"insert","path":"rel","insert_line":0.0,"new_str":"x"}"#,
         );
         state.tool_result("ok", false, Some(&json!({"path":"/workspace/rel"})));
         assert_eq!(state.produced[0].path, "/workspace/rel");
