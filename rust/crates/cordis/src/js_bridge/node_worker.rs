@@ -3865,16 +3865,15 @@ function makeContextView(scope, effectiveEnv) {
   ctxObj.dshPath = dshPath;
   ctxObj.baseUrl = bridgeLoaderBaseUrl;
   const lookup = (name) => {
-    // A live worker provision always wins over the sanitized projection that
-    // may have crossed the native scope earlier. Generic bridge projections
-    // are only stand-ins for native services, though: when the native service
-    // itself was published as exact serializable data, that data remains the
-    // oracle value visible to loader expressions.
-    if (serviceRegistry[name] !== undefined && serviceOwners.get(name) !== 'bridge-projection') {
-      return serviceRegistry[name];
-    }
-    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+    // Every projected service is method-based in the oracle; a sanitized
+    // scope copy is methodless transport data (loader entry hydration, child
+    // scope snapshots) and can never be the oracle service value. Live worker
+    // provisions and bridge projections therefore always win over it; the
+    // scope copy remains the fallback for data-only services, which have no
+    // bridge projection. Deliberate shadows still win through own properties
+    // on injected child contexts, never through this lookup.
     if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
     if (serviceNames.has(name)) return {};
     return undefined;
   };
