@@ -1,0 +1,130 @@
+     1	/** Sidebar terminal screen and connection recovery. */
+     2	import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+     3	import { Terminal } from '@xterm/xterm'
+     4	import { FitAddon } from '@xterm/addon-fit'
+     5	import { Button, IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+     6	import type { TerminalViewState, TerminalView } from '@deepseek-ai/dsh-api-terminal-controller/client'
+     7	import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+     8	import type { ThemeSnapshot } from '@deepseek-ai/dsh-client-ui-theme/client'
+     9	import type { TerminalBodyInjected } from './face.ts'
+    10	import type {} from './locales.ts'
+    11	import '@xterm/xterm/css/xterm.css'
+    12	import css from './terminal.module.css'
+    13	import { TerminalTheme } from './terminal-theme.ts'
+    14	import { observeTerminalCursor } from './terminal-cursor.ts'
+    15	
+    16	/** Standard sidebar owner share plus terminal model and localized copy. */
+    17	export type TerminalBodyProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<'sidebarTerminal'> & InjectFace<TerminalBodyInjected>
+    18	
+    19	/**
+    20	 * Render the retained terminal with the application theme.
+    21	 * @param props - sidebar occurrence, model lookup and translated copy.
+    22	 * @returns the terminal screen and any pending or exceptional state.
+    23	 */
+    24	export function TerminalBody({ useTabInfo, useTerminal, useTheme, view, t }: TerminalBodyProps): ReactNode {
+    25	  const { tab } = useTabInfo()
+    26	  const theme = useTheme(value => value)
+    27	  const model = view(tab.id)
+    28	  const state = useTerminal(tab.id)
+    29	  useEffect(() => model.mount(), [model])
+    30	  if (state === undefined) return null
+    31	  const newTerminal = <Button variant="primary" size={state.issue === 'missingTerminal' ? 'md' : 'sm'}
+    32	    icon={<span className={css.actionIcon} aria-hidden="true"><IconPlusOutlineRegular /></span>}
+    33	    onClick={() => { tab.actions.openTab('terminal', { replaceTab: true }) }}>
+    34	    {t('new')}
+    35	  </Button>
+    36	  if (state.issue === 'missingTerminal') return <section className={css.root} data-sidebar-terminal>
+    37	    <div className={css.empty}>
+    38	      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    39	        <rect x="3" y="5" width="22" height="19" rx="3" fill="#17191d" />
+    40	        <path d="m8 10 4 4-4 4M15 18h5" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    41	      </svg>
+    42	      <p className={css.emptyMessage} role="alert">{t('missingTerminal')}</p>
+    43	      {newTerminal}
+    44	    </div>
+    45	  </section>
+    46	  const error = state.phase === 'disconnected' ? undefined : state.issue === undefined ? state.error ?? state.info?.error : t(state.issue)
+    47	  let status: string | undefined
+    48	  if (state.phase === 'idle' || state.phase === 'loading') status = t('loading')
+    49	  else if (state.phase === 'creating' || state.phase === 'connecting' || state.phase === 'disconnected') status = t(state.phase)
+    50	  else if (state.info?.state === 'exited') status = t('exited', { code: String(state.info.exitCode ?? '—') })
+    51	  else if (state.info?.state === 'failed') status = t('unavailable')
+    52	  else if (state.phase === 'closed') status = t('closed')
+    53	  const ended = state.info?.state === 'exited' || state.phase === 'closed'
+    54	  const retry = !ended && (state.phase === 'failed' || state.phase === 'disconnected')
+    55	  const readOnly = state.phase === 'connected' && state.info?.state === 'running' && !state.writable
+    56	  return (
+    57	    <section className={css.root} data-sidebar-terminal>
+    58	      {(status !== undefined || retry || readOnly) && <div className={css.status} role="status">
+    59	        {status}
+    60	        {readOnly && <>{t('readonly')} <Button variant="outline" size="sm" onClick={() => { model.connect() }}>{t('control')}</Button></>}
+    61	        {retry && (state.info === undefined
+    62	          ? <Button variant="outline" size="sm" onClick={() => { void model.refresh() }}>{t(state.phase === 'disconnected' ? 'reconnect' : 'retry')}</Button>
+    63	          : <Button variant="outline" size="sm" onClick={() => { model.connect() }}>{t('reconnect')}</Button>)}
+    64	        {ended && newTerminal}
+    65	      </div>}
+    66	      {state.info !== undefined && <TerminalScreen state={state} model={model} visible={tab.visible} label={t('title')} theme={theme} />}
+    67	      {error !== undefined && <p className={css.error} role="alert">{t('failed', { message: error })}</p>}
+    68	    </section>
+    69	  )
+    70	}
+    71	
+    72	/**
+    73	 * xterm.js reports the person's input and terminal-protocol replies through the same data event, so input that
+    74	 * follows a person's gesture within this window counts as typed; IME commits arrive in a later task. Scrolling is
+    75	 * not a gesture: xterm turns the wheel into arrow keys on the alternate screen, and reading must not take over.
+    76	 */
+    77	const TYPED_INPUT_WINDOW_MS = 250
+    78	const INPUT_GESTURES = ['keydown', 'beforeinput', 'paste', 'compositionend', 'drop', 'mousedown', 'touchstart'] as const
+    79	/** Focus-in and focus-out reports (DECSET 1004) that xterm.js sends when a click focuses the screen. */
+    80	const FOCUS_REPORTS = new Set(['\x1b[I', '\x1b[O'])
+    81	
+    82	/* oxlint-disable typescript/no-non-null-assertion -- React sets the DOM ref, then these effects initialize and use the emulator. */
+    83	function TerminalScreen({ state, model, visible, label, theme }: {
+    84	  state: TerminalViewState
+    85	  model: TerminalView
+    86	  visible: boolean
+    87	  label: string
+    88	  theme: ThemeSnapshot
+    89	}): ReactNode {
+    90	  const element = useRef<HTMLDivElement>(null)
+    91	  const terminal = useRef<Terminal>()
+    92	  const fit = useRef<FitAddon>()
+    93	  const colors = useRef<TerminalTheme>()
+    94	  const lastRevision = useRef(0)
+    95	  const fontFamily = terminalFontFamily(theme.fontFamilies.terminal)
+    96	  const fontSize = theme.fontSizes.terminal
+    97	  const current = useRef({ state, visible, fontFamily, fontSize })
+    98	  current.current = { state, visible, fontFamily, fontSize }
+    99	
+   100	  useLayoutEffect(() => {
+   101	    const node = element.current!
+   102	    const xterm = new Terminal({
+   103	      minimumContrastRatio: 4.5, cursorBlink: true, fontSize: current.current.fontSize, fontFamily: current.current.fontFamily,
+   104	      scrollback: current.current.state.environment?.scrollback ?? 0,
+   105	    })
+   106	    const addon = new FitAddon()
+   107	    xterm.loadAddon(addon)
+   108	    xterm.open(node)
+   109	    const palette = new TerminalTheme(xterm)
+   110	    colors.current = palette
+   111	    const cursor = observeTerminalCursor(xterm, node, () => palette.cursor)
+   112	    xterm.textarea?.setAttribute('aria-label', label)
+   113	    terminal.current = xterm
+   114	    fit.current = addon
+   115	    lastRevision.current = 0
+   116	    let gestureAt = Number.NEGATIVE_INFINITY
+   117	    const gesture = (): void => { gestureAt = performance.now() }
+   118	    for (const type of INPUT_GESTURES) node.addEventListener(type, gesture, { capture: true, passive: true })
+   119	    const input = xterm.onData((data) => {
+   120	      model.write(data, performance.now() - gestureAt < TYPED_INPUT_WINDOW_MS && !FOCUS_REPORTS.has(data))
+   121	    })
+   122	    const measure = (): void => {
+   123	      if (!current.current.visible || !current.current.state.writable || node.clientWidth === 0 || node.clientHeight === 0) return
+   124	      fitScreen(xterm, addon, current.current.state, model)
+   125	    }
+   126	    const observer = new ResizeObserver(measure)
+   127	    observer.observe(node)
+   128	    return () => {
+   129	      observer.disconnect()
+   130	      for (const type of INPUT_GESTURES) node.removeEventListener(type, gesture, { capture: true })

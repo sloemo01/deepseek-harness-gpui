@@ -1,0 +1,627 @@
+# exact source: git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/fs/fs-local/src/local.rs
+     1	use dsh_fs_fs::{
+     2	    DirEntry, EditOutcome, EditRequest, EntryKind, FileSystem, FsError, FsErrorCode, FsInfo,
+     3	    FsResult, FsTarget, FsVersion, WriteIntent, WriteOutcome, apply_literal_edit,
+     4	    normalize_line_endings,
+     5	};
+     6	use std::fs::{self, File, Metadata};
+     7	use std::io::{self, Read, Write};
+     8	use std::path::{Path, PathBuf};
+     9	use std::sync::Mutex;
+    10	
+    11	const BINARY_SAMPLE_BYTES: usize = 8192;
+    12	
+    13	/// Unconfined host filesystem access. Mutations through one provider serialize;
+    14	/// version checks do not exclude changes by other processes.
+    15	pub struct LocalFileSystem {
+    16	    cwd: PathBuf,
+    17	    diff_basis_limit: usize,
+    18	    mutations: Mutex<()>,
+    19	}
+    20	
+    21	impl LocalFileSystem {
+    22	    pub fn new(cwd: &Path, diff_basis_limit: usize) -> FsResult<Self> {
+    23	        let cwd =
+    24	            std::path::absolute(cwd).map_err(|error| FsError::from_io("resolve", cwd, error))?;
+    25	        Ok(Self {
+    26	            cwd,
+    27	            diff_basis_limit,
+    28	            mutations: Mutex::new(()),
+    29	        })
+    30	    }
+    31	
+    32	    fn display_path(&self, path: &Path) -> FsResult<PathBuf> {
+    33	        if path.as_os_str().to_string_lossy().trim().is_empty() {
+    34	            return Err(FsError::new(
+    35	                FsErrorCode::NotFound,
+    36	                "file_path must be a non-empty string",
+    37	            ));
+    38	        }
+    39	        let joined = if let Ok(suffix) = path.strip_prefix("~") {
+    40	            std::env::home_dir().map_or_else(|| self.cwd.join(path), |home| home.join(suffix))
+    41	        } else {
+    42	            self.cwd.join(path)
+    43	        };
+    44	        std::path::absolute(&joined).map_err(|error| FsError::from_io("resolve", &joined, error))
+    45	    }
+    46	
+    47	    fn resolve_display(display_path: PathBuf) -> FsResult<FsTarget> {
+    48	        let mut missing = Vec::new();
+    49	        let mut ancestor = display_path.as_path();
+    50	        let key = loop {
+    51	            match fs::canonicalize(ancestor) {
+    52	                Ok(mut path) => {
+    53	                    if !missing.is_empty()
+    54	                        && !fs::metadata(&path)
+    55	                            .map_err(|error| FsError::from_io("resolve", &display_path, error))?
+    56	                            .is_dir()
+    57	                    {
+    58	                        return Err(invalid_parent(&display_path));
+    59	                    }
+    60	                    path.extend(missing.into_iter().rev());
+    61	                    break path;
+    62	                }
+    63	                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+    64	                    if ancestor.ends_with("..") {
+    65	                        return Err(FsError::at(
+    66	                            FsErrorCode::NotFound,
+    67	                            "resolve",
+    68	                            &display_path,
+    69	                            "parent traversal crosses a missing directory",
+    70	                        ));
+    71	                    }
+    72	                    let Some((name, parent)) = ancestor.file_name().zip(ancestor.parent()) else {
+    73	                        return Err(FsError::from_io("resolve", &display_path, error));
+    74	                    };
+    75	                    missing.push(name);
+    76	                    ancestor = parent;
+    77	                }
+    78	                Err(error) if error.kind() == io::ErrorKind::NotADirectory => {
+    79	                    return Err(invalid_parent(&display_path));
+    80	                }
+    81	                Err(error) => return Err(FsError::from_io("resolve", &display_path, error)),
+    82	            }
+    83	        };
+    84	        Ok(FsTarget { key, display_path })
+    85	    }
+    86	
+    87	    fn lock_mutations(&self) -> FsResult<std::sync::MutexGuard<'_, ()>> {
+    88	        self.mutations.lock().map_err(|_| {
+    89	            FsError::new(
+    90	                FsErrorCode::IoError,
+    91	                "local filesystem mutation lock poisoned",
+    92	            )
+    93	        })
+    94	    }
+    95	}
+    96	
+    97	impl FileSystem for LocalFileSystem {
+    98	    fn resolve(&self, path: &Path) -> FsResult<FsTarget> {
+    99	        Self::resolve_display(self.display_path(path)?)
+   100	    }
+   101	
+   102	    fn stat(&self, target: &FsTarget) -> FsResult<Option<FsInfo>> {
+   103	        Ok(
+   104	            probe(fs::metadata(&target.key), "stat", &target.display_path)?
+   105	                .map(|metadata| info(&metadata)),
+   106	        )
+   107	    }
+   108	
+   109	    fn lstat(&self, path: &Path) -> FsResult<Option<FsInfo>> {
+   110	        let display = self.display_path(path)?;
+   111	        Ok(probe(fs::symlink_metadata(&display), "lstat", &display)?
+   112	            .map(|metadata| info(&metadata)))
+   113	    }
+   114	
+   115	    fn list_dir(&self, target: &FsTarget) -> FsResult<Vec<DirEntry>> {
+   116	        let display = &target.display_path;
+   117	        let metadata =
+   118	            fs::metadata(&target.key).map_err(|error| FsError::from_io("list", display, error))?;
+   119	        if !metadata.is_dir() {
+   120	            return Err(FsError::at(
+   121	                FsErrorCode::NotDirectory,
+   122	                "list",
+   123	                display,
+   124	                "not a directory",
+   125	            ));
+   126	        }
+   127	        let mut children = Vec::new();
+   128	        for entry in
+   129	            fs::read_dir(&target.key).map_err(|error| FsError::from_io("list", display, error))?
+   130	        {
+   131	            let name = entry
+   132	                .map_err(|error| FsError::from_io("list", display, error))?
+   133	                .file_name();
+   134	            let child = Self::resolve_display(display.join(&name))?;
+   135	            let child_info = probe(fs::metadata(&child.key), "list", &child.display_path)?
+   136	                .map(|metadata| info(&metadata));
+   137	            children.push(DirEntry {
+   138	                name,
+   139	                target: child,
+   140	                info: child_info,
+   141	            });
+   142	        }
+   143	        children.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+   144	        Ok(children)
+   145	    }
+   146	
+   147	    fn read_text(&self, target: &FsTarget) -> FsResult<String> {
+   148	        decode(
+   149	            target,
+   150	            "read",
+   151	            read(target, "read", None)?,
+   152	            BINARY_SAMPLE_BYTES,
+   153	        )
+   154	    }
+   155	
+   156	    fn read_bytes(&self, target: &FsTarget, max_bytes: u64) -> FsResult<Vec<u8>> {
+   157	        read(target, "read", Some(max_bytes))
+   158	    }
+   159	
+   160	    fn write_text(
+   161	        &self,
+   162	        target: &FsTarget,
+   163	        text: &str,
+   164	        intent: Option<WriteIntent<'_>>,
+   165	    ) -> FsResult<WriteOutcome> {
+   166	        let _guard = self.lock_mutations()?;
+   167	        let metadata = probe(fs::metadata(&target.key), "write", &target.display_path)?;
+   168	        if metadata
+   169	            .as_ref()
+   170	            .is_some_and(|metadata| !metadata.is_file())
+   171	        {
+   172	            return Err(not_regular(target, "write"));
+   173	        }
+   174	        let intent = match intent {
+   175	            Some(WriteIntent::ReplaceIfVersion(expected)) => {
+   176	                let current = metadata
+   177	                    .as_ref()
+   178	                    .ok_or_else(|| stale(target, "write", "file no longer exists"))?;
+   179	                if &version(current) != expected {
+   180	                    return Err(stale(target, "write", "file changed since it was read"));
+   181	                }
+   182	                Some(WriteIntent::ReplaceIfVersion(expected))
+   183	            }
+   184	            Some(WriteIntent::CreateIfAbsent) if metadata.is_some() => {
+   185	                return Err(not_observed(target));
+   186	            }
+   187	            intent => intent,
+   188	        };
+   189	        let before = if metadata.is_some() && text.len() < self.diff_basis_limit {
+   190	            self.read_bytes(target, (self.diff_basis_limit - 1) as u64)
+   191	                .ok()
+   192	                .and_then(|raw| decode(target, "read", raw, usize::MAX).ok())
+   193	                .map(|text| normalize_line_endings(&text))
+   194	        } else {
+   195	            None
+   196	        };
+   197	        let version = publish(target, text, metadata.as_ref(), intent, "write")?;
+   198	        Ok(WriteOutcome {
+   199	            created: metadata.is_none(),
+   200	            version,
+   201	            before,
+   202	            after: normalize_line_endings(text),
+   203	        })
+   204	    }
+   205	
+   206	    fn edit_text(
+   207	        &self,
+   208	        target: &FsTarget,
+   209	        request: EditRequest<'_>,
+   210	        expected: Option<&FsVersion>,
+   211	    ) -> FsResult<EditOutcome> {
+   212	        let _guard = self.lock_mutations()?;
+   213	        let metadata = probe(fs::metadata(&target.key), "edit", &target.display_path)?
+   214	            .ok_or_else(|| stale(target, "edit", "file changed since it was read"))?;
+   215	        if !metadata.is_file() {
+   216	            return Err(not_regular(target, "edit"));
+   217	        }
+   218	        let current = version(&metadata);
+   219	        if expected.is_some_and(|expected| expected != &current) {
+   220	            return Err(stale(target, "edit", "file changed since it was read"));
+   221	        }
+   222	        let original = decode(target, "edit", read(target, "edit", None)?, usize::MAX)?;
+   223	        let before = normalize_line_endings(&original);
+   224	        let after = apply_literal_edit(&before, request, &target.display_path)?;
+   225	        let sample_end = original
+   226	            .char_indices()
+   227	            .nth(4096)
+   228	            .map_or(original.len(), |(index, _)| index);
+   229	        let sample = &original[..sample_end];
+   230	        let crlf = sample.matches("\r\n").count();
+   231	        let storage = if crlf > sample.matches('\n').count() - crlf {
+   232	            std::borrow::Cow::Owned(after.replace('\n', "\r\n"))
+   233	        } else {
+   234	            std::borrow::Cow::Borrowed(after.as_str())
+   235	        };
+   236	        let version = publish(
+   237	            target,
+   238	            &storage,
+   239	            Some(&metadata),
+   240	            Some(WriteIntent::ReplaceIfVersion(&current)),
+   241	            "edit",
+   242	        )?;
+   243	        Ok(EditOutcome {
+   244	            version,
+   245	            before,
+   246	            after,
+   247	        })
+   248	    }
+   249	}
+   250	
+   251	fn invalid_parent(path: &Path) -> FsError {
+   252	    FsError::at(
+   253	        FsErrorCode::NotFound,
+   254	        "resolve",
+   255	        path,
+   256	        "a parent path segment is not a directory",
+   257	    )
+   258	}
+   259	
+   260	fn probe(result: io::Result<Metadata>, verb: &str, path: &Path) -> FsResult<Option<Metadata>> {
+   261	    match result {
+   262	        Ok(metadata) => Ok(Some(metadata)),
+   263	        Err(error)
+   264	            if matches!(
+   265	                error.kind(),
+   266	                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+   267	            ) =>
+   268	        {
+   269	            Ok(None)
+   270	        }
+   271	        Err(error) => Err(FsError::from_io(verb, path, error)),
+   272	    }
+   273	}
+   274	
+   275	fn info(metadata: &Metadata) -> FsInfo {
+   276	    let kind = if metadata.is_file() {
+   277	        EntryKind::File
+   278	    } else if metadata.is_dir() {
+   279	        EntryKind::Directory
+   280	    } else if metadata.is_symlink() {
+   281	        EntryKind::Symlink
+   282	    } else {
+   283	        EntryKind::Other
+   284	    };
+   285	    FsInfo {
+   286	        kind,
+   287	        size: metadata.len(),
+   288	        version: version(metadata),
+   289	    }
+   290	}
+   291	
+   292	fn version(metadata: &Metadata) -> FsVersion {
+   293	    #[cfg(unix)]
+   294	    {
+   295	        use std::os::unix::fs::MetadataExt;
+   296	        FsVersion(format!(
+   297	            "{}:{}:{}:{}:{}:{}:{}",
+   298	            metadata.dev(),
+   299	            metadata.ino(),
+   300	            metadata.len(),
+   301	            metadata.mtime(),
+   302	            metadata.mtime_nsec(),
+   303	            metadata.ctime(),
+   304	            metadata.ctime_nsec()
+   305	        ))
+   306	    }
+   307	    #[cfg(not(unix))]
+   308	    FsVersion(format!(
+   309	        "{:?}:{:?}:{}",
+   310	        metadata.modified().ok(),
+   311	        metadata.created().ok(),
+   312	        metadata.len()
+   313	    ))
+   314	}
+   315	
+   316	fn not_regular(target: &FsTarget, verb: &str) -> FsError {
+   317	    FsError::at(
+   318	        FsErrorCode::NotRegularFile,
+   319	        verb,
+   320	        &target.display_path,
+   321	        "not a regular file",
+   322	    )
+   323	}
+   324	
+   325	fn stale(target: &FsTarget, verb: &str, detail: &str) -> FsError {
+   326	    FsError::at(
+   327	        FsErrorCode::StaleVersion,
+   328	        verb,
+   329	        &target.display_path,
+   330	        detail,
+   331	    )
+   332	}
+   333	
+   334	fn not_observed(target: &FsTarget) -> FsError {
+   335	    FsError::new(
+   336	        FsErrorCode::NotObserved,
+   337	        format!(
+   338	            "cannot overwrite existing \"{}\" without reading it first",
+   339	            target.display_path.display()
+   340	        ),
+   341	    )
+   342	}
+   343	
+   344	fn open_read(path: &Path) -> io::Result<File> {
+   345	    #[cfg(unix)]
+   346	    {
+   347	        use rustix::fs::{Mode, OFlags, open};
+   348	        Ok(File::from(open(
+   349	            path,
+   350	            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
+   351	            Mode::empty(),
+   352	        )?))
+   353	    }
+   354	    #[cfg(not(unix))]
+   355	    File::open(path)
+   356	}
+   357	
+   358	fn read(target: &FsTarget, verb: &str, limit: Option<u64>) -> FsResult<Vec<u8>> {
+   359	    let from_io = |error| FsError::from_io(verb, &target.display_path, error);
+   360	    let preflight = fs::metadata(&target.key).map_err(from_io)?;
+   361	    if !preflight.is_file() {
+   362	        return Err(not_regular(target, verb));
+   363	    }
+   364	    let mut file = open_read(&target.key).map_err(from_io)?;
+   365	    let metadata = file.metadata().map_err(from_io)?;
+   366	    if !metadata.is_file() {
+   367	        return Err(not_regular(target, verb));
+   368	    }
+   369	    let mut result = Vec::new();
+   370	    if let Some(max) = limit {
+   371	        if metadata.len() > max {
+   372	            return Err(FsError::at(
+   373	                FsErrorCode::TooLarge,
+   374	                verb,
+   375	                &target.display_path,
+   376	                &format!("{} bytes exceeds the {max}-byte limit", metadata.len()),
+   377	            ));
+   378	        }
+   379	        file.take(max.saturating_add(1))
+   380	            .read_to_end(&mut result)
+   381	            .map_err(from_io)?;
+   382	        if result.len() as u64 > max {
+   383	            return Err(FsError::at(
+   384	                FsErrorCode::TooLarge,
+   385	                verb,
+   386	                &target.display_path,
+   387	                &format!("content exceeds the {max}-byte limit"),
+   388	            ));
+   389	        }
+   390	    } else {
+   391	        file.read_to_end(&mut result).map_err(from_io)?;
+   392	    }
+   393	    Ok(result)
+   394	}
+   395	
+   396	fn decode(target: &FsTarget, verb: &str, bytes: Vec<u8>, sample: usize) -> FsResult<String> {
+   397	    if bytes[..bytes.len().min(sample)].contains(&0) {
+   398	        return Err(FsError::at(
+   399	            FsErrorCode::NotText,
+   400	            verb,
+   401	            &target.display_path,
+   402	            "binary file",
+   403	        ));
+   404	    }
+   405	    let mut text = String::from_utf8(bytes).map_err(|_| {
+   406	        FsError::at(
+   407	            FsErrorCode::NotText,
+   408	            verb,
+   409	            &target.display_path,
+   410	            "invalid UTF-8 text",
+   411	        )
+   412	    })?;
+   413	    if text.starts_with('\u{feff}') {
+   414	        text.drain(..'\u{feff}'.len_utf8());
+   415	    }
+   416	    Ok(text)
+   417	}
+   418	
+   419	fn publish(
+   420	    target: &FsTarget,
+   421	    text: &str,
+   422	    existing: Option<&Metadata>,
+   423	    intent: Option<WriteIntent<'_>>,
+   424	    verb: &str,
+   425	) -> FsResult<FsVersion> {
+   426	    let from_io = |error| FsError::from_io(verb, &target.display_path, error);
+   427	    let parent = target
+   428	        .key
+   429	        .parent()
+   430	        .ok_or_else(|| not_regular(target, verb))?;
+   431	    fs::create_dir_all(parent).map_err(from_io)?;
+   432	    let staging_dir = tempfile::tempdir_in(parent).map_err(from_io)?;
+   433	    let mut staging = tempfile::NamedTempFile::new_in(staging_dir.path()).map_err(from_io)?;
+   434	    staging.write_all(text.as_bytes()).map_err(from_io)?;
+   435	    staging.as_file().sync_all().map_err(from_io)?;
+   436	    if let Some(metadata) = existing {
+   437	        staging
+   438	            .as_file()
+   439	            .set_permissions(metadata.permissions())
+   440	            .map_err(from_io)?;
+   441	    }
+   442	    let committed = match intent {
+   443	        Some(WriteIntent::CreateIfAbsent) => {
+   444	            staging.persist_noclobber(&target.key).map_err(|error| {
+   445	                if error.error.kind() == io::ErrorKind::AlreadyExists {
+   446	                    not_observed(target)
+   447	                } else {
+   448	                    from_io(error.error)
+   449	                }
+   450	            })?
+   451	        }
+   452	        other => {
+   453	            if let Some(WriteIntent::ReplaceIfVersion(expected)) = other {
+   454	                let actual = probe(fs::metadata(&target.key), verb, &target.display_path)?
+   455	                    .ok_or_else(|| {
+   456	                        stale(
+   457	                            target,
+   458	                            verb,
+   459	                            if verb == "write" {
+   460	                                "file no longer exists"
+   461	                            } else {
+   462	                                "file changed since it was read"
+   463	                            },
+   464	                        )
+   465	                    })?;
+   466	                if &version(&actual) != expected {
+   467	                    return Err(stale(target, verb, "file changed since it was read"));
+   468	                }
+   469	            }
+   470	            staging
+   471	                .persist(&target.key)
+   472	                .map_err(|error| from_io(error.error))?
+   473	        }
+   474	    };
+   475	    committed
+   476	        .metadata()
+   477	        .map(|metadata| version(&metadata))
+   478	        .map_err(|error| {
+   479	            FsError::at(
+   480	                FsErrorCode::IoError,
+   481	                verb,
+   482	                &target.display_path,
+   483	                &format!("file was published, but its version could not be read: {error}"),
+   484	            )
+   485	        })
+   486	}
+   487	
+   488	#[cfg(test)]
+   489	mod tests {
+   490	    use super::*;
+   491	
+   492	    #[test]
+   493	    fn writes_and_edits_atomically_with_versions_and_crlf_basis() {
+   494	        let root = tempfile::tempdir().unwrap();
+   495	        let local = LocalFileSystem::new(root.path(), 64).unwrap();
+   496	        let target = local.resolve(Path::new("nested/file.txt")).unwrap();
+   497	        assert!(local.stat(&target).unwrap().is_none());
+   498	        let created = local
+   499	            .write_text(&target, "cat\r\ncat\r\n", Some(WriteIntent::CreateIfAbsent))
+   500	            .unwrap();
+   501	        assert!(created.created);
+   502	        assert_eq!(created.after, "cat\ncat\n");
+   503	        let error = local
+   504	            .write_text(&target, "overwrite", Some(WriteIntent::CreateIfAbsent))
+   505	            .unwrap_err();
+   506	        assert_eq!(error.code.as_str(), "FS_NOT_OBSERVED");
+   507	        assert_eq!(
+   508	            local.stat(&target).unwrap().unwrap().version,
+   509	            created.version
+   510	        );
+   511	        let request = EditRequest {
+   512	            old: "cat",
+   513	            new: "dog",
+   514	            replace_all: false,
+   515	        };
+   516	        assert_eq!(
+   517	            local.edit_text(&target, request, None).unwrap_err().code,
+   518	            FsErrorCode::AmbiguousEdit
+   519	        );
+   520	        let result = local
+   521	            .edit_text(
+   522	                &target,
+   523	                EditRequest {
+   524	                    replace_all: true,
+   525	                    ..request
+   526	                },
+   527	                Some(&created.version),
+   528	            )
+   529	            .unwrap();
+   530	        assert_eq!(result.before, "cat\ncat\n");
+   531	        assert_eq!(result.after, "dog\ndog\n");
+   532	        assert_eq!(local.read_text(&target).unwrap(), "dog\r\ndog\r\n");
+   533	        assert_eq!(
+   534	            local
+   535	                .edit_text(&target, request, Some(&created.version))
+   536	                .unwrap_err()
+   537	                .code,
+   538	            FsErrorCode::StaleVersion
+   539	        );
+   540	        let replaced = local
+   541	            .write_text(
+   542	                &target,
+   543	                "done",
+   544	                Some(WriteIntent::ReplaceIfVersion(&result.version)),
+   545	            )
+   546	            .unwrap();
+   547	        assert_eq!(replaced.before.as_deref(), Some("dog\ndog\n"));
+   548	        assert!(!replaced.created);
+   549	    }
+   550	
+   551	    #[test]
+   552	    fn lists_metadata_and_distinguishes_nontext_missing_and_oversize() {
+   553	        let root = tempfile::tempdir().unwrap();
+   554	        let local = LocalFileSystem::new(root.path(), 64).unwrap();
+   555	        let directory = local.resolve(Path::new(".")).unwrap();
+   556	        let file = local.resolve(Path::new("z")).unwrap();
+   557	        assert_eq!(
+   558	            local.read_text(&file).unwrap_err().code,
+   559	            FsErrorCode::NotFound
+   560	        );
+   561	        fs::write(&file.key, b"x\0").unwrap();
+   562	        let alpha = local.resolve(Path::new("a")).unwrap();
+   563	        fs::write(&alpha.key, [0xff]).unwrap();
+   564	        assert_eq!(
+   565	            local.read_bytes(&file, 1).unwrap_err().code,
+   566	            FsErrorCode::TooLarge
+   567	        );
+   568	        assert_eq!(local.read_bytes(&file, 2).unwrap(), b"x\0");
+   569	        assert!(
+   570	            local
+   571	                .read_text(&file)
+   572	                .unwrap_err()
+   573	                .to_string()
+   574	                .ends_with(": binary file")
+   575	        );
+   576	        assert!(
+   577	            local
+   578	                .read_text(&alpha)
+   579	                .unwrap_err()
+   580	                .to_string()
+   581	                .ends_with(": invalid UTF-8 text")
+   582	        );
+   583	        assert_eq!(
+   584	            local.read_text(&directory).unwrap_err().code,
+   585	            FsErrorCode::NotRegularFile
+   586	        );
+   587	        assert_eq!(
+   588	            local.list_dir(&file).unwrap_err().code,
+   589	            FsErrorCode::NotDirectory
+   590	        );
+   591	        let entries = local.list_dir(&directory).unwrap();
+   592	        assert_eq!(
+   593	            entries
+   594	                .iter()
+   595	                .map(|entry| entry.name.to_str().unwrap())
+   596	                .collect::<Vec<_>>(),
+   597	            ["a", "z"]
+   598	        );
+   599	        assert_eq!(entries[1].info.as_ref().unwrap().size, 2);
+   600	    }
+   601	
+   602	    #[cfg(unix)]
+   603	    #[test]
+   604	    fn resolves_missing_paths_through_links_and_keeps_nofollow_metadata() {
+   605	        let root = tempfile::tempdir().unwrap();
+   606	        fs::create_dir(root.path().join("real")).unwrap();
+   607	        std::os::unix::fs::symlink("real", root.path().join("alias")).unwrap();
+   608	        let local = LocalFileSystem::new(root.path(), 64).unwrap();
+   609	        let alias = local.resolve(Path::new("alias/missing")).unwrap();
+   610	        let real = local.resolve(Path::new("real/missing")).unwrap();
+   611	        assert_eq!(alias.key, real.key);
+   612	        assert_ne!(alias.display_path, real.display_path);
+   613	        assert_eq!(
+   614	            local.lstat(Path::new("alias")).unwrap().unwrap().kind,
+   615	            EntryKind::Symlink
+   616	        );
+   617	        assert_eq!(
+   618	            local
+   619	                .stat(&local.resolve(Path::new("alias")).unwrap())
+   620	                .unwrap()
+   621	                .unwrap()
+   622	                .kind,
+   623	            EntryKind::Directory
+   624	        );
+   625	    }
+   626	}

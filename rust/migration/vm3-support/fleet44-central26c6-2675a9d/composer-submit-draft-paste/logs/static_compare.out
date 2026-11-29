@@ -1,0 +1,17 @@
+{
+  "checks": 10,
+  "failures": 3,
+  "defects": 3,
+  "exact_clear_line": 13316,
+  "mutation_lines": [
+    200,
+    263,
+    272,
+    274,
+    279,
+    289,
+    311,
+    431,
+    443
+  ]
+}

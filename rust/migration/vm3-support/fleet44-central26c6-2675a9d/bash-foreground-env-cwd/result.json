@@ -1,0 +1,206 @@
+{
+  "lane": "bash-foreground-env-cwd",
+  "status": "fail",
+  "summary": "Exact-candidate mechanical comparison revalidates the foreground bash fleet40 cwd/env/spill defects as residual, confirms a foreground-visible timeout schema-text mismatch, and finds one new oracle-text defect: null exitCode renders as exit code 0. Relevant implementation blobs are byte-identical to fleet40; the newer bash-local spill implementation is not on the production sandboxed bash path. Runtime was not launched because the mandated cross-lane runtime lock stayed owned by other lanes.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/bash-foreground-env-cwd",
+  "defect_count": 5,
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "binary_built_at": "",
+  "generated_at": "2026-11-29T05:32:06.605894Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_manifest_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "runtime_status": "blocked/not-run: /tmp/dsh44-runtime-lock remained continuously owned by other fleet lanes through 2026-11-29T05:31:52Z; no lock steal and no dsh/dsh-gpui process launched. Static exact-candidate evidence is independently decisive. Fresh manifest and hashes were verified at 2026-11-29T05:20:13Z but unused.",
+  "classification_counts": {
+    "residual": 4,
+    "new": 1,
+    "fixed": 0,
+    "stale": 0
+  },
+  "matrix_status_counts": {
+    "fail": 5,
+    "pass-static": 1,
+    "pass-static-with-residuals": 4
+  },
+  "matrix": [
+    {
+      "id": "FG-CWD-01",
+      "surface": "cwd fallback/current projection/ensure",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "BASH-CWD-PROJECTION"
+    },
+    {
+      "id": "FG-CWD-02",
+      "surface": "relative workdir join mechanics for a fixed cwd",
+      "status": "pass-static",
+      "classification": "unchanged-pass",
+      "notes": "Join shape exists, but it is fed the wrong cwd; see FG-CWD-01."
+    },
+    {
+      "id": "FG-ENV-01",
+      "surface": "DSH_HOME/DSH_SHELL/DSH_SESSION_ID",
+      "status": "pass-static-with-residuals",
+      "classification": "partial-pass",
+      "notes": "shell-env collect implements these facts."
+    },
+    {
+      "id": "FG-ENV-02",
+      "surface": "profile/install/node managed facts",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "BASH-ENV-BUILTINS"
+    },
+    {
+      "id": "FG-SPILL-01",
+      "surface": "tail truncation mechanics",
+      "status": "pass-static-with-residuals",
+      "classification": "partial-pass",
+      "notes": "Bounded tail/lossy shape exists in integrated subprocess seam."
+    },
+    {
+      "id": "FG-SPILL-02",
+      "surface": "complete-output spill path/file for truncated output",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "BASH-SPILL-LOSS"
+    },
+    {
+      "id": "FG-TEXT-01",
+      "surface": "ordinary stdout/[stderr]/(no output)/timeout/stopped/signal/nonzero-exit ordering",
+      "status": "pass-static-with-residuals",
+      "classification": "unchanged-pass-with-new-edge-defect",
+      "notes": "Normal cases match; null exitCode case fails separately."
+    },
+    {
+      "id": "FG-TEXT-02",
+      "surface": "tool schema timeout oracle text",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "BASH-TIMEOUT-SCHEMA-TEXT"
+    },
+    {
+      "id": "FG-TEXT-03",
+      "surface": "null exitCode oracle text",
+      "status": "fail",
+      "classification": "new",
+      "defect": "BASH-NULL-EXIT-TEXT"
+    },
+    {
+      "id": "FG-PROMOTE-01",
+      "surface": "foreground timeout promotion control flow",
+      "status": "pass-static-with-residuals",
+      "classification": "unchanged-pass-with-residuals",
+      "notes": "Promotion path remains present; schema falsely denies it and cwd/spill residuals affect the surface."
+    }
+  ],
+  "defects": [
+    {
+      "id": "BASH-CWD-PROJECTION",
+      "severity": "critical",
+      "classification": "residual",
+      "fleet40_overlap": "residual (same mechanism; relevant rust blobs byte-identical)",
+      "surface": "foreground bash cwd/workingDirectory.ensure projection",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:36",
+        "packages/shell/tool-bash/src/index.ts:176-183",
+        "packages/shell/tool-bash/src/index.ts:534-535",
+        "packages/session/working-directory/src/index.ts:155-189"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:692-702",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1928-1934",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:546-549"
+      ],
+      "expected": "The bash tool injects workingDirectory, awaits ctx.workingDirectory.ensure(agent, signal), uses the committed current projection, and gains validation/recovery/notice behavior before resolving a relative workdir.",
+      "actual": "The native tool neither requires nor reads workingDirectory. It derives session_cwd once from the immutable agent header cwd, falling back to policy.workspace_root, then resolves only against that value. The working-directory package is still a legacy admission, but even when mounted it is outside this execution path.",
+      "reproduction": "Create a session in /tmp/a, use the Host working-directory operation to move it to /tmp/b (durable workspace-root/change), then invoke bash pwd without workdir. Oracle prints /tmp/b; candidate remains anchored at /tmp/a. Delete the current directory before a call: oracle ensure validates/recovers; candidate never runs ensure."
+    },
+    {
+      "id": "BASH-ENV-BUILTINS",
+      "severity": "major",
+      "classification": "residual",
+      "fleet40_overlap": "residual (same hard-coded facts)",
+      "surface": "foreground bash managed DSH_* environment facts",
+      "oracle_refs": [
+        "packages/shell/shell-env/src/index.ts:164-181",
+        "packages/shell/shell-env/src/index.ts:183-200"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1935-1942",
+        "rust/crates/shell/shell-env/src/units/u114a/mod.rs:334-377",
+        "rust/apps/dsh/src/runtime_boot.rs:447-450",
+        "rust/apps/dsh/src/runtime_boot.rs:1020",
+        "rust/crates/boot/app-boot/src/units/u093b/profile_context.rs:23-39"
+      ],
+      "expected": "Every shell call receives the complete trusted snapshot: DSH_HOME, DSH_SHELL=1, DSH_SESSION_ID when an agent exists, DSH_PROFILE/DSH_PROFILE_DIR/DSH_INSTALL_DIR when launched as a profile, and DSH_NODE_EXECUTABLE when the host supplies a standalone Node runtime, plus valid contributors.",
+      "actual": "The shell-env registry can represent those facts, but the bash execution path hard-codes profile: None and node_executable: None. The launcher knows profileContext and independently resolves a Node executable for legacy workers, so these are integration omissions rather than missing data.",
+      "reproduction": "Run bash `env | grep ^DSH_ | sort` in any launched profile. Oracle includes the profile/install facts and normally the Node executable fact; candidate can only supply home/shell/session because profile and node facts are unconditionally absent."
+    },
+    {
+      "id": "BASH-SPILL-LOSS",
+      "severity": "critical",
+      "classification": "residual",
+      "fleet40_overlap": "residual, with a partial unused implementation now visible but not on the production path",
+      "surface": "foreground bash truncation full-output spill recovery",
+      "oracle_refs": [
+        "packages/subprocess/subprocess/src/types.ts:21-29",
+        "packages/subprocess/subprocess/src/types.ts:38-52",
+        "packages/subprocess/subprocess/src/types.ts:123-132",
+        "packages/shell/bash-local/src/index.ts:100-106",
+        "packages/shell/bash-local/src/index.ts:157-166",
+        "packages/shell/bash-local/src/index.ts:370-382",
+        "packages/shell/tool-bash/src/render.ts:11-15"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:90-98",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:599-605",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:913-940",
+        "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs:663-681",
+        "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs:1295-1299",
+        "rust/crates/subprocess/subprocess/src/execution.rs:60-65",
+        "rust/crates/shell/bash-local/src/units/u110b/process.rs:74-113"
+      ],
+      "expected": "bash-local requests collect mode with spill.maxBytes for both streams; truncation keeps the in-memory tail and reports a complete-stream spillPath when available.",
+      "actual": "The production composition mounts SandboxBashExecutor, whose output/result types have no spill path and whose config has no maxSpillBytes. NormalizedShellResult::from_bash hard-codes stdout_spill/stderr_spill to None. A newer bash-local collector does implement spill, but the production factory does not mount that implementation, so it is not user-visible evidence of a fix.",
+      "reproduction": "Run foreground bash producing more than 64,000 bytes on stdout or stderr. Oracle renders `[output truncated; full output: <path>]` with a complete spill file; candidate renders `(unavailable)` and has no complete output file."
+    },
+    {
+      "id": "BASH-TIMEOUT-SCHEMA-TEXT",
+      "severity": "major",
+      "classification": "residual",
+      "fleet40_overlap": "residual foreground-visible subset of fleet40 BASH-SCHEMA-BACKGROUND",
+      "surface": "bash timeout parameter oracle text/schema truthfulness",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:426-435",
+        "packages/shell/tool-bash/src/index.ts:47-54",
+        "packages/shell/tool-bash/src/index.ts:558-567"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:767-778",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1333-1364",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1995-2030"
+      ],
+      "expected": "With promoteOnTimeout true (the default) and jobs composed, timeoutMs is described as moving the command to a background job instead of being killed; schema advertisement follows composition.",
+      "actual": "The schema always says the executor \u201ckills the command on expiry\u201d even though the same implementation defaults promote_on_timeout true and contains the promotion path. run_in_background text/advertisement also remains non-oracle exact, and exitCode uses number rather than oracle integer.",
+      "reproduction": "Inspect the bash tool schema in the default jobs composition. The model is told a timeout kills the command; execute instead promotes it to a background job."
+    },
+    {
+      "id": "BASH-NULL-EXIT-TEXT",
+      "severity": "major",
+      "classification": "new",
+      "fleet40_overlap": "new; fleet40 FG-01 pass was too broad",
+      "surface": "foreground bash oracle text for null exitCode",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/render.ts:53-60",
+        "packages/shell/tool-bash/src/index.ts:365-381",
+        "packages/shell/tool-bash/tests/tools.spec.ts:394"
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1133-1142"
+      ],
+      "expected": "A valid foreground result with exitCode null and signal null interpolates null, producing `[exit code: null]` after the timeout marker. Preparation timeout is a concrete production path that returns exactly this shape.",
+      "actual": "Rust converts missing/non-numeric exitCode with unwrap_or_default and emits `[exit code: 0]`, falsely reporting success for a process that never exited.",
+      "reproduction": "Compare pure renderer behavior for `{kind: foreground, exitCode: null, signal: null, timedOut: true, stdout/stderr empty}`. Oracle emits `[timed out after Nms]\\n[exit code: null]`; candidate emits `[timed out after Nms]\\n[exit code: 0]`."
+    }
+  ]
+}

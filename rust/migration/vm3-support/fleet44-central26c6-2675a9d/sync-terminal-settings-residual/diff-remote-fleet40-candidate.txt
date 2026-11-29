@@ -1,0 +1,240 @@
+diff --git a/rust/apps/dsh-gpui/src/remote.rs b/rust/apps/dsh-gpui/src/remote.rs
+index 8967aaf69..5a11fb941 100644
+--- a/rust/apps/dsh-gpui/src/remote.rs
++++ b/rust/apps/dsh-gpui/src/remote.rs
+@@ -675,7 +675,7 @@ pub struct NativeSessionEventStream {
+     publish: JournalListener,
+     failed: StreamFailureListener,
+     options: Mutex<Option<SessionPageOptions>>,
+-    stop: watch::Sender<bool>,
++    stop: Mutex<watch::Sender<bool>>,
+     task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+ }
+ 
+@@ -693,11 +693,18 @@ impl NativeSessionEventStream {
+             publish,
+             failed,
+             options: Mutex::new(None),
+-            stop,
++            stop: Mutex::new(stop),
+             task: Mutex::new(None),
+         })
+     }
+ 
++    fn stop_receiver(&self) -> watch::Receiver<bool> {
++        self.stop
++            .lock()
++            .expect("session event stop lock poisoned")
++            .subscribe()
++    }
++
+     fn websocket_url(&self) -> String {
+         let mut url = format!(
+             "{}/api/remote.mux",
+@@ -866,7 +873,7 @@ impl SessionEventStream for NativeSessionEventStream {
+             self.address.clone(),
+             options,
+             self.publish.clone(),
+-            self.stop.subscribe(),
++            self.stop_receiver(),
+             ready,
+         ));
+         if let Ok(mut slot) = self.task.lock() {
+@@ -889,20 +896,23 @@ impl SessionEventStream for NativeSessionEventStream {
+     fn restart(&self) {
+         let options = self.options.lock().ok().and_then(|slot| slot.clone());
+         let Some(options) = options else { return };
+-        self.stop.send_replace(true);
+-        let (stop, _) = watch::channel(false);
+-        // `stop` is immutable in the struct because close semantics are owned
+-        // by dispose; a restarted generation replaces the task but shares the
+-        // original lifetime. The next iteration of Host supervision owns full
+-        // reconnect generation replacement.
+-        let _ = stop;
++        if let Some(task) = self.task.lock().ok().and_then(|mut slot| slot.take()) {
++            task.abort();
++        }
++        let receiver = {
++            let mut current = self.stop.lock().expect("session event stop lock poisoned");
++            current.send_replace(true);
++            let (next, receiver) = watch::channel(false);
++            *current = next;
++            receiver
++        };
+         let (ready, wait) = oneshot::channel();
+         let task = tokio::spawn(Self::follow(
+             self.client.clone(),
+             self.address.clone(),
+             options,
+             self.publish.clone(),
+-            self.stop.subscribe(),
++            receiver,
+             ready,
+         ));
+         if let Ok(mut slot) = self.task.lock() {
+@@ -916,7 +926,9 @@ impl SessionEventStream for NativeSessionEventStream {
+     }
+ 
+     async fn dispose(&self) {
+-        self.stop.send_replace(true);
++        if let Ok(stop) = self.stop.lock() {
++            stop.send_replace(true);
++        }
+         let task = self.task.lock().ok().and_then(|mut slot| slot.take());
+         if let Some(task) = task {
+             task.abort();
+@@ -1040,6 +1052,25 @@ pub(crate) fn mux_request(
+     Ok(request)
+ }
+ 
++pub(crate) fn open_mux_stream<Down, Up>(
++    client: HostUnaryClient,
++    endpoint: &str,
++    args: Value,
++    cancellation: dsh_api_terminal_controller::units::u004b::signal::CancelToken,
++    uplink: tokio::sync::mpsc::UnboundedReceiver<Up>,
++) -> RemoteOutput<Down>
++where
++    Down: DeserializeOwned + Send + 'static,
++    Up: Serialize + Send + 'static,
++{
++    let (output, receiver) = tokio::sync::mpsc::channel(TERMINAL_STREAM_CHANNEL_FRAMES);
++    let endpoint = endpoint.to_owned();
++    tokio::spawn(async move {
++        run_mux_stream(client, endpoint, args, cancellation, uplink, output).await;
++    });
++    receiver
++}
++
+ async fn run_mux_stream<Down, Up>(
+     client: HostUnaryClient,
+     endpoint: String,
+@@ -1664,6 +1695,77 @@ mod account_tests {
+     }
+ }
+ 
++#[cfg(test)]
++mod session_event_tests {
++    use super::*;
++    use dsh_api_session_controller::units::u003::SessionTarget;
++
++    fn offline_remotes() -> SessionRemotes {
++        native_session_remotes("http://127.0.0.1:9", "offline-test-cookie")
++    }
++
++    #[tokio::test]
++    async fn api_session_status_event_reaches_resident_session_snapshot() {
++        let sessions = ClientSessions::new(offline_remotes());
++        let session_id = SessionId::from("status-contract");
++        sessions.handle_session_added(SessionSummary {
++            agent_available: true,
++            format_status: None,
++            session_id: session_id.clone(),
++            updated_at: 1,
++            running: false,
++            blank: false,
++            parent_session_id: None,
++            origin: Some(SessionOrigin::Subagent),
++            cwd: Some("/tmp".into()),
++            projections: None,
++        });
++        let reference = sessions
++            .retain(
++                SessionTarget::Session(session_id.clone()),
++                "status-contract-test",
++                Vec::new(),
++                Some(false),
++                None,
++            )
++            .expect("retain offline session");
++        let session = reference.binding().expect("offline binding").session;
++        assert!(!session.snapshot().running);
++
++        apply_api_session_host_event(
++            &sessions,
++            "api-session/status",
++            &[json!(session_id.as_str()), json!(true)],
++        )
++        .expect("true status frame");
++        assert!(session.snapshot().running);
++
++        apply_api_session_host_event(
++            &sessions,
++            "api-session/status",
++            &[json!(session_id.as_str()), json!(false)],
++        )
++        .expect("false status frame");
++        assert!(!session.snapshot().running);
++
++        apply_api_session_host_event(
++            &sessions,
++            "api-session/status",
++            &[json!(session_id.as_str()), json!(true)],
++        )
++        .expect("subagent true status frame");
++        assert!(session.snapshot().running);
++        apply_api_session_host_event(
++            &sessions,
++            "api-session/removed",
++            &[json!(session_id.as_str())],
++        )
++        .expect("subagent removed frame");
++        assert!(!session.snapshot().running);
++        reference.release();
++    }
++}
++
+ /// Owns the reconnecting `session/control` stream generation chain feeding
+ /// Host projection frames into the Client Session state. Each carrier
+ /// generation reinstalls the client state exactly as the oracle's connection
+@@ -1701,6 +1803,71 @@ impl Drop for NativeSessionControl {
+     }
+ }
+ 
++fn apply_api_session_host_event(
++    sessions: &Arc<ClientSessions>,
++    event: &str,
++    args: &[Value],
++) -> RemoteResult<()> {
++    let invalid = |message: &str| failure("gateway/result-invalid", message);
++    match event {
++        "api-session/added" => {
++            let summary: SessionSummary = serde_json::from_value(
++                args.first()
++                    .cloned()
++                    .ok_or_else(|| invalid("missing api-session/added summary"))?,
++            )
++            .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
++            sessions.handle_session_added(summary);
++        }
++        "api-session/removed" => {
++            let session_id: SessionId = serde_json::from_value(
++                args.first()
++                    .cloned()
++                    .ok_or_else(|| invalid("missing api-session/removed id"))?,
++            )
++            .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
++            sessions.handle_session_removed(&session_id);
++        }
++        "api-session/status" => {
++            if args.len() != 2 {
++                return Err(invalid("api-session/status expects exactly two arguments"));
++            }
++            let session_id: SessionId = serde_json::from_value(args[0].clone())
++                .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
++            let running = args[1]
++                .as_bool()
++                .ok_or_else(|| invalid("api-session/status running argument is not boolean"))?;
++            sessions.handle_session_status(&session_id, running);
++        }
++        "api-session/activity" => {
++            if args.len() != 2 {
++                return Err(invalid(
++                    "api-session/activity expects exactly two arguments",
++                ));
++            }
++            let session_id: SessionId = serde_json::from_value(args[0].clone())
++                .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
++            let updated_at = args[1]
++                .as_i64()
++                .ok_or_else(|| invalid("api-session/activity timestamp is not an integer"))?;

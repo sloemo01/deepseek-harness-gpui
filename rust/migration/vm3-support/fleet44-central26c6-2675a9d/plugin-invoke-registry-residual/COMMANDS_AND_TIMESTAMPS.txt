@@ -1,0 +1,10 @@
+lane started artifact setup: 2026-11-29T05:19-05:20Z (first artifact writes observed at 05:20Z)
+2026-11-29T05:20:00Z  shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+2026-11-29T05:20:00Z  stat -f '%N %Sm %z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+2026-11-29T05:20-05:27Z  git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path> | nl -ba | sed -n <oracle-focused ranges> (exact outputs in excerpts/)
+2026-11-29T05:20-05:27Z  git grep -n -E <patterns> 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/... (exact output in mechanical-grep.txt and js-toolmirror-allgrep.txt)
+2026-11-29T05:21:00Z  swiftc driver/macmouse.swift -o /tmp/dsh44-plugin-invoke-runtime/macmouse (helper only; no product build)
+2026-11-29T05:23:00Z  python3 static analysis script -> static-analysis.json
+2026-11-29T05:24:00Z  python3 plugin-manager Remote method comparison -> static-analysis.json
+2026-11-29T05:26:10Z  mkdir /tmp/dsh44-runtime-lock attempt: busy (right-sidebar-panels-residual)
+2026-11-29T05:27:46Z  mkdir /tmp/dsh44-runtime-lock attempt: busy (memory-payload-node-attribution)

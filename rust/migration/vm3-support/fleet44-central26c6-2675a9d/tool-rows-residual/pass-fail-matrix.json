@@ -1,0 +1,150 @@
+{
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "fixed_fleet40_defects": [
+    {
+      "id": "TOOLROWS-001",
+      "fleet40_overlap": "fixed",
+      "surface": "trajectory/activity ledger integration",
+      "oracle_reference": "packages/client/ui-trajectory/src/client/index.ts:80-114",
+      "rust_reference": "rust/apps/dsh-gpui/Cargo.toml:81; rust/apps/dsh-gpui/src/main.rs:9371-9385,19394-19400,19554-19561",
+      "evidence": "static/rust-trajectory-integration.txt",
+      "summary": "The candidate now links dsh-client-ui-trajectory, projects central events into TrajectoryTable, exposes the Trajectory tab, and renders the table view."
+    },
+    {
+      "id": "TOOLROWS-006",
+      "fleet40_overlap": "fixed",
+      "surface": "single-file tool expansion body",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx:71-75",
+      "rust_reference": "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:143-160",
+      "evidence": "static/rust-tool-assembly.txt; static/oracle-generic-card.txt",
+      "summary": "single_file and auto-review rows now suppress base.body_raw exactly as the oracle does."
+    },
+    {
+      "id": "TOOLROWS-007",
+      "fleet40_overlap": "fixed",
+      "surface": "terminal-backed tool state",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx:55-59",
+      "rust_reference": "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:143-150",
+      "evidence": "static/rust-tool-assembly.txt; static/oracle-generic-card.txt",
+      "summary": "a failed terminal card now promotes an otherwise ok row to ToolRowState::Error."
+    }
+  ],
+  "defects": [
+    {
+      "id": "TOOLROWS-002",
+      "severity": "major",
+      "fleet40_overlap": "residual",
+      "surface": "chat nested tool rows",
+      "summary": "Nested subcalls are still flattened and lose the oracle nested bordered container geometry.",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84-100; ToolCallTree.module.css:5-11",
+      "rust_reference": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:481-495 and 1790-1793",
+      "reproduction": "Open a session containing a run_code/PTC parent with nested dispatch calls. Oracle renders recursive ToolCallBranch children inside a 22px-margined, 8px-padded, left-bordered subCalls container. Rust emits parent/children as sibling rows and only adds depth*16px padding, with no border/container.",
+      "evidence": "static/rust-nested-tool-rows.txt; static/oracle-nested-tool-rows.txt"
+    },
+    {
+      "id": "TOOLROWS-003",
+      "severity": "major",
+      "fleet40_overlap": "residual",
+      "surface": "chat nested tool identity",
+      "summary": "Reconstructed exact tool blocks still hard-code parent_call_id to None and sub_calls to empty, corrupting nested-call semantics.",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84-100; packages/client/ui-tool/src/client/tool/models/tool-call-model.ts:396-405",
+      "rust_reference": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1564-1600; browser.rs:330-361 and 1281-1313 preserve the data before transcript drops it",
+      "reproduction": "Inspect or render a nested relative-file call under a PTC parent. The BrowserToolCall projection carries parent_call_id/sub_calls, but exact_tool_block discards both, so downstream row logic treats every nested call as a root and cannot use the oracle parentCallId rules.",
+      "evidence": "static/rust-nested-tool-rows.txt; static/oracle-nested-tool-rows.txt"
+    },
+    {
+      "id": "TOOLROWS-004",
+      "severity": "major",
+      "fleet40_overlap": "residual",
+      "surface": "generic tool row disclosure affordance",
+      "summary": "Collapsed rows still lack the oracle hover/focus down-chevron preview and hover color transition.",
+      "oracle_reference": "packages/client/ui-primitives/src/DisclosureRow.tsx:74-84; DisclosureRow.module.css:35-50 and 80-102; packages/client/ui-tool/src/client/tool/components/ToolRow.tsx:462-477",
+      "rust_reference": "rust/crates/client/ui-tool/src/units/u127a/render.rs:1210-1229 and 1401-1435",
+      "reproduction": "Hover or keyboard-focus a collapsed expandable tool row. Oracle fades the business glyph out and a down chevron in while brightening the row. Rust always shows the business glyph unless already open and installs no hover style.",
+      "evidence": "static/rust-generic-tool-row.txt; static/oracle-generic-tool-row.txt"
+    },
+    {
+      "id": "TOOLROWS-005",
+      "severity": "major",
+      "fleet40_overlap": "residual",
+      "surface": "tool row error/stopped state color",
+      "summary": "Rust still applies error/warning color to the whole row icon/title; oracle colors only the summary segment.",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx:310-318; ToolRow.module.css:165-173",
+      "rust_reference": "rust/crates/client/ui-tool/src/units/u127a/render.rs:1204-1229,1274,1354",
+      "reproduction": "Render a non-terminal isError=true result and an interrupted result. In oracle the business icon and title inherit normal row color while the summary is red/warning. In Rust row_color is red/warning and is passed to the header, glyph, title, and summary.",
+      "evidence": "static/rust-generic-tool-row.txt; static/oracle-generic-tool-row.txt"
+    },
+    {
+      "id": "TOOLROWS-008",
+      "severity": "major",
+      "fleet40_overlap": "residual",
+      "surface": "tool row expansion persistence",
+      "summary": "Expansion keys still include row seq, which changes when a running call receives its result, so manual expansion is lost.",
+      "oracle_reference": "packages/client/ui-chat/src/client/chat/use-disclosure.ts:11-35; packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84-99",
+      "rust_reference": "rust/apps/dsh-gpui/src/main.rs:19865-19887; rust/crates/client/ui-chat/src/units/u115a/transcript.rs:481-483",
+      "reproduction": "Expand a running tool row, then allow its tool/result event to arrive. Row seq changes from call.time to result_seq, changing key tool:{seq}:{call_id}; the stored open key no longer matches and the row closes. Oracle disclosure identity is stable for the seat/call generation.",
+      "evidence": "static/rust-expansion-and-turn-control.txt; static/oracle-turn-control.txt"
+    },
+    {
+      "id": "TOOLROWS-009",
+      "severity": "major",
+      "fleet40_overlap": "residual/changed",
+      "surface": "whole-turn process disclosure",
+      "summary": "Rust still creates process chevrons/interaction without the oracle foldable+hasContent+alwaysOpen gate; stopped/error rows now have no control at all instead of a disabled always-open control.",
+      "oracle_reference": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx:14-20,37-59; ChatNodeSeat.tsx:99-114",
+      "rust_reference": "rust/apps/dsh-gpui/src/main.rs:19865-19908; rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2036-2113",
+      "reproduction": "Complete a simple no-tool response and compare the turn footer: oracle disables/no-chevrons it when there is no collapsible content, while Rust still makes every non-error completed row focusable/clickable with a chevron. For stopped/error turns, oracle keeps content always open with a disabled control; Rust removes disclosure chrome while the fold filter can still hide process rows.",
+      "evidence": "static/rust-expansion-and-turn-control.txt; static/oracle-turn-control.txt"
+    },
+    {
+      "id": "TOOLROWS-010",
+      "severity": "critical",
+      "fleet40_overlap": "new in this lane; related to fleet40 settings-appearance-effects D1-D3 and thinking-rows-oracle D8",
+      "surface": "process/activity group rows and work-detail presentation integration",
+      "summary": "The production GPUI transcript still bypasses the oracle process-group/activity-row composition entirely and does not consume transcriptView/collapseTiming/foldedReplies in rendering.",
+      "oracle_reference": "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts:120-170; process-activity.ts:130-170; conversation-nodes/README.md:117-125,153-197,201-236",
+      "rust_reference": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:539-543,768-775; rust/apps/dsh-gpui/src/main.rs:19587-19628; production-integration-grep.txt",
+      "reproduction": "Open any completed turn with adjacent reasoning/tool activity under desktop Standard default. Oracle emits process-group headers (category icon/title, disclosure, grouped members) according to the work-details mode. Rust explicitly uses the lossless path that \u201cdoes not collapse tool calls into process summaries,\u201d then only hides/reveals flat rows at whole-turn granularity. The main app contains no ChatView/process_group integration; transcriptView/collapseTiming/foldedReplies appear only in settings synchronization/persistence, not row projection.",
+      "evidence": "static/rust-process-group-production-gap.txt; static/oracle-process-group-rules.txt; static/production-integration-grep.txt"
+    },
+    {
+      "id": "TOOLROWS-011",
+      "severity": "major",
+      "fleet40_overlap": "new in this lane; related to fleet40 thinking-rows-oracle D3",
+      "surface": "inner tool disclosure reset when a Turn folds",
+      "summary": "Rust does not reset manually expanded tool rows when their parent process folds; oracle advances the seat disclosure reset generation when process content hides.",
+      "oracle_reference": "packages/client/ui-chat/src/client/conversation-nodes/README.md:110; packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx:115-130; use-disclosure.ts:11-35",
+      "rust_reference": "rust/apps/dsh-gpui/src/main.rs:19603-19627 and 19865-19908",
+      "reproduction": "Expand a tool row inside a completed turn, collapse the whole-turn process control, reopen the turn, and inspect the same tool row. Oracle resets inner reasoning/tool disclosures while hidden; Rust retains tool:{seq}:{call_id} in process_open_rows because the turn toggle only adds/removes the turn key, so the inner row reopens still expanded.",
+      "evidence": "static/rust-expansion-and-turn-control.txt; static/oracle-turn-control.txt"
+    }
+  ],
+  "passes": [
+    {
+      "surface": "tool variant icons",
+      "result": "pass-static",
+      "summary": "Rust variant classification and glyph names mechanically match oracle VARIANT_ICONS/TOOL_VARIANTS for bash/pwsh, read/read_image/web_fetch/inspect, search/grep/glob, write, edit/apply_patch, code, others.",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/models/tool-call-model.ts:46-75; GenericToolCard.tsx:17-26",
+      "rust_reference": "rust/crates/client/ui-tool/src/units/u127a/row.rs:80-105; render.rs:64-73",
+      "evidence": "static/rust-tool-icons.txt; static/oracle-tool-icons.txt"
+    },
+    {
+      "surface": "whole-turn elapsed duration basics",
+      "result": "pass-static",
+      "summary": "Minimum one-second display and suppression for stopped/error turns remain mirrored in completed_turn_rows.",
+      "oracle_reference": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx:20-30",
+      "rust_reference": "rust/apps/dsh-gpui/src/main.rs:1278-1295",
+      "evidence": "static/rust-expansion-and-turn-control.txt; static/oracle-turn-control.txt"
+    },
+    {
+      "surface": "terminal failure predicate inside expanded terminal card",
+      "result": "pass-static",
+      "summary": "Nonzero-exit or signaled settled terminal executions are failure-classified inside the expanded card in both implementations.",
+      "oracle_reference": "packages/client/ui-tool/src/client/tool/models/terminal-card-model.ts:91-99",
+      "rust_reference": "rust/crates/client/ui-tool/src/units/u127a/render.rs:570-576",
+      "evidence": "fleet40 static comparison retained; candidate assembly now propagates this state to the row as fixed TOOLROWS-007"
+    }
+  ],
+  "defect_count": 8
+}

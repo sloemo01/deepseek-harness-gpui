@@ -1,0 +1,337 @@
+{
+  "generated_at": "2026-11-29T05:35:26Z",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_manifest": {
+    "binaries": {
+      "dsh": {
+        "mtime": "2026-11-29T05:19:42.987199+00:00",
+        "sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+        "size": 59587392
+      },
+      "dsh-gpui": {
+        "mtime": "2026-11-29T05:19:43.028807+00:00",
+        "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+        "size": 57649424
+      }
+    },
+    "built_at": "2026-11-29T05:19:43.209565+00:00",
+    "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+    "validation_head": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1"
+  },
+  "pass_fail_matrix": [
+    [
+      "wire: base read schema",
+      "pass-static",
+      "name/description/file_path/offset/limit match oracle for unconfined local backend"
+    ],
+    [
+      "wire: base write schema",
+      "pass-static",
+      "file_path/content strings match oracle for unconfined local backend"
+    ],
+    [
+      "wire: base edit schema",
+      "pass-static",
+      "file_path/old_string/new_string/replace_all match oracle for unconfined local backend"
+    ],
+    [
+      "wire/durable: sandbox policy and escalation fields",
+      "fail",
+      "RWE-08"
+    ],
+    [
+      "wire: system-prompt guidance",
+      "fail",
+      "RWE-04"
+    ],
+    [
+      "events: tool/call and tool/result emission",
+      "pass-static/not-runtime-verified",
+      "shared native batch machinery emits durable events; no decisive lane-local divergence found"
+    ],
+    [
+      "results: normal read/write/edit success text and structure",
+      "pass-static",
+      "canonical path, create/update/write/edit formatting and envelope shapes match in normal cases"
+    ],
+    [
+      "results: canonical absolute paths",
+      "pass-static",
+      "fleet40 D4 fixed"
+    ],
+    [
+      "results: relative cwd resolution",
+      "pass-static",
+      "fleet40 D2 fixed for direct agent sessions"
+    ],
+    [
+      "results: read byte-cap footer",
+      "fail",
+      "RWE-02"
+    ],
+    [
+      "results: >=10MiB reads",
+      "fail",
+      "RWE-01"
+    ],
+    [
+      "results: astral-boundary long-line truncation",
+      "fail",
+      "RWE-07"
+    ],
+    [
+      "presentation: GPUI raw-event derivation",
+      "pass-static",
+      "cards.rs mirrors oracle diff/read model logic"
+    ],
+    [
+      "presentation/durable: lang metadata",
+      "fail",
+      "RWE-03"
+    ],
+    [
+      "presentation/durable: write/edit diff metadata",
+      "fail",
+      "RWE-03"
+    ],
+    [
+      "durable effects: mutation ordering",
+      "fail",
+      "RWE-05"
+    ],
+    [
+      "durable effects: session-wide observation ownership",
+      "fail",
+      "RWE-06"
+    ]
+  ],
+  "fleet40_classification": [
+    {
+      "fleet40": "D1 native read/write/edit absent from integrated direct backend",
+      "status": "fixed",
+      "evidence": "rust/apps/web/src/backend.rs:2053-2075 registers Operation::Read/Write/Edit natively; backend.rs:3116 installs those registrations in production composition."
+    },
+    {
+      "fleet40": "D2 relative paths resolved against process/backend cwd rather than session cwd",
+      "status": "fixed for ordinary direct-backend agents",
+      "evidence": "backend.rs:1708-1713 derives native_tool_cwd from agent.header().cwd before fallback; fs_context uses it at 1760-1763."
+    },
+    {
+      "fleet40": "D3 durable read metadata lacked lang",
+      "status": "residual/changed",
+      "evidence": "now covered by RWE-03: path/offset/lines/totalLines are present but lang is still never emitted."
+    },
+    {
+      "fleet40": "D4 structured output paths used display/noncanonical paths",
+      "status": "fixed",
+      "evidence": "mod.rs:184 and 230 use display_path(&target.key) for write/edit; window.rs:88-92 uses target.key for read."
+    },
+    {
+      "fleet40": "D5 byte-cap output signaling broken",
+      "status": "residual",
+      "evidence": "covered by RWE-02."
+    },
+    {
+      "fleet40": "D6 large-file streaming divergence",
+      "status": "residual",
+      "evidence": "covered by RWE-01."
+    },
+    {
+      "fleet40": "D7 UTF-16 surrogate truncation edge",
+      "status": "residual/changed",
+      "evidence": "covered by RWE-07; implementation location now window.rs."
+    },
+    {
+      "fleet40": "D8 system-prompt guidance absent",
+      "status": "residual",
+      "evidence": "covered by RWE-04."
+    },
+    {
+      "fleet40": "R1 write/update diff metadata risk",
+      "status": "residual/confirmed",
+      "evidence": "covered by RWE-03; candidate never emits diffs at all."
+    },
+    {
+      "fleet40": "R3 client presentation derivation",
+      "status": "fixed in derivation shape, still user-visible through missing metadata",
+      "evidence": "u127a/cards.rs implements raw-args/meta derivations closely matching oracle; missing producer metadata remains RWE-03."
+    }
+  ],
+  "defects": [
+    {
+      "id": "RWE-08",
+      "severity": "critical",
+      "classification": "new",
+      "title": "Write/edit bypass the oracle sandbox policy/approval seam and omit escalation wire fields",
+      "areas": [
+        "wire",
+        "results",
+        "durable effects",
+        "safety policy"
+      ],
+      "oracle": [
+        "packages/bundle/base/cordis.patch.yml:551-554 mounts @deepseek-ai/dsh-fs-sandbox in the real base composition",
+        "packages/fs/fs-sandbox/src/index.ts:1-24,55-67 fences mutations according to session sandbox policy",
+        "packages/fs/tool-fs/src/write.ts:45-55,77-85 advertises sandbox_permissions/justification under a confining backend and write.ts:113-130 resolves/passes policy before mutation",
+        "packages/fs/tool-fs/src/edit.ts:27-38,89-99 and edit.ts:120-147 do the same for edit"
+      ],
+      "candidate": [
+        "rust/apps/web/src/backend.rs:1766-1777 constructs plain LocalFileSystem directly",
+        "rust/apps/web/src/backend.rs:1835-1874 write/edit parameter schemas contain no sandbox_permissions or justification fields",
+        "rust/apps/web/src/backend.rs:1923-1931 executes FsTool directly with no policy resolution, approval, or sandbox enforcement hook"
+      ],
+      "reproduction": "Create a session whose workspace is a test directory, then ask write or edit to mutate a harmless probe path in the user home outside that workspace while the session standing mode is workspace-write. Oracle either denies with the shared sandbox marker or requires the advertised escalation/approval flow; candidate accepts the call schema without escalation fields and performs an unfenced host filesystem mutation through plain LocalFileSystem.",
+      "evidence": "static exact-commit composition comparison; do not execute the outside-workspace mutation in validation because it writes outside the assigned artifact/temp scope"
+    },
+    {
+      "id": "RWE-01",
+      "severity": "major",
+      "classification": "residual",
+      "title": "Large-file read hard-fails at 10 MiB instead of streaming a bounded window",
+      "areas": [
+        "results",
+        "wire/model-visible result",
+        "durable effects"
+      ],
+      "oracle": [
+        "packages/fs/tool-fs/src/read.ts:17-21 defines streamMinSize=10MiB",
+        "packages/fs/tool-fs/src/read.ts:144-148 streams files whose size is unknown or >= streamMinSize"
+      ],
+      "candidate": [
+        "rust/crates/fs/tool-fs/src/units/u107a/mod.rs:156 calls provider.read_bytes(..., caps.max_file_bytes)",
+        "rust/crates/fs/fs-local/src/local.rs:370-388 returns FS_TOO_LARGE when metadata/content exceeds the max"
+      ],
+      "reproduction": "Create a UTF-8 text file of 10 MiB + 1 byte in the session cwd. Invoke read with file_path set to it, offset=1, limit=1. Oracle streams and returns a one-line bounded read result; candidate returns a tool error containing \"bytes exceeds the 10485760-byte limit\".",
+      "evidence": "static exact-commit comparison; runtime probe fixture big.txt was generated but runtime execution is not yet available in this artifact"
+    },
+    {
+      "id": "RWE-02",
+      "severity": "major",
+      "classification": "residual",
+      "title": "Read byte-cap continuation footer is never propagated to the model-facing renderer",
+      "areas": [
+        "results",
+        "wire/model-visible result"
+      ],
+      "oracle": [
+        "packages/fs/tool-fs/src/read.ts:108-120 infers truncatedByBytes from args/result and passes it to formatReadOutput",
+        "packages/fs/tool-fs/src/read-render.ts:172-180 emits \"(Output capped...)\" only for byte truncation"
+      ],
+      "candidate": [
+        "rust/crates/fs/tool-fs/src/units/u107a/window.rs:15-20 production ReadResult has no truncatedByBytes field",
+        "rust/crates/fs/tool-fs/src/units/u107a/window.rs:44-45,67-70 detects byte capping only in a local variable and drops it",
+        "rust/apps/web/src/backend.rs:1813-1822 reconstructs truncated_by_bytes as false when absent",
+        "rust/crates/fs/tool-fs/src/units/u107a/text.rs:245-250 selects the capped footer solely from outcome.truncated_by_bytes"
+      ],
+      "reproduction": "Create a UTF-8 text file whose selected lines exceed 50 KiB but remain below 10 MiB; call read with offset=1 and limit=2000. Oracle emits \"(Output capped. Showing lines ... Use offset=... to continue.)\". Candidate emits the ordinary line-limit footer \"(Showing lines ... of ...)\" because the byte-cap bit is dropped before render.",
+      "evidence": "static exact-commit comparison; capped.txt runtime fixture was generated but runtime execution is not yet available in this artifact"
+    },
+    {
+      "id": "RWE-03",
+      "severity": "major",
+      "classification": "residual",
+      "title": "Durable presentation metadata omits read lang and write/edit diffs, so settled cards diverge or disappear",
+      "areas": [
+        "events",
+        "presentation",
+        "durable effects"
+      ],
+      "oracle": [
+        "packages/fs/tool-fs/src/read.ts:122-133 persists path/offset/lines/totalLines plus lang",
+        "packages/fs/tool-fs/src/write.ts:104-110 persists operation/path/diffs for updates",
+        "packages/fs/tool-fs/src/edit.ts:114-118 persists path/diffs",
+        "packages/util/code-language/src/index.ts:228-233 owns language hints",
+        "packages/client/ui-tool/src/client/tool/models/diff-card-model.ts:102-118 consumes meta.diffs; settled edit without diffs produces no applied card"
+      ],
+      "candidate": [
+        "rust/apps/web/src/backend.rs:1898-1915 copies only path/operation/offset/lines/totalLines and never computes lang or diffs",
+        "rust/crates/client/ui-tool/src/units/u127a/cards.rs:153-224 mirrors the oracle client and requires meta.diffs for settled applied diffs",
+        "rust/crates/client/ui-tool/src/units/u127a/cards.rs:227-249 models optional read lang from metadata"
+      ],
+      "reproduction": "Run one update write or one successful edit, then reload/replay the session. Oracle durable tool/result meta contains computed hunk diffs and the diff card shows actual before/after hunks. Candidate meta lacks diffs; edit settles with no diff card and write falls back to the intended create-style diff rather than actual hunks. Read a source file such as probe.py: oracle meta has lang=\"python\"; candidate meta has no lang, losing syntax highlighting.",
+      "evidence": "static exact-commit comparison of producer and consumer; GPUI derivation itself matches oracle shape, making the missing producer metadata decisive"
+    },
+    {
+      "id": "RWE-04",
+      "severity": "major",
+      "classification": "residual",
+      "title": "Integrated direct backend has no read/write/edit system-prompt guidance",
+      "areas": [
+        "wire",
+        "model behavior"
+      ],
+      "oracle": [
+        "packages/fs/tool-fs/src/read.ts:68-76 registers guidance to use read instead of cat/sed/head/tail",
+        "packages/fs/tool-fs/src/write.ts:62-72 registers read-before-overwrite/prefer-edit guidance",
+        "packages/fs/tool-fs/src/edit.ts:76-84 registers read-before-edit guidance"
+      ],
+      "candidate": [
+        "rust/apps/web/src/backend.rs:3123-3133 passes TurnCompositionServices::nvidia_nim_with_api_key_resolver",
+        "rust/crates/api/session-controller/src/units/u002/composer.rs:2075-2085 constructs Arc::new(SystemPrompt::new()) with no file-tool sections",
+        "rust/apps/web/src/backend.rs:2053-2075 registers native tools but no prompt-section equivalent"
+      ],
+      "reproduction": "Inspect or log the composed system prompt for a desktop session exposing read/write/edit. Oracle contains the three scope-aware file-tool guidance sections; candidate contains none. This is model-visible even when schemas otherwise match.",
+      "evidence": "static exact-commit composition inspection"
+    },
+    {
+      "id": "RWE-05",
+      "severity": "major",
+      "classification": "residual",
+      "title": "Filesystem mutation serialization is per-call rather than shared, so guarded mutation ordering can race across calls/agents",
+      "areas": [
+        "durable effects",
+        "results"
+      ],
+      "oracle": [
+        "packages/fs/fs-local/src/index.ts:124-146 keeps a provider-owned lock map and serializes same-target mutations in lexical lock order",
+        "packages/fs/tool-fs/src/read.ts:136-137 documents fail-close guarded mutation semantics relying on in-lock version rechecks"
+      ],
+      "candidate": [
+        "rust/crates/fs/fs-local/src/local.rs:13-18,87-91,160-166,206-212 show the mutation mutex lives inside each LocalFileSystem provider",
+        "rust/apps/web/src/backend.rs:1766-1777 constructs a new LocalFileSystem inside native_fs_tool for every tool execution",
+        "rust/apps/web/src/backend.rs:1923-1931 invokes that fresh tool/provider per call"
+      ],
+      "reproduction": "Arrange overlapping write/edit calls to the same canonical target from concurrent agents or executions after prior observation. Oracle serializes freshness check plus mutation through the shared provider lock. Candidate constructs independent providers/lock state, so the guarded version check and atomic publish in separate calls are not mutually ordered; a stale mutation can interleave and overwrite a newer observed version instead of deterministically failing closed.",
+      "evidence": "static exact-commit object-lifetime comparison"
+    },
+    {
+      "id": "RWE-06",
+      "severity": "moderate",
+      "classification": "residual",
+      "title": "Observation state is keyed by agent id rather than the shared session owner",
+      "areas": [
+        "events",
+        "durable effects"
+      ],
+      "oracle": [
+        "packages/fs/fs-observation-policy/src/index.ts:21-40 keys observation state by actor.agent.session"
+      ],
+      "candidate": [
+        "rust/apps/web/src/backend.rs:1732-1745 keys native observation state by agent.id().as_str()"
+      ],
+      "reproduction": "In one session, observe/read a file in the parent agent and then edit it from a subagent/delegated agent sharing the session (or vice versa). Oracle treats both actors as the same session owner; candidate treats them as distinct observation owners, producing spurious not-observed/stale behavior or missing cross-agent freshness propagation.",
+      "evidence": "static exact-commit comparison"
+    },
+    {
+      "id": "RWE-07",
+      "severity": "minor",
+      "classification": "residual",
+      "title": "Long-line truncation corrupts an astral character at the 2000 UTF-16-unit boundary",
+      "areas": [
+        "results",
+        "wire/model-visible result"
+      ],
+      "oracle": [
+        "packages/fs/tool-fs/src/read-render.ts uses JavaScript substring/length semantics, preserving the exact leading UTF-16 units including a lone surrogate when the cut lands inside an astral pair"
+      ],
+      "candidate": [
+        "rust/crates/fs/tool-fs/src/units/u107a/window.rs:53-62 collects UTF-16 units then uses String::from_utf16_lossy, replacing an unpaired surrogate with U+FFFD"
+      ],
+      "reproduction": "Create a line whose 2000th UTF-16 code unit is the high surrogate of an astral character and invoke read. Oracle returns JavaScript substring semantics exactly; candidate emits U+FFFD in the truncated prefix. The edge is rare because the cap is 2000 units, but it is externally visible.",
+      "evidence": "static exact-commit comparison; Rust cannot represent lone surrogates, so exact parity requires an explicit contract decision rather than lossy conversion"
+    }
+  ],
+  "defect_count": 8
+}

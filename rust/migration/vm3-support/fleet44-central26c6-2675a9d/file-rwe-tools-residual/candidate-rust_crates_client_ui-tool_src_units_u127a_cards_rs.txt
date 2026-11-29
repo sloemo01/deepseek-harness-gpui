@@ -1,0 +1,1298 @@
+# exact source: git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-tool/src/units/u127a/cards.rs
+     1	//! Pure structured card derivations from raw Tool call and result fields.
+     2	
+     3	use crate::units::u127a::regexlite::Regex;
+     4	use dsh_prelude::serde_json::{Map, Value};
+     5	
+     6	use crate::units::u127a::details::has_spill_notice;
+     7	use crate::units::u127a::types::{
+     8	    ToolCallBlock, TranslateFn, display_workspace_path, is_absolute_workspace_path,
+     9	    parsed_tool_call, recorded_absolute_path, resolve_workspace_path, single_result_text, tr, trp,
+    10	};
+    11	
+    12	/// Room for a path, one removed/added pair, and three context lines on each side.
+    13	pub const CHAT_DIFF_MAX_LINES: usize = 9;
+    14	/// Content lines the chat row's resident read body shows before collapsing the middle.
+    15	pub const CHAT_READ_MAX_LINES: usize = 8;
+    16	/// Result rows retained in a Chat card before its middle collapses.
+    17	pub const CHAT_SEARCH_MAX_LINES: usize = 8;
+    18	/// Terminal output lines retained in a Chat card before its middle collapses.
+    19	pub const CHAT_TERMINAL_MAX_LINES: usize = 8;
+    20	
+    21	/// One file diff hunk retained in result metadata.
+    22	#[derive(Clone, Debug, PartialEq, Eq)]
+    23	pub struct DiffHunk {
+    24	    pub path: String,
+    25	    pub old_text: Option<String>,
+    26	    pub new_text: String,
+    27	}
+    28	
+    29	/// Diff-card props this derivation owns.
+    30	#[derive(Clone, Debug, PartialEq, Eq)]
+    31	pub struct DiffCardModel {
+    32	    pub card: DiffCardProps,
+    33	}
+    34	
+    35	/// Nested primitive props, kept as their own object as in the source model.
+    36	#[derive(Clone, Debug, PartialEq, Eq)]
+    37	pub struct DiffCardProps {
+    38	    pub diffs: Vec<DiffHunk>,
+    39	}
+    40	
+    41	fn narrow_diffs(diffs: &Value) -> Option<Vec<DiffHunk>> {
+    42	    let diffs = diffs.as_array()?;
+    43	    if diffs.is_empty() {
+    44	        return None;
+    45	    }
+    46	    let mut out = Vec::new();
+    47	    for hunk in diffs {
+    48	        let record = hunk.as_object()?;
+    49	        let path = record.get("path")?.as_str()?.to_string();
+    50	        let old_value = record.get("oldText")?;
+    51	        let old_text = if old_value.is_null() {
+    52	            None
+    53	        } else {
+    54	            Some(old_value.as_str()?.to_string())
+    55	        };
+    56	        let new_text = record.get("newText")?.as_str()?.to_string();
+    57	        out.push(DiffHunk {
+    58	            path,
+    59	            old_text,
+    60	            new_text,
+    61	        });
+    62	    }
+    63	    Some(out)
+    64	}
+    65	
+    66	struct IntendedDiff {
+    67	    tool: &'static str,
+    68	    diff: DiffHunk,
+    69	}
+    70	
+    71	fn intended_diff(block: &ToolCallBlock) -> Option<IntendedDiff> {
+    72	    let (name, args) = parsed_tool_call(block)?;
+    73	    if name == "str_replace_editor" {
+    74	        let command = args.get("command").and_then(Value::as_str);
+    75	        let path = args.get("path").and_then(Value::as_str)?;
+    76	        if path.trim().is_empty() {
+    77	            return None;
+    78	        }
+    79	        if command == Some("create") {
+    80	            let file_text = match args.get("file_text") {
+    81	                None => None,
+    82	                Some(value) => Some(value.as_str()?.to_string()),
+    83	            };
+    84	            return Some(IntendedDiff {
+    85	                tool: "str_replace_editor",
+    86	                diff: DiffHunk {
+    87	                    path: path.to_string(),
+    88	                    old_text: None,
+    89	                    new_text: file_text.unwrap_or_default(),
+    90	                },
+    91	            });
+    92	        }
+    93	        if command == Some("str_replace") {
+    94	            let old_text = match args.get("old_str") {
+    95	                None => None,
+    96	                Some(value) => Some(value.as_str()?.to_string()),
+    97	            };
+    98	            let new_text = match args.get("new_str") {
+    99	                None => None,
+   100	                Some(value) => Some(value.as_str()?.to_string()),
+   101	            };
+   102	            return Some(IntendedDiff {
+   103	                tool: "str_replace_editor",
+   104	                diff: DiffHunk {
+   105	                    path: path.to_string(),
+   106	                    old_text,
+   107	                    new_text: new_text.unwrap_or_default(),
+   108	                },
+   109	            });
+   110	        }
+   111	        return None;
+   112	    }
+   113	    let path = args.get("file_path").and_then(Value::as_str)?;
+   114	    if path.trim().is_empty() {
+   115	        return None;
+   116	    }
+   117	    if name == "write" {
+   118	        let content = args.get("content").and_then(Value::as_str)?;
+   119	        return Some(IntendedDiff {
+   120	            tool: "write",
+   121	            diff: DiffHunk {
+   122	                path: path.to_string(),
+   123	                old_text: None,
+   124	                new_text: content.to_string(),
+   125	            },
+   126	        });
+   127	    }
+   128	    if name != "edit" {
+   129	        return None;
+   130	    }
+   131	    let old_text = args.get("old_string").and_then(Value::as_str)?;
+   132	    let new_text = args.get("new_string").and_then(Value::as_str)?;
+   133	    if let Some(replace_all) = args.get("replace_all") {
+   134	        if !replace_all.is_boolean() {
+   135	            return None;
+   136	        }
+   137	    }
+   138	    Some(IntendedDiff {
+   139	        tool: "edit",
+   140	        diff: DiffHunk {
+   141	            path: path.to_string(),
+   142	            old_text: (!old_text.is_empty()).then(|| old_text.to_string()),
+   143	            new_text: new_text.to_string(),
+   144	        },
+   145	    })
+   146	}
+   147	
+   148	enum AppliedDiffs {
+   149	    Diffs(Vec<DiffHunk>),
+   150	    Empty,
+   151	}
+   152	
+   153	fn applied_diffs(meta: Option<&Value>) -> Option<AppliedDiffs> {
+   154	    let record = meta?.as_object()?;
+   155	    let diffs = record.get("diffs")?;
+   156	    let array = diffs.as_array()?;
+   157	    if array.is_empty() {
+   158	        return Some(AppliedDiffs::Empty);
+   159	    }
+   160	    narrow_diffs(diffs).map(AppliedDiffs::Diffs)
+   161	}
+   162	
+   163	/// Derive running or applied file-mutation diffs.
+   164	pub fn diff_card_model(block: &ToolCallBlock) -> Option<DiffCardModel> {
+   165	    if block.parent_call_id().is_some() {
+   166	        return None;
+   167	    }
+   168	    let intended = intended_diff(block);
+   169	    if intended.is_none() {
+   170	        let result = block.result()?;
+   171	        if result.is_error {
+   172	            return None;
+   173	        }
+   174	        return match applied_diffs(result.meta.as_ref()) {
+   175	            Some(AppliedDiffs::Diffs(diffs)) => Some(DiffCardModel {
+   176	                card: DiffCardProps { diffs },
+   177	            }),
+   178	            _ => None,
+   179	        };
+   180	    }
+   181	    let intended = intended?;
+   182	    if !block.is_result() {
+   183	        return Some(DiffCardModel {
+   184	            card: DiffCardProps {
+   185	                diffs: vec![intended.diff],
+   186	            },
+   187	        });
+   188	    }
+   189	    if intended.tool == "str_replace_editor" {
+   190	        return None;
+   191	    }
+   192	    let result = block.result()?;
+   193	    if result.is_error {
+   194	        return None;
+   195	    }
+   196	    match applied_diffs(result.meta.as_ref()) {
+   197	        None | Some(AppliedDiffs::Empty) => {
+   198	            if intended.tool == "write" {
+   199	                Some(DiffCardModel {
+   200	                    card: DiffCardProps {
+   201	                        diffs: vec![intended.diff],
+   202	                    },
+   203	                })
+   204	            } else {
+   205	                None
+   206	            }
+   207	        }
+   208	        Some(AppliedDiffs::Diffs(diffs)) => {
+   209	            let recorded = recorded_absolute_path(result.meta.as_ref(), "path");
+   210	            Some(DiffCardModel {
+   211	                card: DiffCardProps {
+   212	                    diffs: diffs
+   213	                        .into_iter()
+   214	                        .map(|mut diff| {
+   215	                            if Some(&diff.path) == recorded.as_ref() {
+   216	                                diff.path = intended.diff.path.clone();
+   217	                            }
+   218	                            diff
+   219	                        })
+   220	                        .collect(),
+   221	                },
+   222	            })
+   223	        }
+   224	    }
+   225	}
+   226	
+   227	/// One numbered line retained by the read primitive.
+   228	#[derive(Clone, Debug, PartialEq, Eq)]
+   229	pub struct ReadBlockLine {
+   230	    pub number: usize,
+   231	    pub text: String,
+   232	}
+   233	
+   234	/// Read-card props owned by this derivation.
+   235	#[derive(Clone, Debug, PartialEq, Eq)]
+   236	pub struct ReadCardModel {
+   237	    pub label: String,
+   238	    pub lines: Vec<ReadBlockLine>,
+   239	    pub total_lines: usize,
+   240	    pub lang: Option<String>,
+   241	}
+   242	
+   243	struct ReadMeta {
+   244	    path: String,
+   245	    offset: usize,
+   246	    lines: Vec<ReadBlockLine>,
+   247	    total_lines: usize,
+   248	    lang: Option<String>,
+   249	}
+   250	
+   251	fn positive_integer(value: &Value) -> Option<usize> {
+   252	    let number = value.as_u64()?;
+   253	    (number >= 1).then_some(number as usize)
+   254	}
+   255	
+   256	fn valid_read_call(block: &ToolCallBlock) -> bool {
+   257	    let Some((name, args)) = parsed_tool_call(block) else {
+   258	        return false;
+   259	    };
+   260	    if name != "read" {
+   261	        return false;
+   262	    }
+   263	    let valid_path = args
+   264	        .get("file_path")
+   265	        .and_then(Value::as_str)
+   266	        .is_some_and(|path| !path.trim().is_empty());
+   267	    let valid_offset = args
+   268	        .get("offset")
+   269	        .is_none_or(|value| positive_integer(value).is_some());
+   270	    let valid_limit = args
+   271	        .get("limit")
+   272	        .is_none_or(|value| positive_integer(value).is_some());
+   273	    valid_path && valid_offset && valid_limit
+   274	}
+   275	
+   276	fn read_meta(meta: Option<&Value>) -> Option<ReadMeta> {
+   277	    let record = meta?.as_object()?;
+   278	    let path = record.get("path")?.as_str()?.to_string();
+   279	    let offset = positive_integer(record.get("offset")?)?;
+   280	    let total_lines = record.get("totalLines")?.as_u64()? as usize;
+   281	    let lines_value = record.get("lines")?.as_array()?;
+   282	    let lang = match record.get("lang") {
+   283	        None => None,
+   284	        Some(value) => Some(value.as_str()?.to_string()),
+   285	    };
+   286	    let mut narrowed = Vec::new();
+   287	    let mut previous = offset - 1;
+   288	    for line in lines_value {
+   289	        let object = line.as_object()?;
+   290	        let number = positive_integer(object.get("number")?)?;
+   291	        if number <= previous || number > total_lines {
+   292	            return None;
+   293	        }
+   294	        let text = object.get("text")?.as_str()?.to_string();
+   295	        previous = number;
+   296	        narrowed.push(ReadBlockLine { number, text });
+   297	    }
+   298	    Some(ReadMeta {
+   299	        path,
+   300	        offset,
+   301	        lines: narrowed,
+   302	        total_lines,
+   303	        lang,
+   304	    })
+   305	}
+   306	
+   307	/// The one-based line one `read` call was about, from its arguments.
+   308	pub fn read_call_line(block: &ToolCallBlock) -> Option<usize> {
+   309	    if !valid_read_call(block) {
+   310	        return None;
+   311	    }
+   312	    let (_, args) = parsed_tool_call(block)?;
+   313	    positive_integer(args.get("offset")?)
+   314	}
+   315	
+   316	/// Derive a settled root read card after validating persisted metadata.
+   317	pub fn read_card_model(
+   318	    block: &ToolCallBlock,
+   319	    session_cwd: Option<&str>,
+   320	    home: Option<&str>,
+   321	) -> Option<ReadCardModel> {
+   322	    if block.parent_call_id().is_some() {
+   323	        return None;
+   324	    }
+   325	    let result = block.result()?;
+   326	    if result.is_error || !valid_read_call(block) {
+   327	        return None;
+   328	    }
+   329	    let meta = read_meta(result.meta.as_ref())?;
+   330	    let text = single_result_text(result)?;
+   331	    let pattern =
+   332	        Regex::new(r"^<path>[^\n]*</path>\n<type>file</type>\n<content>\n([\s\S]*)\n</content>$")
+   333	            .ok()?;
+   334	    let body = pattern.captures(text)?.get(1)?.as_str();
+   335	    let _ = body;
+   336	    let _ = meta.offset;
+   337	    Some(ReadCardModel {
+   338	        label: display_workspace_path(&meta.path, session_cwd, home),
+   339	        lines: meta.lines,
+   340	        total_lines: meta.total_lines,
+   341	        lang: meta.lang,
+   342	    })
+   343	}
+   344	
+   345	/// One match in a search file group.
+   346	#[derive(Clone, Debug, PartialEq, Eq)]
+   347	pub struct SearchMatch {
+   348	    pub line_number: usize,
+   349	    pub line: String,
+   350	}
+   351	
+   352	/// One file group in a grep result.
+   353	#[derive(Clone, Debug, PartialEq, Eq)]
+   354	pub struct SearchFileGroup {
+   355	    pub path: String,
+   356	    pub matches: Vec<SearchMatch>,
+   357	}
+   358	
+   359	/// Locale-neutral search primitive props.
+   360	#[derive(Clone, Debug, PartialEq, Eq)]
+   361	pub enum SearchCardProps {
+   362	    Matches {
+   363	        files: Vec<SearchFileGroup>,
+   364	        truncated: bool,
+   365	        total: usize,
+   366	    },
+   367	    Paths {
+   368	        paths: Vec<String>,
+   369	        truncated: bool,
+   370	        total: usize,
+   371	    },
+   372	}
+   373	
+   374	/// Search-card props plus an optional locator for a capped full result.
+   375	#[derive(Clone, Debug, PartialEq, Eq)]
+   376	pub struct SearchCardModel {
+   377	    pub card: SearchCardProps,
+   378	    pub recovery: Option<String>,
+   379	}
+   380	
+   381	fn valid_include(include: &str) -> bool {
+   382	    if include.trim().is_empty() || include.starts_with('!') {
+   383	        return false;
+   384	    }
+   385	    let mut brace_depth = 0_i32;
+   386	    for character in include.chars() {
+   387	        if character == '{' {
+   388	            brace_depth += 1;
+   389	        } else if character == '}' {
+   390	            brace_depth = brace_depth.saturating_sub(1);
+   391	        } else if character == ',' && brace_depth == 0 {
+   392	            return false;
+   393	        }
+   394	    }
+   395	    true
+   396	}
+   397	
+   398	fn valid_search_call(block: &ToolCallBlock) -> Option<&'static str> {
+   399	    let (name, args) = parsed_tool_call(block)?;
+   400	    let pattern = args.get("pattern").and_then(Value::as_str)?;
+   401	    if name == "grep" && pattern.is_empty() {
+   402	        return None;
+   403	    }
+   404	    if name == "glob" && pattern.trim().is_empty() {
+   405	        return None;
+   406	    }
+   407	    if name != "grep" && name != "glob" {
+   408	        return None;
+   409	    }
+   410	    if let Some(path) = args.get("path") {
+   411	        if path.as_str().is_none_or(|path| path.trim().is_empty()) {
+   412	            return None;
+   413	        }
+   414	    }
+   415	    if name == "grep" {
+   416	        if let Some(include) = args.get("include") {
+   417	            if include != "" {
+   418	                let include = include.as_str()?;
+   419	                if !valid_include(include) {
+   420	                    return None;
+   421	                }
+   422	            }
+   423	        }
+   424	    }
+   425	    Some(if name == "grep" { "grep" } else { "glob" })
+   426	}
+   427	
+   428	fn search_files(value: &Value) -> Option<Vec<SearchFileGroup>> {
+   429	    let files = value.as_array()?;
+   430	    let mut out = Vec::new();
+   431	    for file in files {
+   432	        let record = file.as_object()?;
+   433	        let path = record.get("path")?.as_str()?.to_string();
+   434	        let matches = record.get("matches")?.as_array()?;
+   435	        let mut narrowed = Vec::new();
+   436	        for found in matches {
+   437	            let found = found.as_object()?;
+   438	            let line_number = positive_integer(found.get("lineNumber")?)?;
+   439	            let line = found.get("line")?.as_str()?.to_string();
+   440	            narrowed.push(SearchMatch { line_number, line });
+   441	        }
+   442	        out.push(SearchFileGroup {
+   443	            path,
+   444	            matches: narrowed,
+   445	        });
+   446	    }
+   447	    Some(out)
+   448	}
+   449	
+   450	fn flatten_content(blocks: &[crate::units::u127a::types::ToolContentBlock]) -> Option<String> {
+   451	    let text = blocks
+   452	        .iter()
+   453	        .filter(|block| block.kind == "text")
+   454	        .filter_map(|block| block.text.as_deref())
+   455	        .collect::<Vec<_>>()
+   456	        .join("\n");
+   457	    (!text.is_empty()).then_some(text)
+   458	}
+   459	
+   460	/// Derive a settled root grep/glob card from persisted metadata.
+   461	pub fn search_card_model(block: &ToolCallBlock) -> Option<SearchCardModel> {
+   462	    if block.parent_call_id().is_some() {
+   463	        return None;
+   464	    }
+   465	    let result = block.result()?;
+   466	    if result.is_error {
+   467	        return None;
+   468	    }
+   469	    let tool = valid_search_call(block)?;
+   470	    let meta = result.meta.as_ref()?.as_object()?;
+   471	    let truncated = meta.get("truncated")?.as_bool()?;
+   472	    let total = meta.get("total")?.as_u64()? as usize;
+   473	    let recovery = if truncated {
+   474	        flatten_content(&result.content)
+   475	    } else {
+   476	        None
+   477	    };
+   478	    if tool == "grep" {
+   479	        if meta.get("shape").and_then(Value::as_str) != Some("matches") {
+   480	            return None;
+   481	        }
+   482	        let files = search_files(meta.get("files")?)?;
+   483	        return Some(SearchCardModel {
+   484	            recovery,
+   485	            card: SearchCardProps::Matches {
+   486	                files,
+   487	                truncated,
+   488	                total,
+   489	            },
+   490	        });
+   491	    }
+   492	    if meta.get("shape").and_then(Value::as_str) != Some("paths") {
+   493	        return None;
+   494	    }
+   495	    let paths = meta
+   496	        .get("paths")?
+   497	        .as_array()?
+   498	        .iter()
+   499	        .map(|path| path.as_str().map(ToOwned::to_owned))
+   500	        .collect::<Option<Vec<_>>>()?;
+   501	    Some(SearchCardModel {
+   502	        recovery,
+   503	        card: SearchCardProps::Paths {
+   504	            paths,
+   505	            truncated,
+   506	            total,
+   507	        },
+   508	    })
+   509	}
+   510	
+   511	/// One web source retained in web_search metadata.
+   512	#[derive(Clone, Debug, PartialEq, Eq)]
+   513	pub struct WebSource {
+   514	    pub url: String,
+   515	    pub title: Option<String>,
+   516	    pub snippet: Option<String>,
+   517	    pub published_at: Option<String>,
+   518	}
+   519	
+   520	/// Web-card data owned by the presenter.
+   521	#[derive(Clone, Debug, PartialEq)]
+   522	pub enum WebCardModelProps {
+   523	    Search {
+   524	        answer: Option<String>,
+   525	        sources: Vec<WebSource>,
+   526	        truncated: bool,
+   527	    },
+   528	    Fetch {
+   529	        url: String,
+   530	        status_code: i64,
+   531	        truncated: bool,
+   532	    },
+   533	}
+   534	
+   535	fn valid_web_call(block: &ToolCallBlock) -> Option<&'static str> {
+   536	    let (name, args) = parsed_tool_call(block)?;
+   537	    if name == "web_search" {
+   538	        let queries = args.get("queries")?.as_array()?;
+   539	        if queries.is_empty()
+   540	            || !queries
+   541	                .iter()
+   542	                .all(|query| query.as_str().is_some_and(|query| !query.trim().is_empty()))
+   543	        {
+   544	            return None;
+   545	        }
+   546	        return Some("web_search");
+   547	    }
+   548	    if name == "web_fetch" {
+   549	        let valid = args
+   550	            .get("url")
+   551	            .and_then(Value::as_str)
+   552	            .is_some_and(|url| !url.trim().is_empty());
+   553	        return valid.then_some("web_fetch");
+   554	    }
+   555	    None
+   556	}
+   557	
+   558	fn web_sources(value: &Value) -> Option<Vec<WebSource>> {
+   559	    let sources = value.as_array()?;
+   560	    let mut out = Vec::new();
+   561	    for source in sources {
+   562	        let record = source.as_object()?;
+   563	        let url = record.get("url")?.as_str()?.to_string();
+   564	        let title = match record.get("title") {
+   565	            None => None,
+   566	            Some(value) => Some(value.as_str()?.to_string()),
+   567	        };
+   568	        let snippet = match record.get("snippet") {
+   569	            None => None,
+   570	            Some(value) => Some(value.as_str()?.to_string()),
+   571	        };
+   572	        let published_at = match record.get("publishedAt") {
+   573	            None => None,
+   574	            Some(value) => Some(value.as_str()?.to_string()),
+   575	        };
+   576	        out.push(WebSource {
+   577	            url,
+   578	            title,
+   579	            snippet,
+   580	            published_at,
+   581	        });
+   582	    }
+   583	    Some(out)
+   584	}
+   585	
+   586	/// Derive a settled root web-search or web-fetch card from persisted metadata.
+   587	pub fn web_card_model(block: &ToolCallBlock) -> Option<WebCardModelProps> {
+   588	    if block.parent_call_id().is_some() {
+   589	        return None;
+   590	    }
+   591	    let result = block.result()?;
+   592	    if result.is_error {
+   593	        return None;
+   594	    }
+   595	    let tool = valid_web_call(block)?;
+   596	    let meta = result.meta.as_ref()?.as_object()?;
+   597	    let truncated = meta.get("truncated")?.as_bool()?;
+   598	    if tool == "web_search" {
+   599	        let sources = web_sources(meta.get("sources")?)?;
+   600	        let answer = match meta.get("answer") {
+   601	            None => None,
+   602	            Some(value) => Some(value.as_str()?.to_string()),
+   603	        };
+   604	        return Some(WebCardModelProps::Search {
+   605	            answer,
+   606	            sources,
+   607	            truncated,
+   608	        });
+   609	    }
+   610	    let url = meta.get("url")?.as_str()?.to_string();
+   611	    let status_code = meta.get("statusCode")?.as_i64()?;
+   612	    Some(WebCardModelProps::Fetch {
+   613	        url,
+   614	        status_code,
+   615	        truncated,
+   616	    })
+   617	}
+   618	
+   619	/// Read the openable URL of a web_fetch call from its arguments.
+   620	pub fn web_fetch_href(block: &ToolCallBlock) -> Option<String> {
+   621	    let (name, args) = parsed_tool_call(block)?;
+   622	    if name != "web_fetch" {
+   623	        return None;
+   624	    }
+   625	    let url = args.get("url")?.as_str()?;
+   626	    (url.starts_with("http://") || url.starts_with("https://")).then(|| url.to_string())
+   627	}
+   628	
+   629	/// One validated durable image attachment reference.
+   630	#[derive(Clone, Debug, PartialEq, Eq)]
+   631	pub struct ImageAttachmentRef {
+   632	    pub attachment_id: String,
+   633	    pub media_type: String,
+   634	    pub bytes: usize,
+   635	    pub width: usize,
+   636	    pub height: usize,
+   637	    pub name: Option<String>,
+   638	    pub original_dimensions: Option<ImageDimensions>,
+   639	}
+   640	
+   641	/// Pixel dimensions of an attachment.
+   642	#[derive(Clone, Debug, PartialEq, Eq)]
+   643	pub struct ImageDimensions {
+   644	    pub width: usize,
+   645	    pub height: usize,
+   646	}
+   647	
+   648	/// One image contribution in result order.
+   649	#[derive(Clone, Debug, PartialEq, Eq)]
+   650	pub struct ImageCardImage {
+   651	    pub attachment: ImageAttachmentRef,
+   652	}
+   653	
+   654	/// Image-card material one settled call contributes.
+   655	#[derive(Clone, Debug, PartialEq, Eq)]
+   656	pub struct ImageCardModel {
+   657	    pub path: String,
+   658	    pub images: Vec<ImageCardImage>,
+   659	    pub extra_text: Option<String>,
+   660	}
+   661	
+   662	fn image_meta(meta: Option<&Value>) -> Option<String> {
+   663	    let path = meta?.as_object()?.get("path")?.as_str()?;
+   664	    (!path.is_empty()).then(|| path.to_string())
+   665	}
+   666	
+   667	fn positive_strict_integer(value: &Value) -> Option<usize> {
+   668	    let number = value.as_u64()?;
+   669	    (number > 0).then_some(number as usize)
+   670	}
+   671	
+   672	fn image_references(
+   673	    content: &[crate::units::u127a::types::ToolContentBlock],
+   674	) -> Option<Vec<ImageAttachmentRef>> {
+   675	    let mut refs = Vec::new();
+   676	    for part in content {
+   677	        if part.kind != "image" {
+   678	            continue;
+   679	        }
+   680	        let attachment = part.attachment.as_ref()?.as_object()?;
+   681	        let attachment_id = attachment.get("attachmentId")?.as_str()?;
+   682	        if attachment_id.is_empty() {
+   683	            return None;
+   684	        }
+   685	        let media_type = attachment.get("mediaType")?.as_str()?;
+   686	        if !matches!(
+   687	            media_type,
+   688	            "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+   689	        ) {
+   690	            return None;
+   691	        }
+   692	        let bytes = positive_strict_integer(attachment.get("bytes")?)?;
+   693	        let width = positive_strict_integer(attachment.get("width")?)?;
+   694	        let height = positive_strict_integer(attachment.get("height")?)?;
+   695	        let name = match attachment.get("name") {
+   696	            None => None,
+   697	            Some(value) => Some(value.as_str()?.to_string()),
+   698	        };
+   699	        let original_dimensions = match attachment.get("originalDimensions") {
+   700	            None => None,
+   701	            Some(value) => {
+   702	                let object = value.as_object()?;
+   703	                Some(ImageDimensions {
+   704	                    width: positive_strict_integer(object.get("width")?)?,
+   705	                    height: positive_strict_integer(object.get("height")?)?,
+   706	                })
+   707	            }
+   708	        };
+   709	        refs.push(ImageAttachmentRef {
+   710	            attachment_id: attachment_id.to_string(),
+   711	            media_type: media_type.to_string(),
+   712	            bytes,
+   713	            width,
+   714	            height,
+   715	            name,
+   716	            original_dimensions,
+   717	        });
+   718	    }
+   719	    (!refs.is_empty()).then_some(refs)
+   720	}
+   721	
+   722	fn image_envelope(text: &str) -> bool {
+   723	    Regex::new(r"^<path>[^\n]*</path>\n<type>image</type>\n<content>\n[\s\S]*\n</content>$")
+   724	        .is_ok_and(|pattern| pattern.is_match(text))
+   725	}
+   726	
+   727	fn extra_texts(content: &[crate::units::u127a::types::ToolContentBlock]) -> Option<String> {
+   728	    let parts: Vec<&str> = content
+   729	        .iter()
+   730	        .filter(|part| part.kind == "text")
+   731	        .filter_map(|part| part.text.as_deref())
+   732	        .filter(|text| !image_envelope(text))
+   733	        .collect();
+   734	    (!parts.is_empty()).then(|| parts.join("\n"))
+   735	}
+   736	
+   737	fn fully_rendered(content: &[crate::units::u127a::types::ToolContentBlock]) -> bool {
+   738	    content
+   739	        .iter()
+   740	        .all(|part| part.kind == "image" || (part.kind == "text" && part.text.is_some()))
+   741	}
+   742	
+   743	/// Derive a settled image card after validating call, metadata, and envelope.
+   744	pub fn image_card_model(block: &ToolCallBlock) -> Option<ImageCardModel> {
+   745	    let result = block.result()?;
+   746	    if result.is_error {
+   747	        return None;
+   748	    }
+   749	    let (name, args) = parsed_tool_call(block)?;
+   750	    if name != "read_image" {
+   751	        return None;
+   752	    }
+   753	    let file_path = args.get("file_path").and_then(Value::as_str)?;
+   754	    if file_path.trim().is_empty() {
+   755	        return None;
+   756	    }
+   757	    let meta_path = image_meta(result.meta.as_ref());
+   758	    let path =
+   759	        meta_path.or_else(|| (result.parent_call_id.is_some()).then(|| file_path.to_string()))?;
+   760	    if !fully_rendered(&result.content) {
+   761	        return None;
+   762	    }
+   763	    let refs = image_references(&result.content)?;
+   764	    if !result
+   765	        .content
+   766	        .iter()
+   767	        .any(|part| part.kind == "text" && part.text.as_deref().is_some_and(image_envelope))
+   768	    {
+   769	        return None;
+   770	    }
+   771	    Some(ImageCardModel {
+   772	        path,
+   773	        images: refs
+   774	            .into_iter()
+   775	            .map(|attachment| ImageCardImage { attachment })
+   776	            .collect(),
+   777	        extra_text: extra_texts(&result.content),
+   778	    })
+   779	}
+   780	
+   781	/// The Office row's tool title, path summary, and openable input.
+   782	#[derive(Clone, Debug, PartialEq, Eq)]
+   783	pub struct OfficeRowModel {
+   784	    pub title_key: String,
+   785	    pub summary: String,
+   786	    pub file_path: Option<String>,
+   787	}
+   788	
+   789	fn complete_text(block: &ToolCallBlock, key: &str) -> Option<String> {
+   790	    let value = if block.args().complete(key) {
+   791	        block.args().text(key)
+   792	    } else {
+   793	        None
+   794	    }?;
+   795	    (!value.is_empty() && block.args().complete(key)).then_some(value)
+   796	}
+   797	
+   798	/// Derive an Office row from wire values.
+   799	pub fn office_row_model(
+   800	    tool_name: &str,
+   801	    block: &ToolCallBlock,
+   802	    cwd: Option<&str>,
+   803	    home: Option<&str>,
+   804	) -> OfficeRowModel {
+   805	    let title_key = match tool_name {
+   806	        "office_render" => "tool.title.officeRender",
+   807	        "office_convert" => "tool.title.officeConvert",
+   808	        "office_recalculate" => "tool.title.officeRecalculate",
+   809	        _ => "tool.title.generic",
+   810	    };
+   811	    let input = complete_text(block, "input");
+   812	    let format = if tool_name == "office_render" {
+   813	        None
+   814	    } else {
+   815	        complete_text(block, "format")
+   816	    };
+   817	    let short = |path: &str| display_workspace_path(path, cwd, home);
+   818	    let summary = match (&input, &format) {
+   819	        (None, _) => String::new(),
+   820	        (Some(input), None) => short(input),
+   821	        (Some(input), Some(format)) => format!("{} → {}", short(input), format),
+   822	    };
+   823	    let recorded = block
+   824	        .result()
+   825	        .and_then(|result| recorded_absolute_path(result.meta.as_ref(), "path"));
+   826	    let file_path = recorded.or_else(|| {
+   827	        input
+   828	            .as_deref()
+   829	            .filter(|input| is_absolute_workspace_path(input))
+   830	            .map(ToOwned::to_owned)
+   831	    });
+   832	    OfficeRowModel {
+   833	        title_key: title_key.to_string(),
+   834	        summary,
+   835	        file_path,
+   836	    }
+   837	}
+   838	
+   839	/// Full localized terminal primitive labels.
+   840	#[derive(Clone, Debug, PartialEq, Eq)]
+   841	pub struct TerminalBlockLabels {
+   842	    pub no_exit_code: String,
+   843	    pub running: String,
+   844	    pub failed: String,
+   845	    pub done: String,
+   846	    pub copy: String,
+   847	    pub copied: String,
+   848	    pub no_output: String,
+   849	    pub collapse_aria: String,
+   850	    pub collapse: String,
+   851	}
+   852	
+   853	/// Build static TerminalBlock display copy from the conversation locale seat.
+   854	pub fn terminal_block_labels(t: &TranslateFn<'_>) -> TerminalBlockLabels {
+   855	    TerminalBlockLabels {
+   856	        no_exit_code: tr(t, "terminal.noExitCode"),
+   857	        running: tr(t, "terminal.running"),
+   858	        failed: tr(t, "terminal.failed"),
+   859	        done: tr(t, "terminal.done"),
+   860	        copy: tr(t, "copy"),
+   861	        copied: tr(t, "copied"),
+   862	        no_output: tr(t, "terminal.noOutput"),
+   863	        collapse_aria: tr(t, "terminal.collapseAria"),
+   864	        collapse: tr(t, "collapse"),
+   865	    }
+   866	}
+   867	
+   868	/// Locale-neutral terminal primitive props.
+   869	#[derive(Clone, Debug, PartialEq)]
+   870	pub struct TerminalCardProps {
+   871	    pub cwd: Option<String>,
+   872	    pub output: Option<String>,
+   873	    pub exit_code: Option<Option<i64>>,
+   874	    pub signal: Option<String>,
+   875	    pub running: bool,
+   876	    pub background: Option<bool>,
+   877	}
+   878	
+   879	/// Semantic terminal command copy.
+   880	#[derive(Clone, Debug, PartialEq)]
+   881	pub enum TerminalCopy {
+   882	    Shell {
+   883	        command: String,
+   884	        description: Option<String>,
+   885	    },
+   886	    TerminalSend {
+   887	        text: String,
+   888	        session_id: String,
+   889	    },
+   890	}
+   891	
+   892	/// Terminal-card model owned by the presenter.
+   893	#[derive(Clone, Debug, PartialEq)]
+   894	pub struct TerminalCardModel {
+   895	    pub card: TerminalCardProps,
+   896	    pub copy: TerminalCopy,
+   897	}
+   898	
+   899	/// Localized terminal card ready for rendering.
+   900	#[derive(Clone, Debug, PartialEq)]
+   901	pub struct LocalizedTerminalCardModel {
+   902	    pub command: String,
+   903	    pub card: TerminalCardProps,
+   904	    pub description: Option<String>,
+   905	}
+   906	
+   907	/// Resolve locale-owned `terminal_send` copy while preserving shell commands verbatim.
+   908	pub fn localize_terminal_card_model(
+   909	    model: &TerminalCardModel,
+   910	    t: &TranslateFn<'_>,
+   911	) -> LocalizedTerminalCardModel {
+   912	    match &model.copy {
+   913	        TerminalCopy::Shell {
+   914	            command,
+   915	            description,
+   916	        } => LocalizedTerminalCardModel {
+   917	            command: command.clone(),
+   918	            card: model.card.clone(),
+   919	            description: description.clone(),
+   920	        },
+   921	        TerminalCopy::TerminalSend { text, session_id } => LocalizedTerminalCardModel {
+   922	            command: if text.is_empty() {
+   923	                tr(t, "terminal.sendInput")
+   924	            } else {
+   925	                text.clone()
+   926	            },
+   927	            card: model.card.clone(),
+   928	            description: Some(trp(
+   929	                t,
+   930	                "terminal.session",
+   931	                &[("sessionId", session_id.clone())],
+   932	            )),
+   933	        },
+   934	    }
+   935	}
+   936	
+   937	/// True when a settled terminal card reports a failing exit.
+   938	pub fn terminal_failed(model: &TerminalCardModel) -> bool {
+   939	    !model.card.running
+   940	        && (model
+   941	            .card
+   942	            .exit_code
+   943	            .flatten()
+   944	            .is_some_and(|exit_code| exit_code != 0)
+   945	            || model.card.signal.is_some())
+   946	}
+   947	
+   948	/// Localize a settled foreground command's exit status without inventing a code.
+   949	pub fn terminal_exit_label(
+   950	    model: Option<&TerminalCardModel>,
+   951	    t: &TranslateFn<'_>,
+   952	) -> Option<String> {
+   953	    let model = model?;
+   954	    if model.card.background == Some(true) || !terminal_failed(model) {
+   955	        return None;
+   956	    }
+   957	    if let Some(signal) = &model.card.signal {
+   958	        return Some(trp(t, "terminal.signal", &[("signal", signal.clone())]));
+   959	    }
+   960	    match model.card.exit_code {
+   961	        Some(Some(code)) => Some(trp(t, "terminal.exitCode", &[("code", code.to_string())])),
+   962	        Some(None) | None => Some(tr(t, "terminal.noExitCode")),
+   963	    }
+   964	}
+   965	
+   966	fn collapse_path_body(body: &str, rooted: bool, separator: char) -> String {
+   967	    let mut kept: Vec<&str> = Vec::new();
+   968	    for segment in body.split(['/', '\\']) {
+   969	        if segment.is_empty() || segment == "." {
+   970	            continue;
+   971	        }
+   972	        if segment == ".." {
+   973	            if kept.last().is_some_and(|last| *last != "..") {
+   974	                kept.pop();
+   975	            } else if !rooted {
+   976	                kept.push(segment);
+   977	            }
+   978	            continue;
+   979	        }
+   980	        kept.push(segment);
+   981	    }
+   982	    kept.join(&separator.to_string())
+   983	}
+   984	
+   985	fn normalize_segments(path: &str) -> String {
+   986	    if !path
+   987	        .split(['/', '\\'])
+   988	        .any(|segment| segment == "." || segment == "..")
+   989	    {
+   990	        return path.to_string();
+   991	    }
+   992	    if path.starts_with("\\\\") || path.starts_with("//") {
+   993	        let rest = &path[2..];
+   994	        let mut pieces = rest.split(['/', '\\']);
+   995	        if let (Some(server), Some(share)) = (pieces.next(), pieces.next()) {
+   996	            if !server.is_empty() && !share.is_empty() {
+   997	                let root = format!("\\\\{server}\\{share}");
+   998	                let consumed = 2 + server.len() + 1 + share.len();
+   999	                let tail = path.get(consumed..).unwrap_or_default();
+  1000	                let collapsed = collapse_path_body(tail, true, '\\');
+  1001	                return if collapsed.is_empty() {
+  1002	                    root
+  1003	                } else {
+  1004	                    format!("{root}\\{collapsed}")
+  1005	                };
+  1006	            }
+  1007	        }
+  1008	    }
+  1009	    let backslashed = path.contains('\\') && !path.contains('/');
+  1010	    let separator = if backslashed { '\\' } else { '/' };
+  1011	    let rooted = path.starts_with('/') || path.starts_with('\\');
+  1012	    let drive = if path.len() >= 2
+  1013	        && path.as_bytes()[0].is_ascii_alphabetic()
+  1014	        && path.as_bytes()[1] == b':'
+  1015	    {
+  1016	        &path[..2]
+  1017	    } else {
+  1018	        ""
+  1019	    };
+  1020	    let body = collapse_path_body(&path[drive.len()..], rooted || !drive.is_empty(), separator);
+  1021	    let leading = if rooted {
+  1022	        separator.to_string()
+  1023	    } else {
+  1024	        String::new()
+  1025	    };
+  1026	    if drive.is_empty() {
+  1027	        format!("{leading}{body}")
+  1028	    } else {
+  1029	        format!(
+  1030	            "{drive}{}{}",
+  1031	            if rooted {
+  1032	                leading
+  1033	            } else {
+  1034	                separator.to_string()
+  1035	            },
+  1036	            body
+  1037	        )
+  1038	    }
+  1039	}
+  1040	
+  1041	fn resolve_terminal_cwd(workdir: Option<&str>, session_cwd: Option<&str>) -> Option<String> {
+  1042	    match workdir.filter(|workdir| !workdir.is_empty()) {
+  1043	        None => session_cwd.map(ToOwned::to_owned),
+  1044	        Some(workdir) => match session_cwd.filter(|cwd| !cwd.is_empty()) {
+  1045	            None => Some(normalize_segments(workdir)),
+  1046	            Some(cwd) => Some(normalize_segments(&resolve_workspace_path(
+  1047	                Some(cwd),
+  1048	                workdir,
+  1049	            ))),
+  1050	        },
+  1051	    }
+  1052	}
+  1053	
+  1054	struct ShellCall {
+  1055	    command: String,
+  1056	    description: Option<String>,
+  1057	    workdir: Option<String>,
+  1058	    persistent: bool,
+  1059	    background: bool,
+  1060	}
+  1061	
+  1062	fn shell_call(name: &str, args: &Map<String, Value>) -> Option<ShellCall> {
+  1063	    if name != "bash" && name != "pwsh" {
+  1064	        return None;
+  1065	    }
+  1066	    let command = args.get("command")?.as_str()?;
+  1067	    if command.trim().is_empty() {
+  1068	        return None;
+  1069	    }
+  1070	    if let Some(timeout) = args.get("timeoutMs") {
+  1071	        if !timeout
+  1072	            .as_f64()
+  1073	            .is_some_and(|value| value.is_finite() && value > 0.0)
+  1074	        {
+  1075	            return None;
+  1076	        }
+  1077	    }
+  1078	    let workdir = match args.get("workdir") {
+  1079	        None => None,
+  1080	        Some(value) => Some(value.as_str()?.to_string()),
+  1081	    };
+  1082	    let background = match args.get("run_in_background") {
+  1083	        None => false,
+  1084	        Some(value) => value.as_bool()?,
+  1085	    };
+  1086	    match args.get("description") {
+  1087	        None => Some(ShellCall {
+  1088	            command: command.to_string(),
+  1089	            description: None,
+  1090	            workdir: None,
+  1091	            persistent: true,
+  1092	            background: false,
+  1093	        }),
+  1094	        Some(description) => {
+  1095	            let description = description.as_str()?;
+  1096	            if description.trim().is_empty() {
+  1097	                return None;
+  1098	            }
+  1099	            Some(ShellCall {
+  1100	                command: command.to_string(),
+  1101	                description: Some(description.to_string()),
+  1102	                workdir,
+  1103	                persistent: false,
+  1104	                background,
+  1105	            })
+  1106	        }
+  1107	    }
+  1108	}
+  1109	
+  1110	struct TerminalSendCall {
+  1111	    text: String,
+  1112	    session_id: String,
+  1113	    background: bool,
+  1114	}
+  1115	
+  1116	fn terminal_send_call(name: &str, args: &Map<String, Value>) -> Option<TerminalSendCall> {
+  1117	    if name != "terminal_send" {
+  1118	        return None;
+  1119	    }
+  1120	    let session_id = args.get("sessionId")?.as_str()?;
+  1121	    let text = args.get("text")?.as_str()?;
+  1122	    if session_id.is_empty() {
+  1123	        return None;
+  1124	    }
+  1125	    if let Some(submit) = args.get("submit") {
+  1126	        if !submit.is_boolean() {
+  1127	            return None;
+  1128	        }
+  1129	    }
+  1130	    let background = match args.get("run_in_background") {
+  1131	        None => false,
+  1132	        Some(value) => value.as_bool()?,
+  1133	    };
+  1134	    Some(TerminalSendCall {
+  1135	        text: text.to_string(),
+  1136	        session_id: session_id.to_string(),
+  1137	        background,
+  1138	    })
+  1139	}
+  1140	
+  1141	/// Identify a background shell launch whose result acknowledges a job.
+  1142	pub fn is_background_shell_call(block: &ToolCallBlock) -> bool {
+  1143	    parsed_tool_call(block)
+  1144	        .and_then(|(name, args)| shell_call(&name, &args))
+  1145	        .is_some_and(|call| call.background)
+  1146	}
+  1147	
+  1148	/// Identify a settled root call from the persistent Bash or PowerShell tool.
+  1149	pub fn is_settled_persistent_shell_call(block: &ToolCallBlock) -> bool {
+  1150	    if block.parent_call_id().is_some() || !block.is_result() {
+  1151	        return false;
+  1152	    }
+  1153	    parsed_tool_call(block)
+  1154	        .and_then(|(name, args)| shell_call(&name, &args))
+  1155	        .is_some_and(|call| call.persistent)
+  1156	}
+  1157	
+  1158	/// Identify a settled foreground shell preview whose spill footer can hide the exit marker.
+  1159	pub fn is_spilled_shell_call(block: &ToolCallBlock) -> bool {
+  1160	    let Some(result) = block.result() else {
+  1161	        return false;
+  1162	    };
+  1163	    let Some((name, args)) = parsed_tool_call(block) else {
+  1164	        return false;
+  1165	    };
+  1166	    let Some(call) = shell_call(&name, &args) else {
+  1167	        return false;
+  1168	    };
+  1169	    if call.background {
+  1170	        return false;
+  1171	    }
+  1172	    single_result_text(result).is_some_and(has_spill_notice)
+  1173	}
+  1174	
+  1175	fn parse_exit_status(text: &str) -> (String, Option<Option<i64>>, Option<String>) {
+  1176	    if let Ok(pattern) = Regex::new(r"\n\[killed by signal: ([^\]\n]+)\]$") {
+  1177	        if let Some(captures) = pattern.captures(text) {
+  1178	            if let (Some(whole), Some(signal)) = (captures.get(0), captures.get(1)) {
+  1179	                return (
+  1180	                    text[..whole.start()].to_string(),
+  1181	                    None,
+  1182	                    Some(signal.as_str().to_string()),
+  1183	                );
+  1184	            }
+  1185	        }
+  1186	    }
+  1187	    if let Ok(pattern) = Regex::new(r"\n\[exit code: (-?\d+|null)\]$") {
+  1188	        if let Some(captures) = pattern.captures(text) {
+  1189	            if let (Some(whole), Some(code)) = (captures.get(0), captures.get(1)) {
+  1190	                let parsed = if code.as_str() == "null" {
+  1191	                    None
+  1192	                } else {
+  1193	                    code.as_str().parse::<i64>().ok()
+  1194	                };
+  1195	                return (text[..whole.start()].to_string(), Some(parsed), None);
+  1196	            }
+  1197	        }
+  1198	    }
+  1199	    (text.to_string(), Some(Some(0)), None)
+  1200	}
+  1201	
+  1202	/// Derive terminal props for supported shell and terminal-send calls.
+  1203	pub fn terminal_card_model(
+  1204	    block: &ToolCallBlock,
+  1205	    session_cwd: Option<&str>,
+  1206	) -> Option<TerminalCardModel> {
+  1207	    let (name, args) = parsed_tool_call(block)?;
+  1208	    enum Call {
+  1209	        Shell(ShellCall),
+  1210	        TerminalSend(TerminalSendCall),
+  1211	    }
+  1212	    let call = shell_call(&name, &args)
+  1213	        .map(Call::Shell)
+  1214	        .or_else(|| terminal_send_call(&name, &args).map(Call::TerminalSend))?;
+  1215	    if matches!(&call, Call::TerminalSend(send) if send.background) {
+  1216	        return None;
+  1217	    }
+  1218	    let copy = match &call {
+  1219	        Call::Shell(shell) => TerminalCopy::Shell {
+  1220	            command: shell.command.clone(),
+  1221	            description: shell.description.clone(),
+  1222	        },
+  1223	        Call::TerminalSend(send) => TerminalCopy::TerminalSend {
+  1224	            text: send.text.clone(),
+  1225	            session_id: send.session_id.clone(),
+  1226	        },
+  1227	    };
+  1228	    let workdir = match &call {
+  1229	        Call::Shell(shell) => shell.workdir.as_deref(),
+  1230	        Call::TerminalSend(_) => None,
+  1231	    };
+  1232	    let absolute_request_cwd = workdir
+  1233	        .filter(|workdir| is_absolute_workspace_path(workdir))
+  1234	        .map(normalize_segments);
+  1235	    let cwd = if let Some(result) = block.result() {
+  1236	        recorded_absolute_path(result.meta.as_ref(), "cwd").or_else(|| {
+  1237	            if matches!(&call, Call::Shell(_)) && result.parent_call_id.is_none() {
+  1238	                resolve_terminal_cwd(workdir, session_cwd)
+  1239	            } else {
+  1240	                absolute_request_cwd.clone()
+  1241	            }
+  1242	        })
+  1243	    } else {
+  1244	        absolute_request_cwd.clone()
+  1245	    };
+  1246	    if !block.is_result() {
+  1247	        let background = matches!(&call, Call::Shell(shell) if shell.background).then_some(true);
+  1248	        return Some(TerminalCardModel {
+  1249	            copy,
+  1250	            card: TerminalCardProps {
+  1251	                cwd,
+  1252	                output: None,
+  1253	                exit_code: None,
+  1254	                signal: None,
+  1255	                running: true,
+  1256	                background,
+  1257	            },
+  1258	        });
+  1259	    }
+  1260	    let result = block.result()?;
+  1261	    let persistent = matches!(&call, Call::Shell(shell) if shell.persistent);
+  1262	    if result.is_error || persistent || is_spilled_shell_call(block) {
+  1263	        return None;
+  1264	    }
+  1265	    if let Call::Shell(shell) = &call {
+  1266	        if shell.background {
+  1267	            return Some(TerminalCardModel {
+  1268	                copy,
+  1269	                card: TerminalCardProps {
+  1270	                    cwd,
+  1271	                    output: None,
+  1272	                    exit_code: None,
+  1273	                    signal: None,
+  1274	                    running: false,
+  1275	                    background: Some(true),
+  1276	                },
+  1277	            });
+  1278	        }
+  1279	    }
+  1280	    let output = single_result_text(result)?;
+  1281	    let (output, exit_code, signal) = if matches!(call, Call::TerminalSend(_)) {
+  1282	        (output.to_string(), None, None)
+  1283	    } else {
+  1284	        parse_exit_status(output)
+  1285	    };
+  1286	    Some(TerminalCardModel {
+  1287	        copy,
+  1288	        card: TerminalCardProps {
+  1289	            cwd,
+  1290	            output: Some(output),
+  1291	            exit_code,
+  1292	            signal,
+  1293	            running: false,
+  1294	            background: None,
+  1295	        },
+  1296	    })
+  1297	}

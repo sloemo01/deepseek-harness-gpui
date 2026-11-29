@@ -1,0 +1,127 @@
+--- rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs 1,126 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+     1	//! Prompt/stop failure surface model (`Session.promptError` in the oracle).
+     2	//!
+     3	//! The session controller owns failure publication. This module owns only the
+     4	//! composer toast decision: writer contention has recovery copy, attachment
+     5	//! refusals route through product limit copy, and every other remote failure
+     6	//! keeps its diagnostic message plus wire code.
+     7	
+     8	use std::sync::Arc;
+     9	
+    10	use super::input_bar::{ImageAttachmentLimits, attachment_error_text};
+    11	use crate::units::u117a::l10n;
+    12	
+    13	/// Operation whose failure the Session retained.
+    14	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    15	pub enum PromptOperation {
+    16	    Send,
+    17	    Stop,
+    18	}
+    19	
+    20	/// Neutral shape of the wire failure facts consumed by the composer.
+    21	#[derive(Clone, Debug, PartialEq, Eq)]
+    22	pub struct PromptErrorSurface {
+    23	    pub operation: PromptOperation,
+    24	    pub code: String,
+    25	    pub message: String,
+    26	    /// `details.reason` for session/subagent attachment-invalid failures.
+    27	    pub attachment_reason: Option<String>,
+    28	}
+    29	
+    30	impl PromptErrorSurface {
+    31	    pub fn send(
+    32	        code: impl Into<String>,
+    33	        message: impl Into<String>,
+    34	        attachment_reason: Option<String>,
+    35	    ) -> Self {
+    36	        Self {
+    37	            operation: PromptOperation::Send,
+    38	            code: code.into(),
+    39	            message: message.into(),
+    40	            attachment_reason,
+    41	        }
+    42	    }
+    43	
+    44	    pub fn stop(code: impl Into<String>, message: impl Into<String>) -> Self {
+    45	        Self {
+    46	            operation: PromptOperation::Stop,
+    47	            code: code.into(),
+    48	            message: message.into(),
+    49	            attachment_reason: None,
+    50	        }
+    51	    }
+    52	}
+    53	
+    54	/// Exact InputBar promptError toast text. Operation identity deliberately
+    55	/// does not alter copy in the oracle; it remains useful diagnostic ownership
+    56	/// for the caller.
+    57	pub fn prompt_error_text(
+    58	    language: &str,
+    59	    error: &PromptErrorSurface,
+    60	    limits: Option<ImageAttachmentLimits>,
+    61	) -> String {
+    62	    if error.code == "session/writer-held" {
+    63	        return l10n::t(language, "error.sessionInUse", &[]);
+    64	    }
+    65	    if matches!(
+    66	        error.code.as_str(),
+    67	        "session/attachment-invalid" | "subagent/attachment-invalid"
+    68	    ) {
+    69	        return attachment_error_text(
+    70	            language,
+    71	            error.attachment_reason.as_deref().unwrap_or(""),
+    72	            limits,
+    73	        );
+    74	    }
+    75	    format!("{} ({})", error.message, error.code)
+    76	}
+    77	
+    78	/// One keyed toast publication. The sequence is part of component identity:
+    79	/// identical text published again must restart the toast's hold/fade lifecycle.
+    80	#[derive(Clone, Debug, PartialEq, Eq)]
+    81	pub struct PromptErrorToast {
+    82	    pub seq: u64,
+    83	    pub text: String,
+    84	}
+    85	
+    86	/// Prompt-error announcement machine mirroring the oracle's object-identity
+    87	/// effect. A retained `Arc` is the Rust object identity: observing the same
+    88	/// publication again is a no-op, while a new `Arc` with byte-identical failure
+    89	/// fields announces again. Dropping and recreating this machine is a composer
+    90	/// remount, so the still-unresolved failure intentionally announces once more.
+    91	#[derive(Default)]
+    92	pub struct PromptErrorToastMachine {
+    93	    seen: Option<Arc<PromptErrorSurface>>,
+    94	    next_seq: u64,
+    95	}
+    96	
+    97	impl PromptErrorToastMachine {
+    98	    pub fn new() -> Self {
+    99	        Self::default()
+   100	    }
+   101	
+   102	    /// Observe the session's current prompt-error object. `None` only clears
+   103	    /// future input; banners already published remain owned by the view until
+   104	    /// their ordinary dismissal, as in the React effect.
+   105	    pub fn observe(
+   106	        &mut self,
+   107	        error: Option<&Arc<PromptErrorSurface>>,
+   108	        language: &str,
+   109	        limits: Option<ImageAttachmentLimits>,
+   110	    ) -> Option<PromptErrorToast> {
+   111	        let error = error?;
+   112	        if self
+   113	            .seen
+   114	            .as_ref()
+   115	            .is_some_and(|seen| Arc::ptr_eq(seen, error))
+   116	        {
+   117	            return None;
+   118	        }
+   119	        self.seen = Some(error.clone());
+   120	        self.next_seq += 1;
+   121	        Some(PromptErrorToast {
+   122	            seq: self.next_seq,
+   123	            text: prompt_error_text(language, error, limits),
+   124	        })
+   125	    }
+   126	}

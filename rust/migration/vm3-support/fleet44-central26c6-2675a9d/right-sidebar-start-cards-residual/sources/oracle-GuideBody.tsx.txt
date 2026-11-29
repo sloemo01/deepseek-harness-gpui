@@ -1,0 +1,48 @@
+129: /** The guide tab's body, replaceable through its chain child. */
+130: export function GuideBody({
+131:   useTabInfo, useGuideEntries, renderSlot, renderSlotChain, useShortcuts, useEntryPins, useEntryActions, setPinned, t,
+132: }: GuideBodyProps): ReactNode {
+133:   const shortcuts = useShortcuts(entries => entries)
+134:   const { tab } = useTabInfo()
+135:   const entries = useGuideEntries(entries => entries)
+136:   const unpinned = useEntryPins(ids => ids)
+137:   const hasEntryActions = useEntryActions(registered => registered)
+138:   // A new page replaces the guide; a page already in its pane is revealed, and the guide then closes itself.
+139:   const open = (kind: string): void => {
+140:     tab.actions.openTab(kind, { replaceTab: true })
+141:     tab.actions.close()
+142:   }
+143:   const visibleEntries = entries.filter(entry => entry.kind === FIXED_GUIDE_KIND || !unpinned.includes(guideEntryId(entry)))
+144:   const options = {
+145:     hookContext: useTabInfo,
+146:     fallback: (
+147:       <ShippedGuide>{visibleEntries.map((entry) => {
+148:         const described = visibleEntries.length <= MAX_DESCRIBED_ENTRIES
+149:         const description = described ? entry.description?.() : undefined
+150:         return <div key={JSON.stringify([entry.providerId, entry.id])} className={css.entryCell}>
+151:           {renderSlot('sidebar.right.tab.guide.entry', {
+152:             entryId: entry.id, kind: entry.kind, title: entry.title(),
+153:             ...description === undefined ? {} : { description },
+154:           }, {
+155:             entryKey: entry.providerId, hookContext: useTabInfo,
+156:             fallback: <EntryBox entry={entry} described={described} shortcut={shortcuts.find(shortcut => shortcut.id === entry.commandId)}
+157:               onPick={(selected) => { open(selected.kind) }} />,
+158:           })}
+159:         </div>
+160:       })}
+161:       {hasEntryActions && (
+162:         <GuideMoreMenu
+163:           label={t('tab.guide.more')}
+164:           entries={entries.filter(entry => entry.kind !== FIXED_GUIDE_KIND)
+165:             .map(entry => ({ id: guideEntryId(entry), label: entry.title(), pinned: !unpinned.includes(guideEntryId(entry)) }))}
+166:           onOpen={(id) => {
+167:             const entry = entries.find(candidate => guideEntryId(candidate) === id)
+168:             if (entry !== undefined) open(entry.kind)
+169:           }}
+170:           onPinnedChange={setPinned}
+171:           renderSlot={renderSlot}
+172:         />
+173:       )}
+174:       </ShippedGuide>
+175:     ),
+176:   } satisfies ChainRenderOpts & { hookContext: HookContextOf<'sidebar.right.tab.guide'> }

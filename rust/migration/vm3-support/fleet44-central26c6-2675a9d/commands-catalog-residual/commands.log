@@ -1,0 +1,42 @@
+# Exact validation commands and probes (all timestamps UTC)
+
+2026-11-29T05:21:43Z:
+  shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+  stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+  result: both sha256 values exactly matched /Users/devin/dsh-fleet44-runtime/build-manifest.json for candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+
+2026-11-29T05:22:00Z static extraction/comparison:
+  python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/commands-catalog-residual/static_validate.py
+  result: oracle_pass=true; candidate_static_pass=true
+
+Static exact-candidate inspection used git show only, never the mutable checkout HEAD, e.g.:
+  git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh/src/desktop_remote.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/backend.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/command_handlers.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/interaction/commands/src/units/u007c/runtime.rs
+
+Runtime lock probes (never stolen/removed while owned):
+  2026-11-29T05:21:??Z busy lane=commands-goal-plan-permission-residual acquired=2026-11-29T05:20:15Z
+  2026-11-29T05:23:??Z busy lane=right-sidebar-panels-residual acquired=2026-11-29T05:23:25Z
+  2026-11-29T05:25:50Z busy lane=prompt-error-cancel-surface acquired=2026-11-29T05:25:44Z
+  2026-11-29T05:26:1xZ busy lane=right-sidebar-panels-residual acquired=2026-11-29T05:26:10Z
+
+Planned runtime validation command after lock acquisition:
+  mkdir /tmp/dsh44-runtime-lock
+  python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/commands-catalog-residual/validate_runtime.py
+  # validate_runtime.py spawns exactly:
+  /Users/devin/dsh-fleet44-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build <isolated-project-dir>
+  # with the production inherited fd-3 control socket and a private cookie credential.
+
+Runtime source-root correction recorded 2026-11-29T05:29Z: /Users/devin/dsh41-integrated-build is an existing worktree exactly at 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 (verified with git rev-parse HEAD); validate_runtime.py uses it as desktop-host <runtime-dir>.
+2026-11-29T05:32:41Z first runtime attempt acquired the lock and spawned the correct binary/control channel, but the lane harness initially passed an uninitialized project directory. The Host correctly failed before boot: missing project/package.json. Production GPUI calls desktop_runtime::ensure_project_profile first (rust/apps/dsh-gpui/src/launch.rs:173-203; rust/crates/host/src/desktop_runtime.rs:130-149). This was a lane harness setup error, not product evidence; validate_runtime.py was corrected to mirror the exact three-file initialization and the attempt was rerun. First-attempt logs are retained as attempt1-*.
+
+2026-11-29T05:33:33Z runtime lock acquired by commands-catalog-residual (wrapper pid 53605).
+2026-11-29T05:33:34.132014Z actual validated launch:
+  /Users/devin/dsh-fleet44-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh44-commands-catalog-nibfk2_o/project
+  cwd=/tmp/dsh44-commands-catalog-nibfk2_o/workspace
+  control=production fd-3 newline-delimited JSON; desktop-auth secret redacted
+2026-11-29T05:33:41.018073Z session/create POST /api/session/create -> HTTP 200
+2026-11-29T05:33:41.070421Z commands/list POST /api/commands/list -> HTTP 200, result.ok=true, exact oracle catalog equality=true
+2026-11-29T05:33:41.072846Z production control shutdown sent; process exit 0 at 2026-11-29T05:33:41.174232Z
+2026-11-29T05:33:41Z runtime lock released; /tmp/dsh44-commands-catalog-nibfk2_o removed.

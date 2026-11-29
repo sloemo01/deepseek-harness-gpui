@@ -1,0 +1,93 @@
+# mechanical exact-candidate checks
+commit=2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+2026-11-29T05:23:55Z
+
+== git grep -n 'browser.new' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+
+== git grep -n 'guide-entry-browser' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+
+== git grep -n 'open_browser_page' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:13780:    fn open_browser_page(&mut self) -> String {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:16396:                                        this.open_browser_page();
+
+== git grep -n 'GUIDE_BROWSER_ARTWORK_SVG' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:2299:const GUIDE_BROWSER_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.9995 28.1465C23.6034 28.1465 28.1461 23.6038 28.1461 18C28.1461 12.3963 23.6034 7.85352 17.9995 7.85352C12.3958 7.85352 7.85303 12.3963 7.85303 18C7.85303 23.6038 12.3958 28.1465 17.9995 28.1465Z" stroke="#539CFA" stroke-width="2"/><path d="M8.57764 18H27.4211" stroke="#539CFA" stroke-width="2" stroke-linecap="square"/><path d="M17.999 28.1467C20.0576 28.1467 21.6228 23.6039 21.6228 18C21.6228 12.3963 20.0576 7.85352 17.999 7.85352" stroke="#539CFA" stroke-width="2"/><path d="M17.9992 28.1467C15.9407 28.1467 14.3755 23.6039 14.3755 18C14.3755 12.3963 15.9407 7.85352 17.9992 7.85352" stroke="#539CFA" stroke-width="2"/></svg>"##;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:15439:                        "browser" => inline_svg(GUIDE_BROWSER_ARTWORK_SVG, 16.0).into_any_element(),
+
+== git grep -n 'menu_entries: \[SidebarMenuEntry' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:16385:                let menu_entries: [SidebarMenuEntry<'_>; 0] = [];
+
+== git grep -n 'BrowserRenderRequest' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:58:pub struct BrowserRenderRequest {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:77:    pending_requests: Vec<BrowserRenderRequest>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121:    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:217:        self.pending_requests.push(BrowserRenderRequest {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-browser/src/units/u169b/mod.rs:22:    BrowserAddressState, BrowserFrameState, BrowserLoadError, BrowserRenderRequest,
+
+== git grep -n 'pending_requests()' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:238:        assert_eq!(frame.pending_requests().len(), 1);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:240:        assert_eq!(frame.pending_requests().len(), 2);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:241:        assert!(!frame.pending_requests()[1].sandboxed);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:249:        let revision = frame.pending_requests()[0].revision;
+
+== git grep -n 'handle_loaded(' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/crates/client/ui-sidebar-browser
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:171:    pub fn handle_loaded(&mut self, revision: u64) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:172:        self.frame.handle_loaded(revision);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:177:    pub fn handle_loaded(&mut self, revision: u64) {
+
+== git grep -n 'TerminalBodyView' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+
+== git grep -n 'TerminalBodyView' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/crates/client/ui-sidebar-terminal
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:26:    TerminalBodyView, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:203:pub struct TerminalBodyView {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:211:impl TerminalBodyView {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:259:impl Render for TerminalBodyView {
+
+== git grep -n 'MissingTerminal' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+
+== git grep -n 'tab.unavailable' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:16003:                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:16015:                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+
+== git grep -n 'justify_center()' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:12757:                                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:14205:                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:14265:            .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:14363:                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:14392:                        .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:14446:                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:15149:                            .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:15170:                            .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:15510:                                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:15531:                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:15553:                    .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:15578:                    .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:15602:                    .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:15901:                        .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:15922:                        .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:16026:                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:16052:                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:16269:                                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:16326:                            .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:16365:                        .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:16501:                                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:16529:                                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:17052:            .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:17082:            .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:17134:                    .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:17155:                    .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:17539:                        div().flex().justify_center().py(px(16.0)).child(state_dot(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:19014:            .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:19316:            .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:19485:                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:19501:                                .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20040:                    .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20081:                                    .justify_center()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20830:                    .justify_center()
+
+== git grep -n 'secondary-shift-f' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20972:        KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20993:            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+
+== git grep -n 'ctrl-`' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20971:        KeyBinding::new("ctrl-`", NewTerminal, None),

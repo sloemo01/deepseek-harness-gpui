@@ -1,0 +1,26 @@
+{
+  "events": 19,
+  "turn_starts": [
+    1,
+    2
+  ],
+  "turn_ends": [
+    {
+      "turn": 1,
+      "reason": {
+        "kind": "completed"
+      }
+    },
+    {
+      "turn": 2,
+      "reason": {
+        "kind": "completed"
+      }
+    }
+  ],
+  "primary_inserted": true,
+  "queued_inserted": true,
+  "cancel_or_interrupt_events": [],
+  "valid_cancellation_measurement": false,
+  "invalid_reason": "First turn completed before the second prompt was inserted; therefore the second prompt was never queued behind a live turn and the stop click happened after completion. This artifact is retained only to explain why runtime evidence is inconclusive."
+}

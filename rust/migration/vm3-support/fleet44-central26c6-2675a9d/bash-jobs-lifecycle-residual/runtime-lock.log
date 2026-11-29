@@ -1,0 +1,5 @@
+checked_at=2026-11-29T05:38:12Z
+lock=present
+lane=streaming-autoscroll-residual pid=71944 acquired=2026-11-29T05:37:53.728336Z
+
+action=did-not-acquire-or-steal; no dsh/dsh-gpui process launched by this lane

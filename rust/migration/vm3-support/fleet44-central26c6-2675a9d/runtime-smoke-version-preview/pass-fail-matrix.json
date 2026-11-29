@@ -1,0 +1,75 @@
+[
+  {
+    "check": "manifest candidate exact",
+    "status": "pass",
+    "evidence": "build-manifest-copy.json candidate_commit=2675a9da7b56bebc9de1c7531ad02a036ac1b2b1"
+  },
+  {
+    "check": "binary sha256/size/mtime freshness",
+    "status": "pass",
+    "evidence": "runtime-summary.json binaries; both sha256 and sizes exact; built_at 2026-11-29T05:19:43.209565+00:00"
+  },
+  {
+    "check": "runtime serialization lock discipline",
+    "status": "pass",
+    "evidence": "logs/driver-wrapper.log attempt 133 acquired free mkdir lock; runtime-actions.jsonl finish; owner file removed before rmdir"
+  },
+  {
+    "check": "GPUI launch/no crash/backend ready",
+    "status": "pass",
+    "evidence": "launch 2026-11-29T05:28:43.539980Z pid 42209; backend Ready by 05:28:48.300887Z; stderr only Starting/Ready; no panic"
+  },
+  {
+    "check": "window geometry and macOS chrome",
+    "status": "pass",
+    "evidence": "pid-owned window id 137 x=160 y=190 w=1280 h=820 in every capture; screenshots show hidden-inset traffic lights/sidebar vibrancy"
+  },
+  {
+    "check": "clean boot/first observable paint",
+    "status": "pass-with-timing-caveat",
+    "evidence": "00-paint-early-a.png at 05:28:44.515055Z already fully composed; 00-03 byte-identical; no blank frame/prepaint/garbled composite observed. The 200 ms modal enter animation may already have elapsed before the first pid-window capture."
+  },
+  {
+    "check": "preview modal initial content completeness",
+    "status": "fail",
+    "defect": "RSVP-001",
+    "evidence": "04-settled-preview-modal.png"
+  },
+  {
+    "check": "preview modal enter-motion oracle parity",
+    "status": "pass-static-runtime-not-reproduced",
+    "evidence": "oracle and Rust both specify 200ms cubic-bezier opacity enter; no partial-alpha garbled overlap observed in runtime captures. fleet40 D2 premise was stale/incorrect because oracle Modal.module.css does animate."
+  },
+  {
+    "check": "reduced-motion modal behavior",
+    "status": "fail",
+    "defect": "RSVP-003",
+    "evidence": "static exact oracle mismatch"
+  },
+  {
+    "check": "implicit dismissal blocked (Escape/backdrop)",
+    "status": "pass",
+    "evidence": "05-after-escape.png and 06-after-backdrop-click.png byte-identical to settled modal"
+  },
+  {
+    "check": "keyboard containment/inert underlay",
+    "status": "fail",
+    "defect": "RSVP-002",
+    "evidence": "07-after-tab.png/08-after-enter.png"
+  },
+  {
+    "check": "positive acknowledgement/dismissal path",
+    "status": "fail",
+    "defects": [
+      "RSVP-001",
+      "RSVP-002"
+    ],
+    "evidence": "Continue not visible; keyboard Enter did not dismiss; 08-10 modal remains visible"
+  },
+  {
+    "check": "dsh --version oracle behavior",
+    "status": "fail",
+    "defect": "RSVP-004",
+    "evidence": "logs/dsh-version.stderr empty stdout exit 1"
+  }
+]

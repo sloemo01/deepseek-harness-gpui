@@ -1,0 +1,146 @@
+   220	
+   221	  /**
+   222	   * Menu candidates: host catalog + contribution availability, built-in rows
+   223	   * localized, then position filtering; sections for an empty query, the
+   224	   * shared search filter for a typed one.
+   225	   */
+   226	  private async candidates(session: ClientSessionContext, req: CandidateRequest): Promise<readonly InputTriggerCandidate[]> {
+   227	    const list = await this.directory.ensureReady(session.sessionId, req.signal)
+   228	    const rows: InputTriggerCandidate[] = []
+   229	    const seen = new Set<string>()
+   230	    for (const c of list) {
+   231	      seen.add(c.name)
+   232	      rows.push({
+   233	        name: c.name,
+   234	        ...(builtinRowFace(c, this.t) ?? { description: c.description }),
+   235	        ...(c.input !== undefined ? { hint: c.input.hint } : {}),
+   236	      })
+   237	    }
+   238	    for (const contribution of this.live.contributions.values()) {
+   239	      if (!contribution.available(session)) continue
+   240	      if (seen.has(contribution.name)) {
+   241	        throw new Error(`ui-commands: contribution /${contribution.name} collides with a host command`)
+   242	      }
+   243	      rows.push({
+   244	        name: contribution.name,
+   245	        ...(contribution.label === undefined ? {} : { label: contribution.label() }),
+   246	        ...(contribution.description === undefined ? {} : { description: contribution.description() }),
+   247	        ...(contribution.icon === undefined ? {} : { icon: contribution.icon }),
+   248	      })
+   249	    }
+   250	    const visible = rows.filter(c => req.position === 'leading' || c.hint === undefined)
+   251	    return req.query === '' ? sectionRows(visible, this.t) : new TextSearchIndex(visible, row => ({ fuzzy: [row.name, row.label] })).search(req.query)
+   252	  }
+   253	
+   254	  /** Decision table, menu column: contribution/decorated-host → popup or action; host input → claim; host bare → detached execute. */
+   255	  private dispatch(pick: InputTriggerPick): PickOutcome {
+   256	    const name = pick.candidate.name
+   257	    const contribution = this.live.contributions.get(name)
+   258	    if (contribution !== undefined && contribution.available(pick.session)) {
+   259	      this.invoke(name, contribution.ui, pick.session, { via: 'menu', span: pick.span })
+   260	      return 'handled'
+   261	    }
+   262	    const desc = this.directory.resolve(pick.session.sessionId, name)
+   263	    if (desc === undefined) return undefined // snapshot swapped between menu and pick → miss
+   264	    // A decoration replaces the HOST row's bare invocation with its popup or
+   265	    // action; it decorates only a resolvable host command (checked above),
+   266	    // never manufactures one, and never touches the argument claim below.
+   267	    const decoration = this.live.decorations.get(name)
+   268	    if (decoration !== undefined && decoration.available(pick.session)) {
+   269	      this.invoke(name, decoration.ui, pick.session, { via: 'menu', span: pick.span })
+   270	      return 'handled'
+   271	    }
+   272	    if (desc.input !== undefined) return { claim: this.leadingClaim(desc, pick.session, claimToken(desc, this.t)) }
+   273	    // Menu-pick execute consumes the trigger span before the detached run
+   274	    // (scoped event; the input owns the CAS guard).
+   275	    this.consumeVia(pick.session.sessionId, { via: 'menu', span: pick.span })
+   276	    this.runDetached(desc, pick.session, `/${name}`)
+   277	    return 'handled'
+   278	  }
+   279	
+   280	  /** Decision table, space column: hot-key sync check; only host leadingInput claims. */
+   281	  private matchSpace(session: ClientSessionContext, token: string): PickOutcome {
+   282	    const claim = this.claimOf(session, token)
+   283	    return claim === undefined ? undefined : { claim }
+   284	  }
+   285	
+   286	  /**
+   287	   * Restore column: the space column's answer once the session's catalog is
+   288	   * ready (a warmup failure rejects). It only resolves; nothing is invoked or
+   289	   * executed.
+   290	   */
+   291	  private async matchClaim(session: ClientSessionContext, token: string, signal: AbortSignal): Promise<CommandClaim | undefined> {
+   292	    await this.directory.ensureReady(session.sessionId, signal)
+   293	    return this.claimOf(session, token)
+   294	  }
+   295	
+   296	  /** The host leadingInput claim a token names in the hot catalog; popup and action kinds never claim. */
+   297	  private claimOf(session: ClientSessionContext, token: string): CommandClaim | undefined {
+   298	    if (!token.startsWith('/')) return undefined
+   299	    if (this.live.contributions.has(token.slice(1))) return undefined
+   300	    const desc = this.directory.resolve(session.sessionId, token.slice(1))
+   301	    if (desc === undefined || desc.input === undefined) return undefined
+   302	    return this.leadingClaim(desc, session, token.slice(1))
+   303	  }
+   304	
+   305	  /**
+   306	   * Decision table, enter column. Strong-waits the session's catalog (a
+   307	   * warmup failure rejects — never a silent downgrade). Contributions and
+   308	   * bare host commands act on the bare token only; leadingInput claims
+   309	   * args-tolerant.
+   310	   *
+   311	   * Envelope policy: an enter submission carrying attachments resolves only
+   312	   * through a command declaring attachment acceptance. Every other submitting
+   313	   * route — popup, non-accepting claim, bare detached execute — throws the
+   314	   * refusal so the machine surfaces one composer notice and the draft and
+   315	   * attachments stay in place; nothing executes and nothing is dropped. An
+   316	   * action submits nothing and runs regardless.
+   317	   *
+   318	   * A typed token is resolved through the localized claim tokens, so a line
+   319	   * written as `/计划` reaches the `plan` descriptor and executes as `/plan`.
+   320	   */
+   321	  private async matchEnter(
+   322	    session: ClientSessionContext,
+   323	    line: string,
+   324	    signal: AbortSignal,
+   325	    envelope: SubmitEnvelope,
+   326	  ): Promise<PickOutcome> {
+   327	    const trimmed = line.trim()
+   328	    if (!trimmed.startsWith('/')) return undefined
+   329	    const ws = trimmed.search(/\s/)
+   330	    const token = ws === -1 ? trimmed : trimmed.slice(0, ws)
+   331	    const bare = ws === -1
+   332	    const typedName = token.slice(1)
+   333	    if (typedName === '') return undefined
+   334	    const refuseAttachments = (): never => {
+   335	      throw new Error(this.t('notice.attachmentsUnsupported', { command: typedName }))
+   336	    }
+   337	    const contribution = this.live.contributions.get(typedName)
+   338	    if (contribution !== undefined && contribution.available(session)) {
+   339	      if (!bare) return undefined
+   340	      if (envelope.attachments > 0 && contribution.ui.kind !== 'action') refuseAttachments()
+   341	      this.invoke(typedName, contribution.ui, session, { via: 'enter', token })
+   342	      return 'handled'
+   343	    }
+   344	    await this.directory.ensureReady(session.sessionId, signal)
+   345	    const desc = this.directory.resolve(session.sessionId, typedName)
+   346	    if (desc === undefined) return undefined
+   347	    const name = desc.name
+   348	    const canonical = `/${name}${trimmed.slice(token.length)}`
+   349	    // Bare enter on a decorated host command opens its popup; an argued line
+   350	    // never consults the decoration (the claim/detached paths below own it).
+   351	    if (bare) {
+   352	      const decoration = this.live.decorations.get(name)
+   353	      if (decoration !== undefined && decoration.available(session)) {
+   354	        if (envelope.attachments > 0 && decoration.ui.kind !== 'action') refuseAttachments()
+   355	        this.invoke(name, decoration.ui, session, { via: 'enter', token })
+   356	        return 'handled'
+   357	      }
+   358	    }
+   359	    if (desc.input !== undefined) {
+   360	      if (envelope.attachments > 0 && desc.input.attachments !== true) refuseAttachments()
+   361	      return { claim: this.leadingClaim(desc, session, token.slice(1)) }
+   362	    }
+   363	    if (!bare) return undefined
+   364	    if (envelope.attachments > 0) refuseAttachments()
+   365	    this.consumeVia(session.sessionId, { via: 'enter', token })

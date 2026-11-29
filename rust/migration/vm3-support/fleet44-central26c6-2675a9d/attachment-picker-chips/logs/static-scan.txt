@@ -1,0 +1,99 @@
+## commit/freshness
+commit=2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+committer_date=2026-11-28T21:19:30-08:00
+subject=Fix central26 integration compile validation
+## oracle head
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+## binary sha
+a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53  /Users/devin/dsh-fleet44-runtime/dsh
+da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8  /Users/devin/dsh-fleet44-runtime/dsh-gpui
+## stat
+mtime=2026-11-28T21:19:42-0800 size=59587392 path=/Users/devin/dsh-fleet44-runtime/dsh
+mtime=2026-11-28T21:19:43-0800 size=57649424 path=/Users/devin/dsh-fleet44-runtime/dsh-gpui
+## scan integration
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:82:    Attachment as RailAttachment, AttachmentEvent as RailAttachmentEvent, AttachmentView,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:139:    ConversationController, FileUploadProvider, UploadCancellation, UploadFailure, UploadOutcome,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:1956:    controller: &ConversationController,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4402:    composer_attachment_view: Entity<AttachmentView>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4405:    composer_controller: Option<ConversationController>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4413:    composer_upload_denied: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5067:            AttachmentView::new(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5076:                RailAttachmentEvent::Retry(id) => {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5080:                RailAttachmentEvent::Remove(id) => {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5936:            composer_upload_denied: false,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11693:                controller.release_draft_attachment(id);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11704:                controller.release_draft_attachment(&id);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11756:        self.composer_upload_denied = !access;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11781:            let controller = ConversationController::new(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11842:        if files.is_empty() || self.composer_upload_denied {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11887:        let created = controller.create_drafts(&session_id, &files, true);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11898:        if self.composer_upload_denied || self.composer_controller.is_none() {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11945:            controller.release_draft_attachment(id);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11960:        controller.retry_file_upload(&session_id, id);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18573:        let accepting = !self.composer_upload_denied && self.composer_controller.is_some();
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18636:        let uploads_pending =
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18637:            dsh_client_ui_conversation::units::u119c::input_bar::draft_uploads_pending(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18846:            attachment_count: attachments.len(),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18883:            upload_denied: self.composer_upload_denied,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18884:            file_intake_available: session_present && self.composer_controller.is_some(),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18885:            uploads_pending,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18990:                        if slot == InputBarSlot::Attachments {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/README.md:5:Mount `AttachmentView` as a composer rail or a message gallery. Supply thumbnail and original images from the authorized loader, and route `AttachmentEvent` retry and removal requests back to the conversation owner. The window owner forwards native drag events and uses the returned `Intake` to dispatch accepted uploads.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:17:    Attachment, AttachmentEvent, AttachmentView, MessageImageGallery, Presentation, Upload,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:133:pub enum AttachmentEvent {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:138:pub struct AttachmentView {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:155:impl EventEmitter<AttachmentEvent> for AttachmentView {}
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:157:impl AttachmentView {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:679:                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:742:                    cx.emit(AttachmentEvent::Remove(remove_id.clone()))
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:819:/// geometry/preview presentation to [`AttachmentView`].
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:823:    view: Entity<AttachmentView>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:835:            AttachmentView::new(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:844:        let subscription = cx.subscribe(&view, |this, _, event: &AttachmentEvent, cx| {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:845:            if let AttachmentEvent::Retry(id) = event {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1226:impl Render for AttachmentView {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:52:    pub uploads_pending: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:89:    if gate.uploads_pending {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119a/mod.rs:7:    ABSENT_UPLOAD_LIMIT, ConversationController, ConversationSessionFace,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119a/service.rs:29:/// resolution supplies the session binding to [`ConversationController`]; this
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119a/service.rs:358:    pub controller: ConversationController,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119a/service.rs:387:pub struct ConversationController {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119a/service.rs:391:impl ConversationController {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119a/service.rs:511:    pub fn create_drafts(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119a/service.rs:547:    pub fn retry_file_upload(&self, session_id: &str, id: &str) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119a/service.rs:629:    pub fn release_draft_attachment(&self, id: &str) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119a/service.rs:645:            self.release_draft_attachment(attachment.id());
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:1519:    pub fn bind_file_picker(&self, picker: Arc<dyn FilePickerFace>) -> impl FnOnce() {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:49:    pub attachment_count: usize,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:77:    pub upload_denied: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:81:    pub file_intake_available: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:82:    pub uploads_pending: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:159:    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:194:        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:211:        && !facts.uploads_pending
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:246:        can_accept_drop: !facts.upload_denied
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:247:            && facts.file_intake_available
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:425:pub fn draft_uploads_pending(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:495:    if facts.uploads_pending {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:905:            InputBarSlot::Attachments,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:917:            && facts.attachment_count == 0
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1399:        f.uploads_pending = true;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1404:        f.uploads_pending = false;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1497:        f.uploads_pending = true;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1499:        f.uploads_pending = false;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1520:        f.attachment_count = 1;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1537:        f.file_intake_available = true;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1560:        assert!(draft_uploads_pending(&[file("file")], &uploads));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1561:        assert!(!draft_uploads_pending(&[image("image")], &uploads));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1569:        assert!(draft_uploads_pending(&[image("image")], &uploads));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1577:        assert!(!draft_uploads_pending(&[image("image")], &uploads));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1585:        assert!(!draft_uploads_pending(&[file("file")], &uploads));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:260:    fn release_draft_attachment(&self, id: &DraftAttachmentId);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:497:    /// path; content/attachments use ConversationController.sendSession.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:557:                conversation.release_draft_attachment(&id);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-core/src/chat/browser_transcript.rs:96:    pub attachment_count: usize,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-core/src/chat/browser_transcript.rs:473:                        attachment_count: attachments,
+## cargo attachment dep
+20:dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
+21:dsh-client-ui-attachment = { path = "../../crates/client/ui-attachment" }
+23:dsh-client-file-upload = { path = "../../crates/client/file-upload" }

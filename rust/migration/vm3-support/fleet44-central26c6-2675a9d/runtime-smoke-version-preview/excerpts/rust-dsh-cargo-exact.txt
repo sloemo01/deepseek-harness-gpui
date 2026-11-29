@@ -1,0 +1,20 @@
+     1	[package]
+     2	name = "dsh"
+     3	version = "0.0.0"
+     4	edition = "2024"
+     5	license = "MIT"
+     6	publish = false
+     7	
+     8	[[bin]]
+     9	name = "dsh"
+    10	path = "src/main.rs"
+    11	
+    12	[dependencies]
+    13	anyhow = { workspace = true }
+    14	dsh-host = { path = "../../crates/host" }
+    15	dsh-app-web = { path = "../web" }
+    16	dsh-core-agent = { path = "../../crates/core/agent" }
+    17	dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
+    18	dsh-credentials-authorization = { path = "../../crates/credentials/authorization" }
+    19	dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
+    20	dsh-llm-llm = { path = "../../crates/llm/llm" }

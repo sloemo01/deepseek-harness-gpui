@@ -1,0 +1,93 @@
+{
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "command_catalog_rows": [
+    {
+      "definitionId": "@deepseek-ai/dsh-command-compact",
+      "description": "Compact older conversation history",
+      "name": "compact"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-session-log-export",
+      "description": "Download this Session log as a ZIP archive",
+      "name": "export"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-feedback",
+      "description": "Record feedback about this session",
+      "name": "feedback"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-goal",
+      "description": "Set or view the goal for a long-running task",
+      "name": "goal"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-permission-presets",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "name": "permission"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-plan-mode",
+      "description": "Enter or leave plan mode",
+      "name": "plan"
+    }
+  ],
+  "command_runtime_composed": true,
+  "commands_execute_registered": true,
+  "commands_list_registered": true,
+  "desktop_browser_backend_open_default": true,
+  "desktop_extracts_tools_service": false,
+  "dispatcher_derived_desktop_routes": true,
+  "input_literal_checks": {
+    "compact_export_no_input_compact": true,
+    "feedback_hint_text": true,
+    "goal_hint_and_attachments": true,
+    "permission_hint": true,
+    "plan_hint_and_attachments": true
+  },
+  "js_bridge_commands_mentions": "",
+  "oracle_catalog_expected_file": "oracle-catalog.expected.json",
+  "oracle_catalog_identity_description_match": true,
+  "oracle_catalog_registration_composed": true,
+  "plugin_authorization_impls": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:393:pub const PLUGIN_MANAGER_AUTHORIZATION_SERVICE: &str = \"pluginManagerAuthorization\";\n2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:514:            .get::<PluginManagerAuthorizationService>(PLUGIN_MANAGER_AUTHORIZATION_SERVICE)\n",
+  "plugin_manager_in_web_backend": false,
+  "plugin_manager_remote_method_comparison": {
+    "oracle_remote_methods": [
+      "readBundleDetail",
+      "listVersionExemptions",
+      "setVersionExemption",
+      "listPlugins",
+      "listBundles",
+      "registries",
+      "inspect",
+      "listVersions",
+      "updateBundle",
+      "setPluginEnabled",
+      "setBundleEnabled",
+      "installBundle",
+      "waitForInstall",
+      "cancelInstall",
+      "removeBundle"
+    ],
+    "rust_methods": [
+      "readBundleDetail",
+      "listVersionExemptions",
+      "setVersionExemption",
+      "listPlugins",
+      "listBundles",
+      "registries",
+      "inspect",
+      "listVersions",
+      "updateBundle",
+      "setPluginEnabled",
+      "setBundleEnabled",
+      "installBundle",
+      "waitForInstall",
+      "cancelInstall",
+      "removeBundle"
+    ],
+    "same_order": true,
+    "same_set": true
+  },
+  "production_js_tool_mirror_mentions": ""
+}

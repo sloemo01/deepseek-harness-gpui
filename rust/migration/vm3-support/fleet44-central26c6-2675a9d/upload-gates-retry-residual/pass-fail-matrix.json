@@ -1,0 +1,17 @@
+{
+  "matrix": [
+    {"surface": "composer upload intake/rail/send gate/retry (fleet40 UPG-1)", "fleet40": "fail", "fleet44": "fixed-static", "evidence": "main.rs:18846,18883-18886 real facts; 18544-18603 rail projection; 18990 Attachments slot arm; 5076-5084 retry/remove; input_bar.rs:425-437,484-506 oracle-mirroring gate; main.rs:1955-2046 attachment wire content"},
+    {"surface": "fileUploads/upload access", "fleet40": "fail", "fleet44": "fixed-static", "evidence": "main.rs:11753-11756 remoteAccess global fileUploads/upload drives composer_upload_denied"},
+    {"surface": "session/prompt + session/cancel access", "fleet40": "fail", "fleet44": "residual", "defect_id": "D1", "evidence": "main.rs:18881-18882 hardcoded prompt_denied/cancel_denied false vs oracle InputBar.tsx:62-64"},
+    {"surface": "image non-ready upload service rejection", "fleet40": "fail", "fleet44": "residual", "defect_id": "D2", "evidence": "service.rs:483-495, main.rs:2004-2030 inline fallback vs oracle service.ts:252-264 uploadFor throw"},
+    {"surface": "stale retry progress isolation", "fleet40": "fail", "fleet44": "residual", "defect_id": "D3", "evidence": "service.rs:827-839 progress closure lacks current-token identity vs oracle service.ts:394-396"},
+    {"surface": "acceptance race", "fleet40": "fail", "fleet44": "fixed-static", "evidence": "main.rs:13242-13320 on_accept channel raced with prompt completion; begin_submission echo registration 1872-1897"},
+    {"surface": "echo retirement attachment ownership", "fleet40": "fail", "fleet44": "residual-mitigated", "defect_id": "D4", "evidence": "main.rs:1889 on_retire None; attachments released at admission 13322-13326 vs oracle service.ts:285-319"},
+    {"surface": "disposal quiescence", "fleet40": "fail", "fleet44": "residual-mitigated", "defect_id": "D5", "evidence": "service.rs:687-702 no await; late writes unreachable due to operations drain + token checks"},
+    {"surface": "continuable subagent image inline semantics", "fleet40": "n/a", "fleet44": "new-defect", "defect_id": "D6", "evidence": "main.rs:11890 create_drafts upload_images hardcoded true vs oracle apply.ts:527-528 ordinary = subagent === null"},
+    {"surface": "non-continuable subagent + picker intake gates", "fleet40": "n/a", "fleet44": "new-defect", "defect_id": "D7", "evidence": "main.rs:12356-12359 /file picker path and 11841-11844 add_composer_draft_files lack subagent/locked/busy gates vs oracle InputBar.tsx:248-249"},
+    {"surface": "file-upload host gates (exact Session, rollback, subagent, byte limit)", "fleet40": "pass-static", "fleet44": "pass-static", "evidence": "u167a/host.rs:31-46,165,190-193"},
+    {"surface": "raw upload HTTP gates", "fleet40": "pass-static", "fleet44": "pass-static", "evidence": "u167a/http.rs:80-84,93-94,104-105,167"},
+    {"surface": "cross-session draft movement/rebind", "fleet40": "pass-static", "fleet44": "pass-static", "evidence": "u121a/apply.rs:464-501"}
+  ]
+}

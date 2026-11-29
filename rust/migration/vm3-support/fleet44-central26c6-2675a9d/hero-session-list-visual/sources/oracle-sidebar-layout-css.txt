@@ -1,0 +1,35 @@
+# oracle SidebarRoot.module.css lines 9-26
+     9	.root {
+    10	  --dsh-sidebar-inline-padding: 8px;
+    11	  --dsh-sidebar-row-padding: 12px;
+    12	  --dsh-sidebar-label-gap: 6px;
+    13	  --dsh-sidebar-paint-inset: 3px;
+    14	  display: flex;
+    15	  flex-direction: column;
+    16	  height: 100%;
+    17	  padding: 6px var(--dsh-sidebar-inline-padding);
+    18	  box-sizing: border-box;
+    19	  background: var(--dsw-specific-sidebar-fill);
+    20	  color: var(--dsw-alias-label-primary);
+    21	  font-size: 14px;
+    22	  /* The sidebar is elevated above the conversation surface, so a revealed
+    23	     scrollbar uses the l2 pair. .quietBars hides it without changing layout. */
+    24	  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+    25	  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+    26	}
+
+# oracle WorkspaceBrowser.module.css lines 387-400
+   387	/* Rows keep their natural height inside the list seat's scroller. */
+   388	.list {
+   389	  flex: 1;
+   390	  min-height: 0;
+   391	  overflow: visible;
+   392	  /* Clears the shell's bottom fade at the end of the list. */
+   393	  padding-bottom: 16px;
+   394	}
+   395	
+   396	.flatList > * + *,
+   397	.searchTree > [role='treeitem'] + [role='treeitem'],
+   398	.groupSection > * + * {
+   399	  margin-top: 2px;
+   400	}

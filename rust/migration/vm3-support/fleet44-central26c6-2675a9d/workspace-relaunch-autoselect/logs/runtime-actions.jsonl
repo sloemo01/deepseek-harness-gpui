@@ -1,0 +1,24 @@
+{"action": "binary_verification", "actual": {"mtime_epoch": 1795929583.028807, "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8", "size": 57649424}, "expected": {"mtime": "2026-11-29T05:19:43.028807+00:00", "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8", "size": 57649424}, "utc": "2026-11-29T05:31:44.249974Z", "verified": true}
+{"action": "runtime_lock_wait", "owner": "lane=settings-chat-effects-popovers; pid=46918; acquired=2026-11-29T05:31:32Z; ", "utc": "2026-11-29T05:31:44.250567Z"}
+{"action": "runtime_lock_wait", "owner": "lane=terminal-basic-lifecycle-residual; pid=46970; acquired=2026-11-29T05:31:52Z; ", "utc": "2026-11-29T05:31:54.539387Z"}
+{"action": "runtime_lock_wait", "owner": "lane=terminal-basic-lifecycle-residual; pid=46970; acquired=2026-11-29T05:31:52Z; ", "utc": "2026-11-29T05:32:04.823343Z"}
+{"action": "runtime_lock_wait", "owner": "lane=choose-workspace-picker pid=31380 token=1795929904943470000; acquired=2026-11-29T05:32:12.021065Z; ", "utc": "2026-11-29T05:32:15.114740Z"}
+{"action": "runtime_lock_acquired", "pid": 49931, "utc": "2026-11-29T05:32:24.332919Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui", "cwd": "/tmp/dsh44-workspace-relaunch-autoselect-runtime/workspace", "pid": 51262, "round": "round1", "utc": "2026-11-29T05:32:24.353843Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "round": "round1", "utc": "2026-11-29T05:32:24.709090Z"}
+{"action": "screenshot", "bytes": 70525, "captured_at": "2026-11-29T05:32:25.077723Z", "file": "screenshots/01-round1-ready.png", "raw": "185|51262|dsh-gpui|160|190|1280|820", "sha256": "f03ed33cc09c316c3555cc2d2804cbc5301abbad803d742012b4b27a2ca0f04c", "utc": "2026-11-29T05:32:25.077900Z", "window_id": "185"}
+{"action": "window_metrics", "h": 820, "round": "round1", "utc": "2026-11-29T05:32:25.445068Z", "w": 1280, "x": 160, "y": 190}
+{"action": "typed_prompt", "round": "round1", "utc": "2026-11-29T05:32:26.087495Z", "x": 800, "y": 665}
+{"action": "submit_key", "round": "round1", "utc": "2026-11-29T05:32:26.398166Z"}
+{"action": "screenshot", "bytes": 62689, "captured_at": "2026-11-29T05:32:32.734844Z", "file": "screenshots/02-round1-after-submit.png", "raw": "185|51262|dsh-gpui|160|190|1280|820", "sha256": "d9c0ad3c9c04c5aec36bd6337fed6c1ccf47cc05752de1531360f701ba7973ec", "utc": "2026-11-29T05:32:32.735141Z", "window_id": "185"}
+{"action": "quit_requested", "pid": 51262, "round": "round1", "utc": "2026-11-29T05:32:32.977928Z"}
+{"action": "process_finished", "exit": 0, "round": "round1", "utc": "2026-11-29T05:32:33.285902Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui", "cwd": "/tmp/dsh44-workspace-relaunch-autoselect-runtime/workspace", "pid": 51530, "round": "round2", "utc": "2026-11-29T05:32:33.287314Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "round": "round2", "utc": "2026-11-29T05:32:33.643949Z"}
+{"action": "screenshot", "bytes": 62689, "captured_at": "2026-11-29T05:32:33.966070Z", "file": "screenshots/03-round2-at-backend-ready.png", "raw": "191|51530|dsh-gpui|160|190|1280|820", "sha256": "d9c0ad3c9c04c5aec36bd6337fed6c1ccf47cc05752de1531360f701ba7973ec", "utc": "2026-11-29T05:32:33.966210Z", "window_id": "191"}
+{"action": "screenshot", "bytes": 62689, "captured_at": "2026-11-29T05:32:35.382921Z", "file": "screenshots/04-round2-hydrated-early.png", "raw": "191|51530|dsh-gpui|160|190|1280|820", "sha256": "d9c0ad3c9c04c5aec36bd6337fed6c1ccf47cc05752de1531360f701ba7973ec", "utc": "2026-11-29T05:32:35.383043Z", "window_id": "191"}
+{"action": "screenshot", "bytes": 62689, "captured_at": "2026-11-29T05:32:40.744301Z", "file": "screenshots/05-round2-hydrated-settled.png", "raw": "191|51530|dsh-gpui|160|190|1280|820", "sha256": "d9c0ad3c9c04c5aec36bd6337fed6c1ccf47cc05752de1531360f701ba7973ec", "utc": "2026-11-29T05:32:40.744449Z", "window_id": "191"}
+{"action": "quit_requested", "pid": 51530, "round": "round2", "utc": "2026-11-29T05:32:41.030394Z"}
+{"action": "process_finished", "exit": 0, "round": "round2", "utc": "2026-11-29T05:32:41.335392Z"}
+{"action": "finish", "runtime_state_removed": true, "status": "runtime-complete", "utc": "2026-11-29T05:32:41.408101Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T05:32:41.408355Z"}

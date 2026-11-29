@@ -1,0 +1,21 @@
+# Exact principal commands run by lane workspace-search-locale-residual (validation/evidence only)
+date -u +%Y-%m-%dT%H:%M:%SZ
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/workspace-search-locale-residual
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H%n%cd%n%s' --date=iso-strict 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# Exact-candidate reads (no branch switch and no checkout mutation); representative:
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs > /tmp/dsh44-wsl-src/rust_crates_client_ui-sidebar-files_src_units_u162a_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs > /tmp/dsh44-wsl-src/rust_crates_client_ui-sidebar-files_src_units_u162a_locales.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/workspace_files.rs > /tmp/dsh44-wsl-src/rust_apps_dsh-gpui_src_workspace_files.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs > /tmp/dsh44-wsl-src/rust_apps_dsh-gpui_src_main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/workspace-files/src/units/u008b/mod.rs > /tmp/dsh44-wsl-src/rust_crates_api_workspace-files_src_units_u008b_mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/crates/client/ui-sidebar-files rust/apps/dsh-gpui/src/workspace_files.rs rust/apps/dsh-gpui/src/main.rs
+python3 compare_sidebar_files_locales.py /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/locales.ts /tmp/dsh44-wsl-src/rust_crates_client_ui-sidebar-files_src_units_u162a_locales.rs > sidebar-files-locale-diff.json
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%m %Sm %z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+bash capture-runtime.sh   # internally performs atomic mkdir /tmp/dsh44-runtime-lock before any dsh/dsh-gpui launch
+# plus read-only grep/sed/nl inspection of oracle files under /Users/devin/repos/deepseek-harness and exact-commit copies under /tmp/dsh44-wsl-src
+commands_written_at=2026-11-29T05:33:10Z
+rm -rf /tmp/dsh44-wsl-src /tmp/dsh44-wsl-runtime  # own temp extraction/runtime scope only; cleanup at 2026-11-29T05:39:08Z

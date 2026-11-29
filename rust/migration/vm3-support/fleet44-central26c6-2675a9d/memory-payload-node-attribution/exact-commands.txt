@@ -1,0 +1,33 @@
+# Exact validation commands (artifact paths abbreviated as $ART; no product source edited)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/memory-payload-node-attribution
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%N|%Sm|%z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh/src/runtime_boot.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh/src/assets/legacy-payload-materializer.mjs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/cordis/src/js_bridge/node_worker.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs rust/apps/dsh/src/runtime_boot.rs rust/crates/cordis/src/js_bridge/node_worker.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'max-old-space-size|max_semi_space|max-semi-space' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh rust/crates/cordis/src/js_bridge rust/apps/dsh-gpui
+git -C /Users/devin/dsh41-integrated-build rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+ls -ld /Users/devin/dsh41-integrated-build
+
+# Runtime serialization and launch; run_measurement_locked.sh used atomic mkdir only, never removal of another owner:
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/memory-payload-node-attribution/run_measurement_locked.sh
+# Inside the locked script:
+python3 $ART/measure_memory.py --shell /Users/devin/dsh-fleet44-runtime/dsh-gpui --artifact $ART --isolated /tmp/dsh44-memory-payload-node-attribution-profile --duration 105 --interval 1
+python3 $ART/analyze_memory.py $ART
+# measure_memory.py launch environment exactly:
+#   HOME=/tmp/dsh44-memory-payload-node-attribution-profile/os-home
+#   DSH_HOME=/tmp/dsh44-memory-payload-node-attribution-profile/dsh-home
+#   DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh44-memory-payload-node-attribution-profile/instance
+#   NPM_CONFIG_CACHE=/tmp/dsh44-memory-payload-node-attribution-profile/npm-cache
+#   DSH_REPORT_JS_RESIDENCY=1 RUST_LOG=info
+#   cwd=/tmp
+#   argv=[/Users/devin/dsh-fleet44-runtime/dsh-gpui]
+
+# Post-cleanup verification:
+ps -p 36418,36421,37818,37826 -o pid,ppid,stat,etime,rss,comm,args
+ls -d /tmp/dsh44-memory-payload-node-attribution-profile

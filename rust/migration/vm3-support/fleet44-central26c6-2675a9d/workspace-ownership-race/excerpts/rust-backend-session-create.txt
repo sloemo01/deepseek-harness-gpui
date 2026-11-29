@@ -1,0 +1,271 @@
+  4320	        }
+  4321	        encode(SessionSearchValue { items, has_more })
+  4322	    }
+  4323	
+  4324	    async fn resolve_session_create(
+  4325	        &self,
+  4326	        requested: Option<&str>,
+  4327	        cwd: &str,
+  4328	        reusable: impl Fn(&str) -> bool,
+  4329	    ) -> Result<SessionCreateResolution, RemoteFailure> {
+  4330	        let Some(named) = requested else {
+  4331	            return Ok(SessionCreateResolution::Create(minted_session_id()));
+  4332	        };
+  4333	        let id = CoreSessionId::from(named);
+  4334	        let (header, events, materialized) =
+  4335	            if let Some(session) = self.runtime.materialized_session(&id) {
+  4336	                (session.header(), session.events(), true)
+  4337	            } else {
+  4338	                match self.runtime.inspect_session(&id).await {
+  4339	                    Ok(inspection) => (inspection.meta, inspection.events, false),
+  4340	                    Err(SessionPersistenceRuntimeError::NotFound(_)) => {
+  4341	                        return Ok(SessionCreateResolution::Create(id));
+  4342	                    }
+  4343	                    Err(error) => {
+  4344	                        return Err(failure("session/create-failed", error.to_string()));
+  4345	                    }
+  4346	                }
+  4347	            };
+  4348	        if header.origin.is_some() {
+  4349	            let mut details = serde_json::Map::new();
+  4350	            details.insert(
+  4351	                "reason".into(),
+  4352	                json!("use subagent delivery for this child session"),
+  4353	            );
+  4354	            return Err(RemoteFailure::with_details(
+  4355	                "session/agent-busy",
+  4356	                format!("session \"{named}\" is owned by subagent routing"),
+  4357	                details,
+  4358	            ));
+  4359	        }
+  4360	        if header.cwd.as_deref() != Some(cwd) {
+  4361	            let message = match &header.cwd {
+  4362	                Some(existing) => {
+  4363	                    format!("session \"{named}\" belongs to \"{existing}\", not \"{cwd}\"")
+  4364	                }
+  4365	                None => format!(
+  4366	                    "session \"{named}\" records no cwd and cannot be adopted for \"{cwd}\""
+  4367	                ),
+  4368	            };
+  4369	            let mut details = serde_json::Map::new();
+  4370	            details.insert("sessionId".into(), json!(named));
+  4371	            details.insert("requestedCwd".into(), json!(cwd));
+  4372	            if let Some(existing) = &header.cwd {
+  4373	                details.insert("existingCwd".into(), json!(existing));
+  4374	            }
+  4375	            return Err(RemoteFailure::with_details(
+  4376	                "session/conflict",
+  4377	                message,
+  4378	                details,
+  4379	            ));
+  4380	        }
+  4381	        if !reusable(named) || events.iter().any(|event| event.kind == "turn/start") {
+  4382	            return Ok(SessionCreateResolution::Create(minted_session_id()));
+  4383	        }
+  4384	        if !materialized {
+  4385	            match self.runtime.resume_session(&id).await {
+  4386	                Ok(session) => {
+  4387	                    if session
+  4388	                        .events()
+  4389	                        .iter()
+  4390	                        .any(|event| event.kind == "turn/start")
+  4391	                    {
+  4392	                        return Ok(SessionCreateResolution::Create(minted_session_id()));
+  4393	                    }
+  4394	                }
+  4395	                Err(SessionPersistenceRuntimeError::AlreadyOwned(_)) => {
+  4396	                    let Some(session) = self.runtime.materialized_session(&id) else {
+  4397	                        return Ok(SessionCreateResolution::Create(minted_session_id()));
+  4398	                    };
+  4399	                    if session
+  4400	                        .events()
+  4401	                        .iter()
+  4402	                        .any(|event| event.kind == "turn/start")
+  4403	                    {
+  4404	                        return Ok(SessionCreateResolution::Create(minted_session_id()));
+  4405	                    }
+  4406	                }
+  4407	                Err(error) => {
+  4408	                    return Err(failure("session/create-failed", error.to_string()));
+  4409	                }
+  4410	            }
+  4411	        }
+  4412	        Ok(SessionCreateResolution::Reuse {
+  4413	            id,
+  4414	            current_agent_preset: recorded_agent_preset(&header, &events),
+  4415	        })
+  4416	    }
+  4417	
+  4418	    async fn session_create(&self, request: SessionCreateRequest) -> Result<Value, RemoteFailure> {
+  4419	        if request.workspace_id.is_some() && request.cwd.is_some() {
+  4420	            return Err(bad_request(
+  4421	                "session.create accepts workspaceId or cwd, not both",
+  4422	            ));
+  4423	        }
+  4424	        let workspace = if let Some(workspace_id) = &request.workspace_id {
+  4425	            let id =
+  4426	                dsh_workspace_workspace::units::u036b::WorkspaceId::from(workspace_id.as_str());
+  4427	            Some(
+  4428	                self.workspace
+  4429	                    .get(&id)
+  4430	                    .ok_or_else(|| session_workspace_not_found(workspace_id.as_str()))?,
+  4431	            )
+  4432	        } else {
+  4433	            None
+  4434	        };
+  4435	        let cwd = workspace
+  4436	            .as_ref()
+  4437	            .map(|workspace| workspace.path())
+  4438	            .or_else(|| request.cwd.clone())
+  4439	            .unwrap_or_else(|| self.cwd.clone());
+  4440	        tokio::fs::create_dir_all(&cwd).await.map_err(|error| {
+  4441	            internal(format!(
+  4442	                "failed to ensure project directory \"{cwd}\": {error}"
+  4443	            ))
+  4444	        })?;
+  4445	        let cwd = tokio::fs::canonicalize(&cwd)
+  4446	            .await
+  4447	            .map_err(|error| {
+  4448	                internal(format!(
+  4449	                    "failed to ensure project directory \"{cwd}\": {error}"
+  4450	                ))
+  4451	            })?
+  4452	            .display()
+  4453	            .to_string();
+  4454	        if !tokio::fs::metadata(&cwd)
+  4455	            .await
+  4456	            .map_err(|error| internal(format!("session cwd '{cwd}' is unavailable: {error}")))?
+  4457	            .is_dir()
+  4458	        {
+  4459	            return Err(internal(format!(
+  4460	                "failed to ensure project directory \"{cwd}\": path is not a directory"
+  4461	            )));
+  4462	        }
+  4463	        let _create_guard = self.session_create_lock.lock().await;
+  4464	        let reusable = |session_id: &str| {
+  4465	            !self
+  4466	                .workspace
+  4467	                .archived_session_ids()
+  4468	                .iter()
+  4469	                .any(|id| id.as_str() == session_id)
+  4470	                && workspace.as_ref().is_none_or(|workspace| {
+  4471	                    workspace
+  4472	                        .session_ids()
+  4473	                        .iter()
+  4474	                        .any(|id| id.as_str() == session_id)
+  4475	                })
+  4476	        };
+  4477	        let resolution = self
+  4478	            .resolve_session_create(
+  4479	                request.session_id.as_ref().map(|id| id.as_str()),
+  4480	                &cwd,
+  4481	                reusable,
+  4482	            )
+  4483	            .await?;
+  4484	        let (id, reused, current_agent_preset) = match resolution {
+  4485	            SessionCreateResolution::Create(id) => (id, false, None),
+  4486	            SessionCreateResolution::Reuse {
+  4487	                id,
+  4488	                current_agent_preset,
+  4489	            } => (id, true, current_agent_preset),
+  4490	        };
+  4491	        let mut response_agent_preset = request.agent_preset.clone();
+  4492	        if reused {
+  4493	            if response_agent_preset.is_none() {
+  4494	                response_agent_preset = current_agent_preset.clone();
+  4495	            }
+  4496	            if let Some(target) = request.agent_preset.as_deref()
+  4497	                && current_agent_preset.as_deref() != Some(target)
+  4498	            {
+  4499	                let (_, events) = self.read_session(id.as_str()).await?;
+  4500	                let item = event(
+  4501	                    "agent-preset/selected",
+  4502	                    events.len() as u64,
+  4503	                    json!({"agentPreset": target}),
+  4504	                )?;
+  4505	                self.append_events(id.as_str(), vec![item]).await?;
+  4506	                response_agent_preset = Some(target.to_owned());
+  4507	            }
+  4508	        }
+  4509	        if !reused {
+  4510	            let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
+  4511	            header.cwd = Some(cwd);
+  4512	            header.agent_preset = request.agent_preset.clone();
+  4513	            if let Some(cwd) = &header.cwd {
+  4514	                self.session_cwds
+  4515	                    .lock()
+  4516	                    .expect("terminal session cwd map poisoned")
+  4517	                    .insert(id.as_str().to_owned(), cwd.clone());
+  4518	            }
+  4519	            header
+  4520	                .validate(Some(&id))
+  4521	                .map_err(|error| bad_request(error.to_string()))?;
+  4522	            let session = self
+  4523	                .runtime
+  4524	                .create_session(header.clone())
+  4525	                .await
+  4526	                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+  4527	            self.runtime
+  4528	                .flush_session(&session)
+  4529	                .await
+  4530	                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+  4531	            self.forward_live_session_events(id.as_str());
+  4532	            self.remember_stored_header(&header);
+  4533	        }
+  4534	
+  4535	        if let Some(workspace) = &workspace {
+  4536	            workspace
+  4537	                .attach_session(WorkspaceSessionId::from(id.as_str()))
+  4538	                .await
+  4539	                .map_err(|error| {
+  4540	                    let mut details = serde_json::Map::new();
+  4541	                    details.insert("sessionId".into(), json!(id.as_str()));
+  4542	                    details.insert("workspaceId".into(), json!(workspace.id.as_str()));
+  4543	                    RemoteFailure::with_details(
+  4544	                        "session/workspace-attach-failed",
+  4545	                        format!(
+  4546	                            "session \"{}\" was created but could not attach to workspace \"{}\": {error}",
+  4547	                            id.as_str(),
+  4548	                            workspace.id.as_str()
+  4549	                        ),
+  4550	                        details,
+  4551	                    )
+  4552	                })?;
+  4553	            self.emit_workspace_upsert(workspace);
+  4554	        }
+  4555	        encode(SessionCreateValue {
+  4556	            session_id: id.as_str().into(),
+  4557	            agent_preset: response_agent_preset,
+  4558	        })
+  4559	    }
+  4560	
+  4561	    async fn session_rename(&self, request: SessionRenameRequest) -> Result<Value, RemoteFailure> {
+  4562	        if request.title.trim().is_empty() {
+  4563	            return Err(bad_request("session/rename requires a non-empty title"));
+  4564	        }
+  4565	        let (_header, events) = self.read_session(request.session_id.as_str()).await?;
+  4566	        let seq = events.len() as u64;
+  4567	        let item = event(
+  4568	            "session/title",
+  4569	            seq,
+  4570	            json!({"title":request.title,"messageSeqs":[],"source":{"kind":"user"}}),
+  4571	        )?;
+  4572	        self.append_events(request.session_id.as_str(), vec![item])
+  4573	            .await?;
+  4574	        encode(SessionRenameValue {
+  4575	            title: request.title,
+  4576	            seq: seq as i64,
+  4577	        })
+  4578	    }
+  4579	
+  4580	    async fn session_prompt(
+  4581	        &self,
+  4582	        request: SessionPromptRequest,
+  4583	        invocation: Option<&dsh_api_gateway::units::u001::gateway::GatewayInvocation>,
+  4584	    ) -> Result<Value, RemoteFailure> {
+  4585	        if let Some(serving) = self.command_serving() {
+  4586	            // The command plane carries no cancellation token of its own, so
+  4587	            // the carrier signal propagates as the admission-time cancellation
+  4588	            // bit exactly where the oracle performs its `throwIfAborted` gate.
+  4589	            let signal = dsh_api_session_controller::units::u003::remote::CancelToken::new();
+  4590	            let principal = match invocation {

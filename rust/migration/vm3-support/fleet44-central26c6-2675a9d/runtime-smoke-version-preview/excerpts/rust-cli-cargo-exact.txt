@@ -1,0 +1,13 @@
+     1	[package]
+     2	name = "dsh-app-cli"
+     3	version = "0.0.0"
+     4	edition = "2024"
+     5	license = "MIT"
+     6	publish = false
+     7	
+     8	[dependencies]
+     9	dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
+    10	dsh-boot-cmdline = { path = "../../crates/boot/cmdline" }
+    11	dsh-cordis = { path = "../../crates/cordis" }
+    12	dsh-prelude = { path = "../../crates/prelude" }
+    13	tempfile = "3"

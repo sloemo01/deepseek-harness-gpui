@@ -1,0 +1,76 @@
+   600	    });
+   601	}
+   602	
+   603	fn register_unary(
+   604	    dispatcher: &mut TypertGatewayDispatcher,
+   605	    namespace: &str,
+   606	    method: &str,
+   607	    parameters: Vec<&str>,
+   608	    function: UnitHandlerFn,
+   609	) {
+   610	    dispatcher.register(RegisteredRemoteMethod {
+   611	        descriptor: descriptor(namespace, method, parameters, false),
+   612	        resources: Vec::new(),
+   613	        handler: Arc::new(UnaryHandler { function }),
+   614	    });
+   615	}
+   616	
+   617	fn register_commands_execute(
+   618	    dispatcher: &mut TypertGatewayDispatcher,
+   619	    backend: Arc<BrowserBackend>,
+   620	) {
+   621	    dispatcher
+   622	        .providers
+   623	        .register_lookup(Arc::new(CommandsAgentLookupProvider {
+   624	            backend: backend.clone(),
+   625	        }));
+   626	    let mut descriptor = descriptor("commands", "execute", vec![], false);
+   627	    descriptor.cancellation = true;
+   628	    descriptor.parameters = vec![
+   629	        InvocationParameterDescriptor {
+   630	            name: "agent".to_owned(),
+   631	            wire: "agentId".to_owned(),
+   632	            source: InvocationParameterSource::Lookup,
+   633	            lookup: Some("agent".to_owned()),
+   634	            codec: TypertCodec::SrcJson,
+   635	            accepts_undefined: false,
+   636	        },
+   637	        parameter("line"),
+   638	        parameter("submittedAttachments"),
+   639	    ];
+   640	    dispatcher.register(RegisteredRemoteMethod {
+   641	        descriptor,
+   642	        resources: Vec::new(),
+   643	        handler: Arc::new(UnaryHandler {
+   644	            function: Arc::new(move |args, invocation| {
+   645	                let backend = backend.clone();
+   646	                Box::pin(async move {
+   647	                    let agent_id = decode(&args, 0, "commands/execute agentId")?;
+   648	                    let line = decode(&args, 1, "commands/execute line")?;
+   649	                    let submitted_attachments =
+   650	                        decode(&args, 2, "commands/execute submittedAttachments")?;
+   651	                    backend
+   652	                        .commands_execute(
+   653	                            agent_id,
+   654	                            line,
+   655	                            submitted_attachments,
+   656	                            invocation.signal.clone(),
+   657	                        )
+   658	                        .await
+   659	                })
+   660	            }),
+   661	        }),
+   662	    });
+   663	}
+   664	
+   665	fn register_unary_cancellable(
+   666	    dispatcher: &mut TypertGatewayDispatcher,
+   667	    namespace: &str,
+   668	    method: &str,
+   669	    parameters: Vec<&str>,
+   670	    function: UnitHandlerFn,
+   671	) {
+   672	    let mut descriptor = descriptor(namespace, method, parameters, false);
+   673	    descriptor.cancellation = true;
+   674	    dispatcher.register(RegisteredRemoteMethod {
+   675	        descriptor,

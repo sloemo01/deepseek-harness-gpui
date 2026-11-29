@@ -1,0 +1,211 @@
+   146	pub(crate) fn dialog_layer(
+   147	    content: impl IntoElement,
+   148	    width: f32,
+   149	    dismissible: bool,
+   150	    window: &Window,
+   151	    cx: &App,
+   152	    close: impl Fn(&mut Window, &mut App) + 'static,
+   153	) -> impl IntoElement {
+   154	    let viewport = window.viewport_size();
+   155	    let p = cx.theme().palette;
+   156	    let compact = viewport.width <= px(560.);
+   157	    let close = Rc::new(close);
+   158	    let backdrop = close.clone();
+   159	    let panel = div()
+   160	        .id("models-dialog-panel")
+   161	        .w(px(width).min((viewport.width - px(32.)).max(px(0.))))
+   162	        .max_h((viewport.height - px(32.)).max(px(0.)))
+   163	        .overflow_y_scroll()
+   164	        .rounded(px(radius::PANEL))
+   165	        .p(px(if compact { 24. } else { 28. }))
+   166	        .bg(p.alias_bg_layer_2)
+   167	        .shadow(cx.theme().elevation_prominent(p.alias_border_l3))
+   168	        .text_color(p.alias_label_primary)
+   169	        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+   170	        .child(content);
+   171	    let screen = div()
+   172	        .id("models-dialog-layer")
+   173	        .w(viewport.width)
+   174	        .h(viewport.height)
+   175	        .flex()
+   176	        .items_center()
+   177	        .justify_center()
+   178	        .bg(p.alias_bg_mask_1)
+   179	        .occlude()
+   180	        .tab_group()
+   181	        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+   182	            if dismissible {
+   183	                backdrop(window, cx);
+   184	            }
+   185	            cx.stop_propagation();
+   186	        })
+   187	        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+   188	            match event.keystroke.key.as_str() {
+   189	                "escape" => {
+   190	                    if dismissible {
+   191	                        close(window, cx);
+   192	                    }
+   193	                }
+   194	                "tab" => {
+   195	                    if event.keystroke.modifiers.shift {
+   196	                        window.focus_prev();
+   197	                    } else {
+   198	                        window.focus_next();
+   199	                    }
+   200	                }
+   201	                _ => return,
+   202	            }
+   203	            cx.stop_propagation();
+   204	        })
+   205	        .child(panel);
+   206	    div().absolute().top(px(0.)).left(px(0.)).child(
+   207	        gpui::deferred(
+   208	            gpui::anchored()
+   209	                .position(gpui::point(px(0.), px(0.)))
+   210	                .child(screen),
+   211	        )
+   212	        .with_priority(4),
+   213	    )
+   214	}
+   215	
+   216	/// Blocking onboarding chrome. The shell mounts it in its overlay seat and keeps the app
+   217	/// subtree inert while the step is visible (including keyboard commands and tab stops).
+   218	pub fn onboarding_modal(
+   219	    title: String,
+   220	    title_focus: Option<&FocusHandle>,
+   221	    body: impl IntoElement,
+   222	    window: &Window,
+   223	    cx: &App,
+   224	) -> impl IntoElement {
+   225	    let mut title = div()
+   226	        .id("onboarding-title")
+   227	        .text_size(px(20.))
+   228	        .line_height(px(28.))
+   229	        .font_weight(gpui::FontWeight::MEDIUM)
+   230	        .child(title);
+   231	    if let Some(focus) = title_focus {
+   232	        title = title.track_focus(focus);
+   233	    }
+   234	    dialog_layer(
+   235	        div().flex().flex_col().gap(px(8.)).child(title).child(body),
+   236	        600.,
+   237	        false,
+   238	        window,
+   239	        cx,
+   240	        |_, _| {},
+   241	    )
+   242	}
+   650	        window: &mut Window,
+   651	        cx: &mut Context<Self>,
+   652	    ) {
+   653	        if self.finished {
+   654	            return;
+   655	        }
+   656	        if acknowledged_version == Some(WELCOME_VERSION) {
+   657	            self.finish(cx);
+   658	            return;
+   659	        }
+   660	        if self.status != WelcomeStatus::Saving {
+   661	            self.status = status;
+   662	        }
+   663	        if self.status == WelcomeStatus::Idle && !self.load_requested {
+   664	            self.load_requested = true;
+   665	            self.host.load();
+   666	        }
+   667	        if self.visible() && !self.focus_requested {
+   668	            self.focus_requested = true;
+   669	            let focus = self.title.clone();
+   670	            window.defer(cx, move |window, _| focus.focus(window));
+   671	        }
+   672	        cx.notify();
+   673	    }
+   674	
+   675	    fn finish(&mut self, cx: &mut Context<Self>) {
+   676	        if !self.finished {
+   677	            self.finished = true;
+   678	            cx.emit(OnboardingComplete);
+   679	            cx.notify();
+   680	        }
+   681	    }
+   682	
+   683	    fn acknowledge(&mut self, cx: &mut Context<Self>) {
+   684	        if !self.visible() || self.status == WelcomeStatus::Saving {
+   685	            return;
+   686	        }
+   687	        self.status = WelcomeStatus::Saving;
+   688	        cx.notify();
+   689	        let host = self.host.clone();
+   690	        cx.spawn(async move |view, cx| {
+   691	            let acknowledged = host
+   692	                .acknowledge(WELCOME_NAMESPACE, WELCOME_ACK_FIELD, WELCOME_VERSION)
+   693	                .await;
+   694	            let _ = view.update(cx, |view, cx| {
+   695	                if acknowledged {
+   696	                    view.finish(cx);
+   697	                } else {
+   698	                    view.status = WelcomeStatus::Error;
+   699	                    cx.notify();
+   700	                }
+   701	            });
+   702	        })
+   703	        .detach();
+   704	    }
+   705	}
+   706	
+   707	impl Render for WelcomeNotice {
+   708	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   709	        let mut root = div();
+   710	        if !self.visible() {
+   711	            return root;
+   712	        }
+   713	        let p = cx.theme().palette;
+   714	        let copy = ModelsCopy::current(cx);
+   715	        let paragraphs = copy.text("welcomeBody");
+   716	        let mut body = div().child(
+   717	            div()
+   718	                .flex()
+   719	                .flex_col()
+   720	                .gap(px(12.))
+   721	                .text_size(px(14.))
+   722	                .line_height(px(24.))
+   723	                .text_color(p.alias_label_secondary)
+   724	                .children(paragraphs.split("\n\n").map(|s| div().child(s.to_owned()))),
+   725	        );
+   726	        if self.status == WelcomeStatus::Error {
+   727	            body = body.child(
+   728	                div()
+   729	                    .mt(px(16.))
+   730	                    .text_size(px(14.))
+   731	                    .line_height(px(22.))
+   732	                    .text_color(p.alias_state_error_primary)
+   733	                    .child(copy.text("welcomeError")),
+   734	            );
+   735	        }
+   736	        let weak = cx.weak_entity();
+   737	        let small = window.viewport_size().width <= px(560.);
+   738	        body = body.child(
+   739	            div().flex().justify_end().mt(px(24.)).child(
+   740	                button(
+   741	                    copy.text("welcomeContinue"),
+   742	                    &self.action,
+   743	                    self.status == WelcomeStatus::Saving,
+   744	                    true,
+   745	                    cx,
+   746	                    move |_, cx| {
+   747	                        let _ = weak.update(cx, |view, cx| view.acknowledge(cx));
+   748	                    },
+   749	                )
+   750	                .min_w(px(120.))
+   751	                .when(small, |button| button.w_full()),
+   752	            ),
+   753	        );
+   754	        root = root.child(onboarding_modal(
+   755	            copy.text("welcomeTitle"),
+   756	            Some(&self.title),
+   757	            body,
+   758	            window,
+   759	            cx,
+   760	        ));
+   761	        root
+   762	    }
+   763	}

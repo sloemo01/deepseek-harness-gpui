@@ -1,0 +1,50 @@
+--- rust/apps/dsh-gpui/src/main.rs 13336,13384 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+ 13336	    fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
+ 13337	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13338	            stop_trace("cancel dropped: no installed session");
+ 13339	            return;
+ 13340	        };
+ 13341	        if !self.runtime.read(cx).owns_session_generation(generation) {
+ 13342	            stop_trace(format!(
+ 13343	                "cancel dropped: stale generation={generation} current={}",
+ 13344	                self.runtime.read(cx).session_generation
+ 13345	            ));
+ 13346	            return;
+ 13347	        }
+ 13348	        stop_trace(format!("invoking session.cancel generation={generation}"));
+ 13349	        let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+ 13350	        self.runtime_handle.spawn(async move {
+ 13351	            let _ = done_tx.send(session.cancel().await);
+ 13352	        });
+ 13353	        let runtime_entity = self.runtime.clone();
+ 13354	        cx.spawn(async move |_, cx| {
+ 13355	            let outcome = done_rx.await;
+ 13356	            let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13357	                if !runtime.owns_session_generation(generation) {
+ 13358	                    return;
+ 13359	                }
+ 13360	                let failure = match outcome {
+ 13361	                    Ok(Ok(value)) if value.accepted => None,
+ 13362	                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+ 13363	                    Ok(Err(error)) => Some(error.to_string()),
+ 13364	                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
+ 13365	                };
+ 13366	                if let Some(failure) = failure {
+ 13367	                    stop_trace(format!("session.cancel failed: {failure}"));
+ 13368	                    runtime.error = Some(failure);
+ 13369	                    cx.notify();
+ 13370	                } else {
+ 13371	                    stop_trace("session.cancel accepted");
+ 13372	                }
+ 13373	            });
+ 13374	        })
+ 13375	        .detach();
+ 13376	    }
+ 13377	
+ 13378	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13379	        let generation = self.runtime.read(cx).session_generation;
+ 13380	        stop_trace(format!(
+ 13381	            "composer Stop event received generation={generation}"
+ 13382	        ));
+ 13383	        self.cancel_active_session(generation, cx);
+ 13384	    }

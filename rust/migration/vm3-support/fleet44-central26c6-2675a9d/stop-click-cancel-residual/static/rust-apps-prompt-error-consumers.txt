@@ -1,0 +1,7 @@
+candidate rust/apps prompt_error/promptError references:
+candidate rust/apps toast references near composer facts:
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:159:    open_toast::OpenInAppToastSource,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:163:        OpenTargetSpec, Report, toast::OpenInAppToast,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4462:    workspace_toast: Entity<WorkspaceToastView>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4526:    open_toast: Entity<OpenInAppToast>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18888:            toast: None,

@@ -1,0 +1,45 @@
+{
+  "runtime_status": "blocked_lock_contention",
+  "utc": "2026-11-29T05:37:16.703385Z",
+  "lock": "/tmp/dsh44-runtime-lock",
+  "first_lock_busy_observed": "2026-11-29T05:28:25.171266Z",
+  "last_lock_busy_observed_before_stop": "2026-11-29T05:37:05.090456Z",
+  "probe_attempts": [
+    {
+      "started_utc": "2026-11-29T05:28 approximate; first-pass log retained",
+      "poll_interval_seconds": 5,
+      "stopped_without_acquire": true
+    },
+    {
+      "started_utc": "2026-11-29T05:34:30.095321Z",
+      "poll_interval_seconds": 0.02,
+      "stopped_without_acquire": true
+    }
+  ],
+  "distinct_owner_transitions_observed": [
+    "lane=runtime-smoke-version-preview;pid=42204;acquired=2026-11-29T05:28:43.478090Z;",
+    "lane=right-sidebar-start-cards-residual;pid=27126;acquired=2026-11-29T05:29:00Z;",
+    "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;",
+    "lane=stop-click-cancel-residual;pid=46005;acquired=2026-11-29T05:30:38.363217Z;",
+    "lane=composer-submit-draft-paste;pid=46902;acquired=2026-11-29T05:31:27.371688Z;",
+    "lane=settings-chat-effects-popovers;pid=46918;acquired=2026-11-29T05:31:32Z;",
+    "lane=terminal-basic-lifecycle-residual;pid=46970;acquired=2026-11-29T05:31:52Z;",
+    "lane=choose-workspace-picker pid=31380 token=1795929904943470000;acquired=2026-11-29T05:32:12.021065Z;",
+    "lane=workspace-relaunch-autoselect;pid=49931;acquired=2026-11-29T05:32:24.332691Z;",
+    "lane=commands-catalog-residual;pid=51738;acquired=2026-11-29T05:32:41Z;",
+    "lane=composer-submit-draft-paste;pid=51054;acquired=2026-11-29T05:32:49.618980Z;",
+    "lane=right-sidebar-start-cards-residual;pid=45251;acquired=2026-11-29T05:33:04Z;",
+    "lane=stop-click-cancel-residual;pid=51887;acquired=2026-11-29T05:33:11.082146Z;",
+    "lane=commands-catalog-residual;pid=53605;acquired=2026-11-29T05:33:33Z;",
+    "lane=streaming-autoscroll-residual pid=53808 acquired=2026-11-29T05:33:41Z;",
+    "lane=streaming-autoscroll-residual pid=58509 acquired=2026-11-29T05:34:48.898207Z;",
+    "lane=streaming-autoscroll-residual pid=manual-cleanup acquired=2026-11-29T05:36:00Z;",
+    "lane=streaming-autoscroll-residual pid=61879 acquired=2026-11-29T05:35:43.439224Z;",
+    "lane=streaming-autoscroll-residual pid=manual-cleanup acquired=2026-11-29T05:38:00Z;",
+    "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z;"
+  ],
+  "owner_count_transitions_observed": 21,
+  "reason": "The shared mkdir lock was continuously owned by other fleet44 lanes. This lane never stole the lock and never launched dsh-gpui. Cross-lane exact-candidate screenshots captured minutes earlier are copied only as corroboration, with provenance in corroborating-runtime-provenance.json.",
+  "never_launched": true,
+  "never_stole_lock": true
+}

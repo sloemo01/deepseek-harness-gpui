@@ -1,0 +1,57 @@
+fleet44 memory-base-light exact command inventory (validation/evidence only)
+
+Artifact setup:
+  mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/memory-base-light
+
+Manifest/binary freshness:
+  cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+  shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+  stat -f '%N %Sm %z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+
+Exact-candidate static inspection (no branch switch, no checkout mutation):
+  git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+  git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+  git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/migration/fusion/oom-and-operational-issue-research.md
+  git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/migration/validation/memory-rss-harness/src/lib.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh/src/runtime_boot.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh/src/assets/legacy-payload-materializer.mjs
+  git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui merge-base --is-ancestor a6ec58c8840722c82817ba6f6a07eea63eb52d25 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+  git -C /Users/devin/repos/deepseek-harness-gpui merge-base --is-ancestor 5a80c31ca484a0ad30a4983a3f5f910250d4acb1 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+  git -C /Users/devin/repos/deepseek-harness-gpui merge-base --is-ancestor c835821de4773c718df86e53f1a9a4a05b96f9fb 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+  git -C /Users/devin/repos/deepseek-harness-gpui diff --stat b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/migration/validation/memory-rss-harness rust/migration/fusion/oom-and-operational-issue-research.md
+  git -C /Users/devin/dsh41-integrated-build rev-parse HEAD
+  git -C /Users/devin/dsh41-integrated-build status --short
+
+UI driver compilation (temporary binary outside artifacts; deleted after use):
+  swiftc -O /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/memory-base-light/ui-driver.swift -o /tmp/dsh44-memlight-ui-driver
+
+Serialized runtime measurement:
+  bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/memory-base-light/acquire-and-run.sh
+
+Inside acquire-and-run.sh:
+  mkdir /tmp/dsh44-runtime-lock    # atomic acquire only when absent; owner and pid files written inside
+  cd /Users/devin/dsh41-integrated-build
+  bash .../run-validation.sh
+  rm -f /tmp/dsh44-runtime-lock/owner /tmp/dsh44-runtime-lock/pid && rmdir /tmp/dsh44-runtime-lock  # only if owner is memory-base-light
+
+Inside run-validation.sh:
+  env HOME=/tmp/dsh44-memlight-profile/home python3 memory_gate.py \
+    --shell /Users/devin/dsh-fleet44-runtime/dsh-gpui \
+    --host /Users/devin/dsh-fleet44-runtime/dsh \
+    --instance /tmp/dsh44-memlight-profile/instance \
+    --startup-secs 45 --warmup-secs 5 --measure-secs 60 --light-use-secs 45 \
+    --out .../measure-raw.json
+  # memory_gate.py additionally sets DSH_DESKTOP_INSTANCE_DIR, DSH_DESKTOP_HOST,
+  # DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh41-integrated-build (exact clean candidate worktree),
+  # DSH_REPORT_JS_RESIDENCY=1, DSH_TRACE_JS_ACTIVATIONS=1.
+  /tmp/dsh44-memlight-ui-driver hover-grid/click/type ...  # light-use only after quiescent window
+  screencapture -x light-use-composer.png
+  screencapture -x light-use-end.png
+  du -sk /tmp/dsh44-memlight-profile and selected subdirectories (recorded in profile-size.txt)
+  rm -rf /tmp/dsh44-memlight-profile
+
+Post-run analysis/finalization:
+  python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/memory-base-light/analyze_memory.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/memory-base-light
+  python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/memory-base-light/finalize.py
+  rm -f /tmp/dsh44-memlight-ui-driver

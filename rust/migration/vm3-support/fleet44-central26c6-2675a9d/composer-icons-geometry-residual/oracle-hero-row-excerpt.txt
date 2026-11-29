@@ -1,0 +1,73 @@
+   118	          : workspaceLabel(cwd)))
+   119	  const chipTitle = storedChipTitle === undefined
+   120	    ? undefined
+   121	    : workspaceDisplayTitle(storedChipTitle, t('workspace.defaultName'))
+   122	
+   123	  const heroWorkspaceRow = (
+   124	    <div className={css.heroWorkspaceRow}>
+   125	      <WorkspaceChip
+   126	        buttonRef={pickerAnchor}
+   127	        label={chipTitle}
+   128	        menuOpen={pickerOpen}
+   129	        onClick={() => { setPickerOpen(open => !open) }}
+   130	        t={t}
+   131	      />
+   132	      {renderSlot('conversation.hero.workspace', {
+   133	        open: pickerOpen,
+   134	        anchorRef: pickerAnchor,
+   135	        selectedId: pendingWorkspaceId ?? sessionWorkspace?.workspaceId,
+   136	        onPick: (workspaceId) => {
+   137	          setPickerOpen(false)
+   138	          setPendingWorkspaceId(workspaceId)
+   139	          void props.onWorkspaceSelected(workspaceId, moveDraft).catch(() => {
+   140	            setPendingWorkspaceId(current => current === workspaceId ? undefined : current)
+   141	          })
+   142	        },
+   143	        onClose: () => { setPickerOpen(false) },
+   144	      })}
+   145	      {renderSlot('conversation.hero.agentPreset', {})}
+   146	      {sessionId === undefined ? null : <div className={css.heroOptions}>{renderSlot('conversation.hero.options', {})}</div>}
+   147	    </div>
+   148	  )
+   149	
+   150	  // The placeholder chip ("Choose workspace") and the Workspace-trigger input travel
+   151	  // together: no workspace picked yet (cold start, no session at all), or a
+   152	  // blank session whose workspace vanished (deleted from the sidebar). The
+   153	  // bar is ONE session-maybe slot rendered unconditionally — inert is a prop,
+   154	  // not a different tree, so the textarea DOM survives the transition.
+   155	  const inert = sessionId === undefined || (hero && chipTitle === undefined)
+   156	  // A raised block is the same inert posture with the blocker's own reason:
+   157	  // one disabled textarea, never a second tree. The no-workspace state wins
+   158	  // when both hold — picking a workspace is the earlier prerequisite.
+   159	  const blocked = !inert && composerBlock !== undefined
+   160	  const inputBar = renderSlot('conversation.composer.bar', {
+   161	    variant: hero ? 'hero' : 'composer',
+   162	    occurrence: props.variant,
+   163	    ...(inert
+   164	      ? {
+   165	        disabled: true,
+   166	        placeholder: t('placeholder.workspace'),
+   167	        workspacePickerOpen: pickerOpen,
+   168	        onRequestWorkspace: () => { setPickerOpen(true) },
+   169	      }
+   170	      : blocked
+   171	        // `blocked`, not `disabled`: the bar refuses input either way, but a
+   172	        // block keeps the model seat live because choosing a model is how the
+   173	        // user clears it.
+   174	        ? { blocked: composerBlock, placeholder: composerBlock.reason }
+   175	        : hero ? { placeholder: t('placeholder.hero') } : {}),
+   176	  })
+   177	
+   178	  const composerBar = (
+   179	    <div className={clsx(css.composerStack, hero && css.composerHero)}>
+   180	      {hero && <HeroShell t={t} renderSlot={renderSlot} headline={props.headline} />}
+   181	      {hero && heroWorkspaceRow}
+   182	      {zone !== undefined && renderSlot('conversation.input.dock', zone)}
+   183	      {inputBar}
+   184	    </div>
+   185	  )
+   186	
+   187	  const composer = renderSlotChain(
+   188	    'conversation.composer',
+   189	    { sessionId, session, pendingInteraction },
+   190	    { fallback: composerBar, fallbackOnly: sessionId === undefined, overlay: true },

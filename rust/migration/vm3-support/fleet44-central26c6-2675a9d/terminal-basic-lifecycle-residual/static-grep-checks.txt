@@ -1,0 +1,5 @@
+git grep missingTerminal/terminal-new-missing in candidate main.rs:
+(no matches)
+git grep cursor_fill in candidate main.rs:
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:15767:            let (cursor_fill, _) =
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:15832:                                    .bg(cursor_fill)

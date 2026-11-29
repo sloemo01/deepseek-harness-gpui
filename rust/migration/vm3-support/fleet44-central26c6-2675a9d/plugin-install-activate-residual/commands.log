@@ -1,0 +1,13 @@
+# Exact command record (validation/evidence only)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/plugin-install-activate-residual
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'ui_plugin_market|ui-plugin-market|DiscoverController|pluginMarket' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'PLUGIN_MANAGER_INSTALL_LOG_EVENT|PLUGIN_MANAGER_UPDATE_STATE_EVENT|applying\s*[:=]|ChangeApplication::Overridden|check_github|choose_git' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/crates/boot/plugin-manager/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'dsh-hmr|HmrPlugin|JsServiceValue|get::<dsh_boot_hmr' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/crates/boot rust/crates/cordis
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path>  # exact-source copies under exact-src/
+grep/nl/sed over exact-src copies and oracle files
+if mkdir /tmp/dsh44-runtime-lock; then ...; fi  # failed: lock already existed; not stolen
+ps aux | grep -E 'dsh-gpui|dsh44|fleet44' | grep -v grep

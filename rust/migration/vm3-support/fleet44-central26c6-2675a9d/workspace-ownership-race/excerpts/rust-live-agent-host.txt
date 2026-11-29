@@ -1,0 +1,386 @@
+   800	    /// host activates. Follow streams bind their per-connection listeners to
+   801	    /// it, exactly as the oracle's Web followers bind through the shared
+   802	    /// `SessionAssistantStreamsListener`.
+   803	    pub fn assistant_streams(&self) -> Arc<SessionAssistantStreamsListener> {
+   804	        self.assistant_streams.clone()
+   805	    }
+   806	
+   807	    fn composer_for(&self, agent: &Arc<Agent>) -> Option<Arc<AgentTurnComposer>> {
+   808	        let services = self.turn_composition.as_ref()?;
+   809	        let mut composers = self
+   810	            .composers
+   811	            .lock()
+   812	            .expect("agent turn composers poisoned");
+   813	        if let Some(composer) = composers.get(&agent.id()) {
+   814	            return Some(composer.clone());
+   815	        }
+   816	        let composer = AgentTurnComposer::install(agent.clone(), services.clone());
+   817	        // The oracle's agent-scoped `agent/assistant-stream` dispatch reaches
+   818	        // the shared listener synchronously at emission time; this observer is
+   819	        // that dispatch edge for the exact Agent lifecycle owning the composer.
+   820	        let streams = self.assistant_streams.clone();
+   821	        let session = agent.session();
+   822	        let session_id = WireSessionId::new(agent.id().as_str());
+   823	        composer.frames().observe(move |frame| {
+   824	            streams.accept_agent_frame(&session_id, &frame, session.len() as i64);
+   825	        });
+   826	        composers.insert(agent.id(), composer.clone());
+   827	        Some(composer)
+   828	    }
+   829	
+   830	    /// Wrap one exact live Agent through the canonical facade cache.
+   831	    pub fn facade_for(&self, agent: Arc<Agent>) -> Arc<LiveAgentFacade> {
+   832	        let composer = self.composer_for(&agent);
+   833	        self.facades.facade_for(agent, composer)
+   834	    }
+   835	
+   836	    fn attach_session(&self, session: &LiveSession) -> Result<bool, AgentServiceFailure> {
+   837	        let id = session.id();
+   838	        if let Some(existing) = self.sessions.get(&id) {
+   839	            if existing.object_id() == session.object_id() {
+   840	                return Ok(false);
+   841	            }
+   842	            return Err(writer_held(id.as_str()));
+   843	        }
+   844	        self.sessions
+   845	            .register(session.clone())
+   846	            .map_err(|_| writer_held(id.as_str()))?;
+   847	        Ok(true)
+   848	    }
+   849	
+   850	    fn attach_projection_drive(&self, session: &LiveSession) {
+   851	        let Some(projections) = &self.projections else {
+   852	            return;
+   853	        };
+   854	        let view = LiveSessionProjectionView::new(session.clone());
+   855	        projections.notify_session_created(&view);
+   856	        let projections = projections.clone();
+   857	        let observer = session.observe(Arc::new(move |event| {
+   858	            let event = projection_event(event);
+   859	            if let Err(error) = projections.drive(&view, &event) {
+   860	                dsh_prelude::tracing::warn!(%error, "session projection drive failed");
+   861	            }
+   862	        }));
+   863	        self.projection_observers
+   864	            .lock()
+   865	            .expect("projection observer map poisoned")
+   866	            .insert(session.id().as_str().to_owned(), observer);
+   867	    }
+   868	
+   869	    fn detach_projection_drive(&self, session: &LiveSession) {
+   870	        if let Some(observer) = self
+   871	            .projection_observers
+   872	            .lock()
+   873	            .expect("projection observer map poisoned")
+   874	            .remove(session.id().as_str())
+   875	        {
+   876	            session.unobserve(observer);
+   877	        }
+   878	    }
+   879	
+   880	    async fn activate_session(
+   881	        &self,
+   882	        session: LiveSession,
+   883	        options: AgentOptions,
+   884	        agent_preset: Option<&str>,
+   885	    ) -> Result<Arc<LiveAgentFacade>, AgentServiceFailure> {
+   886	        let id = session.id();
+   887	        if self.registry.get(&id).is_some() {
+   888	            return Err(writer_held(id.as_str()));
+   889	        }
+   890	        let inserted = self.attach_session(&session)?;
+   891	        self.attach_projection_drive(&session);
+   892	        let scope_key = ScopeKey::new();
+   893	        let preset_binding = match &self.presets {
+   894	            Some(presets) => Some(
+   895	                presets
+   896	                    .bind_unpublished_scope(agent_preset, scope_key.id())
+   897	                    .await
+   898	                    .map_err(|error| {
+   899	                        self.detach_projection_drive(&session);
+   900	                        if inserted {
+   901	                            self.sessions.remove(&id);
+   902	                        }
+   903	                        AgentServiceFailure::Internal(error)
+   904	                    })?,
+   905	            ),
+   906	            None => None,
+   907	        };
+   908	        match self
+   909	            .registry
+   910	            .activate_with_scope(session.clone(), options, scope_key)
+   911	        {
+   912	            Ok(agent) => {
+   913	                if let (Some(presets), Some((_, owner))) = (&self.presets, preset_binding) {
+   914	                    presets.adopt_scope(id.as_str(), owner);
+   915	                }
+   916	                Ok(self.facade_for(agent))
+   917	            }
+   918	            Err(error) => {
+   919	                self.detach_projection_drive(&session);
+   920	                if inserted {
+   921	                    self.sessions.remove(&id);
+   922	                }
+   923	                // Dropping the owner releases the temporary exact-revision
+   924	                // binding before the failure becomes visible.
+   925	                drop(preset_binding);
+   926	                Err(activation_error(id.as_str(), error))
+   927	            }
+   928	        }
+   929	    }
+   930	
+   931	    fn observe_materialized(
+   932	        &self,
+   933	        session: LiveSession,
+   934	        source: crate::units::u002::agent::ObservationSource,
+   935	    ) -> Result<SessionObservation, ObserveFailure> {
+   936	        let header = session.header();
+   937	        let events = session.events();
+   938	        if let Some(registry) = &self.projections {
+   939	            let view = LiveSessionProjectionView::new(session.clone());
+   940	            let snapshot = registry
+   941	                .snapshot(&view, None)
+   942	                .map_err(|error| ObserveFailure::Internal(error.to_string()))?;
+   943	            let wire_events = events.iter().map(core_event_to_wire).collect::<Vec<_>>();
+   944	            let cursor = events
+   945	                .last()
+   946	                .map(|event| event.seq.get() as i64)
+   947	                .unwrap_or(-1);
+   948	            let persisted_event_count = match source {
+   949	                crate::units::u002::agent::ObservationSource::Live => None,
+   950	                crate::units::u002::agent::ObservationSource::Cold => Some(events.len()),
+   951	            };
+   952	            return Ok(SessionObservation {
+   953	                header: core_header_to_wire(&header),
+   954	                events: wire_events,
+   955	                cursor,
+   956	                inherited_event_count: session.inherited_event_count().get() as usize,
+   957	                persisted_event_count,
+   958	                projections: Some(SessionProjectionBaseline {
+   959	                    as_of_seq: snapshot.as_of_seq,
+   960	                    values: snapshot.values.into_iter().collect::<JsonMap>(),
+   961	                }),
+   962	                source,
+   963	            });
+   964	        }
+   965	        observation_from_events(&header, &events, session.inherited_event_count(), source)
+   966	    }
+   967	
+   968	    fn observe_inspection(
+   969	        inspection: &SessionInspection,
+   970	    ) -> Result<SessionObservation, ObserveFailure> {
+   971	        observation_from_events(
+   972	            &inspection.meta,
+   973	            &inspection.events,
+   974	            inspection.inherited_event_count,
+   975	            crate::units::u002::agent::ObservationSource::Cold,
+   976	        )
+   977	    }
+   978	}
+   979	
+   980	#[async_trait]
+   981	impl AgentHostFacade for LiveAgentHost {
+   982	    fn live_agent(&self, session_id: &str) -> Option<Arc<dyn AgentFacade>> {
+   983	        let id = CoreSessionId::from(session_id);
+   984	        self.registry
+   985	            .get(&id)
+   986	            .map(|agent| self.facade_for(agent) as Arc<dyn AgentFacade>)
+   987	    }
+   988	
+   989	    fn attached_header(&self, session_id: &str) -> Option<SessionWireHeader> {
+   990	        let id = CoreSessionId::from(session_id);
+   991	        if let Some(session) = self.sessions.get(&id) {
+   992	            return Some(core_header_to_wire(&session.header()));
+   993	        }
+   994	        self.registry
+   995	            .get(&id)
+   996	            .map(|agent| core_header_to_wire(&agent.header()))
+   997	    }
+   998	
+   999	    async fn observe_session(
+  1000	        &self,
+  1001	        session_id: &str,
+  1002	    ) -> Result<SessionObservation, ObserveFailure> {
+  1003	        let id = CoreSessionId::from(session_id);
+  1004	        if let Some(session) = self.sessions.get(&id) {
+  1005	            return self
+  1006	                .observe_materialized(session, crate::units::u002::agent::ObservationSource::Live);
+  1007	        }
+  1008	        if let Some(agent) = self.registry.get(&id) {
+  1009	            return self.observe_materialized(
+  1010	                agent.session(),
+  1011	                crate::units::u002::agent::ObservationSource::Live,
+  1012	            );
+  1013	        }
+  1014	        if let Some(persistence) = &self.persistence {
+  1015	            return match persistence.inspect_session(&id).await {
+  1016	                Ok(inspection) => Self::observe_inspection(&inspection),
+  1017	                Err(SessionPersistenceRuntimeError::NotFound(_)) => Err(ObserveFailure::NotFound(
+  1018	                    format!("session \"{session_id}\" not found"),
+  1019	                )),
+  1020	                Err(error) => Err(ObserveFailure::Internal(error.to_string())),
+  1021	            };
+  1022	        }
+  1023	        let Some(session) = self.materialized.materialized_session(&id) else {
+  1024	            return Err(ObserveFailure::NotFound(format!(
+  1025	                "session \"{session_id}\" not found"
+  1026	            )));
+  1027	        };
+  1028	        self.observe_materialized(session, crate::units::u002::agent::ObservationSource::Cold)
+  1029	    }
+  1030	
+  1031	    async fn create_agent(
+  1032	        &self,
+  1033	        request: AgentCompositionRequest,
+  1034	    ) -> Result<Arc<dyn AgentFacade>, AgentServiceFailure> {
+  1035	        let id = CoreSessionId::from(request.session_id.as_str());
+  1036	        if self.registry.get(&id).is_some() || self.sessions.get(&id).is_some() {
+  1037	            return Err(writer_held(&request.session_id));
+  1038	        }
+  1039	        if self.materialized.materialized_session(&id).is_some() {
+  1040	            return Err(AgentServiceFailure::Internal(format!(
+  1041	                "session \"{}\" already exists",
+  1042	                request.session_id
+  1043	            )));
+  1044	        }
+  1045	        if let (Some((_, parent_end)), Some(inherited)) =
+  1046	            (&request.parent_source, request.inherited_event_count)
+  1047	            && *parent_end != inherited
+  1048	        {
+  1049	            return Err(AgentServiceFailure::Internal(format!(
+  1050	                "parent source end {parent_end} does not match inherited event count {inherited}"
+  1051	            )));
+  1052	        }
+  1053	        let seed_events = request
+  1054	            .seed_events
+  1055	            .as_ref()
+  1056	            .map(|events| {
+  1057	                events
+  1058	                    .iter()
+  1059	                    .map(wire_event_to_core)
+  1060	                    .collect::<Result<Vec<_>, _>>()
+  1061	            })
+  1062	            .transpose()
+  1063	            .map_err(AgentServiceFailure::Internal)?;
+  1064	        let inherited = request
+  1065	            .inherited_event_count
+  1066	            .map(inherited_count)
+  1067	            .transpose()
+  1068	            .map_err(AgentServiceFailure::Internal)?;
+  1069	        let header = CoreSessionHeader {
+  1070	            version: SESSION_FORMAT_VERSION,
+  1071	            id: id.clone(),
+  1072	            created_at: now_ms().max(0) as u64,
+  1073	            is_seeded: request.is_seeded,
+  1074	            cwd: request.cwd.clone(),
+  1075	            // `parentSource` is persistence lineage, not Session header
+  1076	            // metadata. Ordinary API forks do not become subagent children.
+  1077	            parent_session: None,
+  1078	            origin: None,
+  1079	            delegation_depth: None,
+  1080	            agent_preset: request.agent_preset.clone(),
+  1081	        };
+  1082	        let events = prepare_constructor_seed(&header, seed_events, inherited)
+  1083	            .map_err(AgentServiceFailure::Internal)?;
+  1084	        if let Some(persistence) = &self.persistence {
+  1085	            let parent_source = request
+  1086	                .parent_source
+  1087	                .as_ref()
+  1088	                .map(|(parent_id, end)| {
+  1089	                    Ok::<ParentForkSource, AgentServiceFailure>(ParentForkSource {
+  1090	                        session_id: CoreSessionId::from(parent_id.as_str()),
+  1091	                        end_seq: inherited_count(*end).map_err(AgentServiceFailure::Internal)?,
+  1092	                        events: events.clone(),
+  1093	                    })
+  1094	                })
+  1095	                .transpose()?;
+  1096	            let session = persistence
+  1097	                .create_session_with_seed(header, events, inherited, parent_source)
+  1098	                .await
+  1099	                .map_err(|error| persistence_activation_error(&request.session_id, error))?;
+  1100	            let facade = self
+  1101	                .activate_session(
+  1102	                    session,
+  1103	                    options_from_model(&request.model),
+  1104	                    request.agent_preset.as_deref(),
+  1105	                )
+  1106	                .await?;
+  1107	            return Ok(facade as Arc<dyn AgentFacade>);
+  1108	        }
+  1109	        let session = LiveSession::new(header, events)
+  1110	            .map_err(|error| AgentServiceFailure::Internal(error.to_string()))?;
+  1111	        let facade = self
+  1112	            .activate_session(
+  1113	                session,
+  1114	                options_from_model(&request.model),
+  1115	                request.agent_preset.as_deref(),
+  1116	            )
+  1117	            .await?;
+  1118	        Ok(facade as Arc<dyn AgentFacade>)
+  1119	    }
+  1120	
+  1121	    async fn resume_agent(
+  1122	        &self,
+  1123	        request: AgentCompositionRequest,
+  1124	    ) -> Result<Arc<dyn AgentFacade>, AgentServiceFailure> {
+  1125	        let id = CoreSessionId::from(request.session_id.as_str());
+  1126	        if self.registry.get(&id).is_some() {
+  1127	            return Err(writer_held(&request.session_id));
+  1128	        }
+  1129	        if let Some(persistence) = &self.persistence {
+  1130	            let session = match persistence.materialized_session(&id) {
+  1131	                Some(session) => session,
+  1132	                None => persistence
+  1133	                    .resume_session(&id)
+  1134	                    .await
+  1135	                    .map_err(|error| persistence_activation_error(&request.session_id, error))?,
+  1136	            };
+  1137	            let facade = self
+  1138	                .activate_session(
+  1139	                    session,
+  1140	                    options_from_model(&request.model),
+  1141	                    request.agent_preset.as_deref(),
+  1142	                )
+  1143	                .await?;
+  1144	            return Ok(facade as Arc<dyn AgentFacade>);
+  1145	        }
+  1146	        let Some(session) = self.materialized.materialized_session(&id) else {
+  1147	            return Err(AgentServiceFailure::NotFound(format!(
+  1148	                "session \"{}\" not found",
+  1149	                request.session_id
+  1150	            )));
+  1151	        };
+  1152	        if session.id() != id {
+  1153	            return Err(AgentServiceFailure::Internal(format!(
+  1154	                "materialized session id \"{}\" does not match requested id \"{}\"",
+  1155	                session.id(),
+  1156	                request.session_id
+  1157	            )));
+  1158	        }
+  1159	        let facade = self
+  1160	            .activate_session(
+  1161	                session,
+  1162	                options_from_model(&request.model),
+  1163	                request.agent_preset.as_deref(),
+  1164	            )
+  1165	            .await?;
+  1166	        Ok(facade as Arc<dyn AgentFacade>)
+  1167	    }
+  1168	
+  1169	    fn current_default_model(&self) -> ModelSelection {
+  1170	        self.default_model.current_model()
+  1171	    }
+  1172	
+  1173	    fn is_blank(&self, agent: &Arc<dyn AgentFacade>) -> bool {
+  1174	        let events = agent.events();
+  1175	        let mut open_turn = false;
+  1176	        let mut last_turn = 0_u64;
+  1177	        for event in events {
+  1178	            match event.event_type.as_str() {
+  1179	                "turn/start" => {
+  1180	                    open_turn = true;
+  1181	                    if let Some(turn) = event.data.get("turn").and_then(Value::as_u64) {
+  1182	                        last_turn = turn;
+  1183	                    }
+  1184	                }
+  1185	                "turn/end" => open_turn = false,

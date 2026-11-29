@@ -1,0 +1,8 @@
+# Exact validation commands / scripts
+ART=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/stop-click-cancel-residual
+mkdir -p "$ART"
+bash "$ART/extract-static.sh"
+python3 "$ART/run-runtime.py"   # first attempt: completed too quickly; invalid cancellation timing
+python3 "$ART/run-runtime.py"   # second attempt: aborted because another lane stole /tmp/dsh44-runtime-lock during backend boot
+zstd -dc /tmp/dsh44-stop-click-cancel-residual/project/desktop-backend/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-b33e5ed8-c470-4b20-9ca4-780ea09b6a36/session.v4.jsonl.zstd > "$ART/session-events-invalid-timing-run1.jsonl"
+# Static exact-source inspection used git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path>; no mutable checkout source was used.

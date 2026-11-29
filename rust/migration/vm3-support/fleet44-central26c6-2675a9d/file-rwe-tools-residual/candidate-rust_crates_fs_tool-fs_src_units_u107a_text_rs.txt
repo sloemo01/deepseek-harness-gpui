@@ -1,0 +1,482 @@
+# exact source: git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/fs/tool-fs/src/units/u107a/text.rs
+     1	//! Read/write/edit validation, bounded read windows, and stable model-facing text.
+     2	//!
+     3	//! This is a native Rust port of the externally visible behavior in
+     4	//! `packages/fs/tool-fs/src/read-render.ts`, `read.ts`, `write.ts`, and `edit.ts`.
+     5	//! In particular, line truncation is measured in UTF-16 code units because the
+     6	//! TypeScript contract uses JavaScript string length/substring semantics.
+     7	
+     8	use dsh_fs_fs::{FsError, FsErrorCode};
+     9	use dsh_prelude::serde::{Deserialize, Serialize};
+    10	use std::fmt;
+    11	
+    12	pub const READ_LIMIT: usize = 2_000;
+    13	pub const STREAM_MIN_SIZE: u64 = 10 * 1024 * 1024;
+    14	pub const READ_MAX_LINE_LENGTH: usize = 2_000;
+    15	pub const READ_MAX_BYTES: usize = 50 * 1024;
+    16	
+    17	/// Model-argument validation failure (`INVALID_ARGS` in the tool registry).
+    18	#[derive(Debug, Clone, PartialEq, Eq)]
+    19	pub struct ToolArgsError(pub Vec<String>);
+    20	
+    21	impl fmt::Display for ToolArgsError {
+    22	    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    23	        f.write_str(&self.0.join("\n"))
+    24	    }
+    25	}
+    26	
+    27	impl std::error::Error for ToolArgsError {}
+    28	
+    29	pub type ArgsResult<T> = Result<T, ToolArgsError>;
+    30	
+    31	fn arg_error(message: impl Into<String>) -> ToolArgsError {
+    32	    ToolArgsError(vec![message.into()])
+    33	}
+    34	
+    35	fn utf16_len(text: &str) -> usize {
+    36	    text.encode_utf16().count()
+    37	}
+    38	
+    39	/// JavaScript `substring(0, units)` over UTF-16 code units. Rust strings cannot
+    40	/// contain the lone surrogates JavaScript can produce when cutting inside an
+    41	/// astral pair; the native representation keeps the whole scalar in that case.
+    42	fn utf16_prefix(text: &str, units: usize) -> String {
+    43	    let mut used = 0;
+    44	    let mut end = 0;
+    45	    for (index, ch) in text.char_indices() {
+    46	        let width = ch.len_utf16();
+    47	        if used + width > units {
+    48	            if end == 0 {
+    49	                end = index + ch.len_utf8();
+    50	            }
+    51	            break;
+    52	        }
+    53	        used += width;
+    54	        end = index + ch.len_utf8();
+    55	        if used == units {
+    56	            break;
+    57	        }
+    58	    }
+    59	    if units >= utf16_len(text) {
+    60	        text.to_owned()
+    61	    } else {
+    62	        text[..end].to_owned()
+    63	    }
+    64	}
+    65	
+    66	fn truncate_line(line: &str, max_line_length: usize) -> String {
+    67	    if utf16_len(line) > max_line_length {
+    68	        format!(
+    69	            "{}... (line truncated to {} chars)",
+    70	            utf16_prefix(line, max_line_length),
+    71	            max_line_length
+    72	        )
+    73	    } else {
+    74	        line.to_owned()
+    75	    }
+    76	}
+    77	
+    78	#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    79	pub struct ReadWindow {
+    80	    pub offset: usize,
+    81	    pub limit: usize,
+    82	    pub max_line_length: usize,
+    83	    pub max_bytes: usize,
+    84	}
+    85	
+    86	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    87	pub struct FileTextLine {
+    88	    pub number: usize,
+    89	    pub text: String,
+    90	}
+    91	
+    92	#[derive(Debug, Clone, PartialEq, Eq)]
+    93	pub struct WindowResult {
+    94	    pub lines: Vec<FileTextLine>,
+    95	    pub total_lines: usize,
+    96	    pub truncated_by_bytes: bool,
+    97	}
+    98	
+    99	#[derive(Debug, Clone, PartialEq, Eq)]
+   100	pub struct FileReadOutcome {
+   101	    pub offset: usize,
+   102	    pub lines: Vec<FileTextLine>,
+   103	    pub total_lines: usize,
+   104	    pub truncated_by_bytes: bool,
+   105	}
+   106	
+   107	#[derive(Default)]
+   108	struct WindowAccumulator {
+   109	    lines: Vec<FileTextLine>,
+   110	    total_lines: usize,
+   111	    output_bytes: usize,
+   112	    truncated_by_bytes: bool,
+   113	}
+   114	
+   115	fn wants_next_line(acc: &WindowAccumulator, request: ReadWindow) -> bool {
+   116	    !acc.truncated_by_bytes
+   117	        && acc.total_lines + 1 >= request.offset
+   118	        && acc.lines.len() < request.limit
+   119	}
+   120	
+   121	fn consume_line(acc: &mut WindowAccumulator, raw_line: &str, request: ReadWindow) {
+   122	    let wanted = wants_next_line(acc, request);
+   123	    acc.total_lines += 1;
+   124	    if !wanted {
+   125	        return;
+   126	    }
+   127	    let text = truncate_line(raw_line, request.max_line_length);
+   128	    let bytes = text.len() + usize::from(!acc.lines.is_empty());
+   129	    if acc.output_bytes + bytes > request.max_bytes {
+   130	        acc.truncated_by_bytes = true;
+   131	        return;
+   132	    }
+   133	    acc.output_bytes += bytes;
+   134	    acc.lines.push(FileTextLine {
+   135	        number: acc.total_lines,
+   136	        text,
+   137	    });
+   138	}
+   139	
+   140	fn strip_carriage_return(line: &str) -> &str {
+   141	    line.strip_suffix('\r').unwrap_or(line)
+   142	}
+   143	
+   144	/// Build one bounded window while still scanning every input chunk for the
+   145	/// exact total line count. Chunk boundaries carry no meaning. A file ending in
+   146	/// a newline does not gain a phantom final empty line, matching the oracle.
+   147	pub fn build_window<'a>(
+   148	    chunks: impl IntoIterator<Item = &'a str>,
+   149	    request: ReadWindow,
+   150	    display_path: &str,
+   151	) -> Result<WindowResult, FsError> {
+   152	    let mut acc = WindowAccumulator::default();
+   153	    let line_buffer_cap = request.max_line_length + 2;
+   154	    let mut line_buffer = String::new();
+   155	    let mut line_has_text = false;
+   156	
+   157	    fn append_to_line_buffer(
+   158	        acc: &WindowAccumulator,
+   159	        line_buffer: &mut String,
+   160	        chunk: &str,
+   161	        start: usize,
+   162	        end: usize,
+   163	        cap: usize,
+   164	        request: ReadWindow,
+   165	    ) {
+   166	        if !wants_next_line(acc, request) || start >= end {
+   167	            return;
+   168	        }
+   169	        let remaining = cap.saturating_sub(line_buffer.len());
+   170	        if remaining == 0 {
+   171	            return;
+   172	        }
+   173	        let mut stop = start;
+   174	        let mut used = 0;
+   175	        for (relative, ch) in chunk[start..end].char_indices() {
+   176	            if used + ch.len_utf8() > remaining {
+   177	                break;
+   178	            }
+   179	            used += ch.len_utf8();
+   180	            stop = start + relative + ch.len_utf8();
+   181	        }
+   182	        if stop == start && remaining > 0 {
+   183	            if let Some(ch) = chunk[start..end].chars().next() {
+   184	                stop = start + ch.len_utf8();
+   185	            }
+   186	        }
+   187	        line_buffer.push_str(&chunk[start..stop.min(end)]);
+   188	    }
+   189	
+   190	    for chunk in chunks {
+   191	        let mut start = 0;
+   192	        for (newline, _) in chunk.match_indices('\n') {
+   193	            append_to_line_buffer(
+   194	                &acc,
+   195	                &mut line_buffer,
+   196	                chunk,
+   197	                start,
+   198	                newline,
+   199	                line_buffer_cap,
+   200	                request,
+   201	            );
+   202	            consume_line(&mut acc, strip_carriage_return(&line_buffer), request);
+   203	            line_buffer.clear();
+   204	            line_has_text = false;
+   205	            start = newline + 1;
+   206	        }
+   207	        append_to_line_buffer(
+   208	            &acc,
+   209	            &mut line_buffer,
+   210	            chunk,
+   211	            start,
+   212	            chunk.len(),
+   213	            line_buffer_cap,
+   214	            request,
+   215	        );
+   216	        if start < chunk.len() {
+   217	            line_has_text = true;
+   218	        }
+   219	    }
+   220	    if line_has_text {
+   221	        consume_line(&mut acc, strip_carriage_return(&line_buffer), request);
+   222	    }
+   223	
+   224	    if !acc.truncated_by_bytes
+   225	        && request.offset > acc.total_lines
+   226	        && !(acc.total_lines == 0 && request.offset == 1)
+   227	    {
+   228	        return Err(FsError::new(
+   229	            FsErrorCode::NotFound,
+   230	            format!(
+   231	                "offset {} is out of range for \"{}\" ({} lines)",
+   232	                request.offset, display_path, acc.total_lines
+   233	            ),
+   234	        ));
+   235	    }
+   236	    Ok(WindowResult {
+   237	        lines: acc.lines,
+   238	        total_lines: acc.total_lines,
+   239	        truncated_by_bytes: acc.truncated_by_bytes,
+   240	    })
+   241	}
+   242	
+   243	/// Format one OpenCode-style line-numbered read envelope exactly as the model
+   244	/// receives it, including continuation footers.
+   245	pub fn format_read_output(display_path: &str, outcome: &FileReadOutcome) -> String {
+   246	    let end_line = outcome
+   247	        .lines
+   248	        .last()
+   249	        .map_or(outcome.offset.saturating_sub(1), |line| line.number);
+   250	    let footer = if outcome.truncated_by_bytes {
+   251	        format!(
+   252	            "(Output capped. Showing lines {}-{}. Use offset={} to continue.)",
+   253	            outcome.offset,
+   254	            end_line,
+   255	            end_line + 1
+   256	        )
+   257	    } else if end_line < outcome.total_lines {
+   258	        format!(
+   259	            "(Showing lines {}-{} of {}. Use offset={} to continue.)",
+   260	            outcome.offset,
+   261	            end_line,
+   262	            outcome.total_lines,
+   263	            end_line + 1
+   264	        )
+   265	    } else {
+   266	        format!("(End of file - total {} lines)", outcome.total_lines)
+   267	    };
+   268	    let body = if outcome.lines.is_empty() {
+   269	        footer
+   270	    } else {
+   271	        format!(
+   272	            "{}\n\n{}",
+   273	            outcome
+   274	                .lines
+   275	                .iter()
+   276	                .map(|line| format!("{}: {}", line.number, line.text))
+   277	                .collect::<Vec<_>>()
+   278	                .join("\n"),
+   279	            footer
+   280	        )
+   281	    };
+   282	    format!("<path>{display_path}</path>\n<type>file</type>\n<content>\n{body}\n</content>")
+   283	}
+   284	
+   285	#[derive(Debug, Clone, PartialEq, Eq)]
+   286	pub struct ReadInput {
+   287	    pub file_path: String,
+   288	    pub offset: usize,
+   289	    pub limit: usize,
+   290	}
+   291	
+   292	fn parse_positive_integer(value: usize, name: &str) -> ArgsResult<usize> {
+   293	    if value < 1 {
+   294	        return Err(arg_error(format!("{name} must be a positive integer")));
+   295	    }
+   296	    Ok(value)
+   297	}
+   298	
+   299	pub fn parse_read_args(
+   300	    file_path: &str,
+   301	    offset: Option<usize>,
+   302	    limit: Option<usize>,
+   303	    max_limit: usize,
+   304	) -> ArgsResult<ReadInput> {
+   305	    if file_path.trim().is_empty() {
+   306	        return Err(arg_error("file_path must be a non-empty string"));
+   307	    }
+   308	    let offset = match offset {
+   309	        None => 1,
+   310	        Some(value) => parse_positive_integer(value, "offset")?,
+   311	    };
+   312	    let limit = match limit {
+   313	        None => max_limit,
+   314	        Some(value) => parse_positive_integer(value, "limit")?,
+   315	    };
+   316	    if limit > max_limit {
+   317	        return Err(arg_error(format!(
+   318	            "limit must be less than or equal to {max_limit}"
+   319	        )));
+   320	    }
+   321	    Ok(ReadInput {
+   322	        file_path: file_path.to_owned(),
+   323	        offset,
+   324	        limit,
+   325	    })
+   326	}
+   327	
+   328	pub fn parse_write_args(file_path: &str, content: &str) -> ArgsResult<(String, String)> {
+   329	    if file_path.trim().is_empty() {
+   330	        return Err(arg_error("file_path must be a non-empty string"));
+   331	    }
+   332	    Ok((file_path.to_owned(), content.to_owned()))
+   333	}
+   334	
+   335	#[derive(Debug, Clone, PartialEq, Eq)]
+   336	pub struct EditInput {
+   337	    pub file_path: String,
+   338	    pub old_string: String,
+   339	    pub new_string: String,
+   340	    pub replace_all: bool,
+   341	}
+   342	
+   343	pub fn parse_edit_args(
+   344	    file_path: &str,
+   345	    old_string: &str,
+   346	    new_string: &str,
+   347	    replace_all: Option<bool>,
+   348	) -> ArgsResult<EditInput> {
+   349	    if file_path.trim().is_empty() {
+   350	        return Err(arg_error("file_path must be a non-empty string"));
+   351	    }
+   352	    if old_string.is_empty() {
+   353	        return Err(arg_error("old_string must be a non-empty string"));
+   354	    }
+   355	    if old_string == new_string {
+   356	        return Err(arg_error("old_string and new_string must differ"));
+   357	    }
+   358	    Ok(EditInput {
+   359	        file_path: file_path.to_owned(),
+   360	        old_string: old_string.to_owned(),
+   361	        new_string: new_string.to_owned(),
+   362	        replace_all: replace_all.unwrap_or(false),
+   363	    })
+   364	}
+   365	
+   366	pub fn format_edit_output(display_path: &str, replace_all: bool) -> String {
+   367	    if replace_all {
+   368	        format!(
+   369	            "The file {display_path} has been updated. All occurrences were successfully replaced."
+   370	        )
+   371	    } else {
+   372	        format!("The file {display_path} has been updated successfully.")
+   373	    }
+   374	}
+   375	
+   376	pub fn format_write_output(display_path: &str, created: bool) -> String {
+   377	    let verb = if created { "Created" } else { "Updated" };
+   378	    format!("<path>{display_path}</path>\n<type>file</type>\n<content>\n{verb} file\n</content>")
+   379	}
+   380	
+   381	/// Persisted read-card metadata. Replay validation enforces the read window's
+   382	/// semantic invariants rather than trusting durable JSON blindly.
+   383	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+   384	pub struct FsReadMeta {
+   385	    pub path: String,
+   386	    pub offset: usize,
+   387	    pub lines: Vec<FileTextLine>,
+   388	    #[serde(rename = "totalLines")]
+   389	    pub total_lines: usize,
+   390	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   391	    pub lang: Option<String>,
+   392	}
+   393	
+   394	pub fn validate_read_meta(meta: &FsReadMeta) -> bool {
+   395	    if meta.offset < 1 {
+   396	        return false;
+   397	    }
+   398	    let mut previous = meta.offset - 1;
+   399	    for line in &meta.lines {
+   400	        if line.number <= previous || line.number > meta.total_lines {
+   401	            return false;
+   402	        }
+   403	        previous = line.number;
+   404	    }
+   405	    true
+   406	}
+   407	
+   408	/// Stable model-facing remediation for guarded mutation failures.
+   409	pub fn remediate_fs_error(error: FsError, display_path: &str) -> FsError {
+   410	    match error.code {
+   411	        FsErrorCode::NotObserved => FsError::new(
+   412	            FsErrorCode::NotObserved,
+   413	            format!(
+   414	                "cannot modify \"{display_path}\": file has not been read — read the file, then retry"
+   415	            ),
+   416	        ),
+   417	        FsErrorCode::StaleVersion => FsError::new(
+   418	            FsErrorCode::StaleVersion,
+   419	            format!("{error} — re-read the file, then retry"),
+   420	        ),
+   421	        _ => error,
+   422	    }
+   423	}
+   424	
+   425	#[cfg(test)]
+   426	mod tests {
+   427	    use super::*;
+   428	
+   429	    #[test]
+   430	    fn read_window_bounds_lines_and_reports_exact_totals() {
+   431	        let text = "one\r\ntwo\nthree\n";
+   432	        let window = build_window(
+   433	            [text],
+   434	            ReadWindow {
+   435	                offset: 2,
+   436	                limit: 2,
+   437	                max_line_length: 2000,
+   438	                max_bytes: 1024,
+   439	            },
+   440	            "x",
+   441	        )
+   442	        .unwrap();
+   443	        assert_eq!(window.total_lines, 3);
+   444	        assert_eq!(window.lines[0].text, "two");
+   445	        assert_eq!(window.lines[1].number, 3);
+   446	        assert_eq!(
+   447	            format_read_output(
+   448	                "x",
+   449	                &FileReadOutcome {
+   450	                    offset: 2,
+   451	                    lines: window.lines,
+   452	                    total_lines: window.total_lines,
+   453	                    truncated_by_bytes: false,
+   454	                }
+   455	            ),
+   456	            "<path>x</path>\n<type>file</type>\n<content>\n2: two\n3: three\n\n(End of file - total 3 lines)\n</content>"
+   457	        );
+   458	    }
+   459	
+   460	    #[test]
+   461	    fn utf16_truncation_counts_astral_scalars_like_javascript() {
+   462	        assert_eq!(utf16_len("🦀"), 2);
+   463	        assert_eq!(truncate_line("🦀x", 1), "🦀... (line truncated to 1 chars)");
+   464	    }
+   465	
+   466	    #[test]
+   467	    fn out_of_range_offset_is_structured_not_found() {
+   468	        let error = build_window(
+   469	            ["x\n"],
+   470	            ReadWindow {
+   471	                offset: 3,
+   472	                limit: 1,
+   473	                max_line_length: 10,
+   474	                max_bytes: 100,
+   475	            },
+   476	            "f",
+   477	        )
+   478	        .unwrap_err();
+   479	        assert_eq!(error.code, FsErrorCode::NotFound);
+   480	    }
+   481	}

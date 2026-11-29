@@ -1,0 +1,311 @@
+   220	  /**
+   221	   * Submit ordered draft attachments with text through one host admission. A
+   222	   * local submission echo is registered first and enters the session snapshot
+   223	   * once the Host accepts the prompt; serialization and the prompt round-trip
+   224	   * start after the browser can paint the composer's sending state. The
+   225	   * outcome is success as soon as the Host accepts the prompt, which an Inbox
+   226	   * row carrying the request id can show before the receipt. The echo's
+   227	   * observed retirement seeds admitted image previews into the durable cache
+   228	   * and removes every attachment from the draft registry; an accepted prompt
+   229	   * whose echo retires unobserved also releases them. Until the Host accepts
+   230	   * the prompt, every attachment remains registered for the composer.
+   231	   * @param session - target session.
+   232	   * @param text - serialized prompt text.
+   233	   * @param attachmentIds - ordered draft-local attachment ids.
+   234	   * @param mode - queue or steer delivery selected by composer policy.
+   235	   * @param signal - optional cancellation for the complete Host admission.
+   236	   * @param accept - called inside the Session's acceptance, before the echo renders, so the composer settles with it.
+   237	   * @returns the Host admission outcome; local attachment preparation failures reject.
+   238	   */
+   239	  async sendSession(
+   240	    session: SessionFace,
+   241	    text: string,
+   242	    attachmentIds: readonly DraftAttachmentId[],
+   243	    mode: InputSubmitMode,
+   244	    signal?: AbortSignal,
+   245	    accept?: () => void,
+   246	  ): Promise<SubmitOutcome> {
+   247	    const attachments = this.resolveDraftAttachments(attachmentIds)
+   248	    if (attachments.length !== attachmentIds.length) {
+   249	      throw new Error('conversation.sendSession: one or more draft attachments are no longer available')
+   250	    }
+   251	    const uploads = this.fileUploads.getSnapshot()
+   252	    const uploadFor = (attachment: ComposerAttachment): Extract<DraftFileUpload, { status: 'ready' }> => {
+   253	      const upload = uploads[attachment.id]
+   254	      if (upload === undefined || upload.status !== 'ready') {
+   255	        throw new Error('conversation.sendSession: one or more files have not finished uploading')
+   256	      }
+   257	      return upload
+   258	    }
+   259	    // A file draft's upload always stores a file; only image drafts store an image.
+   260	    const storedFileOf = (attachment: ComposerFileAttachment): FileAttachmentRef =>
+   261	      (uploadFor(attachment) as Extract<DraftFileUpload, { readonly file: FileAttachmentRef }>).file
+   262	    // An image draft without an upload, such as a subagent continuation's, sends its bytes inline.
+   263	    const imageReceipts = new Map(attachments.flatMap(attachment => attachment.kind === 'image'
+   264	      && uploads[attachment.id] !== undefined ? [[attachment.id, uploadFor(attachment).receiptId] as const] : []))
+   265	    const pendingAttachments = attachments.map(attachment => attachment.kind === 'image'
+   266	      ? {
+   267	        type: 'image' as const,
+   268	        value: {
+   269	          previewUrl: attachment.previewUrl,
+   270	          ...(attachment.file.name === '' ? {} : { name: attachment.file.name }),
+   271	          ...(attachment.width === undefined ? {} : { width: attachment.width }),
+   272	          ...(attachment.height === undefined ? {} : { height: attachment.height }),
+   273	        },
+   274	      }
+   275	      : { type: 'file' as const, value: storedFileOf(attachment) })
+   276	    const serializeAttachments = (): Promise<Parameters<SessionFace['prompt']>[0]> => Promise.all(
+   277	      attachments.map(async (attachment) => {
+   278	        if (attachment.kind === 'file') return { type: 'file' as const, receiptId: uploadFor(attachment).receiptId }
+   279	        const receiptId = imageReceipts.get(attachment.id)
+   280	        return receiptId === undefined
+   281	          ? { type: 'image' as const, ...await this.encodeImage(attachment.file) }
+   282	          : { type: 'file' as const, receiptId }
+   283	      }),
+   284	    )
+   285	    // The composer owns the attachments until the Host accepts the prompt.
+   286	    const ownership = { accepted: false, retiredUnobserved: false }
+   287	    const acceptance = Promise.withResolvers<undefined>()
+   288	    const submission = session.beginSubmission({
+   289	      mode,
+   290	      text,
+   291	      attachments: pendingAttachments,
+   292	      onAccept: () => {
+   293	        ownership.accepted = true
+   294	        accept?.()
+   295	        acceptance.resolve(undefined)
+   296	      },
+   297	      onRetire: (settlement) => {
+   298	        if (settlement.reason === 'observed') this.settleSubmittedAttachments(session.sessionId, attachments, settlement)
+   299	        else if (ownership.accepted) this.releaseDraftAttachments(attachments)
+   300	        else ownership.retiredUnobserved = true
+   301	      },
+   302	    })
+   303	    let content: Parameters<SessionFace['prompt']>[0]
+   304	    try {
+   305	      await nextPaint()
+   306	      const uploaded = await serializeAttachments()
+   307	      content = [...uploaded, ...(text === '' ? [] : [{ type: 'text' as const, text }])]
+   308	    } catch (error) {
+   309	      submission.abandon()
+   310	      throw error
+   311	    }
+   312	    // An Inbox row can show the acceptance before the receipt; a receipt that fails afterwards changes
+   313	    // nothing here because the Host already holds the message.
+   314	    const result = await Promise.race([session.prompt(content, mode, signal, submission.requestId), acceptance.promise])
+   315	    if (result !== undefined && !result.ok) return { kind: 'error' }
+   316	    ownership.accepted = true
+   317	    // An accepted prompt whose echo already retired unobserved, as when its queue entry was removed.
+   318	    if (ownership.retiredUnobserved) this.releaseDraftAttachments(attachments)
+   319	    return { kind: 'success' }
+   320	  }
+   321	
+   322	  /**
+   323	   * Create runtime-only draft attachments. Files whose browser MIME is an
+   324	   * accepted image type become image drafts with an object URL preview; every
+   325	   * other file becomes a file draft. A file draft's background upload starts
+   326	   * immediately, and so does an image draft's when `uploadImages` is set; the
+   327	   * upload remains owned by this service across Session navigation until
+   328	   * completion or explicit removal. An image draft without an upload sends its
+   329	   * bytes with the prompt.
+   330	   * @param sessionId - target Agent-scope identity.
+   331	   * @param files - browser files to register.
+   332	   * @param uploadImages - whether the Session accepts image uploads; a subagent continuation does not.
+   333	   * @returns ordered draft descriptors.
+   334	   */
+   335	  createDrafts(sessionId: SessionId, files: readonly File[], uploadImages: boolean): readonly ComposerAttachment[] {
+   336	    return files.map((file) => {
+   337	      if (isImageMediaType(file.type)) {
+   338	        const attachment = browserDraftAttachment(file)
+   339	        this.draftAttachments.set(attachment.id, attachment)
+   340	        probeDimensions(attachment)
+   341	        if (uploadImages) this.beginFileUpload(sessionId, attachment)
+   342	        return attachment
+   343	      }
+   344	      const attachment: ComposerFileAttachment = {
+   345	        kind: 'file',
+   346	        id: randomUUID() as DraftAttachmentId,
+   347	        file,
+   348	      }
+   349	      this.draftAttachments.set(attachment.id, attachment)
+   350	      this.beginFileUpload(sessionId, attachment)
+   351	      return attachment
+   352	    })
+   353	  }
+   354	
+   355	  /**
+   356	   * Restart one failed file or image upload.
+   357	   * @param sessionId - target Agent-scope identity.
+   358	   * @param id - draft attachment id whose upload previously failed.
+   359	   */
+   360	  retryFileUpload(sessionId: SessionId, id: DraftAttachmentId): void {
+   361	    const attachment = this.draftAttachments.get(id)
+   362	    if (attachment === undefined) return
+   363	    if (this.fileUploads.getSnapshot()[id]?.status !== 'error') return
+   364	    this.beginFileUpload(sessionId, attachment)
+   365	  }
+   366	
+   367	  /**
+   368	   * Stage carried file and image drafts again for a new Session.
+   369	   * @param sessionId - target Agent-scope identity after a Workspace switch.
+   370	   * @param ids - carried draft attachment ids.
+   371	   * @param uploadImages - whether the target Session stages image uploads; an image draft otherwise sends inline.
+   372	   */
+   373	  rebindDraftFiles(sessionId: SessionId, ids: readonly DraftAttachmentId[], uploadImages: boolean): void {
+   374	    for (const id of ids) {
+   375	      const attachment = this.draftAttachments.get(id)
+   376	      if (attachment === undefined) continue
+   377	      if (attachment.kind === 'image' && !uploadImages) this.dropUpload(id)
+   378	      else this.beginFileUpload(sessionId, attachment)
+   379	    }
+   380	  }
+   381	
+   382	  private beginFileUpload(sessionId: SessionId, attachment: ComposerAttachment): void {
+   383	    this.fileUploadOperations.get(attachment.id)?.controller.abort()
+   384	    const controller = new AbortController()
+   385	    this.fileUploads.update((draft) => {
+   386	      draft[attachment.id] = { status: 'uploading', loaded: 0 }
+   387	    })
+   388	    let settle!: () => void
+   389	    const done = new Promise<void>((resolve) => { settle = resolve })
+   390	    this.fileUploadOperations.set(attachment.id, { controller, done })
+   391	    this.pendingFileUploads.add(done)
+   392	    void done.then(() => { this.pendingFileUploads.delete(done) })
+   393	    const name = attachment.file.name === '' ? undefined : attachment.file.name
+   394	    const onProgress = (progress: { readonly loaded: number; readonly total?: number }): void => {
+   395	      if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+   396	      this.fileUploads.update((draft) => {
+   397	        if (!(attachment.id in draft)) return
+   398	        draft[attachment.id] = {
+   399	          status: 'uploading',
+   400	          loaded: progress.loaded,
+   401	          ...(progress.total === undefined ? {} : { total: progress.total }),
+   402	        }
+   403	      })
+   404	    }
+   405	    const run = async (): Promise<void> => {
+   406	      try {
+   407	        if (controller.signal.aborted
+   408	          || this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+   409	        const result = attachment.kind === 'image'
+   410	          ? await this.ctx.fileUpload.uploadImage(
+   411	            sessionId, attachment.file, imageMediaType(attachment.file.type), name, controller.signal, onProgress,
+   412	          )
+   413	          : await this.ctx.fileUpload.upload(sessionId, attachment.file, name, controller.signal, onProgress)
+   414	        if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+   415	        this.fileUploads.update((draft) => {
+   416	          if (!(attachment.id in draft)) return
+   417	          if (result.ok) {
+   418	            draft[attachment.id] = 'file' in result.value
+   419	              ? { status: 'ready', receiptId: result.value.receiptId, file: result.value.file }
+   420	              : { status: 'ready', receiptId: result.value.receiptId }
+   421	            return
+   422	          }
+   423	          const { error } = result
+   424	          // A Host refusal keeps its reason: retrying the same bytes cannot succeed.
+   425	          draft[attachment.id] = error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+   426	            ? { status: 'error', message: error.message, reason: error.details.reason }
+   427	            : { status: 'error', message: error.message }
+   428	        })
+   429	      } catch (error) {
+   430	        if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+   431	        this.fileUploads.update((draft) => {
+   432	          if (!(attachment.id in draft)) return
+   433	          draft[attachment.id] = {
+   434	            status: 'error',
+   435	            message: error instanceof Error ? error.message : String(error),
+   436	          }
+   437	        })
+   438	      } finally {
+   439	        if (this.fileUploadOperations.get(attachment.id)?.controller === controller) {
+   440	          this.fileUploadOperations.delete(attachment.id)
+   441	        }
+   442	      }
+   443	    }
+   444	    this.fileUploadQueue.push({ run, settle })
+   445	    this.pumpFileUploads()
+   446	  }
+   447	
+   448	  /** Start queued upload Workers until the configured concurrency is occupied. */
+   449	  private pumpFileUploads(): void {
+   450	    while (this.activeFileUploads < (this.maxConcurrentFileUploads.getSnapshot() ?? ABSENT_UPLOAD_LIMIT)) {
+   451	      const task = this.fileUploadQueue.shift()
+   452	      if (task === undefined) return
+   453	      this.activeFileUploads += 1
+   454	      void task.run().finally(() => {
+   455	        this.activeFileUploads -= 1
+   456	        task.settle()
+   457	        this.pumpFileUploads()
+   458	      })
+   459	    }
+   460	  }
+   461	
+   462	  /**
+   463	   * Resolve ordered input-state ids to runtime-owned draft attachments.
+   464	   * @param ids - draft attachment ids.
+   465	   * @returns descriptors that remain live, in requested order.
+   466	   */
+   467	  resolveDraftAttachments(ids: readonly DraftAttachmentId[]): readonly ComposerAttachment[] {
+   468	    const attachments: ComposerAttachment[] = []
+   469	    for (const id of ids) {
+   470	      const attachment = this.draftAttachments.get(id)
+   471	      if (attachment !== undefined) attachments.push(attachment)
+   472	    }
+   473	    return attachments
+   474	  }
+   475	
+   476	  /**
+   477	   * Serialize ordered draft attachments to command-submit wire payloads without
+   478	   * sending or releasing them. Images are encoded even when an upload already
+   479	   * stored them, because commands accept only file receipts; generic files cite
+   480	   * receipts from their completed background uploads and never reread browser bytes.
+   481	   * @param attachmentIds - ordered draft-local attachment ids.
+   482	   * @returns wire payloads in id order.
+   483	   */
+   484	  async serializeDraftAttachments(
+   485	    attachmentIds: readonly DraftAttachmentId[],
+   486	  ): Promise<DraftAttachmentSerializationResult> {
+   487	    const attachments = this.resolveDraftAttachments(attachmentIds)
+   488	    if (attachments.length !== attachmentIds.length) {
+   489	      throw new Error('conversation.serializeDraftAttachments: one or more draft attachments are no longer available')
+   490	    }
+   491	    const uploads = this.fileUploads.getSnapshot()
+   492	    return {
+   493	      attachments: await Promise.all(attachments.map(async (attachment) => {
+   494	        if (attachment.kind === 'image') return { type: 'image' as const, ...await this.encodeImage(attachment.file) }
+   495	        const upload = uploads[attachment.id]
+   496	        if (upload === undefined || upload.status !== 'ready') {
+   497	          throw new Error('conversation.serializeDraftAttachments: one or more files have not finished uploading')
+   498	        }
+   499	        return { type: 'file' as const, receiptId: upload.receiptId }
+   500	      })),
+   501	    }
+   502	  }
+   503	
+   504	  /**
+   505	   * Release one browser-owned draft attachment, aborting its active upload.
+   506	   * @param id - draft attachment id.
+   507	   */
+   508	  releaseDraftAttachment(id: DraftAttachmentId): void {
+   509	    const attachment = this.draftAttachments.get(id)
+   510	    if (attachment === undefined) return
+   511	    this.draftAttachments.delete(id)
+   512	    if (attachment.kind === 'image') revokePreview(attachment.previewUrl)
+   513	    // The stored Host object stays durable; only the draft's upload state ends.
+   514	    this.dropUpload(id)
+   515	  }
+   516	
+   517	  /** Abort one draft's active upload and drop its upload state. */
+   518	  private dropUpload(id: DraftAttachmentId): void {
+   519	    const operation = this.fileUploadOperations.get(id)
+   520	    this.fileUploadOperations.delete(id)
+   521	    operation?.controller.abort()
+   522	    this.forgetUpload(id)
+   523	  }
+   524	
+   525	  /** Drop one draft's upload state. */
+   526	  private forgetUpload(id: DraftAttachmentId): void {
+   527	    const uploads = this.fileUploads.getSnapshot()
+   528	    if (!(id in uploads)) return
+   529	    this.fileUploads.set(Object.fromEntries(Object.entries(uploads).filter(([key]) => key !== id)))
+   530	  }

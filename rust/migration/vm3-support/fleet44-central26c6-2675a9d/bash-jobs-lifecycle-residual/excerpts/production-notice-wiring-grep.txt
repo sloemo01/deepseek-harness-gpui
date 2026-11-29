@@ -1,0 +1,16 @@
+# Exact-candidate negative wiring checks in rust/apps/web/src and rust/apps/dsh-gpui/src
+
+$ git grep -n "deliver_settlement" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/web/src rust/apps/dsh-gpui/src
+no matches
+
+$ git grep -n "observe_inbox_claimed" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/web/src rust/apps/dsh-gpui/src
+no matches
+
+$ git grep -n "\.registry\.subscribe" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/web/src rust/apps/dsh-gpui/src
+no matches
+
+$ git grep -n "on_user_message_logged" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/web/src rust/apps/dsh-gpui/src
+no matches
+
+$ git grep -n "plan_delivery" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/web/src rust/apps/dsh-gpui/src
+no matches

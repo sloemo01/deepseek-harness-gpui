@@ -1,0 +1,17 @@
+{
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "matrix": [
+    {"surface":"desktop dynamic endpoint composition and commands/list","fleet40":"fail D0","fleet44":"pass/fixed statically","evidence":"desktop_remote.rs:709-724; backend.rs:626-662,3266-3300"},
+    {"surface":"Host slash parser and unknown/malformed admission","fleet40":"partial","fleet44":"pass host-side; returns no execution without command events","evidence":"commands runtime.rs:416-444,757-770; oracle interaction/commands index.ts:125-132,392-398"},
+    {"surface":"command/run and command/done lifecycle","fleet40":"partial","fleet44":"pass-shaped","evidence":"commands runtime.rs:774-808; oracle interaction/commands index.ts:360-431"},
+    {"surface":"feedback recordInput privacy","fleet40":"not wired","fleet44":"pass statically","evidence":"command_handlers.rs:762-828; runtime.rs:774-785; oracle command-feedback index.ts:118-127"},
+    {"surface":"/compact production execution","fleet40":"inactive pure port","fleet44":"fail CEF-01","evidence":"command_handlers.rs:596-740 has no compact arm"},
+    {"surface":"/feedback durable event/identity/result contract","fleet40":"inactive pure port","fleet44":"fail CEF-02","evidence":"command_handlers.rs:714-735; oracle command-feedback index.ts:59-82"},
+    {"surface":"GPUI unmatched command admission notice on detached/no-input path","fleet40":"fail R1","fleet44":"fail residual CEF-03","evidence":"main.rs:12259-12280 discards false; oracle client service.ts:425-428,468-476"},
+    {"surface":"/export exact success/error text","fleet40":"partial","fleet44":"pass statically","evidence":"command_handlers.rs:602-612; oracle session-log-export index.ts:70-88"},
+    {"surface":"/export post-success ZIP download/modal flow","fleet40":"fail D2","fleet44":"fail residual CEF-04","evidence":"no command/executed download hook in GPUI; oracle client index.ts:82-84, controller.ts:113-126"},
+    {"surface":"session-menu download artifact","fleet40":"not separately isolated","fleet44":"fail new/changed CEF-05","evidence":"main.rs:20157-20183 writes fixed JSON snapshot rather than ZIP flow"},
+    {"surface":"Rust-native export route wiring","fleet40":"fail D3/inactive","fleet44":"still not wired in production composition","evidence":"zip_route_response/markdown_route_response only in migration crate"},
+    {"surface":"Rust-native archive generation/filename/streaming/attachment entries","fleet40":"fail D3","fleet44":"fail residual CEF-06","evidence":"archive.rs:5-8,246-324; oracle archive.ts:1-20,100-102,347-425,496-620"}
+  ]
+}

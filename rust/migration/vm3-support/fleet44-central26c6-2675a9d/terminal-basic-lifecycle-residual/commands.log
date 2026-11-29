@@ -1,0 +1,14 @@
+mkdir -p artifact dir
+ls -l /Users/devin/dsh-fleet44-runtime/build-manifest.json && cat .../build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format="%H %cI %s" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<terminal sources> | nl -ba | sed -n <exact ranges>
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/{index.ts,terminal.ts,shells.ts} | sed -n <oracle ranges>
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-terminal/src/client/{terminal.tsx,index.ts} | sed -n <oracle ranges>
+bash artifact/run-runtime-validation.sh (background; acquires mkdir lock before any dsh launch)
+python3 artifact/probe_basic.py # run by run-runtime-validation.sh after Host ready
+python3 artifact/probe_attach_abort.py # abrupt TCP-close control-release probe, run by same serialized script
+python3 artifact/probe_lifecycle.py main # ordering/close/exit/race/restart setup probes, run by same script
+python3 artifact/probe_lifecycle.py postrestart # post-restart inventory probe, run by same script
+python3 artifact/finalize.py # assembled result.json/evidence.md from JSONL and static evidence
+rm -rf /tmp/dsh44-terminal-basic-lifecycle-host # lane-owned temp cleanup after process exit

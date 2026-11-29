@@ -1,0 +1,105 @@
+--- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:767-778 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+  767	            "timeoutMs": {
+  768	                "type": "number",
+  769	                "description": "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
+  770	            },
+  771	            "workdir": {
+  772	                "type": "string",
+  773	                "description": "Working directory for this command. Defaults to the session workspace; a relative path is resolved against it."
+  774	            },
+  775	            "run_in_background": {
+  776	                "type": "boolean",
+  777	                "description": "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it."
+  778	            },
+--- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1041-1050 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+ 1041	fn render_shell_result(value: &Value) -> String {
+ 1042	    match value.get("kind").and_then(Value::as_str) {
+ 1043	        Some("background") => {
+ 1044	            return format!(
+ 1045	                "[running in background job {}]",
+ 1046	                value
+ 1047	                    .get("jobId")
+ 1048	                    .and_then(Value::as_str)
+ 1049	                    .unwrap_or_default()
+ 1050	            );
+--- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:913-940 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+  913	    fn from_bash(cwd: PathBuf, result: BashRunResult) -> Self {
+  914	        Self {
+  915	            cwd,
+  916	            exit_code: result.exit_code,
+  917	            signal: result.signal.map(signal_name),
+  918	            timed_out: result.timed_out,
+  919	            aborted: result.aborted,
+  920	            timeout_ms: u64::try_from(result.timeout_ms()).unwrap_or(u64::MAX),
+  921	            stdout_text: result.stdout.text,
+  922	            stdout_truncated: result.stdout.truncated,
+  923	            stdout_spill: None,
+  924	            stderr_text: result.stderr.text,
+  925	            stderr_truncated: result.stderr.truncated,
+  926	            stderr_spill: None,
+  927	            sandbox_mode: result.sandbox.as_ref().map(|sandbox| sandbox.mode),
+  928	            sandbox_denied: result
+  929	                .sandbox
+  930	                .as_ref()
+  931	                .is_some_and(|sandbox| sandbox.denied),
+  932	            sandbox_enforcement: result
+  933	                .sandbox
+  934	                .as_ref()
+  935	                .and_then(|sandbox| sandbox.enforcement),
+  936	            sandbox_runner_failed: result
+  937	                .sandbox
+  938	                .as_ref()
+  939	                .is_some_and(|sandbox| sandbox.runner_failed),
+  940	        }
+--- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1394-1414 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+ 1394	fn bash_job_source(
+ 1395	    shared: Arc<BashJobShared>,
+ 1396	    stream: OutputStream,
+ 1397	    channel: JobChannel,
+ 1398	) -> JobOutputSource {
+ 1399	    JobOutputSource::new(Some(channel), move |from_byte| {
+ 1400	        let read = shared
+ 1401	            .process
+ 1402	            .lock()
+ 1403	            .expect("bash job process poisoned")
+ 1404	            .as_ref()
+ 1405	            .map(|process| process.observed_output(stream, from_byte))
+ 1406	            .unwrap_or_default();
+ 1407	        Ok(JobSourceRead {
+ 1408	            text: String::from_utf8_lossy(&read.bytes).into_owned(),
+ 1409	            next_offset: read.next_offset,
+ 1410	            lossy: read.lossy,
+ 1411	            spill_path: None,
+ 1412	        })
+ 1413	    })
+ 1414	}
+--- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1843-1855 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+ 1843	    let run_in_background = args
+ 1844	        .get("run_in_background")
+ 1845	        .and_then(Value::as_bool)
+ 1846	        .unwrap_or(false);
+ 1847	    if run_in_background && !tool_config.enable_run_in_background {
+ 1848	        return Err(shell_arg_error(
+ 1849	            "invalid run_in_background: background execution is disabled by tool configuration",
+ 1850	        ));
+ 1851	    }
+ 1852	    if kind == ShellToolKind::Bash && run_in_background && jobs.is_none() {
+ 1853	        return Err(HarnessError {
+ 1854	            message: "background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs".into(),
+ 1855	            code: Some(dsh_core_tools::units::u022b::TOOL_CONTEXT_UNAVAILABLE.into()),
+--- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1928-1942 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+ 1928	    let session_cwd = exec
+ 1929	        .agent
+ 1930	        .as_ref()
+ 1931	        .and_then(|agent| agent.header().cwd.clone())
+ 1932	        .map(PathBuf::from)
+ 1933	        .unwrap_or_else(|| policy.workspace_root.clone());
+ 1934	    let cwd = resolve_tool_workdir(&args, &session_cwd)?;
+ 1935	    let facts = shell_env::ExecutionFacts {
+ 1936	        session_id: policy.session_id.as_deref(),
+ 1937	        profile: None,
+ 1938	        node_executable: None,
+ 1939	    };
+ 1940	    let managed_env = shell_env
+ 1941	        .collect(&facts)
+ 1942	        .map_err(|error| HarnessError::harness(error.to_string(), error.code.as_str()))?;

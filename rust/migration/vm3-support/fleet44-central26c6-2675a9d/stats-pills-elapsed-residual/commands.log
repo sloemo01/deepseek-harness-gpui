@@ -1,0 +1,22 @@
+# Exact representative commands used by stats-pills-elapsed-residual
+# Product repositories were read-only; no product source was edited.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/stats-pills-elapsed-residual
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%N %m %Sm' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format='%H %ci %s' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %ci %s'
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/stats-pills-elapsed-residual/mechanical_compare.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/stats-pills-elapsed-residual/driver/seed_runtime.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/stats-pills-elapsed-residual/driver/runtime_validate.py 1500
+
+# Runtime lock inspection (never stolen):
+cat /tmp/dsh44-runtime-lock/owner 2>/dev/null || echo free

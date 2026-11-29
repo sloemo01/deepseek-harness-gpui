@@ -1,0 +1,9 @@
+   356	  // The no-session Workspace trigger: the resident editable div acts as the
+   357	  // picker trigger for keyboard users (no editor is bound in this state).
+   358	  const onWorkspaceKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+   359	    if (!workspaceTrigger) return
+   360	    if (e.key === 'Enter' || e.key === ' ') {
+   361	      e.preventDefault()
+   362	      onRequestWorkspace()
+   363	    }
+   364	  }

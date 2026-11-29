@@ -1,0 +1,13 @@
+utc=2026-11-29T05:22:56Z
+before
+lane=commands-goal-plan-permission-residual
+pid=9394
+acquired=2026-11-29T05:20:15Z
+owner_ps
+  PID ARGS
+NOT_ACQUIRED
+lane=commands-goal-plan-permission-residual
+pid=9394
+acquired=2026-11-29T05:20:15Z
+stale owner pid 9394 dead and child processes absent at 2026-11-29T05:23:12Z; removing stale lock
+ACQUIRED

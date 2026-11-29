@@ -1,0 +1,217 @@
+diff --git a/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs b/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+index eaf5aff61..72a45e6bc 100644
+--- a/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
++++ b/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+@@ -7,8 +7,9 @@ use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+ 
+ use crate::units::u115a::format::reasoning_text;
+ use crate::units::u115a::locale::t;
+-use crate::units::u115a::markdown_view::markdown_document;
++use crate::units::u115a::markdown_view::compact_markdown_document;
+ use crate::units::u116b::controls::{RowCallback, action_control};
++use dsh_client_ui_primitives::units::u131b::text_shimmer;
+ 
+ /// First physical line, without trimming.
+ pub fn first_line(text: &str) -> &str {
+@@ -148,23 +149,38 @@ pub fn render_reasoning_row(
+         return div().into_any_element();
+     }
+     let palette = cx.theme().palette;
+-    let header_color = if model.running {
+-        palette.alias_label_deep_diving
+-    } else {
+-        palette.alias_label_secondary
+-    };
++    // `DisclosureRow.module.css` keeps one tertiary row color in every state;
++    // the running state reads through the shimmer rather than a hue change.
++    let header_color = palette.alias_label_tertiary;
++    // DisclosureRow chrome: 24px+delta row, secondary-tier title at 24px+delta
++    // line height (`DisclosureRow.module.css` `.row`/`.title`).
++    let delta = cx.theme().typography.delta();
+     let mut header = div()
+         .flex()
+         .flex_row()
+         .items_center()
+         .gap(px(6.0))
+-        .h(px(24.0))
++        .h(px(24.0 + delta))
+         .overflow_hidden()
+-        .text_size(px(13.0))
+-        .line_height(px(20.0))
++        .text_size(px(cx.theme().typography.secondary_size()))
++        .line_height(px(24.0 + delta))
+         .text_color(header_color)
+-        .child(div().flex_none().child(icon("think-outline").size(14.0)))
+-        .child(t(locale, "message.think"));
++        .child(
++            div().flex_none().child(
++                icon(if model.expanded {
++                    "chevron-up-outline"
++                } else {
++                    "think-outline"
++                })
++                .size(14.0),
++            ),
++        )
++        .child(text_shimmer(
++            t(locale, "message.think"),
++            model.running,
++            false,
++            cx,
++        ));
+     if model.preview {
+         header = header
+             .child(
+@@ -182,15 +198,12 @@ pub fn render_reasoning_row(
+                     .overflow_hidden()
+                     .whitespace_nowrap()
+                     .text_color(palette.alias_label_tertiary)
+-                    .child(
+-                        div()
+-                            .overflow_hidden()
+-                            .text_ellipsis()
+-                            .when(model.running, |element| {
+-                                element.text_color(palette.alias_label_shimmer)
+-                            })
+-                            .child(model.summary.clone()),
+-                    ),
++                    .child(text_shimmer(
++                        model.summary.clone(),
++                        model.running,
++                        false,
++                        cx,
++                    )),
+             );
+     }
+     let header = action_control(
+@@ -201,10 +214,11 @@ pub fn render_reasoning_row(
+     );
+     let mut root = div().flex().flex_col().min_w_0().child(header);
+     if !model.expanded {
+-        root = root.h(px(24.0));
++        root = root.h(px(24.0 + delta));
+     }
+     if model.expanded {
+-        let body = expanded_body.unwrap_or_else(|| markdown_document(&model.text, None, cx));
++        let body =
++            expanded_body.unwrap_or_else(|| compact_markdown_document(&model.text, None, cx));
+         root = root.child(
+             div()
+                 .min_w_0()
+diff --git a/rust/crates/client/ui-chat/src/units/u126a/running.rs b/rust/crates/client/ui-chat/src/units/u126a/running.rs
+index e58c8b4bf..6eacc0c0d 100644
+--- a/rust/crates/client/ui-chat/src/units/u126a/running.rs
++++ b/rust/crates/client/ui-chat/src/units/u126a/running.rs
+@@ -1,5 +1,6 @@
+ //! Running Turn clock and whale-tail indicator.
+ 
++use dsh_client_ui_primitives::units::u131b::text_shimmer;
+ use dsh_ui_prelude::gpui::{AnyElement, App, IntoElement, ParentElement, Styled, div, img, px};
+ use dsh_ui_prelude::{ActiveTheme, Locale};
+ 
+@@ -39,12 +40,28 @@ pub fn render_running_whale_tail(cx: &App) -> AnyElement {
+ }
+ 
+ /// Show live elapsed time after the current Turn's content without announcing ticks.
++/// The compatibility entry keeps motion enabled for hosts that have not yet
++/// propagated a reduced-motion fact.
+ pub fn render_running_status(
+     start_time_ms: Option<i64>,
+     now_ms: i64,
+     holding: bool,
+     locale: Locale,
+     cx: &App,
++) -> AnyElement {
++    render_running_status_with_motion(start_time_ms, now_ms, holding, false, locale, cx)
++}
++
++/// Exact running row presentation with the host's reduced-motion fact. Active
++/// text uses the shared shimmer primitive; reduced motion suppresses its sweep
++/// while retaining the selectable base label.
++pub fn render_running_status_with_motion(
++    start_time_ms: Option<i64>,
++    now_ms: i64,
++    holding: bool,
++    reduced_motion: bool,
++    locale: Locale,
++    cx: &App,
+ ) -> AnyElement {
+     let delta = cx.theme().typography.delta();
+     if holding {
+@@ -80,7 +97,7 @@ pub fn render_running_status(
+                 .mt(px(4.0))
+                 .h(px(28.0 + delta))
+                 .child(render_running_whale_tail(cx))
+-                .child(div().min_w_0().child(label)),
++                .child(text_shimmer(label, true, reduced_motion, cx)),
+         )
+         .into_any_element()
+ }
+diff --git a/rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs b/rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs
+index bf54b8af5..0df18c21f 100644
+--- a/rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs
++++ b/rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs
+@@ -331,10 +331,7 @@ pub fn render_turn_process_footer(
+         return div().into_any_element();
+     };
+     let p = cx.theme().palette;
+-    let mut duration_font = dsh_ui_prelude::gpui::font(cx.theme().typography.code_family.clone());
+-    duration_font.features =
+-        dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
+-    let mut label = div()
++    let label = div()
+         .flex()
+         .flex_row()
+         .items_center()
+@@ -342,15 +339,12 @@ pub fn render_turn_process_footer(
+         .overflow_hidden()
+         .whitespace_nowrap()
+         .text_ellipsis()
+-        .child(content.label);
+-    for part in content.duration_parts {
+-        let part_text = part.text;
+-        label = label.child(
+-            div()
+-                .when(part.numeric, |d| d.font(duration_font.clone()))
+-                .child(part_text),
+-        );
+-    }
++        .child(crate::units::u115a::transcript::duration_label_styled_text(
++            &content.label,
++            &content.duration_parts,
++            p.alias_label_tertiary.into(),
++            cx,
++        ));
+     let delta = cx.theme().typography.delta();
+     let mut row = div()
+         .flex()
+@@ -377,12 +371,27 @@ pub fn render_turn_process_footer(
+     }
+     let row: AnyElement = if content.can_collapse {
+         if let Some(action) = on_toggle {
++            let click_action = action.clone();
++            let key_action = action.clone();
+             row.hover(move |style| style.text_color(p.alias_label_secondary))
+-                .id("turn-process-footer")
++                .id(dsh_ui_prelude::gpui::ElementId::Name(
++                    format!(
++                        "turn-process-footer-{}-{}",
++                        input.data.turn,
++                        input.data.answer_step.unwrap_or(0)
++                    )
++                    .into(),
++                ))
+                 .cursor_pointer()
+                 .focusable()
+                 .tab_index(0)
+-                .on_click(move |_, window, cx| action(window, cx))
++                .on_click(move |_, window, cx| click_action(window, cx))
++                .on_key_down(move |event, window, cx| {
++                    if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
++                        cx.stop_propagation();
++                        key_action(window, cx);
++                    }
++                })
+                 .into_any_element()
+         } else {
+             row.into_any_element()

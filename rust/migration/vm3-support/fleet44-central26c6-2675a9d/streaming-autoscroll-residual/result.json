@@ -1,0 +1,209 @@
+{
+  "artifacts": {
+    "actions": "runtime-actions.jsonl",
+    "evidence": "evidence.md",
+    "matrix": "pass-fail-matrix.json",
+    "runtime_auth_summary": "runtime-session-auth-summary.json",
+    "runtime_notes": "runtime-attempt-notes.md",
+    "screenshots": "screenshots/",
+    "static_commands": "commands.txt",
+    "summary": "runtime-summary.json"
+  },
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "binary_verification": {
+    "dsh_gpui_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "dsh_sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "matches_manifest": true,
+    "verified_at": "2026-11-29T05:25:23Z"
+  },
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "constraints": {
+    "branch_switched": false,
+    "cargo_build_or_dependency_install": false,
+    "commit_push_pr": false,
+    "product_source_edited": false,
+    "runtime_lock_released": true,
+    "secret_written_to_artifacts": false,
+    "temporary_runtime_state_removed": true
+  },
+  "defect_count": 6,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:92-96",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:555-560",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1629",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1927-1932"
+      ],
+      "fleet40_classification": "residual",
+      "id": "SA-1",
+      "mechanism": "Row::Reasoning has no running/streaming field; browser projection omits row.status; the flat adapter hard-codes reasoning_row_model(text,false,...) even though the u116b model implements the oracle running preview rule.",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:106-107",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:64-72"
+      ],
+      "reproduction": [
+        "submit a streaming reasoning response",
+        "while reasoning is running, compare the collapsed row preview/chrome with oracle",
+        "expected latest-completed-paragraph streaming preview/data-streaming shimmer; actual row is always settled=false first-line rendering"
+      ],
+      "status": "fail-static",
+      "summary": "streaming reasoning running state is still dropped before rendering"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:87-91",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:549-553",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1917-1926"
+      ],
+      "fleet40_classification": "residual",
+      "id": "SA-2",
+      "mechanism": "Row::Assistant.streaming is set for running rows, but render_row_impl destructures only text and calls markdown_document(text,None,cx); no streaming flag reaches markdown parsing/chrome/fence/link behavior. The higher-fidelity render_assistant_markdown implementation has no production consumer at this commit.",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:86-90,149",
+        "packages/client/ui-primitives/src/markdown/MarkdownText.tsx:160-170,190-213",
+        "packages/client/ui-primitives/src/markdown/render.tsx:463-465,628-631,698"
+      ],
+      "reproduction": [
+        "stream assistant markdown containing a growing fence, unresolved reference link, image file link, or math fence",
+        "expected streaming MarkdownText semantics and data-streaming root; actual production row renders every chunk as settled markdown with no streaming state"
+      ],
+      "status": "fail-static",
+      "summary": "assistant streaming state is projected but still ignored by production rendering"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19796-19798",
+        "gpui-0.2.2/src/elements/list.rs:241-255",
+        "gpui-0.2.2/src/elements/list.rs:539-550"
+      ],
+      "fleet40_classification": "residual",
+      "id": "SA-3",
+      "mechanism": "every item-count change calls transcript_list.reset(row_count); gpui ListState::reset sets logical_scroll_top=None; for ListAlignment::Bottom None means bottom-pinned. Thus reasoning\u2192text transitions, tool rows, running rows, or workflow rows added after release destroy the reader anchor.",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:87-108",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1702-1717",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1958-1972"
+      ],
+      "reproduction": [
+        "start a long streaming response",
+        "scroll upward and release bottom ownership",
+        "continue streaming through reasoning/text or a tool/result row transition",
+        "expected visible anchor remains still; actual row-count reset returns the virtual list to bottom ownership"
+      ],
+      "status": "fail-static",
+      "summary": "new transcript rows still forcibly re-pin after reader release"
+    },
+    {
+      "candidate_refs": [
+        "gpui-0.2.2/src/elements/list.rs:503-520",
+        "rust/apps/dsh-gpui/src/main.rs:6031",
+        "rust/apps/dsh-gpui/src/main.rs:19821-19829"
+      ],
+      "fleet40_classification": "residual-mechanism-newly-classified",
+      "id": "SA-5",
+      "mechanism": "oracle ScrollFollow treats positions within FOLLOW_THRESHOLD+1 (25 px) of the floor as still following. gpui 0.2.2 bottom alignment clears the bottom-pinned None state only when new_scroll_top exactly equals scroll_max; any smaller upward scroll writes Some(offset), and the shell has no thresholding policy. Continued growth therefore stops following even for in-tolerance reader movement.",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts:7,277",
+        "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts:65-82"
+      ],
+      "reproduction": [
+        "open a bottom-pinned transcript taller than the viewport",
+        "wheel upward by less than the oracle 25 px tolerance while streaming",
+        "expected oracle ownership remains followingTail and later chunks keep the floor; actual logical_scroll_top becomes Some and growth is no longer bottom-owned"
+      ],
+      "status": "fail-static",
+      "summary": "pin release has no oracle 25 px bottom tolerance"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19821-19829",
+        "gpui-0.2.2/src/elements/list.rs:478-485",
+        "gpui-0.2.2/src/elements/list.rs:523-530"
+      ],
+      "fleet40_classification": "new-in-post-fleet40-affordance-integration",
+      "id": "SA-6",
+      "mechanism": "the shell computes scrolled_up as event.is_scrolled && event.visible_range.end < event.count. After a release larger than the oracle threshold but still small enough that part of the final row remains visible, visible_range.end == count and the control stays hidden even though following is lost.",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx:307-313",
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts:159-190"
+      ],
+      "reproduction": [
+        "open a streaming transcript with a tall final row",
+        "wheel upward more than 25 px but not far enough to make the final row wholly invisible",
+        "expected Back-to-bottom because tail ownership is released; actual no control until the final row leaves the visible range"
+      ],
+      "status": "fail-static",
+      "summary": "Back-to-bottom visibility underreports pin release while the final row remains partly visible"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20088-20095",
+        "gpui-0.2.2/src/elements/list.rs:359-389",
+        "gpui-0.2.2/src/elements/list.rs:509-520"
+      ],
+      "fleet40_classification": "new-in-post-fleet40-affordance-integration",
+      "id": "SA-7",
+      "mechanism": "the click handler calls scroll_to_reveal_item(row_count-1), which always writes logical_scroll_top=Some(offset), then merely sets transcript_scrolled_up=false. None is gpui 0.2.2\u2019s only bottom-pinned state for bottom-aligned lists. Consequently continued growth inside the same streaming row is not bottom-owned after the click, while the affordance has already been hidden. Manual wheel arrival at the exact floor can clear to None, but the button path cannot.",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:188-198",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1719-1726"
+      ],
+      "reproduction": [
+        "release bottom during a streaming text row",
+        "click the circular Back-to-bottom control",
+        "continue appending text within the same row without adding rows",
+        "expected oracle returnToBottom/followTail keeps each new chunk at the floor; actual programmatic reveal leaves a fixed logical offset and growth can descend out of view with no control"
+      ],
+      "status": "fail-static",
+      "summary": "Back-to-bottom click does not restore bottom-owned following for continued row growth"
+    }
+  ],
+  "fleet40_overlap": {
+    "SA-1": "residual",
+    "SA-2": "residual",
+    "SA-3": "residual",
+    "SA-4": "fixed-in-presence-only-changed-into-SA-6-SA-7",
+    "runtime-blocker": "changed: fleet40 commands/list 404 is no longer the blocker; candidate reaches Ready/admission but hard-coded NVIDIA adapter prevents public mock routing"
+  },
+  "generated_at": "2026-11-29T05:48:31.021710Z",
+  "integration_central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "lane": "streaming-autoscroll-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "backend_ready": true,
+    "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+    "final_launch_at": "2026-11-29T05:46:12.307303Z",
+    "final_probe_finished_at": "2026-11-29T05:46:51.290306Z",
+    "mock_completion_requests": 0,
+    "note": "Fresh hash-verified binary launched under the serialized lock. Public mock routing is impossible in this integrated candidate because rust/apps/web/src/backend.rs hard-codes the NVIDIA adapter; a live-credential probe started a running turn but the window disappeared from System Events before valid scroll input, so all post-submit screenshots are identical and no streaming/autoscroll runtime behavior is claimed. See runtime-attempt-notes.md.",
+    "status": "inconclusive-not-a-pass"
+  },
+  "static_passes": [
+    {
+      "evidence": "browser.rs diff versus fleet40 central is empty; rust-browser-*.txt",
+      "id": "P1",
+      "refs": [
+        "rust/crates/client/ui-chat/src/browser.rs:53-110",
+        "rust/crates/client/ui-chat/src/browser.rs:892-1000",
+        "rust/crates/client/ui-chat/src/browser.rs:1161-1198",
+        "rust/crates/client/ui-chat/src/browser.rs:1649-1675"
+      ],
+      "status": "pass-static",
+      "summary": "browser live chunk ingestion/exact assistant contexts are unchanged from fleet40 and still mechanically separate second-response contexts"
+    },
+    {
+      "caveat": "presence is fixed, but visibility/repin behavior remains defective as SA-6/SA-7",
+      "evidence": "rust-main-back-bottom-20055-20110.txt",
+      "id": "P2",
+      "refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20072-20101"
+      ],
+      "status": "fixed-fleet40-SA4-presence-only",
+      "summary": "an explicit circular chevron Back-to-bottom control now exists in the production shell"
+    }
+  ],
+  "status": "fail",
+  "summary": "Fail on exact-candidate static oracle comparison: fleet40 SA-1/SA-2/SA-3 remain residual, fleet40 SA-4 is fixed only in presence, and the integrated pin/affordance path has three additional mechanical mismatches (no 25 px release tolerance, visibility underreporting, click not restoring bottom-owned following). Runtime launched with the exact fresh binary under the lock but is inconclusive because the integrated backend hard-codes the NVIDIA adapter and the live window became inaccessible before valid scrolling."
+}

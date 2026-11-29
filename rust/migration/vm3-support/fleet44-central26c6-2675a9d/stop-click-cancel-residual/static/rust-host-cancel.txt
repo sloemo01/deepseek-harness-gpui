@@ -1,0 +1,24 @@
+--- rust/crates/api/session-controller/src/units/u002/commands.rs 858,880 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+   858	    /// Cancel one live ordinary Agent while retaining pending inbox work.
+   859	    pub fn cancel(&self, request: SessionCancelRequest) -> RemoteResult<SessionCancelValue> {
+   860	        let Some(agent) = self.resolver.live_agent(&request.session_id) else {
+   861	            return Err(RemoteError::new(
+   862	                "session/not-found",
+   863	                format!(
+   864	                    "session \"{}\" not found (not attached)",
+   865	                    request.session_id
+   866	                ),
+   867	                json!({ "sessionId": request.session_id }),
+   868	            ));
+   869	        };
+   870	        if has_api_session_subagent_owner(&agent.header()) {
+   871	            return Err(api_session_subagent_ownership_error(&request.session_id));
+   872	        }
+   873	        agent.cancel_user_keep_inbox().map_err(|reason| {
+   874	            RemoteError::new(
+   875	                "session/agent-busy",
+   876	                "prompt rejected",
+   877	                json!({ "reason": reason }),
+   878	            )
+   879	        })?;
+   880	        Ok(SessionCancelValue { accepted: true })

@@ -1,0 +1,109 @@
+[
+  {
+    "id": "CEF-01",
+    "severity": "major",
+    "classification": "changed-residual",
+    "fleet40_overlap": "compact inactive pure port changed into advertised but unsupported production command",
+    "title": "/compact is advertised but production execution falls through to unsupported",
+    "candidate_refs": [
+      "rust/apps/web/src/command_handlers.rs:596-740",
+      "rust/apps/web/src/command_handlers.rs:739",
+      "rust/crates/compaction/command-compact/src/units/u037a/mod.rs:239-345"
+    ],
+    "oracle_refs": [
+      "packages/compaction/command-compact/src/index.ts:16",
+      "packages/compaction/command-compact/src/index.ts:25-80",
+      "packages/compaction/command-compact/src/index.ts:86-108"
+    ],
+    "reproduction": "In GPUI, create/open a session and submit `/compact`. Oracle fresh-session result is `No compactable history yet.` or real compaction output when history exists. Candidate handler throws `command execution for \"/compact\" is not composed in the Rust host`, settles command/done as a handler failure, and commands/execute fails rather than returning the oracle result."
+  },
+  {
+    "id": "CEF-02",
+    "severity": "major",
+    "classification": "residual-changed",
+    "fleet40_overlap": "feedback pure port now wired but durable production contract mismatches oracle",
+    "title": "/feedback appends the wrong durable event and uses hard-coded anonymous identity",
+    "candidate_refs": [
+      "rust/apps/web/src/command_handlers.rs:714-735",
+      "rust/crates/feedback/command-feedback/src/units/u004c/mod.rs:88-108"
+    ],
+    "oracle_refs": [
+      "packages/feedback/command-feedback/src/index.ts:59-64",
+      "packages/feedback/command-feedback/src/index.ts:74-82",
+      "packages/feedback/command-feedback/src/index.ts:118-127"
+    ],
+    "reproduction": "Submit `/feedback hello`, then inspect session events. Oracle appends `feedback/record` and uses the composed anonymous user id. Candidate appends event kind `feedback`, passes literal `anonymous`, and adds non-oracle source_event_seq metadata to the result."
+  },
+  {
+    "id": "CEF-03",
+    "severity": "major",
+    "classification": "residual",
+    "fleet40_overlap": "R1 unmatched admission residual",
+    "title": "Detached/no-input command path discards successful false admission",
+    "candidate_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:12259-12280",
+      "rust/apps/dsh-gpui/src/main.rs:12350-12374",
+      "rust/apps/dsh-gpui/src/main.rs:4815-4890",
+      "rust/crates/api/session-controller/src/units/u003/session.rs:650-657",
+      "rust/crates/client/ui-commands/src/units/u144b/surface.rs:402-424"
+    ],
+    "oracle_refs": [
+      "packages/client/ui-commands/src/client/service.ts:425-428",
+      "packages/client/ui-commands/src/client/service.ts:468-476"
+    ],
+    "reproduction": "Race or alter composition so a visible no-input catalog row is no longer admitted by the Host, then choose it or type its bare form. Oracle shows `unknown or malformed command: /name`; candidate emits no local notice because RemoteResult<bool> false is discarded."
+  },
+  {
+    "id": "CEF-04",
+    "severity": "major",
+    "classification": "residual",
+    "fleet40_overlap": "D2 export download missing",
+    "title": "Successful /export does not trigger oracle ZIP download/modal flow",
+    "candidate_refs": [
+      "rust/apps/web/src/command_handlers.rs:602-612",
+      "rust/apps/dsh-gpui/src/main.rs:12122-12256",
+      "rust/apps/dsh-gpui/src/main.rs:12259-12280"
+    ],
+    "oracle_refs": [
+      "packages/session-query/session-log-export/src/client/index.ts:82-84",
+      "packages/session-query/session-log-export/src/client/controller.ts:113-126",
+      "packages/session-query/session-log-export/src/index.ts:173-233"
+    ],
+    "reproduction": "Submit bare `/export` in GPUI. Oracle command success triggers command/executed handling that HEADs the export route with includeDescendants=true and starts browser/modal ZIP download. Candidate returns at most command text; no native post-success download action exists."
+  },
+  {
+    "id": "CEF-05",
+    "severity": "major",
+    "classification": "new-or-changed",
+    "fleet40_overlap": "not isolated as a separate fleet40 defect; part of export download surface",
+    "title": "Session-menu download writes fixed JSON snapshot instead of oracle ZIP flow",
+    "candidate_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:20157-20183"
+    ],
+    "oracle_refs": [
+      "packages/session-query/session-log-export/src/client/index.ts:40-103",
+      "packages/session-query/session-log-export/src/client/controller.ts:56-132",
+      "packages/session-query/session-log-export/src/index.ts:89-115"
+    ],
+    "reproduction": "Use GPUI session header/menu `Download session log`. Oracle opens the export ZIP download/save flow through the Host route. Candidate writes/overwrites `$HOME/Downloads/dsh-session-log.json` as a pretty JSON snapshot."
+  },
+  {
+    "id": "CEF-06",
+    "severity": "major",
+    "classification": "residual-changed",
+    "fleet40_overlap": "D3 archive implementation inactive and non-equivalent",
+    "title": "Rust-native archive implementation remains inactive and materially non-oracle-equivalent",
+    "candidate_refs": [
+      "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:5-8",
+      "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:246-305",
+      "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:308-324"
+    ],
+    "oracle_refs": [
+      "packages/session-query/session-log-export/src/archive.ts:1-20",
+      "packages/session-query/session-log-export/src/archive.ts:100-102",
+      "packages/session-query/session-log-export/src/archive.ts:347-425",
+      "packages/session-query/session-log-export/src/archive.ts:496-620"
+    ],
+    "reproduction": "Inspect/compare generated entries for a session with descendants and attachments. Oracle ZIP streams bounded output, uses current-generation session filename, includes descendants plus attachments and missing/error report. Candidate migration crate hard-codes v2 JSONL, buffers uncompressed output, and emits only root+descendant JSONL entries; production Rust route composition does not call it."
+  }
+]

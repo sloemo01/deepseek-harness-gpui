@@ -1,0 +1,9 @@
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/right-sidebar-panels-residual
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a256 /Users/devin/dsh-fleet44-runtime/dsh-gpui /Users/devin/dsh-fleet44-runtime/dsh
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path> | sed -n '<oracle-line-windows>'  # excerpts/
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <pattern> 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- <paths>  # logs/static-checks.log
+mkdir /tmp/dsh44-runtime-lock  # after verifying prior owner pid 9394 dead; owner file written for this lane
+python3 driver/right_sidebar_runtime.py  # first run; then patched to click Take control and run again
+python3 -m py_compile driver/right_sidebar_runtime.py

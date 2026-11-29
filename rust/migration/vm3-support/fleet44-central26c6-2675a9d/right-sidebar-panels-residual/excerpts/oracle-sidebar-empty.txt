@@ -1,0 +1,23 @@
+   350	      data-sidebar-right-session={sessionId}
+   351	      data-sidebar-right-panel={fullscreen ? 'fullscreen' : 'push'}
+   352	      data-sidebar-right-open={expanded || undefined}
+   353	      data-sidebar-right-opening={opening || undefined}
+   354	      onTransitionEnd={opening ? () => { setOpening(false) } : undefined}
+   355	      // Dockkit hides individual docked hosts; floating descendants remain accessible.
+   356	      aria-hidden={(!expanded && surface.layout.floats.length === 0) || undefined}
+   357	    >
+   358	      <div className={css.panelBody}>
+   359	        <DockLayout
+   360	          state={surface.layout}
+   361	          canSplit={canSplit(surface.layout) && dockPaneIds(surface.layout).length < 2}
+   362	          dropZones="horizontal"
+   363	          minPaneFraction={0.2}
+   364	          canAddTab={paneId => guideIn(surface.layout, paneId) === undefined}
+   365	          canCloseTab={tabId => canCloseTab(surface, tabId)}
+   366	          intents={intentsFor(sessionId, actions, openTab, panel.closeTab, panel.splitPane)}
+   367	          labels={dockLabels(t, panel.shortcuts.find(entry => entry.id === 'pane.split'), panel.shortcuts.find(entry => entry.id === 'page.close'))}
+   368	          renderTab={bodiesFor(panel)}
+   369	          renderTabTitle={titlesFor(panel)}
+   370	          active={panel.active}
+   371	          keepMounted={tab => retainsBody(tab, types.find(type => type.kind === tab.kind))}
+   372	          getTabTriggerProps={panel.getTabTriggerProps} tabMenuOpen={panel.tabMenuOpen}

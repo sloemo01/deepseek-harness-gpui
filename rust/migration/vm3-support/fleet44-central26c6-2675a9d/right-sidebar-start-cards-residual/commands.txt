@@ -1,0 +1,18 @@
+# exact commands used by this lane
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/right-sidebar-start-cards-residual
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git log -1 --format='%ci %H' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs > /tmp/f44-main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/apps/dsh-gpui/src/main.rs > /tmp/f40-main.rs
+# region extraction + sha256 byte-identity proof (output in baseline-candidate-diff.json)
+python3 <region-diff-script>   # inline, recorded in evidence.md
+# oracle reads in /Users/devin/repos/deepseek-harness @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:
+#   packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx
+#   packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css
+#   packages/client/ui-sidebar-browser/src/client/definition.tsx
+#   packages/client/ui-sidebar-files/src/client/definition.tsx + index.ts
+#   packages/client/ui-sidebar-terminal/src/client/index.ts
+python3 runtime_validate.py    # first runtime pass: lock wait 189s, launch 05:33:04Z, captures 01/02/03 pngs; backend still reconnecting
+python3 runtime_validate2.py   # patient runtime pass (region-signature dock probe, 12 attempts x 10s); see actions2.jsonl when complete
+# lock: /tmp/dsh44-runtime-lock mkdir, owner file inside, released after killpg

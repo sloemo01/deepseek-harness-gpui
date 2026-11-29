@@ -1,0 +1,70 @@
+{
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "static_generated_at": "2026-11-29T05:28:00Z",
+  "preview_modal_static": [
+    {
+      "check": "English copy exact",
+      "status": "pass",
+      "oracle": "packages/client/ui-settings-models/src/client/locales.ts:168-170",
+      "rust": "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:316-325",
+      "evidence": "excerpts/rust-welcome-copy-en-exact.txt; excerpts/oracle-welcome-copy-en.txt"
+    },
+    {
+      "check": "two paragraph split and error/primary Continue composition",
+      "status": "pass",
+      "oracle": "WelcomeNotice.tsx:57-75",
+      "rust": "u155c/welcome_view.rs:272-293",
+      "evidence": "excerpts/oracle-WelcomeNotice.txt; excerpts/rust-welcome-view-exact.txt"
+    },
+    {
+      "check": "600px card, vertical scroll clipping boundary, 28px padding, narrow padding/full-width button",
+      "status": "pass",
+      "oracle": "OnboardingModal.module.css:1-33; WelcomeNotice.module.css:22-35",
+      "rust": "u155c/welcome_view.rs:212-261",
+      "evidence": "excerpts/oracle-OnboardingModal-css.txt; excerpts/oracle-WelcomeNotice-css.txt; excerpts/rust-welcome-view-exact.txt"
+    },
+    {
+      "check": "modal/mask enter motion",
+      "status": "pass",
+      "oracle": "ui-primitives Modal.module.css:24-56 plus ui-theme base.css:14-15 (200ms opacity cubic-bezier(0.4,0,0.2,1))",
+      "rust": "u155c/welcome_view.rs:300-314 plus ui-core layout/metrics.rs:18-27",
+      "note": "fleet40 evidence incorrectly treated the oracle as animation-free; the primitive oracle does animate mask and dialog"
+    },
+    {
+      "check": "reduced-motion behavior",
+      "status": "fail-static",
+      "oracle": "ui-primitives Modal.module.css:55-57 disables animation under prefers-reduced-motion",
+      "rust": "apps/dsh-gpui/src/main.rs:8239 hardcodes WelcomeOverlay.reduce_motion=false",
+      "reproduction": "enable macOS Reduce Motion, launch first-run profile; oracle would disable the opacity enter animation, Rust still animates"
+    },
+    {
+      "check": "blocking Escape/backdrop behavior",
+      "status": "pass-static-pending-runtime",
+      "oracle": "OnboardingModal.tsx:8,39-43 supplies ignoreImplicitDismiss; Modal.tsx:61 wires mask/Escape to that no-op",
+      "rust": "u155c/welcome_view.rs:168 prevents Escape; overlay occludes underlay and no dismissal click handler exists"
+    },
+    {
+      "check": "acknowledgement write exactness",
+      "status": "pass-static-pending-runtime",
+      "oracle": "welcome-store/controller writes ui-settings-general.welcomeNoticeVersion exactly 2026-09-28.1 only on Continue",
+      "rust": "u155c/welcome.rs:139-178 writes exact field/version then verifies recovered state"
+    }
+  ],
+  "version_static": {
+    "status": "fail-static-pending-runtime",
+    "oracle_expected": "exit 0 and stdout exactly 0.2.3-alpha.2\\n",
+    "oracle_refs": [
+      "apps/cli/src/bin.ts:27-29",
+      "apps/cli/src/args.ts:146-155",
+      "packages/boot/app-boot/src/plugin-compatibility.ts:44-48",
+      "packages/boot/app-boot/package.json:4"
+    ],
+    "rust_refs": [
+      "rust/apps/dsh/src/main.rs:25-49 uses local config::parse",
+      "rust/apps/dsh/src/config.rs:71-103 has no -V/--version arm",
+      "rust/apps/dsh/Cargo.toml:1-10 defines the shipped dsh binary"
+    ],
+    "note": "rust/apps/cli/src/units/u019a/args.rs contains a Version variant, but rust/apps/cli is only library package dsh-app-cli and is not the shipped dsh binary entrypoint"
+  }
+}

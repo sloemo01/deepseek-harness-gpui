@@ -1,0 +1,59 @@
+  6720	                        surface.subagent_catalog_changed(cx);
+  6721	                    });
+  6722	                }
+  6723	            }
+  6724	            return;
+  6725	        }
+  6726	        if event.method == "session/cancel-request" {
+  6727	            if let Ok(value) = event.result {
+  6728	                if let Some(generation) = value.get("generation").and_then(Value::as_u64) {
+  6729	                    stop_trace(format!(
+  6730	                        "host cancel request delivered generation={generation}"
+  6731	                    ));
+  6732	                    self.cancel_active_session(generation, cx);
+  6733	                } else {
+  6734	                    stop_trace("host cancel request missing generation");
+  6735	                }
+  6736	            } else {
+  6737	                stop_trace("host cancel request carried an error result");
+  6738	            }
+  6739	            return;
+  6740	        }
+  6741	        match event.method {
+  6742	            "remoteAccess/frame" => {
+  6743	                match event.result {
+  6744	                    Ok(value) => {
+  6745	                        if let Ok(frame) = serde_json::from_value::<
+  6746	                            dsh_api_remote_access::units::u009a::RemoteAccessFrame,
+  6747	                        >(value)
+  6748	                        {
+  6749	                            if matches!(
+  6750	                                frame,
+  6751	                                dsh_api_remote_access::units::u009a::RemoteAccessFrame::Baseline { .. }
+  6752	                            ) {
+  6753	                                self.remote_access_ready = true;
+  6754	                            }
+  6755	                            self.remote_access_state.replace(frame);
+  6756	                        }
+  6757	                    }
+  6758	                    Err(_) => {
+  6759	                        self.remote_access_ready = false;
+  6760	                        self.remote_access_state.unavailable();
+  6761	                    }
+  6762	                }
+  6763	                self.refresh_composer_access();
+  6764	                cx.notify();
+  6765	            }
+  6766	            "remoteAccess/closed" => {
+  6767	                self.remote_access_ready = false;
+  6768	                self.remote_access_state.unavailable();
+  6769	                self.refresh_composer_access();
+  6770	                cx.notify();
+  6771	            }
+  6772	            "settings/describe" => self.finish_settings_describe(
+  6773	                event.result.map_err(|message| SettingsDescribeFailure {
+  6774	                    message,
+  6775	                    transport: false,
+  6776	                }),
+  6777	                cx,
+  6778	            ),

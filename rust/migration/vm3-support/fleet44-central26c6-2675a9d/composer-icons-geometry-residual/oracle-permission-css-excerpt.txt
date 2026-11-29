@@ -1,0 +1,100 @@
+     1	.trigger {
+     2	  display: inline-flex;
+     3	  align-items: center;
+     4	  gap: 4px;
+     5	  min-width: 0;
+     6	  max-width: 220px;
+     7	  height: 28px;
+     8	  padding: 0 4px 0 12px;
+     9	  border: none;
+    10	  /* Rounded chip chrome, matching the sibling model trigger. */
+    11	  border-radius: var(--dsw-radius-sm);
+    12	  outline: none;
+    13	  background: transparent;
+    14	  color: var(--dsw-alias-label-secondary);
+    15	  font-size: 13px;
+    16	  line-height: 20px;
+    17	  font-weight: 500;
+    18	  cursor: pointer;
+    19	}
+    20	
+    21	@media (hover: hover) {
+    22	  .trigger:hover:not(:disabled) {
+    23	    background: var(--dsw-alias-interactive-bg-hover);
+    24	  }
+    25	}
+    26	
+    27	.trigger:focus-visible {
+    28	  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+    29	}
+    30	
+    31	.trigger:disabled {
+    32	  color: var(--dsw-alias-label-dimmed);
+    33	  cursor: default;
+    34	}
+    35	
+    36	.triggerIcon {
+    37	  display: inline-flex;
+    38	  flex: 0 0 auto;
+    39	}
+    40	
+    41	/* Keep the composer mode visible beside its label. */
+    42	.triggerIcon svg {
+    43	  width: 16px;
+    44	  height: 16px;
+    45	}
+    46	
+    47	.triggerLabel {
+    48	  min-width: 0;
+    49	  overflow: hidden;
+    50	  text-overflow: ellipsis;
+    51	  white-space: nowrap;
+    52	}
+    53	
+    54	.optionLabel {
+    55	  display: inline-flex;
+    56	  align-items: center;
+    57	  gap: 4px;
+    58	  min-width: 0;
+    59	  max-width: 100%;
+    60	}
+    61	
+    62	.optionLabelText {
+    63	  min-width: 0;
+    64	  overflow: hidden;
+    65	  text-overflow: ellipsis;
+    66	  white-space: nowrap;
+    67	}
+    68	
+    69	.badge {
+    70	  flex: none;
+    71	  color: var(--dsw-alias-label-tertiary);
+    72	  font-size: 8px;
+    73	  line-height: 10px;
+    74	  font-weight: 500;
+    75	  letter-spacing: 0.2px;
+    76	}
+    77	
+    78	.chevron {
+    79	  /* inline-flex, not inline: an inline seat reserves baseline descent under
+    80	     the svg and floats the glyph off-center in the 28px trigger. */
+    81	  display: inline-flex;
+    82	  flex: 0 0 auto;
+    83	  color: var(--dsw-alias-label-caption);
+    84	  transition: transform 120ms ease;
+    85	}
+    86	
+    87	/* Narrow composer: mode text collapses while icons stay visible.
+    88	   Only triggers that actually carry a mode glyph drop their label —
+    89	   a host-configured mode without one keeps its text as the sole identifier.
+    90	   The 460px cut is the point where the row (attach + modes + model + send)
+    91	   starts squeezing labels; the container is the composer row (InputBar .row —
+    92	   anonymous query because CSS modules hash container-names per module). */
+    93	@container (max-width: 460px) {
+    94	  .triggerIcon ~ .triggerLabel {
+    95	    display: none;
+    96	  }
+    97	}
+    98	
+    99	.chevronOpen {
+   100	  transform: rotate(180deg);

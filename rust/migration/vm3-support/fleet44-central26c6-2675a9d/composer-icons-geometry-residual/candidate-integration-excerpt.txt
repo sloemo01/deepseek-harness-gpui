@@ -1,0 +1,62 @@
+  6488	            .get("currentValue")
+  6489	            .and_then(Value::as_str)
+  6490	            .map(str::to_owned)
+  6491	    }
+  6492	
+  6493	    fn project_permission_session_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+  6494	        let Some(current) = self.permission_session_current(cx) else {
+  6495	            return;
+  6496	        };
+  6497	        let catalog = self.permission_directory.value().cloned();
+  6498	        let locale = cx.global::<Catalog>().locale();
+  6499	        self.permission_session_picker.update(cx, |picker, cx| {
+  6500	            picker.project(
+  6501	                catalog,
+  6502	                PermissionSurface::Session {
+  6503	                    current,
+  6504	                    locked,
+  6505	                    compact: false,
+  6506	                },
+  6507	                locale,
+  6508	                cx,
+  6509	            );
+  6510	        });
+  6511	    }
+  6512	
+ 18984	                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {
+ 18985	                        if slot == InputBarSlot::Overlay && !locked {
+ 18986	                            if let Some(menu) = command_menu.borrow_mut().take() {
+ 18987	                                return Some(menu);
+ 18988	                            }
+ 18989	                        }
+ 18990	                        if slot == InputBarSlot::Attachments {
+ 18991	                            if let Some(rail) = attachment_slot.borrow_mut().take() {
+ 18992	                                return Some(rail);
+ 18993	                            }
+ 18994	                        }
+ 18995	                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+ 18996	                            return Some(permission_seat.clone().into_any_element());
+ 18997	                        }
+ 18998	                        stats_renderer(slot, locked, viewport, cx)
+ 18999	                    })),
+ 19000	                },
+ 19533	                        .child(
+ 19534	                            div()
+ 19535	                                .relative()
+ 19536	                                .flex()
+ 19537	                                .items_center()
+ 19538	                                .gap(px(2.0))
+ 19539	                                .w_full()
+ 19540	                                .mt(px(4.0))
+ 19541	                                .pl(px(20.0))
+ 19542	                                .pr(px(16.0))
+ 19543	                                .child(workspace_chip)
+ 19544	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+ 19545	                                    row.child(
+ 19546	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+ 19547	                                    )
+ 19548	                                }),
+ 19549	                        )
+ 19550	                        .child(self.agent_preset_seat.clone())
+ 19551	                        .child(self.composer(true, column, &snapshot, window, cx)),
+ 19552	                )

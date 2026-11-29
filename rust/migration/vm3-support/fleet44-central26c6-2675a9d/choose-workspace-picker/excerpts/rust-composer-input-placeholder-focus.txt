@@ -1,0 +1,46 @@
+    47	/// Focusable plain-text input. The owner decides if submission is available,
+    48	/// handles submit events, and decides when to clear or replace the draft.
+    49	pub struct ComposerInput {
+    50	    draft: Draft,
+    51	    focus: FocusHandle,
+    52	    placeholder: SharedString,
+    53	    layout: Option<DraftLayout>,
+    54	    mouse_selecting: bool,
+    55	    preferred_x: Option<Pixels>,
+    56	    can_submit: DraftGate,
+    57	    claim_enter: DraftGate,
+    58	    menu_open: DraftGate,
+    59	}
+    60	
+    61	impl ComposerInput {
+    62	    pub fn new(draft: Draft, placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+    63	        Self {
+    64	            draft,
+    65	            focus: cx.focus_handle(),
+    66	            placeholder: placeholder.into(),
+    67	            layout: None,
+    68	            mouse_selecting: false,
+    69	            preferred_x: None,
+    70	            can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
+    71	            claim_enter: Box::new(|_| false),
+    72	            menu_open: Box::new(|_| false),
+    73	        }
+    74	    }
+    75	
+    76	    pub fn draft(&self) -> &Draft {
+    77	        &self.draft
+    78	    }
+    79	
+    80	    pub fn set_draft(&mut self, draft: Draft, cx: &mut Context<Self>) {
+    81	        self.draft = draft;
+    82	        self.edited(true, cx);
+    83	    }
+    84	
+    85	    pub fn set_placeholder(
+    86	        &mut self,
+    87	        placeholder: impl Into<SharedString>,
+    88	        cx: &mut Context<Self>,
+    89	    ) {
+    90	        self.placeholder = placeholder.into();
+    91	        cx.notify();
+    92	    }

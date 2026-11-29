@@ -1,0 +1,3 @@
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/composer-icons-geometry-residual/oracle-hero-composer-4b399c39.png
+  pixelWidth: 1440
+  pixelHeight: 900

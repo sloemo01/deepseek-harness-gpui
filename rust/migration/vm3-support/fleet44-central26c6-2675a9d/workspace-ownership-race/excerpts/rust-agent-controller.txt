@@ -1,0 +1,451 @@
+   250	pub struct ApiSessionAgentController {
+   251	    host: Arc<dyn AgentHostFacade>,
+   252	    presets: Option<Arc<dyn AgentPresetRegistryFacade>>,
+   253	    claims: Mutex<HashMap<SessionId, Arc<Mutex<()>>>>,
+   254	    image_admission_locks: Mutex<HashMap<SessionId, Arc<Mutex<()>>>>,
+   255	}
+   256	
+   257	fn prune_inactive_session_locks(locks: &mut HashMap<SessionId, Arc<Mutex<()>>>) {
+   258	    locks.retain(|_, lock| Arc::strong_count(lock) > 1);
+   259	}
+   260	
+   261	impl ApiSessionAgentController {
+   262	    /// Create an activation controller. `presets` is absent in deployments
+   263	    /// that compose no Agent preset roster.
+   264	    pub fn new(
+   265	        host: Arc<dyn AgentHostFacade>,
+   266	        presets: Option<Arc<dyn AgentPresetRegistryFacade>>,
+   267	    ) -> Self {
+   268	        Self {
+   269	            host,
+   270	            presets,
+   271	            claims: Mutex::new(HashMap::new()),
+   272	            image_admission_locks: Mutex::new(HashMap::new()),
+   273	        }
+   274	    }
+   275	
+   276	    /// Resolve or resume one ordinary Session, deduplicating concurrent resumes
+   277	    /// by serializing the per-Session claim. Waiters therefore observe the same
+   278	    /// externally visible ownership and conflict behavior without double writers.
+   279	    pub async fn resolve_agent(
+   280	        &self,
+   281	        session_id: &str,
+   282	    ) -> Result<Arc<dyn AgentFacade>, RemoteError> {
+   283	        if let Some(result) = self.live_agent_result(session_id) {
+   284	            return result;
+   285	        }
+   286	        if self
+   287	            .host
+   288	            .attached_header(session_id)
+   289	            .is_some_and(|header| has_api_session_subagent_owner(&header))
+   290	        {
+   291	            return Err(api_session_subagent_ownership_error(session_id));
+   292	        }
+   293	        let lock = self.claim_lock(session_id).await;
+   294	        let _guard = lock.lock().await;
+   295	        if let Some(result) = self.live_agent_result(session_id) {
+   296	            return result;
+   297	        }
+   298	        match self.resume(session_id, None).await {
+   299	            Ok(agent) => {
+   300	                if let Some(result) = self.live_agent_result(session_id) {
+   301	                    result
+   302	                } else {
+   303	                    Ok(agent)
+   304	                }
+   305	            }
+   306	            Err(error) => match self.raced_agent_result(session_id) {
+   307	                Some(result) => result,
+   308	                None => Err(self.map_resume_error(session_id, error)),
+   309	            },
+   310	        }
+   311	    }
+   312	
+   313	    /// Resolve one ordinary Session from an already retained exact observation.
+   314	    pub async fn resolve_observed_agent(
+   315	        &self,
+   316	        observation: SessionObservation,
+   317	    ) -> Result<Arc<dyn AgentFacade>, RemoteError> {
+   318	        let session_id = observation.header.id.clone();
+   319	        if let Some(result) = self.live_agent_result(&session_id) {
+   320	            return result;
+   321	        }
+   322	        let lock = self.claim_lock(&session_id).await;
+   323	        let _guard = lock.lock().await;
+   324	        match self.resume(&session_id, Some(observation)).await {
+   325	            Ok(agent) => match self.raced_agent_result(&session_id) {
+   326	                Some(result) => result,
+   327	                None => Ok(agent),
+   328	            },
+   329	            Err(error) => match self.raced_agent_result(&session_id) {
+   330	                Some(result) => result,
+   331	                None => Err(self.map_resume_error(&session_id, error)),
+   332	            },
+   333	        }
+   334	    }
+   335	
+   336	    /// Create a Session for a new conversation, reusing the named blank Session
+   337	    /// while it is still reusable.
+   338	    pub async fn create_session<F>(
+   339	        &self,
+   340	        request: ApiSessionCreateRequest<F>,
+   341	    ) -> Result<ApiSessionCreated, ActivationFailure>
+   342	    where
+   343	        F: Fn(&str) -> bool + Send + Sync,
+   344	    {
+   345	        let Some(named) = request.session_id.clone() else {
+   346	            let composition = self.compose_agent(request.agent_preset.as_deref()).await?;
+   347	            let agent = self.create_minted(&request.cwd, composition).await?;
+   348	            return Ok(self.created(agent));
+   349	        };
+   350	        let lock = self.claim_lock(&named).await;
+   351	        let _guard = lock.lock().await;
+   352	        let agent = self.claim(&named, &request).await?;
+   353	        Ok(self.created(agent))
+   354	    }
+   355	
+   356	    /// Read the current Agent preset from the Session projection.
+   357	    pub fn preset_for_session(&self, agent: &Arc<dyn AgentFacade>) -> Option<String> {
+   358	        self.presets
+   359	            .as_ref()
+   360	            .and_then(|presets| presets.preset_for_session(agent))
+   361	    }
+   362	
+   363	    /// Serialize image admission and model selection for one Agent.
+   364	    pub async fn serialize_image_admission<Fut, T>(
+   365	        &self,
+   366	        agent_id: &str,
+   367	        operation: impl FnOnce() -> Fut + Send,
+   368	    ) -> T
+   369	    where
+   370	        Fut: Future<Output = T> + Send,
+   371	    {
+   372	        let lock = {
+   373	            let mut locks = self.image_admission_locks.lock().await;
+   374	            // Strong count one means only the map owns the mutex: its prior
+   375	            // admission chain has settled. This is the native bounded analogue
+   376	            // of the oracle's WeakMap chain rather than a process-lifetime
+   377	            // per-Session mutex table.
+   378	            prune_inactive_session_locks(&mut locks);
+   379	            locks
+   380	                .entry(agent_id.to_owned())
+   381	                .or_insert_with(|| Arc::new(Mutex::new(())))
+   382	                .clone()
+   383	        };
+   384	        let _guard = lock.lock().await;
+   385	        operation().await
+   386	    }
+   387	
+   388	    /// Create one forked Session from an already-built exact event seed.
+   389	    ///
+   390	    /// Integration point: the Agent service owns writer publication, seed
+   391	    /// validation, parent-source metadata, and inheritance accounting. This
+   392	    /// controller supplies the exact facts and never rewrites them.
+   393	    pub async fn create_seeded_agent(
+   394	        &self,
+   395	        session_id: SessionId,
+   396	        cwd: Option<String>,
+   397	        seed_events: Vec<SessionWireEvent>,
+   398	        parent_source: (SessionId, usize),
+   399	        inherited_event_count: usize,
+   400	        composition: ApiSessionComposition,
+   401	    ) -> Result<Arc<dyn AgentFacade>, AgentServiceFailure> {
+   402	        self.host
+   403	            .create_agent(AgentCompositionRequest {
+   404	                session_id,
+   405	                cwd,
+   406	                seed_events: Some(seed_events),
+   407	                parent_source: Some(parent_source),
+   408	                inherited_event_count: Some(inherited_event_count),
+   409	                agent_preset: composition.agent_preset,
+   410	                model: self.host.current_default_model(),
+   411	                is_seeded: true,
+   412	            })
+   413	            .await
+   414	    }
+   415	
+   416	    /// Resolve the preset id and pre-publication Agent setup for a create or resume.
+   417	    pub async fn compose_agent(
+   418	        &self,
+   419	        preset_id: Option<&str>,
+   420	    ) -> Result<ApiSessionComposition, ActivationFailure> {
+   421	        let Some(presets) = &self.presets else {
+   422	            return Ok(ApiSessionComposition { agent_preset: None });
+   423	        };
+   424	        let resolved = presets
+   425	            .resolve(preset_id)
+   426	            .await
+   427	            .map_err(ActivationFailure::PresetResolution)?;
+   428	        Ok(ApiSessionComposition {
+   429	            agent_preset: Some(resolved),
+   430	        })
+   431	    }
+   432	
+   433	    /// Read the current Agent preset from an all-projections observation.
+   434	    pub fn preset_for_observation(
+   435	        &self,
+   436	        observation: &SessionObservation,
+   437	    ) -> Result<Option<String>, ActivationFailure> {
+   438	        let Some(projections) = &observation.projections else {
+   439	            return Err(ActivationFailure::Internal(
+   440	                "api-session: Agent activation requires a projected Session observation".to_owned(),
+   441	            ));
+   442	        };
+   443	        Ok(projections
+   444	            .values
+   445	            .get("agentPreset")
+   446	            .and_then(Value::as_str)
+   447	            .map(str::to_owned))
+   448	    }
+   449	
+   450	    fn live_agent_result(
+   451	        &self,
+   452	        session_id: &str,
+   453	    ) -> Option<Result<Arc<dyn AgentFacade>, RemoteError>> {
+   454	        let agent = self.host.live_agent(session_id)?;
+   455	        if has_api_session_subagent_owner(&agent.header()) {
+   456	            Some(Err(api_session_subagent_ownership_error(session_id)))
+   457	        } else {
+   458	            Some(Ok(agent))
+   459	        }
+   460	    }
+   461	
+   462	    /// Re-read ownership after an activation failure. The oracle treats a
+   463	    /// concurrently published live Agent as the winner of the resume race;
+   464	    /// only a writer with no published Agent remains `session/writer-held`.
+   465	    fn raced_agent_result(
+   466	        &self,
+   467	        session_id: &str,
+   468	    ) -> Option<Result<Arc<dyn AgentFacade>, RemoteError>> {
+   469	        if let Some(result) = self.live_agent_result(session_id) {
+   470	            return Some(result);
+   471	        }
+   472	        if self
+   473	            .host
+   474	            .attached_header(session_id)
+   475	            .is_some_and(|header| has_api_session_subagent_owner(&header))
+   476	        {
+   477	            return Some(Err(api_session_subagent_ownership_error(session_id)));
+   478	        }
+   479	        None
+   480	    }
+   481	
+   482	    async fn resume(
+   483	        &self,
+   484	        session_id: &str,
+   485	        supplied: Option<SessionObservation>,
+   486	    ) -> Result<Arc<dyn AgentFacade>, AgentServiceFailure> {
+   487	        let observation = match supplied {
+   488	            Some(observation) => observation,
+   489	            None => self
+   490	                .host
+   491	                .observe_session(session_id)
+   492	                .await
+   493	                .map_err(|error| match error {
+   494	                    ObserveFailure::NotFound(message) => AgentServiceFailure::NotFound(message),
+   495	                    ObserveFailure::Internal(message) => AgentServiceFailure::Internal(message),
+   496	                })?,
+   497	        };
+   498	        if observation.header.id != session_id || observation.header.cwd.is_none() {
+   499	            return Err(AgentServiceFailure::NotFound(format!(
+   500	                "session \"{session_id}\" not found"
+   501	            )));
+   502	        }
+   503	        if has_api_session_subagent_owner(&observation.header) {
+   504	            return Err(AgentServiceFailure::Internal(format!(
+   505	                "subagent-owned:{session_id}"
+   506	            )));
+   507	        }
+   508	        let preset = match self.preset_for_observation(&observation) {
+   509	            Ok(preset) => preset,
+   510	            Err(error) => return Err(AgentServiceFailure::Internal(error.to_string())),
+   511	        };
+   512	        if self
+   513	            .host
+   514	            .attached_header(session_id)
+   515	            .is_some_and(|header| has_api_session_subagent_owner(&header))
+   516	        {
+   517	            return Err(AgentServiceFailure::Internal(format!(
+   518	                "subagent-owned:{session_id}"
+   519	            )));
+   520	        }
+   521	        self.host
+   522	            .resume_agent(AgentCompositionRequest {
+   523	                session_id: session_id.to_owned(),
+   524	                cwd: observation.header.cwd.clone(),
+   525	                seed_events: None,
+   526	                parent_source: None,
+   527	                inherited_event_count: None,
+   528	                agent_preset: preset,
+   529	                model: self.host.current_default_model(),
+   530	                is_seeded: observation.header.is_seeded,
+   531	            })
+   532	            .await
+   533	    }
+   534	
+   535	    async fn claim<F>(
+   536	        &self,
+   537	        session_id: &str,
+   538	        request: &ApiSessionCreateRequest<F>,
+   539	    ) -> Result<Arc<dyn AgentFacade>, ActivationFailure>
+   540	    where
+   541	        F: Fn(&str) -> bool + Send + Sync,
+   542	    {
+   543	        if self
+   544	            .host
+   545	            .attached_header(session_id)
+   546	            .is_some_and(|header| has_api_session_subagent_owner(&header))
+   547	        {
+   548	            return Err(ActivationFailure::SubagentOwnership(
+   549	                ApiSessionSubagentOwnership {
+   550	                    session_id: session_id.to_owned(),
+   551	                },
+   552	            ));
+   553	        }
+   554	        if let Some(live) = self.host.live_agent(session_id) {
+   555	            if !self
+   556	                .names_directory(live.header().cwd.as_deref(), &request.cwd)
+   557	                .await
+   558	                .map_err(ActivationFailure::Internal)?
+   559	            {
+   560	                return Err(ActivationFailure::CwdConflict(ApiSessionCwdConflict {
+   561	                    session_id: live.id(),
+   562	                    requested_cwd: request.cwd.clone(),
+   563	                    existing_cwd: live.header().cwd.clone(),
+   564	                }));
+   565	            }
+   566	            let composition = self.compose_agent(request.agent_preset.as_deref()).await?;
+   567	            if let Some(agent) = self.reuse_live(live, request, &composition).await? {
+   568	                return Ok(agent);
+   569	            }
+   570	            return self
+   571	                .create_minted(&request.cwd, composition)
+   572	                .await
+   573	                .map_err(Into::into);
+   574	        }
+   575	        let observation = match self.host.observe_session(session_id).await {
+   576	            Ok(observation) => Some(observation),
+   577	            Err(ObserveFailure::NotFound(_)) => None,
+   578	            Err(ObserveFailure::Internal(message)) => {
+   579	                return Err(ActivationFailure::Internal(message));
+   580	            }
+   581	        };
+   582	        let Some(observation) = observation else {
+   583	            let composition = self.compose_agent(request.agent_preset.as_deref()).await?;
+   584	            return self
+   585	                .create_agent(session_id.to_owned(), &request.cwd, composition)
+   586	                .await
+   587	                .map_err(Into::into);
+   588	        };
+   589	        if has_api_session_subagent_owner(&observation.header) {
+   590	            return Err(ActivationFailure::SubagentOwnership(
+   591	                ApiSessionSubagentOwnership {
+   592	                    session_id: session_id.to_owned(),
+   593	                },
+   594	            ));
+   595	        }
+   596	        if !self
+   597	            .names_directory(observation.header.cwd.as_deref(), &request.cwd)
+   598	            .await
+   599	            .map_err(ActivationFailure::Internal)?
+   600	        {
+   601	            return Err(ActivationFailure::CwdConflict(ApiSessionCwdConflict {
+   602	                session_id: session_id.to_owned(),
+   603	                requested_cwd: request.cwd.clone(),
+   604	                existing_cwd: observation.header.cwd.clone(),
+   605	            }));
+   606	        }
+   607	        let reusable = (request.reusable)(session_id)
+   608	            && !observation
+   609	                .events
+   610	                .iter()
+   611	                .any(|event| event.event_type == "turn/start");
+   612	        let composition = self.compose_agent(request.agent_preset.as_deref()).await?;
+   613	        if !reusable {
+   614	            return self
+   615	                .create_minted(&request.cwd, composition)
+   616	                .await
+   617	                .map_err(Into::into);
+   618	        }
+   619	        self.assert_preset_applicable(session_id, request.agent_preset.as_deref())?;
+   620	        match self
+   621	            .host
+   622	            .resume_agent(AgentCompositionRequest {
+   623	                session_id: session_id.to_owned(),
+   624	                cwd: observation.header.cwd.clone(),
+   625	                seed_events: None,
+   626	                parent_source: None,
+   627	                inherited_event_count: None,
+   628	                agent_preset: composition.agent_preset.clone(),
+   629	                model: self.host.current_default_model(),
+   630	                is_seeded: observation.header.is_seeded,
+   631	            })
+   632	            .await
+   633	        {
+   634	            Ok(agent) => {
+   635	                if !self.host.is_blank(&agent) {
+   636	                    return self
+   637	                        .create_minted(&request.cwd, composition)
+   638	                        .await
+   639	                        .map_err(Into::into);
+   640	                }
+   641	                if let Some(target) = &composition.agent_preset {
+   642	                    if self.preset_for_session(&agent).as_deref() != Some(target) {
+   643	                        agent
+   644	                            .append_event(
+   645	                                "agent-preset/selected",
+   646	                                dsh_prelude::serde_json::json!({ "agentPreset": target }),
+   647	                            )
+   648	                            .await
+   649	                            .map_err(ActivationFailure::Internal)?;
+   650	                    }
+   651	                }
+   652	                Ok(agent)
+   653	            }
+   654	            Err(AgentServiceFailure::StartedSinceObserved) => self
+   655	                .create_minted(&request.cwd, composition)
+   656	                .await
+   657	                .map_err(Into::into),
+   658	            Err(AgentServiceFailure::AlreadyOwned(_)) => {
+   659	                if self.host.live_agent(session_id).is_none() {
+   660	                    self.create_minted(&request.cwd, composition)
+   661	                        .await
+   662	                        .map_err(Into::into)
+   663	                } else {
+   664	                    Box::pin(self.claim(session_id, request)).await
+   665	                }
+   666	            }
+   667	            Err(error) => Err(ActivationFailure::AgentService(error)),
+   668	        }
+   669	    }
+   670	
+   671	    async fn reuse_live<F>(
+   672	        &self,
+   673	        live: Arc<dyn AgentFacade>,
+   674	        request: &ApiSessionCreateRequest<F>,
+   675	        composition: &ApiSessionComposition,
+   676	    ) -> Result<Option<Arc<dyn AgentFacade>>, ActivationFailure>
+   677	    where
+   678	        F: Fn(&str) -> bool + Send + Sync,
+   679	    {
+   680	        if !(request.reusable)(&live.id()) || !self.host.is_blank(&live) {
+   681	            return Ok(None);
+   682	        }
+   683	        self.assert_preset_applicable(&live.id(), request.agent_preset.as_deref())?;
+   684	        let current = self.preset_for_session(&live);
+   685	        let target = composition.agent_preset.clone();
+   686	        let Some(presets) = &self.presets else {
+   687	            return Ok(Some(live));
+   688	        };
+   689	        let Some(target) = target else {
+   690	            return Ok(Some(live));
+   691	        };
+   692	        if Some(target.as_str()) == current.as_deref() {
+   693	            return Ok(Some(live));
+   694	        }
+   695	        match presets.select(&live, &target).await {
+   696	            Ok(()) => Ok(Some(live)),
+   697	            Err(message) if message.contains("agent-preset/locked") => Ok(None),
+   698	            Err(message) => Err(ActivationFailure::Internal(message)),
+   699	        }
+   700	    }

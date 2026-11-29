@@ -1,0 +1,111 @@
+   130	    // SAFETY: the desktop shell installs a socket we own at this fd; nothing
+   131	    // else in this process uses it.
+   132	    let stream = unsafe { control::transport::adopt(control::transport::CHILD_CONTROL_FD) }
+   133	        .map_err(|error| anyhow::anyhow!("desktop control channel is unavailable: {error}"))?;
+   134	    let (read, write) = stream.into_split();
+   135	    let events = Arc::new(Events(Mutex::new(write)));
+   136	    let mut reader = BufReader::new(read);
+   137	    events
+   138	        .send(HostEvent::Starting {
+   139	            run_id: Uuid::new_v4(),
+   140	        })
+   141	        .await?;
+   142	    let secret = match next_message(&mut reader).await? {
+   143	        Some(ShellMessage::DesktopAuth(secret)) => secret,
+   144	        Some(ShellMessage::Shutdown) => {
+   145	            events.send(HostEvent::ShutdownComplete).await?;
+   146	            return Ok(ExitCode::SUCCESS);
+   147	        }
+   148	        _ => return Ok(ExitCode::SUCCESS),
+   149	    };
+   150	
+   151	    let mut signals = signals;
+   152	    let options = boot_options(runtime_dir, project_dir)?;
+   153	    let backend_state_root = options
+   154	        .profile_directory
+   155	        .as_ref()
+   156	        .map(|directory| directory.join("desktop-backend"))
+   157	        .unwrap_or_else(|| options.home.join("desktop-backend"));
+   158	    let boot = tokio::spawn(boot_profile(options));
+   159	    let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
+   160	        Ok(runtime) => runtime,
+   161	        Err(code) => return Ok(code),
+   162	    };
+   163	    for warning in &runtime.warnings {
+   164	        tracing::warn!("{warning}");
+   165	    }
+   166	    runtime.log_composition_diff();
+   167	
+   168	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+   169	    let mut router = RpcRouter::new(Arc::new(admission));
+   170	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+   171	    let default_model = runtime
+   172	        .booted
+   173	        .runtime
+   174	        .get::<AgentDefaultModelConfig>("agentDefaultModel")
+   175	        .map(|service| service.current_selection());
+   176	    let agent_presets =
+   177	        runtime
+   178	            .booted
+   179	            .runtime
+   180	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+   181	    let permission_presets = runtime.permission_presets.clone();
+   182	    let gateway = match install_desktop_remote(
+   183	        &mut router,
+   184	        &backend_state_root,
+   185	        llm_runtime,
+   186	        default_model,
+   187	        agent_presets,
+   188	        permission_presets,
+   189	    )
+   190	    .await
+   191	    {
+   192	        Ok(gateway) => gateway,
+   193	        Err(error) => {
+   194	            runtime.mark_transport_failed();
+   195	            let message = format!("dsh desktop host Remote composition failed: {error:#}");
+   196	            runtime.shutdown().await;
+   197	            events
+   198	                .send(HostEvent::Fatal {
+   199	                    message,
+   200	                    diagnostic: None,
+   201	                })
+   202	                .await?;
+   203	            return Ok(ExitCode::FAILURE);
+   204	        }
+   205	    };
+   206	    if let Some(authorization) = runtime
+   207	        .booted
+   208	        .runtime
+   209	        .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+   210	        "authorization",
+   211	    ) && let Err(error) = install_authorization_remote(&mut router, authorization)
+   212	    {
+   213	        runtime.mark_transport_failed();
+   214	        let message = format!("dsh desktop host authorization composition failed: {error:#}");
+   215	        runtime.shutdown().await;
+   216	        events
+   217	            .send(HostEvent::Fatal {
+   218	                message,
+   219	                diagnostic: None,
+   220	            })
+   221	            .await?;
+   222	        return Ok(ExitCode::FAILURE);
+   223	    }
+   224	    // The booted profile owns the plugin-manager service; the Host exposes its
+   225	    // exact oracle Remote namespace and forwards its Cordis lifecycle events to
+   226	    // subscribed clients before the transport opens.
+   227	    let plugin_composition =
+   228	        compose_plugin_manager_surface(&mut router, &mut runtime, &gateway).await;
+   229	    if let Err(error) = plugin_composition {
+   230	        runtime.mark_transport_failed();
+   231	        let message = format!("dsh desktop host plugin-manager composition failed: {error:#}");
+   232	        runtime.shutdown().await;
+   233	        events
+   234	            .send(HostEvent::Fatal {
+   235	                message,
+   236	                diagnostic: None,
+   237	            })
+   238	            .await?;
+   239	        return Ok(ExitCode::FAILURE);
+   240	    }

@@ -1,0 +1,126 @@
+{
+  "lane": "stats-pills-elapsed-residual",
+  "status": "fail",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_integration_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "oracle_checkout_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "validated_at": "2026-11-29T05:40:47Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/stats-pills-elapsed-residual",
+  "summary": "Exact-commit mechanical oracle comparison passes labels/copy, duration formatting, cache-hit rounding, normal context occupancy, StatsPills trigger dismissal, and ordinary StatsPills Escape dismissal. Four defects remain: windowed fallback drops decode when stepStartTime is absent, recursively counts nested tool time, ContextMeter cannot be closed by its own trigger, and ContextMeter Escape is not document-level.",
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "defect.fallback-decode-missing-start",
+      "surface": "window fallback decode with missing step start",
+      "status": "fail",
+      "fleet40_classification": "residual",
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:73-81",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:220; rust/apps/dsh-gpui/src/main.rs:18799",
+      "reproduction": "Oracle decodeMs needs firstTokenTime only; Rust browser-row fallback nests decode under stepStartTime. The separate conversation-node fallback was fixed, but GPUI production does not use it."
+    },
+    {
+      "id": "defect.fallback-recursive-tool-time",
+      "surface": "window fallback recursive nested tool time",
+      "status": "fail",
+      "fleet40_classification": "residual",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:203; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:233",
+      "reproduction": "Oracle counts only the direct tool-result node pair; Rust browser tool_wall_ms recursively adds child subcalls. Root 4000→7000 plus child 5000→5500 yields 3000 oracle vs 3500 Rust."
+    },
+    {
+      "id": "defect.context-popover-trigger-toggle",
+      "surface": "context popover own-trigger toggle",
+      "status": "fail",
+      "fleet40_classification": "residual",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:479",
+      "reproduction": "Same GPUI capture/bubble ordering defect remains for ContextMeter; the StatsPills workaround was not ported."
+    },
+    {
+      "id": "defect.context-popover-escape-scope",
+      "surface": "context popover Escape dismissal",
+      "status": "fail",
+      "fleet40_classification": "residual",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:326; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1305",
+      "reproduction": "Residual fleet40 defect, narrowed to ContextMeter after stats global Escape fix."
+    }
+  ],
+  "mechanical_summary": {
+    "pass": 11,
+    "fail": 4,
+    "warning": 4,
+    "counted_defects": 4
+  },
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "runtime": {
+    "runtime_status": "blocked-lock-contention",
+    "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+    "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+    "binary_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "binary_verified_at": "2026-11-29T05:36:43.183477Z",
+    "lock": "/tmp/dsh44-runtime-lock",
+    "lock_never_acquired": true,
+    "lock_owner_when_abandoned": "lane=memory-base-light\npid=79497\nacquired=2026-11-29T05:40:26Z\n",
+    "wait_window": "2026-11-29T05:36:43Z through 2026-11-29T05:40:00Z; earlier manifest verification began 2026-11-29T05:28Z",
+    "launch_time": null,
+    "screenshot_times": [],
+    "process_launched": false,
+    "decision": "The lane did not launch dsh-gpui because the mandatory mkdir lock remained owned by other lanes. Runtime evidence is absent rather than improvised with a stale or concurrent process. Static exact-commit oracle comparison remains valid and is the basis for counted defects.",
+    "temp_cleanup": "/tmp/dsh44-stats-pills-runtime removed after abandonment",
+    "finalized_at": "2026-11-29T05:40:47.294235Z"
+  },
+  "binary": {
+    "path": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+    "built_at": "2026-11-29T05:19:43.209565+00:00",
+    "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "size_bytes": 57649424,
+    "verified_at": "2026-11-29T05:36:43.183477Z",
+    "manifest_candidate_matches": true
+  },
+  "fleet40_overlap": {
+    "fallback_decode_missing_start": "residual",
+    "fallback_recursive_tool_time": "residual",
+    "popover_trigger_toggle": "split: stats fixed, context residual",
+    "popover_escape_scope": "split: stats plain-focus fixed with narrower caveats, context residual"
+  },
+  "key_passes": [
+    "25 locale keys x 8 locales exact-match",
+    "compact duration acceptance matrix",
+    "cache-hit rounding matrix including partial-hit non-100 cases",
+    "normal context occupancy projectedTokens/pressureTokens fallback matrix",
+    "StatsPills own-trigger suppression reducer and root pointer-sequence clearing",
+    "StatsPills plain-Escape close through root capture path"
+  ],
+  "warnings": [
+    "contextWindow=0 differs in invalid zero-capacity edge",
+    "StatsPills Escape is not exact for held/composing/modified Escape or terminal-focus early-return paths",
+    "static-to-interactive pinned-open state is not interactively reconciled",
+    "fractional output tokens are truncated/rejected by integer conversion"
+  ],
+  "artifact_hygiene": "No binaries, node_modules, payload caches, target dirs, or large runtime state copied. Screenshots directory is empty because runtime lock was never acquired. Temporary /tmp/dsh44-stats-pills-runtime was removed.",
+  "evidence_files": [
+    "evidence.md",
+    "mechanical_compare.json",
+    "mechanical_compare.py",
+    "pass-fail-matrix.json",
+    "defects.json",
+    "oracle-excerpts.txt",
+    "rust-candidate-excerpts.txt",
+    "locale-en-samples.json",
+    "commands.log",
+    "logs/binary-verification.json",
+    "logs/runtime-actions.jsonl",
+    "runtime-summary.json"
+  ],
+  "constraints_observed": {
+    "product_source_edited": false,
+    "commits_or_pushes": false,
+    "cargo_or_dependency_installs": false,
+    "lock_stolen": false,
+    "runtime_process_launched": false
+  },
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00"
+}

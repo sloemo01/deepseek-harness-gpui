@@ -1,0 +1,6 @@
+2026-11-29T05:20:59Z binary manifest verified exact candidate; no process launched yet.
+2026-11-29T05:21:xxZ /tmp/dsh44-runtime-lock owner lane=commands-goal-plan-permission-residual pid=9394 acquired=2026-11-29T05:20:15Z; lane did not steal it.
+2026-11-29T05:23:xxZ /tmp/dsh44-runtime-lock owner lane=right-sidebar-panels-residual pid=25858 acquired=2026-11-29T05:23:25Z; lane did not steal it.
+2026-11-29T05:25:10Z /tmp/dsh44-runtime-lock owner lane=prompt-error-cancel-surface pid=30854 acquired=2026-11-29T05:24:55Z; lane did not steal it.
+Result: runtime interaction blocked by mandatory serialization lock. Because static evidence already proves critical wire/result/presentationMeta defects, the lane did not wait the full 25-minute polling budget once fail status was established; no dsh/dsh-gpui/app process was launched and no screenshot is claimed.
+2026-11-29T05:28:24Z final check: /tmp/dsh44-runtime-lock owner lane=memory-payload-node-attribution pid=36056 acquired=2026-11-29T05:26:37Z; lane finished static validation without stealing it.

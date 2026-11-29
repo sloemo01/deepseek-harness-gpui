@@ -1,0 +1,116 @@
+   115	/// Exact status-derived inputs passed from `AssistantNodeView` into the
+   116	/// Markdown row. `textInteractionSource` is available only to settled durable
+   117	/// assistant messages, not partials or interrupted fragments.
+   118	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   119	pub struct AssistantMarkdownFlags {
+   120	    pub streaming: bool,
+   121	    pub interrupted: bool,
+   122	    pub text_interaction_source: bool,
+   123	}
+   124	
+   125	pub fn assistant_markdown_flags(data: &AssistantChatData) -> AssistantMarkdownFlags {
+   126	    AssistantMarkdownFlags {
+   127	        streaming: data.status == crate::units::u115a::model::AssistantStatus::Running,
+   128	        interrupted: data.status == crate::units::u115a::model::AssistantStatus::Interrupted,
+   129	        text_interaction_source: data.status
+   130	            == crate::units::u115a::model::AssistantStatus::Settled
+   131	            && data
+   132	                .final_node
+   133	                .as_ref()
+   134	                .is_some_and(|node| node.message_id.is_some()),
+   135	    }
+   136	}
+   137	
+   138	/// Context-menu target produced for a prose file mention. Path resolution is
+   139	/// deliberately synchronous and total because the source resolve callback owns
+   140	/// Session-directory normalization.
+   141	#[derive(Clone, Debug, PartialEq, Eq)]
+   142	pub struct FileTriggerTarget {
+   143	    pub session_id: String,
+   144	    pub path: String,
+   145	}
+   146	
+   147	pub fn file_trigger_target(
+   148	    session_id: impl Into<String>,
+   149	    recorded_path: &str,
+   150	    resolve_file_path: impl FnOnce(&str) -> String,
+   151	) -> FileTriggerTarget {
+   152	    FileTriggerTarget {
+   153	        session_id: session_id.into(),
+   154	        path: resolve_file_path(recorded_path),
+   155	    }
+   156	}
+   157	
+   158	/// Visible rows in AssistantMarkdown after group-part filtering, empty
+   159	/// reasoning omission, Tool-head grouping, and consecutive-image coalescing.
+   160	#[derive(Clone, Debug, PartialEq)]
+   161	pub enum AssistantMarkdownItem {
+   162	    Text {
+   163	        index: usize,
+   164	        text: String,
+   165	    },
+   166	    Reasoning {
+   167	        index: usize,
+   168	        text: String,
+   169	        running: bool,
+   170	    },
+   171	    ImageGroup {
+   172	        first_index: usize,
+   173	        attachments: Vec<Value>,
+   174	    },
+   175	    Unknown {
+   176	        index: usize,
+   177	        block: Value,
+   178	    },
+   179	}
+   180	
+   181	/// Build the exact item sequence; Tool-call heads are grouped elsewhere and a
+   182	/// shell containing only them is not rendered at all.
+   183	pub fn assistant_markdown_items(
+   184	    blocks: &[AssistantBlock],
+   185	    streaming: bool,
+   186	    interrupted: bool,
+   187	    group_part: Option<&str>,
+   188	) -> Option<Vec<AssistantMarkdownItem>> {
+   189	    let has_visible = streaming
+   190	        || interrupted
+   191	        || blocks
+   192	            .iter()
+   193	            .any(|block| !matches!(block, AssistantBlock::ToolCall { .. }));
+   194	    if !has_visible {
+   195	        return None;
+   196	    }
+   197	    let last = blocks.len().saturating_sub(1);
+   198	    let mut items = Vec::new();
+   199	    let mut index = 0usize;
+   200	    while index < blocks.len() {
+   201	        let block = &blocks[index];
+   202	        let reasoning = matches!(block, AssistantBlock::Reasoning { .. });
+   203	        if group_part == Some("reasoning") && !reasoning {
+   204	            index += 1;
+   205	            continue;
+   206	        }
+   207	        if group_part == Some("response") && reasoning {
+   208	            index += 1;
+   209	            continue;
+   210	        }
+   211	        match block {
+   212	            AssistantBlock::Text { text } => items.push(AssistantMarkdownItem::Text {
+   213	                index,
+   214	                text: text.clone(),
+   215	            }),
+   216	            AssistantBlock::Reasoning { text } => {
+   217	                if !text.trim().is_empty() {
+   218	                    items.push(AssistantMarkdownItem::Reasoning {
+   219	                        index,
+   220	                        text: text.clone(),
+   221	                        running: streaming && index == last,
+   222	                    });
+   223	                }
+   224	            }
+   225	            AssistantBlock::Image { attachment } => {
+   226	                let first_index = index;
+   227	                let mut attachments = vec![attachment.clone()];
+   228	                while index + 1 < blocks.len() {
+   229	                    let AssistantBlock::Image { attachment: next } = &blocks[index + 1] else {
+   230	                        break;

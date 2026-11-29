@@ -1,0 +1,556 @@
+--- rust/crates/cordis/src/js_bridge/node_worker.rs lines 2238-2264
+  2238	      const callbackId = `tool-cb-${nextCallbackId++}`;
+  2239	      toolCallbacks.set(callbackId, definition);
+  2240	      registrations.set(definition.name, { definition, callbackId });
+  2241	      const activation = currentActivation;
+  2242	      if (activation) {
+  2243	        activation.toolCaptures.push({
+  2244	          callbackId,
+  2245	          name: definition.name,
+  2246	          description: typeof definition.description === 'string' ? definition.description : '',
+  2247	          parameters: sanitizeJson(definition.parameters ?? {}),
+  2248	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+  2249	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+  2250	          deferLoading: definition.deferLoading === true ? true : undefined,
+  2251	          hasRender: typeof definition.output?.render === 'function',
+  2252	        });
+  2253	        activation.disposers.push(() => {
+  2254	          toolCallbacks.delete(callbackId);
+  2255	          registrations.delete(definition.name);
+  2256	        });
+  2257	      }
+  2258	      return () => {
+  2259	        toolCallbacks.delete(callbackId);
+  2260	        registrations.delete(definition.name);
+  2261	      };
+  2262	    },
+  2263	    get(name, scope) {
+  2264	      return registrations.get(name)?.definition;
+--- rust/crates/cordis/src/js_bridge/mod.rs lines 390-420
+   390	/// One tool registration captured from a JS plugin's `ctx.tools.register` call.
+   391	///
+   392	/// Function-valued facets (execute, render, presenters) stay live inside the
+   393	/// bridge backend under `callback_id`; every serialized facet is the exact
+   394	/// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+   395	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   396	#[serde(rename_all = "camelCase")]
+   397	pub struct JsToolCapture {
+   398	    pub callback_id: String,
+   399	    pub name: String,
+   400	    pub description: String,
+   401	    pub parameters: Map<String, Value>,
+   402	    pub output_schema: Value,
+   403	    #[serde(default)]
+   404	    pub timeout_ms: Option<f64>,
+   405	    #[serde(default)]
+   406	    pub defer_loading: Option<bool>,
+   407	    #[serde(default)]
+   408	    pub has_render: bool,
+   409	}
+   410	
+   411	/// One system-prompt section captured from a JS plugin's
+   412	/// `ctx.systemPrompt.section` call. The `text` callback stays inside the
+   413	/// bridge backend under `callback_id` when the section text is dynamic.
+   414	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   415	#[serde(rename_all = "camelCase")]
+   416	pub struct JsPromptSectionCapture {
+   417	    pub callback_id: String,
+   418	    pub name: String,
+   419	    #[serde(default)]
+   420	    pub order: Option<f64>,
+--- rust/crates/core/tools/src/units/u022a/js_mirror.rs lines 270-300
+   270	                .map_err(|error| execute_error(format!("malformed render content: {error}")))
+   271	        };
+   272	
+   273	        let definition = ToolDefinition {
+   274	            name: capture.name.clone(),
+   275	            description: capture.description.clone(),
+   276	            parameters: capture.parameters.clone(),
+   277	            defer_loading: capture.defer_loading,
+   278	            timeout_ms: capture.timeout_ms,
+   279	            output: ToolOutputDefinition {
+   280	                schema: capture.output_schema.clone(),
+   281	                render: Arc::new(render),
+   282	                presentation_meta: None,
+   283	            },
+   284	            execute: Arc::new(execute),
+   285	            project_content: None,
+   286	            finalize_content: None,
+   287	            is_concurrency_safe: None,
+   288	            present_call: None,
+   289	            present_result: None,
+   290	        };
+   291	        let registration = self
+   292	            .registry
+   293	            .register(Arc::new(definition))
+   294	            .map_err(|error| error.message)?;
+   295	        self.registrations
+   296	            .lock()
+   297	            .expect("mirror poisoned")
+   298	            .push(registration);
+   299	        Ok(())
+   300	    }
+--- rust/crates/core/tools/src/units/u022b/pipeline.rs lines 900-925
+   900	        &self,
+   901	        exec: &ToolRunContext,
+   902	        tool: &ToolDefinition,
+   903	        value: Value,
+   904	    ) -> Result<ToolExecutionResult, HarnessError> {
+   905	        let violations = validate_json_schema_value(&tool.output.schema, &value, "value");
+   906	        if !violations.is_empty() {
+   907	            return Err(tool_output_error(&tool.name, &violations));
+   908	        }
+   909	        let content = (tool.output.render)(&exec.arguments, &value)
+   910	            .map_err(|error| projection_error(&tool.name, "render", error))?;
+   911	        let meta = match &tool.output.presentation_meta {
+   912	            Some(projector) => Some(
+   913	                projector(&exec.arguments, &value)
+   914	                    .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+   915	            ),
+   916	            None => None,
+   917	        };
+   918	        let mut result = ToolExecutionResult::success(value, content);
+   919	        result.meta = meta;
+   920	        if exec.concludes_turn() {
+   921	            result.concludes_turn = Some(true);
+   922	        }
+   923	        Ok(self.mark_canonical(exec, self.materialize_final_result(result)))
+   924	    }
+   925	
+--- rust/crates/cordis/src/js_bridge/node_worker.rs lines 1685-1735
+  1685	
+  1686	const serviceRegistry = Object.create(null);
+  1687	const serviceOwners = new Map();
+  1688	const pendingInjects = [];
+  1689	const lifecycleListeners = new Map();
+  1690	const CORDIS_ROOT_SYMBOL = Symbol.for('cordis.root');
+  1691	const CORDIS_ISOLATE_SYMBOL = Symbol.for('cordis.isolate');
+  1692	const CORDIS_INTERCEPT_SYMBOL = Symbol.for('cordis.intercept');
+  1693	const CORDIS_FILTER_SYMBOL = Symbol.for('cordis.filter');
+  1694	
+  1695	function isBailed(value) {
+  1696	  return value !== null && value !== false && value !== undefined;
+  1697	}
+  1698	
+  1699	function normalizeListenerOptions(options) {
+  1700	  if (options && typeof options === 'object') return options;
+  1701	  return { prepend: options };
+  1702	}
+  1703	
+  1704	function resolveEventDispatch(type, args) {
+  1705	  const thisArg = typeof args[0] === 'object' || typeof args[0] === 'function' ? args.shift() : null;
+  1706	  const name = args.shift();
+  1707	  if ((typeof name !== 'string' || !name.startsWith('internal/')) && lifecycleListeners.get('internal/dispatch')?.length) {
+  1708	    workerEvents.emit('internal/dispatch', type, name, args, thisArg);
+  1709	  }
+  1710	  const filter = thisArg?.[CORDIS_FILTER_SYMBOL];
+  1711	  const callbacks = [...(lifecycleListeners.get(name) ?? [])]
+  1712	    .filter((hook) => hook.global || !filter || filter.call(thisArg, hook.ctx))
+  1713	    .map((hook) => hook.callback);
+  1714	  return [thisArg, callbacks, name];
+  1715	}
+  1716	
+  1717	function registerEventListener(name, listener, options, ctx) {
+  1718	  if (typeof listener !== 'function') return () => false;
+  1719	  const normalized = normalizeListenerOptions(options);
+  1720	  const hook = { ctx, callback: listener, ...normalized };
+  1721	  const hooks = lifecycleListeners.get(name) ?? [];
+  1722	  if (!lifecycleListeners.has(name)) lifecycleListeners.set(name, hooks);
+  1723	  if (normalized.prepend) hooks.unshift(hook);
+  1724	  else hooks.push(hook);
+  1725	  return () => {
+  1726	    const current = lifecycleListeners.get(name);
+  1727	    if (!current) return false;
+  1728	    const index = current.indexOf(hook);
+  1729	    if (index < 0) return false;
+  1730	    current.splice(index, 1);
+  1731	    if (current.length === 0) lifecycleListeners.delete(name);
+  1732	    return true;
+  1733	  };
+  1734	}
+  1735	
+--- rust/crates/cordis/src/js_bridge/node_worker.rs lines 2020-2038
+  2020	      childId,
+  2021	      ancestors: [...link.ancestors],
+  2022	      path: childId,
+  2023	    });
+  2024	  }
+  2025	}
+  2026	
+  2027	function applyPushEvent(event) {
+  2028	  if (!event || typeof event.name !== 'string') return;
+  2029	  if (event.name === 'agents/snapshot') applyAgentSnapshot(event.args);
+  2030	  else if (event.name === 'subagents/snapshot') applySubagentSnapshot(event.args);
+  2031	  else if (event.name === 'webUpgradeSocket') deliverUpgradeSocketEvent(event.args);
+  2032	}
+  2033	
+  2034	function makeAgentsProjection() {
+  2035	  return {
+  2036	    __bridgeProjection: 'agents',
+  2037	    list() {
+  2038	      return [...agentMirror.values()];
+--- rust/crates/boot/app-boot/src/units/u093a/inventory.rs lines 444-456
+   444	        reason: "first-party product compatibility admission pending native factory implementation",
+   445	    },
+   446	    LegacyAdmission {
+   447	        name: "@deepseek-ai/dsh-tool-fs",
+   448	        reason: "first-party product compatibility admission pending native factory implementation",
+   449	    },
+   450	    LegacyAdmission {
+   451	        name: "@deepseek-ai/dsh-tool-fs-search",
+   452	        reason: "first-party product compatibility admission pending native factory implementation",
+   453	    },
+   454	    LegacyAdmission {
+   455	        name: "@deepseek-ai/dsh-tool-goal",
+   456	        reason: "first-party product compatibility admission pending native factory implementation",
+--- rust/crates/boot/app-boot/src/units/u093a/mod.rs lines 90-110
+    90	use dsh_cordis::{
+    91	    EventPlane, EventPlaneProvider, Plugin,
+    92	    js_bridge::{EvalScope, JsBridge},
+    93	};
+    94	use dsh_prelude::{anyhow::Result, serde_json::json};
+    95	use std::{path::Path, sync::Arc};
+    96	
+    97	/// Register every factory shipped by the composition root. Registrations are
+    98	/// defaults so an embedding launcher can install a narrower test double first.
+    99	pub fn register_builtin_factories(registry: &mut Registry) {
+   100	    register_preset_declarations(registry);
+   101	    register_persistence_backends(registry);
+   102	    register_core_factories(registry);
+   103	    jobs_factories::register_jobs_factories(registry);
+   104	    register_host_factories(registry);
+   105	    dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
+   106	    dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
+   107	    dsh_bundle_web_app::units::u099c::register_web_startup(registry);
+   108	}
+   109	
+   110	/// Mount the composed profile using the product's native factory registry.
+--- rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs lines 95-125
+    95	    if pattern.trim().is_empty() {
+    96	        return Err(args_error("pattern must be a non-empty string"));
+    97	    }
+    98	    if path.is_some_and(|path| path.trim().is_empty()) {
+    99	        return Err(args_error("path must be a non-empty string when given"));
+   100	    }
+   101	    Ok(GlobInput {
+   102	        pattern: pattern.into(),
+   103	        path: path.map(str::to_owned),
+   104	    })
+   105	}
+   106	
+   107	/// Build the exact fixed `rg --files` argv. Model-controlled values are argv
+   108	/// elements, never shell text; the search root follows `--`.
+   109	pub fn build_glob_command(input: &GlobInput) -> Vec<String> {
+   110	    let directories: Vec<&str> = input
+   111	        .pattern
+   112	        .split('/')
+   113	        .collect::<Vec<_>>()
+   114	        .split_at(input.pattern.split('/').count().saturating_sub(1))
+   115	        .0
+   116	        .to_vec();
+   117	    let mut pruning = Vec::new();
+   118	    if input.path.is_none()
+   119	        && !directories.is_empty()
+   120	        && directories.iter().all(|part| {
+   121	            !part.is_empty()
+   122	                && part
+   123	                    .chars()
+   124	                    .all(|ch| ch.is_alphanumeric() || matches!(ch, '_' | ' ' | '.' | '-'))
+   125	                && *part != "."
+--- rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs lines 204-244
+   204	pub fn sample_across_top_level(paths: &[String], max_items: usize, root: &str) -> GlobSample {
+   205	    let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
+   206	    let mut order = Vec::new();
+   207	    for path in paths {
+   208	        let key = top_level_segment(&relative_to_search_root(path, root));
+   209	        if !groups.contains_key(&key) {
+   210	            order.push(key.clone());
+   211	        }
+   212	        groups.entry(key).or_default().push(path.clone());
+   213	    }
+   214	    let mut indices: BTreeMap<String, usize> = BTreeMap::new();
+   215	    let mut taken: Vec<(String, String)> = Vec::new();
+   216	    while taken.len() < max_items {
+   217	        let mut progressed = false;
+   218	        for key in &order {
+   219	            if taken.len() >= max_items {
+   220	                break;
+   221	            }
+   222	            let index = indices.get(key).copied().unwrap_or(0);
+   223	            if let Some(path) = groups[key].get(index) {
+   224	                taken.push((key.clone(), path.clone()));
+   225	                indices.insert(key.clone(), index + 1);
+   226	                progressed = true;
+   227	            }
+   228	        }
+   229	        if !progressed {
+   230	            break;
+   231	        }
+   232	    }
+   233	    let shown = taken
+   234	        .iter()
+   235	        .map(|(key, _)| key)
+   236	        .collect::<std::collections::BTreeSet<_>>()
+   237	        .len();
+   238	    GlobSample {
+   239	        items: taken.into_iter().map(|(_, path)| path).collect(),
+   240	        shown,
+   241	        total: groups.len(),
+   242	    }
+   243	}
+   244	
+--- rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs lines 383-405
+   383	}
+   384	
+   385	fn parse_record(line: &str) -> SearchResult<Option<GrepMatch>> {
+   386	    let parsed: serde_json::Value =
+   387	        serde_json::from_str(line).map_err(|_| malformed_record("a line is not JSON"))?;
+   388	    if parsed.get("type").and_then(|value| value.as_str()) != Some("match") {
+   389	        return Ok(None);
+   390	    }
+   391	    let data = parsed
+   392	        .get("data")
+   393	        .filter(|value| value.is_object())
+   394	        .ok_or_else(|| malformed_record("a match record has no data"))?;
+   395	    let path = data
+   396	        .get("path")
+   397	        .and_then(|value| value.get("text"))
+   398	        .and_then(|value| value.as_str())
+   399	        .ok_or_else(|| malformed_record("a match record has no path text"))?;
+   400	    let line_number =
+   401	        data.get("line_number")
+   402	            .and_then(|value| value.as_u64())
+   403	            .ok_or_else(|| malformed_record("a match record has no line number"))? as usize;
+   404	    let lines = data
+   405	        .get("lines")
+--- rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs lines 603-640
+   603	    tool: &str,
+   604	    argv: &[String],
+   605	    workdir: &Path,
+   606	    caps: SearchCaps,
+   607	) -> SearchResult<RipgrepRun> {
+   608	    let program = env::var_os("DSH_RG_PATH").unwrap_or_else(|| "rg".into());
+   609	    let output = Command::new(program)
+   610	        .arg("--no-config")
+   611	        .args(argv)
+   612	        .current_dir(workdir)
+   613	        .stdin(Stdio::null())
+   614	        .stdout(Stdio::piped())
+   615	        .stderr(Stdio::piped())
+   616	        .output()
+   617	        .map_err(|error| {
+   618	            SearchError::new(
+   619	                "SEARCH_FAILED",
+   620	                format!(
+   621	                    "{tool} could not start its search command (ripgrep launch failed): {error}"
+   622	                ),
+   623	            )
+   624	        })?;
+   625	    if output.stdout.len() > caps.raw_output_max_bytes {
+   626	        return Err(SearchError::new(
+   627	            "SEARCH_RAW_OUTPUT_OVERFLOW",
+   628	            format!(
+   629	                "{tool} produced {} bytes of raw output, over the {}-byte cap; narrow pattern, path, or include and retry",
+   630	                output.stdout.len(),
+   631	                caps.raw_output_max_bytes
+   632	            ),
+   633	        ));
+   634	    }
+   635	    let (stderr, _) = stderr_tail(&output.stderr, caps.stderr_max_bytes);
+   636	    let code = output.status.code();
+   637	    if code.is_none() {
+   638	        return Err(SearchError::new(
+   639	            "SEARCH_FAILED",
+   640	            format!("{tool} search command was killed by signal (unknown)"),
+--- rust/crates/client/ui-tool/src/units/u127a/render.rs lines 771-910
+   771	pub fn search_card(model: &SearchCardModel, t: &TranslateFn<'_>, cx: &App) -> Div {
+   772	    let p = cx.theme().palette;
+   773	    let mut root = div().flex().flex_col();
+   774	    let mut card = div()
+   775	        .flex()
+   776	        .flex_col()
+   777	        .m(px(4.0))
+   778	        .ml(px(4.0))
+   779	        .border(px(0.5))
+   780	        .border_color(p.alias_border_l1)
+   781	        .rounded(px(radius::LG))
+   782	        .bg(p.alias_markdown_code_block)
+   783	        .overflow_hidden();
+   784	    match &model.card {
+   785	        SearchCardProps::Matches {
+   786	            files,
+   787	            truncated,
+   788	            total,
+   789	        } => {
+   790	            let mut body = div()
+   791	                .flex()
+   792	                .flex_col()
+   793	                .p(px(8.0))
+   794	                .max_h(px(260.0))
+   795	                .overflow_hidden();
+   796	            if files.is_empty() {
+   797	                body = body.child(label_text(
+   798	                    tr(t, "search.noResults"),
+   799	                    p.alias_label_tertiary,
+   800	                    12.0,
+   801	                ));
+   802	            }
+   803	            for file in files {
+   804	                body = body.child(
+   805	                    div()
+   806	                        .mt(px(4.0))
+   807	                        .text_size(px(12.0))
+   808	                        .font_weight(FontWeight::MEDIUM)
+   809	                        .text_color(p.alias_label_caption)
+   810	                        .child(SharedString::from(file.path.clone())),
+   811	                );
+   812	                for found in &file.matches {
+   813	                    body = body.child(
+   814	                        div()
+   815	                            .flex()
+   816	                            .gap(px(8.0))
+   817	                            .child(
+   818	                                div()
+   819	                                    .w(px(42.0))
+   820	                                    .text_right()
+   821	                                    .text_size(px(11.0))
+   822	                                    .font_family("monospace")
+   823	                                    .text_color(p.alias_label_caption)
+   824	                                    .child(SharedString::from(found.line_number.to_string())),
+   825	                            )
+   826	                            .child(
+   827	                                div()
+   828	                                    .flex_1()
+   829	                                    .text_size(px(12.0))
+   830	                                    .line_height(px(18.0))
+   831	                                    .font_family("monospace")
+   832	                                    .text_color(p.alias_label_secondary)
+   833	                                    .child(SharedString::from(found.line.clone())),
+   834	                            ),
+   835	                    );
+   836	                }
+   837	            }
+   838	            if *truncated {
+   839	                body = body.child(label_text(
+   840	                    trp(
+   841	                        t,
+   842	                        "search.matches.truncated",
+   843	                        &[
+   844	                            ("shown", files.len().to_string()),
+   845	                            ("total", total.to_string()),
+   846	                            ("files", files.len().to_string()),
+   847	                        ],
+   848	                    ),
+   849	                    p.alias_label_tertiary,
+   850	                    11.0,
+   851	                ));
+   852	            }
+   853	            card = card.child(body);
+   854	        }
+   855	        SearchCardProps::Paths {
+   856	            paths,
+   857	            truncated,
+   858	            total,
+   859	        } => {
+   860	            let mut body = div()
+   861	                .flex()
+   862	                .flex_col()
+   863	                .p(px(8.0))
+   864	                .max_h(px(260.0))
+   865	                .overflow_hidden();
+   866	            if paths.is_empty() {
+   867	                body = body.child(label_text(
+   868	                    tr(t, "search.noResults"),
+   869	                    p.alias_label_tertiary,
+   870	                    12.0,
+   871	                ));
+   872	            }
+   873	            for path in paths {
+   874	                body = body.child(
+   875	                    div()
+   876	                        .text_size(px(12.0))
+   877	                        .line_height(px(18.0))
+   878	                        .font_family("monospace")
+   879	                        .text_color(p.alias_label_secondary)
+   880	                        .child(SharedString::from(path.clone())),
+   881	                );
+   882	            }
+   883	            if *truncated {
+   884	                body = body.child(label_text(
+   885	                    trp(
+   886	                        t,
+   887	                        "search.paths.truncated",
+   888	                        &[
+   889	                            ("shown", paths.len().to_string()),
+   890	                            ("total", total.to_string()),
+   891	                        ],
+   892	                    ),
+   893	                    p.alias_label_tertiary,
+   894	                    11.0,
+   895	                ));
+   896	            }
+   897	            card = card.child(body);
+   898	        }
+   899	    }
+   900	    root = root.child(card);
+   901	    if let Some(recovery) = &model.recovery {
+   902	        root = root.child(
+   903	            div()
+   904	                .m(px(4.0))
+   905	                .ml(px(4.0))
+   906	                .text_size(px(12.0))
+   907	                .line_height(px(18.0))
+   908	                .text_color(p.alias_label_tertiary)
+   909	                .child(SharedString::from(recovery.clone())),
+   910	        );
+--- rust/crates/client/ui-tool/src/units/u127a/cards.rs lines 461-510
+   461	pub fn search_card_model(block: &ToolCallBlock) -> Option<SearchCardModel> {
+   462	    if block.parent_call_id().is_some() {
+   463	        return None;
+   464	    }
+   465	    let result = block.result()?;
+   466	    if result.is_error {
+   467	        return None;
+   468	    }
+   469	    let tool = valid_search_call(block)?;
+   470	    let meta = result.meta.as_ref()?.as_object()?;
+   471	    let truncated = meta.get("truncated")?.as_bool()?;
+   472	    let total = meta.get("total")?.as_u64()? as usize;
+   473	    let recovery = if truncated {
+   474	        flatten_content(&result.content)
+   475	    } else {
+   476	        None
+   477	    };
+   478	    if tool == "grep" {
+   479	        if meta.get("shape").and_then(Value::as_str) != Some("matches") {
+   480	            return None;
+   481	        }
+   482	        let files = search_files(meta.get("files")?)?;
+   483	        return Some(SearchCardModel {
+   484	            recovery,
+   485	            card: SearchCardProps::Matches {
+   486	                files,
+   487	                truncated,
+   488	                total,
+   489	            },
+   490	        });
+   491	    }
+   492	    if meta.get("shape").and_then(Value::as_str) != Some("paths") {
+   493	        return None;
+   494	    }
+   495	    let paths = meta
+   496	        .get("paths")?
+   497	        .as_array()?
+   498	        .iter()
+   499	        .map(|path| path.as_str().map(ToOwned::to_owned))
+   500	        .collect::<Option<Vec<_>>>()?;
+   501	    Some(SearchCardModel {
+   502	        recovery,
+   503	        card: SearchCardProps::Paths {
+   504	            paths,
+   505	            truncated,
+   506	            total,
+   507	        },
+   508	    })
+   509	}
+   510	

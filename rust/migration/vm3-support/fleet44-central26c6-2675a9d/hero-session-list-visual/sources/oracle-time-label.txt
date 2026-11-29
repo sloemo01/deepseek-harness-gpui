@@ -1,0 +1,37 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-workspace/src/client/rows/Rows.tsx lines 55-90
+    55	
+    56	/** Row display title: blank rows show the localized New Session label. */
+    57	function displayTitle(node: SessionNode, t: RowTranslate): string {
+    58	  return node.blank ? t('session.new') : (node.title || t('session.untitled'))
+    59	}
+    60	
+    61	/** Localized compact relative time ("刚刚"/"5分钟" in zh, "now"/"5min" in en). */
+    62	function timeLabel(updatedAt: number, now: number, t: RowTranslate): string {
+    63	  const { unit, n } = relativeTime(updatedAt, now)
+    64	  return unit === 'now' ? t('time.now') : t(`time.${unit}`, { n })
+    65	}
+    66	
+    67	/** Hover-card variant: distances wrap in the ago template; the now bucket stays bare (no "now ago"). */
+    68	function hoverTimeLabel(updatedAt: number, now: number, t: RowTranslate): string {
+    69	  const { unit, n } = relativeTime(updatedAt, now)
+    70	  return unit === 'now' ? t('time.now') : t('time.ago', { t: t(`time.${unit}`, { n }) })
+    71	}
+    72	
+    73	/**
+    74	 * Absolute creation time through the dictionary's date template (the message
+    75	 * clock pattern): `toLocaleString` would follow the browser language, not the
+    76	 * app locale, and produce mixed-language text after a switch.
+    77	 */
+    78	function createdLabel(createdAt: number, t: RowTranslate): string {
+    79	  const d = new Date(createdAt)
+    80	  const pad2 = (v: number): string => String(v).padStart(2, '0')
+    81	  const date = t('date.ymd', { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() })
+    82	  return t('hover.created', { time: `${date} ${pad2(d.getHours())}:${pad2(d.getMinutes())}` })
+    83	}
+    84	
+    85	/** Hover-card body: workspace title, display directory path, absolute creation time. */
+    86	function WorkspaceHoverContent({ label, cwd, createdAt, t }: {
+    87	  label: string
+    88	  cwd: string | undefined
+    89	  createdAt: number
+    90	  t: RowTranslate

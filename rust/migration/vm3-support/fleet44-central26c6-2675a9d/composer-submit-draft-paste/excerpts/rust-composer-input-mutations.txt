@@ -1,0 +1,186 @@
+  145	        let menu_open = (self.menu_open)(&self.draft) && !self.draft.composition_guard();
+  146	        if menu_open {
+  147	            let menu_key = match key {
+  148	                "up" | "down" | "escape" => Some(key),
+  149	                "tab" if mods.shift || (self.claim_enter)(&self.draft) => {
+  150	                    Some(if mods.shift { "tabBack" } else { "tab" })
+  151	                }
+  152	                _ => None,
+  153	            };
+  154	            if let Some(menu_key) = menu_key {
+  155	                cx.emit(ComposerInputEvent::CommandKey(menu_key.to_owned()));
+  156	                window.prevent_default();
+  157	                cx.stop_propagation();
+  158	                return;
+  159	            }
+  160	        }
+  161	        if key == "escape" {
+  162	            cx.emit(ComposerInputEvent::Escape(ComposerEscapeKey {
+  163	                held: event.is_held,
+  164	                composing: self.draft.is_composing(),
+  165	                control: mods.control,
+  166	                alt: mods.alt,
+  167	                shift: mods.shift,
+  168	                platform: mods.platform,
+  169	            }));
+  170	            window.prevent_default();
+  171	            cx.stop_propagation();
+  172	            return;
+  173	        }
+  174	        let mut overlay_claimed_enter = false;
+  175	        if key == "enter" {
+  176	            let mut gesture = EnterGesture {
+  177	                shift: mods.shift,
+  178	                control: mods.control,
+  179	                command: mods.platform,
+  180	                alt: mods.alt,
+  181	                composing: self.draft.composition_guard(),
+  182	                repeat: event.is_held,
+  183	                ..EnterGesture::default()
+  184	            };
+  185	            if gesture.resolve() == EnterAction::Consume {
+  186	                gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);
+  187	                overlay_claimed_enter = gesture.claimed_by_overlay;
+  188	                if !gesture.claimed_by_overlay && !gesture.repeat {
+  189	                    gesture.can_submit = (self.can_submit)(&self.draft);
+  190	                }
+  191	            }
+  192	            match gesture.resolve() {
+  193	                EnterAction::Pass => return,
+  194	                EnterAction::Consume => {
+  195	                    if overlay_claimed_enter {
+  196	                        cx.emit(ComposerInputEvent::CommandKey("enter".to_owned()));
+  197	                    }
+  198	                }
+  199	                EnterAction::Newline => {
+  200	                    let changed = self.draft.insert("\n");
+  201	                    self.edited(changed, cx);
+  202	                }
+  203	                EnterAction::Submit { modified } => {
+  204	                    cx.emit(ComposerInputEvent::Submit { modified })
+  205	                }
+  206	            }
+  207	        } else {
+  208	            if self.draft.is_composing() {
+  209	                return;
+  210	            }
+  211	            let mac = cfg!(target_os = "macos");
+  212	            let shortcut = if mac {
+  213	                mods.platform && !mods.control
+  214	            } else {
+  215	                mods.control && !mods.platform
+  216	            };
+  217	            let word = if mac {
+  218	                mods.alt && !mods.control && !mods.platform
+  219	            } else {
+  220	                shortcut && !mods.alt
+  221	            };
+  222	            let plain = !mods.alt && !mods.control && !mods.platform;
+  223	            let horizontal = |left| match (left, word, mac && shortcut) {
+  224	                (true, true, _) => Motion::WordLeft,
+  225	                (false, true, _) => Motion::WordRight,
+  226	                (true, _, true) => Motion::LineStart,
+  227	                (false, _, true) => Motion::LineEnd,
+  228	                (true, _, _) => Motion::Left,
+  229	                (false, _, _) => Motion::Right,
+  230	            };
+  231	            let mut changed = false;
+  232	            let vertical = match key {
+  233	                "up" | "down" if plain => {
+  234	                    let Some(layout) = &self.layout else { return };
+  235	                    let Some(mut caret) = layout.position(self.draft.caret()) else {
+  236	                        return;
+  237	                    };
+  238	                    caret.x = *self.preferred_x.get_or_insert(caret.x);
+  239	                    caret.y += if key == "up" {
+  240	                        -layout.line_height
+  241	                    } else {
+  242	                        layout.line_height
+  243	                    };
+  244	                    self.draft.select_to(layout.index(caret), mods.shift);
+  245	                    cx.notify();
+  246	                    true
+  247	                }
+  248	                "left" | "right" if plain || word || (mac && shortcut && !mods.alt) => {
+  249	                    self.draft.move_caret(horizontal(key == "left"), mods.shift);
+  250	                    false
+  251	                }
+  252	                "home" | "end" if plain || (shortcut && !mods.alt) => {
+  253	                    let motion = match (key, shortcut) {
+  254	                        ("home", true) => Motion::DocumentStart,
+  255	                        ("home", false) => Motion::LineStart,
+  256	                        (_, true) => Motion::DocumentEnd,
+  257	                        _ => Motion::LineEnd,
+  258	                    };
+  259	                    self.draft.move_caret(motion, mods.shift);
+  260	                    false
+  261	                }
+  262	                "backspace" | "delete" if plain || word => {
+  263	                    changed = self.draft.delete(horizontal(key == "backspace"));
+  264	                    false
+  265	                }
+  266	                "a" if shortcut && !mods.alt && !mods.shift => {
+  267	                    self.draft.select_all();
+  268	                    false
+  269	                }
+  270	                "z" if shortcut && !mods.alt => {
+  271	                    changed = if mods.shift {
+  272	                        self.draft.redo()
+  273	                    } else {
+  274	                        self.draft.undo()
+  275	                    };
+  276	                    false
+  277	                }
+  278	                "y" if !mac && shortcut && !mods.alt && !mods.shift => {
+  279	                    changed = self.draft.redo();
+  280	                    false
+  281	                }
+  282	                "c" | "x" if shortcut && !mods.alt && !mods.shift => {
+  283	                    let selection = self.draft.selection();
+  284	                    if !selection.is_empty() {
+  285	                        cx.write_to_clipboard(ClipboardItem::new_string(
+  286	                            self.draft.text()[selection].to_owned(),
+  287	                        ));
+  288	                        if key == "x" {
+  289	                            changed = self.draft.delete(Motion::Left);
+  290	                        }
+  291	                    }
+  292	                    false
+  293	                }
+  294	                "v" if shortcut && !mods.alt && !mods.shift => {
+  295	                    if let Some(item) = cx.read_from_clipboard() {
+  296	                        let images = item
+  297	                            .entries()
+  298	                            .iter()
+  299	                            .filter_map(|entry| match entry {
+  300	                                ClipboardEntry::Image(image) => Some(ComposerClipboardImage {
+  301	                                    media_type: image.format.mime_type().to_owned(),
+  302	                                    bytes: image.bytes.clone(),
+  303	                                }),
+  304	                                ClipboardEntry::String(_) => None,
+  305	                            })
+  306	                            .collect::<Vec<_>>();
+  307	                        if !images.is_empty() {
+  308	                            cx.emit(ComposerInputEvent::PasteImages(images));
+  309	                        }
+  310	                        if let Some(text) = item.text() {
+  311	                            changed = self.draft.insert(&text);
+  312	                        }
+  313	                    }
+  314	                    false
+  315	                }
+  316	                _ => return,
+  317	            };
+  318	            if !vertical {
+  319	                self.edited(changed, cx);
+  320	            }
+  321	        }
+  322	        window.prevent_default();
+  323	        // A completion menu owns this Enter, but the menu itself is rendered by
+  324	        // the InputBar parent. Let that parent see the key instead of consuming
+  325	        // it here; ordinary editing/submission keys still stop at the editor.
+  326	        if !overlay_claimed_enter {
+  327	            cx.stop_propagation();
+  328	        }
+  329	    }
+  330	

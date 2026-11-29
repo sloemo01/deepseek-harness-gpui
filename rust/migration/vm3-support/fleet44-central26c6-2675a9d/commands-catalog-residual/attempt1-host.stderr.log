@@ -1,0 +1,2 @@
+[2m2026-11-29T05:32:41.516605Z[0m [32m INFO[0m [2mdsh::runtime_boot[0m[2m:[0m profile boot: composing entries [3mprofile[0m[2m=[0mdesktop
+Error: dsh: failed to read profile manifest /tmp/dsh44-commands-catalog-8yj7mcno/project/package.json: No such file or directory (os error 2)

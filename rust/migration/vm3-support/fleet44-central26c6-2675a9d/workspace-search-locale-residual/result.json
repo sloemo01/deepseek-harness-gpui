@@ -1,0 +1,262 @@
+{
+  "lane": "workspace-search-locale-residual",
+  "status": "fail",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "integrated_central26c6_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "generated_at": "2026-11-29T05:38:24.175604Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/workspace-search-locale-residual",
+  "oracle": {
+    "repo": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "static_validation": {
+    "method": "exact-candidate git show extraction, never mutable checkout; mechanical source/dictionary comparison",
+    "extraction_dir": "/tmp/dsh44-wsl-src (temporary; removed after evidence generation)",
+    "evidence": "source-excerpts.txt; sidebar-files-locale-diff.json; rendered-key-matrix.json; pass-fail-matrix.json",
+    "locale_dictionary_parity": "pass: 53 keys x 8 locales (424 total comparisons), zero missing/extra/mismatch",
+    "rendered_raw_key_fallback_reachable": false
+  },
+  "runtime": {
+    "status": "blocked_by_shared_lock_contention_before_any_launch",
+    "manifest": "/Users/devin/dsh-fleet44-runtime/build-manifest.json",
+    "manifest_candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+    "binary_verification": "binary-verification.txt; sha256 and sizes matched manifest for /Users/devin/dsh-fleet44-runtime/dsh and dsh-gpui",
+    "lock": "/tmp/dsh44-runtime-lock",
+    "lock_evidence": "runtime-lock-contention.json and logs/runtime-capture.log; lock continuously owned by other fleet44 lanes; waiter stopped at 2026-11-29T05:38:01Z before any dsh/dsh-gpui process launch; lock never stolen",
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "screenshots": []
+  },
+  "defect_count": 12,
+  "overlap_totals": {
+    "residual": 8,
+    "residual_or_changed": 1,
+    "new": 3,
+    "fixed": 0,
+    "stale": 0
+  },
+  "defects": [
+    {
+      "id": "D1",
+      "title": "Non-ASCII/IME workspace file search input is rejected",
+      "severity": "high",
+      "overlap": "residual",
+      "status": "confirmed-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:224-228",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:577-586"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:363-374"
+      ],
+      "reproduction": "Open Files search and type \u7a7a or \u00e9. The byte-length gate rejects the character; a native oracle input accepts it."
+    },
+    {
+      "id": "D2",
+      "title": "search.emptyHint copy is never rendered",
+      "severity": "medium",
+      "overlap": "residual",
+      "status": "confirmed-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:681-706"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:81-90",
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:120-140"
+      ],
+      "reproduction": "Search for a file hidden by hidden/excluded/ignored filtering. Rust shows bare no-match copy instead of the explanatory info tooltip."
+    },
+    {
+      "id": "D3",
+      "title": "Incomplete search is erased into truncation",
+      "severity": "medium",
+      "overlap": "residual",
+      "status": "confirmed-static",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:367-374",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:808-820"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/face.ts:532-538",
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:120-140"
+      ],
+      "reproduction": "Force/craft a scan over more files than the listing cap. Rust renders only truncated copy; oracle separately renders incomplete copy."
+    },
+    {
+      "id": "D4",
+      "title": "Search failure has no localized retry surface and leaks raw errors",
+      "severity": "medium",
+      "overlap": "residual",
+      "status": "confirmed-static",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:15954-15966",
+        "rust/crates/client/ui-sidebar-files/src/units/u162c_workspace_tree.rs:97-108"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:151-160"
+      ],
+      "reproduction": "Make workspace search/listing fail. Rust displays raw workspace_error text and no retry button; oracle shows localized failure and retry."
+    },
+    {
+      "id": "D5",
+      "title": "Hardcoded English remains in workspace-files surface",
+      "severity": "high",
+      "overlap": "residual/changed",
+      "status": "confirmed-static",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:10145-10155",
+        "rust/apps/dsh-gpui/src/main.rs:13775-13778",
+        "rust/apps/dsh-gpui/src/main.rs:18366-18478"
+      ],
+      "oracle_refs": [
+        "packages/client/locale/src/client/index.ts:357-377"
+      ],
+      "reproduction": "Use a non-English locale. Name validation, the Files dock title, type name/path placeholder, Workspace files fallback title, truncation and drop hints remain English."
+    },
+    {
+      "id": "D6",
+      "title": "Per-directory empty/hidden-only/failure/truncation notes are absent",
+      "severity": "medium",
+      "overlap": "residual",
+      "status": "confirmed-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:681-706"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:276-299"
+      ],
+      "reproduction": "Expand nested directories that are empty, hidden-only, unavailable, or listing-truncated. Oracle emits per-level notes; Rust has no nested note rows."
+    },
+    {
+      "id": "D7",
+      "title": "Localized noWorkspace state is absent",
+      "severity": "low-medium",
+      "overlap": "residual",
+      "status": "confirmed-static",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:18366-18478"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FilesBody.tsx:64-70"
+      ],
+      "reproduction": "Use a session without a workspace directory. Oracle renders localized noWorkspace; Rust does not expose that state."
+    },
+    {
+      "id": "D8",
+      "title": "Search result and truncation counts use divergent populations",
+      "severity": "low",
+      "overlap": "residual",
+      "status": "confirmed-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:653-667",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:708-820",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:375-418"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/face.ts:532-538"
+      ],
+      "reproduction": "Search matching directories and nested files. Rust result count counts only file rows but truncation count counts synthesized ancestor rows; oracle counts Host matches in both cases."
+    },
+    {
+      "id": "D9",
+      "title": "Locale fallback chain and interpolation are not oracle-equivalent",
+      "severity": "low",
+      "overlap": "residual",
+      "status": "confirmed-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs:945-987"
+      ],
+      "oracle_refs": [
+        "packages/client/locale/src/client/index.ts:357-377",
+        "packages/client/locale/src/client/index.ts:470-477"
+      ],
+      "reproduction": "Delete/omit a non-English key or use replacement text containing a later placeholder. Rust falls to Chinese after English and sequentially rewrites placeholders; oracle follows declared fallbacks plus English and performs one-pass substitution."
+    },
+    {
+      "id": "D10",
+      "title": "Nested row hover/current fill starts at the panel edge instead of the nested row box",
+      "severity": "medium",
+      "overlap": "new",
+      "status": "confirmed-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:712-736"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:225-238",
+        "packages/client/ui-sidebar-files/src/client/FileTree.module.css:8-11",
+        "packages/client/ui-sidebar-files/src/client/FileTree.module.css:18-24",
+        "packages/client/ui-sidebar-files/src/client/FileTree.module.css:56-69"
+      ],
+      "reproduction": "Expand nested/inner and hover or select inner/beta.rs. Oracle nested ul padding shifts the whole row/fill; Rust keeps the fill full width and indents only content padding."
+    },
+    {
+      "id": "D11",
+      "title": "Tree sibling order is lexicographic, not natural collation",
+      "severity": "low-medium",
+      "overlap": "new",
+      "status": "confirmed-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:252-272"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:140-192"
+      ],
+      "reproduction": "Create file2 and file10. Oracle natural numeric collation orders file2 before file10; Rust lowercase lexicographic ordering places file10 first."
+    },
+    {
+      "id": "D12",
+      "title": "Backend search does not implement the oracle ripgrep search contract",
+      "severity": "high",
+      "overlap": "new",
+      "status": "confirmed-static",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:36-38",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:178-193",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:318-420",
+        "rust/crates/api/workspace-files/src/units/u008b/mod.rs:323-397"
+      ],
+      "oracle_refs": [
+        "packages/api/workspace-files/src/search.ts:35-120",
+        "packages/api/workspace-files/src/index.ts:218-229"
+      ],
+      "reproduction": "Use nested .gitignore rules, negations/globs, symlinks, or more than 20k files. Rust hand-walked fixed-cap search can differ from rg hidden/ignore semantics and oracle 512/100k defaults before UI rendering."
+    }
+  ],
+  "passes": [
+    "All sidebarFiles dictionaries remain byte-verbatim oracle-identical in all 8 locales.",
+    "Every currently rendered file-search locale key exists in all 8 dictionaries; no visible raw-key fallback for this surface.",
+    "Basic first-level row padding/icon/gap/radius/ellipsis metrics largely match; nested fill geometry is separately defective (D10).",
+    "Runtime binaries were fresh and hash-verified but not launched because shared lock never became available."
+  ],
+  "reproduction_summary": "Defects.json contains per-defect reproduction. Primary fixture concept: workspace files alpha.txt, README.md, \u7a7a\u6587\u4ef6.txt, \u00e9clair.txt, .hiddenmatch.txt, nested/inner/beta.rs, node_modules/excluded.txt; type CJK/accented query, search hidden/excluded/ignored names, expand nested directories, hover/select nested rows, and compare against oracle.",
+  "artifact_files": [
+    "binary-verification.txt",
+    "capture-runtime.sh",
+    "commands.log",
+    "compare_sidebar_files_locales.py",
+    "defects.json",
+    "evidence.md",
+    "logs/capture-driver.out",
+    "logs/runtime-capture.log",
+    "pass-fail-matrix.json",
+    "raw-key-scan.json",
+    "rendered-key-matrix.json",
+    "result.json",
+    "runtime-lock-contention.json",
+    "screenshots/STATUS.json",
+    "seed-host.py",
+    "sidebar-files-locale-diff.json",
+    "source-excerpts.txt"
+  ],
+  "constraints": {
+    "product_source_modified": false,
+    "commits": false,
+    "pushes": false,
+    "prs": false,
+    "branch_switch": false,
+    "cargo_builds": false,
+    "dependency_installs": false
+  }
+}

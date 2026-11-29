@@ -1,0 +1,7 @@
+ rust/apps/dsh/src/desktop_remote.rs             |  296 +++-
+ rust/apps/web/src/backend.rs                    | 1941 ++++++++++++++++++++++-
+ rust/apps/web/src/command_handlers.rs           |  828 ++++++++++
+ rust/crates/cordis/src/js_bridge/mod.rs         |   18 +
+ rust/crates/cordis/src/js_bridge/native_eval.rs |  401 +++++
+ rust/crates/cordis/src/js_bridge/node_worker.rs |  566 ++++++-
+ 6 files changed, 3922 insertions(+), 128 deletions(-)

@@ -1,0 +1,180 @@
+     1	/**
+     2	 * CommandUiRuntime (`ctx.commandUi`): the '/' command source over the
+     3	 * session-keyed directory, the client-contribution registry, and the
+     4	 * per-session popupSelect controllers. Candidate synthesis merges the host
+     5	 * catalog with contributions by availability, gives built-in Host rows their
+     6	 * localized face (presentation.ts), then position-filters; an empty query
+     7	 * lists the Add and Commands sections in usage order, a typed query ranks
+     8	 * every row through the shared search filter (`dsh-util-text-search`) over
+     9	 * name and label. Descriptions stay unmatched: this source shares one menu and
+    10	 * its default highlight with other sources, so a description-only hit would
+    11	 * take Enter from a name another group matched. A host/contribution name collision fails loud. Every
+    12	 * execute addresses the session's agent by sessionId — sessions are always
+    13	 * agent-backed.
+    14	 * Catalog RPCs retain an existing Client Session through completion and
+    15	 * wait for its initial history open to succeed before contacting the Host.
+    16	 */
+    17	import { Service } from '@deepseek-ai/cordis'
+    18	import type { Context } from '@deepseek-ai/cordis'
+    19	// Type-only: pulls the ctx.remote merge and the forwarded-event key face
+    20	// (`commands/change` rides the allowlist) into this program.
+    21	import type {} from '@deepseek-ai/dsh-api-remotes/client'
+    22	import type { CommandResult } from '@deepseek-ai/dsh-commands/types'
+    23	import type { Context as ClientContext } from '@deepseek-ai/cordis'
+    24	import type { ISessions, SessionBinding } from '@deepseek-ai/dsh-api-session-controller/client'
+    25	import type { SessionId } from '@deepseek-ai/dsh-session/types'
+    26	import { WeakMapWithValues } from '@deepseek-ai/dsh-util-values'
+    27	import type { TranslateNS } from '@deepseek-ai/dsh-client-locale/client'
+    28	import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
+    29	import type {
+    30	  CandidateRequest, ClientSessionContext, CommandClaim, PickOutcome, InputTriggerCandidate, InputTriggerPick,
+    31	  SubmitAttachment, SubmitEnvelope, SubmitOutcome,
+    32	} from '@deepseek-ai/dsh-client-ui-input-trigger/client'
+    33	import type { CommandContribution, CommandDecoration, CommandUiContract } from './contract.ts'
+    34	import type { CommandDescriptor } from './directory.ts'
+    35	import { CommandDirectory } from './directory.ts'
+    36	import { PopupSelectController } from './popup.ts'
+    37	import { builtinRowFace, sectionRows } from './presentation.ts'
+    38	import { claimToken } from './resolution.ts'
+    39	import type { TokenSegment } from './popup.ts'
+    40	
+    41	declare module '@deepseek-ai/dsh-api-session-controller/client' {
+    42	  interface SessionReferenceSourceMap {
+    43	    /** A command-catalog fetch waiting for initial history and its RPC result. */
+    44	    commandCatalog: unknown
+    45	  }
+    46	}
+    47	
+    48	declare module '@deepseek-ai/cordis' {
+    49	  interface Events {
+    50	    /**
+    51	     * This browser client completed one admitted Host command execution.
+    52	     * Other clients receive the durable command nodes but never this local
+    53	     * submission acknowledgment.
+    54	     * @param sessionId - Session addressed by the local submission.
+    55	     * @param name - Executed command name without the leading slash.
+    56	     * @param result - Host command result returned to this browser.
+    57	     * @mode emit
+    58	     */
+    59	    'command/executed'(sessionId: SessionId, name: string, result: CommandResult): void
+    60	  }
+    61	}
+    62	
+    63	/** Recover the command name from a line the Host confirmed as executed. */
+    64	function submittedCommandName(line: string): string {
+    65	  const trimmed = line.trim()
+    66	  const separator = trimmed.search(/\s/u)
+    67	  return (separator === -1 ? trimmed : trimmed.slice(0, separator)).slice(1)
+    68	}
+    69	
+    70	/** Live mutable state in one holder (service methods run behind the caller-ctx tracker). */
+    71	interface LiveState {
+    72	  readonly contributions: Map<string, CommandContribution>
+    73	  readonly decorations: Map<string, CommandDecoration>
+    74	  readonly popups: WeakMapWithValues<SessionBinding, PopupSelectController<ClientSessionContext>>
+    75	}
+    76	
+    77	/** Command surface: session-keyed directory + '/' source + contribution registry + per-session popups. */
+    78	export class CommandUiRuntime extends Service implements CommandUiContract {
+    79	  static inject = ['inputTriggers', 'sessions', 'remote', 'remote.commands']
+    80	
+    81	  private readonly directory: CommandDirectory
+    82	  private readonly live: LiveState = {
+    83	    contributions: new Map(),
+    84	    decorations: new Map(),
+    85	    popups: new WeakMapWithValues(),
+    86	  }
+    87	  /** `command`-namespace translator (composer refusal notices). */
+    88	  private readonly t: TranslateNS<'command'>
+    89	
+    90	  /**
+    91	   * @param ctx - owning root context (plugin fiber; the service registers
+    92	   * itself as `command` and follows that fiber's lifetime).
+    93	   */
+    94	  constructor(ctx: Context) {
+    95	    super(ctx, 'commandUi')
+    96	    const locale = ctx.get('locale')
+    97	    if (locale === undefined) throw new Error('ui-commands: locale service unavailable')
+    98	    this.t = locale.bind('command')
+    99	    this.directory = new CommandDirectory(async (sessionId) => {
+   100	      const sessions = this.sessions()
+   101	      if (sessions.subagentAddress(sessionId) !== undefined) return []
+   102	      if (sessions.binding(sessionId) === undefined) {
+   103	        throw new Error(`command catalog requires a retained session "${sessionId}"`)
+   104	      }
+   105	      return sessions.using(sessionId, { source: 'commandCatalog' }, async (reference) => {
+   106	        const state = reference.binding.session.getSnapshot()
+   107	        if (state.openState !== 'open') {
+   108	          throw state.openError ?? new Error(`session "${sessionId}" is not open`)
+   109	        }
+   110	        const result = await ctx.remote.commands.list(sessionId)
+   111	        if (!result.ok) throw new Error(`command.list failed: ${result.error.code}: ${result.error.message}`)
+   112	        return result.value
+   113	      })
+   114	    })
+   115	    const inputTriggers = ctx.get('inputTriggers')
+   116	    if (inputTriggers === undefined) throw new Error('ui-commands: slash service unavailable')
+   117	    ctx.effect(() => inputTriggers.registerSource({
+   118	      trigger: '/',
+   119	      name: 'command',
+   120	      candidates: (session, req) => this.candidates(session, req),
+   121	      onPick: pick => this.dispatch(pick),
+   122	      matchSpace: (session, token) => this.matchSpace(session, token),
+   123	      matchClaim: (session, token, signal) => this.matchClaim(session, token, signal),
+   124	      matchEnter: (session, line, signal, envelope) => this.matchEnter(session, line, signal, envelope),
+   125	      warm: (session) => { this.directory.warm(session.sessionId) },
+   126	    }), 'command: slash source')
+   127	    ctx.remote.$on('commands/change', () => { this.directory.invalidateAll() })
+   128	    // A preset switch changes which commands one session's agent resolves and
+   129	    // registers nothing globally. Drop that key's old composition before
+   130	    // prewarming so a newly opened menu waits for the replacement catalog.
+   131	    ctx.remote.$on('agent-preset/selected', (sessionId) => { this.directory.resetSession(sessionId) })
+   132	    ctx.on('connection/reset', () => { this.directory.resetConnected() })
+   133	  }
+   134	
+   135	  /**
+   136	   * Register one client command contribution; effect disposer (rides the
+   137	   * caller's fiber). Duplicate names throw.
+   138	   * @param contribution - the contribution (descriptor + availability + popup spec).
+   139	   * @returns the disposer removing the registration.
+   140	   */
+   141	  register(contribution: CommandContribution): () => void {
+   142	    const dispose = this.ctx.effect(() => {
+   143	      const { contributions } = this.live
+   144	      if (contributions.has(contribution.name)) {
+   145	        throw new Error(`ui-commands: duplicate contribution for /${contribution.name}`)
+   146	      }
+   147	      contributions.set(contribution.name, contribution)
+   148	      return () => { contributions.delete(contribution.name) }
+   149	    }, 'command.register()')
+   150	    return () => { void dispose() }
+   151	  }
+   152	
+   153	  /**
+   154	   * Hang a bare-invocation decoration on one host command; effect disposer
+   155	   * (rides the caller's fiber). Duplicate names throw.
+   156	   * @param decoration - host command name + availability + popup spec.
+   157	   * @returns the disposer removing the registration.
+   158	   */
+   159	  decorate(decoration: CommandDecoration): () => void {
+   160	    const dispose = this.ctx.effect(() => {
+   161	      const { decorations } = this.live
+   162	      if (decorations.has(decoration.name)) {
+   163	        throw new Error(`ui-commands: duplicate decoration for /${decoration.name}`)
+   164	      }
+   165	      decorations.set(decoration.name, decoration)
+   166	      return () => { decorations.delete(decoration.name) }
+   167	    }, 'command.decorate()')
+   168	    return () => { void dispose() }
+   169	  }
+   170	
+   171	  /**
+   172	   * Close every open popup for a command whose options have become stale.
+   173	   * Pending loads and confirmations lose their binding; drafts stay intact.
+   174	   * @param name - command name without the leading slash.
+   175	   */
+   176	  dismiss(name: string): void {
+   177	    for (const popup of this.live.popups.values) {
+   178	      // A catalog that went stale underneath the card takes its rows away; the
+   179	      // composer keeps the keyboard the card was holding, like every other
+   180	      // dismissal path.

@@ -1,0 +1,100 @@
+# exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-agent-preset/src/units/u154a/views.rs lines 333-431
+   333	impl Render for AgentPresetSeatView {
+   334	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   335	        let p = cx.theme().palette;
+   336	        let mut root = div().relative().flex().flex_col();
+   337	        if let Some((_, SeatError::Refused { preset, reason })) = &self.toast {
+   338	            let name = preset_display_text(
+   339	                &preset.id,
+   340	                preset.name.as_deref(),
+   341	                preset.description.as_deref(),
+   342	                &self.copy,
+   343	            )
+   344	            .name;
+   345	            root = root.child(
+   346	                div()
+   347	                    .absolute()
+   348	                    .bottom(relative(1.0))
+   349	                    .flex()
+   350	                    .items_center()
+   351	                    .gap(px(8.0))
+   352	                    .px(px(16.0))
+   353	                    .py(px(10.0))
+   354	                    .rounded(px(radius::MD))
+   355	                    .bg(p.alias_toast_bg)
+   356	                    .text_color(p.alias_toast_label)
+   357	                    .text_size(px(14.0))
+   358	                    .child(
+   359	                        icon("warning-outline")
+   360	                            .size(16.0)
+   361	                            .color(p.alias_toast_label),
+   362	                    )
+   363	                    .child(
+   364	                        self.copy
+   365	                            .t_with("switchRefused", &[("name", &name), ("reason", reason)]),
+   366	                    ),
+   367	            );
+   368	        }
+   369	        if !self.main || !seat_ready(&self.state) {
+   370	            return root;
+   371	        }
+   372	        let options = seat_options(&self.state, self.developer_tools);
+   373	        let expanded = self.open && !options.is_empty();
+   374	        let disabled = self.state.busy || options.is_empty();
+   375	        let label = seat_label(&self.state, &self.copy);
+   376	        let mut glyph = div().flex_none().child(
+   377	            icon("agent-preset-outline")
+   378	                .size(style::seat::ICON)
+   379	                .color(p.alias_label_primary),
+   380	        );
+   381	        if let Some(run) = self.introducing {
+   382	            let glyph_box = glyph;
+   383	            glyph = div().child(
+   384	                glyph_box.with_animation(
+   385	                    ("seat-icon", run as usize),
+   386	                    Animation::new(Duration::from_millis(intro::TEXT_DELAY_MS))
+   387	                        .with_easing(|t| motion::cubic_bezier(intro::ICON_EASE, t)),
+   388	                    |el, t| el.opacity(t),
+   389	                ),
+   390	            );
+   391	        }
+   392	        let chip = div()
+   393	            .id("agent-preset-seat")
+   394	            .track_focus(&self.focus)
+   395	            .focus_ring(cx)
+   396	            .flex()
+   397	            .items_center()
+   398	            .gap(px(style::seat::GAP))
+   399	            .min_w(px(style::seat::ANCHOR_MIN))
+   400	            .max_w(px(style::seat::MAX_WIDTH))
+   401	            .min_h(px(style::seat::MIN_HEIGHT))
+   402	            .px(px(style::seat::PAD_X))
+   403	            .rounded(px(radius::SM))
+   404	            .text_size(px(style::seat::FONT))
+   405	            .line_height(px(style::seat::LINE))
+   406	            .font_weight(gpui::FontWeight::MEDIUM)
+   407	            .whitespace_nowrap()
+   408	            .text_color(if disabled {
+   409	                p.alias_label_dimmed
+   410	            } else {
+   411	                p.alias_label_primary
+   412	            })
+   413	            .when(expanded, |el| el.bg(p.alias_interactive_bg_hover))
+   414	            .tooltip(tooltip(seat_title(&self.state, &self.copy)))
+   415	            .child(glyph)
+   416	            .child(self.label_element(label))
+   417	            .child(
+   418	                icon("chevron-down-outline")
+   419	                    .size(style::seat::CHEVRON)
+   420	                    .color(p.alias_label_caption),
+   421	            );
+   422	        let chip = if disabled {
+   423	            chip.cursor_default()
+   424	        } else {
+   425	            chip.cursor_pointer()
+   426	                .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+   427	                .on_click(cx.listener(|this, _, _, cx| {
+   428	                    this.open = !this.open;
+   429	                    cx.notify();
+   430	                }))
+   431	        };

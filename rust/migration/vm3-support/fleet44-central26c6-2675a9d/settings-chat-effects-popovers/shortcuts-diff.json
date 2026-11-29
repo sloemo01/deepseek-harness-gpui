@@ -1,0 +1,43 @@
+{
+ "zh": {
+  "oracle_count": 56,
+  "rust_count": 56,
+  "diffs": []
+ },
+ "en": {
+  "oracle_count": 56,
+  "rust_count": 56,
+  "diffs": []
+ },
+ "ja": {
+  "oracle_count": 56,
+  "rust_count": 56,
+  "diffs": []
+ },
+ "es": {
+  "oracle_count": 56,
+  "rust_count": 56,
+  "diffs": []
+ },
+ "fr": {
+  "oracle_count": 56,
+  "rust_count": 56,
+  "diffs": []
+ },
+ "de": {
+  "oracle_count": 56,
+  "rust_count": 56,
+  "diffs": []
+ },
+ "ru": {
+  "oracle_count": 56,
+  "rust_count": 56,
+  "diffs": []
+ },
+ "pt": {
+  "oracle_count": 56,
+  "rust_count": 56,
+  "diffs": []
+ },
+ "_total": 0
+}

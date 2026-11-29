@@ -1,0 +1,106 @@
+  3960	    directory: bool,
+  3961	    x: f32,
+  3962	    y: f32,
+  3963	}
+  3964	
+  3965	enum SettingsOnboardingMount {
+  3966	    Welcome {
+  3967	        entity: Entity<WelcomeNotice>,
+  3968	    },
+  3969	    DeepSeek {
+  3970	        entity: Entity<DeepSeekOnboardingDialog>,
+  3971	        _subscription: Subscription,
+  3972	    },
+  3973	}
+  3974	
+  3975	impl SettingsOnboardingMount {
+  3976	    fn id(&self) -> &'static str {
+  3977	        match self {
+  3978	            Self::Welcome { .. } => "welcome-notice",
+  3979	            Self::DeepSeek { .. } => "deepseek-official",
+  3980	        }
+  3981	    }
+  3982	}
+  3983	
+  3984	/// One ordered onboarding persistence write. `patch` merges into the
+  3985	/// `ui-settings-account` progress; `preferences` carries the active chat and
+  3986	/// developer-tool values a completion must persist before its done marker,
+  3987	/// mirroring the oracle `onboarding-state.ts` serialized write pipeline.
+  3988	struct OnboardingWrite {
+  3989	    patch: Value,
+  3990	    preferences: Option<(String, String, bool)>,
+  3991	}
+  3992	
+  3993	struct AccountSignInChoice {
+  3994	    account: Entity<AccountUi>,
+  3995	}
+  3996	
+  3997	impl Render for AccountSignInChoice {
+  3998	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+  3999	        self.account
+  4000	            .update(cx, |ui, cx| ui.render_shell_overlay(window, cx))
+  4001	    }
+  4002	}
+  4003	
+  4004	type WelcomeListener = Arc<dyn Fn() + Send + Sync>;
+  4005	
+  4006	#[derive(Default)]
+  4007	struct NativeWelcomeScopeInner {
+  4008	    snapshot: Option<WelcomeScopeSnapshot>,
+  4009	    revision: Option<u64>,
+  4010	    listeners: BTreeMap<u64, WelcomeListener>,
+  4011	    next_listener: u64,
+  4012	}
+  4013	
+  4014	/// Thread-safe native owner of the oracle `configForms.get("ui-settings-general")`
+  4015	/// scope. It revision-fences writes, folds successful namespace views into its
+  4016	/// held snapshot, and awaits a recovery describe before settling a refusal.
+  4017	#[derive(Clone)]
+  4018	struct NativeWelcomeSettingsScope {
+  4019	    bridge: HostBridge,
+  4020	    events: mpsc::Sender<HostEvent>,
+  4021	    inner: Arc<std::sync::Mutex<NativeWelcomeScopeInner>>,
+  4022	}
+  4023	
+  4024	impl NativeWelcomeSettingsScope {
+  4025	    fn new(bridge: HostBridge, events: mpsc::Sender<HostEvent>) -> Arc<Self> {
+  4026	        let scope = Arc::new(Self {
+  4027	            bridge,
+  4028	            events,
+  4029	            inner: Arc::new(std::sync::Mutex::new(NativeWelcomeScopeInner {
+  4030	                snapshot: Some(WelcomeScopeSnapshot::Loading),
+  4031	                ..NativeWelcomeScopeInner::default()
+  4032	            })),
+  4033	        });
+  4034	        scope.refresh();
+  4035	        scope
+  4036	    }
+  4037	
+  4038	    async fn rpc(
+  4039	        bridge: &HostBridge,
+  4040	        method: &'static str,
+  4041	        args: Value,
+  4042	    ) -> Result<Value, HostRpcError> {
+  4043	        let Some(backend) = bridge.backend.clone() else {
+  4044	            return Err(HostRpcError::transport("desktop backend is unavailable"));
+  4045	        };
+  4046	        bridge
+  4047	            .runtime
+  4048	            .spawn(async move { host_rpc_named_typed(&backend, method, args).await })
+  4049	            .await
+  4050	            .map_err(|error| HostRpcError::transport(format!("Host task failed: {error}")))?
+  4051	    }
+  4052	
+  4053	    fn publish(&self, snapshot: WelcomeScopeSnapshot, revision: Option<u64>) {
+  4054	        let listeners = {
+  4055	            let mut inner = self.inner.lock().unwrap();
+  4056	            inner.snapshot = Some(snapshot);
+  4057	            inner.revision = revision;
+  4058	            inner.listeners.values().cloned().collect::<Vec<_>>()
+  4059	        };
+  4060	        for listener in listeners {
+  4061	            listener();
+  4062	        }
+  4063	    }
+  4064	
+  4065	    fn apply_describe(&self, result: Result<Value, HostRpcError>) {

@@ -1,0 +1,99 @@
+   222	            alignment,
+   223	            overdraw,
+   224	            scroll_handler: None,
+   225	            reset: false,
+   226	            scrollbar_drag_start_height: None,
+   227	            measuring_behavior: ListMeasuringBehavior::default(),
+   228	        })));
+   229	        this.splice(0..0, item_count);
+   230	        this
+   231	    }
+   232	
+   233	    /// Set the list to measure all items in the list in the first layout phase.
+   234	    ///
+   235	    /// This is useful for ensuring that the scrollbar size is correct instead of based on only rendered elements.
+   236	    pub fn measure_all(self) -> Self {
+   237	        self.0.borrow_mut().measuring_behavior = ListMeasuringBehavior::Measure(false);
+   238	        self
+   239	    }
+   240	
+   241	    /// Reset this instantiation of the list state.
+   242	    ///
+   243	    /// Note that this will cause scroll events to be dropped until the next paint.
+   244	    pub fn reset(&self, element_count: usize) {
+   245	        let old_count = {
+   246	            let state = &mut *self.0.borrow_mut();
+   247	            state.reset = true;
+   248	            state.measuring_behavior.reset();
+   249	            state.logical_scroll_top = None;
+   250	            state.scrollbar_drag_start_height = None;
+   251	            state.items.summary().count
+   252	        };
+   253	
+   254	        self.splice(0..old_count, element_count);
+   255	    }
+   256	
+   257	    /// The number of items in this list.
+   258	    pub fn item_count(&self) -> usize {
+   259	        self.0.borrow().items.summary().count
+   260	    }
+   261	
+   262	    /// Inform the list state that the items in `old_range` have been replaced
+   263	    /// by `count` new items that must be recalculated.
+   264	    pub fn splice(&self, old_range: Range<usize>, count: usize) {
+   265	        self.splice_focusable(old_range, (0..count).map(|_| None))
+   266	    }
+   267	
+   268	    /// Register with the list state that the items in `old_range` have been replaced
+   269	    /// by new items. As opposed to [`Self::splice`], this method allows an iterator of optional focus handles
+   270	    /// to be supplied to properly integrate with items in the list that can be focused. If a focused item
+   271	    /// is scrolled out of view, the list will continue to render it to allow keyboard interaction.
+   272	    pub fn splice_focusable(
+   273	        &self,
+   274	        old_range: Range<usize>,
+   275	        focus_handles: impl IntoIterator<Item = Option<FocusHandle>>,
+   276	    ) {
+   277	        let state = &mut *self.0.borrow_mut();
+   278	
+   279	        let mut old_items = state.items.cursor::<Count>(());
+   280	        let mut new_items = old_items.slice(&Count(old_range.start), Bias::Right);
+   281	        old_items.seek_forward(&Count(old_range.end), Bias::Right);
+   282	
+   283	        let mut spliced_count = 0;
+   284	        new_items.extend(
+   285	            focus_handles.into_iter().map(|focus_handle| {
+   286	                spliced_count += 1;
+   287	                ListItem::Unmeasured { focus_handle }
+   288	            }),
+   289	            (),
+   290	        );
+   291	        new_items.append(old_items.suffix(), ());
+   292	        drop(old_items);
+   293	        state.items = new_items;
+   294	
+   295	        if let Some(ListOffset {
+   296	            item_ix,
+   297	            offset_in_item,
+   298	        }) = state.logical_scroll_top.as_mut()
+   299	        {
+   300	            if old_range.contains(item_ix) {
+   301	                *item_ix = old_range.start;
+   302	                *offset_in_item = px(0.);
+   303	            } else if old_range.end <= *item_ix {
+   304	                *item_ix = *item_ix - (old_range.end - old_range.start) + spliced_count;
+   305	            }
+   306	        }
+   307	    }
+   308	
+   309	    /// Set a handler that will be called when the list is scrolled.
+   310	    pub fn set_scroll_handler(
+   311	        &self,
+   312	        handler: impl FnMut(&ListScrollEvent, &mut Window, &mut App) + 'static,
+   313	    ) {
+   314	        self.0.borrow_mut().scroll_handler = Some(Box::new(handler))
+   315	    }
+   316	
+   317	    /// Get the current scroll offset, in terms of the list's items.
+   318	    pub fn logical_scroll_top(&self) -> ListOffset {
+   319	        self.0.borrow().logical_scroll_top()
+   320	    }

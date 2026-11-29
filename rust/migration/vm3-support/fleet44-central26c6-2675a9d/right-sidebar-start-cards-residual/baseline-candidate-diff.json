@@ -1,0 +1,25 @@
+{
+  "generated_at": "2026-11-29T05:25:55Z",
+  "comparison": "git show b94d86436:rust/apps/dsh-gpui/src/main.rs vs git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs",
+  "checks": {
+    "guide_composition": {
+      "identical": true,
+      "baseline_sha256": "dd47230b965904faf92959a9f6d16c6f9da3c8a5831ffb3301f96d282e9f4bbb",
+      "candidate_sha256": "dd47230b965904faf92959a9f6d16c6f9da3c8a5831ffb3301f96d282e9f4bbb",
+      "lines": 432
+    },
+    "open_dock_page": {
+      "identical": true,
+      "baseline_sha256": "54418484e743b7d9fa68307e720c3b68fc1e2bee4b75a6df5bd4340a6ed4a009",
+      "candidate_sha256": "54418484e743b7d9fa68307e720c3b68fc1e2bee4b75a6df5bd4340a6ed4a009",
+      "lines": 33
+    },
+    "post_more_tail": {
+      "identical": true,
+      "baseline_sha256": "cfad8e34f6010b85390492954e8231f219d3669d403f1cd71fc4a7971508c0eb",
+      "candidate_sha256": "cfad8e34f6010b85390492954e8231f219d3669d403f1cd71fc4a7971508c0eb",
+      "lines": 40
+    }
+  },
+  "conclusion": "all guide-surface regions byte-identical; fleet40 defects neither fixed nor altered by wave26/central-26c6a216 in these regions"
+}

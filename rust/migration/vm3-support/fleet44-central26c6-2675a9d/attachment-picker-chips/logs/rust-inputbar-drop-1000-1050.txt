@@ -1,0 +1,51 @@
+  1000	            .group("composer-card")
+  1001	            .w_full()
+  1002	            .max_w(px(axis.composer_card_max_width))
+  1003	            .mx_auto()
+  1004	            .flex()
+  1005	            .flex_col()
+  1006	            .gap(px(composer_metrics::CARD_GAP))
+  1007	            .pt(px(composer_metrics::CARD_PADDING_TOP))
+  1008	            .rounded(px(composer_metrics::CARD_RADIUS))
+  1009	            .bg(palette.specific_input_major)
+  1010	            .shadow(cx.theme().elevation_soft(if decision.workspace_trigger {
+  1011	                dsh_ui_prelude::gpui::rgba(0x00000000)
+  1012	            } else {
+  1013	                palette.alias_border_l2
+  1014	            }))
+  1015	            .when(decision.workspace_trigger, |card| card.cursor_pointer())
+  1016	            .when(!decision.workspace_trigger, |card| {
+  1017	                card.on_mouse_down(
+  1018	                    dsh_ui_prelude::gpui::MouseButton::Left,
+  1019	                    cx.listener(|this, _, window, _cx| {
+  1020	                        if derive_input_bar(&this.props.facts).editable {
+  1021	                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+  1022	                        }
+  1023	                    }),
+  1024	                )
+  1025	            })
+  1026	            .when(decision.workspace_trigger, |card| {
+  1027	                card.on_click(cx.listener(|this, _, window, cx| {
+  1028	                    window.focus(&this.workspace_focus);
+  1029	                    cx.emit(InputBarEvent::RequestWorkspace);
+  1030	                }))
+  1031	            })
+  1032	            .when(decision.can_accept_drop, |card| {
+  1033	                card.on_drop(cx.listener(|_, paths: &ExternalPaths, _, cx| {
+  1034	                    cx.emit(InputBarEvent::ExternalFiles(paths.paths().to_vec()));
+  1035	                    cx.stop_propagation();
+  1036	                }))
+  1037	            });
+  1038	        if decision.workspace_trigger {
+  1039	            card = card.child(
+  1040	                div()
+  1041	                    .absolute()
+  1042	                    .inset_0()
+  1043	                    .rounded(px(composer_metrics::CARD_RADIUS))
+  1044	                    .border(px(1.0))
+  1045	                    .border_dashed()
+  1046	                    .border_color(palette.alias_border_l4)
+  1047	                    .group_hover("composer-card", |style| {
+  1048	                        style.border_color(palette.alias_state_business_primary)
+  1049	                    }),
+  1050	            );

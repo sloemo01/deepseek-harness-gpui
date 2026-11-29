@@ -1,0 +1,225 @@
+{
+  "lane": "double-escape-cancel-residual",
+  "status": "fail",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "integrated_central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "oracle": {
+    "repository": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "references": [
+      "packages/client/ui-conversation/src/client/stop-sequence.ts:14-52",
+      "packages/client/ui-conversation/src/client/stop-shortcut.ts:18-64",
+      "packages/client/ui-conversation/src/client/apply.ts:262-296",
+      "packages/client/shortcuts/src/index.ts:9-12",
+      "packages/client/shortcuts/src/client/dom.ts:37-62",
+      "packages/client/shortcuts/src/client/dom.ts:90-101",
+      "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141",
+      "packages/client/ui-conversation/tests/stop-sequence.client.spec.ts:21-83"
+    ]
+  },
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet44-runtime/build-manifest.json",
+    "manifest_present": true,
+    "manifest_candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+    "binary_verified_at": "2026-11-29T05:20:02Z",
+    "dsh_sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "dsh_gpui_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "dsh_size": 59587392,
+    "dsh_gpui_size": 57649424,
+    "ui_lock_acquired": false,
+    "ui_lock_observations": [
+      "2026-11-29T05:20:50Z busy lane=commands-goal-plan-permission-residual acquired=2026-11-29T05:20:15Z",
+      "2026-11-29T05:23:54Z busy lane=right-sidebar-panels-residual pid=25858 acquired=2026-11-29T05:23:25Z"
+    ],
+    "launched_at": "",
+    "screenshot_at": "",
+    "notes": "No process was launched because the mandatory mkdir lock was continuously owned by other lanes during the measurement window. The lock was not stolen or removed. Static exact-source evidence is independently decisive for the reported defects; no runtime behavior is inferred."
+  },
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/double-escape-cancel-residual",
+  "artifacts": [
+    "result.json",
+    "evidence.md",
+    "commands.log",
+    "grep-evidence.txt",
+    "source-excerpts.txt",
+    "oracle-excerpts.txt",
+    "fixed-commands-excerpt.txt",
+    "binary-verification.txt"
+  ],
+  "fleet40_overlap": [
+    {
+      "item": "D1 no production double-Escape cancellation path",
+      "classification": "fixed",
+      "note": "Basic production wiring now exists from capture Escape through StopSequence to session.cancel. Residual target/reset/menu defects are reported separately."
+    },
+    {
+      "item": "D2 timing/config/generation semantics absent or dead",
+      "classification": "changed/partially fixed",
+      "note": "Default/config/inclusive expiry/identity comparison are wired, but oracle reset and invalidation semantics remain missing."
+    },
+    {
+      "item": "D3 cancellation failure not surfaced in composer error slot",
+      "classification": "residual",
+      "note": "InputBarFacts toast remains hardcoded None; failure goes to runtime.error."
+    },
+    {
+      "item": "response.stop fixed registration/reference missing",
+      "classification": "residual",
+      "note": "fixed_stop_shortcut remains dead and the production fixed registry contains only menu commands."
+    }
+  ],
+  "defect_count": 5,
+  "defects": [
+    {
+      "id": "R1",
+      "severity": "major",
+      "classification": "residual/changed",
+      "title": "Pointer, focus, blur, composition, modal-mutation, and lifecycle invalidation do not reset an armed first Escape",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:5950-5953 passes an empty release closure",
+        "rust/apps/dsh-gpui/src/main.rs:20449-20455 capture_any_mouse_down updates modality/popovers but never calls stop_sequence.reset()",
+        "rust/apps/dsh-gpui/src/stop_sequence.rs:51-59 reset exists but is only invoked from Escape filtering/target-unavailable paths"
+      ],
+      "oracle_evidence": [
+        "packages/client/shortcuts/src/client/dom.ts:37-62",
+        "packages/client/shortcuts/src/client/dom.ts:95-101",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:58-62"
+      ],
+      "reproduction": "During a live stream with composer focus, press Escape once, click inside the composer within 500 ms, then press Escape again within the original interval. Oracle pointerdown reset makes the second key only a new first press; GPUI has no pointer reset, so matching identity causes cancellation."
+    },
+    {
+      "id": "R2",
+      "severity": "major",
+      "classification": "residual/changed",
+      "title": "Escape cancellation is accepted from non-Conversation page/shell focus",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:8928-8939 defaults non-terminal/non-editable focus to ShortcutRegion::Page",
+        "rust/apps/dsh-gpui/src/main.rs:9189-9194 rejects only Terminal region",
+        "rust/apps/dsh-gpui/src/main.rs:9284-9298 treats every non-composer accepted focus as region 2 and resolves the active session without checking Conversation ownership"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:37-44"
+      ],
+      "reproduction": "During a live stream, focus a sidebar/session-list or other shell control outside the Conversation and press Escape twice quickly. Oracle rejects because the target is not inside data-conversation-session/data-conversation-region; GPUI can arm and cancel from the active runtime session."
+    },
+    {
+      "id": "R3",
+      "severity": "major",
+      "classification": "residual/changed",
+      "title": "Root capture routing preempts local menu/defaultPrevented arbitration",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:20447 installs capture_key_down(Self::shortcut_key_down)",
+        "rust/apps/dsh-gpui/src/main.rs:8969-8975 routes Escape immediately in capture",
+        "rust/apps/dsh-gpui/src/main.rs:9302 stops propagation after fixed handling",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:843-851 handles menu Escape only in a normal child key handler"
+      ],
+      "oracle_evidence": [
+        "packages/client/shortcuts/src/client/dom.ts:90-100",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:34-36"
+      ],
+      "reproduction": "During a live stream, open the composer slash/reference menu and press Escape twice quickly. Oracle local/menu handling can prevent default, so fixed stop input rejects/resets; GPUI capture handling sees Escape first and can arm/cancel before the menu handler."
+    },
+    {
+      "id": "R4",
+      "severity": "minor",
+      "classification": "residual",
+      "title": "Fixed response.stop registration and Esc Esc shortcut reference remain absent",
+      "rust_evidence": [
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:394-406 defines dead fixed_stop_shortcut()",
+        "rust/apps/dsh-gpui/src/shortcuts.rs:249-266 registers only ui::fixed_commands(locale)",
+        "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs:27-52 contains only fixed.move/fixed.select/fixed.dismiss"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/apply.ts:289-296"
+      ],
+      "reproduction": "Open shortcut reference/conflict metadata or inspect the Stop control shortcut reference while streaming. Oracle publishes response.stop with Esc Esc; GPUI never registers it."
+    },
+    {
+      "id": "R5",
+      "severity": "major",
+      "classification": "residual",
+      "title": "Cancellation failure is not surfaced in the oracle composer toast slot",
+      "rust_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:625-630 correctly stores prompt_error op stop",
+        "rust/apps/dsh-gpui/src/main.rs:18888 hardcodes InputBarFacts toast: None",
+        "rust/apps/dsh-gpui/src/main.rs:13366-13369 instead writes cancellation failure to runtime.error"
+      ],
+      "oracle_evidence": [
+        "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141"
+      ],
+      "reproduction": "Force session/cancel or subagent interruption to fail while streaming, then click Stop or double-Escape. Oracle composer toast shows message plus code; GPUI leaves composer toast absent and routes the failure to runtime.error/transcript error presentation."
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "check": "production first/second Escape cancellation path exists",
+      "status": "pass",
+      "reason": "Capture Escape reaches StopSequence and a matching second press reaches cancel_active_session/session.cancel."
+    },
+    {
+      "check": "default stop interval is 500 ms",
+      "status": "pass",
+      "reason": "Atomic initial value and validated fallback are 500."
+    },
+    {
+      "check": "inclusive endpoint and expiry behavior",
+      "status": "pass_static",
+      "reason": "now <= deadline and interval+1 expiry are implemented in production stop_sequence.rs."
+    },
+    {
+      "check": "volatile stopSequenceMs reread",
+      "status": "pass_static",
+      "reason": "Host settings synchronize an atomic and StopSequence reads the closure when pressing/installing."
+    },
+    {
+      "check": "session/turn/generation/region identity comparison",
+      "status": "pass_static_partial",
+      "reason": "Fresh tuple comparison exists, but region resolution is overbroad and independent invalidation is absent."
+    },
+    {
+      "check": "pointer/focus/blur/composition/modal-mutation reset",
+      "status": "fail",
+      "reason": "No equivalent reset path; mouse capture does not reset the sequence."
+    },
+    {
+      "check": "Conversation target/region containment",
+      "status": "fail",
+      "reason": "Page focus outside Conversation can use active session cancellation identity."
+    },
+    {
+      "check": "modal/menu/defaultPrevented/local-control gating",
+      "status": "fail",
+      "reason": "Root capture preempts child/local handlers and there is no defaultPrevented equivalent."
+    },
+    {
+      "check": "repeat/composition/modifier/terminal gating",
+      "status": "pass_static_partial",
+      "reason": "Explicit filters exist for these inputs, subject to the broader capture/target defects."
+    },
+    {
+      "check": "keyboard cancellation uses same scoped cancellation as Stop button",
+      "status": "pass_static",
+      "reason": "Both routes end in cancel_active_session; double Escape carries a generation guard."
+    },
+    {
+      "check": "response.stop fixed registration and Esc Esc reference",
+      "status": "fail",
+      "reason": "Helper remains dead and fixed registry lacks the row."
+    },
+    {
+      "check": "lower-level cancellation failure records promptError op stop",
+      "status": "pass",
+      "reason": "Rust Session mirrors oracle state update."
+    },
+    {
+      "check": "cancellation failure composer toast surface",
+      "status": "fail",
+      "reason": "InputBarFacts toast remains None and failure is written to runtime.error instead."
+    }
+  ],
+  "summary": "Candidate 2675a9d fixes the fleet40 total absence of a production double-Escape cancellation path and wires configurable timing plus basic identity/expiry semantics. The lane remains fail because exact-source comparison proves residual/changed parity defects: missing pointer/focus/blur/reset invalidation, acceptance from non-Conversation shell focus, capture preemption of local menu/defaultPrevented arbitration, missing response.stop fixed registration, and wrong cancellation-failure surface. Runtime was not launched because the mandatory shared UI lock remained owned by other lanes; no runtime result is claimed.",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00"
+}

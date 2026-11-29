@@ -1,0 +1,3 @@
+candidate=2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 2026-11-28T21:19:30-08:00 Fix central26 integration compile validation
+oracle=4b399c39a6d1479cd84ca591b4d7c88e24d38a96 2026-11-22T16:50:28+08:00
+parent_rust_checkout=57a22bc1c9747bb065bf72aa8a7435697f503641 (never switched)

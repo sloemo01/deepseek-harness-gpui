@@ -1,0 +1,60 @@
+--- rust/apps/dsh-gpui/src/main.rs 18840,18898 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+ 18840	        let facts = InputBarFacts {
+ 18841	            live_input: session_present,
+ 18842	            live_keyboard: session_present,
+ 18843	            live_actions: session_present,
+ 18844	            draft: draft.clone(),
+ 18845	            draft_rev: 0,
+ 18846	            attachment_count: attachments.len(),
+ 18847	            queue_len,
+ 18848	            phase: if self.composer_submitting {
+ 18849	                InputPhase::Sending
+ 18850	            } else if command_claim.is_some() {
+ 18851	                InputPhase::Claimed
+ 18852	            } else {
+ 18853	                InputPhase::Plain
+ 18854	            },
+ 18855	            claim: command_claim,
+ 18856	            inert: !session_present,
+ 18857	            blocked: false,
+ 18858	            removed,
+ 18859	            running,
+ 18860	            retryable_failure,
+ 18861	            retry_available: false,
+ 18862	            pending_human_input,
+ 18863	            history_open: open_state == Some(api::OpenState::Open),
+ 18864	            submission_pending: pending_submissions,
+ 18865	            subagent: subagent.is_some(),
+ 18866	            continuable_subagent,
+ 18867	            plan_active,
+ 18868	            has_goal,
+ 18869	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 18870	            enter_claimed: (slash_trigger_open
+ 18871	                && !self.command_menu_candidates.borrow().is_empty()
+ 18872	                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+ 18873	                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+ 18874	                    !menu.loading
+ 18875	                        && !menu.rows.is_empty()
+ 18876	                        && self.reference_menu_highlight < menu.rows.len()
+ 18877	                }),
+ 18878	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 18879	            workspace_trigger_available: true,
+ 18880	            workspace_picker_open: self.workspace_picker_open,
+ 18881	            prompt_denied: false,
+ 18882	            cancel_denied: false,
+ 18883	            upload_denied: self.composer_upload_denied,
+ 18884	            file_intake_available: session_present && self.composer_controller.is_some(),
+ 18885	            uploads_pending,
+ 18886	            uploads_held_text: uploads_held_text.into(),
+ 18887	            notice: None,
+ 18888	            toast: None,
+ 18889	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 18890	            session_present,
+ 18891	            column_width: column,
+ 18892	            user_width: None,
+ 18893	            activity_expanded: false,
+ 18894	            context_pressure: projections.context_pressure,
+ 18895	            context_breakdown: projections.context_breakdown,
+ 18896	        };
+ 18897	        let composer_decision = derive_input_bar(&facts);
+ 18898	        if composer_decision.editable {

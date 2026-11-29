@@ -1,0 +1,9 @@
+mkdir -p artifact/{logs,excerpts,screenshots}
+python3 collect_static.py
+cp /Users/devin/dsh-fleet44-runtime/build-manifest.json logs/build-manifest.json
+python3 binary hash/mtime verifier > logs/binary-verification.json
+python3 - <<'PY' # syntax-check slash_runtime_driver.py with compile(); no bytecode written
+swiftc -O ui-driver.swift -o /tmp/dsh44-slash-ui-driver
+swiftc -O find-window.swift -o /tmp/dsh44-slash-find-window
+while ! mkdir /tmp/dsh44-runtime-lock; do sleep 1; done; write owner; trap cleanup EXIT; python3 slash_runtime_driver.py > logs/runtime-driver.stdout.json 2> logs/runtime-driver.stderr.log; rm -rf /tmp/dsh44-runtime-lock
+# The lock never became free to this lane; the watcher was stopped with: kill 52681

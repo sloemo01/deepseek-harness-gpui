@@ -1,0 +1,53 @@
+{
+  "note": "read-only samples of shared runtime lock ownership; lane never stole or removed another owner",
+  "samples": [
+    {
+      "at": "2026-11-29T05:36:45.361460Z",
+      "owner": "lane=streaming-autoscroll-residual pid=manual-cleanup acquired=2026-11-29T05:38:00Z"
+    },
+    {
+      "at": "2026-11-29T05:36:47.366251Z",
+      "owner": "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z"
+    },
+    {
+      "at": "2026-11-29T05:36:49.371349Z",
+      "owner": "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z"
+    },
+    {
+      "at": "2026-11-29T05:36:51.375788Z",
+      "owner": "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z"
+    },
+    {
+      "at": "2026-11-29T05:36:53.378623Z",
+      "owner": "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z"
+    },
+    {
+      "at": "2026-11-29T05:36:55.383683Z",
+      "owner": "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z"
+    },
+    {
+      "at": "2026-11-29T05:36:57.388858Z",
+      "owner": "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z"
+    },
+    {
+      "at": "2026-11-29T05:36:59.393969Z",
+      "owner": "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z"
+    },
+    {
+      "at": "2026-11-29T05:37:01.399347Z",
+      "owner": "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z"
+    },
+    {
+      "at": "2026-11-29T05:37:03.400232Z",
+      "owner": "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z"
+    },
+    {
+      "at": "2026-11-29T05:37:05.406892Z",
+      "owner": "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z"
+    },
+    {
+      "at": "2026-11-29T05:37:07.411973Z",
+      "owner": "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z"
+    }
+  ]
+}

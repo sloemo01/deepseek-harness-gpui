@@ -1,0 +1,117 @@
+--- oracle packages/jobs/jobs-local/src/index.ts:412-429 ---
+  412	  /** Look up a job and enforce caller access. */
+  413	  private expect(id: JobId, caller?: SessionId): TrackedJob {
+  414	    const job = this.store.get(id)
+  415	    if (job === undefined) throw new JobError(`unknown job ${id}`, 'JOB_NOT_FOUND')
+  416	    this.assertAccess(job, caller)
+  417	    return job
+  418	  }
+  419	
+  420	  /**
+  421	   * The isolation fence: a job with an owner is reachable only by callers
+  422	   * whose session id matches (`!== undefined` semantics — an unowned job is
+  423	   * open, and a caller-less view can never match an owned one).
+  424	   */
+  425	  private assertAccess(job: TrackedJob, caller: SessionId | undefined): void {
+  426	    if (job.owner !== undefined && job.owner.id !== caller) {
+  427	      throw new JobError(`job ${job.id} belongs to another session`, 'JOB_FOREIGN_SESSION')
+  428	    }
+  429	  }
+--- oracle packages/jobs/jobs-local/src/index.ts:481-498 ---
+  481	  /**
+  482	   * Consume the ring from the model cursor; the result rides the first read
+  483	   * after settlement. A terminal read is the point the settled stream drops
+  484	   * to the settled cap: settlement kept every unconsumed byte for it.
+  485	   */
+  486	  private readJob(job: TrackedJob): JobRead {
+  487	    const read = job.ring.readFrom(job.modelCursor)
+  488	    job.modelCursor = job.ring.total
+  489	    const result = isTerminal(job.status) && !job.resultDelivered ? job.result : undefined
+  490	    if (result !== undefined) job.resultDelivered = true
+  491	    if (isTerminal(job.status)) job.ring.trim(this.settledRetainBytes)
+  492	    return {
+  493	      chunks: read.chunks,
+  494	      lossy: read.lossy,
+  495	      ...result !== undefined ? { result } : {},
+  496	      job: this.view(job),
+  497	    }
+  498	  }
+--- oracle packages/jobs/jobs-local/src/index.ts:500-510 ---
+  500	  private killJob(job: TrackedJob, reason?: string): 'requested' | 'already-finished' {
+  501	    if (isTerminal(job.status)) return 'already-finished'
+  502	    // Cancel first so a throw leaves lifecycle state unchanged.
+  503	    job.cancel(reason)
+  504	    job.status = 'stopping'
+  505	    // Last writer wins on purpose: the detail reports the latest kill intent.
+  506	    if (reason !== undefined) job.killReason = reason
+  507	    job.settleCause = 'kill'
+  508	    this.emit({ type: 'stopping', job: this.view(job) }, job.owner)
+  509	    return 'requested'
+  510	  }
+--- oracle packages/jobs/jobs-local/src/index.ts:512-544 ---
+  512	  private async waitJob(job: TrackedJob, timeoutMs: number, signal?: AbortSignal): Promise<JobView> {
+  513	    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+  514	      throw new Error(`invalid wait timeout: expected a positive number of milliseconds, got ${JSON.stringify(timeoutMs)}`)
+  515	    }
+  516	    if (!isTerminal(job.status)) {
+  517	      if (signal?.aborted) throw waitAborted()
+  518	      // The scoped deadline distinguishes a successful wait timeout from
+  519	      // caller cancellation and clears its timer on every exit.
+  520	      using d = deadline(signal, timeoutMs, TASK_WAIT_TIMEOUT)
+  521	      await new Promise<void>((resolve, reject) => {
+  522	        const onSettled = (): void => {
+  523	          job.waitResolvers.delete(onSettled)
+  524	          d.signal.removeEventListener('abort', onAbort)
+  525	          resolve()
+  526	        }
+  527	        const onAbort = (): void => {
+  528	          job.waitResolvers.delete(onSettled)
+  529	          // A settled job cannot reach here: settlement releases every waiter
+  530	          // before it announces, and each released waiter detaches this
+  531	          // listener in the same synchronous span, so nothing that reacts to a
+  532	          // settlement can abort a wait the settlement already owed.
+  533	          if (timeoutOf(d.signal, TASK_WAIT_TIMEOUT) !== undefined) {
+  534	            resolve()
+  535	          } else {
+  536	            reject(waitAborted())
+  537	          }
+  538	        }
+  539	        job.waitResolvers.add(onSettled)
+  540	        d.signal.addEventListener('abort', onAbort, { once: true })
+  541	      })
+  542	    }
+  543	    return this.view(job)
+  544	  }
+--- oracle packages/jobs/jobs-local/src/index.ts:619-650 ---
+  619	  private settle(job: TrackedJob, outcome: JobOutcome, cause: JobSettleCause, producerReported: boolean): void {
+  620	    if (isTerminal(job.status)) return
+  621	    job.status = outcome.status
+  622	    // A killed settlement carries the recorded kill reason in its detail:
+  623	    // producer facts first (`signal: SIGTERM; cancelled by the user`). A job
+  624	    // that outran its kill request (settled `completed`/`failed`) keeps the
+  625	    // producer detail alone — the reason describes a kill that never landed.
+  626	    if (outcome.status === 'killed' && job.killReason !== undefined) {
+  627	      job.detail = outcome.detail !== undefined
+  628	        ? `${outcome.detail}; ${job.killReason}`
+  629	        : job.killReason
+  630	    } else if (outcome.detail !== undefined) {
+  631	      job.detail = outcome.detail
+  632	    }
+  633	    job.state.progress = undefined
+  634	    job.exitCode = outcome.exitCode
+  635	    job.result = outcome.result
+  636	    job.finishedAt = Date.now()
+  637	    this.recordSessionEvent(job, {
+  638	      finishedAt: job.finishedAt, status: outcome.status, cause, producerReported,
+  639	      ...job.detail !== undefined ? { detail: job.detail } : {},
+  640	    })
+  641	    // Settlement ends the stream: trim to the settled cap before any observer
+  642	    // reads the terminal projection, but never below the bytes the model
+  643	    // cursor has not consumed. A job that finishes before its first model
+  644	    // read keeps everything the live cap retained until that read.
+  645	    job.ring.trim(Math.max(this.settledRetainBytes, job.ring.total - job.modelCursor))
+  646	    const waitResolvers = [...job.waitResolvers]
+  647	    job.waitResolvers.clear()
+  648	    for (const resolveWait of waitResolvers) resolveWait()
+  649	    job.markSettled()
+  650	    this.emit({ type: 'settled', job: this.view(job), cause, awaited: waitResolvers.length > 0 }, job.owner)

@@ -1,0 +1,49 @@
+   451	function MarkdownFenceSeat({ lang, meta, code, streaming, labels }: {
+   452	  readonly lang: string
+   453	  readonly meta: string | undefined
+   454	  readonly code: string
+   455	  readonly streaming: boolean
+   456	  readonly labels: MarkdownCodeLabels
+   457	}): ReactNode {
+   458	  const { renderCode } = useMarkdownDelegate()
+   459	  if (renderCode !== undefined) {
+   460	    // The seat box spaces the fence among its siblings, so the delegate's blocks carry no margins of their own.
+   461	    return <div className={css.fenceSeat}>{renderCode({ lang: lang.toLowerCase(), code, streaming, meta })}</div>
+   462	  }
+   463	  // ```math fences render as display TeX once settled; while streaming they stay literal.
+   464	  if (!streaming && lang === 'math') return <FenceMathBlock code={code} />
+   465	  return <FenceCodeBlock lang={lang} code={code} streaming={streaming} labels={labels} />
+   466	}
+   467	
+   468	/** A list is loose when it or any of its items is spread; every item then keeps its paragraphs. */
+   469	function listLoose(list: Md.List): boolean {
+   470	  return (list.spread ?? false) || list.children.some(listItemLoose)
+   624	  )
+   625	}
+   626	
+   627	/** Local destinations use the scoped file delegate after settlement. */
+   628	function renderAnchor(url: string, children: ReactNode[], key: Key, glyph = true, streaming = false): ReactNode {
+   629	  const file = parseFileLink(url)
+   630	  if (file !== undefined) {
+   631	    if (streaming) return <Fragment key={key}>{children}</Fragment>
+   632	    return <MarkdownFileLink key={key} file={file} glyph={glyph}>{children}</MarkdownFileLink>
+   633	  }
+   634	  return renderSafeLink(normalizeUri(url), children, key, glyph)
+   635	}
+   689	function MarkdownImage({ destination, alt, pathImages, streaming, inLink }: {
+   690	  destination: string
+   691	  alt: string
+   692	  pathImages: MarkdownPathImages | undefined
+   693	  streaming: boolean
+   694	  inLink: boolean
+   695	}): ReactNode {
+   696	  const { fileImages } = useMarkdownDelegate()
+   697	  const [load] = useState(nextImageLoad)
+   698	  const file = streaming ? undefined : parseFileLink(destination)
+   699	  const resolved = file === undefined ? undefined : fileImages?.resolve(file.path)
+   700	  const src = resolved === undefined ? imageSource(destination, pathImages, load) : freshImageUrl(resolved, load)
+   701	  if (src === undefined) return <span className={css.imageAlt}>{alt}</span>
+   702	  return <LoadedMarkdownImage key={src} src={src} alt={alt} destination={destination} preview={inLink ? undefined : fileImages} />
+   703	}
+   704	
+   705	function LoadedMarkdownImage({ src, alt, destination, preview }: {

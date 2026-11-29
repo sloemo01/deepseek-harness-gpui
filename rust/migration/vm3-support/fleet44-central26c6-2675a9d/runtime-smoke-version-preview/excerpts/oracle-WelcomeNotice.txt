@@ -1,0 +1,77 @@
+     1	/** Product-wide, versioned preview notice. */
+     2	
+     3	import { useCallback, useEffect, useRef } from 'react'
+     4	import type { ReactNode } from 'react'
+     5	import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
+     6	import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+     7	import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+     8	import type { WelcomeNoticeState, WelcomeNoticeStore } from './welcome-store.ts'
+     9	import type { en } from './locales.ts'
+    10	import { OnboardingModal } from './OnboardingModal.tsx'
+    11	import css from './WelcomeNotice.module.css'
+    12	
+    13	/** Registration-side dependencies of {@link WelcomeNotice}. */
+    14	export interface WelcomeNoticeInjected {
+    15	  hooks: {
+    16	    /** Durable acknowledgement state. */
+    17	    welcome: SnapshotStore<WelcomeNoticeState>
+    18	  }
+    19	  /** Welcome acknowledgement controller. */
+    20	  controller: WelcomeNoticeStore
+    21	  /** Onboarding copy. */
+    22	  t: (key: keyof typeof en) => string
+    23	}
+    24	
+    25	/** Coordinator owner props plus this step's injected face. */
+    26	export type WelcomeNoticeProps =
+    27	  PropsRuntime<'settings.onboarding'> & InjectFace<WelcomeNoticeInjected>
+    28	
+    29	/**
+    30	 * Render the current notice until its exact copy version is acknowledged.
+    31	 * @param props - settings-shell owner state and welcome dependencies.
+    32	 * @returns the welcome modal or null while the step decides not to show.
+    33	 */
+    34	export function WelcomeNotice(props: WelcomeNoticeProps): ReactNode {
+    35	  const { complete, controller, useWelcome, t } = props
+    36	  const state = useWelcome(snapshot => snapshot)
+    37	  const finished = useRef(false)
+    38	  const finish = useCallback((): void => {
+    39	    if (finished.current) return
+    40	    finished.current = true
+    41	    complete()
+    42	  }, [complete])
+    43	
+    44	  useEffect(() => {
+    45	    if (state.status === 'idle') void controller.load()
+    46	  }, [controller, state.status])
+    47	
+    48	  useEffect(() => {
+    49	    if (state.acknowledged) finish()
+    50	  }, [finish, state.acknowledged])
+    51	
+    52	  if (state.status === 'idle' || state.status === 'loading' || state.acknowledged) return null
+    53	
+    54	  const acknowledge = async (): Promise<void> => {
+    55	    if (await controller.acknowledge()) finish()
+    56	  }
+    57	  const paragraphs = t('welcomeBody').split('\n\n')
+    58	
+    59	  return (
+    60	    <OnboardingModal title={t('welcomeTitle')} focusTitle>
+    61	      <div className={css.copy}>
+    62	        {paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+    63	      </div>
+    64	      {state.error === null ? null : <p className={css.error} role="alert">{t('welcomeError')}</p>}
+    65	      <div className={css.actions}>
+    66	        <Button
+    67	          variant="primary"
+    68	          className={css.primary}
+    69	          disabled={state.status === 'saving'}
+    70	          onClick={() => { void acknowledge() }}
+    71	        >
+    72	          {t('welcomeContinue')}
+    73	        </Button>
+    74	      </div>
+    75	    </OnboardingModal>
+    76	  )
+    77	}

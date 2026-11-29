@@ -1,0 +1,107 @@
+--- rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:729-752 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+  729	    /// Consume output from the model cursor and advance it to the current total.
+  730	    pub fn read(&self, id: &JobId, caller: Option<&SessionId>) -> Result<JobRead, JobError> {
+  731	        let tracked = self.expect(id, caller)?;
+  732	        let mut job = lock_shared(&tracked.shared);
+  733	        let read = job.ring.read_from(job.model_cursor);
+  734	        job.model_cursor = job.ring.total;
+  735	        let result = if job.status.is_terminal() && !job.result_delivered {
+  736	            job.result.clone()
+  737	        } else {
+  738	            None
+  739	        };
+  740	        if result.is_some() {
+  741	            job.result_delivered = true;
+  742	        }
+  743	        if job.status.is_terminal() {
+  744	            job.ring.trim(self.config.settled_retain_bytes);
+  745	        }
+  746	        Ok(JobRead {
+  747	            chunks: read.chunks,
+  748	            lossy: read.lossy,
+  749	            result,
+  750	            job: job_view(&job),
+  751	        })
+  752	    }
+--- rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:770-800 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+  770	    /// Request cancellation and mark the job stopping.
+  771	    pub fn kill(
+  772	        &self,
+  773	        id: &JobId,
+  774	        caller: Option<&SessionId>,
+  775	        reason: Option<String>,
+  776	    ) -> Result<KillResult, JobError> {
+  777	        let tracked = self.expect(id, caller)?;
+  778	        if lock_shared(&tracked.shared).status.is_terminal() {
+  779	            return Ok(KillResult::AlreadyFinished);
+  780	        }
+  781	        // Cancel first so a producer error leaves lifecycle state unchanged.
+  782	        call_cancel(&tracked.cancel, reason.clone()).map_err(JobError::plain)?;
+  783	        let emission = {
+  784	            let mut job = lock_shared(&tracked.shared);
+  785	            if job.status.is_terminal() {
+  786	                None
+  787	            } else {
+  788	                job.status = JobStatus::Stopping;
+  789	                if let Some(reason) = reason {
+  790	                    job.kill_reason = Some(reason);
+  791	                }
+  792	                job.settle_cause = Some(JobSettleCause::Kill);
+  793	                Some((job_view(&job), job.owner.clone()))
+  794	            }
+  795	        };
+  796	        if let Some((view, owner)) = emission {
+  797	            emit_job_event(&self.hub, JobEvent::Stopping { job: view }, owner.as_ref());
+  798	        }
+  799	        Ok(KillResult::Requested)
+  800	    }
+--- rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:837-865 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+  837	        let mut settled_rx = tracked.settled_tx.subscribe();
+  838	        let waiter_id = NEXT_WAITER_ID.fetch_add(1, Ordering::Relaxed);
+  839	        {
+  840	            let mut job = lock_shared(&tracked.shared);
+  841	            if job.status.is_terminal() {
+  842	                return Ok(job_view(&job));
+  843	            }
+  844	            job.waiter_ids.insert(waiter_id);
+  845	        }
+  846	        let duration = std::time::Duration::from_secs_f64(timeout_ms / 1000.0);
+  847	        let mut cancellation = cancellation.boxed();
+  848	        enum Wake {
+  849	            Settled,
+  850	            Timeout,
+  851	            Cancelled,
+  852	        }
+  853	        let wake = tokio::select! {
+  854	            biased;
+  855	            _ = &mut cancellation => Wake::Cancelled,
+  856	            result = settled_rx.changed() => {
+  857	                if result.is_ok() { Wake::Settled } else { Wake::Settled }
+  858	            }
+  859	            _ = tokio::time::sleep(duration) => Wake::Timeout,
+  860	        };
+  861	        lock_shared(&tracked.shared).waiter_ids.remove(&waiter_id);
+  862	        match wake {
+  863	            Wake::Settled | Wake::Timeout => Ok(self.view_tracked(&tracked)),
+  864	            Wake::Cancelled => Err(JobError::wait_aborted()),
+  865	        }
+--- rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:1152-1170 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+ 1152	        let (view, owner, awaited) = {
+ 1153	            let mut job = lock_shared(&tracked.shared);
+ 1154	            let trim_to = self
+ 1155	                .config
+ 1156	                .settled_retain_bytes
+ 1157	                .max(job.ring.total.saturating_sub(job.model_cursor));
+ 1158	            job.ring.trim(trim_to);
+ 1159	            let awaited = !job.waiter_ids.is_empty();
+ 1160	            job.waiter_ids.clear();
+ 1161	            (job_view(&job), job.owner.clone().or(owner), awaited)
+ 1162	        };
+ 1163	        let _ = tracked.settled_tx.send(true);
+ 1164	        let owner_for_event = owner.clone();
+ 1165	        self.emit(
+ 1166	            JobEvent::Settled {
+ 1167	                job: view.clone(),
+ 1168	                cause,
+ 1169	                awaited,
+ 1170	            },

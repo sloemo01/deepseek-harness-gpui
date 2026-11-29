@@ -1,0 +1,206 @@
+   485	        }
+   486	        self.inner
+   487	            .attachments
+   488	            .lock()
+   489	            .expect("persistence attachments poisoned")
+   490	            .remove(&attachment.session.id());
+   491	    }
+   492	
+   493	    /// Create and publish a fresh empty Session with write ownership.
+   494	    pub async fn create_session(&self, header: SessionHeader) -> IoResult<LiveSession> {
+   495	        self.create_session_with_seed(header, Vec::new(), None, None)
+   496	            .await
+   497	    }
+   498	
+   499	    /// Create a Session whose constructor history is stored before publication.
+   500	    /// Fork creation passes the complete child constructor log through
+   501	    /// `parent_source`, matching the oracle backend transaction; ordinary seeds
+   502	    /// are appended through the acquired handle before the session enters the store.
+   503	    pub async fn create_session_with_seed(
+   504	        &self,
+   505	        header: SessionHeader,
+   506	        seed_events: Vec<EventEnvelope>,
+   507	        inherited_event_count: Option<dsh_core::ids::SessionLogOffset>,
+   508	        parent_source: Option<ParentForkSource>,
+   509	    ) -> IoResult<LiveSession> {
+   510	        let id = header.id.clone();
+   511	        if self.inner.sessions.get(&id).is_some() || self.inner.agents.get(&id).is_some() {
+   512	            return Err(SessionPersistenceRuntimeError::AlreadyOwned(id));
+   513	        }
+   514	        let session = LiveSession::new(header.clone(), seed_events)?;
+   515	        let initial_count = session.len();
+   516	        let has_parent_source = parent_source.is_some();
+   517	        let handle = self
+   518	            .inner
+   519	            .backend
+   520	            .create(
+   521	                header,
+   522	                SessionPersistenceCreateOptions {
+   523	                    inherited_event_count,
+   524	                    parent_source,
+   525	                },
+   526	            )
+   527	            .await?;
+   528	        if !has_parent_source && initial_count > 0 {
+   529	            if let Err(error) = handle.append(&session.events()).await {
+   530	                let _ = handle.close().await;
+   531	                return Err(error.into());
+   532	            }
+   533	        }
+   534	        self.attach_projections(&session);
+   535	        let attachment = self.attach(session.clone(), handle);
+   536	        if let Err(error) = self.inner.sessions.register(session.clone()) {
+   537	            self.detach_projections(&session.id());
+   538	            self.detach_without_close(&attachment);
+   539	            return Err(error.into());
+   540	        }
+   541	        Ok(session)
+   542	    }
+   543	
+   544	    /// Fork a live source Session and store the child's constructor history in
+   545	    /// the same backend transaction that acquires the child writer.
+   546	    pub async fn fork_session(
+   547	        &self,
+   548	        source_id: &SessionId,
+   549	        boundary: Option<usize>,
+   550	        child_id: SessionId,
+   551	    ) -> IoResult<LiveSession> {
+   552	        let source = self
+   553	            .inner
+   554	            .sessions
+   555	            .get(source_id)
+   556	            .ok_or_else(|| SessionPersistenceRuntimeError::NotFound(source_id.clone()))?;
+   557	        let child = source.fork(boundary, child_id)?;
+   558	        let inherited = child.inherited_event_count();
+   559	        let child_events = child.events();
+   560	        let parent_source = ParentForkSource {
+   561	            session_id: source_id.clone(),
+   562	            end_seq: inherited,
+   563	            events: child_events.clone(),
+   564	        };
+   565	        let header = child.header();
+   566	        let id = header.id.clone();
+   567	        let handle = self
+   568	            .inner
+   569	            .backend
+   570	            .create(
+   571	                header,
+   572	                SessionPersistenceCreateOptions {
+   573	                    inherited_event_count: Some(inherited),
+   574	                    parent_source: Some(parent_source),
+   575	                },
+   576	            )
+   577	            .await?;
+   578	        self.attach_projections(&child);
+   579	        let attachment = self.attach(child.clone(), handle);
+   580	        if let Err(error) = self.inner.sessions.register(child.clone()) {
+   581	            self.detach_projections(&child.id());
+   582	            self.detach_without_close(&attachment);
+   583	            return Err(error.into());
+   584	        }
+   585	        debug_assert_eq!(child_events, child.events());
+   586	        let _ = id;
+   587	        Ok(child)
+   588	    }
+   589	
+   590	    /// Cold-load a durable Session under write ownership, repair an interrupted
+   591	    /// tail through the same writer, materialize the exact LiveSession, and
+   592	    /// publish it for agent activation.
+   593	    pub async fn resume_session(&self, id: &SessionId) -> IoResult<LiveSession> {
+   594	        if self.inner.sessions.get(id).is_some() || self.inner.agents.get(id).is_some() {
+   595	            return Err(SessionPersistenceRuntimeError::AlreadyOwned(id.clone()));
+   596	        }
+   597	        let handle = self.inner.backend.open(id, SessionAccess::Write).await?;
+   598	        let result = async {
+   599	            let cold = handle.read(0, None).await?;
+   600	            let persisted = cold.events;
+   601	            let closers = open_turn_closers(&persisted, OpenTurnCloseCause::Interrupted);
+   602	            if !closers.is_empty() {
+   603	                handle.append(&closers).await?;
+   604	            }
+   605	            let mut events = persisted;
+   606	            events.extend(closers);
+   607	            let session = LiveSession::new(handle.header().clone(), events)
+   608	                .map_err(|error| SessionPersistenceError::InvalidArgument(error.to_string()))?;
+   609	            Ok::<LiveSession, SessionPersistenceError>(session)
+   610	        }
+   611	        .await;
+   612	        let session = match result {
+   613	            Ok(session) => session,
+   614	            Err(error) => {
+   615	                let _ = handle.close().await;
+   616	                return Err(error.into());
+   617	            }
+   618	        };
+   619	        self.attach_projections(&session);
+   620	        let attachment = self.attach(session.clone(), handle);
+   621	        if let Err(error) = self.inner.sessions.register(session.clone()) {
+   622	            self.detach_projections(&session.id());
+   623	            self.detach_without_close(&attachment);
+   624	            return Err(error.into());
+   625	        }
+   626	        Ok(session)
+   627	    }
+   628	
+   629	    /// Resume when absent and atomically activate the materialized LiveSession.
+   630	    pub async fn resume_agent(
+   631	        &self,
+   632	        id: &SessionId,
+   633	        options: AgentOptions,
+   634	    ) -> IoResult<Arc<Agent>> {
+   635	        if let Some(agent) = self.inner.agents.get(id) {
+   636	            return Ok(agent);
+   637	        }
+   638	        let session = self.resume_session(id).await?;
+   639	        match self.inner.agents.activate(session, options) {
+   640	            Ok(agent) => Ok(agent),
+   641	            Err(error) => Err(error.into()),
+   642	        }
+   643	    }
+   644	
+   645	    /// Activate an already materialized session through the identity-preserving registry.
+   646	    pub fn activate_agent(
+   647	        &self,
+   648	        session: LiveSession,
+   649	        options: AgentOptions,
+   650	    ) -> IoResult<Arc<Agent>> {
+   651	        Ok(self.inner.agents.activate(session, options)?)
+   652	    }
+   653	
+   654	    /// Await the exact session's durability barrier. Returns false when the
+   655	    /// session has no persistence writer, matching the oracle's participation
+   656	    /// signal rather than silently pretending durability.
+   657	    pub async fn flush_session(&self, session: &LiveSession) -> IoResult<bool> {
+   658	        let attachment = {
+   659	            self.inner
+   660	                .attachments
+   661	                .lock()
+   662	                .expect("persistence attachments poisoned")
+   663	                .get(&session.id())
+   664	                .cloned()
+   665	        };
+   666	        let Some(attachment) = attachment else {
+   667	            return Ok(false);
+   668	        };
+   669	        let result = attachment.ask(false).await?;
+   670	        result.map_err(|message| SessionPersistenceRuntimeError::Join(message))?;
+   671	        Ok(true)
+   672	    }
+   673	
+   674	    /// Flush every live writer and then the backend-wide barrier.
+   675	    pub async fn flush_all(&self) -> IoResult<()> {
+   676	        let attachments = {
+   677	            self.inner
+   678	                .attachments
+   679	                .lock()
+   680	                .expect("persistence attachments poisoned")
+   681	                .values()
+   682	                .cloned()
+   683	                .collect::<Vec<_>>()
+   684	        };
+   685	        let mut failures = Vec::new();
+   686	        for attachment in attachments {
+   687	            match attachment.ask(false).await {
+   688	                Ok(Ok(())) => {}
+   689	                Ok(Err(error)) => failures.push(error),
+   690	                Err(error) => failures.push(error.to_string()),

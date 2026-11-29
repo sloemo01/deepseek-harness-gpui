@@ -1,0 +1,21 @@
+{
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "candidate_subject": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 2026-11-28T21:19:30-08:00 Fix central26 integration compile validation",
+  "files": [
+    "oracle-generic-card.txt",
+    "oracle-generic-tool-row.txt",
+    "oracle-nested-tool-rows.txt",
+    "oracle-process-group-rules.txt",
+    "oracle-tool-icons.txt",
+    "oracle-turn-control.txt",
+    "rust-expansion-and-turn-control.txt",
+    "rust-generic-tool-row.txt",
+    "rust-nested-tool-rows.txt",
+    "rust-process-activity.txt",
+    "rust-process-group-production-gap.txt",
+    "rust-tool-assembly.txt",
+    "rust-tool-icons.txt",
+    "rust-trajectory-integration.txt"
+  ]
+}

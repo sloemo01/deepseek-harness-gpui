@@ -1,0 +1,123 @@
+{
+ "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+ "generated_at": "2026-11-29T05:29:43Z",
+ "checks": [
+  {
+   "check": "Settings General locale copy exactness",
+   "status": "pass",
+   "evidence": "locale-diff.json, settings-general-copy diff JSONs; 0 diffs in zh/en/ja/es/fr/de/ru/pt"
+  },
+  {
+   "check": "Chat/enter/action/session-log/settings permission copy exactness",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json; all extracted keys zero-diff"
+  },
+  {
+   "check": "Settings General row order",
+   "status": "pass",
+   "evidence": "row-order.json"
+  },
+  {
+   "check": "Binary freshness/hash before any runtime launch",
+   "status": "pass",
+   "evidence": "runtime/binary-verification.json"
+  },
+  {
+   "check": "TranscriptView affects production transcript",
+   "status": "fail",
+   "defect": "F44-SCE-D1"
+  },
+  {
+   "check": "CollapseTiming affects production transcript",
+   "status": "fail",
+   "defect": "F44-SCE-D2"
+  },
+  {
+   "check": "FoldedReplies affects production transcript",
+   "status": "fail",
+   "defect": "F44-SCE-D3"
+  },
+  {
+   "check": "Content font size affects primary chat rows",
+   "status": "fail",
+   "defect": "F44-SCE-D4"
+  },
+  {
+   "check": "Code font family/size affect Markdown code",
+   "status": "fail",
+   "defect": "F44-SCE-D5"
+  },
+  {
+   "check": "Font fallback list preservation",
+   "status": "fail",
+   "defect": "F44-SCE-D6"
+  },
+  {
+   "check": "LinkOpening controls assistant links",
+   "status": "fail",
+   "defect": "F44-SCE-D7"
+  },
+  {
+   "check": "Oracle-optimistic chat settings publication",
+   "status": "fail",
+   "defect": "F44-SCE-D8"
+  },
+  {
+   "check": "Revision-fenced chat settings mutations",
+   "status": "fail",
+   "defect": "F44-SCE-D9"
+  },
+  {
+   "check": "/permission popupSelect composer command",
+   "status": "fail",
+   "defect": "F44-SCE-D10"
+  },
+  {
+   "check": "Permission menu outside dismissal",
+   "status": "pass",
+   "evidence": "view.rs:528-530 vs Menu.tsx:375-381"
+  },
+  {
+   "check": "Permission menu row glyph/content parity",
+   "status": "pass",
+   "evidence": "vector.rs exact path data; view.rs:546-580"
+  },
+  {
+   "check": "Risk confirmation visual/modal structure",
+   "status": "pass",
+   "evidence": "view.rs:593-799 now has mask/centered dialog/warning/buttons"
+  },
+  {
+   "check": "Risk confirmation keyboard/modal focus semantics",
+   "status": "fail",
+   "defect": "F44-SCE-D11"
+  },
+  {
+   "check": "Settings permission authoritative selected value",
+   "status": "pass",
+   "evidence": "view.rs:359-369"
+  },
+  {
+   "check": "Compact narrow-composer permission behavior",
+   "status": "fail",
+   "defect": "F44-SCE-D12"
+  },
+  {
+   "check": "Settings permission error placement",
+   "status": "fail",
+   "defect": "F44-SCE-D13"
+  },
+  {
+   "check": "Runtime visual/popover capture",
+   "status": "fail",
+   "evidence": "runtime/run1-with-project-package/02-permission-menu-open.png shows Unavailable + permissionPresets/catalog HTTP 404; menu never opens",
+   "defect": "F44-SCE-D14"
+  },
+  {
+   "check": "Runtime permission catalog availability",
+   "status": "fail",
+   "defect": "F44-SCE-D14",
+   "evidence": "runtime screenshot shows permissionPresets/catalog HTTP 404"
+  }
+ ]
+}

@@ -1,0 +1,58 @@
+    53	/// Durable or transient Session event consumed by the browser transcript.
+    54	///
+    55	/// `seq` intentionally remains a float: live assistant chunks occupy positions
+    56	/// between durable integer Session sequence numbers.
+    57	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+    58	#[serde(rename_all = "camelCase")]
+    59	pub struct BrowserEvent {
+    60	    #[serde(rename = "type")]
+    61	    pub kind: String,
+    62	    pub seq: f64,
+    63	    pub time: f64,
+    64	    #[serde(default)]
+    65	    pub data: Value,
+    66	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    67	    pub surface_op: Option<Value>,
+    68	    #[serde(default, skip_serializing_if = "is_false")]
+    69	    pub transient: bool,
+    70	}
+    71	
+    72	fn is_false(value: &bool) -> bool {
+    73	    !*value
+    74	}
+    75	
+    76	impl BrowserEvent {
+    77	    pub fn durable(kind: impl Into<String>, seq: f64, time: f64, data: Value) -> Self {
+    78	        Self {
+    79	            kind: kind.into(),
+    80	            seq,
+    81	            time,
+    82	            data,
+    83	            surface_op: None,
+    84	            transient: false,
+    85	        }
+    86	    }
+    87	
+    88	    pub fn transient(kind: impl Into<String>, seq: f64, time: f64, data: Value) -> Self {
+    89	        Self {
+    90	            kind: kind.into(),
+    91	            seq,
+    92	            time,
+    93	            data,
+    94	            surface_op: None,
+    95	            transient: true,
+    96	        }
+    97	    }
+    98	
+    99	    fn base_event(&self) -> Event {
+   100	        Event {
+   101	            kind: self.kind.clone(),
+   102	            // The reusable assembler stores integer seqs. Scaling preserves the
+   103	            // relative order of fractional transient rows without changing the
+   104	            // durable ordering; published browser rows use the original float.
+   105	            seq: scaled_seq(self.seq),
+   106	            time: self.time.round() as i64,
+   107	            data: self.data.clone(),
+   108	            surface_op: self.surface_op.clone(),
+   109	        }
+   110	    }

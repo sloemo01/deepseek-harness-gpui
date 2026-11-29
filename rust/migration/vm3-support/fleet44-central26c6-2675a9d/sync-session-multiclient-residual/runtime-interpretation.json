@@ -1,0 +1,23 @@
+{
+  "durable_event_count": 11,
+  "durable_user_message_count": 1,
+  "durable_user_message_ids": [
+    "81e1d80c-ed02-4b9d-b2ea-97b3a40c54c5"
+  ],
+  "distinct_durable_user_message_ids": [
+    "81e1d80c-ed02-4b9d-b2ea-97b3a40c54c5"
+  ],
+  "user_message_rpc_ids": [
+    "smc-rid-1795929972"
+  ],
+  "request_id_occurrences_by_event_type": {
+    "agent/inbox/spliced": 1,
+    "user/message": 1
+  },
+  "single_logical_prompt_admitted_once": true,
+  "note": "The inherited probe field exactly_one_request_id is not a valid oracle invariant: rpcId legitimately appears in both agent/inbox/spliced and user/message. Ownership is judged by one admitted logical user message id.",
+  "rename_exactly_once_each": false,
+  "control_after_prompt_correct_client1": 0,
+  "control_after_prompt_wrong_client1": 6,
+  "events_page_available": true
+}

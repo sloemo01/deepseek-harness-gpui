@@ -1,0 +1,79 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "manifest_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "mtime_epoch": 1795929583.028807,
+    "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "sha256_matches": true,
+    "verified_at": "2026-11-29T05:32:15.383733Z"
+  },
+  "finished_utc": "2026-11-29T05:33:03.764123Z",
+  "launch": {
+    "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T05:32:49.619557Z",
+    "pid": 51927
+  },
+  "runtime_status": "completed",
+  "screenshots": [
+    {
+      "bytes": 1463161,
+      "file": "screenshots/00-boot.png",
+      "sha256": "00da99ac9ed30ad6d87ded907cf138e049d8d4875a2b26127875398ad9b710e9",
+      "taken_utc": "2026-11-29T05:32:51.257967Z"
+    },
+    {
+      "bytes": 1462915,
+      "file": "screenshots/01-hero.png",
+      "sha256": "1552b5c5643a3c592f24d10c8ca76bc5dc7c8766b3e4e8190b313a35ed22123c",
+      "taken_utc": "2026-11-29T05:32:53.163821Z"
+    },
+    {
+      "bytes": 1463150,
+      "file": "screenshots/02-paste-line-endings.png",
+      "sha256": "06cf8e0ea86bcf76ab567f8fc2f53e63be6c236c7ea4799995f7c74a61b4660d",
+      "taken_utc": "2026-11-29T05:32:54.810323Z"
+    },
+    {
+      "bytes": 1459250,
+      "file": "screenshots/03-unicode-before-submit.png",
+      "sha256": "c09e3b8a549f0c94e158de0f879438600c5c8765792891c3737f5b5a6d60529e",
+      "taken_utc": "2026-11-29T05:32:56.664227Z"
+    },
+    {
+      "bytes": 1453542,
+      "file": "screenshots/04-unicode-after-submit.png",
+      "sha256": "55bb368a7266b904ea0feaccdddb80a9f0b64ebf592f6fe15edbde122b3eb310",
+      "taken_utc": "2026-11-29T05:32:58.426277Z"
+    },
+    {
+      "bytes": 1460149,
+      "file": "screenshots/05-freeze-180ms.png",
+      "sha256": "647df9287cbe1407da48391e9d69f28e8305971c1df79e45df9625ac3176076a",
+      "taken_utc": "2026-11-29T05:33:01.145900Z"
+    },
+    {
+      "bytes": 1460075,
+      "file": "screenshots/06-freeze-1580ms.png",
+      "sha256": "c5156833d6336ed895660509e542a91a83b256aee586df455b3b95573376ee9d",
+      "taken_utc": "2026-11-29T05:33:02.701584Z"
+    }
+  ],
+  "session_summary": {
+    "copied_raw": true,
+    "event_count": 1,
+    "event_counts": {
+      "session": 1
+    },
+    "source_in_temporary_profile": "/tmp/dsh44-composer-submit-draft-paste-runtime/project/desktop-backend/sessions/--private-tmp-dsh44-composer-submit-draft-paste-runtime-workspace--/session-7afdc6d1-882f-4925-a3ea-8c84d37d23a1/session.v4.jsonl.zstd",
+    "user_texts": [],
+    "user_texts_hex": []
+  },
+  "started_utc": "2026-11-29T05:32:15.335447Z",
+  "steps": {
+    "backend_ready": true,
+    "completed_actions": true,
+    "process_exit_after_boot": null
+  }
+}

@@ -1,0 +1,24 @@
+ 1093	  it('a paste inside the typing merge window is its own undo step', async () => {
+ 1094	    const { textarea, shell } = bench({ draft: '' })
+ 1095	    vi.useFakeTimers()
+ 1096	    onTestFinished(() => { vi.useRealTimers() })
+ 1097	    writeDraft(shell, 'typed')
+ 1098	    vi.advanceTimersByTime(1100) // separate the seed from the typing step
+ 1099	    act(() => {
+ 1100	      shell.editor.update(() => {
+ 1101	        const first = $getRoot().getAllTextNodes()[0]
+ 1102	        if ($isTextNode(first)) first.select(5, 5).insertText(' one')
+ 1103	      }, { discrete: true })
+ 1104	    })
+ 1105	    // No timer advance: the paste lands inside the history merge window, and
+ 1106	    // PASTE_TAG still gives it its own undo entry. The paste commits inside
+ 1107	    // the PASTE_COMMAND update, a microtask away.
+ 1108	    fireEvent.paste(textarea, {
+ 1109	      clipboardData: { items: [], getData: () => ' two' },
+ 1110	    })
+ 1111	    await vi.waitFor(() => { expect(shell.snapshot.draft).toBe('typed one two') })
+ 1112	    const flush = (): void => { act(() => { shell.editor.update(() => {}, { discrete: true }) }) }
+ 1113	    fireEvent.keyDown(textarea, { key: 'z', keyCode: 90, ctrlKey: true })
+ 1114	    flush()
+ 1115	    expect(shell.snapshot.draft).toBe('typed one')
+ 1116	  })

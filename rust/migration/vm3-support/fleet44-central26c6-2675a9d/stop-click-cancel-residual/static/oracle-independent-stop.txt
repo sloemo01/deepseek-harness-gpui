@@ -1,0 +1,14 @@
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx 548,560 @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   548	            {interruptible && !cancelDenied && (
+   549	              <Tooltip label={t('input.stop')} shortcutKeys={stopKeys} side="top" delayMs={500} disabled={stopAction === undefined} portal>
+   550	                <button
+   551	                  type="button"
+   552	                  className={css.primary}
+   553	                  aria-label={t('input.stop')}
+   554	                  disabled={stopAction === undefined}
+   555	                  onMouseDown={keepFocus}
+   556	                  onClick={stopAction}
+   557	                >
+   558	                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+   559	                    <rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor" />
+   560	                  </svg>

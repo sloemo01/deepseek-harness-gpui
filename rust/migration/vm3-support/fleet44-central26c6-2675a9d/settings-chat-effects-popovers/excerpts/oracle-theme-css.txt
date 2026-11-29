@@ -1,0 +1,33 @@
+--- packages/client/ui-theme/src/styles/gradient-shadow-text.css:60-67 @ oracle-worktree
+    60	  /* Code size setting (--dsh-code-font-size, integer px 10–16, default 11)
+    61	     is the code-block size; inline code and the small tool variant move by
+    62	     the same increment. */
+    63	  --dsh-code-font-delta: calc(var(--dsh-code-font-size, 11px) - 11px);
+    64	
+    65	  --dsw-font-markdown-h1: 700 calc(21px + var(--dsh-content-font-delta)) / calc(30px + var(--dsh-content-font-delta)) var(--dsw-font-family);
+    66	  --dsw-font-markdown-h1-font-family: var(--dsw-font-family);
+    67	  --dsw-font-markdown-h1-font-weight: 700;
+--- packages/client/ui-theme/src/styles/gradient-shadow-text.css:160-182 @ oracle-worktree
+   160	  --dsw-font-markdown-small-strong-italic-font-size: 12px;
+   161	  --dsw-font-markdown-small-strong-italic-font-style: italic;
+   162	
+   163	  --dsw-font-markdown-code: calc(12px + var(--dsh-code-font-delta)) / calc(19px + var(--dsh-code-font-delta)) var(--ds-font-family-code);
+   164	  --dsw-font-markdown-code-font-family: var(--ds-font-family-code);
+   165	  --dsw-font-markdown-code-font-weight: 400;
+   166	  --dsw-font-markdown-code-line-height: calc(19px + var(--dsh-code-font-delta));
+   167	  --dsw-font-markdown-code-font-size: calc(12px + var(--dsh-code-font-delta));
+   168	  --dsw-font-markdown-code-font-style: normal;
+   169	
+   170	  --dsw-font-markdown-code-block: var(--dsh-code-font-size, 11px) / calc(19px + var(--dsh-code-font-delta)) var(--ds-font-family-code);
+   171	  --dsw-font-markdown-code-block-font-family: var(--ds-font-family-code);
+   172	  --dsw-font-markdown-code-block-font-weight: 400;
+   173	  --dsw-font-markdown-code-block-line-height: calc(19px + var(--dsh-code-font-delta));
+   174	  --dsw-font-markdown-code-block-font-size: var(--dsh-code-font-size, 11px);
+   175	  --dsw-font-markdown-code-block-font-style: normal;
+   176	
+   177	  /* 手工补充（非插件导出）：tool row 展开卡片内的小号 code 字体。 */
+   178	  --dsw-font-markdown-code-block-small: var(--dsh-code-font-size, 11px) / calc(16px + var(--dsh-code-font-delta)) var(--ds-font-family-code);
+   179	  --dsw-font-markdown-code-block-small-font-family: var(--ds-font-family-code);
+   180	  --dsw-font-markdown-code-block-small-font-weight: 400;
+   181	  --dsw-font-markdown-code-block-small-line-height: calc(16px + var(--dsh-code-font-delta));
+   182	  --dsw-font-markdown-code-block-small-font-size: var(--dsh-code-font-size, 11px);

@@ -1,0 +1,407 @@
+candidate gpui command admission/export
+  4815	        let composer_submit_gate = Rc::new(Cell::new(true));
+  4816	        let (composer_upload_tx, composer_upload_rx) = mpsc::channel();
+  4817	        let initial_placeholder = cx.t(ns::CONVERSATION, "placeholder.hero");
+  4818	        let composer = cx.new(|cx| {
+  4819	            InputBar::new(
+  4820	                InputBarProps {
+  4821	                    facts: InputBarFacts {
+  4822	                        live_input: true,
+  4823	                        live_keyboard: true,
+  4824	                        live_actions: true,
+  4825	                        owner_placeholder: Some(initial_placeholder.clone()),
+  4826	                        uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+  4827	                        column_width: 1_000.0,
+  4828	                        ..InputBarFacts::default()
+  4829	                    },
+  4830	                    variant: InputBarVariant::Hero,
+  4831	                    language: cx.global::<Catalog>().locale().code().into(),
+  4832	                    render_slot: None,
+  4833	                },
+  4834	                window,
+  4835	                cx,
+  4836	            )
+  4837	        });
+  4838	        let composer_events = cx.subscribe_in(
+  4839	            &composer,
+  4840	            window,
+  4841	            |this, _input, event, window, cx| match event {
+  4842	                InputBarEvent::DraftChanged(draft) => {
+  4843	                    this.command_menu_highlight = 0;
+  4844	                    this.adjudicate_composer_space(draft, cx);
+  4845	                    cx.notify();
+  4846	                }
+  4847	                InputBarEvent::ExternalFiles(paths) => {
+  4848	                    this.add_composer_draft_files(
+  4849	                        composer_draft_files_from_paths(paths.clone()),
+  4850	                        cx,
+  4851	                    );
+  4852	                }
+  4853	                InputBarEvent::PasteFiles(files) => {
+  4854	                    this.add_composer_draft_files(files.clone(), cx);
+  4855	                }
+  4856	                InputBarEvent::Submit { draft, mode, .. } => {
+  4857	                    let trimmed = draft.trim();
+  4858	                    if this.execute_claimed_command(trimmed.to_owned(), cx) {
+  4859	                        return;
+  4860	                    }
+  4861	                    let command = trimmed
+  4862	                        .strip_prefix('/')
+  4863	                        .and_then(|line| line.split_whitespace().next())
+  4864	                        .and_then(|name| {
+  4865	                            let session_id = this.runtime.read(cx).active_session_id.clone()?;
+  4866	                            this.command_catalog
+  4867	                                .get(session_id.as_str())
+  4868	                                .and_then(|commands| resolve_native_command(name, commands))
+  4869	                                .cloned()
+  4870	                        });
+  4871	                    if let Some(command) = command {
+  4872	                        let bare = trimmed.find(char::is_whitespace).is_none();
+  4873	                        if bare && command.input.is_none() {
+  4874	                            if !this.composer_attachment_ids.is_empty() {
+  4875	                                let text = cx
+  4876	                                    .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+  4877	                                    .to_string();
+  4878	                                this.runtime.update(cx, |runtime, cx| {
+  4879	                                    runtime.error = Some(text);
+  4880	                                    cx.notify();
+  4881	                                });
+  4882	                                return;
+  4883	                            }
+  4884	                            this.execute_command_line(format!("/{}", command.name), true, cx);
+  4885	                            return;
+  4886	                        }
+  4887	                    }
+  4888	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+  4889	                }
+  4890	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+ 12122	    fn execute_claimed_command(&mut self, line: String, cx: &mut Context<Self>) -> bool {
+ 12123	        let trimmed = line.trim();
+ 12124	        if !trimmed.starts_with('/') {
+ 12125	            return false;
+ 12126	        }
+ 12127	        let separator = trimmed.find(char::is_whitespace);
+ 12128	        let token = separator.map_or(trimmed, |index| &trimmed[..index]);
+ 12129	        let typed_name = &token[1..];
+ 12130	        if typed_name.is_empty() {
+ 12131	            return false;
+ 12132	        }
+ 12133	        let (client, session_id, claim) = {
+ 12134	            let runtime = self.runtime.read(cx);
+ 12135	            let Some(session_id) = runtime.active_session_id.clone() else {
+ 12136	                return false;
+ 12137	            };
+ 12138	            let Some(claim) = runtime.session_client.as_ref().and_then(|client| {
+ 12139	                self.command_catalog
+ 12140	                    .get(session_id.as_str())
+ 12141	                    .and_then(|commands| resolve_native_command(typed_name, commands))
+ 12142	                    .cloned()
+ 12143	                    .map(|claim| (client.clone(), claim))
+ 12144	            }) else {
+ 12145	                return false;
+ 12146	            };
+ 12147	            (claim.0, session_id, claim.1)
+ 12148	        };
+ 12149	        if claim.input.is_none() {
+ 12150	            return false;
+ 12151	        }
+ 12152	        let accepts_attachments = claim.input.as_ref().is_some_and(|input| input.attachments);
+ 12153	        if !accepts_attachments && !self.composer_attachment_ids.is_empty() {
+ 12154	            let text = cx
+ 12155	                .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+ 12156	                .to_string();
+ 12157	            self.runtime.update(cx, |runtime, cx| {
+ 12158	                runtime.error = Some(text);
+ 12159	                cx.notify();
+ 12160	            });
+ 12161	            return true;
+ 12162	        }
+ 12163	        let args = separator
+ 12164	            .map(|index| trimmed[index..].trim_start())
+ 12165	            .unwrap_or("");
+ 12166	        let line = if args.is_empty() {
+ 12167	            format!("/{} ", claim.name)
+ 12168	        } else {
+ 12169	            format!("/{} {}", claim.name, args)
+ 12170	        };
+ 12171	        let submitted_draft = trimmed.to_owned();
+ 12172	        let attachment_ids = self.composer_attachment_ids.clone();
+ 12173	        let submitted_attachment_ids = attachment_ids.clone();
+ 12174	        let controller = self.composer_controller.clone();
+ 12175	        cx.spawn(async move |this, cx| {
+ 12176	            let serialized = if attachment_ids.is_empty() {
+ 12177	                Ok(Vec::new())
+ 12178	            } else if let Some(controller) = controller {
+ 12179	                controller
+ 12180	                    .serialize_draft_attachments(&attachment_ids)
+ 12181	                    .await
+ 12182	                    .map(|result| {
+ 12183	                        result
+ 12184	                            .attachments
+ 12185	                            .into_iter()
+ 12186	                            .map(|attachment| {
+ 12187	                                serde_json::to_value(attachment).unwrap_or(Value::Null)
+ 12188	                            })
+ 12189	                            .collect::<Vec<_>>()
+ 12190	                    })
+ 12191	            } else {
+ 12192	                Err(
+ 12193	                    "conversation.serializeDraftAttachments: attachment store is unavailable"
+ 12194	                        .to_owned(),
+ 12195	                )
+ 12196	            };
+ 12197	            let outcome = match serialized {
+ 12198	                Ok(attachments) => client
+ 12199	                    .unary_args::<Option<Value>>(
+ 12200	                        "commands/execute",
+ 12201	                        json!({
+ 12202	                            "agentId": session_id,
+ 12203	                            "line": line.clone(),
+ 12204	                            "submittedAttachments": attachments,
+ 12205	                        }),
+ 12206	                    )
+ 12207	                    .await
+ 12208	                    .map_err(|error| error.to_string())
+ 12209	                    .and_then(|value| {
+ 12210	                        let Some(value) = value else {
+ 12211	                            return Err(format!("unknown or malformed command: {line}"));
+ 12212	                        };
+ 12213	                        if value
+ 12214	                            .get("result")
+ 12215	                            .and_then(|result| result.get("kind"))
+ 12216	                            .and_then(Value::as_str)
+ 12217	                            == Some("error")
+ 12218	                            && !submitted_attachment_ids.is_empty()
+ 12219	                        {
+ 12220	                            Err(value
+ 12221	                                .get("result")
+ 12222	                                .and_then(|result| result.get("text"))
+ 12223	                                .and_then(Value::as_str)
+ 12224	                                .unwrap_or("Command failed")
+ 12225	                                .to_owned())
+ 12226	                        } else {
+ 12227	                            Ok(())
+ 12228	                        }
+ 12229	                    }),
+ 12230	                Err(error) => Err(error),
+ 12231	            };
+ 12232	            let _ = this.update(cx, |this, cx| {
+ 12233	                match outcome {
+ 12234	                    Ok(()) => {
+ 12235	                        if this.composer_draft_text(cx).trim() == submitted_draft {
+ 12236	                            this.composer.update(cx, |bar, cx| {
+ 12237	                                bar.editor().update(cx, |input, cx| {
+ 12238	                                    input.set_draft(Draft::new(""), cx);
+ 12239	                                });
+ 12240	                            });
+ 12241	                        }
+ 12242	                        this.release_composer_attachment_ids(&submitted_attachment_ids);
+ 12243	                        this.composer_claim = None;
+ 12244	                    }
+ 12245	                    Err(error) => {
+ 12246	                        this.runtime.update(cx, |runtime, cx| {
+ 12247	                            runtime.error = Some(error);
+ 12248	                            cx.notify();
+ 12249	                        });
+ 12250	                    }
+ 12251	                }
+ 12252	                cx.notify();
+ 12253	            });
+ 12254	        })
+ 12255	        .detach();
+ 12256	        true
+ 12257	    }
+ 12258	
+ 12259	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+ 12260	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 12261	            return;
+ 12262	        };
+ 12263	        if clear_draft {
+ 12264	            self.composer.update(cx, |bar, cx| {
+ 12265	                bar.editor().update(cx, |input, cx| {
+ 12266	                    input.set_draft(Draft::new(""), cx);
+ 12267	                });
+ 12268	            });
+ 12269	        }
+ 12270	        let runtime_entity = self.runtime.clone();
+ 12271	        cx.spawn(async move |_, cx| {
+ 12272	            if let Err(error) = session.command(line).await {
+ 12273	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 12274	                    runtime.error = Some(error.to_string());
+ 12275	                    cx.notify();
+ 12276	                });
+ 12277	            }
+ 12278	        })
+ 12279	        .detach();
+ 12280	    }
+ 12350	    fn pick_command_candidate(
+ 12351	        &mut self,
+ 12352	        command: NativeCommandDescriptor,
+ 12353	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12354	        cx: &mut Context<Self>,
+ 12355	    ) {
+ 12356	        if command.name == "file" {
+ 12357	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12358	            self.pick_composer_files(cx);
+ 12359	        } else if command.input.is_some() {
+ 12360	            let shown = if matches!(
+ 12361	                command.name.as_str(),
+ 12362	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12363	            ) {
+ 12364	                cx.t("command", &format!("token.{}", command.name))
+ 12365	                    .to_string()
+ 12366	            } else {
+ 12367	                command.name.clone()
+ 12368	            };
+ 12369	            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+ 12370	        } else {
+ 12371	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12372	            self.composer_claim = None;
+ 12373	            self.execute_command_line(format!("/{}", command.name), false, cx);
+ 12374	        }
+ 12375	    }
+ 20156	            } else {
+ 20157	                let markdown = native_session_markdown(&snapshot);
+ 20158	                let copy_close = close.clone();
+ 20159	                rows = rows.child(native_header_menu_row(
+ 20160	                    "session-copy-markdown",
+ 20161	                    "copy-outline",
+ 20162	                    "Copy Session as Markdown",
+ 20163	                    move |_, _, cx| {
+ 20164	                        cx.write_to_clipboard(ClipboardItem::new_string(markdown.clone()));
+ 20165	                        copy_close(cx);
+ 20166	                    },
+ 20167	                    cx,
+ 20168	                ));
+ 20169	                let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();
+ 20170	                let download_close = close.clone();
+ 20171	                rows = rows.child(native_header_menu_row(
+ 20172	                    "session-download-log",
+ 20173	                    "download-outline",
+ 20174	                    "Download session log",
+ 20175	                    move |_, _, cx| {
+ 20176	                        let path = std::env::var("HOME")
+ 20177	                            .map(|home| format!("{home}/Downloads/dsh-session-log.json"))
+ 20178	                            .unwrap_or_else(|_| "dsh-session-log.json".to_owned());
+ 20179	                        let _ = std::fs::write(path, log.clone());
+ 20180	                        download_close(cx);
+ 20181	                    },
+ 20182	                    cx,
+ 20183	                ));
+ 20184	                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+ 20185	                let open_path = self.session_open_path_cell.borrow().clone();
+ 20186	                let open_close = close.clone();
+ 20187	                rows = rows.child(native_header_menu_row(
+ 20188	                    "session-open-in",
+ 20189	                    "folder-open-outline",
+ 20190	                    "Open in",
+ 20191	                    move |_, _, cx| {
+ 20192	                        if let Some(path) = &open_path {
+ 20193	                            let _ = std::process::Command::new("open").arg(path).spawn();
+ 20194	                        }
+ 20195	                        open_close(cx);
+ 20196	                    },
+ 20197	                    cx,
+ 20198	                ));
+ 20199	                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+ 20200	                let feedback_close = close.clone();
+ 20201	                rows = rows.child(native_header_menu_row(
+ 20202	                    "session-feedback",
+ 20203	                    "share-outline",
+ 20204	                    "Feedback",
+ 20205	                    move |_, _, cx| {
+ 20206	                        let _ = std::process::Command::new("open")
+ 20207	                            .arg("https://github.com/deepseek-ai/deepseek-harness/issues")
+ 20208	                            .spawn();
+ 20209	                        feedback_close(cx);
+ 20210	                    },
+ 20211	                    cx,
+ 20212	                ));
+candidate api wrapper
+   650	    /// Execute one slash-command line against this session's agent.
+   651	    pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+   652	        self.remote
+   653	            .commands
+   654	            .execute(self.session_id.clone(), line.into(), Vec::new())
+   655	            .await
+   656	            .map(|value| value.is_some())
+   657	    }
+candidate remote command client
+   307	pub struct NativeCommandsNamespace {
+   308	    client: HostUnaryClient,
+   309	}
+   310	
+   311	#[async_trait]
+   312	impl CommandsNamespace for NativeCommandsNamespace {
+   313	    async fn execute(
+   314	        &self,
+   315	        session_id: SessionId,
+   316	        line: String,
+   317	        args: Vec<Value>,
+   318	    ) -> RemoteResult<Option<Value>> {
+   319	        #[derive(Serialize)]
+   320	        struct CommandRequest {
+   321	            #[serde(rename = "agentId")]
+   322	            agent_id: SessionId,
+   323	            line: String,
+   324	            #[serde(rename = "submittedAttachments")]
+   325	            submitted_attachments: Vec<Value>,
+   326	        }
+   327	        #[derive(serde::Deserialize)]
+   328	        struct Positional {
+   329	            #[serde(rename = "agentId")]
+   330	            agent_id: SessionId,
+   331	            line: String,
+   332	            #[serde(rename = "submittedAttachments")]
+   333	            submitted_attachments: Vec<Value>,
+   334	        }
+   335	        // The generated positional wire object names each argument directly; it
+   336	        // is not nested beneath a `request` key.  A tiny local wrapper keeps the
+   337	        // generic unary helper object-shaped without changing the wire contract.
+   338	        let rpc_id = uuid::Uuid::new_v4().to_string();
+   339	        let endpoint = "commands/execute";
+   340	        let body = json!({
+   341	            "type": "client-request",
+   342	            "rpcId": rpc_id,
+   343	            "method": endpoint,
+   344	            "payload": { "args": {
+   345	                "agentId": session_id,
+   346	                "line": line,
+   347	                "submittedAttachments": args,
+   348	            } },
+   349	        });
+   350	        let url = format!(
+   351	            "{}/api/{endpoint}",
+   352	            self.client.base_url().trim_end_matches('/')
+   353	        );
+   354	        let response = self
+   355	            .client
+   356	            .client
+   357	            .post(url)
+   358	            .header(reqwest::header::COOKIE, self.client.cookie())
+   359	            .header(reqwest::header::CONTENT_TYPE, "application/json")
+   360	            .json(&body)
+   361	            .send()
+   362	            .await
+   363	            .map_err(transport_error)?;
+   364	        let envelope: Value = response.json().await.map_err(transport_error)?;
+   365	        let result = envelope.get("result").cloned().unwrap_or(Value::Null);
+   366	        match result.get("ok").and_then(Value::as_bool) {
+   367	            Some(true) => Ok(result
+   368	                .get("value")
+   369	                .cloned()
+   370	                .filter(|value| !value.is_null())),
+   371	            Some(false) => {
+   372	                let server_failure: RemoteFailure =
+   373	                    serde_json::from_value(result.get("error").cloned().unwrap_or(Value::Null))
+   374	                        .map_err(|error| failure("gateway/internal", error.to_string()))?;
+   375	                Err(server_failure)
+   376	            }
+   377	            _ => Err(failure(
+   378	                "gateway/internal",
+   379	                "commands/execute returned an invalid result",
+   380	            )),
+   381	        }
+   382	    }
+   383	}
+   384	

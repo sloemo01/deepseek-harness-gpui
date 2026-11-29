@@ -1,0 +1,17 @@
+ 10819	    /// Show one bounded Workspace notice. A newer gesture replaces the older
+ 10820	    /// string rather than accumulating toast history in the shell.
+ 10821	    fn show_workspace_message(&mut self, message: String, cx: &mut Context<Self>) {
+ 10822	        self.workspace_notice = Some(message);
+ 10823	        self.workspace_notice_generation = self.workspace_notice_generation.wrapping_add(1);
+ 10824	        let generation = self.workspace_notice_generation;
+ 10825	        self.workspace_notice_timer = Some(cx.spawn(async move |this, cx| {
+ 10826	            Timer::after(Duration::from_secs(4)).await;
+ 10827	            let _ = this.update(cx, |this, cx| {
+ 10828	                if this.workspace_notice_generation == generation {
+ 10829	                    this.workspace_notice = None;
+ 10830	                    cx.notify();
+ 10831	                }
+ 10832	            });
+ 10833	        }));
+ 10834	        cx.notify();
+ 10835	    }

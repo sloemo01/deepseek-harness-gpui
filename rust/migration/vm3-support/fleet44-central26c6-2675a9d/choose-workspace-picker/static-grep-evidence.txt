@@ -1,0 +1,19 @@
+# exact-candidate grep: workspace_picker_open uses in rust/apps/dsh-gpui/src/main.rs
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4449:    workspace_picker_open: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5973:            workspace_picker_open: false,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:10550:        self.workspace_picker_open = false;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:10593:        if self.workspace_picker_open {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:10618:        self.workspace_picker_open = true;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:10721:        if self.workspace_picker_open
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18880:            workspace_picker_open: self.workspace_picker_open,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:19475:            self.workspace_picker_open,
+
+# exact-candidate grep: set_add_busy uses
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-workspace/src/units/u163a/view.rs:607:    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+
+# exact-candidate grep: picker CommandKey/Escape subscriptions
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-workspace/src/units/u163a/view.rs:226:        subscriptions.push(cx.subscribe(&search_input, |view, input, event, cx| {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-workspace/src/units/u163a/view.rs:582:        subscriptions.push(cx.subscribe(&search_input, |view, input, event, cx| {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/ui-prelude/src/composer_view.rs:155:                cx.emit(ComposerInputEvent::CommandKey(menu_key.to_owned()));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/ui-prelude/src/composer_view.rs:162:            cx.emit(ComposerInputEvent::Escape(ComposerEscapeKey {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/ui-prelude/src/composer_view.rs:196:                        cx.emit(ComposerInputEvent::CommandKey("enter".to_owned()));

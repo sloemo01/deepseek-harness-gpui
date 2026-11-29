@@ -1,0 +1,13 @@
+# exact command shapes used (read-only validation; artifact paths abbreviated as $ART)
+mkdir -p $ART
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+cd /Users/devin/repos/deepseek-harness-gpui && git show -s --format='%H%n%ci%n%s' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n <patterns> 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/...
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path> | nl -ba | sed -n <range>
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+cd /Users/devin/repos/deepseek-harness && nl -ba <oracle-path> | sed -n <range>
+mkdir /tmp/dsh44-runtime-lock   # attempted once; failed because another lane owned it; never stolen
+$ART/extract-evidence.sh

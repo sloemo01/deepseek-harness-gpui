@@ -1,0 +1,20 @@
+2026-11-29T05:24Z extracted exact candidate/oracle line-numbered source excerpts with git show; no branch checkout or mutation
+2026-11-29T05:30Z wrote static-matrix.json and evidence.md from exact candidate/oracle excerpts
+
+Exact command forms used (repo paths abbreviated only in this prose; executed from absolute paths):
+- git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1^{commit}
+- git -C /Users/devin/repos/deepseek-harness rev-parse 4b399c39a6d1479cd84ca591b4d7c88e24d38a96^{commit}
+- git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path> | nl -ba | sed -n '<start>,<end>p' > excerpts/<name>.txt
+- git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path> | nl -ba | sed -n '<start>,<end>p' > excerpts/<name>.txt
+- git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'workspace_picker_open' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+- git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'set_add_busy' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust
+- git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'ComposerInputEvent::(CommandKey|Escape)|subscribe\(&search_input' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/crates/client/ui-workspace/src/units/u163a/view.rs rust/crates/ui-prelude/src/composer_view.rs
+- git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/crates/client/ui-workspace/src/units/u163a/view.rs rust/crates/ui-prelude/src/navigation.rs rust/apps/dsh-gpui/src/main.rs
+- shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+- stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+Runtime launch command (background, exact script path):
+- nohup python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/choose-workspace-picker/runtime_validate.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log & echo $! > runtime-driver.pid
+2026-11-29T05:32Z first runtime attempt reached launch but region metrics passed Popen object; fixed artifact driver shot() pid normalization and relaunched exact same validation script
+2026-11-29T05:34Z first seeded screenshot showed Preview Notice because backend settings were project-local; copied seed-settings.json to project/desktop-backend/settings.json as well and relaunched driver
+2026-11-29T05:36Z stopped waiting driver after repeated lock ownership by other lanes; no lock stolen; temporary runtime tree removed
+2026-11-29T05:37Z finalized result.json, runtime-results.json, runtime-lock-log.json, and evidence.md; verified JSON validity, no lane process tree, temp removed

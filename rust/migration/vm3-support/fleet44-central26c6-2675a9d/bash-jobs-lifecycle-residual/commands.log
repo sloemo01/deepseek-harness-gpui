@@ -1,0 +1,67 @@
+# Exact reproduction commands for the static evidence (run from any cwd)
+# Artifact setup
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/bash-jobs-lifecycle-residual/excerpts
+
+# Runtime-manifest and binary freshness checks actually run
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+
+# Commit/oracle checks actually run
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui merge-base --is-ancestor 26c6a2164e6d1a6b3c4324738349bd3e89f5338b 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+
+# Exact-candidate source reads (same line ranges preserved in excerpts/*.txt)
+
+# Production direct bash path reads (primary evidence added after production-path correction)
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/backend.rs | nl -ba | sed -n '1603,1656p;1658,1714p;2083,2255p;2257,2282p;2289,2342p;2343,2440p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/backend.rs | nl -ba | sed -n '2180,2227p;2330,2342p;2398,2419p'
+
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs | nl -ba | sed -n '767,778p;1041,1050p;913,940p;1394,1414p;1843,1855p;1928,1942p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs | nl -ba | sed -n '356,405p;471,502p;511,628p;679,701p;826,854p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs | nl -ba | sed -n '194,224p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/jobs/jobs-local/src/units/u039c/registry.rs | nl -ba | sed -n '729,752p;770,800p;837,865p;1152,1170p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/subprocess/subprocess-local/src/local.rs | nl -ba | sed -n '174,189p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/subprocess/subprocess/src/execution.rs | nl -ba | sed -n '53,65p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/backend.rs | nl -ba | sed -n '1526,1536p;3102,3115p;3189,3197p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh/src/desktop_remote.rs | nl -ba | sed -n '667,684p'
+
+# Oracle source reads
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/shell/tool-bash/src/index.ts | sed -n '303,338p;339,397p;414,435p;440,522p;528,568p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/shell/shell-env/src/index.ts | sed -n '174,205p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/shell/bash-local/src/index.ts | sed -n '100,106p;154,168p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/jobs/tool-jobs/src/index.ts | sed -n '313,432p;434,555p;571,615p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/jobs/tool-jobs/src/render.ts | sed -n '29,84p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/shell/tool-bash/src/background.ts | sed -n '43,64p;67,86p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/jobs/jobs-local/src/index.ts | sed -n '412,429p;481,498p;500,510p;512,544p;619,650p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/subprocess/subprocess/src/types.ts | sed -n '84,98p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/subprocess/subprocess-local/src/spawn.ts | sed -n '360,376p'
+
+# Mechanical fleet40/candidate continuity checks
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/jobs/jobs-local/src/units/u039c/registry.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/jobs/jobs-local/src/units/u039c/registry.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/subprocess/subprocess-local/src/local.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/subprocess/subprocess-local/src/local.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse b94d86436aaa20a324f00ddacd43788c1bc2ffb0:rust/crates/subprocess/subprocess/src/execution.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/subprocess/subprocess/src/execution.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs
+
+# Exact production-notice wiring negative checks actually run
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n deliver_settlement 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/web/src rust/apps/dsh-gpui/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n observe_inbox_claimed 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/web/src rust/apps/dsh-gpui/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n '\.registry\.subscribe' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/web/src rust/apps/dsh-gpui/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n on_user_message_logged 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/web/src rust/apps/dsh-gpui/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n plan_delivery 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/web/src rust/apps/dsh-gpui/src
+
+# Runtime serialization checks actually run; no dsh/dsh-gpui process was launched
+if test -d /tmp/dsh44-runtime-lock; then cat /tmp/dsh44-runtime-lock/owner; fi
+
+# Local artifact generation/validation
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/bash-jobs-lifecycle-residual/result.json

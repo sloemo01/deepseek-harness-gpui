@@ -1,0 +1,19 @@
+   552	    div()
+   553	        .flex()
+   554	        .flex_none()
+   555	        .w(px(SLOT_WIDTH))
+   556	        .h(px(SLOT_HEIGHT))
+   557	        .items_center()
+   558	        .justify_center()
+   559	}
+   560	
+   561	fn activity_marker(activity: SessionActivity, cx: &App) -> Option<AnyElement> {
+   562	    let p = cx.theme().palette;
+   563	    let color = match activity {
+   564	        SessionActivity::Idle => return None,
+   565	        SessionActivity::Running => {
+   566	            return Some(
+   567	                svg()
+   568	                    .path(icon_asset_path("loading-outline", IconWeight::Regular))
+   569	                    .size(px(10.0))
+   570	                    .text_color(p.alias_label_tertiary)

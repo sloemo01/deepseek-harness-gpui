@@ -1,0 +1,112 @@
+--- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:509-583 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+   509	fn highlighted_code_body(
+   510	    text: &str,
+   511	    language: Option<&str>,
+   512	    highlighter: &MarkdownSyntaxHighlighter,
+   513	    compact: bool,
+   514	    cx: &App,
+   515	) -> Option<AnyElement> {
+   516	    let lines = highlighter(text, language)?;
+   517	    let p = cx.theme().palette;
+   518	    let mut body = div()
+   519	        .px(px(16.0))
+   520	        .py(px(if compact { 8.0 } else { 16.0 }))
+   521	        .font_family("monospace")
+   522	        .text_size(px(if compact { 12.0 } else { 13.0 }))
+   523	        .line_height(px(if compact { 18.0 } else { 20.0 }))
+   524	        .text_color(p.alias_label_primary);
+   525	    for line in lines {
+   526	        let mut row = div()
+   527	            .flex()
+   528	            .flex_row()
+   529	            .min_h(px(if compact { 18.0 } else { 20.0 }))
+   530	            .whitespace_nowrap();
+   531	        if line.is_empty() {
+   532	            row = row.child(" ");
+   533	        }
+   534	        for span in line {
+   535	            let mut part = div().child(span.text);
+   536	            if let Some(color) = span.color.as_deref().and_then(highlight_color) {
+   537	                part = part.text_color(color);
+   538	            }
+   539	            row = row.child(part);
+   540	        }
+   541	        body = body.child(row);
+   542	    }
+   543	    Some(body.into_any_element())
+   544	}
+   545	
+   546	pub fn code_block(
+   547	    info: Option<&str>,
+   548	    text: &str,
+   549	    labels: Option<&MarkdownLabels>,
+   550	    compact: bool,
+   551	    cx: &App,
+   552	) -> AnyElement {
+   553	    code_block_with_highlighter(info, text, labels, compact, None, cx)
+   554	}
+   555	
+   556	pub fn code_block_with_highlighter(
+   557	    info: Option<&str>,
+   558	    text: &str,
+   559	    labels: Option<&MarkdownLabels>,
+   560	    compact: bool,
+   561	    highlighter: Option<&MarkdownSyntaxHighlighter>,
+   562	    cx: &App,
+   563	) -> AnyElement {
+   564	    let p = cx.theme().palette;
+   565	    let language = info.and_then(|info| info.split_whitespace().next());
+   566	    let body = if is_diff_fence_language(language) {
+   567	        diff_code_block(text, compact, cx)
+   568	    } else if let Some(highlighter) = highlighter
+   569	        && let Some(body) = highlighted_code_body(text, language, highlighter, compact, cx)
+   570	    {
+   571	        body
+   572	    } else {
+   573	        div()
+   574	            .px(px(16.0))
+   575	            .py(px(if compact { 8.0 } else { 16.0 }))
+   576	            .font_family("monospace")
+   577	            .text_size(px(if compact { 12.0 } else { 13.0 }))
+   578	            .line_height(px(if compact { 18.0 } else { 20.0 }))
+   579	            .text_color(p.alias_label_primary)
+   580	            .whitespace_nowrap()
+   581	            .child(text.trim_end_matches('\n').to_owned())
+   582	            .into_any_element()
+   583	    };
+--- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:849-883 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+   849	                Tag::TableCell => div()
+   850	                    .flex_1()
+   851	                    .min_w_0()
+   852	                    .px(px(if compact { 8.0 } else { 16.0 }))
+   853	                    .py(px(if compact { 4.0 } else { 10.0 }))
+   854	                    .text_size(px(if compact { 13.0 } else { 14.0 }))
+   855	                    .line_height(px(if compact { 20.0 } else { 24.0 }))
+   856	                    .child(styled_inline(
+   857	                        inline,
+   858	                        ElementId::named_usize("markdown-table-cell", node.source.start),
+   859	                        handler,
+   860	                    ))
+   861	                    .into_any_element(),
+   862	                Tag::FootnoteDefinition(_) => div().into_any_element(),
+   863	                _ => div()
+   864	                    .text_size(px(if compact { 13.0 } else { 14.0 }))
+   865	                    .line_height(px(if compact { 20.0 } else { 24.0 }))
+   866	                    .child(styled_inline(
+   867	                        inline,
+   868	                        ElementId::named_usize("markdown-inline", node.source.start),
+   869	                        handler,
+   870	                    ))
+   871	                    .into_any_element(),
+   872	            }
+   873	        }
+   874	        MarkdownKind::Text(text) => div().child(text.clone()).into_any_element(),
+   875	        MarkdownKind::InlineCode(code) => div()
+   876	            .font_family("monospace")
+   877	            .bg(p.alias_markdown_inline_code)
+   878	            .border(px(0.5))
+   879	            .border_color(p.alias_border_l1)
+   880	            .rounded(px(4.0))
+   881	            .px(px(5.0))
+   882	            .child(code.clone())
+   883	            .into_any_element(),

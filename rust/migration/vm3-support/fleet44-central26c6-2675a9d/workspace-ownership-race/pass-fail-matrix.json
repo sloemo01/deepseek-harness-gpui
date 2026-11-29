@@ -1,0 +1,75 @@
+{
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "lane": "workspace-ownership-race",
+  "rows": [
+    {
+      "check": "binary freshness",
+      "evidence": "runtime-result.json binary_verification when available",
+      "oracle_expected": "manifest candidate_commit exact; sha256 and size match before launch",
+      "runtime_status": "pass"
+    },
+    {
+      "candidate_evidence": "correct controller uses per-session claim ordering; production backend additionally uses a global async mutex at rust/apps/web/src/backend.rs:4463",
+      "check": "same-process concurrent create duplicate prevention",
+      "oracle_expected": "same named blank create claims are ordered; all overlapping creates resolve one identity rather than duplicates",
+      "runtime_status": "pass-runtime",
+      "static_status": "pass-limited"
+    },
+    {
+      "candidate_evidence": "backend direct path mints on AlreadyOwned at rust/apps/web/src/backend.rs:4395-4399; kernel flock exists in u020b",
+      "check": "cross-process writer ownership on blank create",
+      "oracle_expected": "named blank Session written by another owner stays unchanged and response mints a replacement",
+      "runtime_status": "pass-runtime-limited",
+      "static_status": "pass-limited"
+    },
+    {
+      "candidate_evidence": "production endpoint bypasses resolver (backend.rs:5429-5438) and append_events maps cold resume failure to session/unavailable (backend.rs:3476-3482)",
+      "check": "cross-process rename while writer held",
+      "oracle_expected": "resolve owning Agent and return RemoteError session/writer-held with sessionId",
+      "oracle_refs": [
+        "packages/api/session-controller/src/commands.ts:202-218",
+        "packages/api/session-controller/src/agent.ts:200-202"
+      ],
+      "runtime_status": "fail-runtime: observed session/unavailable, expected session/writer-held",
+      "static_status": "fail"
+    },
+    {
+      "candidate_evidence": "production create publishes LiveSession before explicit flush and never rolls back attachment on flush failure (backend.rs:4522-4531); correct-host activation failure removes maps but does not close persistence writer (u002/live.rs:898-927)",
+      "check": "writer ownership lifecycle/rollback",
+      "oracle_expected": "creation/resume setup is rollback-covered and every acquired write handle closes before failure is visible",
+      "oracle_refs": [
+        "packages/core/agent/src/index.ts:182-195",
+        "packages/api/session-controller/src/agent.ts:404-412"
+      ],
+      "runtime_status": "not-directly-forceable-without-fault-injection",
+      "static_status": "fail"
+    },
+    {
+      "candidate_evidence": "u002/agent.rs:620-640 resumes/activates first and checks blankness only after an Agent exists; u002/live.rs:880-920 publishes in activate_session",
+      "check": "blankness recheck timing",
+      "oracle_expected": "blankness rechecked in pre-publication setup under writer ownership; a raced nonblank session is not published",
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:404-412"
+      ],
+      "runtime_status": "not-exercised: requires a same-identity turn/start race",
+      "static_status": "fail"
+    },
+    {
+      "candidate_evidence": "u020b/mod.rs:1075-1144 performs flock and inode/device verification",
+      "check": "kernel lease primitive",
+      "oracle_expected": "nonblocking exclusive kernel lock; inode/device verification; close/process death releases",
+      "oracle_refs": [
+        "packages/session/session-persistence-jsonl/src/lease.ts:90-134"
+      ],
+      "runtime_status": "pass-runtime-relaunch",
+      "static_status": "pass"
+    },
+    {
+      "candidate_evidence": "POSIX flock is process-held; backend resolves reusable blank cold session",
+      "check": "relaunch after abrupt owner death reuses blank prior session",
+      "oracle_expected": "kernel lock disappears with dead owner; relaunch reuses blank prior session without duplication",
+      "runtime_status": "pass-runtime",
+      "static_status": "pass-limited"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+    "fleet40_blob": "ed855b27ccea6f554e092411e8f6b2451654bcd4",
+    "candidate_blob": "ed855b27ccea6f554e092411e8f6b2451654bcd4",
+    "unchanged": true
+  },
+  {
+    "path": "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs",
+    "fleet40_blob": "7d3a67d736fcd4015daf5ee358151fa57f3a92a7",
+    "candidate_blob": "8a1f1478ca21ec66a9ee3f7159fdfa2f31d15edd",
+    "unchanged": false
+  },
+  {
+    "path": "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs",
+    "fleet40_blob": "2ad5d48e5d37116750c347a63480f2bfb20d1739",
+    "candidate_blob": "2ad5d48e5d37116750c347a63480f2bfb20d1739",
+    "unchanged": true
+  },
+  {
+    "path": "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs",
+    "fleet40_blob": "cd1245d44d2d9c84df998c51c0eae428ea1c93ec",
+    "candidate_blob": "cd1245d44d2d9c84df998c51c0eae428ea1c93ec",
+    "unchanged": true
+  },
+  {
+    "path": "rust/crates/subprocess/subprocess-local/src/local.rs",
+    "fleet40_blob": "1524c339a0a55b3aee10fc07031f2c24709b18ee",
+    "candidate_blob": "1524c339a0a55b3aee10fc07031f2c24709b18ee",
+    "unchanged": true
+  },
+  {
+    "path": "rust/crates/subprocess/subprocess/src/execution.rs",
+    "fleet40_blob": "0de1b81fc0d149f95475b6ee697b7fdb60690d6e",
+    "candidate_blob": "0de1b81fc0d149f95475b6ee697b7fdb60690d6e",
+    "unchanged": true
+  }
+]

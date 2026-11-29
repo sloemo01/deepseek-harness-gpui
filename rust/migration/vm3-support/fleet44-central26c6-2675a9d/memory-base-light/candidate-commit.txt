@@ -1,0 +1,4 @@
+object_type=commit
+commit=2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+committer_date=2026-11-28T21:19:30-08:00
+subject=Fix central26 integration compile validation

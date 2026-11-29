@@ -1,0 +1,10 @@
+{
+  "production_background_result_value": {
+    "kind": "background",
+    "jobId": "bash-example",
+    "cwd": "/tmp/workspace"
+  },
+  "oracle_render": "started background job bash-example",
+  "production_render_derived_from_backend_rs_1607_1656": "(no output)\n[exit code: 0]",
+  "derivation": "value has no stdout/stderr text, so body becomes (no output); signal is absent and exitCode is absent rather than Some(0), so the exit-code marker branch fires and unwrap_or_default renders 0. kind=='background' is never inspected."
+}

@@ -1,0 +1,71 @@
+     1	//! Shared menu actions displayed in the reference and included in conflicts.
+     2	
+     3	use std::collections::BTreeSet;
+     4	
+     5	use dsh_ui_prelude::Locale;
+     6	
+     7	use super::{Chord, Group, copy::message};
+     8	
+     9	#[derive(Clone, Debug, PartialEq, Eq)]
+    10	pub struct FixedCommand {
+    11	    pub id: &'static str,
+    12	    pub label_key: &'static str,
+    13	    pub label: &'static str,
+    14	    pub keys: Vec<&'static str>,
+    15	    pub bindings: Vec<Chord>,
+    16	    pub group: Group,
+    17	}
+    18	
+    19	fn binding(code: &str) -> Chord {
+    20	    Chord {
+    21	        code: code.into(),
+    22	        second_code: None,
+    23	        modifiers: BTreeSet::new(),
+    24	    }
+    25	}
+    26	
+    27	/// Describe shared menu actions for display and conflict checking.
+    28	pub fn fixed_commands(locale: Locale) -> Vec<FixedCommand> {
+    29	    [
+    30	        (
+    31	            "move",
+    32	            vec!["↑", "↓"],
+    33	            vec![binding("ArrowUp"), binding("ArrowDown")],
+    34	        ),
+    35	        ("select", vec!["Enter"], vec![binding("Enter")]),
+    36	        ("dismiss", vec!["Esc"], vec![binding("Escape")]),
+    37	    ]
+    38	    .into_iter()
+    39	    .map(|(key, keys, bindings)| FixedCommand {
+    40	        id: match key {
+    41	            "move" => "fixed.move",
+    42	            "select" => "fixed.select",
+    43	            _ => "fixed.dismiss",
+    44	        },
+    45	        label_key: key,
+    46	        label: message(locale, key),
+    47	        keys,
+    48	        bindings,
+    49	        group: Group::Menus,
+    50	    })
+    51	    .collect()
+    52	}
+    53	
+    54	#[cfg(test)]
+    55	mod tests {
+    56	    use super::*;
+    57	
+    58	    #[test]
+    59	    fn fixed_commands_match_the_product_menu_reservations() {
+    60	        let rows = fixed_commands(Locale::En);
+    61	        assert_eq!(
+    62	            rows.iter().map(|row| row.id).collect::<Vec<_>>(),
+    63	            ["fixed.move", "fixed.select", "fixed.dismiss"]
+    64	        );
+    65	        assert_eq!(rows[0].label, "Move menu selection");
+    66	        assert_eq!(rows[0].keys, ["↑", "↓"]);
+    67	        assert_eq!(rows[1].bindings[0].code, "Enter");
+    68	        assert_eq!(rows[2].bindings[0].code, "Escape");
+    69	        assert!(rows.iter().all(|row| row.group == Group::Menus));
+    70	    }
+    71	}

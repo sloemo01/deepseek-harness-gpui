@@ -1,0 +1,44 @@
+    66	  // A fold batch owns layout and scrolling until it lands: at the tail for own input or a following
+    67	  // reader, otherwise with the reader's content still. Growth consumes any room the landing installed.
+    68	  const cancelPendingFollow = useCallback(() => { viewport.motion.cancelInput() }, [viewport])
+    69	
+    70	  const processContent = useCallback(() => {
+    71	    const current = content.current.input
+    72	    if (!current.isOpen && !content.current.opened) return
+    73	    const previous = content.current.applied
+    74	    const steeringInput = current.steeringId !== null && current.steeringId !== previous?.steeringId
+    75	      && current.steeringId !== previous?.submissionId
+    76	    const submissionInput = current.submissionId !== null && current.submissionId !== previous?.submissionId
+    77	      && current.submissionId !== previous?.steeringId
+    78	    const ownInput = (current.lastIsUser && current.lastKey !== previous?.lastKey) || steeringInput || submissionInput
+    79	    if (reading.pending && !ownInput) return
+    80	    content.current.applied = current
+    81	    if (current.isOpen && !content.current.opened) {
+    82	      content.current.opened = true
+    83	      navigation.reset()
+    84	      reading.restore()
+    85	      return
+    86	    }
+    87	    if (ownInput) {
+    88	      navigation.cancel()
+    89	      if (current.deferCompletedTurns && reading.followInputFold(true)) return
+    90	      // Steering lands at once: the running Turn keeps streaming above its echo, and that growth would push
+    91	      // the echo down under a native animation.
+    92	      const steering = steeringInput || (submissionInput && current.submissionSteers)
+    93	      reading.followTail(current.deferCompletedTurns && !steering ? 'smooth' : 'instant')
+    94	      return
+    95	    }
+    96	    if (navigation.contentCommitted()) {
+    97	      navigation.reconcile()
+    98	      return
+    99	    }
+   100	    const tipChanged = previous === null || current.isOpen !== previous.isOpen
+   101	      || current.firstSeq !== previous.firstSeq || current.lastKey !== previous.lastKey
+   102	      || current.order.length !== previous.order.length || current.running !== previous.running
+   103	      || current.steeringId !== previous.steeringId || current.submissionId !== previous.submissionId
+   104	    if (tipChanged && reading.followingTail) {
+   105	      navigation.cancel()
+   106	      if (current.deferCompletedTurns && reading.followInputFold(false)) return
+   107	      reading.followTail()
+   108	    } else navigation.reconcile()
+   109	  }, [reading, navigation])

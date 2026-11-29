@@ -1,0 +1,126 @@
+  8150	        let first = backend.session_create(request.clone()).await.unwrap();
+  8151	        let second = backend.session_create(request).await.unwrap();
+  8152	        assert_eq!(first["sessionId"], json!("session-blank"));
+  8153	        assert_eq!(second, first);
+  8154	        let sessions = backend.session_list().await.unwrap();
+  8155	        assert_eq!(
+  8156	            sessions["items"]
+  8157	                .as_array()
+  8158	                .unwrap()
+  8159	                .iter()
+  8160	                .filter(|row| row["sessionId"] == json!("session-blank"))
+  8161	                .count(),
+  8162	            1
+  8163	        );
+  8164	        std::fs::remove_dir_all(root).unwrap();
+  8165	    }
+  8166	
+  8167	    #[tokio::test]
+  8168	    async fn commands_execute_feedback_logs_oracle_lifecycle_and_feedback_event() {
+  8169	        let (backend, session_id, root) = backend_with_session().await;
+  8170	        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+  8171	
+  8172	        let executed = dispatcher
+  8173	            .invoke(commands_request(
+  8174	                "execute",
+  8175	                json!({
+  8176	                    "agentId": session_id,
+  8177	                    "line": "/feedback focused lane proof",
+  8178	                    "submittedAttachments": [],
+  8179	                }),
+  8180	            ))
+  8181	            .await
+  8182	            .expect("commands/execute dispatches");
+  8183	        assert_eq!(executed["result"]["kind"], json!("success"));
+  8184	        assert_eq!(
+  8185	            executed["result"]["text"],
+  8186	            json!(format!(
+  8187	                "Feedback recorded for session {session_id}\nAnonymous user: anonymous."
+  8188	            ))
+  8189	        );
+  8190	        assert!(executed["result"]["sourceEventSeq"].is_number());
+  8191	
+  8192	        let (_header, events) = backend
+  8193	            .read_session(&session_id)
+  8194	            .await
+  8195	            .expect("read session");
+  8196	        let kinds = events
+  8197	            .iter()
+  8198	            .map(|event| event.kind.as_str())
+  8199	            .collect::<Vec<_>>();
+  8200	        assert!(
+  8201	            kinds.contains(&"command/run"),
+  8202	            "missing command/run: {kinds:?}"
+  8203	        );
+  8204	        assert!(
+  8205	            kinds.contains(&"command/done"),
+  8206	            "missing command/done: {kinds:?}"
+  8207	        );
+  8208	        assert!(
+  8209	            kinds.contains(&"feedback"),
+  8210	            "missing feedback event: {kinds:?}"
+  8211	        );
+  8212	        let feedback = events
+  8213	            .iter()
+  8214	            .find(|event| event.kind == "feedback")
+  8215	            .expect("feedback event");
+  8216	        assert_eq!(feedback.data["text"], json!("focused lane proof"));
+  8217	        let done = events
+  8218	            .iter()
+  8219	            .find(|event| event.kind == "command/done")
+  8220	            .expect("command done");
+  8221	        assert_eq!(done.data["kind"], json!("success"));
+  8222	
+  8223	        let _ = std::fs::remove_dir_all(root);
+  8224	    }
+  8225	
+  8226	    #[tokio::test]
+  8227	    async fn commands_execute_export_permission_plan_and_goal_write_durable_state() {
+  8228	        let (backend, session_id, root) = backend_with_session().await;
+  8229	        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+  8230	        async fn execute(
+  8231	            dispatcher: &TypertGatewayDispatcher,
+  8232	            session_id: &str,
+  8233	            line: &str,
+  8234	        ) -> Value {
+  8235	            dispatcher
+  8236	                .invoke(commands_request(
+  8237	                    "execute",
+  8238	                    json!({
+  8239	                        "agentId": session_id,
+  8240	                        "line": line,
+  8241	                        "submittedAttachments": [],
+  8242	                    }),
+  8243	                ))
+  8244	                .await
+  8245	                .expect("commands/execute dispatches")
+  8246	        }
+  8247	
+  8248	        let exported = execute(&dispatcher, &session_id, "/export").await;
+  8249	        assert_eq!(exported["result"]["kind"], json!("success"));
+  8250	        assert_eq!(
+  8251	            exported["result"]["text"],
+  8252	            json!("Session log download requested.")
+  8253	        );
+  8254	        let export_path = execute(&dispatcher, &session_id, "/export elsewhere.zip").await;
+  8255	        assert_eq!(export_path["result"]["kind"], json!("error"));
+  8256	        assert_eq!(
+  8257	            export_path["result"]["text"],
+  8258	            json!("The Web /export command does not accept a path.")
+  8259	        );
+  8260	
+  8261	        let permission = execute(&dispatcher, &session_id, "/permission danger-full-access").await;
+  8262	        assert_eq!(permission["result"]["kind"], json!("success"));
+  8263	        assert_eq!(
+  8264	            permission["result"]["text"],
+  8265	            json!("preset danger-full-access")
+  8266	        );
+  8267	        let unknown_permission = execute(&dispatcher, &session_id, "/permission impossible").await;
+  8268	        assert_eq!(unknown_permission["result"]["kind"], json!("error"));
+  8269	
+  8270	        let plan = execute(&dispatcher, &session_id, "/plan").await;
+  8271	        assert_eq!(plan["result"]["kind"], json!("success"));
+  8272	        assert_eq!(
+  8273	            plan["result"]["text"],
+  8274	            json!("Plan mode on. Use /plan off to leave.")
+  8275	        );

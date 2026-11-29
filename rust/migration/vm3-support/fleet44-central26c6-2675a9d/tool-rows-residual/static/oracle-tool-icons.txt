@@ -1,0 +1,41 @@
+    46	const TOOL_VARIANTS: Record<string, ToolRowVariant> = {
+    47	  bash: 'bash',
+    48	  // The PowerShell twin is a shell tool: the bash row family (icon, colors)
+    49	  // with its own title from TOOL_TITLE_KEYS, not the generic `others` row.
+    50	  pwsh: 'bash',
+    51	  read: 'read',
+    52	  // read_image is a single-file read: the same browse icon and the same openable
+    53	  // path summary (FILE_PATH_VARIANTS covers `read`), with its own title key below.
+    54	  // Left unclassified it falls to `others`, which titles the row generically and
+    55	  // derives no filePath — so the path the row advertises as openable never is.
+    56	  read_image: 'read',
+    57	  web_fetch: 'read',
+    58	  web_search: 'search',
+    59	  grep: 'search',
+    60	  glob: 'search',
+    61	  write: 'write',
+    62	  edit: 'edit',
+    63	  apply_patch: 'edit',
+    64	  run_code: 'code',
+    65	  cua_run_code: 'code',
+    66	  cordis_package_inspect: 'read',
+    67	  cordis_runtime_inspect: 'read',
+    68	  // The three run-control verbs take one package id and produce a receipt, so
+    69	  // the generic row is the decided intent, not an unclassified default: there is
+    70	  // no program to show (that is `cordis_define`'s card) and no file to open. The
+    71	  // id lands in the summary slot, and the titles below name the act.
+    72	  cordis_run: 'others',
+    73	  cordis_stop: 'others',
+    74	  cordis_undefine: 'others',
+    75	}
+
+    17	/** Variant leading icons (figma table); all glyphs render at 14 inside the 16px leading box. */
+    18	const VARIANT_ICONS: Record<ToolRowVariant, ReactNode> = {
+    19	  search: <IconSearchOutlineRegular size={14} />,
+    20	  read: <IconBrowseOutlineRegular size={14} />,
+    21	  bash: <IconApiOutlineRegular size={14} />,
+    22	  write: <IconEditOutlineRegular size={14} />,
+    23	  edit: <IconEditOutlineRegular size={14} />,
+    24	  code: <IconCodeOutlineRegular size={14} />,
+    25	  others: <IconSparkleRegular size={14} />,
+    26	}

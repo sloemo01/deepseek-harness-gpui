@@ -1,0 +1,56 @@
+   270	                "z" if shortcut && !mods.alt => {
+   271	                    changed = if mods.shift {
+   272	                        self.draft.redo()
+   273	                    } else {
+   274	                        self.draft.undo()
+   275	                    };
+   276	                    false
+   277	                }
+   278	                "y" if !mac && shortcut && !mods.alt && !mods.shift => {
+   279	                    changed = self.draft.redo();
+   280	                    false
+   281	                }
+   282	                "c" | "x" if shortcut && !mods.alt && !mods.shift => {
+   283	                    let selection = self.draft.selection();
+   284	                    if !selection.is_empty() {
+   285	                        cx.write_to_clipboard(ClipboardItem::new_string(
+   286	                            self.draft.text()[selection].to_owned(),
+   287	                        ));
+   288	                        if key == "x" {
+   289	                            changed = self.draft.delete(Motion::Left);
+   290	                        }
+   291	                    }
+   292	                    false
+   293	                }
+   294	                "v" if shortcut && !mods.alt && !mods.shift => {
+   295	                    if let Some(item) = cx.read_from_clipboard() {
+   296	                        let images = item
+   297	                            .entries()
+   298	                            .iter()
+   299	                            .filter_map(|entry| match entry {
+   300	                                ClipboardEntry::Image(image) => Some(ComposerClipboardImage {
+   301	                                    media_type: image.format.mime_type().to_owned(),
+   302	                                    bytes: image.bytes.clone(),
+   303	                                }),
+   304	                                ClipboardEntry::String(_) => None,
+   305	                            })
+   306	                            .collect::<Vec<_>>();
+   307	                        if !images.is_empty() {
+   308	                            cx.emit(ComposerInputEvent::PasteImages(images));
+   309	                        }
+   310	                        if let Some(text) = item.text() {
+   311	                            changed = self.draft.insert(&text);
+   312	                        }
+   313	                    }
+   314	                    false
+   315	                }
+   316	                _ => return,
+   317	            };
+   318	            if !vertical {
+   319	                self.edited(changed, cx);
+   320	            }
+   321	        }
+   322	        window.prevent_default();
+   323	        // A completion menu owns this Enter, but the menu itself is rendered by
+   324	        // the InputBar parent. Let that parent see the key instead of consuming
+   325	        // it here; ordinary editing/submission keys still stop at the editor.

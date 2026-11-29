@@ -1,0 +1,145 @@
+{
+  "samples": 99,
+  "tree": {
+    "first_kb": 69552,
+    "last_kb": 318592,
+    "peak_kb": 973024,
+    "peak_at": "2026-11-29T05:26:55.080634Z",
+    "peak_processes": [
+      {
+        "pid": 36418,
+        "ppid": 36417,
+        "rss_kb": 84112,
+        "class": "dsh-gpui"
+      },
+      {
+        "pid": 36421,
+        "ppid": 36418,
+        "rss_kb": 15184,
+        "class": "dsh-host"
+      },
+      {
+        "pid": 36428,
+        "ppid": 36421,
+        "rss_kb": 208848,
+        "class": "node-materializer"
+      },
+      {
+        "pid": 36529,
+        "ppid": 36428,
+        "rss_kb": 664880,
+        "class": "npm-install"
+      }
+    ],
+    "final45_growth_kb": 96
+  },
+  "classes": {
+    "dsh-host": {
+      "first_kb": 15184,
+      "last_kb": 53440,
+      "peak_kb": 53456,
+      "pid_count": 1,
+      "pids": [
+        36421
+      ]
+    },
+    "dsh-gpui": {
+      "first_kb": 52032,
+      "last_kb": 90768,
+      "peak_kb": 90768,
+      "pid_count": 1,
+      "pids": [
+        36418
+      ]
+    },
+    "node-materializer": {
+      "first_kb": 2336,
+      "last_kb": 470128,
+      "peak_kb": 472672,
+      "pid_count": 1,
+      "pids": [
+        36428
+      ]
+    },
+    "npm-install": {
+      "first_kb": 65904,
+      "last_kb": 664880,
+      "peak_kb": 664880,
+      "pid_count": 1,
+      "pids": [
+        36529
+      ]
+    },
+    "node-worker": {
+      "first_kb": 178464,
+      "last_kb": 174384,
+      "peak_kb": 277984,
+      "pid_count": 2,
+      "pids": [
+        37818,
+        37826
+      ]
+    }
+  },
+  "node_related": {
+    "node-worker": {
+      "pid_count": 2,
+      "pids": [
+        37818,
+        37826
+      ],
+      "peak_kb": 277984,
+      "last_kb": 174384
+    },
+    "node-materializer": {
+      "pid_count": 1,
+      "pids": [
+        36428
+      ],
+      "peak_kb": 472672,
+      "last_kb": 470128
+    },
+    "npm-install": {
+      "pid_count": 1,
+      "pids": [
+        36529
+      ],
+      "peak_kb": 664880,
+      "last_kb": 664880
+    }
+  },
+  "worker_restart_observation": {
+    "node_worker_pid_count": 2,
+    "node_worker_pids": [
+      37818,
+      37826
+    ],
+    "simultaneous_node_worker_peak": 2,
+    "simultaneous_node_related_peak": 2
+  },
+  "post_cleanup_verification": {
+    "checked_at": "2026-11-29T05:29:10Z",
+    "observed_pids": [
+      36418,
+      36421,
+      36428,
+      36529,
+      37818,
+      37826
+    ],
+    "remaining_processes": 0,
+    "note": "ps output had headers only; launch-meta remaining_after_cleanup=[36418] was a zombie/reaping artifact because post-run ps found no process rows."
+  },
+  "derived": {
+    "tree_last_mib": 311.1,
+    "tree_peak_mib": 950.2,
+    "dsh_gpui_last_mib": 88.6,
+    "dsh_host_last_mib": 52.2,
+    "node_worker_last_mib": 170.3,
+    "node_worker_share_last_percent": 54.7,
+    "npm_install_peak_mib": 649.3,
+    "node_materializer_peak_mib": 461.6,
+    "node_worker_aggregate_peak_mib": 271.5,
+    "steady_tree_multiple_of_150_mib_budget": 2.07
+  }
+}

@@ -1,0 +1,51 @@
+    70	    this.store.update((state) => { state.status = 'saving'; state.error = null })
+    71	    try {
+    72	      await this.scope.set(WELCOME_NOTICE_ACK_FIELD, WELCOME_NOTICE_VERSION)
+    73	    } finally {
+    74	      this.saving = false
+    75	    }
+    76	    this.derive()
+    77	    const { acknowledged } = this.store.getSnapshot()
+    78	    if (!acknowledged) {
+    79	      this.store.update((state) => {
+    80	        state.status = 'error'
+    81	        state.error = 'the acknowledgement did not persist'
+    82	      })
+    83	    }
+    84	    return acknowledged
+    85	  }
+    86	
+    87	  /** Stop following the scope. */
+    88	  dispose(): void {
+    89	    this.following?.()
+    90	    this.following = undefined
+    91	  }
+    92	
+    93	  private derive(): void {
+    94	    if (this.saving) return
+    95	    const scope = this.scope.getSnapshot()
+    96	    switch (scope.status) {
+    97	      case 'loading':
+    98	        this.store.update((state) => { state.status = 'loading'; state.error = null })
+    99	        return
+   100	      case 'unavailable':
+   101	        this.store.update((state) => {
+   102	          state.status = 'error'
+   103	          state.acknowledged = false
+   104	          state.error = 'welcome acknowledgement settings are unavailable'
+   105	        })
+   106	        return
+   107	      case 'ready': {
+   108	        const acknowledged = scope.value?.[WELCOME_NOTICE_ACK_FIELD] === WELCOME_NOTICE_VERSION
+   109	        this.store.update((state) => {
+   110	          state.status = 'ready'
+   111	          state.acknowledged = acknowledged
+   112	          state.error = null
+   113	        })
+   114	        return
+   115	      }
+   116	      /* v8 ignore next -- every current settings scope status is handled above */
+   117	      default: return assertNever(scope.status)
+   118	    }
+   119	  }
+   120	}

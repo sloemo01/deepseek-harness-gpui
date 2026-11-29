@@ -1,0 +1,81 @@
+   150	}
+   151	
+   152	/** Upload concurrency while the Host sends no limit; the value the Client used before the field moved to the Host. */
+   153	const ABSENT_UPLOAD_LIMIT = 2
+   154	
+   155	/** Scope-addressed conversation service (root singleton, provided as `conversation`). */
+   156	export class ConversationController extends Service implements IConversation {
+   157	  /** The per-session input machine registry (SessionInputResolver face). */
+   158	  readonly input: SessionInputResolver
+   159	  /** The per-session composer-block registry. */
+   160	  readonly blocks: ComposerBlocks
+   161	  /** Live upload state per draft that uploads when added: every file draft and every uploaded image draft. */
+   162	  readonly fileUploads: SnapshotStore<Record<string, DraftFileUpload>> = createSnapshotStore<Record<string, DraftFileUpload>>({})
+   163	  private readonly draftAttachments = new Map<DraftAttachmentId, ComposerAttachment>()
+   164	  private readonly fileUploadOperations = new Map<DraftAttachmentId, {
+   165	    readonly controller: AbortController
+   166	    readonly done: Promise<void>
+   167	  }>()
+   168	  private readonly pendingFileUploads = new Set<Promise<void>>()
+   169	  private readonly fileUploadQueue: Array<{
+   170	    readonly run: () => Promise<void>
+   171	    readonly settle: () => void
+   172	  }> = []
+   173	  private activeFileUploads = 0
+   174	  private readonly maxConcurrentFileUploads: ObservableSnapshot<number | undefined>
+   175	
+   176	  /**
+   177	   * @param ctx - owning root context (the plugin apply context; the service
+   178	   * registers itself and follows that fiber's lifetime).
+   179	   * @param config - carries the SessionInputResolver and composer-block registry
+   180	   * constructed by the plugin apply (the same instances the slot inject
+   181	   * factories close over).
+   182	   */
+   183	  constructor(ctx: Context, config: {
+   184	    input: SessionInputResolver
+   185	    blocks: ComposerBlocks
+   186	    /** Live upload concurrency limit, absent until the Host sends one; a raised limit starts queued uploads at once. */
+   187	    maxConcurrentFileUploads: ObservableSnapshot<number | undefined>
+   188	  }) {
+   189	    super(ctx, 'conversation')
+   190	    this.input = config.input
+   191	    this.blocks = config.blocks
+   192	    this.maxConcurrentFileUploads = config.maxConcurrentFileUploads
+   193	    ctx.effect(() => config.maxConcurrentFileUploads.subscribe(() => { this.pumpFileUploads() }), 'conversation: upload concurrency')
+   194	    ctx.effect(() => async () => {
+   195	      const operations = [...this.fileUploadOperations.values()]
+   196	      for (const operation of operations) operation.controller.abort()
+   197	      await Promise.allSettled([...this.pendingFileUploads])
+   198	      this.fileUploadOperations.clear()
+   199	      this.fileUploadQueue.length = 0
+   200	      for (const attachment of this.draftAttachments.values()) {
+   201	        if (attachment.kind === 'image') revokePreview(attachment.previewUrl)
+   202	      }
+   203	      this.draftAttachments.clear()
+   204	      this.fileUploads.set({})
+   205	    }, 'conversation draft attachments')
+   206	  }
+   207	
+   208	  /**
+   209	   * Send a prompt into the scoped session. Business failures also land in the
+   210	   * session snapshot's promptError (object-layer state); the rejection here
+   211	   * exists for caller choreography (the composer restores the draft on it).
+   212	   * @param text - prompt text, sent verbatim as one text block.
+   213	   */
+   214	  async send(text: string): Promise<void> {
+   215	    const session = this.scopedSession('send')
+   216	    const result = await session.prompt([{ type: 'text', text }], 'queue')
+   217	    if (!result.ok) throw new Error(`conversation.send failed: ${result.error.code}: ${result.error.message}`)
+   218	  }
+   219	
+   220	  /**
+   221	   * Submit ordered draft attachments with text through one host admission. A
+   222	   * local submission echo is registered first and enters the session snapshot
+   223	   * once the Host accepts the prompt; serialization and the prompt round-trip
+   224	   * start after the browser can paint the composer's sending state. The
+   225	   * outcome is success as soon as the Host accepts the prompt, which an Inbox
+   226	   * row carrying the request id can show before the receipt. The echo's
+   227	   * observed retirement seeds admitted image previews into the durable cache
+   228	   * and removes every attachment from the draft registry; an accepted prompt
+   229	   * whose echo retires unobserved also releases them. Until the Host accepts
+   230	   * the prompt, every attachment remains registered for the composer.

@@ -1,0 +1,103 @@
+{
+  "artifacts": {
+    "evidence": "evidence.md",
+    "exact_commands": "logs/exact-commands.log",
+    "oracle_excerpts": "excerpts/oracle-typescript-4b399c39.txt",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "prepared_runtime_driver": "slash_runtime_driver.py",
+    "runtime_lock_contention": "runtime-lock-contention.json",
+    "rust_excerpts": "excerpts/rust-candidate-2675a9d.txt",
+    "static_analysis": "static-analysis.json"
+  },
+  "binary_freshness": {
+    "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+    "candidate_commit_match": true,
+    "dsh_gpui_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "dsh_sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "manifest": "logs/build-manifest.json",
+    "verification": "logs/binary-verification.json"
+  },
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "completed_at": "2026-11-29T05:41:06.528440Z",
+  "defect_count": 4,
+  "defects": [
+    {
+      "fleet40_overlap": "residual",
+      "id": "D1",
+      "summary": "typed slash fallback does not strong-wait the command catalog and can leak literal command text as a prompt; catalog failure is cached as empty and later leaks"
+    },
+    {
+      "fleet40_overlap": "residual",
+      "id": "D2",
+      "summary": "claimed command mode is not used as the slash trigger guard, so slash-like arguments can reopen the menu and hijack Enter"
+    },
+    {
+      "fleet40_overlap": "residual-changed",
+      "id": "D3",
+      "summary": "empty/no-highlight menu keyboard arbitration is still wrong: the candidate's nonempty-cache Enter fix is stale-render dependent, and empty menus swallow navigation keys instead of auto-closing"
+    },
+    {
+      "fleet40_overlap": "residual-narrowed",
+      "id": "D4",
+      "summary": "input-claim dispatch retention/admission handling is substantially fixed, but detached bare-command admission misses remain silent because Ok(false) is ignored"
+    }
+  ],
+  "fleet40_overlap": {
+    "fixed": [],
+    "new": [],
+    "residual": [
+      "D1",
+      "D2"
+    ],
+    "residual_changed_or_narrowed": [
+      "D3",
+      "D4"
+    ],
+    "stale": []
+  },
+  "lane": "slash-enter-execution-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "conclusion": "No slash-lane GUI process was launched because the serialized lock was continuously owned. Static exact-candidate evidence is unaffected; no runtime pass/fail claims are made.",
+    "lane_watcher_pid": 52681,
+    "launch_attempted": false,
+    "launch_time": "",
+    "lock": "/tmp/dsh44-runtime-lock",
+    "observations": [
+      {
+        "at": "2026-11-29T05:33:41Z",
+        "owner": "streaming-autoscroll-residual",
+        "pid": 53808
+      },
+      {
+        "at": "2026-11-29T05:35:43Z",
+        "owner": "streaming-autoscroll-residual",
+        "pid": 61879
+      },
+      {
+        "at": "2026-11-29T05:36:46Z",
+        "owner": "streaming-autoscroll-residual",
+        "pid": 65828
+      },
+      {
+        "at": "2026-11-29T05:37:53Z",
+        "owner": "streaming-autoscroll-residual",
+        "pid": 71944
+      },
+      {
+        "at": "2026-11-29T05:40:18Z",
+        "note": "owner python and child dsh-gpui were still running",
+        "owner": "streaming-autoscroll-residual",
+        "pid": 71944
+      }
+    ],
+    "policy": "atomic mkdir lock required before any dsh/dsh-gpui launch; never steal another lane lock",
+    "recorded_at": "2026-11-29T05:41:06.528440Z",
+    "screenshot_time": "",
+    "status": "blocked_lock_contention",
+    "watcher_stopped_at": "2026-11-29T05:41:06.528440Z"
+  },
+  "status": "fail",
+  "summary": "Exact-commit static oracle comparison revalidated all four fleet40 slash Enter defect classes at 2675a9d. D1 and D2 remain residual; D3 remains residual in changed stale-render/empty-menu form; D4 is narrowed because input-claim retention improved but detached bare-command Ok(false) admission misses remain silent. Fresh runtime binaries were hash/mtime verified, but GUI runtime validation was blocked by continuous ownership of /tmp/dsh44-runtime-lock and was not attempted or inferred."
+}

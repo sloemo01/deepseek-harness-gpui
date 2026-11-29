@@ -1,0 +1,23 @@
+diff --git a/rust/crates/api/terminal-controller/src/units/u004b/terminal.rs b/rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+index 0359501e9..01fd3252d 100644
+--- a/rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
++++ b/rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+@@ -245,13 +245,17 @@ impl BrowserTerminal {
+                 writable,
+                 encoded_screen: None,
+                 styled_screen: None,
+                 input_window,
+             };
+-            state.followers.insert(id, follower.clone());
+             drop(state);
+             self.broadcast_state();
++            self.state
++                .lock()
++                .expect("browser terminal state poisoned")
++                .followers
++                .insert(id, follower.clone());
+             snapshot
+         };
+         let input_task =
+             self.spawn_input(input, id, follower.clone(), limits, cancellation.clone());
+         Ok(TerminalAttachment {

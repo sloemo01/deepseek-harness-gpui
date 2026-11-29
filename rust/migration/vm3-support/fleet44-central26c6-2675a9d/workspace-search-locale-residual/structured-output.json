@@ -1,0 +1,9 @@
+{
+  "lane": "workspace-search-locale-residual",
+  "status": "fail",
+  "summary": "Exact-candidate static/oracle validation confirms 12 workspace file-search defects: 9 fleet40 localization/count/state/input issues remain residual or changed, plus 3 new row-order/geometry and backend-search contract defects. Locale dictionaries and currently rendered keys pass byte-exact mechanical comparison. Fresh candidate binaries were hash-verified, but serialized GUI capture was blocked before launch because the shared runtime lock stayed continuously owned by other lanes; no lock was stolen and no stale binary was used.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/workspace-search-locale-residual",
+  "defect_count": 12,
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "binary_built_at": ""
+}

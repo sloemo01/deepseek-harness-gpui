@@ -1,0 +1,8 @@
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle_status=       0
+candidate=2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+candidate_subject=Fix central26 integration compile validation
+candidate_committer_date=2026-11-28 21:19:30 -0800
+final_repo_status:
+rust_status_lines=0
+oracle_status_lines=0

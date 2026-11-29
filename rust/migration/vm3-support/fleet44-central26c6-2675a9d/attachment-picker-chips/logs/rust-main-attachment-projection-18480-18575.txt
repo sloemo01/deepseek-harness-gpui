@@ -1,0 +1,96 @@
+ 18480	        window: &mut Window,
+ 18481	        cx: &mut Context<Self>,
+ 18482	    ) -> Option<gpui::AnyElement> {
+ 18483	        let attachments = self.composer_attachments();
+ 18484	        if attachments.is_empty() && self.composer_claim.is_none() {
+ 18485	            return None;
+ 18486	        }
+ 18487	        let language = cx.global::<Catalog>().locale().code().to_owned();
+ 18488	        let locale = cx.global::<Catalog>().locale();
+ 18489	        let limits = self.current_composer_image_limits(cx);
+ 18490	        let mut items = Vec::with_capacity(attachments.len());
+ 18491	        let mut projection_key = String::new();
+ 18492	        for attachment in &attachments {
+ 18493	            let id = attachment.id().to_owned();
+ 18494	            let name = attachment.file().name.clone();
+ 18495	            let upload = self.composer_uploads.get(&id);
+ 18496	            projection_key.push_str(&id);
+ 18497	            projection_key.push(':');
+ 18498	            match upload {
+ 18499	                Some(DraftFileUpload::Uploading { loaded, total }) => {
+ 18500	                    projection_key.push_str(&format!("u{loaded}/{total:?};"))
+ 18501	                }
+ 18502	                Some(DraftFileUpload::Ready { receipt_id, .. }) => {
+ 18503	                    projection_key.push_str(&format!("r{receipt_id};"))
+ 18504	                }
+ 18505	                Some(DraftFileUpload::Error { message, reason }) => {
+ 18506	                    projection_key.push_str(&format!("e{message}/{reason:?};"))
+ 18507	                }
+ 18508	                None => projection_key.push_str("n;"),
+ 18509	            }
+ 18510	            let upload_state = match upload {
+ 18511	                Some(DraftFileUpload::Uploading { loaded, total }) => {
+ 18512	                    RailUpload::Loading(total.and_then(|total| {
+ 18513	                        (total > 0).then_some((*loaded as f32 / total as f32).clamp(0.0, 1.0))
+ 18514	                    }))
+ 18515	                }
+ 18516	                Some(DraftFileUpload::Ready { .. }) => RailUpload::Ready,
+ 18517	                Some(DraftFileUpload::Error { reason, .. }) => RailUpload::Failed {
+ 18518	                    retryable: !attachment.is_image() || reason.is_none(),
+ 18519	                },
+ 18520	                None if attachment.is_image() => RailUpload::Ready,
+ 18521	                None => RailUpload::Loading(None),
+ 18522	            };
+ 18523	            let refusal = match upload {
+ 18524	                Some(DraftFileUpload::Error {
+ 18525	                    reason: Some(reason),
+ 18526	                    ..
+ 18527	                }) if attachment.is_image() => Some(
+ 18528	                    dsh_client_ui_conversation::units::u119c::input_bar::attachment_error_text(
+ 18529	                        &language, reason, limits,
+ 18530	                    ),
+ 18531	                ),
+ 18532	                _ => None,
+ 18533	            };
+ 18534	            let mut item = match attachment {
+ 18535	                ComposerAttachment::Image(image) => {
+ 18536	                    let source =
+ 18537	                        gpui::ImageFormat::from_mime_type(&image.file.media_type).map(|format| {
+ 18538	                            gpui::ImageSource::Image(Arc::new(gpui::Image::from_bytes(
+ 18539	                                format,
+ 18540	                                image.file.bytes.clone(),
+ 18541	                            )))
+ 18542	                        });
+ 18543	                    if let Some(source) = source {
+ 18544	                        let mut item = RailAttachment::image(
+ 18545	                            id.clone(),
+ 18546	                            name.clone(),
+ 18547	                            source.clone(),
+ 18548	                            source,
+ 18549	                            upload_state,
+ 18550	                        );
+ 18551	                        item.width = image.width;
+ 18552	                        item.height = image.height;
+ 18553	                        item
+ 18554	                    } else {
+ 18555	                        RailAttachment::file(
+ 18556	                            id.clone(),
+ 18557	                            name.clone(),
+ 18558	                            image.file.bytes.len() as f64,
+ 18559	                            upload_state,
+ 18560	                        )
+ 18561	                    }
+ 18562	                }
+ 18563	                ComposerAttachment::File(file) => RailAttachment::file(
+ 18564	                    id.clone(),
+ 18565	                    name.clone(),
+ 18566	                    file.file.bytes.len() as f64,
+ 18567	                    upload_state,
+ 18568	                ),
+ 18569	            };
+ 18570	            item.refusal = refusal;
+ 18571	            items.push(item);
+ 18572	        }
+ 18573	        let accepting = !self.composer_upload_denied && self.composer_controller.is_some();
+ 18574	        let drop_limits = limits.map(|limits| {
+ 18575	            (

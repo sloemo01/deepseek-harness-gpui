@@ -1,0 +1,91 @@
+  1825	            _: &axum::http::Method,
+  1826	            _: &axum::http::Uri,
+  1827	        ) -> std::result::Result<dsh_core::PeerId, dsh_host::rpc::Rejection> {
+  1828	            Ok(dsh_core::PeerId::from("desktop-owner"))
+  1829	        }
+  1830	    }
+  1831	
+  1832	    #[tokio::test]
+  1833	    async fn composed_desktop_profile_serves_real_preset_catalog_rows() {
+  1834	        let root =
+  1835	            std::env::temp_dir().join(format!("dsh-runtime-presets-test-{}", uuid::Uuid::new_v4()));
+  1836	        let install = root.join("install");
+  1837	        let home = root.join("home");
+  1838	        let project = root.join("project");
+  1839	        dsh_host::desktop_runtime::ensure_project_profile(&project).unwrap();
+  1840	        let composition = compose_directory_profile(&project, &install, &home, &[], &project)
+  1841	            .expect("embedded desktop profile composes");
+  1842	
+  1843	        let mut cordis = dsh_cordis::Runtime::new();
+  1844	        let capture = CaptureContext(std::sync::Mutex::new(None));
+  1845	        cordis.mount(&capture).await.unwrap();
+  1846	        let host_context = capture.0.lock().unwrap().clone().unwrap();
+  1847	        let registry = Arc::new(
+  1848	            dsh_preset_agent_preset_registry::units::u103b::Registry::new(
+  1849	                Arc::new(Mounter),
+  1850	                "standard".into(),
+  1851	                None,
+  1852	            ),
+  1853	        );
+  1854	        for entry in composition
+  1855	            .tree
+  1856	            .entries
+  1857	            .iter()
+  1858	            .filter(|entry| entry["name"] == "@deepseek-ai/dsh-agent-preset")
+  1859	        {
+  1860	            let definition: dsh_preset_agent_preset_registry::units::u103b::Definition =
+  1861	                serde_json::from_value(entry["config"].clone()).expect("preset declaration parses");
+  1862	            registry
+  1863	                .register(&host_context, definition)
+  1864	                .await
+  1865	                .expect("preset declaration registers");
+  1866	        }
+  1867	
+  1868	        let mut router = dsh_host::rpc::RpcRouter::new(Arc::new(Admit));
+  1869	        let gateway = crate::desktop_remote::install_desktop_remote(
+  1870	            &mut router,
+  1871	            &root.join("backend"),
+  1872	            None,
+  1873	            None,
+  1874	            Some(registry),
+  1875	            Some(test_permission_facts(&composition, &project, &home).await),
+  1876	        )
+  1877	        .await
+  1878	        .expect("desktop remote composition installs");
+  1879	        let state = Arc::new(dsh_host::HostState::new(router.with_gateway(gateway)));
+  1880	        for (endpoint, pointer, expected) in [
+  1881	            (
+  1882	                "agentPresets/list",
+  1883	                "presets",
+  1884	                vec!["standard", "ptc", "minimal", "cordis"],
+  1885	            ),
+  1886	            (
+  1887	                "permissionPresets/catalog",
+  1888	                "options",
+  1889	                vec!["read-only", "workspace-write", "danger-full-access"],
+  1890	            ),
+  1891	        ] {
+  1892	            let body = serde_json::json!({
+  1893	                "type":"client-request",
+  1894	                "rpcId":"preset-proof",
+  1895	                "method":endpoint,
+  1896	                "payload":{"args":{}}
+  1897	            });
+  1898	            let response = tower::Service::call(
+  1899	                &mut dsh_host::router(state.clone()),
+  1900	                axum::http::Request::builder()
+  1901	                    .method("POST")
+  1902	                    .uri(format!("/api/{endpoint}"))
+  1903	                    .header(axum::http::header::HOST, "127.0.0.1")
+  1904	                    .header(axum::http::header::CONTENT_TYPE, "application/json")
+  1905	                    .body(axum::body::Body::from(body.to_string()))
+  1906	                    .unwrap(),
+  1907	            )
+  1908	            .await
+  1909	            .unwrap();
+  1910	            assert_eq!(response.status(), axum::http::StatusCode::OK);
+  1911	            let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
+  1912	                .await
+  1913	                .unwrap();
+  1914	            let envelope: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+  1915	            assert_eq!(

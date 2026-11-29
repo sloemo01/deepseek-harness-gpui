@@ -1,0 +1,11 @@
+# exact commands executed by this lane
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/streaming-autoscroll-residual
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "transcript_list\|ListState::new\|reset(row\|Back to bottom\|back_to_bottom\|following_tail\|return_to_bottom\|data-streaming\|streaming" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u115a/assistant.rs rust/crates/client/ui-chat/src/units/u115a/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "render_assistant_markdown\|assistant_markdown_items\|AssistantMarkdownFlags\|render_reasoning_row\|reasoning_row_model" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/crates/client/ui-chat/src rust/apps/dsh-gpui/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "units::u115a::view\|u115a::view\|render_chat\|ChatChrome\|to_bottom\|ChatScroll\|ScrollReading\|follow_tail\|following_tail" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/streaming-autoscroll-residual/extract-static-evidence.sh
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/use-chat-reading.ts | sed -n '1,25p;270,285p' > oracle-chat-reading-threshold-1-285.txt
+python3 run-runtime.py  # serialized under /tmp/dsh44-runtime-lock; final driver uses clipboard paste because direct System Events keystrokes did not reach GPUI

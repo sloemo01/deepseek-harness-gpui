@@ -1,0 +1,96 @@
+{
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rows": [
+    {
+      "surface": "focused-composer clipboard image paste",
+      "oracle": "keymap.ts:342-358 extracts clipboard files before text; image files enter intake",
+      "candidate": "composer_view.rs:294-315 collects ClipboardEntry::Image and emits PasteImages; input_bar.rs:659-660 converts them to DraftFile; main.rs:4853-4855 adds drafts",
+      "result": "pass",
+      "notes": "Only image-only clipboard payloads are covered."
+    },
+    {
+      "surface": "clipboard generic file/directory paste",
+      "oracle": "file-intake.ts:21-34 preserves every DataTransfer file item and directory membership",
+      "candidate": "composer_view.rs:296-306 matches only Image/String; pinned gpui-0.2.2 ClipboardEntry has only String/Image (platform.rs:1510-1515), and macOS read returns text before trying images (mac/platform.rs:1102-1136)",
+      "result": "fail",
+      "defect": "AP-1"
+    },
+    {
+      "surface": "document-level paste routing",
+      "oracle": "file-intake.ts:41-99 routes paste outside editable controls to most recently focused/main composer",
+      "candidate": "paste handling exists only in the focused ComposerInput key handler; grep finds no document-level paste router in the app",
+      "result": "fail",
+      "defect": "AP-2"
+    },
+    {
+      "surface": "direct external drop on composer card",
+      "oracle": "drop-events.ts:71-80 accepts files when canAcceptDrop",
+      "candidate": "input_bar.rs:1032-1037 registers ExternalPaths on_drop when decision.can_accept_drop; main.rs:4847-4851 converts paths to drafts",
+      "result": "pass-basic",
+      "notes": "This is a partial basic drop path, not the oracle's document-wide behavior."
+    },
+    {
+      "surface": "document-wide drag recognition, overlay, and blocked state",
+      "oracle": "drop-events.ts:39-86 recognizes Files document-wide, sets copy/none, tracks depth/reset; ComposerAttachments.tsx:45-60 mounts DropOverlay whenever dragActive",
+      "candidate": "AttachmentView drag_enter/drag_leave/drop_items methods have no production callers; the only composer adapter is direct card on_drop; the view is omitted while attachments are empty (main.rs:18604-18606)",
+      "result": "fail",
+      "defect": "AP-3"
+    },
+    {
+      "surface": "desktop path-reference and directory intake",
+      "oracle": "apply.ts:498-538 turns path-bearing non-image files/directories into file/folder reference chips and uploads only images/pathless files",
+      "candidate": "composer_draft_files_from_paths reads every regular file as bytes and filters directories out entirely (main.rs:1911-1938); classify_file_intake exists only as a pure helper/test (integration-grep.txt)",
+      "result": "fail",
+      "defect": "AP-4"
+    },
+    {
+      "surface": "repeat-add chip dedup identity",
+      "oracle": "service.ts:335-352 creates fresh randomUUID per added File; storage, not the rail, deduplicates bytes",
+      "candidate": "service.rs:39-48 and 511-543 mint fresh UUIDs per image/file draft",
+      "result": "pass"
+    },
+    {
+      "surface": "upload progress, failure, retry, remove chip states",
+      "oracle": "ComposerAttachments.tsx:68-153 renders upload progress, retry, removal, and Host-refusal states",
+      "candidate": "main.rs:18490-18570 projects upload states; main.rs:5073-5084 wires Retry/Remove; service.rs:704-913 implements upload lifecycle",
+      "result": "pass-with-one-residual",
+      "notes": "Indeterminate animation is fixed, but refusal pinning remains AP-5."
+    },
+    {
+      "surface": "indeterminate upload progress animation",
+      "oracle": "ComposerAttachments.tsx:135-143 leaves style width absent, activating CSS indeterminate animation",
+      "candidate": "view.rs:632-653 now calls indeterminate_progress_bar for unknown progress rather than a static 35% bar",
+      "result": "pass",
+      "fleet40": "D5 fixed"
+    },
+    {
+      "surface": "Host-refusal persistent explanation",
+      "oracle": "ComposerAttachments.tsx:97-109 uses Tooltip openOnClick so tap/click pins the refusal",
+      "candidate": "view.rs:684-693 wraps in generic hover tooltip only; interactive() at view.rs:1216-1224 has no click-pinned state",
+      "result": "fail",
+      "defect": "AP-5"
+    },
+    {
+      "surface": "attachment prompt serialization and echo",
+      "oracle": "service.ts:239-319 serializes attachment blocks before text and registers echo attachments",
+      "candidate": "composer_prompt_parts main.rs:1955-2045 builds File/Image content in order then text and echo attachments; submit path main.rs:13201-13330 admits it",
+      "result": "pass",
+      "fleet40": "D4 fixed"
+    },
+    {
+      "surface": "canonical file-byte dedup storage",
+      "oracle": "file-store.ts:93-140 publishes immutable object plus filename aliases; store.ts:349-378 verifies existing digest, chmods read-only, syncs directories",
+      "candidate": "canonical_store.rs:104-141 and 388-530 use only objects/<shard>/<digest>, accept existing path metadata without rehash, publish no aliases, no chmod or durable directory sync",
+      "result": "fail",
+      "defect": "AP-6"
+    },
+    {
+      "surface": "horizontal rail wheel chaining",
+      "oracle": "AttachmentRail.tsx:100-122 consumes only wheel events with vertical component; pure horizontal pans remain native",
+      "candidate": "rail_wheel_step correctly returns None for pure horizontal (mod.rs:477-501), but caller overrides it with Some(delta_x) and always stop_propagation (view.rs:1266-1290)",
+      "result": "fail",
+      "defect": "AP-7"
+    }
+  ]
+}

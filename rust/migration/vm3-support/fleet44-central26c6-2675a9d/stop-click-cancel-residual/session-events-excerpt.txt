@@ -1,0 +1,8 @@
+{"type":"agent/inbox/spliced","seq":0,"time":1795930264683,"data":{"target":"next-turn","start":0,"inserted":[{"id":"2203c165-3d82-4409-995e-6d75715f1d38","role":"user","content":[{"type":"text","text":"STOPTEST PRIMARY WRITE THE NUMBERS 1 THROUGH 1200 ONE PER LINE THEN CONTINUE WITH FILLER TEXT DO NOT USE TOOLS"}],"source":{"kind":"user","rpcId":"367741f6-965c-42c9-899d-946efc808e78","clientTimeZone":"UTC"}}]}}
+{"type":"turn/start","seq":1,"time":1795930264683,"data":{"turn":1}}
+{"type":"agent/inbox/spliced","seq":2,"time":1795930264683,"data":{"target":"next-turn","start":0,"removedCount":1,"inserted":[]}}
+{"type":"turn/end","seq":9,"time":1795930269204,"data":{"turn":1,"reason":{"kind":"completed"}}}
+{"type":"agent/inbox/spliced","seq":10,"time":1795930270962,"data":{"target":"next-turn","start":0,"inserted":[{"id":"c8b2c999-7262-426f-acae-1c90e80af149","role":"user","content":[{"type":"text","text":"STOPTEST QUEUED SECOND MESSAGE WRITE THE LETTERS A THROUGH Z ONE PER LINE DO NOT USE TOOLS"}],"source":{"kind":"user","rpcId":"60fd018e-35bf-41f7-8c52-1b8afc3e58b3","clientTimeZone":"UTC"}}]}}
+{"type":"turn/start","seq":11,"time":1795930270962,"data":{"turn":2}}
+{"type":"agent/inbox/spliced","seq":12,"time":1795930270962,"data":{"target":"next-turn","start":0,"removedCount":1,"inserted":[]}}
+{"type":"turn/end","seq":17,"time":1795930271812,"data":{"turn":2,"reason":{"kind":"completed"}}}

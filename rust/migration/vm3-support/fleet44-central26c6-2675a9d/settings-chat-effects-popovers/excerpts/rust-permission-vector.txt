@@ -1,0 +1,82 @@
+--- rust/crates/client/ui-permission-presets/src/units/u147b/vector.rs:260-340 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+   260	fn shapes(value: &str, stroke: f32) -> Option<Vec<VectorShape>> {
+   261	    let plain = |data| VectorShape {
+   262	        data,
+   263	        width: stroke,
+   264	        cap: LineCap::Butt,
+   265	        join: LineJoin::Miter,
+   266	    };
+   267	    let joined = |data| VectorShape {
+   268	        data,
+   269	        width: stroke,
+   270	        cap: LineCap::Butt,
+   271	        join: LineJoin::Round,
+   272	    };
+   273	    let round = |data| VectorShape {
+   274	        data,
+   275	        width: stroke,
+   276	        cap: LineCap::Round,
+   277	        join: LineJoin::Round,
+   278	    };
+   279	    Some(match value {
+   280	        "read-only" => vec![plain(READ_ONLY_MARK), joined(SHIELD)],
+   281	        "workspace-write" => vec![
+   282	            joined(WORKSPACE_SHIELD),
+   283	            plain(WORKSPACE_LINES),
+   284	            plain(WORKSPACE_WRITE_MARK),
+   285	        ],
+   286	        FULL_ACCESS => vec![
+   287	            joined(SHIELD),
+   288	            plain(FULL_ACCESS_MARK),
+   289	            plain(FULL_ACCESS_DOT),
+   290	        ],
+   291	        AUTO_REVIEW => vec![joined(SHIELD), round(AUTO_MARK)],
+   292	        _ => return None,
+   293	    })
+   294	}
+   295	
+   296	/// Paint the exact built-in permission glyph for a trigger or menu row.
+   297	/// Host-defined values intentionally have no glyph, as in the oracle.
+   298	pub fn permission_glyph(
+   299	    value: &str,
+   300	    surface: PermissionGlyphSurface,
+   301	    size: f32,
+   302	    color: Hsla,
+   303	) -> Option<gpui::AnyElement> {
+   304	    let stroke = match surface {
+   305	        PermissionGlyphSurface::Menu => 1.0,
+   306	        PermissionGlyphSurface::Trigger => 1.3,
+   307	    };
+   308	    let shapes = shapes(value, stroke)?;
+   309	    Some(
+   310	        canvas(
+   311	            move |_, _, _| shapes.clone(),
+   312	            move |bounds, shapes, window, _| paint_shapes(bounds, &shapes, color, window),
+   313	        )
+   314	        .flex_none()
+   315	        .size(px(size))
+   316	        .into_any_element(),
+   317	    )
+   318	}
+   319	
+   320	#[cfg(test)]
+   321	mod tests {
+   322	    use super::*;
+   323	
+   324	    #[test]
+   325	    fn oracle_artwork_paths_parse_completely() {
+   326	        for data in [
+   327	            SHIELD,
+   328	            WORKSPACE_SHIELD,
+   329	            READ_ONLY_MARK,
+   330	            WORKSPACE_LINES,
+   331	            WORKSPACE_WRITE_MARK,
+   332	            FULL_ACCESS_MARK,
+   333	            FULL_ACCESS_DOT,
+   334	            AUTO_MARK,
+   335	        ] {
+   336	            assert!(parse_path(data).is_some(), "{data}");
+   337	        }
+   338	    }
+   339	
+   340	    #[test]

@@ -1,0 +1,21 @@
+   125	    const bound = faces.get(actions)
+   126	    if (bound === undefined) throw new Error(`ui-sidebar-files: Session "${sessionId}" has no files store instance`)
+   127	    return bound
+   128	  }
+   129	
+   130	  ctx.inject(['shortcuts'], (ctx) => {
+   131	    ctx.effect(() => ctx.shortcuts.register({
+   132	      id: 'workspace.files' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['workspace files', 'files'],
+   133	      defaults: {
+   134	        'desktop:macos': { code: 'KeyP', modifiers: ['primary'] },
+   135	        'desktop:windows': { code: 'KeyP', modifiers: ['primary'] },
+   136	        'desktop:linux': { code: 'KeyP', modifiers: ['primary'] },
+   137	        'web:macos': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+   138	        'web:windows': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+   139	      },
+   140	      // Each tab plugin owns its command's availability, localized refusal, and tab kind.
+   141	      /* jscpd:ignore-start */
+   142	      regions: ['page', 'editable', 'terminal'], modals: [],
+   143	      resolve: ({ target: element }) => {
+   144	        const target = ctx.sidebarRight.commandTarget(element)
+   145	        if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }

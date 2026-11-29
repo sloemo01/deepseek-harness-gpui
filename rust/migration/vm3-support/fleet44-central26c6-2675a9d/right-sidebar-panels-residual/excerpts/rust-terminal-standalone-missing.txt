@@ -1,0 +1,45 @@
+   259	impl Render for TerminalBodyView {
+   260	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   261	        let p = cx.theme().palette;
+   262	        let state = &self.state;
+   263	        let missing = state.issue == Some(TerminalIssue::MissingTerminal);
+   264	        let mut root = div()
+   265	            .flex()
+   266	            .flex_col()
+   267	            .size_full()
+   268	            .bg(p.alias_bg_base)
+   269	            .pt(px(8.0))
+   270	            .text_size(px(13.0))
+   271	            .text_color(p.alias_label_primary)
+   272	            .font_family(cx.theme().typography.text_family.clone());
+   273	        if missing {
+   274	            return root.child(
+   275	                div()
+   276	                    .flex()
+   277	                    .flex_col()
+   278	                    .flex_1()
+   279	                    .items_center()
+   280	                    .justify_center()
+   281	                    .gap(px(16.0))
+   282	                    .p(px(24.0))
+   283	                    .child(icon("api-outline").size(36.0))
+   284	                    .child(
+   285	                        div()
+   286	                            .text_color(p.alias_label_secondary)
+   287	                            .child(terminal_copy(cx, "missingTerminal", &[])),
+   288	                    )
+   289	                    .child(
+   290	                        Self::button(
+   291	                            "terminal-new-missing",
+   292	                            terminal_copy(cx, "new", &[]),
+   293	                            true,
+   294	                            cx,
+   295	                        )
+   296	                        .on_click(cx.listener(|this, _, _, cx| {
+   297	                            if let Some(callback) = this.on_new {
+   298	                                callback(cx)
+   299	                            }
+   300	                        })),
+   301	                    ),
+   302	            );
+   303	        }

@@ -1,0 +1,306 @@
+   230	
+   231	  // Wheel chaining on the draft scrollport, one lifetime (it is never
+   232	  // unmounted — the inert state renders the same element disabled). While the
+   233	  // capped box can still move in this direction, keep the native scroll; only
+   234	  // at its own edge forward the delta to the active conversation scrollport, so
+   235	  // a short draft never traps the gesture and a long draft stays scrollable.
+   236	  // Hero mounts have no host and keep native wheel scrolling.
+   237	  useEffect(() => {
+   238	    return installDraftWheel(scrollRef)
+   239	  }, [])
+   240	
+   241	  // Intake pre-check: an addition that would break a projected image limit is
+   242	  // refused as a whole batch, announced immediately, and never enters the
+   243	  // rail. Only the image subset is limit-checked: generic files carry no
+   244	  // client-side size or count limit and upload as soon as they are picked.
+   245	  // The host enforces the same image limits at submit for callers that bypass
+   246	  // this composer.
+   247	  const intakeFiles = useCallback((files: readonly File[], directories?: ReadonlySet<File>): void => {
+   248	    if (uploadDenied || locked || machineBusy || (subagent !== null && !continuable)
+   249	      || addFiles === undefined || files.length === 0) return
+   250	    const rejected = ((): string | null => {
+   251	      // Child prompts support images, but not generic file receipts or the
+   252	      // Desktop path-reference fallback. Refuse mixed batches before intake.
+   253	      if (continuable && files.some(file => directories?.has(file) || !isImageMediaType(file.type))) {
+   254	        return t('image.unsupportedType')
+   255	      }
+   256	      if (imageLimits !== undefined) {
+   257	        const mediaTypes = imageLimits.mediaTypes as readonly string[]
+   258	        const images = files.filter(file => mediaTypes.includes(file.type))
+   259	        const imageAttachments = attachments.filter(attachment => attachment.kind === 'image')
+   260	        if (imageAttachments.length + images.length > imageLimits.maxImagesPerMessage) {
+   261	          return t('image.tooMany', { count: imageLimits.maxImagesPerMessage })
+   262	        }
+   263	        if (images.some(file => file.size > imageLimits.maxImageBytes)) {
+   264	          return t('image.fileTooLarge', { size: imageSizeText(imageLimits.maxImageBytes) })
+   265	        }
+   266	        const total = imageAttachments.reduce((sum, attachment) => sum + attachment.file.size, 0)
+   267	          + images.reduce((sum, file) => sum + file.size, 0)
+   268	        if (total > imageLimits.maxMessageImageBytes) {
+   269	          return t('image.totalTooLarge', { size: imageSizeText(imageLimits.maxMessageImageBytes) })
+   270	        }
+   271	      }
+   272	      return addFiles(files, directories)
+   273	    })()
+   274	    if (rejected !== null) showToast(rejected)
+   275	  }, [uploadDenied, locked, machineBusy, subagent, continuable, addFiles, attachments, imageLimits, showToast, t])
+   276	
+   277	  const canAcceptDrop = !uploadDenied && (subagent === null || continuable) && !locked && !machineBusy && addFiles !== undefined
+   278	
+   279	  const fileInputRef = useRef<HTMLInputElement | null>(null)
+   280	  const onPickFiles = (e: ChangeEvent<HTMLInputElement>): void => {
+   281	    const picked = e.target.files === null ? [] : [...e.target.files]
+   282	    // Reset so picking the same file again re-fires the change event.
+   283	    e.target.value = ''
+   284	    if (picked.length > 0) intakeFiles(picked)
+   285	  }
+   286	
+   287	  // The keymap handlers read live bar state through this ref so the editor
+   288	  // registration survives re-renders without re-arming per keystroke.
+   289	  const gate = useRef({
+   290	    locked, machineBusy, canSteerQueue, running, steeringAvailable, busyEnter,
+   291	    intakeFiles, uploadsPending, uploadsHeldText, showToast, canAcceptDrop,
+   292	  })
+   293	  gate.current = {
+   294	    locked, machineBusy, canSteerQueue, running, steeringAvailable, busyEnter,
+   295	    intakeFiles, uploadsPending, uploadsHeldText, showToast, canAcceptDrop,
+   296	  }
+   297	
+   298	  useEffect(() => {
+   299	    if (keyboard === undefined) return
+   300	    return installDraftFilePicker(keyboard, gate, fileInputRef)
+   301	  }, [keyboard])
+   302	
+   303	  useEffect(() => {
+   304	    if (editor === null || keyboard === undefined) return
+   305	    return installDraftKeymap(editor, keyboard, gate)
+   306	  }, [editor, keyboard])
+   307	
+   308	  useEffect(() => {
+   309	    if (editor === null) return
+   310	    return installDraftKeyboardDismissal(editor, cardRef)
+   311	  }, [editor])
+   312	
+   313	  // A document paste outside an editable control addresses at most one
+   314	  // mounted composer; the shared route elects it from focus and the main
+   315	  // occurrence.
+   316	  useEffect(() => registerFileIntake({
+   317	    // The card is an unconditional descendant attached before this effect.
+   318	    card: cardRef.current as HTMLDivElement,
+   319	    occurrence,
+   320	    accepts: () => gate.current.canAcceptDrop,
+   321	    add: (files, directories) => { gate.current.intakeFiles(files, directories) },
+   322	  }), [registerFileIntake, occurrence])
+   323	
+   324	  // Button presses steal focus from the editor; suppress at mousedown so
+   325	  // typing continues seamlessly. Lexical's focus() carries preventScroll and
+   326	  // restores the previous selection, so no reveal is needed: the caret has
+   327	  // not moved, and the next keystroke gets the browser's native one.
+   328	  const keepFocus = (e: MouseEvent<HTMLButtonElement>): void => {
+   329	    keepDraftFocus(e, editor)
+   330	  }
+   331	
+   332	  const onCardMouseDown = (e: MouseEvent<HTMLDivElement>): void => {
+   333	    if (!editable || editor === null || e.button !== 0 || e.defaultPrevented) return
+   334	    const target = e.target
+   335	    if (!(target instanceof Element) || !e.currentTarget.contains(target)) return
+   336	    if (target.closest('[data-composer-overlay]') !== null) return
+   337	    if (scrollRef.current?.contains(target)) return
+   338	    const control = target.closest('button, a, input, select, textarea, [role="button"], [contenteditable], [tabindex]')
+   339	    if (control !== null && control !== e.currentTarget && e.currentTarget.contains(control)) return
+   340	    e.preventDefault()
+   341	    // Lexical's stored selection can lag behind native caret moves, so calling
+   342	    // editor.focus() on a focused editor can restore an older caret.
+   343	    if (document.activeElement !== editor.getRootElement()) focusDraftEditor(editor, revealSelection)
+   344	  }
+   345	
+   346	  const onToggleCommandMenu = (): void => {
+   347	    if (keyboard === undefined) return
+   348	    // The menu is a combobox over the editor, so the keyboard has to be there
+   349	    // before the launcher opens it: activating the button from the keyboard
+   350	    // leaves focus on the button, and restoring it afterwards would re-track an
+   351	    // empty draft and close the menu again.
+   352	    if (editor !== null) focusDraftEditor(editor, revealSelection)
+   353	    toggleCommandMenu?.(keyboard.caretSpan())
+   354	  }
+   355	
+   356	  // The no-session Workspace trigger: the resident editable div acts as the
+   357	  // picker trigger for keyboard users (no editor is bound in this state).
+   358	  const onWorkspaceKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+   359	    if (!workspaceTrigger) return
+   360	    if (e.key === 'Enter' || e.key === ' ') {
+   361	      e.preventDefault()
+   362	      onRequestWorkspace()
+   363	    }
+   364	  }
+   365	
+   366	  // An ordinary running session keeps Stop while the composer is empty or
+   367	  // owner-blocked; an actionable draft gets the busy Send action, delivered
+   368	  // through the same mode plain Enter resolves to. The label names that mode
+   369	  // only when the click would deliver a plain message right now — an enabled
+   370	  // button (no pending upload) over a non-empty draft that is neither a
+   371	  // claimed command nor a `/` line headed for adjudication — so it never
+   372	  // describes a delivery the click cannot or does not perform; every other
+   373	  // state keeps plain Send. A continuable child keeps Send primary and
+   374	  // exposes Stop independently, and so does a running session while a
+   375	  // message waits for the Host.
+   376	  const primaryStops = running && subagent === null && !sending && (empty || blocked !== undefined)
+   377	  const primaryRetries = !running && subagent === null && empty && retryableFailure !== undefined
+   378	    && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0
+   379	    && input.phase === 'plain' && retry !== undefined
+   380	  // Disabled native buttons may omit mouseleave; their tooltip must close from state.
+   381	  const primaryDisabled = primaryStops ? stopAction === undefined
+   382	    : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending
+   383	  const interruptible = running && (continuable || (sending && subagent === null))
+   384	  const primarySubmitMode = resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)
+   385	  const plainMessageDraft = !empty && input?.phase === 'plain' && !draft.trimStart().startsWith('/')
+   386	  const primaryLabel = primaryStops
+   387	    ? t('input.stop')
+   388	    : sending
+   389	      ? t('input.sending')
+   390	      : primaryRetries
+   391	        ? t('input.continue')
+   392	        : running && steeringAvailable && !disabled && !uploadsPending && plainMessageDraft
+   393	          ? t(primarySubmitMode === 'steer' ? 'input.send.steer' : 'input.send.queue')
+   394	          : t('input.send')
+   395	  const onPrimary = (): void => {
+   396	    if (primaryStops) {
+   397	      stopAction?.()
+   398	      return
+   399	    }
+   400	    if (primaryRetries) {
+   401	      retry(retryableFailure)
+   402	      return
+   403	    }
+   404	    if (keyboard === undefined) return // absent machine: the button is disabled
+   405	    /* v8 ignore next -- defensive: the primary button is disabled for empty, disabled, and pending-upload states. */
+   406	    if (!empty && !disabled && !machineBusy && !uploadsPending) keyboard.submit(primarySubmitMode, 'click')
+   407	  }
+   408	
+   409	  // Claim ghost hint: rendered by CSS as generated content after the last
+   410	  // paragraph while the claim's args are blank (a hint implies a single-line
+   411	  // token draft). The translated per-command hint wins over the claim's own.
+   412	  const claimActive = (input?.phase === 'claimed' || input?.phase === 'submitting')
+   413	    && input.claim !== undefined && draft.startsWith(input.claim.token)
+   414	  const rawHint = claimActive && input.claim.hint !== undefined
+   415	    && draft.slice(input.claim.token.length).trim() === ''
+   416	    ? input.claim.hint
+   417	    : null
+   418	  const hint = ((): string | null => {
+   419	    if (rawHint === null) return null
+   420	    const commandName = input?.claim?.name ?? ''
+   421	    const hintKey = `hint.${commandName === 'goal' && hasGoal ? 'goal.active' : commandName}`
+   422	    // Dynamic lookup by claimed command name: unknown commands miss the
+   423	    // dictionary and keep the machine's own hint, so the call is wide.
+   424	    const translated = (t as Translate)(hintKey)
+   425	    return translated !== hintKey ? translated : rawHint
+   426	  })()
+   427	
+   428	  const placeholderText = placeholder ?? (disabled
+   429	    ? t('placeholder.unavailable')
+   430	  // The steer hint deliberately outranks the plan placeholder:
+   431	  // while it shows, the whole-queue gesture is genuinely available
+   432	  // (the gate never consults plan mode), so the actionable hint wins.
+   433	    : canSteerQueue
+   434	      ? t('placeholder.steerQueue')
+   435	      : planActive ? t('placeholder.plan') : t('placeholder.default'))
+   436	
+   437	  return (
+   438	    <div className={clsx(css.root, variant === 'hero' && css.hero)}>
+   439	      {toast !== null && (
+   440	        <Toast
+   441	          key={toast.seq}
+   442	          text={toast.text}
+   443	          icon={<IconWarningOutlineRegular />}
+   444	          anchor={cardRef.current}
+   445	          onDone={dismissToast}
+   446	        />
+   447	      )}
+   448	      {notice?.level === 'info' && (
+   449	        <div className={css.notice} role="status">
+   450	          {notice.text}
+   451	        </div>
+   452	      )}
+   453	      {/* Trigger clicks land on the card, not the editor: the toolbar row's
+   454	          disabled controls swallow clicks otherwise (the CSS state disarms
+   455	          their pointer events), so the WHOLE capsule is the pick target.
+   456	          pointerdown stops here so the Menu's outside-close cannot race the
+   457	          click's reopen (close-then-open flickers the chip's open echo). */}
+   458	      <div
+   459	        ref={cardRef}
+   460	        tabIndex={-1}
+   461	        className={clsx(css.card, workspaceTrigger && css.cardWorkspaceTrigger)}
+   462	        data-composer-card
+   463	        onClick={workspaceTrigger ? onRequestWorkspace : undefined}
+   464	        onPointerDown={workspaceTrigger ? (e) => { e.stopPropagation() } : undefined}
+   465	        onMouseDown={onCardMouseDown}
+   466	      >
+   467	        {sessionId !== undefined && (
+   468	          <div className={css.overlayAnchor} data-composer-overlay>{renderSlot('conversation.input.overlay', {})}</div>
+   469	        )}
+   470	        {accessory !== undefined && <div className={css.accessory}>{accessory}</div>}
+   471	        {renderSlot('conversation.input.attachments', {
+   472	          attachments,
+   473	          canAcceptDrop,
+   474	          onAddFiles: intakeFiles,
+   475	          onRemoveAttachment: (id) => { removeAttachment?.(id) },
+   476	          uploads,
+   477	          onRetryFile: (id) => { retryFileUpload?.(id) },
+   478	          uploadFailureText: reason => attachmentErrorText(t, reason, imageLimits),
+   479	          dropLimits: imageLimits === undefined ? undefined : {
+   480	            count: imageLimits.maxImagesPerMessage,
+   481	            size: imageSizeText(imageLimits.maxImageBytes),
+   482	          },
+   483	        })}
+   484	        {/* One scrollport, one text surface: the contenteditable grows with
+   485	            its content and .scroll — capped at 14 lines in CSS — is the only
+   486	            thing that scrolls. Chips are decorator portals inside the same
+   487	            surface, so wrapping, caret geometry, and scrolling are the
+   488	            browser's own. */}
+   489	        <DraftEditor
+   490	          classNames={css}
+   491	          editor={editor}
+   492	          scrollRef={scrollRef}
+   493	          editable={editable}
+   494	          editorDisabled={editorDisabled}
+   495	          phase={input?.phase ?? 'inert'}
+   496	          placeholderText={placeholderText}
+   497	          placeholderSessionId={editable && !canSteerQueue ? sessionId : undefined}
+   498	          renderSlotChain={renderSlotChain}
+   499	          ariaLabel={workspaceTrigger ? t('hero.chooseWorkspace') : placeholderText}
+   500	          workspaceTrigger={workspaceTrigger}
+   501	          workspacePickerOpen={workspacePickerOpen}
+   502	          onWorkspaceKeyDown={onWorkspaceKeyDown}
+   503	          hint={hint}
+   504	          showPlaceholder={draft === '' && attachments.length === 0 && !claimActive}
+   505	        />
+   506	        <div ref={rowRef} className={css.row}>
+   507	          <div className={css.tools} hidden={activity}>
+   508	            <Tooltip label={t('input.commands')} side="top" delayMs={500} portal>
+   509	              <button
+   510	                type="button"
+   511	                className={css.add}
+   512	                aria-label={t('input.commands')}
+   513	                aria-haspopup="listbox"
+   514	                aria-expanded={commandMenuOpen}
+   515	                disabled={locked || toggleCommandMenu === undefined}
+   516	                onMouseDown={keepFocus}
+   517	                onClick={onToggleCommandMenu}
+   518	              >
+   519	                <IconPlusOutlineMedium size={14} />
+   520	              </button>
+   521	            </Tooltip>
+   522	            <input
+   523	              ref={fileInputRef}
+   524	              type="file"
+   525	              multiple
+   526	              disabled={!canAcceptDrop || subagent !== null}
+   527	              hidden
+   528	              onChange={onPickFiles}
+   529	            />
+   530	            <div className={css.modes}>
+   531	              {sessionId === undefined ? null : renderSlot('conversation.input.permission', { locked })}
+   532	              {sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })}
+   533	            </div>
+   534	            {input === undefined || sessionId === undefined
+   535	              ? null

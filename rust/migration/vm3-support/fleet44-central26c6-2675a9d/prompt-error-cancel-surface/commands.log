@@ -1,0 +1,40 @@
+# Exact command families used (all read-only except artifact/temp writes)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/prompt-error-cancel-surface
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+
+# fleet40 overlap review
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/double-escape-cancel/result.json
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/stop-click-cancel/result.json
+
+# exact-candidate static inspection (no checkout switch)
+cd /Users/devin/repos/deepseek-harness-gpui
+git show -s --format='%H %cI %s' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git grep -n "prompt_error\|PromptError" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui rust/apps/dsh
+git grep -n "PromptErrorToastMachine\|prompt_error_text\|PromptErrorSurface" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust
+git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13330,13382p;18870,18905p;19772,19790p'
+git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '604,638p'
+git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u003/wire.rs | nl -ba | sed -n '83,132p'
+git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs | nl -ba | sed -n '1,132p'
+git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba | sed -n '78,92p;868,894p'
+git diff --stat b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c rust/crates/api/session-controller/src/units/u003/session.rs
+
+# oracle inspection
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+nl -ba packages/client/ui-conversation/src/client/skeleton/InputBar.tsx | sed -n '65,145p;425,455p'
+nl -ba packages/client/ui-conversation/src/client/apply.ts | sed -n '258,270p'
+nl -ba packages/client/ui-conversation/src/client/service.ts | sed -n '548,560p'
+nl -ba packages/api/session-controller/src/client/sessions/session.ts | sed -n '371,389p'
+nl -ba packages/api/session-controller/tests/session.client.spec.ts | sed -n '918,929p;1151,1157p;1312,1319p'
+nl -ba packages/client/ui-conversation/tests/input-bar.client.spec.tsx | sed -n '2123,2140p'
+
+# serialized runtime probe (lock protocol documented in logs/runtime-lock.log)
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/prompt-error-cancel-surface/run-runtime-probe.sh
+# internally: HOME=<isolated> DSH_HOME=<isolated> DSH_WORKSPACE=<isolated> DSH_DESKTOP_INSTANCE_DIR=<isolated> DSH_DESKTOP_USER_DATA_DIR=<isolated> /Users/devin/dsh-fleet44-runtime/dsh-gpui
+# internally: swift window-info.swift <pid>; swift ui-driver.swift click/type/key; screencapture -x -l<windowid>
+
+# cleanup
+rm -rf /tmp/dsh44-prompt-error-profile-33098

@@ -1,0 +1,56 @@
+  1490	        self.inherited
+  1491	    }
+  1492	
+  1493	    fn seq(&self) -> u64 {
+  1494	        self.events.len() as u64
+  1495	    }
+  1496	
+  1497	    fn events_since(&self, from: u64) -> Vec<ProjectionEvent> {
+  1498	        self.events
+  1499	            .iter()
+  1500	            .skip(from as usize)
+  1501	            .map(projection_event)
+  1502	            .collect()
+  1503	    }
+  1504	}
+  1505	
+  1506	enum ComposedDirectoryPicker {
+  1507	    Native(Arc<DirectoryPickerNativeCapability>),
+  1508	    Browse(DirectoryPickerBrowseCapability),
+  1509	}
+  1510	
+  1511	impl ComposedDirectoryPicker {
+  1512	    fn kind(&self) -> &'static str {
+  1513	        match self {
+  1514	            Self::Native(_) => "native",
+  1515	            Self::Browse(_) => "browse",
+  1516	        }
+  1517	    }
+  1518	}
+  1519	
+  1520	/// Explicit backend-composition choices that the oracle exposes as Workspace
+  1521	/// controller and directory-picker configuration.
+  1522	pub struct BrowserBackendOptions {
+  1523	    pub documents_directory: Option<String>,
+  1524	    pub documents_lookup_timeout: Duration,
+  1525	    pub directory_picker: DirectoryPickerBackendKind,
+  1526	    pub legacy_tools: Option<LegacyToolingConfig>,
+  1527	}
+  1528	
+  1529	impl Default for BrowserBackendOptions {
+  1530	    fn default() -> Self {
+  1531	        Self {
+  1532	            documents_directory: None,
+  1533	            documents_lookup_timeout: Duration::from_secs(10),
+  1534	            directory_picker: DirectoryPickerBackendKind::Browse,
+  1535	            legacy_tools: None,
+  1536	        }
+  1537	    }
+  1538	}
+  1539	
+  1540	/// Oracle legacy-tooling composition for the command plane.
+  1541	///
+  1542	/// In the TypeScript oracle the builtin tools activate as Cordis plugins
+  1543	/// against the live runtime. In the hybrid composition they execute inside
+  1544	/// the isolated Node compatibility worker; `entries` activate in order
+  1545	/// (service providers before consumers, exactly like the oracle tree) and

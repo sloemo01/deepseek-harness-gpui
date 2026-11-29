@@ -1,0 +1,43 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx lines 162-203
+   162	  return (
+   163	    <>
+   164	      {ready && <Menu
+   165	        open={open && options.length > 0}
+   166	        onClose={() => { setOpen(false) }}
+   167	        items={options.map((option) => {
+   168	          const text = presetDisplayText(option, t)
+   169	          return {
+   170	            id: option.id,
+   171	            // Name and description together: the id alone never says what a
+   172	            // preset does, which is why the roster carries display copy.
+   173	            label: (
+   174	              <span className={css.item}>
+   175	                <span className={css.itemName}>{text.name}</span>
+   176	                <span className={css.itemDesc}>{text.description ?? t('noDescription')}</span>
+   177	              </span>
+   178	            ),
+   179	          }
+   180	        })}
+   181	        selectedId={state.current}
+   182	        onSelect={(id) => {
+   183	          setOpen(false)
+   184	          void select(id)
+   185	        }}
+   186	        align="start"
+   187	        portal
+   188	        className={css.menuAnchor}
+   189	        anchor={(
+   190	          <button
+   191	            type="button"
+   192	            className={css.seat}
+   193	            aria-haspopup="menu"
+   194	            aria-expanded={open && options.length > 0}
+   195	            title={(typeof state.error === 'object' ? state.error?.reason : state.error) ?? t('seatHint')}
+   196	            disabled={state.busy || options.length === 0}
+   197	            onClick={() => { setOpen(value => !value) }}
+   198	          >
+   199	            <IconAgentPresetOutlineRegular className={introducing ? `${css.seatIcon} ${css.introIcon}` : css.seatIcon} />
+   200	            <span className={css.seatLabel}>{shownLabel}</span>
+   201	            <IconChevronDownOutlineRegular className={css.chevron} />
+   202	          </button>
+   203	        )}

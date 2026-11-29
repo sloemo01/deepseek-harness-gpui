@@ -1,0 +1,106 @@
+   420	                frame
+   421	                    .w(px(fit.width as f32))
+   422	                    .h(px(fit.height as f32))
+   423	                    .min_w(px(44.))
+   424	                    .min_h(px(44.))
+   425	                    .justify_center()
+   426	            });
+   427	        if item.image {
+   428	            let anchored_crop = single
+   429	                && fit.is_some_and(|fit| {
+   430	                    matches!(
+   431	                        fit.object_position,
+   432	                        ObjectPosition::CenterTop | ObjectPosition::LeftCenter
+   433	                    )
+   434	                });
+   435	            if anchored_crop {
+   436	                // GPUI has no object-position style. For the two extreme-ratio
+   437	                // cases, size the image to its cover rectangle and pin the edge
+   438	                // that CSS would anchor (`center top` / `left center`).
+   439	                if let Some(source) = item.thumbnail.clone() {
+   440	                    let fit = fit.expect("single images always compute a fit");
+   441	                    let natural_width = item.width.unwrap_or(fit.width).max(1) as f32;
+   442	                    let natural_height = item.height.unwrap_or(fit.height).max(1) as f32;
+   443	                    let scale =
+   444	                        (fit.width as f32 / natural_width).max(fit.height as f32 / natural_height);
+   445	                    frame = frame.child(
+   446	                        div().absolute().left(px(0.)).top(px(0.)).child(
+   447	                            img(source)
+   448	                                .w(px(natural_width * scale))
+   449	                                .h(px(natural_height * scale))
+   450	                                .object_fit(ObjectFit::Fill)
+   451	                                .when(failed, |image| image.opacity(0.4)),
+   452	                        ),
+   453	                    );
+   454	                }
+   455	            } else {
+   456	                frame = frame.children(item.thumbnail.clone().map(|source| {
+   457	                    img(source)
+   458	                        .object_fit(if thumbnail_variant {
+   459	                            ObjectFit::Contain
+   460	                        } else {
+   461	                            ObjectFit::Cover
+   462	                        })
+   463	                        .when(tile || single || thumbnail_variant, |image| {
+   464	                            image.size_full()
+   465	                        })
+   466	                        .when(failed, |image| image.opacity(0.4))
+   467	                }));
+   468	            }
+   469	            let status = match item.upload {
+   470	                Upload::Loading(_) if item.thumbnail.is_none() => Some("image.loading"),
+   471	                Upload::Failed { .. } if !composer && !thumbnail_variant => {
+   472	                    Some("image.loadFailed")
+   473	                }
+   474	                _ => None,
+   475	            };
+   476	            frame = frame.children(status.map(|key| {
+   477	                div()
+   478	                    .text_size(px(12.))
+   479	                    .line_height(px(18.))
+   480	                    .text_color(p.alias_label_tertiary)
+   481	                    .p(px(4.))
+   482	                    .child(message(self.locale, key))
+   483	            }));
+   484	            if matches!(item.upload, Upload::Loading(_))
+   485	                && thumbnail_variant
+   486	                && item.thumbnail.is_none()
+   487	            {
+   488	                frame = frame.child(div().flex().items_center().justify_center().child(
+   489	                    thumbnail_loading_spinner(
+   490	                        ElementId::Name(format!("image-loading-{}", item.id).into()),
+   491	                        !self.reduced_motion,
+   492	                        Hsla::from(p.alias_label_tertiary),
+   493	                    ),
+   494	                ));
+   495	            }
+   496	            if failed && thumbnail_variant {
+   497	                frame = frame.child(
+   498	                    div()
+   499	                        .flex()
+   500	                        .items_center()
+   501	                        .justify_center()
+   502	                        .text_color(p.alias_label_tertiary)
+   503	                        .child(icon("refresh-outline").size(16.)),
+   504	                );
+   505	            }
+   506	            if failed && composer {
+   507	                frame = frame.child(
+   508	                    div()
+   509	                        .absolute()
+   510	                        .inset_0()
+   511	                        .flex()
+   512	                        .items_center()
+   513	                        .justify_center()
+   514	                        .text_color(p.alias_state_error_primary)
+   515	                        .child(
+   516	                            icon(if retry {
+   517	                                "refresh-outline"
+   518	                            } else {
+   519	                                "warning-outline"
+   520	                            })
+   521	                            .size(16.),
+   522	                        ),
+   523	                );
+   524	            }
+   525	        } else {

@@ -1,0 +1,265 @@
+# oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 path packages/fs/tool-fs/src/read-render.ts
+     1	/**
+     2	 * Pure read presentation: turn provider-decoded text into a bounded, line-numbered window and
+     3	 * model-facing envelope. Chunk scanning caps the current line, so even one newline-free giant
+     4	 * line cannot grow memory without bound.
+     5	 * @module @deepseek-ai/dsh-tool-fs/read-render
+     6	 */
+     7	
+     8	import { FsError } from '@deepseek-ai/dsh-fs'
+     9	
+    10	/** Default maximum characters returned for a single line (the `readMaxLineLength` config). */
+    11	export const READ_MAX_LINE_LENGTH = 2000
+    12	
+    13	/** Default maximum bytes returned for selected file lines (the `readMaxBytes` config). */
+    14	export const READ_MAX_BYTES = 50 * 1024
+    15	
+    16	/** Resolved read window. The consumer applies its defaults/caps before calling. */
+    17	export interface ReadWindow {
+    18	  /** 1-based first line to return. */
+    19	  offset: number
+    20	  /** Maximum number of lines to return. */
+    21	  limit: number
+    22	  /** Maximum characters returned for a single line; overflow is truncated with a suffix. */
+    23	  maxLineLength: number
+    24	  /** Maximum bytes of selected output; overflow stops the scan and marks `truncatedByBytes`. */
+    25	  maxBytes: number
+    26	}
+    27	
+    28	/** One line returned from a text file. */
+    29	export interface FileTextLine {
+    30	  /** 1-based line number in the file. */
+    31	  number: number
+    32	  /** Line text without its trailing newline; from {@link buildWindow}, it references no string larger than one input chunk. */
+    33	  text: string
+    34	}
+    35	
+    36	/** The windowed result {@link buildWindow} produces from a file's decoded text. */
+    37	export interface WindowResult {
+    38	  /** Returned lines, already numbered. */
+    39	  lines: FileTextLine[]
+    40	  /** Exact total line count in the file. */
+    41	  totalLines: number
+    42	  /** Whether selected output hit the byte cap. */
+    43	  truncatedByBytes: boolean
+    44	}
+    45	
+    46	/** Outcome of a bounded text read — what {@link formatReadOutput} renders. */
+    47	export interface FileReadOutcome {
+    48	  /** 1-based first line requested. */
+    49	  offset: number
+    50	  /** Returned lines, already numbered. */
+    51	  lines: FileTextLine[]
+    52	  /** Exact total line count in the file. */
+    53	  totalLines: number
+    54	  /** Whether selected output hit the byte cap. */
+    55	  truncatedByBytes?: true
+    56	}
+    57	
+    58	interface WindowAccumulator {
+    59	  lines: FileTextLine[]
+    60	  totalLines: number
+    61	  outputBytes: number
+    62	  truncatedByBytes: boolean
+    63	}
+    64	
+    65	function newAccumulator(): WindowAccumulator {
+    66	  return { lines: [], totalLines: 0, outputBytes: 0, truncatedByBytes: false }
+    67	}
+    68	
+    69	function truncateLine(line: string, maxLineLength: number): string {
+    70	  return line.length > maxLineLength ? `${line.substring(0, maxLineLength)}... (line truncated to ${maxLineLength} chars)` : line
+    71	}
+    72	
+    73	function lineByteSize(line: string, currentLineCount: number): number {
+    74	  return Buffer.byteLength(line, 'utf8') + (currentLineCount > 0 ? 1 : 0)
+    75	}
+    76	
+    77	function wantsNextLine(acc: WindowAccumulator, request: ReadWindow): boolean {
+    78	  return !acc.truncatedByBytes && acc.totalLines + 1 >= request.offset && acc.lines.length < request.limit
+    79	}
+    80	
+    81	function consumeLine(acc: WindowAccumulator, rawLine: string, request: ReadWindow): void {
+    82	  const wanted = wantsNextLine(acc, request)
+    83	  acc.totalLines += 1
+    84	  if (!wanted) return
+    85	
+    86	  const text = truncateLine(rawLine, request.maxLineLength)
+    87	  const bytes = lineByteSize(text, acc.lines.length)
+    88	  if (acc.outputBytes + bytes > request.maxBytes) {
+    89	    acc.truncatedByBytes = true
+    90	    return
+    91	  }
+    92	  acc.outputBytes += bytes
+    93	  acc.lines.push({ number: acc.totalLines, text })
+    94	}
+    95	
+    96	function stripCarriageReturn(line: string): string {
+    97	  return line.endsWith('\r') ? line.slice(0, -1) : line
+    98	}
+    99	
+   100	function finish(acc: WindowAccumulator, request: ReadWindow, displayPath: string): WindowResult {
+   101	  if (!acc.truncatedByBytes && request.offset > acc.totalLines && !(acc.totalLines === 0 && request.offset === 1)) {
+   102	    throw new FsError(`offset ${request.offset} is out of range for "${displayPath}" (${acc.totalLines} lines)`, 'FS_NOT_FOUND')
+   103	  }
+   104	  return { lines: acc.lines, totalLines: acc.totalLines, truncatedByBytes: acc.truncatedByBytes }
+   105	}
+   106	
+   107	/**
+   108	 * Build one window from streamed or whole-file chunks, enforcing line and byte caps while still
+   109	 * scanning to an exact total line count, and throwing `FS_NOT_FOUND` when the requested offset is
+   110	 * past EOF.
+   111	 * @param chunks - decoded text chunks in file order; chunk boundaries carry no meaning. A kept line
+   112	 *   that is a whole chunk is returned as that chunk, so a chunk must not be a substring of a larger string.
+   113	 * @param request - the resolved window; the caller has already applied its defaults and caps.
+   114	 * @param displayPath - the caller-facing path used in the offset-out-of-range error.
+   115	 * @returns the numbered window lines, the total line count seen, and the byte-cap truncation flag.
+   116	 */
+   117	export async function buildWindow(
+   118	  chunks: AsyncIterable<string> | Iterable<string>,
+   119	  request: ReadWindow,
+   120	  displayPath: string,
+   121	): Promise<WindowResult> {
+   122	  const acc = newAccumulator()
+   123	  // Two chars past the truncation point still prove a line overflows after a trailing `\r` is stripped.
+   124	  const lineBufferCap = request.maxLineLength + 2
+   125	  let lineBuffer = ''
+   126	  let lineHasText = false
+   127	  let lineHasSlice = false
+   128	
+   129	  // Only lines the window still wants are collected, up to the truncation point.
+   130	  function appendToLineBuffer(chunk: string, start: number, end: number): void {
+   131	    const stop = Math.min(end, start + lineBufferCap - lineBuffer.length)
+   132	    if (stop <= start || !wantsNextLine(acc, request)) return
+   133	    if (start === 0 && stop === chunk.length) {
+   134	      lineBuffer += chunk
+   135	    } else {
+   136	      lineBuffer += chunk.slice(start, stop)
+   137	      lineHasSlice = true
+   138	    }
+   139	  }
+   140	
+   141	  function flushLine(): void {
+   142	    // A slice keeps its whole chunk alive, and kept lines outlive the read, so a line built from a
+   143	    // slice is copied once; a UTF-16LE round trip keeps lone surrogates.
+   144	    const line = lineHasSlice ? Buffer.from(lineBuffer, 'utf16le').toString('utf16le') : lineBuffer
+   145	    consumeLine(acc, stripCarriageReturn(line), request)
+   146	    lineBuffer = ''
+   147	    lineHasSlice = false
+   148	  }
+   149	
+   150	  for await (const chunk of chunks) {
+   151	    let startPos = 0
+   152	    let newlinePos: number
+   153	    while ((newlinePos = chunk.indexOf('\n', startPos)) !== -1) {
+   154	      appendToLineBuffer(chunk, startPos, newlinePos)
+   155	      flushLine()
+   156	      lineHasText = false
+   157	      startPos = newlinePos + 1
+   158	    }
+   159	    appendToLineBuffer(chunk, startPos, chunk.length)
+   160	    if (startPos < chunk.length) lineHasText = true
+   161	  }
+   162	  if (lineHasText) flushLine()
+   163	  return finish(acc, request, displayPath)
+   164	}
+   165	
+   166	/**
+   167	 * Format a read outcome as one OpenCode-style line-numbered text block body.
+   168	 * @param displayPath - the backend-resolved path rendered in the envelope's `<path>` element.
+   169	 * @param outcome - the windowed read to render.
+   170	 * @returns the model-facing envelope: numbered lines plus a continuation or end-of-file footer.
+   171	 */
+   172	export function formatReadOutput(displayPath: string, outcome: FileReadOutcome): string {
+   173	  const endLine = outcome.lines.at(-1)?.number ?? Math.max(0, outcome.offset - 1)
+   174	  let footer: string
+   175	  if (outcome.truncatedByBytes) {
+   176	    footer = `(Output capped. Showing lines ${outcome.offset}-${endLine}. Use offset=${endLine + 1} to continue.)`
+   177	  } else if (endLine < outcome.totalLines) {
+   178	    footer = `(Showing lines ${outcome.offset}-${endLine} of ${outcome.totalLines}. Use offset=${endLine + 1} to continue.)`
+   179	  } else {
+   180	    footer = `(End of file - total ${outcome.totalLines} lines)`
+   181	  }
+   182	  const body = outcome.lines.length > 0
+   183	    ? `${outcome.lines.map(line => `${line.number}: ${line.text}`).join('\n')}\n\n${footer}`
+   184	    : footer
+   185	  return `<path>${displayPath}</path>
+   186	<type>file</type>
+   187	<content>
+   188	${body}
+   189	</content>`
+   190	}
+   191	
+   192	/**
+   193	 * Derive the persisted `lang` hint from a read path's file extension. The shared
+   194	 * table in `@deepseek-ai/dsh-util-code-language` owns the recognized suffixes and
+   195	 * the path rules (both separators, a leading dot as the extension separator, and
+   196	 * prototype-key safety); `readLangHintForPath` projects the read card's short ids
+   197	 * over it, so a suffix whose value a recorded session already holds keeps it
+   198	 * byte-identical while every other suffix uses its language's short name.
+   199	 * @param path - the model-facing path the read reported.
+   200	 * @returns the persisted language hint, or `undefined` when the extension maps to none.
+   201	 */
+   202	export { readLangHintForPath as langFromPath } from '@deepseek-ai/dsh-util-code-language'
+   203	
+   204	/**
+   205	 * The `read` tool's private `tool/result` `meta` payload: the structured
+   206	 * line-numbered window a capable UI renders as a code view. Attached opaquely (as
+   207	 * `unknown`) on the tool result and persisted with the session log — it must be
+   208	 * JSON-serializable (the session validates this at `append`), so `presentResult`
+   209	 * reproduces the read card on replay when the raw structured output is no longer
+   210	 * on the wire. The producing tool owns and narrows this opaque shape.
+   211	 */
+   212	export interface FsReadMeta {
+   213	  /** The read file's model-facing path. */
+   214	  path: string
+   215	  /** The 1-based first line the window requested, kept even when `lines` is empty. */
+   216	  offset: number
+   217	  /** The returned window's lines, each keeping its file line number. */
+   218	  lines: FileTextLine[]
+   219	  /** Exact total line count in the file. */
+   220	  totalLines: number
+   221	  /** Syntax-highlighting language hint from the extension, or omitted for plain text. */
+   222	  lang?: string
+   223	}
+   224	
+   225	/**
+   226	 * Whether `value` is a valid {@link FileTextLine} (defensive narrowing from
+   227	 * opaque `meta`). `number` must be a 1-based integer line number, since a card
+   228	 * rendered from a zero, fractional, or non-finite line number would violate the
+   229	 * 1-based numbering contract the read window promises.
+   230	 */
+   231	function isFileTextLine(value: unknown): value is FileTextLine {
+   232	  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+   233	  const { number, text } = value as Record<string, unknown>
+   234	  return typeof number === 'number' && Number.isInteger(number) && number >= 1 && typeof text === 'string'
+   235	}
+   236	
+   237	/**
+   238	 * Narrow opaque live or replayed result metadata to a structured read window.
+   239	 * Malformed metadata returns `undefined` so presentation can fall back to the
+   240	 * generic text card instead of throwing during replay. Beyond shape, the
+   241	 * semantic contract of a read window is enforced against replayed JSON that is
+   242	 * well-typed but out of range: `offset` must be a 1-based integer, `totalLines`
+   243	 * must be a non-negative integer, each line number must be a 1-based integer no
+   244	 * less than `offset`, the line numbers must strictly increase, and no line number
+   245	 * may exceed `totalLines`. Any violation declines to the generic fallback rather
+   246	 * than emitting a card that misnumbers or overcounts.
+   247	 * @param meta - result metadata.
+   248	 * @returns the validated read window, or `undefined` for absent, malformed, or semantically invalid data.
+   249	 */
+   250	export function readMetaFromMeta(meta: unknown): FsReadMeta | undefined {
+   251	  if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) return undefined
+   252	  const { path, offset, lines, totalLines, lang } = meta as Record<string, unknown>
+   253	  if (typeof path !== 'string' || typeof totalLines !== 'number' || typeof offset !== 'number') return undefined
+   254	  if (!Number.isInteger(offset) || offset < 1) return undefined
+   255	  if (!Number.isInteger(totalLines) || totalLines < 0) return undefined
+   256	  if (!Array.isArray(lines) || !lines.every(isFileTextLine)) return undefined
+   257	  if (lang !== undefined && typeof lang !== 'string') return undefined
+   258	  let previous = offset - 1
+   259	  for (const { number } of lines) {
+   260	    if (number <= previous || number > totalLines) return undefined
+   261	    previous = number
+   262	  }
+   263	  return { path, offset, lines, totalLines, ...lang === undefined ? {} : { lang } }
+   264	}

@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/commands-catalog-residual/validate_runtime.py", line 322, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/commands-catalog-residual/validate_runtime.py", line 241, in main
+    raise RuntimeError(f'host did not become ready: {errors or control_events[-3:]}')
+RuntimeError: host did not become ready: [{'type': 'control_closed_before_ready', 'at': '2026-11-29T05:32:41.516806Z', 'process_returncode': None}]

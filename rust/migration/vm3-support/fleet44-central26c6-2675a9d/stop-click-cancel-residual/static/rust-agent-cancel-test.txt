@@ -1,0 +1,48 @@
+  1538	        assert_eq!(
+  1539	            kinds,
+  1540	            vec![
+  1541	                ("next-turn", ""),
+  1542	                ("next-step", ""),
+  1543	                ("next-step", "canceled"),
+  1544	                ("next-turn", "canceled"),
+  1545	            ]
+  1546	        );
+  1547	    }
+  1548	
+  1549	    #[test]
+  1550	    fn cancel_with_keep_inbox_preserves_pending_work() {
+  1551	        let agent = compose("s-10");
+  1552	        agent
+  1553	            .followup(UserMessage::new_text("kept", "user"))
+  1554	            .unwrap();
+  1555	        agent.cancel(CancelCause::User, true).unwrap();
+  1556	        assert_eq!(agent.inbox_state().next_turn.len(), 1);
+  1557	    }
+  1558	
+  1559	    #[test]
+  1560	    fn splice_marks_removals_canceled_and_notifies_replacement_insertions() {
+  1561	        let agent = compose("splice-oracle");
+  1562	        let notifications = Arc::new(Mutex::new(Vec::new()));
+  1563	        let sink = notifications.clone();
+  1564	        agent.observe_inbox(move |notification| {
+  1565	            sink.lock().unwrap().push(notification);
+  1566	        });
+  1567	        let first = UserMessage::new_text("first", "user");
+  1568	        let second = UserMessage::new_text("second", "user");
+  1569	        let replacement = UserMessage::new_text("replacement", "user");
+  1570	        agent
+  1571	            .splice_inbox(InboxTarget::NextTurn, 0, 0, vec![first, second])
+  1572	            .unwrap();
+  1573	        let removed = agent
+  1574	            .splice_inbox(InboxTarget::NextTurn, 1, 1, vec![replacement.clone()])
+  1575	            .unwrap();
+  1576	
+  1577	        assert_eq!(removed.len(), 1);
+  1578	        let events = agent.events();
+  1579	        let replacement_event = events.last().unwrap();
+  1580	        assert_eq!(replacement_event.data["outcome"], "canceled");
+  1581	        let replacement_id = replacement.id().to_owned();
+  1582	        let removed_id = removed[0].id().to_owned();
+  1583	        let observed = notifications.lock().unwrap();
+  1584	        assert!(
+  1585	            observed

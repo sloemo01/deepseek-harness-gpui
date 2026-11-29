@@ -1,0 +1,12 @@
+{
+  "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+  "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+  "manifest_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+  "sha256_match": true,
+  "mtime_utc": "2026-11-29T05:19:43.028807Z",
+  "manifest_mtime": "2026-11-29T05:19:43.028807+00:00",
+  "size": 57649424,
+  "manifest_size": 57649424,
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "verified_at": "2026-11-29T05:34:30.095321Z"
+}

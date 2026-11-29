@@ -1,0 +1,28 @@
+# exact candidate grep evidence
+## popupSelect / command decoration in dsh-gpui
+## ui-chat setting consumption in dsh-gpui
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5658:                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5660:                        ("collapseTiming", timing.as_str())
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5663:                        ("foldedReplies", replies.as_str())
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:7120:            self.setting("ui-chat", "transcriptView")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:7125:            .setting("ui-chat", "collapseTiming")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:7130:            .setting("ui-chat", "foldedReplies")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:7236:            .setting("ui-chat", "performanceUsage")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:7249:            self.setting("ui-chat", "transcriptView")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:7254:            .setting("ui-chat", "collapseTiming")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:7259:            .setting("ui-chat", "foldedReplies")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:8130:                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:8131:                    json!({"op": "set", "path": ["performanceUsage"], "value": usage}),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:17924:            .setting("ui-chat", "linkOpening")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:17943:                        .setting("ui-chat", "linkOpening")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:17951:                    this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:17962:            .setting("ui-chat", "performanceUsage")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:17981:                        .setting("ui-chat", "performanceUsage")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:17989:                    this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18619:            .setting("ui-chat", "performanceUsage")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:19800:                .setting("ui-chat", "performanceUsage")
+## compact permission construction
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5734:                    compact: false,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:6505:                    compact: false,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:23:        compact: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396:        let compact = matches!(self.surface, Surface::Session { compact: true, .. });

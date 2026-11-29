@@ -1,0 +1,9 @@
+{
+  "lane": "stop-click-cancel-residual",
+  "status": "fail",
+  "summary": "FAIL: one residual fleet40 defect (SCC-1) remains at exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1. Stop/cancel failures still bypass the oracle promptError composer toast: rust/apps/dsh-gpui/src/main.rs hardcodes InputBarFacts.toast=None, stores cancel failures in runtime.error, and renders them as permanent transcript Row::Error. Stop-button derivation and keep-inbox cancellation chain mechanically match the oracle statically. Fresh runtime binaries were verified, but live cancellation/queue/UI-reset measurement was inconclusive: the first run completed before queue insertion and the second was contaminated by foreign /tmp/dsh44-runtime-lock acquisition, so runtime evidence was not counted as pass/fail proof. Artifacts are in result.json/evidence.md; invalid screenshots are explicitly labeled audit-only. Temp state was cleaned.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/stop-click-cancel-residual",
+  "defect_count": 1,
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00"
+}

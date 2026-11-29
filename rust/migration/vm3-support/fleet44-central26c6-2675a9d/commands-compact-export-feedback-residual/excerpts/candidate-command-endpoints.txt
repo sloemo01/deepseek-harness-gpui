@@ -1,0 +1,352 @@
+candidate desktop_remote dynamic endpoint registration
+   680	        .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   681	    let events = RemoteEventBroker::new(None);
+   682	    backend.install_settings_event_broker(events.clone());
+   683	    backend.install_session_event_broker(events.clone());
+   684	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   685	        backend.clone(),
+   686	        llm_runtime,
+   687	        default_model,
+   688	    );
+   689	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   690	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   691	
+   692	    if let Some(registry) = agent_presets {
+   693	        register(
+   694	            router,
+   695	            "agentPresets/list",
+   696	            Arc::new(AgentPresetListEndpoint { registry }),
+   697	        )?;
+   698	    }
+   699	    if let Some(composition) = permission_presets {
+   700	        register(
+   701	            router,
+   702	            "permissionPresets/catalog",
+   703	            Arc::new(PermissionCatalogEndpoint {
+   704	                service: permission_service(composition, backend)?,
+   705	            }),
+   706	        )?;
+   707	    }
+   708	
+   709	    // The desktop owner client may name every unary endpoint the composed
+   710	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+   711	    // full gateway surface to the owner. Deriving the route set from the
+   712	    // dispatcher inventory — instead of a second handwritten copy — is the
+   713	    // durable fix for the missing-route defect class (`commands/list`,
+   714	    // `terminal/create` 404s): an implemented endpoint can never again be
+   715	    // left unregistered. The inventory is bounded by the dispatcher's
+   716	    // registered method set, and each registration is an Arc-owned endpoint
+   717	    // dropped with the router.
+   718	    for endpoint in dispatcher_unary_endpoints {
+   719	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   720	            endpoint: endpoint.clone(),
+   721	            gateway: gateway.clone(),
+   722	        });
+   723	        register(router, &endpoint, target)?;
+   724	    }
+   725	
+   726	    Ok(gateway)
+   727	}
+   728	
+  2020	            .filter(|endpoint| !probe.has_endpoint(endpoint))
+  2021	            .collect();
+  2022	        assert!(
+  2023	            missing.is_empty(),
+  2024	            "desktop router is missing dispatcher-implemented unary routes: {missing:?}"
+  2025	        );
+  2026	
+  2027	        // Oracle anchor: the desktop client names these unary endpoints
+  2028	        // (oracle `packages/experimental/liveshare/src/endpoint-classification.ts`
+  2029	        // enumerates the client-namable surface; the desktop owner client may
+  2030	        // call all of them). Each pinned endpoint the clone has migrated must
+  2031	        // stay implemented AND registered.
+  2032	        const PINNED_ORACLE_UNARY: &[&str] = &[
+  2033	            "commands/list",
+  2034	            "session/list",
+  2035	            "session/create",
+  2036	            "session/rename",
+  2037	            "session/prompt",
+  2038	            "session/cancel",
+  2039	            "session/fork",
+  2040	            "session/attachment",
+  2041	            "session/events",
+  2042	            "session/search",
+  2043	            "session/projections",
+  2044	            "session/modelCatalog",
+  2045	            "session/updateQueue",
+  2046	            "workspace/initializeDefault",
+  2047	            "workspace/state",
+  2048	            "workspace/create",
+  2049	            "workspace/rename",
+  2050	            "workspace/delete",
+  2051	            "workspace/archiveSession",
+  2052	            "workspace/unarchiveSession",
+  2053	            "workspace/pinSession",
+  2054	            "workspace/unpinSession",
+  2055	            "settings/describe",
+  2056	            "settings/update",
+  2057	            "settings/replace",
+  2058	            "settings/mutate",
+  2059	            "settings/openSettingsDocument",
+  2060	            "credentials/describe",
+  2061	            "credentials/set",
+  2062	            "credentials/unset",
+  2063	            "terminal/shells",
+  2064	            "terminal/environment",
+  2065	            "terminal/list",
+  2066	            "terminal/create",
+  2067	            "terminal/rename",
+  2068	            "terminal/close",
+  2069	            "llm/listProviders",
+  2070	            "llm/listConfigurableProviders",
+  2071	            "llm/discoverModels",
+  2072	            "account/getState",
+  2073	            "account/startSignIn",
+  2074	            "account/cancelSignIn",
+  2075	            "account/signOut",
+  2076	            "account/getProfile",
+  2077	            "account/getBalance",
+  2078	            "account/hasRunningAccountTasks",
+  2079	            "directoryPicker/pick",
+  2080	            "directoryPicker/list",
+  2081	            "directoryPicker/createDirectory",
+  2082	        ];
+  2083	        for endpoint in PINNED_ORACLE_UNARY {
+  2084	            assert!(
+  2085	                inventory.iter().any(|implemented| implemented == endpoint),
+  2086	                "oracle unary endpoint {endpoint} lost its dispatcher implementation"
+  2087	            );
+  2088	            assert!(
+  2089	                probe.has_endpoint(endpoint),
+  2090	                "oracle unary endpoint {endpoint} is not registered on the desktop router"
+  2091	            );
+  2092	        }
+  2093	    }
+candidate backend commands execute
+   620	) {
+   621	    dispatcher
+   622	        .providers
+   623	        .register_lookup(Arc::new(CommandsAgentLookupProvider {
+   624	            backend: backend.clone(),
+   625	        }));
+   626	    let mut descriptor = descriptor("commands", "execute", vec![], false);
+   627	    descriptor.cancellation = true;
+   628	    descriptor.parameters = vec![
+   629	        InvocationParameterDescriptor {
+   630	            name: "agent".to_owned(),
+   631	            wire: "agentId".to_owned(),
+   632	            source: InvocationParameterSource::Lookup,
+   633	            lookup: Some("agent".to_owned()),
+   634	            codec: TypertCodec::SrcJson,
+   635	            accepts_undefined: false,
+   636	        },
+   637	        parameter("line"),
+   638	        parameter("submittedAttachments"),
+   639	    ];
+   640	    dispatcher.register(RegisteredRemoteMethod {
+   641	        descriptor,
+   642	        resources: Vec::new(),
+   643	        handler: Arc::new(UnaryHandler {
+   644	            function: Arc::new(move |args, invocation| {
+   645	                let backend = backend.clone();
+   646	                Box::pin(async move {
+   647	                    let agent_id = decode(&args, 0, "commands/execute agentId")?;
+   648	                    let line = decode(&args, 1, "commands/execute line")?;
+   649	                    let submitted_attachments =
+   650	                        decode(&args, 2, "commands/execute submittedAttachments")?;
+   651	                    backend
+   652	                        .commands_execute(
+   653	                            agent_id,
+   654	                            line,
+   655	                            submitted_attachments,
+   656	                            invocation.signal.clone(),
+   657	                        )
+   658	                        .await
+   659	                })
+   660	            }),
+   661	        }),
+   662	    });
+   663	}
+  3265	    /// bridges identity, cancellation, and wire errors.
+  3266	    async fn commands_execute(
+  3267	        &self,
+  3268	        agent_id: String,
+  3269	        line: String,
+  3270	        submitted_attachments: Vec<CommandSubmitAttachment>,
+  3271	        cancellation: dsh_api_gateway::units::u001::types::CancelToken,
+  3272	    ) -> Result<Value, RemoteFailure> {
+  3273	        CommandAgentResolver::resolve_agent(&self.agent_host, &agent_id)
+  3274	            .await
+  3275	            .map_err(|error| failure_with_details(&error.code, error.message, error.details))?;
+  3276	        let id = CoreSessionId::from(agent_id.as_str());
+  3277	        let live_agent = self.agent_host.live_registry().get(&id).ok_or_else(|| {
+  3278	            failure(
+  3279	                "commands/agent-unavailable",
+  3280	                "activated agent missing from live registry",
+  3281	            )
+  3282	        })?;
+  3283	        let agent = Arc::new(BackendCommandAgent::new(live_agent));
+  3284	        let (controller, signal) = CommandAbortController::new();
+  3285	        tokio::spawn(async move {
+  3286	            cancellation.wait().await;
+  3287	            controller.abort(cancellation.reason());
+  3288	        });
+  3289	        let execution = self
+  3290	            .command_runtime
+  3291	            .execute(agent, &line, &submitted_attachments, &signal)
+  3292	            .await
+  3293	            .map_err(|error| {
+  3294	                if error.is_abort() {
+  3295	                    failure("commands/aborted", error.message)
+  3296	                } else {
+  3297	                    failure("commands/execute-failed", error.message)
+  3298	                }
+  3299	            })?;
+  3300	        encode(execution)
+  3301	    }
+  6504	    #[tokio::test]
+  6505	    async fn commands_dispatcher_lists_oracle_catalog_for_resolved_session() {
+  6506	        let (backend, session_id, root) = backend_with_session().await;
+  6507	        let dispatcher = compose_dispatcher_with_backend(backend);
+  6508	
+  6509	        let listed = dispatcher
+  6510	            .invoke(commands_request("list", json!({ "agentId": session_id })))
+  6511	            .await
+  6512	            .expect("commands/list dispatches");
+  6513	        assert_eq!(
+  6514	            listed,
+  6515	            json!([
+  6516	                {
+  6517	                    "definitionId": "@deepseek-ai/dsh-command-compact",
+  6518	                    "name": "compact",
+  6519	                    "description": "Compact older conversation history"
+  6520	                },
+  6521	                {
+  6522	                    "definitionId": "@deepseek-ai/dsh-session-log-export",
+  6523	                    "name": "export",
+  6524	                    "description": "Download this Session log as a ZIP archive"
+  6525	                },
+  6526	                {
+  6527	                    "definitionId": "@deepseek-ai/dsh-command-feedback",
+  6528	                    "name": "feedback",
+  6529	                    "description": "Record feedback about this session",
+  6530	                    "input": { "hint": "<text>" }
+  6531	                },
+  6532	                {
+  6533	                    "definitionId": "@deepseek-ai/dsh-command-goal",
+  6534	                    "name": "goal",
+  6535	                    "description": "Set or view the goal for a long-running task",
+  6536	                    "input": {
+  6537	                        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+  6538	                        "attachments": true
+  6539	                    }
+  6540	                },
+  6541	                {
+  6542	                    "definitionId": "@deepseek-ai/dsh-permission-presets",
+  6543	                    "name": "permission",
+  6544	                    "description": "Switch the permission preset (sandbox mode + approval policy)",
+  6545	                    "input": { "hint": "<preset>" }
+  6546	                },
+  6547	                {
+  6548	                    "definitionId": "@deepseek-ai/dsh-plan-mode",
+  6549	                    "name": "plan",
+  6550	                    "description": "Enter or leave plan mode",
+  6551	                    "input": { "hint": "[off|message]", "attachments": true }
+  6552	                }
+  6553	            ])
+  6554	        );
+  6555	
+  8167	    #[tokio::test]
+  8168	    async fn commands_execute_feedback_logs_oracle_lifecycle_and_feedback_event() {
+  8169	        let (backend, session_id, root) = backend_with_session().await;
+  8170	        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+  8171	
+  8172	        let executed = dispatcher
+  8173	            .invoke(commands_request(
+  8174	                "execute",
+  8175	                json!({
+  8176	                    "agentId": session_id,
+  8177	                    "line": "/feedback focused lane proof",
+  8178	                    "submittedAttachments": [],
+  8179	                }),
+  8180	            ))
+  8181	            .await
+  8182	            .expect("commands/execute dispatches");
+  8183	        assert_eq!(executed["result"]["kind"], json!("success"));
+  8184	        assert_eq!(
+  8185	            executed["result"]["text"],
+  8186	            json!(format!(
+  8187	                "Feedback recorded for session {session_id}\nAnonymous user: anonymous."
+  8188	            ))
+  8189	        );
+  8190	        assert!(executed["result"]["sourceEventSeq"].is_number());
+  8191	
+  8192	        let (_header, events) = backend
+  8193	            .read_session(&session_id)
+  8194	            .await
+  8195	            .expect("read session");
+  8196	        let kinds = events
+  8197	            .iter()
+  8198	            .map(|event| event.kind.as_str())
+  8199	            .collect::<Vec<_>>();
+  8200	        assert!(
+  8201	            kinds.contains(&"command/run"),
+  8202	            "missing command/run: {kinds:?}"
+  8203	        );
+  8204	        assert!(
+  8205	            kinds.contains(&"command/done"),
+  8206	            "missing command/done: {kinds:?}"
+  8207	        );
+  8208	        assert!(
+  8209	            kinds.contains(&"feedback"),
+  8210	            "missing feedback event: {kinds:?}"
+  8211	        );
+  8212	        let feedback = events
+  8213	            .iter()
+  8214	            .find(|event| event.kind == "feedback")
+  8215	            .expect("feedback event");
+  8216	        assert_eq!(feedback.data["text"], json!("focused lane proof"));
+  8217	        let done = events
+  8218	            .iter()
+  8219	            .find(|event| event.kind == "command/done")
+  8220	            .expect("command done");
+  8221	        assert_eq!(done.data["kind"], json!("success"));
+  8222	
+  8223	        let _ = std::fs::remove_dir_all(root);
+  8224	    }
+  8225	
+  8226	    #[tokio::test]
+  8227	    async fn commands_execute_export_permission_plan_and_goal_write_durable_state() {
+  8228	        let (backend, session_id, root) = backend_with_session().await;
+  8229	        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+  8230	        async fn execute(
+  8231	            dispatcher: &TypertGatewayDispatcher,
+  8232	            session_id: &str,
+  8233	            line: &str,
+  8234	        ) -> Value {
+  8235	            dispatcher
+  8236	                .invoke(commands_request(
+  8237	                    "execute",
+  8238	                    json!({
+  8239	                        "agentId": session_id,
+  8240	                        "line": line,
+  8241	                        "submittedAttachments": [],
+  8242	                    }),
+  8243	                ))
+  8244	                .await
+  8245	                .expect("commands/execute dispatches")
+  8246	        }
+  8247	
+  8248	        let exported = execute(&dispatcher, &session_id, "/export").await;
+  8249	        assert_eq!(exported["result"]["kind"], json!("success"));
+  8250	        assert_eq!(
+  8251	            exported["result"]["text"],
+  8252	            json!("Session log download requested.")
+  8253	        );
+  8254	        let export_path = execute(&dispatcher, &session_id, "/export elsewhere.zip").await;
+  8255	        assert_eq!(export_path["result"]["kind"], json!("error"));
+  8256	        assert_eq!(
+  8257	            export_path["result"]["text"],
+  8258	            json!("The Web /export command does not accept a path.")
+  8259	        );
+  8260	

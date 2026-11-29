@@ -1,0 +1,57 @@
+   539	/// Project the lossless browser transcript into native display rows. Unlike
+   540	/// [`rows`], this path does not collapse tool calls into process summaries.
+   541	/// Assistant request/provider/usage/timing facts stay in typed statistics,
+   542	/// turn-tail, and running-status surfaces rather than transcript text.
+   543	fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+
+   768	fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Vec<Row> {
+   769	    let mut out = Vec::new();
+   770	    for row in &snapshot.rows {
+   771	        push_browser_row(&mut |row| out.push(row), row, lang);
+   772	    }
+   773	    mark_user_action_visibility(&mut out);
+   774	    out
+   775	}
+
+ 19587	            let browser_rows = browser_rows_tail_within(
+ 19588	                &snapshot,
+ 19589	                chat_language,
+ 19590	                self.transcript_limits.max_item_bytes,
+ 19591	                self.transcript_limits.max_items,
+ 19592	                self.transcript_limits.max_bytes,
+ 19593	            );
+ 19594	            let mut base_rows = browser_rows;
+ 19595	            base_rows.extend(terminal_rows);
+ 19596	            base_rows.sort_by_key(Row::seq);
+ 19597	            if !turn_ranges.is_empty() {
+ 19598	                let session_prefix = compaction_session
+ 19599	                    .as_ref()
+ 19600	                    .map(|session| session.as_str().to_owned())
+ 19601	                    .unwrap_or_else(|| "offline".to_owned());
+ 19602	                let open_rows = self.process_open_rows.borrow();
+ 19603	                base_rows.retain(|row| {
+ 19604	                    let process = matches!(
+ 19605	                        row,
+ 19606	                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+ 19607	                    );
+ 19608	                    if !process {
+ 19609	                        return true;
+ 19610	                    }
+ 19611	                    let seq = row.seq();
+ 19612	                    turn_ranges.iter().all(|(start, end, control)| {
+ 19613	                        if seq < *start || seq >= *end {
+ 19614	                            return true;
+ 19615	                        }
+ 19616	                        {
+ 19617	                            let key = format!("{session_prefix}:turn:{control}");
+ 19618	                            let manually_toggled = open_rows.contains(&key);
+ 19619	                            let default_open = latest_completed_turn_start == Some(*control);
+ 19620	                            if manually_toggled {
+ 19621	                                !default_open
+ 19622	                            } else {
+ 19623	                                default_open
+ 19624	                            }
+ 19625	                        }
+ 19626	                    })
+ 19627	                });
+ 19628	            }

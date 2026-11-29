@@ -1,0 +1,180 @@
+use dsh_ui_prelude::{
+    ActiveTheme, FocusRing, Locale,
+    components::truncated,
+    gpui::{
+        AnyView, App, Context, Div, ElementId, EventEmitter, FocusHandle, FontWeight, Hsla,
+        IntoElement, KeyDownEvent, Render, SharedString, Stateful, Transformation, Window,
+        anchored, deferred, div, point, prelude::*, px, radians, svg,
+    },
+    icon,
+    icons::{IconWeight, icon_asset_path},
+};
+
+use super::{
+    AUTO_REVIEW, Catalog, Choice, Choices, Gate, Mutation, Preset, copy,
+    vector::{PermissionGlyphSurface, permission_glyph},
+};
+
+#[derive(Clone, Debug)]
+pub enum Surface {
+    Session {
+        current: String,
+        locked: bool,
+        compact: bool,
+    },
+    Settings {
+        configured: Option<String>,
+        revision: u64,
+        writable: bool,
+    },
+}
+
+#[derive(Clone)]
+enum Action {
+    Toggle,
+    Pick(String),
+    Acknowledge,
+    Confirm,
+    Dismiss,
+}
+
+#[derive(Clone)]
+struct TextTooltip(SharedString);
+
+impl Render for TextTooltip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        div()
+            .max_w(px(360.))
+            .px(px(8.))
+            .py(px(4.))
+            .rounded(px(8.))
+            .bg(p.alias_tooltip_bg)
+            .text_color(p.alias_tooltip_label)
+            .text_size(px(12.))
+            .line_height(px(18.))
+            .child(self.0.clone())
+    }
+}
+
+fn tooltip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    let text = text.into();
+    move |_, cx| cx.new(|_| TextTooltip(text.clone())).into()
+}
+
+pub struct Picker {
+    catalog: Option<Catalog>,
+    surface: Surface,
+    locale: Locale,
+    open: bool,
+    highlighted: Option<usize>,
+    confirmation: Option<(String, Gate, bool)>,
+    pending: Option<Mutation>,
+    focus: FocusHandle,
+}
+
+fn session_catalog_contains(catalog: Option<&Catalog>, value: &str) -> bool {
+    catalog.is_some_and(|catalog| {
+        catalog
+            .session_options
+            .iter()
+            .any(|preset| preset.value == value)
+    })
+}
+
+impl EventEmitter<Mutation> for Picker {}
+
+impl Picker {
+    pub fn new(surface: Surface, locale: Locale, cx: &mut Context<Self>) -> Self {
+        Self {
+            catalog: None,
+            surface,
+            locale,
+            open: false,
+            highlighted: None,
+            confirmation: None,
+            pending: None,
+            focus: cx.focus_handle(),
+        }
+    }
+
+    pub fn project(
+        &mut self,
+        catalog: Option<Catalog>,
+        surface: Surface,
+        locale: Locale,
+        cx: &mut Context<Self>,
+    ) {
+        self.catalog = catalog;
+        self.surface = surface;
+        self.locale = locale;
+        if self.choices().is_none_or(|choices| !choices.writable) {
+            self.open = false;
+            self.confirmation = None;
+        }
+        if let Some((id, gate, _)) = &self.confirmation
+            && self
+                .choices()
+                .is_none_or(|choices| choices.choose(id) != Choice::Confirm(*gate))
+        {
+            self.confirmation = None;
+        }
+        cx.notify();
+    }
+
+    pub fn settle(&mut self, mutation: &Mutation, cx: &mut Context<Self>) {
+        if self.pending.as_ref() == Some(mutation) {
+            self.pending = None;
+            cx.notify();
+        }
+    }
+
+    fn choices(&self) -> Option<Choices<'_>> {
+        let catalog = self.catalog.as_ref()?;
+        match &self.surface {
+            Surface::Session {
+                current, locked, ..
+            } => Some(catalog.session(current, *locked)),
+            Surface::Settings {
+                configured,
+                revision,
+                writable,
+            } => catalog
+                .default_choices(configured.as_deref(), *revision, *writable)
+                .ok(),
+        }
+    }
+
+    fn t(&self, key: &str) -> &'static str {
+        match self.surface {
+            Surface::Session { .. } => copy::access(self.locale, key),
+            Surface::Settings { .. } => copy::settings(self.locale, key),
+        }
+    }
+
+    fn label(&self, preset: &Preset) -> String {
+        // Only the session surface owns the Auto review product label; the
+        // settings row labels every advertised default through the shared
+        // preset display rule.
+        if preset.value == AUTO_REVIEW && matches!(self.surface, Surface::Session { .. }) {
+            return self.t("auto.label").into();
+        }
+        preset.label(|key| Some(self.t(key).into()))
+    }
+
+    fn perform(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pending.is_some() {
+            return;
+        }
+        let mutation = match action {
+            Action::Toggle => {
+                if !self.choices().is_some_and(|choices| choices.writable) {
+                    return;
+                }
+                if self.confirmation.is_some() {
+                    return;
+                }
+                self.highlighted = None;
+                self.open = !self.open;
+                if self.open {
+                    window.focus(&self.focus);

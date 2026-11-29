@@ -1,0 +1,42 @@
+{
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "defect.fallback-decode-missing-start",
+      "surface": "window fallback decode with missing step start",
+      "status": "fail",
+      "fleet40_classification": "residual",
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:73-81",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:220; rust/apps/dsh-gpui/src/main.rs:18799",
+      "reproduction": "Oracle decodeMs needs firstTokenTime only; Rust browser-row fallback nests decode under stepStartTime. The separate conversation-node fallback was fixed, but GPUI production does not use it."
+    },
+    {
+      "id": "defect.fallback-recursive-tool-time",
+      "surface": "window fallback recursive nested tool time",
+      "status": "fail",
+      "fleet40_classification": "residual",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:203; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:233",
+      "reproduction": "Oracle counts only the direct tool-result node pair; Rust browser tool_wall_ms recursively adds child subcalls. Root 4000→7000 plus child 5000→5500 yields 3000 oracle vs 3500 Rust."
+    },
+    {
+      "id": "defect.context-popover-trigger-toggle",
+      "surface": "context popover own-trigger toggle",
+      "status": "fail",
+      "fleet40_classification": "residual",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:479",
+      "reproduction": "Same GPUI capture/bubble ordering defect remains for ContextMeter; the StatsPills workaround was not ported."
+    },
+    {
+      "id": "defect.context-popover-escape-scope",
+      "surface": "context popover Escape dismissal",
+      "status": "fail",
+      "fleet40_classification": "residual",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:326; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1305",
+      "reproduction": "Residual fleet40 defect, narrowed to ContextMeter after stats global Escape fix."
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+  1400	/// Exact-bytes fallback for hosts whose raw upload route is unavailable.
+  1401	#[derive(Clone)]
+  1402	struct GpuiUploadRemoteFacade {
+  1403	    client: remote::HostUnaryClient,
+  1404	}
+  1405	
+  1406	#[async_trait]
+  1407	impl FileUploadRemoteFacade for GpuiUploadRemoteFacade {
+  1408	    async fn upload(
+  1409	        &self,
+  1410	        session_id: UploadSessionId,
+  1411	        request: EncodedFileUploadRequest,
+  1412	        signal: Option<UploadCancellationToken>,
+  1413	    ) -> UploadRemoteResult<FileUploadValue> {
+  1414	        if signal
+  1415	            .as_ref()
+  1416	            .is_some_and(UploadCancellationToken::is_cancelled)
+  1417	        {
+  1418	            return Err(UploadRemoteError::cancelled());
+  1419	        }
+  1420	        let call = self.client.unary_args::<FileUploadValue>(
+  1421	            "fileUploads/upload",
+  1422	            json!({ "agentId": session_id.as_str(), "request": request }),
+  1423	        );
+  1424	        let result = if let Some(signal) = signal {
+  1425	            tokio::select! {
+  1426	                result = call => result,
+  1427	                () = signal.cancelled() => return Err(UploadRemoteError::cancelled()),
+  1428	            }
+  1429	        } else {
+  1430	            call.await
+  1431	        };
+  1432	        result.map_err(|failure| UploadRemoteError {
+  1433	            code: failure.code,
+  1434	            message: failure.message,
+  1435	            details: dsh_client_file_upload::units::u167a::error::detail_object(failure.details),
+  1436	        })
+  1437	    }
+  1438	}
+  1439	
+  1440	fn upload_failure_text(failure: UploadStoreFailure) -> UploadFailure {
+  1441	    let (code, message, reason) = match failure {
+  1442	        UploadStoreFailure::Remote(error) => {
+  1443	            let reason = error
+  1444	                .details
+  1445	                .get("reason")
+  1446	                .and_then(Value::as_str)
+  1447	                .map(str::to_owned);
+  1448	            (error.code, error.message, reason)
+  1449	        }
+  1450	        UploadStoreFailure::Attachment { code, message } => (code, message, None),
+  1451	        UploadStoreFailure::Internal(message) => ("gateway/internal".to_owned(), message, None),
+  1452	    };
+  1453	    UploadFailure {
+  1454	        code,
+  1455	        message,
+  1456	        reason,
+  1457	    }
+  1458	}
+  1459	
+  1460	/// File upload provider backed by the authenticated raw Host route.
+  1461	struct GpuiFileUploadProvider {
+  1462	    runtime: FileUploadRuntime,
+  1463	}
+  1464	
+  1465	impl GpuiFileUploadProvider {
+  1466	    fn new(client: remote::HostUnaryClient) -> Self {
+  1467	        let mut headers = reqwest::header::HeaderMap::new();
+  1468	        if let Ok(cookie) = reqwest::header::HeaderValue::from_str(client.cookie()) {
+  1469	            headers.insert(reqwest::header::COOKIE, cookie);
+  1470	        }
+  1471	        let http = reqwest::Client::builder()
+  1472	            .default_headers(headers)
+  1473	            .build()
+  1474	            .unwrap_or_else(|_| reqwest::Client::new());
+  1475	        let base = reqwest::Url::parse(client.base_url())
+  1476	            .unwrap_or_else(|_| reqwest::Url::parse("http://127.0.0.1/").expect("valid fallback"));
+  1477	        Self {
+  1478	            runtime: FileUploadRuntime::new(
+  1479	                Arc::new(GpuiUploadRemoteFacade { client }),
+  1480	                Arc::new(ReqwestUploadTransport::from_client(http, base)),
+  1481	            ),
+  1482	        }
+  1483	    }
+  1484	}
+  1485	
+  1486	async fn settle_upload<T, F>(
+  1487	    mut work: std::pin::Pin<Box<F>>,
+  1488	    cancellation: UploadCancellation,
+  1489	) -> Result<T, UploadFailure>
+  1490	where
+  1491	    F: std::future::Future<Output = dsh_client_file_upload::units::u167a::ClientUploadResult<T>>,
+  1492	{
+  1493	    loop {
+  1494	        if cancellation.aborted() {
+  1495	            return Err(UploadFailure {
+  1496	                code: "gateway/cancelled".to_owned(),
+  1497	                message: "The operation was aborted.".to_owned(),
+  1498	                reason: None,
+  1499	            });
+  1500	        }
+  1501	        tokio::select! {
+  1502	            result = &mut work => {
+  1503	                return match result {
+  1504	                    Ok(Ok(value)) => Ok(value),
+  1505	                    Ok(Err(failure)) => Err(upload_failure_text(UploadStoreFailure::Remote(failure))),
+  1506	                    Err(error) => Err(UploadFailure {
+  1507	                        code: "gateway/internal".to_owned(),
+  1508	                        message: error.to_string(),
+  1509	                        reason: None,
+  1510	                    }),

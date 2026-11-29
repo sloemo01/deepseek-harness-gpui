@@ -1,0 +1,8 @@
+2026-11-29T05:21:30Z lock observed held by lane=commands-goal-plan-permission-residual pid=9394 acquired=2026-11-29T05:20:15Z
+2026-11-29T05:24:13Z lock observed held by lane=right-sidebar-panels-residual pid=25858 acquired=2026-11-29T05:23:25Z
+2026-11-29T05:24:55Z lock observed held by lane=prompt-error-cancel-surface pid=30854 acquired=2026-11-29T05:24:55Z
+2026-11-29T05:26:08Z lock observed held by owner=sync-session-multiclient-residual pid=31767 acquired=2026-11-29T05:26:08Z
+2026-11-29T05:26:36Z lock observed held by lane=right-sidebar-panels-residual pid=34632 acquired=2026-11-29T05:26:10Z rerun=take-control-input
+2026-11-29T05:28:01Z lock observed held by lane=memory-payload-node-attribution pid=36056 acquired=2026-11-29T05:26:37Z
+2026-11-29T05:28:55Z run-runtime.sh mkdir probe failed; owner lane=runtime-smoke-version-preview pid=42204 acquired=2026-11-29T05:28:43.478090Z
+No lock was stolen. Because even seeding starts a dsh Host process, no dsh/dsh-gpui process was launched by this lane.

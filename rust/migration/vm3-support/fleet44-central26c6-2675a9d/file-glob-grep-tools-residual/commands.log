@@ -1,0 +1,12 @@
+# Exact commands/probes used by lane file-glob-grep-tools-residual. All Rust source reads used `git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:path` in /Users/devin/repos/deepseek-harness-gpui; no branch/worktree/source mutation.
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/file-glob-grep-tools-residual
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<relevant-rust-path> | nl -ba | sed -n <line-ranges>
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'presentationMeta|presentation_meta|tools/post-execute|workingDirectory|spillStore|subprocess' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/crates/...
+cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/file-glob-grep-tools-residual/probe-oracle.ts
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/file-glob-grep-tools-residual/probe-rust-static-model.py
+# Runtime lock checks only; no dsh/dsh-gpui process was launched because /tmp/dsh44-runtime-lock remained owned by another lane:
+test -d /tmp/dsh44-runtime-lock && cat /tmp/dsh44-runtime-lock/owner

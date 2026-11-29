@@ -1,0 +1,11 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E "max-old-space-size|max_semi_space|max-semi-space" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh rust/crates/cordis/src/js_bridge rust/apps/dsh-gpui
+$ git -C /Users/devin/dsh41-integrated-build rev-parse HEAD
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+$ ls -ld /Users/devin/dsh41-integrated-build
+drwxr-xr-x  65 devin  staff  2080 Nov 28 20:22 /Users/devin/dsh41-integrated-build
+$ shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53  /Users/devin/dsh-fleet44-runtime/dsh
+da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8  /Users/devin/dsh-fleet44-runtime/dsh-gpui
+$ stat -f %N\|%Sm\|%z /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+/Users/devin/dsh-fleet44-runtime/dsh|Nov 28 21:19:42 2026|59587392
+/Users/devin/dsh-fleet44-runtime/dsh-gpui|Nov 28 21:19:43 2026|57649424

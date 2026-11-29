@@ -1,0 +1,22 @@
+# Exact command evidence for lane double-escape-cancel-residual
+# All candidate Rust source reads used git object 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1; the mutable checkout was not switched or edited.
+
+2026-11-29T05:19:55Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/double-escape-cancel-residual
+2026-11-29T05:20:02Z cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+2026-11-29T05:20:02Z shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+2026-11-29T05:20:02Z stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+2026-11-29T05:20:10Z git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+2026-11-29T05:20:18Z cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'StopSequence|EscapeShortcut|fixed_stop_shortcut|stop_sequence_ms|response\.stop|InputBarEvent::Stop|stop_composer|session\.cancel|CloseDrawer|escape_key_down' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- 'rust/**'
+2026-11-29T05:20:35Z cd /Users/devin/repos/deepseek-harness-gpui && git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/stop_sequence.rs | nl -ba | sed -n '1,240p'
+2026-11-29T05:20:35Z cd /Users/devin/repos/deepseek-harness-gpui && git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '6690,6755p;7000,7245p;8880,9005p;9140,9370p;10299,10327p;13336,13384p;18850,18896p;20430,20455p;20961,20976p'
+2026-11-29T05:20:40Z cd /Users/devin/repos/deepseek-harness-gpui && git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/shortcuts.rs | nl -ba | sed -n '238,285p'
+2026-11-29T05:20:40Z cd /Users/devin/repos/deepseek-harness-gpui && git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs | nl -ba | sed -n '1,110p'
+2026-11-29T05:20:42Z cd /Users/devin/repos/deepseek-harness-gpui && git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '600,640p'
+2026-11-29T05:20:45Z cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/stop-sequence.ts | sed -n '1,130p'
+2026-11-29T05:20:45Z cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/stop-shortcut.ts | sed -n '1,130p'
+2026-11-29T05:20:45Z cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/apply.ts | sed -n '250,310p'
+2026-11-29T05:20:46Z cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/shortcuts/src/client/dom.ts | sed -n '1,130p'
+2026-11-29T05:20:46Z cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/skeleton/InputBar.tsx | sed -n '110,150p'
+2026-11-29T05:20:50Z if mkdir /tmp/dsh44-runtime-lock 2>/dev/null; then echo acquired; else echo busy; cat /tmp/dsh44-runtime-lock/owner; fi
+# Result: busy. Observed owners included lane=commands-goal-plan-permission-residual acquired=2026-11-29T05:20:15Z and lane=right-sidebar-panels-residual acquired=2026-11-29T05:23:25Z. The lock was never acquired by this lane and was not stolen or removed.
+2026-11-29T05:23:54Z date -u +%Y-%m-%dT%H:%M:%SZ

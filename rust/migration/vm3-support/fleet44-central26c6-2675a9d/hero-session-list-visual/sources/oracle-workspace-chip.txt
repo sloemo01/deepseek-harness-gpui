@@ -1,0 +1,87 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx lines 27-61
+    27	/**
+    28	 * The workspace chip (folder + label + chevron), always interactive: before
+    29	 * the first message the workspace stays switchable — picking another one
+    30	 * moves the New Session flow to that workspace's blank session. Without a
+    31	 * label the chip renders its placeholder state: closed folder + the
+    32	 * "Choose workspace" call to action.
+    33	 * @param props.label - chip label (see {@link workspaceLabel}); omitted → placeholder.
+    34	 * @param props.menuOpen - menu expansion echo.
+    35	 * @param props.onClick - menu toggle.
+    36	 * @returns the chip button element.
+    37	 */
+    38	export function WorkspaceChip({ buttonRef, label, menuOpen = false, onClick, t }: {
+    39	  buttonRef?: RefObject<HTMLButtonElement>
+    40	  label?: string | undefined
+    41	  menuOpen?: boolean
+    42	  onClick?: () => void
+    43	  t: HeroTranslate
+    44	}) {
+    45	  return (
+    46	    <button
+    47	      ref={buttonRef}
+    48	      type="button"
+    49	      className={css.workspace}
+    50	      aria-label={t('hero.chooseWorkspace')}
+    51	      aria-haspopup="menu"
+    52	      aria-expanded={menuOpen}
+    53	      onClick={onClick}
+    54	    >
+    55	      {label === undefined
+    56	        ? <IconFolderCloseRegular className={css.folder} size={16} />
+    57	        : <IconFolderOpenRegular className={css.folder} size={16} />}
+    58	      <span className={css.workspaceLabel}>{label ?? t('hero.chooseWorkspace')}</span>
+    59	      <IconChevronDownOutlineRegular className={css.chevron} size={12} />
+    60	    </button>
+    61	  )
+
+# oracle HeroShell.module.css lines 152-200
+   152	.workspace {
+   153	  display: inline-flex;
+   154	  align-items: center;
+   155	  gap: 4px;
+   156	  max-width: min(100%, 360px);
+   157	  min-height: 28px;
+   158	  padding: 0 8px;
+   159	  border: none;
+   160	  border-radius: var(--dsw-radius-sm);
+   161	  background: transparent;
+   162	  color: var(--dsw-alias-label-primary);
+   163	  font-size: 13px;
+   164	  line-height: 20px;
+   165	  font-weight: 500;
+   166	  cursor: pointer;
+   167	}
+   168	
+   169	.workspace[aria-expanded='true'] {
+   170	  background: var(--dsw-alias-interactive-bg-hover);
+   171	}
+   172	
+   173	@media (hover: hover) {
+   174	  .workspace:not(:disabled):hover {
+   175	    background: var(--dsw-alias-interactive-bg-hover);
+   176	  }
+   177	}
+   178	
+   179	/* Locked form (bound guidance state): a static echo — no hover feedback, no
+   180	   pointer affordance; label keeps full contrast. */
+   181	.workspace:disabled {
+   182	  cursor: default;
+   183	}
+   184	
+   185	.folder {
+   186	  flex: none;
+   187	  color: var(--dsw-alias-label-primary);
+   188	}
+   189	
+   190	.workspaceLabel {
+   191	  min-width: 0;
+   192	  overflow: hidden;
+   193	  text-overflow: ellipsis;
+   194	  white-space: nowrap;
+   195	}
+   196	
+   197	.chevron {
+   198	  flex: none;
+   199	  color: var(--dsw-alias-label-caption);
+   200	}

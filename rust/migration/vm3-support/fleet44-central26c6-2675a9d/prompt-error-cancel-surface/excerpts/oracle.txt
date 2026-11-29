@@ -1,0 +1,209 @@
+### oracle InputBar promptError selection/effect
+    65	  const uploadDenied = useAccess('fileUploads/upload') === false
+    66	  const stopAction = cancelDenied ? undefined : stop
+    67	  void useLexicon // hook seat stays bound by the inject compartment; text-ref decoration rides the shell's editor transforms
+    68	  const commandMenuOpen = useMenuLauncher(source => source === 'command')
+    69	  const [activity, setActivity] = useState(false)
+    70	  useEffect(() => { setActivity(false) }, [sessionId])
+    71	  const promptError = useSession(s => s.promptError) ?? null
+    72	  const running = useSession(s => s.running) ?? false
+    73	  const retryableFailure = useProjection('conversationContinuation') ?? undefined
+    74	  const pendingHumanInput = useProjection('inbox', inbox =>
+    75	    inbox?.['next-step'].some(message =>
+    76	      typeof message === 'object' && message !== null && 'source' in message
+    77	      && typeof message.source === 'object' && message.source !== null && 'kind' in message.source
+    78	      && message.source.kind === 'user') ?? false)
+    79	  const historyOpen = useSession(s => s.openState === 'open') ?? false
+    80	  const submissionPending = useSession(s => s.pendingSubmissions.length > 0) ?? false
+    81	  const subagent = useSession(s => s.subagent) ?? null
+    82	  const removed = useSession(s => s.removed) ?? false
+    83	  // Plan mode swaps the composer placeholder (the projection is the folded
+    84	  // host value; owner-prop placeholders — hero, session-unavailable — win).
+    85	  const planActive = useProjection('plan', plan => plan !== undefined && (plan.pending ? !plan.active : plan.active))
+    86	  // Absent (undefined: no frame yet) and cleared (null) both mean no goal.
+    87	  const hasGoal = useProjection('goal', goal => goal != null)
+    88	  // Session-maybe: the machine faces are absent together while no session is
+    89	  // current; the bar renders the same DOM inert instead of a parallel tree.
+    90	  const live = input !== undefined && keyboard !== undefined && inputActions !== undefined
+    91	  const draft = input?.draft ?? ''
+    92	  const editor = keyboard?.editor ?? null
+    93	  const attachments = useMemo(
+    94	    () => input === undefined || resolveDraftAttachments === undefined ? [] : resolveDraftAttachments(input.attachmentIds),
+    95	    [resolveDraftAttachments, input?.attachmentIds],
+    96	  )
+    97	  const empty = draft.trim() === '' && attachments.length === 0
+    98	  const uploads = useFileUploads(snapshot => snapshot)
+    99	  // Send waits for every picked file and every uploading image: uploading and
+   100	  // failed drafts both hold the gate (a failed upload is retried or removed,
+   101	  // never silently dropped). An image draft without an upload sends inline.
+   102	  const uploadsPending = attachments.some(attachment => attachment.kind === 'file'
+   103	    ? uploads[attachment.id]?.status !== 'ready'
+   104	    : uploads[attachment.id] !== undefined && uploads[attachment.id]?.status !== 'ready')
+   105	  // Transient error banner (machine notices, image-intake rejections, and
+   106	  // prompt failures): the seq keys the Toast so an identical repeated message
+   107	  // restarts the hold-then-fade cycle instead of reusing the faded one.
+   108	  const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
+   109	  const toastSeq = useRef(0)
+   110	  const showToast = useCallback((text: string) => {
+   111	    toastSeq.current += 1
+   112	    setToast({ seq: toastSeq.current, text })
+   113	  }, [])
+   114	  const dismissToast = useCallback(() => { setToast(null) }, [])
+   115	  // The deployment's image-intake limits (absent while no attachment service
+   116	  // is composed — the pre-check below then defers entirely to the host).
+   117	  const imageLimits = useProjection('imageLimits')
+   118	  // Enter while uploads hold the send explains the first failed draft; a Host refusal names its reason.
+   119	  const failedUpload = attachments.map(attachment => uploads[attachment.id]).find(upload => upload?.status === 'error')
+   120	  const uploadsHeldText = failedUpload?.status !== 'error'
+   121	    ? t('file.stillUploading')
+   122	    : failedUpload.reason === undefined ? t('file.uploadFailed') : attachmentErrorText(t, failedUpload.reason, imageLimits)
+   123	  // Prompt failures are ordinary failures (no create/attach transaction exists
+   124	  // anymore): the toast announces promptError, the draft stays in the machine,
+   125	  // and the user resubmits. A remount over a session whose machine still holds
+   126	  // an unresolved promptError deliberately re-announces it once — the failure
+   127	  // is still pending, and a transient banner is its only surface. Attachment
+   128	  // rejections show product copy keyed by the wire reason — whichever domain
+   129	  // refused them. Writer contention has localized recovery guidance; other
+   130	  // failures retain the diagnostic message and code.
+   131	  useEffect(() => {
+   132	    if (promptError === null) return
+   133	    const { error } = promptError
+   134	    if (error.code === 'session/writer-held') {
+   135	      showToast(t('error.sessionInUse'))
+   136	      return
+   137	    }
+   138	    showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+   139	      ? attachmentErrorText(t, error.details.reason, imageLimits)
+   140	      : `${error.message} (${error.code})`)
+   141	  }, [promptError, showToast, t, imageLimits])
+   142	  useEffect(() => {
+   143	    if (notice?.level === 'error') showToast(notice.text)
+   144	  }, [notice, showToast])
+   145	  const rowRef = useRef<HTMLDivElement | null>(null)
+### oracle InputBar Toast render
+   425	    return translated !== hintKey ? translated : rawHint
+   426	  })()
+   427	
+   428	  const placeholderText = placeholder ?? (disabled
+   429	    ? t('placeholder.unavailable')
+   430	  // The steer hint deliberately outranks the plan placeholder:
+   431	  // while it shows, the whole-queue gesture is genuinely available
+   432	  // (the gate never consults plan mode), so the actionable hint wins.
+   433	    : canSteerQueue
+   434	      ? t('placeholder.steerQueue')
+   435	      : planActive ? t('placeholder.plan') : t('placeholder.default'))
+   436	
+   437	  return (
+   438	    <div className={clsx(css.root, variant === 'hero' && css.hero)}>
+   439	      {toast !== null && (
+   440	        <Toast
+   441	          key={toast.seq}
+   442	          text={toast.text}
+   443	          icon={<IconWarningOutlineRegular />}
+   444	          anchor={cardRef.current}
+   445	          onDone={dismissToast}
+   446	        />
+   447	      )}
+   448	      {notice?.level === 'info' && (
+   449	        <div className={css.notice} role="status">
+   450	          {notice.text}
+   451	        </div>
+   452	      )}
+   453	      {/* Trigger clicks land on the card, not the editor: the toolbar row's
+   454	          disabled controls swallow clicks otherwise (the CSS state disarms
+   455	          their pointer events), so the WHOLE capsule is the pick target.
+### oracle apply stop error swallow
+   258	      disposeViews()
+   259	    }
+   260	  }, 'ui-conversation: View selection')
+   261	
+   262	  const stop = (sessionId: SessionId): void => {
+   263	    scopedConversation(sessions, sessionId).cancel().catch((_error: unknown) => {
+   264	      // Stop failure is published through Session promptError.
+   265	    })
+   266	  }
+   267	  const stopShortcut = createSnapshotStore<readonly string[]>([])
+   268	  ctx.inject(['shortcuts'], (scope) => {
+   269	    const fixedInputs: readonly ShortcutFixedCommand[] = [
+   270	      { id: 'fixed.send' as ShortcutCommandId, label: () => t('input.send'), keys: ['Enter'],
+### oracle service cancel
+   548	      ) return
+   549	      throw new Error(`conversation.updateQueue failed: ${result.error.code}: ${result.error.message}`)
+   550	    }
+   551	  }
+   552	
+   553	  /** Cancel the scoped session's in-flight turn while preserving Queue (failures land in promptError and reject, as in send). */
+   554	  async cancel(): Promise<void> {
+   555	    const session = this.scopedSession('cancel')
+   556	    const result = await session.cancel()
+   557	    if (!result.ok) throw new Error(`conversation.cancel failed: ${result.error.code}: ${result.error.message}`)
+   558	  }
+   559	
+   560	  /** Pull one older history page for the scoped Session. */
+### oracle session cancel promptError
+   371	  /**
+   372	   * Stop the active turn while the Host preserves pending inbox work; failures
+   373	   * land in promptError (same error-strip display slot). A subagent address
+   374	   * routes through `subagents.interruptByUser`, authorized on the target Session
+   375	   * without requiring a live parent Agent.
+   376	   * @returns the cancel result.
+   377	   */
+   378	  async cancel(): Promise<RemoteResult<{ accepted: true }>> {
+   379	    const address = this.address
+   380	    const result = address !== undefined
+   381	      ? await this.remote.subagents.interruptByUser(address.childSessionId)
+   382	      : await this.remote.session.cancel({ sessionId: this.sessionId })
+   383	    if (!result.ok) {
+   384	      this.promptError = { op: 'stop', error: result.error }
+   385	      this.notifier.markDirty()
+   386	    }
+   387	    return result
+   388	  }
+   389	
+### oracle tests stop promptError
+   918	  it('lands an interrupt business failure in promptError with op=stop', async ({ mock, start }) => {
+   919	    const session = await sessionBench(mock, start, SID, { address: CHILD })
+   920	    mock.remote.subagents.interruptByUser.mockResolvedValue(err(new RemoteError('remote-access/denied', 'nope', { action: 'subagents/interruptByUser', reason: 'no-allow' })))
+   921	    await session.open()
+   922	    const cancelled = await session.cancel()
+   923	    expect(cancelled).toMatchObject({ ok: false, error: { code: 'remote-access/denied' } })
+   924	    expect(session.getSnapshot().promptError).toMatchObject({
+   925	      op: 'stop', error: { code: 'remote-access/denied' },
+   926	    })
+   927	  })
+   928	
+   929	  it('rejects staged files instead of dropping them from subagent continuations', async ({ mock, start }) => {
+  1151	  it('cancel business error also lands op=stop promptError', async ({ mock, start }) => {
+  1152	    const session = await sessionBench(mock, start, SID)
+  1153	    mock.remote.session.cancel.mockResolvedValue(err(new RemoteError('session/agent-busy', 'nope', { reason: 'r' })))
+  1154	    await session.cancel()
+  1155	    expect(session.getSnapshot().promptError).toMatchObject({ op: 'stop', error: { code: 'session/agent-busy' } })
+  1156	  })
+  1157	
+  1312	  it('successful cancel leaves no promptError', async ({ mock, start }) => {
+  1313	    const session = await sessionBench(mock, start, SID)
+  1314	    mock.stream(FOLLOW, followScript(history(plainTurn(SessionSeq(0), 0, 'a', 'b'))))
+  1315	    await session.open()
+  1316	    const result = await session.cancel()
+  1317	    expect(result.ok).toBe(true)
+  1318	    expect(session.getSnapshot().promptError).toBeNull()
+  1319	  })
+### oracle inputbar toast test
+  2123	  it('announces promptError as a fading toast (ordinary failure — no transaction UI, no Retry)', () => {
+  2124	    vi.useFakeTimers()
+  2125	    try {
+  2126	      const send = bench({
+  2127	        promptError: { op: 'send', error: new RemoteError('session/agent-busy', 'boom', { reason: 'boom' }) },
+  2128	      })
+  2129	      // The toast body-portals (transformed ancestors must not trap it), so
+  2130	      // queries go through the view's document-bound helpers.
+  2131	      expect(send.view.getByRole('alert').textContent).toContain('boom (session/agent-busy)')
+  2132	      expect(send.view.queryByRole('button', { name: 'Retry' })).toBeNull()
+  2133	      act(() => { vi.advanceTimersByTime(4000) })
+  2134	      expect(send.view.queryByRole('alert')).toBeNull()
+  2135	    } finally {
+  2136	      vi.useRealTimers()
+  2137	    }
+  2138	  })
+  2139	
+  2140	  it('announces an error notice from the machine store as a fading toast', () => {

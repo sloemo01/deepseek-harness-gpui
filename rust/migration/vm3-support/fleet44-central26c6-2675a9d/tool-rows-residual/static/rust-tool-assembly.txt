@@ -1,0 +1,56 @@
+   135	            details
+   136	                .as_ref()
+   137	                .and_then(|details| details.summary.clone())
+   138	                .unwrap_or_else(|| base.summary.clone())
+   139	        });
+   140	    // GenericToolCard exactness: a single-file target suppresses generic raw
+   141	    // input, an Auto denial suppresses raw input and replaces OUT/error copy,
+   142	    // and a failed terminal result downgrades an otherwise successful row.
+   143	    let single_file = base.file_path.is_some();
+   144	    let terminal_failed_state =
+   145	        base.state == ToolRowState::Ok && terminal.as_ref().is_some_and(terminal_failed);
+   146	    let generic_state = if terminal_failed_state {
+   147	        ToolRowState::Error
+   148	    } else {
+   149	        base.state
+   150	    };
+   151	    let body_raw = ask
+   152	        .as_ref()
+   153	        .map(|ask| ask.body_raw.clone())
+   154	        .unwrap_or_else(|| {
+   155	            if single_file || auto_review.is_some() {
+   156	                None
+   157	            } else {
+   158	                base.body_raw.clone()
+   159	            }
+   160	        });
+   161	    let output = ask
+   162	        .as_ref()
+   163	        .map(|ask| ask.output.clone())
+   164	        .unwrap_or_else(|| {
+   165	            auto_review
+   166	                .as_ref()
+   167	                .map(|review| Some(review.output.clone()))
+   168	                .unwrap_or_else(|| base.output.clone())
+   169	        });
+   170	    let error_summary = auto_review
+   171	        .as_ref()
+   172	        .map(|review| review.summary.clone())
+   173	        .or(base.error_summary);
+   174	    ToolRowRenderModel {
+   175	        variant: base.variant,
+   176	        tool_name: Some(tool_name.to_string()),
+   177	        title: tr(t, &base.title_key),
+   178	        summary,
+   179	        summary_suffix: None,
+   180	        body_raw,
+   181	        output,
+   182	        ask_question: ask.as_ref().and_then(|ask| ask.transcript.clone()),
+   183	        error_summary,
+   184	        terminal,
+   185	        diff,
+   186	        read,
+   187	        image,
+   188	        search,
+   189	        web,
+   190	        details,

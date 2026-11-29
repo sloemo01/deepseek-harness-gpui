@@ -1,0 +1,18 @@
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/backend.rs:2496:    mirror: Arc<dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/backend.rs:2508:            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/backend.rs:2509:            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/backend.rs:2527:        dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new((*registry).clone());
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/cordis/src/js_bridge/mod.rs:55:pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/cordis/src/js_bridge/mod.rs:120:pub struct JsToolMirrorService(pub Arc<dyn JsToolMirror>);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/cordis/src/js_bridge/mod.rs:1340:            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/core/tools/src/units/u022a/js_mirror.rs:43:pub struct ToolRegistryMirror {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/core/tools/src/units/u022a/js_mirror.rs:49:impl ToolRegistryMirror {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/core/tools/src/units/u022a/js_mirror.rs:122:impl JsToolMirror for ToolRegistryMirror {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/core/tools/src/units/u022a/js_mirror.rs:327:        mirror: Arc<ToolRegistryMirror>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/core/tools/src/units/u022a/js_mirror.rs:339:                dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/core/tools/src/units/u022a/js_mirror.rs:340:                Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/core/tools/src/units/u022a/js_mirror.rs:435:        let mirror = ToolRegistryMirror::new(registry.clone());
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/core/tools/src/units/u022a/js_mirror.rs:569:        let mirror = ToolRegistryMirror::new(registry.clone());
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/core/tools/src/units/u022a/js_mirror.rs:727:        let mirror = ToolRegistryMirror::new(registry.clone());
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/core/tools/src/units/u022a/js_mirror.rs:850:        let mirror = ToolRegistryMirror::new(registry.clone());
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/core/tools/src/units/u022a/js_mirror.rs:972:        let mirror = ToolRegistryMirror::new(registry.clone());

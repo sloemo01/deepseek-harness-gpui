@@ -1,0 +1,30 @@
+{
+  "provenance": "small fields copied from session.v4.jsonl.zstd inside /tmp/dsh44-streaming-autoscroll-residual before the lane cleanup deleted the isolated profile; full tree was intentionally not copied into artifacts",
+  "attempt_launch_utc": "2026-11-29T05:44:12.817639Z",
+  "session_id": "session-3b54b908-aa95-4068-ba29-ce3e1bdf56bc",
+  "user_text": "STREAMING_AUTOSCROLL_FIRST produce the numbered fixture response. Do not use tools.",
+  "request_header_config": {
+    "provider": "nvidia-nim",
+    "model": "nvidia/nemotron-3.5-bolt-e4b"
+  },
+  "assistant_finish": {
+    "type": "finish",
+    "reason": {
+      "kind": "error",
+      "failure": {
+        "code": "AUTH",
+        "message": "missing, invalid or rejected provider credential"
+      }
+    }
+  },
+  "turn_end_reason": {
+    "kind": "error",
+    "error": {
+      "code": "AUTH",
+      "message": "missing, invalid or rejected provider credential"
+    }
+  },
+  "mock_requests_received": 0,
+  "settings_seed_contained_mock_route": true,
+  "settings_seed_contained_agent_default_mock": true
+}

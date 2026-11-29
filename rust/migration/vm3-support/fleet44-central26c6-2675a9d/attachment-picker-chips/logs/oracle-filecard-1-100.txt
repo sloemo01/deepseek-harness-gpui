@@ -1,0 +1,81 @@
+     1	import { fileExtension, FileTypeIcon, fileSizeText, IconCloseFillRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+     2	import css from './FileCard.module.css'
+     3	
+     4	/** Localized strings consumed by one pending-file card. */
+     5	export interface FileCardLabels {
+     6	  /** Card body announcement, e.g. "Pending file {name}". */
+     7	  readonly label: string
+     8	  /** Remove-button label. */
+     9	  readonly remove: string
+    10	  /** Status line while the upload is in flight. */
+    11	  readonly uploading: string
+    12	  /** Status line and retry affordance after a failed upload. */
+    13	  readonly failed: string
+    14	  /** Retry-button label. */
+    15	  readonly retry: string
+    16	}
+    17	
+    18	/** Upload display state resolved by the owner. */
+    19	export type FileCardState = 'uploading' | 'ready' | 'error'
+    20	
+    21	/** One pending file card: type glyph, name, size or upload status, remove, retry. */
+    22	export function FileCard({
+    23	  name, bytes, state, progress, labels, onRemove, onRetry,
+    24	}: {
+    25	  name: string
+    26	  bytes: number
+    27	  state: FileCardState
+    28	  progress?: number
+    29	  labels: FileCardLabels
+    30	  onRemove: () => void
+    31	  onRetry: () => void
+    32	}) {
+    33	  const extension = fileExtension(name).toUpperCase().slice(0, 8)
+    34	  const meta = state === 'uploading'
+    35	    ? labels.uploading
+    36	    : state === 'error'
+    37	      ? labels.failed
+    38	      : [extension, fileSizeText(bytes)].filter(part => part !== '').join(' ')
+    39	  const retryable = state === 'error'
+    40	  return (
+    41	    <div
+    42	      className={`${css.card}${retryable ? ` ${css.failed}` : ''}`}
+    43	      title={name}
+    44	    >
+    45	      <span className={css.icon} aria-hidden>
+    46	        {state === 'uploading'
+    47	          ? <span className={css.spinner} />
+    48	          : <FileTypeIcon path={name} />}
+    49	      </span>
+    50	      {retryable
+    51	        ? (
+    52	          <button type="button" className={`${css.body} ${css.retry}`} aria-label={labels.retry} onClick={onRetry}>
+    53	            <span className={css.name}>{name}</span>
+    54	            <span className={`${css.meta} ${css.metaFailed}`}>{meta}</span>
+    55	          </button>
+    56	        )
+    57	        : (
+    58	          <span className={css.body} aria-label={labels.label}>
+    59	            <span className={css.name}>{name}</span>
+    60	            <span className={css.meta}>{meta}</span>
+    61	          </span>
+    62	        )}
+    63	      <button
+    64	        type="button"
+    65	        className={retryable ? `${css.remove} ${css.removeFailed}` : css.remove}
+    66	        aria-label={labels.remove}
+    67	        onClick={onRemove}
+    68	      >
+    69	        <IconCloseFillRegular size={12} />
+    70	      </button>
+    71	      {state === 'uploading' && (
+    72	        <span className={css.progressTrack} aria-hidden>
+    73	          <span
+    74	            className={css.progressBar}
+    75	            style={progress === undefined ? undefined : { width: `${String(Math.min(1, Math.max(0, progress)) * 100)}%` }}
+    76	          />
+    77	        </span>
+    78	      )}
+    79	    </div>
+    80	  )
+    81	}

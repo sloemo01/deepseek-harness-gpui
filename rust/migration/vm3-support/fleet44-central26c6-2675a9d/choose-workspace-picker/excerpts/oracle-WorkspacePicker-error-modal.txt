@@ -1,0 +1,47 @@
+   240	        anchorRef={anchorRef ?? absentAnchor}
+   241	      />
+   242	      {open && !addIsTheOnlyEntry && !menuIsEmpty && workspaceSnapshot.phase === 'pending' && <div className={css.menuStatus} role="status">{t('picker.loading')}</div>}
+   243	      {renderDirectoryFlow(flowOwner)}
+   244	      <Modal
+   245	        open={errorOpen}
+   246	        onClose={closeModal}
+   247	        closeLabel={t('close')}
+   248	        title={t('folderError.title')}
+   249	        footer={(
+   250	          <>
+   251	            <Button variant="outline" className={css.modalAction} onClick={closeModal}>{t('cancel')}</Button>
+   252	            {/* Retrying needs an occupant to serve the flow; without one the
+   253	              * button would open a flow nobody can answer or cancel. */}
+   254	            <Button variant="primary" className={css.modalAction} disabled={!flowAvailable} onClick={openDirectoryFlow}>{t('folderError.retry')}</Button>
+   255	          </>
+   256	        )}
+   257	      >
+   258	        <div className={css.modalError} role="alert">{modalError}</div>
+   259	      </Modal>
+   260	    </>
+   261	  )
+   262	}
+   263	
+   264	/**
+   265	 * The flow inputs both picker surfaces forward unchanged; each surface
+   266	 * supplies only the render function of its own directory-flow hole.
+   267	 */
+   268	type PickerSurfaceProps = Pick<
+   269	  WorkspacePickFlowProps,
+   270	  't' | 'open' | 'anchorRef' | 'useWorkspaces' | 'createWorkspace' | 'useDirectoryFlow' | 'selectedId' | 'onPick' | 'onClose'
+   271	>
+   272	
+   273	function surfaceFlow(
+   274	  { t, open, anchorRef, useWorkspaces, createWorkspace, useDirectoryFlow, selectedId, onPick, onClose }: PickerSurfaceProps,
+   275	  renderDirectoryFlow: WorkspacePickFlowProps['renderDirectoryFlow'],
+   276	): ReactElement {
+   277	  return (
+   278	    <WorkspacePickFlow
+   279	      t={t}
+   280	      open={open}
+   281	      anchorRef={anchorRef}
+   282	      useWorkspaces={useWorkspaces}
+   283	      createWorkspace={createWorkspace}
+   284	      useDirectoryFlow={useDirectoryFlow}
+   285	      renderDirectoryFlow={renderDirectoryFlow}
+   286	      selectedId={selectedId}

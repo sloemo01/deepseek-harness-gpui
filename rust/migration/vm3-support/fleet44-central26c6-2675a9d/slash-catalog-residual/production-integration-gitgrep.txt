@@ -1,0 +1,22 @@
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:144:pub fn command_candidates(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:264:pub fn dispatch_menu_pick(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:322:pub fn adjudicate_enter(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:475:        let rows = command_candidates(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:489:        let rows = command_candidates(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:502:            command_candidates(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:521:        let error = command_candidates(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:534:        let rows = command_candidates(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:584:        match dispatch_menu_pick(&pick("custom"), &descriptors, &registry, |_| "ask".into()) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:591:        match dispatch_menu_pick(&pick("ask"), &descriptors, &registry, |_| {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:601:        match dispatch_menu_pick(&pick("run"), &descriptors, &registry, |_| "run".into()) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:620:        match adjudicate_enter(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:631:            adjudicate_enter(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:640:        match adjudicate_enter(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:651:            adjudicate_enter(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:660:        match adjudicate_enter(&session(), "/run", no_attachments, &descriptors, &registry) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/decision.rs:677:        match adjudicate_enter(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/mod.rs:18:    builtin_command_name, command_candidates, dispatch_menu_pick, resolve_command,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/mod.rs:268:pub struct PopupSelectController {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/mod.rs:275:impl PopupSelectController {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/mod.rs:786:            let mut controller = PopupSelectController::new(deps);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-commands/src/units/u144b/mod.rs:833:            let mut controller = PopupSelectController::new(deps);

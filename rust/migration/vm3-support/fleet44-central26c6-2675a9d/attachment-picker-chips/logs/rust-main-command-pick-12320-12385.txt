@@ -1,0 +1,66 @@
+ 12320	            return;
+ 12321	        }
+ 12322	        match key {
+ 12323	            "up" | "down" => {
+ 12324	                let len = candidates.len();
+ 12325	                let current = self.command_menu_highlight.min(len - 1);
+ 12326	                self.command_menu_highlight = if key == "up" {
+ 12327	                    (current + len - 1) % len
+ 12328	                } else {
+ 12329	                    (current + 1) % len
+ 12330	                };
+ 12331	                cx.notify();
+ 12332	            }
+ 12333	            "enter" | "tab" => {
+ 12334	                let index = self.command_menu_highlight.min(candidates.len() - 1);
+ 12335	                let (command, hit) = candidates[index].clone();
+ 12336	                self.pick_command_candidate(command, hit, cx);
+ 12337	                self.command_menu_highlight = 0;
+ 12338	            }
+ 12339	            "escape" | "tabBack" => {
+ 12340	                let index = self.command_menu_highlight.min(candidates.len() - 1);
+ 12341	                let hit = candidates[index].1.clone();
+ 12342	                self.command_menu_dismissed = Some((hit.span.start, hit.query));
+ 12343	                self.command_menu_highlight = 0;
+ 12344	                cx.notify();
+ 12345	            }
+ 12346	            _ => {}
+ 12347	        }
+ 12348	    }
+ 12349	
+ 12350	    fn pick_command_candidate(
+ 12351	        &mut self,
+ 12352	        command: NativeCommandDescriptor,
+ 12353	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12354	        cx: &mut Context<Self>,
+ 12355	    ) {
+ 12356	        if command.name == "file" {
+ 12357	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12358	            self.pick_composer_files(cx);
+ 12359	        } else if command.input.is_some() {
+ 12360	            let shown = if matches!(
+ 12361	                command.name.as_str(),
+ 12362	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12363	            ) {
+ 12364	                cx.t("command", &format!("token.{}", command.name))
+ 12365	                    .to_string()
+ 12366	            } else {
+ 12367	                command.name.clone()
+ 12368	            };
+ 12369	            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+ 12370	        } else {
+ 12371	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12372	            self.composer_claim = None;
+ 12373	            self.execute_command_line(format!("/{}", command.name), false, cx);
+ 12374	        }
+ 12375	    }
+ 12376	
+ 12377	    fn ensure_reference_menu(
+ 12378	        &mut self,
+ 12379	        hit: &dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12380	        cx: &mut Context<Self>,
+ 12381	    ) {
+ 12382	        if hit.trigger != dsh_client_ui_input_trigger::units::u141b::TriggerChar::At {
+ 12383	            if self.reference_menu.borrow().is_some() {
+ 12384	                self.reference_menu.replace(None);
+ 12385	                self.reference_menu_highlight = 0;

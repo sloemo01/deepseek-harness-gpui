@@ -1,0 +1,164 @@
+{
+  "lane": "attachment-paste-drop-residual",
+  "status": "fail",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "integration_central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual",
+  "generated_at": "2026-11-29T05:29:00Z",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "binary_sha256_verified": {
+    "manifest_candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "verified_at": "2026-11-29T05:27:01Z",
+    "dsh": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "dsh_gpui": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "matches_manifest": true
+  },
+  "runtime": {
+    "performed": false,
+    "lock_acquired": false,
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "justification": "No GUI process was launched. Exact immutable source proves each failure (missing clipboard representation/router, missing document drag wiring, unused classification helper, missing pin/alias/durability branches); runtime observation could not contradict those absences. The runtime lock was occupied by other lanes and was never stolen. Fresh binary sha256/mtime were still verified against the exact-candidate manifest."
+  },
+  "checkouts": {
+    "rust_repo": "/Users/devin/repos/deepseek-harness-gpui",
+    "rust_parent_head_not_used_as_product_evidence": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+    "typescript_oracle": "/Users/devin/repos/deepseek-harness",
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "fleet40_overlap_classification": {
+    "D1_composer_integration_absent": "fixed",
+    "D2_paste_discards_clipboard_files": "residual-narrowed (images now handled; generic files/directories and document routing still fail)",
+    "D3_no_composer_drop_adapter": "partially-fixed/residual (direct card drop now exists; document-wide overlay workflow remains absent)",
+    "D4_text_only_submission": "fixed",
+    "D5_static_indeterminate_progress": "fixed",
+    "D6_refusal_pinning": "residual",
+    "D7_file_dedup_storage": "residual",
+    "fleet40_uncounted_rail_wheel_risk": "newly user-reachable minor defect"
+  },
+  "defect_count": 7,
+  "defects": [
+    {
+      "id": "AP-1",
+      "severity": "major",
+      "classification": "residual-narrowed from fleet40 D2",
+      "title": "Clipboard file/directory paste is unsupported",
+      "evidence": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-315",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:659-660",
+        "pinned gpui-0.2.2 src/platform.rs:1510-1515",
+        "pinned gpui-0.2.2 src/platform/mac/platform.rs:1102-1136",
+        "oracle packages/client/ui-conversation/src/client/input/file-intake.ts:21-34",
+        "oracle packages/client/ui-conversation/src/client/input/editor/keymap.ts:342-358"
+      ],
+      "reproduction": "Copy a file or folder in Finder and press Cmd+V in the composer. Expected file/folder intake; actual no attachment chip because clipboard intake represents only strings/images."
+    },
+    {
+      "id": "AP-2",
+      "severity": "major",
+      "classification": "new integration gap exposed after partial paste fix",
+      "title": "No document-level paste routing to the main/most-recent composer",
+      "evidence": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-315",
+        "integration-grep.txt",
+        "oracle packages/client/ui-conversation/src/client/input/file-intake.ts:41-99"
+      ],
+      "reproduction": "Focus the transcript or another non-editable region, copy an image, press Cmd+V. Expected main/most-recent composer receives a chip; actual nothing because only the focused editor handles paste."
+    },
+    {
+      "id": "AP-3",
+      "severity": "major",
+      "classification": "partially fixed fleet40 D3 / residual",
+      "title": "Document-wide drop recognition, full overlay, and blocked feedback are unwired",
+      "evidence": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1032-1037",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:230-264",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:749-814",
+        "rust/apps/dsh-gpui/src/main.rs:18604-18606",
+        "integration-grep.txt",
+        "oracle packages/client/ui-attachment/src/client/drop-events.ts:39-86",
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:45-60"
+      ],
+      "reproduction": "Drag a file over the transcript/window without releasing exactly on the composer card. Expected immediate full-window accept/blocked overlay and document-level drop; actual no overlay/state and drop outside the card is ignored."
+    },
+    {
+      "id": "AP-4",
+      "severity": "major",
+      "classification": "new integration defect exposed after basic drop fix",
+      "title": "Desktop path-reference classification is bypassed; directories silently vanish",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:1911-1938",
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:563-630",
+        "integration-grep.txt",
+        "oracle packages/client/ui-conversation/src/client/apply.ts:498-538"
+      ],
+      "reproduction": "Drop /tmp/report.pdf and /tmp/folder. Expected file/folder reference chips using absolute paths; actual PDF bytes are uploaded as a file attachment and folder is filtered out silently."
+    },
+    {
+      "id": "AP-5",
+      "severity": "major",
+      "classification": "residual fleet40 D6",
+      "title": "Host-refusal explanation cannot be click/tap pinned",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:684-693",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1216-1224",
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:97-109"
+      ],
+      "reproduction": "After a Host image refusal, click the failed image and move the pointer away. Expected persistent refusal tooltip; actual only hover tooltip behavior exists."
+    },
+    {
+      "id": "AP-6",
+      "severity": "major",
+      "classification": "residual fleet40 D7",
+      "title": "Canonical file dedup lacks filename aliases, existing-object integrity validation, and durable/read-only publication",
+      "evidence": [
+        "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:104-141",
+        "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:388-530",
+        "oracle packages/attachment/attachment-local/src/file-store.ts:93-140",
+        "oracle packages/attachment/attachment-local/src/store.ts:349-378"
+      ],
+      "reproduction": "Save identical bytes under two names. Expected same digest plus two filename-bearing hard-link aliases; actual only digest object. Corrupt an existing object then save same bytes; expected ATTACHMENT_CORRUPT, actual existing path is accepted without rehash."
+    },
+    {
+      "id": "AP-7",
+      "severity": "minor",
+      "classification": "new user-reachable manifestation of fleet40 residual risk",
+      "title": "Pure-horizontal wheel pans over the chip rail are consumed rather than left native",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/mod.rs:477-501",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1266-1290",
+        "oracle packages/client/ui-attachment/src/AttachmentRail.tsx:100-122"
+      ],
+      "reproduction": "Use a pure horizontal trackpad pan at the end of an overflowing attachment rail. Expected native scrolling/chaining; actual rail consumes the gesture."
+    }
+  ],
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "evidence_files": [
+    "binary-verification.json",
+    "binary-verification.log",
+    "commands.txt",
+    "evidence.md",
+    "extract-evidence.sh",
+    "integration-grep.txt",
+    "oracle-excerpts.txt",
+    "pass-fail-matrix.json",
+    "result.json",
+    "revision-facts.txt",
+    "runtime-lock.log",
+    "rust-excerpts.txt",
+    "static-capture-timestamp.txt",
+    "artifact-sha256.txt"
+  ],
+  "constraints": {
+    "product_source_modified": false,
+    "commit_created": false,
+    "push_or_pr": false,
+    "branch_switched": false,
+    "cargo_build_or_broad_tests": false,
+    "worktree_created": false,
+    "dependency_install": false,
+    "lock_stolen": false
+  },
+  "artifact_finalized_at": "2026-11-29T05:30:45Z",
+  "summary": "FAIL: fleet40 integration/submission/progress defects are partly fixed, but 7 defects remain or are newly reachable: generic clipboard file/directory paste unsupported, no document-level paste routing, no document-wide drop overlay/blocked workflow, desktop path-reference and directory classification bypassed, refusal tooltip not click-pinned, canonical file dedup lacks alias/integrity/durability parity, and the chip rail consumes pure-horizontal wheel pans. Static exact-candidate/oracle evidence is conclusive; fresh exact-candidate binaries were hash-verified but no GUI process was launched because runtime lock was owned by other lanes and runtime evidence could not alter these source-proven absences."
+}

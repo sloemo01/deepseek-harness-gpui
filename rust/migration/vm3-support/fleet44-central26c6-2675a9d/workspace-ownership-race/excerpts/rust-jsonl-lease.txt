@@ -1,0 +1,231 @@
+   930	/// sessions visible before their first durable byte.
+   931	#[derive(Debug, Default)]
+   932	struct JsonlBackendTracker {
+   933	    inner: Mutex<TrackerInner>,
+   934	}
+   935	
+   936	impl JsonlBackendTracker {
+   937	    fn register_created(
+   938	        &self,
+   939	        header: &SessionHeader,
+   940	        inherited_event_count: SessionLogOffset,
+   941	    ) -> Result<(), SessionPersistenceError> {
+   942	        let mut inner = self.inner.lock().expect("jsonl tracker mutex poisoned");
+   943	        if inner.writers.contains_key(header.id.as_str())
+   944	            || inner.pending.contains_key(header.id.as_str())
+   945	        {
+   946	            return Err(SessionPersistenceError::AlreadyExists {
+   947	                session_id: header.id.clone(),
+   948	            });
+   949	        }
+   950	        inner
+   951	            .writers
+   952	            .insert(header.id.as_str().to_owned(), WriterEntry::Claimed);
+   953	        inner.counter += 1;
+   954	        let counter = inner.counter;
+   955	        inner.pending.insert(
+   956	            header.id.as_str().to_owned(),
+   957	            PendingSession {
+   958	                header: header.clone(),
+   959	                revision: SessionPersistenceRevision::from(format!("memory:{NAME}:{}", counter)),
+   960	                inherited_event_count,
+   961	            },
+   962	        );
+   963	        Ok(())
+   964	    }
+   965	
+   966	    fn claim_write(&self, id: &SessionId) -> Result<(), SessionPersistenceError> {
+   967	        let mut inner = self.inner.lock().expect("jsonl tracker mutex poisoned");
+   968	        if inner.writers.contains_key(id.as_str()) {
+   969	            return Err(SessionPersistenceError::AlreadyOwned {
+   970	                session_id: id.clone(),
+   971	            });
+   972	        }
+   973	        inner
+   974	            .writers
+   975	            .insert(id.as_str().to_owned(), WriterEntry::Claimed);
+   976	        Ok(())
+   977	    }
+   978	
+   979	    fn release_claim(&self, id: &SessionId) {
+   980	        self.inner
+   981	            .lock()
+   982	            .expect("jsonl tracker mutex poisoned")
+   983	            .writers
+   984	            .remove(id.as_str());
+   985	    }
+   986	
+   987	    fn pending_of(&self, id: &SessionId) -> Option<PendingSession> {
+   988	        self.inner
+   989	            .lock()
+   990	            .expect("jsonl tracker mutex poisoned")
+   991	            .pending
+   992	            .get(id.as_str())
+   993	            .cloned()
+   994	    }
+   995	
+   996	    fn pending_entries(&self) -> Vec<(SessionId, PendingSession)> {
+   997	        self.inner
+   998	            .lock()
+   999	            .expect("jsonl tracker mutex poisoned")
+  1000	            .pending
+  1001	            .iter()
+  1002	            .map(|(id, pending)| (SessionId::from(id.clone()), pending.clone()))
+  1003	            .collect()
+  1004	    }
+  1005	
+  1006	    fn has_pending(&self, id: &SessionId) -> bool {
+  1007	        self.inner
+  1008	            .lock()
+  1009	            .expect("jsonl tracker mutex poisoned")
+  1010	            .pending
+  1011	            .contains_key(id.as_str())
+  1012	    }
+  1013	
+  1014	    fn materialized(&self, id: &SessionId) {
+  1015	        self.inner
+  1016	            .lock()
+  1017	            .expect("jsonl tracker mutex poisoned")
+  1018	            .pending
+  1019	            .remove(id.as_str());
+  1020	    }
+  1021	
+  1022	    fn adopt(&self, handle: &JsonlSessionHandle) {
+  1023	        if handle.access != SessionAccess::Write {
+  1024	            return;
+  1025	        }
+  1026	        self.inner
+  1027	            .lock()
+  1028	            .expect("jsonl tracker mutex poisoned")
+  1029	            .writers
+  1030	            .insert(
+  1031	                handle.id.as_str().to_owned(),
+  1032	                WriterEntry::Open {
+  1033	                    state: Arc::downgrade(&handle.state),
+  1034	                    id: handle.id.clone(),
+  1035	                    header: handle.header.clone(),
+  1036	                },
+  1037	            );
+  1038	    }
+  1039	
+  1040	    fn release(&self, handle: &JsonlSessionHandle, materialized: bool) {
+  1041	        if handle.access != SessionAccess::Write {
+  1042	            return;
+  1043	        }
+  1044	        let mut inner = self.inner.lock().expect("jsonl tracker mutex poisoned");
+  1045	        inner.writers.remove(handle.id.as_str());
+  1046	        if !materialized {
+  1047	            inner.pending.remove(handle.id.as_str());
+  1048	        }
+  1049	    }
+  1050	
+  1051	    fn writer_states(&self) -> Vec<(SessionId, SessionHeader, Arc<AsyncMutex<HandleState>>)> {
+  1052	        self.inner
+  1053	            .lock()
+  1054	            .expect("jsonl tracker mutex poisoned")
+  1055	            .writers
+  1056	            .values()
+  1057	            .filter_map(|entry| match entry {
+  1058	                WriterEntry::Open { state, id, header } => state
+  1059	                    .upgrade()
+  1060	                    .map(|state| (id.clone(), header.clone(), state)),
+  1061	                WriterEntry::Claimed => None,
+  1062	            })
+  1063	            .collect()
+  1064	    }
+  1065	}
+  1066	
+  1067	const LOCK_EX: i32 = 2;
+  1068	const LOCK_NB: i32 = 4;
+  1069	const LOCK_UN: i32 = 8;
+  1070	
+  1071	unsafe extern "C" {
+  1072	    fn flock(fd: i32, operation: i32) -> i32;
+  1073	}
+  1074	
+  1075	/// Cross-process write-ownership lock on `session.lock` beside the log.
+  1076	pub struct SessionWriteLease {
+  1077	    file: File,
+  1078	    session_id: SessionId,
+  1079	}
+  1080	
+  1081	impl std::fmt::Debug for SessionWriteLease {
+  1082	    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+  1083	        f.debug_struct("SessionWriteLease")
+  1084	            .field("session_id", &self.session_id)
+  1085	            .finish_non_exhaustive()
+  1086	    }
+  1087	}
+  1088	
+  1089	impl SessionWriteLease {
+  1090	    /// Acquire the session directory's non-blocking kernel write lock.
+  1091	    pub fn acquire(dir: &Path, id: &SessionId) -> Result<Self, SessionPersistenceError> {
+  1092	        create_dir_all_owner_only(dir)?;
+  1093	        let path = dir.join(LEASE_FILENAME);
+  1094	        for _attempt in 0..3 {
+  1095	            let file = OpenOptions::new()
+  1096	                .read(true)
+  1097	                .write(true)
+  1098	                .create(true)
+  1099	                .truncate(true)
+  1100	                .mode(0o600)
+  1101	                .open(&path)?;
+  1102	            let result = unsafe { flock(file.as_raw_fd(), LOCK_EX | LOCK_NB) };
+  1103	            if result != 0 {
+  1104	                return Err(SessionPersistenceError::AlreadyOwned {
+  1105	                    session_id: id.clone(),
+  1106	                });
+  1107	            }
+  1108	            let held = file.metadata()?;
+  1109	            let current = match fs::metadata(&path) {
+  1110	                Ok(metadata) => Some(metadata),
+  1111	                Err(error) if is_enoent(&error) => None,
+  1112	                Err(error) => return Err(error.into()),
+  1113	            };
+  1114	            if let Some(current) = current
+  1115	                && current.ino() == held.ino()
+  1116	                && current.dev() == held.dev()
+  1117	            {
+  1118	                return Ok(Self {
+  1119	                    file,
+  1120	                    session_id: id.clone(),
+  1121	                });
+  1122	            }
+  1123	            unsafe { flock(file.as_raw_fd(), LOCK_UN) };
+  1124	        }
+  1125	        Err(SessionPersistenceError::AlreadyOwned {
+  1126	            session_id: id.clone(),
+  1127	        })
+  1128	    }
+  1129	
+  1130	    /// Verify that the locked inode is still the file at the lock path.
+  1131	    pub fn verify(&self, dir: &Path) -> Result<(), SessionPersistenceError> {
+  1132	        let held = self.file.metadata()?;
+  1133	        let current = fs::metadata(dir.join(LEASE_FILENAME)).map_err(|_| {
+  1134	            SessionPersistenceError::OwnershipLost {
+  1135	                session_id: self.session_id.clone(),
+  1136	            }
+  1137	        })?;
+  1138	        if current.ino() != held.ino() || current.dev() != held.dev() {
+  1139	            return Err(SessionPersistenceError::OwnershipLost {
+  1140	                session_id: self.session_id.clone(),
+  1141	            });
+  1142	        }
+  1143	        Ok(())
+  1144	    }
+  1145	}
+  1146	
+  1147	impl Drop for SessionWriteLease {
+  1148	    fn drop(&mut self) {
+  1149	        unsafe { flock(self.file.as_raw_fd(), LOCK_UN) };
+  1150	    }
+  1151	}
+  1152	
+  1153	#[derive(Debug)]
+  1154	struct HandleState {
+  1155	    cursor: u64,
+  1156	    materialized: bool,
+  1157	    torn_truncate_to: Option<usize>,
+  1158	    recovered_tail: Option<Vec<EventEnvelope>>,
+  1159	    inherited_event_count: SessionLogOffset,
+  1160	    primed: Option<StoredEvents>,

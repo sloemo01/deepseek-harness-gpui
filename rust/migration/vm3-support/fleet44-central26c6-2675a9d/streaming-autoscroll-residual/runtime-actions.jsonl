@@ -1,0 +1,29 @@
+{"action": "lock_acquired", "pid": 98525, "utc": "2026-11-29T05:46:11.967864Z"}
+{"action": "mock_launch", "pid": 98526, "port": 49344, "utc": "2026-11-29T05:46:11.996789Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui", "binary_built_at": "2026-11-29T05:19:43.209565+00:00", "pid": 98527, "utc": "2026-11-29T05:46:12.309113Z"}
+{"action": "activate", "pid": 98527, "utc": "2026-11-29T05:46:13.451670Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T05:46:13.451962Z"}
+{"action": "screenshot", "bytes": 73568, "file": "screenshots/00-backend-ready.png", "sha256": "6a82cf3dd7e401c0fbcd8f2bda79d7a19054a0f6893a8fc512bc86627677ade5", "utc": "2026-11-29T05:46:13.938371Z", "window_id": "319"}
+{"action": "key", "code": 45, "mods": ["command down"], "utc": "2026-11-29T05:46:14.579716Z"}
+{"action": "screenshot", "bytes": 73568, "file": "screenshots/01-composer-ready.png", "sha256": "6a82cf3dd7e401c0fbcd8f2bda79d7a19054a0f6893a8fc512bc86627677ade5", "utc": "2026-11-29T05:46:17.073696Z", "window_id": "319"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T05:46:17.323280Z", "w": 1280, "x": 160, "y": 190}
+{"action": "click", "name": "composer-first", "utc": "2026-11-29T05:46:17.323452Z", "x": 633.6, "y": 632.8}
+{"action": "paste_type", "label": "first", "text": "STREAMING_AUTOSCROLL_FIRST produce exactly 130 numbered lines for a scrolling fixture. Every line must contain at least twelve plain words, and line numbers must run from 1 through 130. Do not use tools.", "utc": "2026-11-29T05:46:17.671506Z"}
+{"action": "key", "code": 9, "mods": ["command down"], "utc": "2026-11-29T05:46:17.686894Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T05:46:18.152696Z"}
+{"action": "submit_enter", "label": "first", "utc": "2026-11-29T05:46:18.255349Z"}
+{"action": "screenshot", "bytes": 60962, "file": "screenshots/02-first-early-reasoning.png", "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba", "utc": "2026-11-29T05:46:21.587194Z", "window_id": "319"}
+{"action": "window_metrics", "h": 0, "utc": "2026-11-29T05:46:23.248746Z", "w": 0, "x": 0, "y": 0}
+{"action": "wheel", "count": 8, "delta": 120, "label": "scroll-away-during-reasoning", "utc": "2026-11-29T05:46:23.248908Z", "x": 0.0, "y": 0.0}
+{"action": "screenshot", "bytes": 60962, "file": "screenshots/03-after-scroll-away.png", "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba", "utc": "2026-11-29T05:46:24.879955Z", "window_id": "319"}
+{"action": "screenshot", "bytes": 60962, "file": "screenshots/04-after-reasoning-text-transition.png", "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba", "utc": "2026-11-29T05:46:32.197249Z", "window_id": "319"}
+{"action": "screenshot", "bytes": 60962, "file": "screenshots/05-continued-stream-after-release.png", "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba", "utc": "2026-11-29T05:46:39.517456Z", "window_id": "319"}
+{"action": "window_metrics", "h": 0, "utc": "2026-11-29T05:46:41.180036Z", "w": 0, "x": 0, "y": 0}
+{"action": "click", "name": "back-to-bottom-candidate", "utc": "2026-11-29T05:46:41.180202Z", "x": -42, "y": -168}
+{"action": "screenshot", "bytes": 60962, "file": "screenshots/06-after-back-bottom-click.png", "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba", "utc": "2026-11-29T05:46:42.692724Z", "window_id": "319"}
+{"action": "screenshot", "bytes": 60962, "file": "screenshots/07-tail-after-back-bottom-click.png", "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba", "utc": "2026-11-29T05:46:47.951153Z", "window_id": "319"}
+{"action": "first_completion_wait_skipped", "reason": "shared-lock-short-probe", "requests_complete": 0, "utc": "2026-11-29T05:46:47.951376Z"}
+{"action": "screenshot", "bytes": 60962, "file": "screenshots/08-final-first-stream-probe.png", "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba", "utc": "2026-11-29T05:46:48.243991Z", "window_id": "319"}
+{"action": "finish_begin", "pid": 98527, "utc": "2026-11-29T05:46:48.244252Z"}
+{"action": "finish", "exit": -15, "runtime_state_removed": true, "utc": "2026-11-29T05:46:51.290665Z"}
+{"action": "lock_released", "utc": "2026-11-29T05:46:51.290874Z"}

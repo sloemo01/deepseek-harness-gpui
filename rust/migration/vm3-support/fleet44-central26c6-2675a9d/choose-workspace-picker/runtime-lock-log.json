@@ -1,0 +1,9 @@
+{
+  "generated_at": "2026-11-29T05:36:30.729774Z",
+  "first_acquired_owner": "lane=choose-workspace-picker pid=31380 token=1795929904943470000",
+  "first_acquired_at": "2026-11-29T05:32:12.021065Z",
+  "first_released_at": "2026-11-29T05:32:24.323561Z",
+  "post_fix_wait": "other owners observed continuously; final observed owner lane=streaming-autoscroll-residual pid=61879 acquired=2026-11-29T05:35:43.439224Z",
+  "lane_never_stole_lock": true,
+  "note": "runtime-actions.jsonl was truncated when the corrected driver restarted while waiting; exact first-attempt actions are preserved in runtime-results.json harness_attempts and this file."
+}

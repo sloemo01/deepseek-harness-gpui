@@ -1,0 +1,31 @@
+--- rust/crates/subprocess/subprocess-local/src/local.rs:174-189 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+  174	fn stop_child(child: &mut Child) -> io::Result<()> {
+  175	    #[cfg(unix)]
+  176	    if let Some(group) = child
+  177	        .id()
+  178	        .and_then(|id| rustix::process::Pid::from_raw(id as i32))
+  179	    {
+  180	        use rustix::io::Errno;
+  181	        use rustix::process::{Signal, kill_process_group};
+  182	        match kill_process_group(group, Signal::KILL) {
+  183	            Ok(()) => return Ok(()),
+  184	            Err(Errno::SRCH) => {}
+  185	            Err(error) => return Err(error.into()),
+  186	        }
+  187	    }
+  188	    child.start_kill()
+  189	}
+--- rust/crates/subprocess/subprocess/src/execution.rs:53-65 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+   53	#[derive(Debug, Clone)]
+   54	pub struct OutputChunk {
+   55	    pub stream: OutputStream,
+   56	    pub offset: u64,
+   57	    pub bytes: Vec<u8>,
+   58	}
+   59	
+   60	#[derive(Debug, Default, PartialEq, Eq)]
+   61	pub struct OutputRead {
+   62	    pub bytes: Vec<u8>,
+   63	    pub next_offset: u64,
+   64	    pub lossy: bool,
+   65	}

@@ -1,0 +1,25 @@
+$ git grep -n commands/change <candidate> -- rust/apps/dsh-gpui rust/crates/client
+(no matches)
+$ git grep -n command_catalog <candidate> -- rust/apps/dsh-gpui/src/main.rs
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4424:    command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4425:    command_catalog_loading: BTreeSet<String>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4866:                            this.command_catalog
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5955:            command_catalog: BTreeMap::new(),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5956:            command_catalog_loading: BTreeSet::new(),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11965:    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11974:        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11977:        self.command_catalog_loading.insert(key.clone());
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11986:                this.command_catalog_loading.remove(&key);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11989:                        this.command_catalog.insert(key, commands);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:11992:                        this.command_catalog.insert(key, Vec::new());
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:12077:            .command_catalog
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:12105:                .command_catalog
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:12139:                self.command_catalog
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18629:        self.ensure_command_catalog(cx);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18686:                    self.command_catalog_loading.contains(key)
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18689:                            .command_catalog
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18815:                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18930:                    let loading = self.command_catalog_loading.contains(key)
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18932:                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+$ git grep invalidation terms
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:3270:                            "event": "plugin-manager/changed",

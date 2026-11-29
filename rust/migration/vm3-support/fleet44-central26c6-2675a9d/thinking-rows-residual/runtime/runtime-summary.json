@@ -1,0 +1,27 @@
+{
+  "runtime_attempted": true,
+  "runtime_reached": false,
+  "runtime_status": "blocked_before_launch_by_runtime_lock_contention",
+  "lock": "/tmp/dsh44-runtime-lock",
+  "probe_started_at": "2026-11-29T05:29:29Z (final probe output file truncated at launch; timeout recorded at 05:32:30Z after 180 one-second lock attempts)",
+  "lock_wait_timeout_at": "2026-11-29T05:32:30Z",
+  "lock_owner_observations": [
+    {
+      "at": "2026-11-29T05:29:37Z",
+      "owner": "lane=stop-click-cancel-residual pid=42995"
+    },
+    {
+      "at": "2026-11-29T05:31:32Z",
+      "owner": "lane=settings-chat-effects-popovers pid=46918"
+    },
+    {
+      "at": "2026-11-29T05:32:12Z",
+      "owner": "lane=choose-workspace-picker pid=31380"
+    }
+  ],
+  "launch_timestamp": "",
+  "screenshot_timestamps": [],
+  "binary_launch_verified": false,
+  "note": "No dsh/dsh-gpui process was launched because the mandatory mkdir lock was continuously owned by other lanes. The probe never stole or removed a foreign lock. Static exact-source evidence independently proves the fail verdict.",
+  "temp_cleanup": "no lane temp tree was created by the final probe; earlier waiting probes did not acquire the lock or launch"
+}

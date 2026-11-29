@@ -1,0 +1,44 @@
+  9149	
+  9150	    fn escape_close_surface_open(&self, window: &Window) -> bool {
+  9151	        self.terminal_shell_menu_open
+  9152	            || self.settings_state.open
+  9153	            || self.sidebar_state.more_open
+  9154	            || (SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+  9155	                == SidebarPresentation::Drawer
+  9156	                && self.sidebar_open)
+  9157	    }
+  9158	
+  9159	    fn escape_key_down(
+  9160	        &mut self,
+  9161	        event: &KeyDownEvent,
+  9162	        window: &mut Window,
+  9163	        cx: &mut Context<Self>,
+  9164	    ) {
+  9165	        let identity = gpui_key_identity(&event.keystroke);
+  9166	        if identity.code != "Escape" {
+  9167	            return;
+  9168	        }
+  9169	        stop_trace(format!(
+  9170	            "escape key target resolution start held={} composing={}",
+  9171	            event.is_held, identity.composition
+  9172	        ));
+  9173	        let modifiers = event.keystroke.modifiers;
+  9174	        let plain = !event.is_held
+  9175	            && !identity.composition
+  9176	            && !modifiers.control
+  9177	            && !modifiers.alt
+  9178	            && !modifiers.shift
+  9179	            && !modifiers.platform;
+  9180	        // Browser menu/dialog handlers run before fixed window input and mark
+  9181	        // Escape default-prevented. Preserve that ownership explicitly so an
+  9182	        // open shell surface is closed rather than arming turn cancellation.
+  9183	        if plain && self.escape_close_surface_open(window) {
+  9184	            self.stop_sequence.reset();
+  9185	            self.close_drawer_surface(window, cx);
+  9186	            cx.stop_propagation();
+  9187	            return;
+  9188	        }
+  9189	        let region = self.shortcut_region(window, cx);
+  9190	        if region == ShortcutRegion::Terminal {
+  9191	            stop_trace("escape filtered region=Terminal; sequence reset without consumption");
+  9192	            self.stop_sequence.reset();

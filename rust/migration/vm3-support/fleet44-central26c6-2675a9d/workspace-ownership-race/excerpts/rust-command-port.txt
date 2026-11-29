@@ -1,0 +1,141 @@
+   105	    }
+   106	
+   107	    /// The assembled controller behind this port.
+   108	    pub fn controller(&self) -> Arc<SessionCommandController> {
+   109	        self.controller.clone()
+   110	    }
+   111	}
+   112	
+   113	#[async_trait]
+   114	impl SessionCommandPort for CommandPortAdapter {
+   115	    async fn create(
+   116	        &self,
+   117	        request: u3::SessionCreateRequest,
+   118	    ) -> Result<u3::SessionCreateValue, HostFailure> {
+   119	        convert_out(self.controller.create(convert_in(&request)?).await)
+   120	    }
+   121	
+   122	    async fn select_model(
+   123	        &self,
+   124	        request: u3::SessionSelectModelRequest,
+   125	    ) -> Result<u3::SessionSelectModelValue, HostFailure> {
+   126	        convert_out(self.controller.select_model(convert_in(&request)?).await)
+   127	    }
+   128	
+   129	    async fn rename(
+   130	        &self,
+   131	        request: u3::SessionRenameRequest,
+   132	    ) -> Result<u3::SessionRenameValue, HostFailure> {
+   133	        convert_out(self.controller.rename(convert_in(&request)?).await)
+   134	    }
+   135	
+   136	    async fn fork(
+   137	        &self,
+   138	        request: u3::SessionForkRequest,
+   139	    ) -> Result<u3::SessionForkValue, HostFailure> {
+   140	        convert_out(self.controller.fork(convert_in(&request)?).await)
+   141	    }
+   142	
+   143	    async fn prompt(
+   144	        &self,
+   145	        request: u3::SessionPromptRequest,
+   146	        source: PromptSource,
+   147	    ) -> Result<u3::SessionPromptValue, HostFailure> {
+   148	        let inner = convert_in(&request)?;
+   149	        convert_out(
+   150	            self.controller
+   151	                .prompt(inner, prompt_source_value(&source))
+   152	                .await,
+   153	        )
+   154	    }
+   155	
+   156	    async fn attachment(
+   157	        &self,
+   158	        request: u3::SessionAttachmentRequest,
+   159	    ) -> Result<u3::SessionAttachmentValue, HostFailure> {
+   160	        convert_out(self.controller.attachment(convert_in(&request)?).await)
+   161	    }
+   162	
+   163	    async fn update_queue(
+   164	        &self,
+   165	        request: u3::SessionUpdateQueueRequest,
+   166	    ) -> Result<u3::SessionUpdateQueueValue, HostFailure> {
+   167	        convert_out(self.controller.update_queue(convert_in(&request)?).await)
+   168	    }
+   169	
+   170	    fn cancel(
+   171	        &self,
+   172	        request: u3::SessionCancelRequest,
+   173	    ) -> Result<u3::SessionCancelValue, HostFailure> {
+   174	        convert_out(self.controller.cancel(convert_in(&request)?))
+   175	    }
+   176	}
+   177	
+   178	/// Command-facade resolver that routes cold activation through the claiming
+   179	/// `ApiSessionAgentController` — preserving its per-Session resume
+   180	/// serialization — and then exposes the canonical identity-cached command
+   181	/// facade for the same live object.
+   182	pub struct ClaimingCommandResolver {
+   183	    agents: Arc<ApiSessionAgentController>,
+   184	    host: LiveAgentHost,
+   185	}
+   186	
+   187	#[async_trait]
+   188	impl CommandAgentResolver for ClaimingCommandResolver {
+   189	    fn live_agent(
+   190	        &self,
+   191	        session_id: &str,
+   192	    ) -> Option<Arc<dyn crate::units::u002::commands::CommandAgentFacade>> {
+   193	        CommandAgentResolver::live_agent(&self.host, session_id)
+   194	    }
+   195	
+   196	    async fn resolve_agent(
+   197	        &self,
+   198	        session_id: &str,
+   199	    ) -> Result<Arc<dyn crate::units::u002::commands::CommandAgentFacade>, RemoteError> {
+   200	        self.agents.resolve_agent(session_id).await?;
+   201	        CommandAgentResolver::live_agent(&self.host, session_id)
+   202	            .ok_or_else(|| RemoteError::session_not_found(session_id))
+   203	    }
+   204	}
+   205	
+   206	/// Production services the composition root cannot own because neighboring
+   207	/// migration lanes own their implementations. Every input is a real
+   208	/// integration seam; this root assembles but never simulates them.
+   209	pub struct NativeSessionServices {
+   210	    pub materialized: Arc<dyn MaterializedSessionProvider>,
+   211	    /// Durable lifecycle owner mounted by the active persistence backend.
+   212	    /// Presence selects the production durable `LiveAgentHost` construction;
+   213	    /// absence preserves the memory-only composition used by isolated tests.
+   214	    pub persistence: Option<dsh_session_session_persistence::SessionPersistenceRuntime>,
+   215	    pub default_model_provider: Arc<dyn DefaultModelProvider>,
+   216	    pub fs: Option<Arc<dyn FileSystem>>,
+   217	    pub turn_composition: TurnCompositionServices,
+   218	    pub presets: Option<Arc<dyn AgentPresetRegistryFacade>>,
+   219	    pub workspaces: Arc<dyn WorkspaceRegistryFacade>,
+   220	    pub llm: Arc<dyn LlmRegistryFacade>,
+   221	    pub llm_commands: Arc<dyn LlmCommandFacade>,
+   222	    pub default_model: Arc<dyn AgentDefaultModelFacade>,
+   223	    pub logger: Arc<dyn CommandLogger>,
+   224	    pub titles: Option<Arc<dyn SessionTitleFacade>>,
+   225	    pub attachments: Arc<dyn AttachmentFacade>,
+   226	    pub file_uploads: Arc<dyn FileUploadFacade>,
+   227	    pub projections: Arc<dyn CommandProjectionFacade>,
+   228	    pub fork_query: Arc<dyn ForkSessionQueryFacade>,
+   229	    pub fork_seed: Arc<dyn ForkSeedFacade>,
+   230	    pub default_cwd: String,
+   231	}
+   232	
+   233	/// The fully wired native Session command plane. `command_port` installs
+   234	/// directly into `HostSessionPorts.commands`; `host` additionally exposes the
+   235	/// live registry/store for the history, state, and listener planes.
+   236	pub struct NativeSessionComposition {
+   237	    pub host: LiveAgentHost,
+   238	    pub agents: Arc<ApiSessionAgentController>,
+   239	    pub commands: Arc<SessionCommandController>,
+   240	    pub command_port: Arc<CommandPortAdapter>,
+   241	}
+   242	
+   243	impl NativeSessionComposition {
+   244	    /// Assemble the production command path end to end. Every facade the host
+   245	    /// creates carries the production turn composer, so prompts admitted

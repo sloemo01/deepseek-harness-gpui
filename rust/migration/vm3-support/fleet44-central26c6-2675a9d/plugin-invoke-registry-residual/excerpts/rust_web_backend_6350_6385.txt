@@ -1,0 +1,36 @@
+  6350	            // The trace sink is process-global by design; this ignored proof
+  6351	            // never runs beside another live tool-chain consumer in one process.
+  6352	            unsafe {
+  6353	                std::env::set_var(
+  6354	                    "DSH_TOOL_TRACE_LOG",
+  6355	                    root.join("tool-chain-trace.jsonl").display().to_string(),
+  6356	                )
+  6357	            };
+  6358	        }
+  6359	        let backend = BrowserBackend::open_with_options(
+  6360	            &root,
+  6361	            BrowserBackendOptions {
+  6362	                legacy_tools: Some(LegacyToolingConfig {
+  6363	                    payload_root: PathBuf::from(payload),
+  6364	                    entries: vec![
+  6365	                        LegacyToolingEntry {
+  6366	                            id: "fs-local".into(),
+  6367	                            specifier: "@deepseek-ai/dsh-fs-local".into(),
+  6368	                            config: json!({}),
+  6369	                        },
+  6370	                        LegacyToolingEntry {
+  6371	                            id: "tool-fs".into(),
+  6372	                            specifier: "@deepseek-ai/dsh-tool-fs".into(),
+  6373	                            config: json!({ "readImage": false }),
+  6374	                        },
+  6375	                    ],
+  6376	                }),
+  6377	                ..Default::default()
+  6378	            },
+  6379	        )
+  6380	        .await
+  6381	        .expect("open backend with legacy tooling");
+  6382	        let work =
+  6383	            std::env::temp_dir().join(format!("dsh-nim-legacy-write-{}", uuid::Uuid::new_v4()));
+  6384	        std::fs::create_dir_all(&work).expect("work dir");
+  6385	        let created = backend

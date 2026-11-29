@@ -1,0 +1,7 @@
+# exact commands used by lane
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path>  # static exact-candidate extraction, performed by static_compare.py
+python3 .../static_compare.py
+cd /Users/devin/repos/deepseek-harness && pnpm exec vitest run packages/client/ui-conversation/tests/input-matrix.client.spec.tsx --reporter=verbose
+cd /Users/devin/repos/deepseek-harness && pnpm exec vitest run packages/client/ui-conversation/tests/input-bar.client.spec.tsx -t "paste inside the typing merge window|collects clipboard files while preserving text|pasted path decorates" --reporter=verbose
+python3 .../runtime_validate.py  # launched only after runtime lock acquisition internally
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui

@@ -1,0 +1,27 @@
+    70	  createWorkspace,
+    71	  useDirectoryFlow,
+    72	  renderDirectoryFlow,
+    73	  onPick,
+    74	  onClose,
+    75	  addOnly = false,
+    76	  onBusyChange,
+    77	  side = 'bottom',
+    78	  selectedId,
+    79	}: WorkspacePickFlowProps) {
+    80	  // Without an owner-provided anchor, the menu remains hidden.
+    81	  const absentAnchor = useRef<HTMLElement>(null)
+    82	  const workspaceSnapshot = useWorkspaces(state => state)
+    83	  const workspaces = workspaceSnapshot.items
+    84	  const showSearch = !addOnly && workspaces.length > 1
+    85	  const [query, setQuery] = useState('')
+    86	  if ((!open || !showSearch) && query !== '') setQuery('')
+    87	  const [errorOpen, setErrorOpen] = useState(false)
+    88	  const [modalError, setModalError] = useState<string | null>(null)
+    89	  const [flowOpen, setFlowOpen] = useState(false)
+    90	  const [pickingFolder, setPickingFolder] = useState(false)
+    91	  // One picking interaction at a time: while the flow is open (native chooser
+    92	  // pending, browse dialog up) or its pick is being adopted, every other
+    93	  // menu action stays disabled — a late outcome must not race a concurrent
+    94	  // selection or adoption.
+    95	  const flowBusy = flowOpen || pickingFolder
+    96	  useEffect(() => { onBusyChange?.(flowBusy) }, [flowBusy, onBusyChange])

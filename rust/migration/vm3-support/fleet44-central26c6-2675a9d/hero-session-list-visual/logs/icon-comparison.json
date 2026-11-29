@@ -1,0 +1,72 @@
+{
+  "agent-preset-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 1968,
+    "rust_blob": "14c4abdeaa5a8c42e887fd37150aa8c155c5914f",
+    "rust_len": 1968
+  },
+  "archive-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 20,
+    "oracle_len": 679,
+    "rust_blob": "0ff7a2569b8a2e882d2ba3dd58418788b5e30184",
+    "rust_len": 679
+  },
+  "chevron-down-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 14,
+    "oracle_len": 243,
+    "rust_blob": "24eb8ddb5cf385a84335cc0d47937ce3c9ad966c",
+    "rust_len": 243
+  },
+  "ellipsis-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 521,
+    "rust_blob": "b3dcc611939053e93a9910c9969b172ecb5bc4b1",
+    "rust_len": 521
+  },
+  "folder-close": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 632,
+    "rust_blob": "34c5e0dc64dafcd5c58f031a29dcc53c2f748743",
+    "rust_len": 632
+  },
+  "folder-open": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 1659,
+    "rust_blob": "23f5dc22ee6db880ce73c606c4ab8736f6317af3",
+    "rust_len": 1659
+  },
+  "pin-fill": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 555,
+    "rust_blob": "5e3e421fb90de38326fcb0d5f05e551b847b05bf",
+    "rust_len": 555
+  },
+  "pin-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 535,
+    "rust_blob": "fbc20be2aeccf96d1338d0d09ec87965caabe36a",
+    "rust_len": 535
+  },
+  "triangle-right-fill": {
+    "exact_svg_match": true,
+    "oracle_default_size": 14,
+    "oracle_len": 702,
+    "rust_blob": "61c419db6b30432a38ddd8ac5c5b80e6b25c6cde",
+    "rust_len": 702
+  },
+  "unarchive-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 20,
+    "oracle_len": 2137,
+    "rust_blob": "93bfd006271d3e7733d80926be9fc0a058c0c85f",
+    "rust_len": 2137
+  }
+}

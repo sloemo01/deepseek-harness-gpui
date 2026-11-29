@@ -1,0 +1,104 @@
+   217	  const rootRef = useRef<HTMLSpanElement>(null)
+   218	  const listRef = useRef<HTMLDivElement>(null)
+   219	  const searchRowsRef = useRef<HTMLDivElement>(null)
+   220	  const viewportRef = useRef<HTMLDivElement>(null)
+   221	  const searchFieldRef = useRef<HTMLDivElement>(null)
+   222	  const searchRef = useRef<HTMLInputElement>(null)
+   223	  const hasSearch = search !== undefined
+   224	  const hasSearchClear = search?.clearLabel !== undefined
+   225	  const skipAutoFocusOnTouch = search?.skipAutoFocusOnTouch === true
+   226	  const openedByTouch = useRef(false)
+   227	  const menuId = useId()
+   228	  const pointX = anchorPoint?.x
+   229	  const pointY = anchorPoint?.y
+   230	  const point = useMemo(() => {
+   231	    if (pointX === undefined || pointY === undefined) return undefined
+   232	    // WebKit reports client coordinates from the visual origin; fixed CSS uses
+   233	    // the layout origin. Subsequent panning must not move this captured point.
+   234	    const visualOrigin = open && typeof window.CSS !== 'undefined'
+   235	      && window.CSS.supports('-webkit-backdrop-filter', 'none')
+   236	    const viewport = visualOrigin ? window.visualViewport : undefined
+   237	    return { x: pointX + (viewport?.offsetLeft ?? 0), y: pointY + (viewport?.offsetTop ?? 0) }
+   238	  }, [open, pointX, pointY])
+   239	  useLayoutEffect(() => {
+   240	    const trigger = returnFocus?.()
+   241	    if (!open || !contextual || trigger == null) return
+   242	    const previous = trigger.getAttribute('aria-controls')
+   243	    trigger.setAttribute('aria-controls', [previous, menuId].filter(Boolean).join(' '))
+   244	    return () => {
+   245	      if (previous === null) trigger.removeAttribute('aria-controls')
+   246	      else trigger.setAttribute('aria-controls', previous)
+   247	    }
+   248	  }, [open, contextual, returnFocus, menuId])
+   249	  /** Index the arrow walk last focused, the resume point when focus left the rows. */
+   250	  const walkIndex = useRef<number | null>(null)
+   251	  /**
+   252	   * The control that had the keyboard when this menu opened — its own trigger,
+   253	   * which an anchor that wraps several controls (a split button) would not be
+   254	   * able to name by position.
+   255	   */
+   256	  const triggerRef = useRef<HTMLElement | null>(null)
+   257	  const selectingWithTab = useRef(false)
+   258	
+   259	  /**
+   260	   * Hand the keyboard back to the trigger that opened the menu — or, when the
+   261	   * anchor never held it, to the anchor's first button. Focus left on a removed
+   262	   * row otherwise falls to the page body, where the next Tab restarts from the
+   263	   * top of the page.
+   264	   * @param navigation - whether explicit keyboard traversal should retain its focus indicator.
+   265	   */
+   266	  const refocusAnchor = (navigation = false): void => {
+   267	    const remembered = triggerRef.current
+   268	    const trigger = returnFocus?.() ?? (remembered?.isConnected ? remembered : anchorRef?.current) ?? null
+   269	    const target = trigger !== null && document.contains(trigger) && !(trigger as HTMLButtonElement).disabled
+   270	      ? trigger : rootRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+   271	    if (target == null) return
+   272	    if (navigation) target.focus()
+   273	    else focusWithoutRing(target)
+   274	  }
+   275	
+   276	  /**
+   277	   * Post-selection focus, for the paths where the rows unmount with the list.
+   278	   * A selection whose owner keeps the menu open is left alone, and so is an
+   279	   * owner that moved focus itself (a presented file card hands it to its
+   280	   * preview button): only a keyboard left on the closing list (or on the body
+   281	   * its removal produced) comes back to the trigger.
+   282	   */
+   283	  const refocusAfterSelection = (): void => {
+   284	    const navigation = selectingWithTab.current
+   285	    queueMicrotask(() => {
+   286	      if (openRef.current && exitingRef.current === undefined) return
+   287	      const active = document.activeElement
+   288	      if (active === null || active === document.body || listRef.current?.contains(active) === true
+   289	        || submenu.contains(active)) refocusAnchor(navigation)
+   290	    })
+   291	  }
+   292	  const exitingRef = useRef(exiting)
+   293	  exitingRef.current = exiting
+   294	  const openRef = useRef(open)
+   295	  openRef.current = open
+   296	  const submenu = useMenuSubmenu({ open: open && exiting === undefined, items, footer, listRef, searchRowsRef, refocusAnchor })
+   297	  const submenuEvents = useRef<Pick<typeof submenu, 'contains' | 'activeList' | 'returnToParent'>>(submenu)
+   298	  submenuEvents.current = submenu
+   299	  const close = useRef(onClose)
+   300	  close.current = onClose
+   301	  const anchorName = `--dsh-menu-trigger-${menuId.replaceAll(':', '')}`
+   302	  const [externalAnchor, setExternalAnchor] = useState<HTMLElement | null>(null)
+   303	  const positioned = !portal || anchorRef === undefined || externalAnchor !== null
+   304	  // External refs can attach after this component or replace their element
+   305	  // without changing ref identity. Publish the anchor after all refs commit.
+   306	  useEffect(() => {
+   307	    if (!open || !portal || anchorRef === undefined) {
+   308	      setExternalAnchor(null)
+   309	      return
+   310	    }
+   311	    const element = anchorRef.current
+   312	    setExternalAnchor(element)
+   313	    if (element === null) return
+   314	    const previous = element.style.getPropertyValue('anchor-name')
+   315	    const priority = element.style.getPropertyPriority('anchor-name')
+   316	    element.style.setProperty('anchor-name', anchorName)
+   317	    return () => { element.style.setProperty('anchor-name', previous, priority) }
+   318	  })
+   319	  useEffect(() => {
+   320	    if (!open || !portal || exiting !== undefined) return

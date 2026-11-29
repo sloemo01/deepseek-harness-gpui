@@ -1,0 +1,91 @@
+    70	use dsh_client_ui_agent_preset::units::u154a::{
+    71	    AgentPresetCopy, AgentPresetSeatView, AgentPresetSectionView, SeatActions, SectionActions,
+    72	    create_plugin_menu_item as agent_preset_create_plugin_menu_item,
+    73	    header_label as agent_preset_header_label,
+    74	};
+    75	use dsh_client_ui_agent_preset::units::u154b::{
+    76	    AGENT_PRESET_SETTINGS_NS, AgentPresetApplyOutcome, AgentPresetSeatController,
+    77	    AgentPresetSectionController, AgentPresetSettingsController, ConfigFormStatus,
+    78	    PresetFormSnapshot, SnapshotStore as AgentPresetSnapshotStore,
+    79	    seat_store::{AgentPresetStage, SeatSession, SharedStage},
+    80	};
+    81	use dsh_client_ui_attachment::units::u146a::{
+    82	    Attachment as RailAttachment, AttachmentEvent as RailAttachmentEvent, AttachmentView,
+    83	    Presentation as AttachmentPresentation, Upload as RailUpload,
+    84	};
+    85	use dsh_client_ui_chat::browser::{
+    86	    BrowserEvent, BrowserTranscriptAssembler, BrowserTranscriptRow, BrowserTranscriptSnapshot,
+    87	};
+    88	use dsh_client_ui_chat::units::u115a::compaction::{
+    89	    CompactionCancellation, CompactionEventRecord, CompactionEventsFailure,
+    90	    CompactionInteractionState, CompactionPreviewBackend, CompactionSessionAddress,
+    91	    SubagentSessionAddress, open_compaction_summary,
+    92	};
+    93	use dsh_client_ui_chat::units::u115a::format::format_run_duration;
+    94	use dsh_client_ui_chat::units::u115a::locale::t as chat_t;
+    95	use dsh_client_ui_chat::units::u115a::settings::{
+    96	    CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode, TranscriptViewMode,
+    97	};
+    98	use dsh_client_ui_chat::units::u115a::stats_pills::{
+    99	    self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
+   100	    StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
+   101	    activity_pill_model, apply_stats_pill_gesture, decode_session_stats, decode_token_usage,
+   102	    derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, session_stats_projection,
+   103	    stats_pills_dock_slot_renderer, token_usage_projection, usage_pill_model,
+   104	};
+   105	use dsh_client_ui_chat::units::u115a::transcript::{
+   106	    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+   107	    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+   108	    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
+   109	};
+   110	use dsh_client_ui_chat::units::u116b::usage::{
+   111	    TurnUsageDispatch, TurnUsageGesture, TurnUsageToggleSuppressions, apply_turn_usage_gesture,
+   112	};
+   113	use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
+   114	use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+   115	use dsh_client_ui_chat::units::u116d::transcript_view_row::{
+   116	    TranscriptPreferenceSelection, TranscriptViewRowView,
+   117	};
+   118	use dsh_client_ui_chat::units::u120a::{
+   119	    builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
+   120	};
+   121	use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_running_status};
+   122	use dsh_client_ui_conversation::units::u117a::assembler::{
+   123	    ConversationAssembler, ConversationSnapshot, Event,
+   124	};
+   125	use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
+   126	use dsh_client_ui_conversation::units::u117a::{CommandClaim, InputPhase, InputSubmitMode};
+   127	use dsh_client_ui_conversation::units::u117b::view_binding::{
+   128	    ComposerSubmitGesture, resolve_submit_mode,
+   129	};
+   130	use dsh_client_ui_conversation::units::u117c::{
+   131	    ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
+   132	    ContextPressureProjection, HeroGesture, PopoverViewport, render_context_meter,
+   133	    render_workspace_chip,
+   134	};
+   135	use dsh_client_ui_conversation::units::u119a::slots::{
+   136	    ComposerAttachment, DraftFile, DraftFileUpload, DraftFileUploads,
+   137	};
+   138	use dsh_client_ui_conversation::units::u119a::{
+   139	    ConversationController, FileUploadProvider, UploadCancellation, UploadFailure, UploadOutcome,
+   140	};
+   141	use dsh_client_ui_conversation::units::u119c::{
+   142	    InputBar, InputBarEvent, InputBarFacts, InputBarProps, InputBarSlot, InputBarVariant,
+   143	    derive_input_bar,
+   144	};
+   145	use dsh_client_ui_conversation::units::u121b::hub::{HubQueuedMessage, decode_inbox_projection};
+   146	use dsh_client_ui_conversation::units::u121c::{
+   147	    CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, decode_context_breakdown, decode_context_pressure,
+   148	};
+   149	use dsh_client_ui_conversation::units::u125b::{CommandChipProps, EnterBehaviorRow, command_chip};
+   150	use dsh_client_ui_directory_picker_native::units::u134c::LocalDirectoryPicker;
+   151	use dsh_client_ui_entry_customization::units::u139c::{
+   152	    self as entry_customization, Entry as SidebarMenuEntry, EntryFocusHandles, EntryIconRequest,
+   153	    EntryMenuFocusHandles, Region as EntryRegion,
+   154	};
+   155	use dsh_client_ui_input_trigger::units::u141b::{GuardTier, TriggerGuard, detect_trigger};
+   156	use dsh_client_ui_open_in_app::units::u169a::{
+   157	    applications::app_label_key,
+   158	    locales::message as open_in_app_message,
+   159	    open_toast::OpenInAppToastSource,
+   160	    outcome::{OpenInAppOutcome, OpenInAppPathFailure},

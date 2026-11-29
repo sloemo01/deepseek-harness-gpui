@@ -1,0 +1,56 @@
+{"action": "binary_verified", "dsh": {"bytes": 59587392, "mtime": "2026-11-29T05:19:42Z", "path": "/Users/devin/dsh-fleet44-runtime/dsh", "sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53"}, "dsh-gpui": {"bytes": 57649424, "mtime": "2026-11-29T05:19:43Z", "path": "/Users/devin/dsh-fleet44-runtime/dsh-gpui", "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8"}, "utc": "2026-11-29T05:23:45Z"}
+{"action": "shared_payload_symlinked", "path": "/Users/devin/.dsh/legacy-plugin-payload/0f5eaf38d272ebca333f2f07", "utc": "2026-11-29T05:23:45Z"}
+{"action": "ui_lock_acquired", "utc": "2026-11-29T05:29:00Z", "wait_seconds": 314}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui", "launch_at": "2026-11-29T05:29:00Z", "pid": 42840, "utc": "2026-11-29T05:29:00Z"}
+{"action": "gui", "args": ["metrics", "42840"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T05:29:08Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T05:29:08Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "660", "490"], "returncode": -11, "stderr": "", "stdout": "", "utc": "2026-11-29T05:29:08Z"}
+{"action": "gui", "args": ["activate", "42840"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:29:08Z"}
+{"action": "gui", "args": ["key", "12", "command down"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:29:08Z"}
+{"action": "terminated_process_group", "pid": 42840, "utc": "2026-11-29T05:29:09Z"}
+{"action": "ui_lock_release_error", "error": "[Errno 66] Directory not empty: '/tmp/dsh44-runtime-lock'", "utc": "2026-11-29T05:29:09Z"}
+{"action": "runtime_state_remove_error", "error": "[Errno 66] Directory not empty: '/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/right-sidebar-start-cards-residual/runtime/home/.npm/_cacache/index-v5'", "name": "home", "utc": "2026-11-29T05:29:10Z"}
+{"action": "runtime_state_removed", "name": "instance", "utc": "2026-11-29T05:29:10Z"}
+{"action": "runtime_state_removed", "name": "user-data", "utc": "2026-11-29T05:29:10Z"}
+{"action": "runtime_state_removed", "name": "workspace", "utc": "2026-11-29T05:29:10Z"}
+{"action": "binary_verified", "dsh": {"bytes": 59587392, "mtime": "2026-11-29T05:19:42Z", "path": "/Users/devin/dsh-fleet44-runtime/dsh", "sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53"}, "dsh-gpui": {"bytes": 57649424, "mtime": "2026-11-29T05:19:43Z", "path": "/Users/devin/dsh-fleet44-runtime/dsh-gpui", "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8"}, "utc": "2026-11-29T05:29:55Z"}
+{"action": "shared_payload_symlinked", "path": "/Users/devin/.dsh/legacy-plugin-payload/0f5eaf38d272ebca333f2f07", "utc": "2026-11-29T05:29:55Z"}
+{"action": "ui_lock_acquired", "utc": "2026-11-29T05:33:04Z", "wait_seconds": 189}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui", "launch_at": "2026-11-29T05:33:04Z", "pid": 52611, "utc": "2026-11-29T05:33:04Z"}
+{"action": "gui", "args": ["metrics", "52611"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T05:33:12Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T05:33:12Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "660", "490"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:12Z"}
+{"action": "gui", "args": ["click", "660", "490"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:12Z"}
+{"action": "gui", "args": ["activate", "52611"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:14Z"}
+{"action": "gui", "args": ["key", "48"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:14Z"}
+{"action": "gui", "args": ["key", "36"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:15Z"}
+{"action": "gui", "args": ["metrics", "52611"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T05:33:17Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T05:33:17Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/right-sidebar-start-cards-residual/runtime/01-after-launch.png"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:17Z"}
+{"action": "screenshot", "bytes": 1460204, "file": "01-after-launch.png", "sha256": "e0956973368b892759fa9d661c494538bad70549ea1b4d6c6d93a16a3a67e6c5", "utc": "2026-11-29T05:33:17Z"}
+{"action": "gui", "args": ["metrics", "52611"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T05:33:18Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T05:33:18Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "278", "303"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:18Z"}
+{"action": "gui", "args": ["click", "278", "303"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:19Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/right-sidebar-start-cards-residual/runtime/probe-before.png"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:27Z"}
+{"action": "gui", "args": ["key", "38", "command down"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:27Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/right-sidebar-start-cards-residual/runtime/probe-after.png"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:30Z"}
+{"action": "open_probe", "after_sha256": "2ebea84cb2753b09072be77fafaa38034b38a17150f2b6981ca4bc629236c9df", "attempt": 1, "before_sha256": "ae8ec1e38a16f4b963d0fe487465b5220c43fbb06010487c32a4166f6f106f23", "changed": true, "utc": "2026-11-29T05:33:30Z"}
+{"action": "screenshot", "bytes": 1458433, "file": "02-start-guide.png", "sha256": "2ebea84cb2753b09072be77fafaa38034b38a17150f2b6981ca4bc629236c9df", "utc": "2026-11-29T05:33:30Z"}
+{"action": "gui", "args": ["metrics", "52611"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T05:33:30Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T05:33:30Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["metrics", "52611"], "returncode": 0, "stderr": "", "stdout": "(160, 190, 1280, 820)", "utc": "2026-11-29T05:33:31Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T05:33:31Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "1290", "698"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:31Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/right-sidebar-start-cards-residual/runtime/03-more-click-candidate.png"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:32Z"}
+{"action": "screenshot", "bytes": 1456155, "file": "03-more-click-candidate.png", "sha256": "d705f0410d87f4a3fba3f92d1038a83672d9c442c994bd342405f46dc7b735e1", "utc": "2026-11-29T05:33:32Z"}
+{"action": "runtime_capture_complete", "exit": null, "pid": 52611, "utc": "2026-11-29T05:33:32Z"}
+{"action": "gui", "args": ["activate", "52611"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:32Z"}
+{"action": "gui", "args": ["key", "12", "command down"], "returncode": 0, "stderr": "", "stdout": "", "utc": "2026-11-29T05:33:32Z"}
+{"action": "terminated_process_group", "pid": 52611, "utc": "2026-11-29T05:33:33Z"}
+{"action": "ui_lock_released", "utc": "2026-11-29T05:33:33Z"}
+{"action": "runtime_state_remove_error", "error": "[Errno 66] Directory not empty: '/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/right-sidebar-start-cards-residual/runtime/home/legacy-plugin-payload/.tmp-52619-GzqzVC/node_modules/@deepseek-ai'", "name": "home", "utc": "2026-11-29T05:33:38Z"}
+{"action": "runtime_state_removed_retry", "name": "home", "utc": "2026-11-29T05:33:42Z"}
+{"action": "runtime_state_removed", "name": "instance", "utc": "2026-11-29T05:33:42Z"}
+{"action": "runtime_state_removed", "name": "user-data", "utc": "2026-11-29T05:33:42Z"}
+{"action": "runtime_state_removed", "name": "workspace", "utc": "2026-11-29T05:33:42Z"}

@@ -1,0 +1,88 @@
+   138	    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+   139	        let key = event.keystroke.key.as_str();
+   140	        let mods = event.keystroke.modifiers;
+   141	        // Trigger/completion overlays are rendered by the InputBar owner, outside
+   142	        // this editor entity. GPUI key propagation does not cross that entity
+   143	        // boundary into the owner, so the focused editor publishes their owned
+   144	        // keys explicitly instead of relying on bubble propagation.
+   145	        let menu_open = (self.menu_open)(&self.draft) && !self.draft.composition_guard();
+   146	        if menu_open {
+   147	            let menu_key = match key {
+   148	                "up" | "down" | "escape" => Some(key),
+   149	                "tab" if mods.shift || (self.claim_enter)(&self.draft) => {
+   150	                    Some(if mods.shift { "tabBack" } else { "tab" })
+   151	                }
+   152	                _ => None,
+   153	            };
+   154	            if let Some(menu_key) = menu_key {
+   155	                cx.emit(ComposerInputEvent::CommandKey(menu_key.to_owned()));
+   156	                window.prevent_default();
+   157	                cx.stop_propagation();
+   158	                return;
+   159	            }
+   160	        }
+   161	        if key == "escape" {
+   162	            cx.emit(ComposerInputEvent::Escape(ComposerEscapeKey {
+   163	                held: event.is_held,
+   164	                composing: self.draft.is_composing(),
+   165	                control: mods.control,
+   166	                alt: mods.alt,
+   167	                shift: mods.shift,
+   168	                platform: mods.platform,
+   169	            }));
+   170	            window.prevent_default();
+   171	            cx.stop_propagation();
+   172	            return;
+   173	        }
+   174	        let mut overlay_claimed_enter = false;
+   175	        if key == "enter" {
+   176	            let mut gesture = EnterGesture {
+   177	                shift: mods.shift,
+   178	                control: mods.control,
+   179	                command: mods.platform,
+   180	                alt: mods.alt,
+   181	                composing: self.draft.composition_guard(),
+   182	                repeat: event.is_held,
+   183	                ..EnterGesture::default()
+   184	            };
+   185	            if gesture.resolve() == EnterAction::Consume {
+   186	                gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);
+   187	                overlay_claimed_enter = gesture.claimed_by_overlay;
+   188	                if !gesture.claimed_by_overlay && !gesture.repeat {
+   189	                    gesture.can_submit = (self.can_submit)(&self.draft);
+   190	                }
+   191	            }
+   192	            match gesture.resolve() {
+   193	                EnterAction::Pass => return,
+   194	                EnterAction::Consume => {
+   195	                    if overlay_claimed_enter {
+   196	                        cx.emit(ComposerInputEvent::CommandKey("enter".to_owned()));
+   197	                    }
+   198	                }
+   199	                EnterAction::Newline => {
+   200	                    let changed = self.draft.insert("\n");
+   201	                    self.edited(changed, cx);
+   202	                }
+   203	                EnterAction::Submit { modified } => {
+   204	                    cx.emit(ComposerInputEvent::Submit { modified })
+   205	                }
+   206	            }
+   207	        } else {
+   208	            if self.draft.is_composing() {
+   209	                return;
+   210	            }
+   211	            let mac = cfg!(target_os = "macos");
+   212	            let shortcut = if mac {
+   213	                mods.platform && !mods.control
+   214	            } else {
+   215	                mods.control && !mods.platform
+   216	            };
+   217	            let word = if mac {
+   218	                mods.alt && !mods.control && !mods.platform
+   219	            } else {
+   220	                shortcut && !mods.alt
+   221	            };
+   222	            let plain = !mods.alt && !mods.control && !mods.platform;
+   223	            let horizontal = |left| match (left, word, mac && shortcut) {
+   224	                (true, true, _) => Motion::WordLeft,
+   225	                (false, true, _) => Motion::WordRight,

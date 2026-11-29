@@ -1,0 +1,270 @@
+  1180	            .rounded(px(1.))
+  1181	            .bg(color)
+  1182	    };
+  1183	    if !animate {
+  1184	        return bar().left(px(0.)).into_any_element();
+  1185	    }
+  1186	    let start = spec.travel_start;
+  1187	    let end = spec.travel_end;
+  1188	    bar()
+  1189	        .left(px(start))
+  1190	        .with_animation(
+  1191	            id.into(),
+  1192	            Animation::new(Duration::from_millis(2400))
+  1193	                .repeat()
+  1194	                .with_easing(gpui::bounce(gpui::ease_in_out)),
+  1195	            move |element, delta| element.left(px(start + (end - start) * delta)),
+  1196	        )
+  1197	        .into_any_element()
+  1198	}
+  1199	
+  1200	struct Tooltip(SharedString);
+  1201	
+  1202	impl Render for Tooltip {
+  1203	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+  1204	        let p = cx.theme().palette;
+  1205	        div()
+  1206	            .rounded(px(8.))
+  1207	            .px(px(8.))
+  1208	            .py(px(4.))
+  1209	            .text_size(px(12.))
+  1210	            .bg(p.alias_tooltip_bg)
+  1211	            .text_color(p.alias_tooltip_label)
+  1212	            .child(self.0.clone())
+  1213	    }
+  1214	}
+  1215	
+  1216	fn interactive(button: Stateful<Div>, label: SharedString, cx: &App) -> Stateful<Div> {
+  1217	    button
+  1218	        .focusable()
+  1219	        .tab_index(0)
+  1220	        .focus_ring_inset(cx)
+  1221	        .focus(|button| button.opacity(1.))
+  1222	        .cursor_pointer()
+  1223	        .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
+  1224	}
+  1225	
+  1226	impl Render for AttachmentView {
+  1227	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+  1228	        use dsh_ui_prelude::gpui::{anchored, deferred, point};
+  1229	
+  1230	        let p = cx.theme().palette;
+  1231	        let viewport = window.viewport_size();
+  1232	        let composer = self.presentation == Presentation::Composer;
+  1233	        if composer && std::mem::take(&mut self.reveal_end) && !self.items.is_empty() {
+  1234	            self.rail_scroll.scroll_to_item(self.items.len() - 1);
+  1235	        }
+  1236	        let scroll_offset = self.rail_scroll.offset();
+  1237	        let viewport_width = self.rail_scroll.bounds().size.width;
+  1238	        let max_width = self.rail_scroll.max_offset().width;
+  1239	        let scroll_left: f32 = (-scroll_offset.x).into();
+  1240	        let edges = rail_edges(
+  1241	            scroll_left,
+  1242	            f32::from(viewport_width + max_width),
+  1243	            viewport_width.into(),
+  1244	        );
+  1245	        let labels = super::attachment_rail_labels(self.locale);
+  1246	        let scroller = div()
+  1247	            .id("attachment-rail-scroll")
+  1248	            .flex()
+  1249	            .min_w_0()
+  1250	            .gap(px(10.))
+  1251	            .items_start()
+  1252	            .overflow_hidden()
+  1253	            .when(!composer, |rail| rail.flex_wrap().max_w_full())
+  1254	            .when(
+  1255	                !composer
+  1256	                    && matches!(
+  1257	                        self.presentation,
+  1258	                        Presentation::Gallery {
+  1259	                            align_end: true,
+  1260	                            ..
+  1261	                        } | Presentation::ThumbnailGallery { align_end: true }
+  1262	                    ),
+  1263	                |rail| rail.justify_end(),
+  1264	            )
+  1265	            .track_scroll(&self.rail_scroll)
+  1266	            .on_scroll_wheel(cx.listener(
+  1267	                |this, event: &dsh_ui_prelude::gpui::ScrollWheelEvent, _, cx| {
+  1268	                    use dsh_ui_prelude::gpui::ScrollDelta;
+  1269	                    let (delta_x, delta_y, mode) = match event.delta {
+  1270	                        ScrollDelta::Pixels(delta) => (
+  1271	                            f32::from(delta.x),
+  1272	                            f32::from(delta.y),
+  1273	                            super::WheelDeltaMode::Pixel,
+  1274	                        ),
+  1275	                        ScrollDelta::Lines(delta) => {
+  1276	                            (delta.x, delta.y, super::WheelDeltaMode::Line)
+  1277	                        }
+  1278	                    };
+  1279	                    let client_width: f32 = this.rail_scroll.bounds().size.width.into();
+  1280	                    let step = if delta_y == 0. && delta_x != 0. {
+  1281	                        Some(delta_x)
+  1282	                    } else {
+  1283	                        super::rail_wheel_step(delta_x, delta_y, mode, client_width)
+  1284	                    };
+  1285	                    if let Some(step) = step {
+  1286	                        let offset = this.rail_scroll.offset();
+  1287	                        this.rail_scroll
+  1288	                            .set_offset(point(offset.x - px(step), offset.y));
+  1289	                        cx.stop_propagation();
+  1290	                        cx.notify();
+  1291	                    }
+  1292	                },
+  1293	            ))
+  1294	            .children(self.items.iter().map(|item| self.item(item, cx)));
+  1295	        let mut rail = div()
+  1296	            .id("attachment-rail")
+  1297	            .relative()
+  1298	            .min_w_0()
+  1299	            .child(scroller);
+  1300	        if composer && edges.left {
+  1301	            rail = rail.child(
+  1302	                interactive(
+  1303	                    div()
+  1304	                        .id("attachment-rail-left")
+  1305	                        .absolute()
+  1306	                        .left(px(4.))
+  1307	                        .top(px(20.))
+  1308	                        .size(px(24.))
+  1309	                        .flex()
+  1310	                        .items_center()
+  1311	                        .justify_center()
+  1312	                        .rounded_full()
+  1313	                        .bg(p.specific_input_major)
+  1314	                        .text_color(p.alias_label_secondary)
+  1315	                        .shadow(cx.theme().elevation_panel(p.alias_border_l2_darkmode_thin))
+  1316	                        .hover(|arrow| arrow.bg(p.alias_interactive_bg_hover_solid))
+  1317	                        .child(icon("chevron-left-outline").size(16.)),
+  1318	                    labels.scroll_left.clone().into(),
+  1319	                    cx,
+  1320	                )
+  1321	                .on_click(cx.listener(|this, _, _, cx| this.page_rail(-1., cx))),
+  1322	            );
+  1323	        }
+  1324	        if composer && edges.right {
+  1325	            rail = rail.child(
+  1326	                interactive(
+  1327	                    div()
+  1328	                        .id("attachment-rail-right")
+  1329	                        .absolute()
+  1330	                        .right(px(4.))
+  1331	                        .top(px(20.))
+  1332	                        .size(px(24.))
+  1333	                        .flex()
+  1334	                        .items_center()
+  1335	                        .justify_center()
+  1336	                        .rounded_full()
+  1337	                        .bg(p.specific_input_major)
+  1338	                        .text_color(p.alias_label_secondary)
+  1339	                        .shadow(cx.theme().elevation_panel(p.alias_border_l2_darkmode_thin))
+  1340	                        .hover(|arrow| arrow.bg(p.alias_interactive_bg_hover_solid))
+  1341	                        .child(icon("chevron-right-outline").size(16.)),
+  1342	                    labels.scroll_right.clone().into(),
+  1343	                    cx,
+  1344	                )
+  1345	                .on_click(cx.listener(|this, _, _, cx| this.page_rail(1., cx))),
+  1346	            );
+  1347	        }
+  1348	        let mut root = div()
+  1349	            .relative()
+  1350	            .min_w_0()
+  1351	            .when(composer, |root| root.px(px(10.)).pt(px(2.)).mb(px(-6.)))
+  1352	            .child(rail);
+  1353	        if self.surface.overlay() {
+  1354	            root = root.child(
+  1355	                deferred(
+  1356	                    anchored().position(point(px(0.), px(0.))).child(
+  1357	                        self.overlay(viewport.width.into(), cx)
+  1358	                            .relative()
+  1359	                            .w(viewport.width)
+  1360	                            .h(viewport.height),
+  1361	                    ),
+  1362	                )
+  1363	                .with_priority(2),
+  1364	            );
+  1365	        }
+  1366	        if let Some(source) = self
+  1367	            .surface
+  1368	            .preview()
+  1369	            .and_then(|id| self.items.iter().find(|item| item.id == id))
+  1370	            .and_then(|item| item.original.clone())
+  1371	        {
+  1372	            let preview = div()
+  1373	                .id("attachment-preview")
+  1374	                .relative()
+  1375	                .w(viewport.width)
+  1376	                .h(viewport.height)
+  1377	                .flex()
+  1378	                .items_center()
+  1379	                .justify_center()
+  1380	                .track_focus(&self.preview_focus)
+  1381	                .bg(p.alias_bg_mask_1)
+  1382	                .block_mouse_except_scroll()
+  1383	                .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)))
+  1384	                .on_key_down(cx.listener(|this, key: &KeyDownEvent, window, cx| {
+  1385	                    if key.keystroke.key == "escape" {
+  1386	                        this.close(window, cx);
+  1387	                        cx.stop_propagation();
+  1388	                    }
+  1389	                }))
+  1390	                .child(
+  1391	                    div()
+  1392	                        .id("original-image")
+  1393	                        // The stage insets the preview by 40px a side; the image
+  1394	                        // letterboxes inside with `object-fit: contain`, capped at
+  1395	                        // the oracle's 1600px max width.
+  1396	                        .flex()
+  1397	                        .items_center()
+  1398	                        .justify_center()
+  1399	                        .p(px(40.))
+  1400	                        .size_full()
+  1401	                        .on_click(|_, _, cx| cx.stop_propagation())
+  1402	                        .child(
+  1403	                            img(source)
+  1404	                                // `max-width: min(100%, 1600px)` / `max-height: 100%`
+  1405	                                // inside the stage's 40px padding.
+  1406	                                .max_w(px((f32::from(viewport.width) - 80.).max(0.).min(1600.)))
+  1407	                                .max_h(px((f32::from(viewport.height) - 80.).max(0.)))
+  1408	                                .object_fit(ObjectFit::Contain)
+  1409	                                .rounded(px(12.))
+  1410	                                .bg(p.specific_input_major)
+  1411	                                .shadow(
+  1412	                                    cx.theme()
+  1413	                                        .elevation_prominent(p.alias_border_l2_darkmode_thin),
+  1414	                                ),
+  1415	                        ),
+  1416	                )
+  1417	                .child(
+  1418	                    interactive(
+  1419	                        div()
+  1420	                            .id("close-attachment-preview")
+  1421	                            .absolute()
+  1422	                            .top(px(20.))
+  1423	                            .right(px(20.))
+  1424	                            .size(px(36.))
+  1425	                            .rounded_full()
+  1426	                            .flex()
+  1427	                            .items_center()
+  1428	                            .justify_center()
+  1429	                            .border(px(0.5))
+  1430	                            .border_color(p.alias_border_l2_darkmode_thin)
+  1431	                            .bg(p.specific_input_major)
+  1432	                            .text_color(p.alias_label_primary)
+  1433	                            .child(icon("close-outline").size(16.)),
+  1434	                        message(self.locale, "image.closePreview").into(),
+  1435	                        cx,
+  1436	                    )
+  1437	                    .on_click(cx.listener(|this, _, window, cx| {
+  1438	                        this.close(window, cx);
+  1439	                        cx.stop_propagation();
+  1440	                    })),
+  1441	                );
+  1442	            root = root.child(
+  1443	                deferred(anchored().position(point(px(0.), px(0.))).child(preview))
+  1444	                    .with_priority(3),
+  1445	            );
+  1446	        }
+  1447	        root
+  1448	    }
+  1449	}

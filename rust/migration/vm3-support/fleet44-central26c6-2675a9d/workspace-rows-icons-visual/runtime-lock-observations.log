@@ -1,0 +1,4 @@
+2026-11-29T05:26:58Z /tmp/dsh44-runtime-lock held: lane=memory-payload-node-attribution pid=36056 acquired=2026-11-29T05:26:37Z
+2026-11-29T05:29:37Z /tmp/dsh44-runtime-lock held: lane=right-sidebar-start-cards-residual pid=27126 acquired=2026-11-29T05:29:00Z
+No dsh/dsh-gpui process was launched by this lane before these observations; the lock was never stolen.
+2026-11-29T05:33:14Z /tmp/dsh44-runtime-lock held: lane=stop-click-cancel-residual pid=51887 acquired=2026-11-29T05:33:11.082146Z

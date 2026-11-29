@@ -1,0 +1,9 @@
+   127	it('reports host paths of picked files only to the local application document', async () => {
+   128	  vi.stubGlobal('location', new URL('dsh-app://app/'))
+   129	  await import('../src/preload-app.ts')
+   130	  const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === '__DSH_HOST_PATHS__')?.[1] as { pathFor(file: File): string }
+   131	  const picked = new File(['x'], 'notes.md')
+   132	  electron.webUtils.getPathForFile.mockReturnValue('/Users/me/notes.md')
+   133	  expect(api.pathFor(picked)).toBe('/Users/me/notes.md')
+   134	  expect(electron.webUtils.getPathForFile).toHaveBeenCalledExactlyOnceWith(picked)
+   135	  for (const url of ['dsh-app://shell/startup.html', 'https://example.com/']) {

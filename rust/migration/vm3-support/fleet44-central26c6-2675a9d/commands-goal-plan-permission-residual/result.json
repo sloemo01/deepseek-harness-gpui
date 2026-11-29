@@ -1,0 +1,138 @@
+{
+  "lane": "commands-goal-plan-permission-residual",
+  "status": "fail",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit_verified": "26c6a216 integration candidate, exact git-show static source",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness (mutable oracle checkout; file/line references recorded)",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/commands-goal-plan-permission-residual",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "binary_sha256": {
+    "dsh": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "dsh-gpui": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8"
+  },
+  "runtime": {
+    "lock": "/tmp/dsh44-runtime-lock acquired before all dsh/dsh-gpui launches and held through measurements",
+    "gpui_launch_at": "2026-11-29T05:23:41Z",
+    "desktop_host_launch_at": "2026-11-29T05:30:16Z",
+    "desktop_host_ready_at": "2026-11-29T05:30:19Z",
+    "screenshot_times": [
+      "2026-11-29T05:23:46Z initial",
+      "2026-11-29T05:26:21Z goal draft",
+      "2026-11-29T05:26:22Z submit attempt"
+    ],
+    "session_id": "session-80a1d4c0-8a25-44ae-92ee-03f7b91c58e9",
+    "evidence": "runtime-probe.json"
+  },
+  "defect_count": 3,
+  "fleet40_overlap": {
+    "GPP-001-production-command-endpoints-and-native-handlers-unwired": "changed/partly fixed: commands/list and commands/execute now work; permissionPresets/set remains 404 (GPPR-001)",
+    "GPP-002-goal-activation-commit-boundary-not-ported": "residual and broadened: production /goal bypasses the goal service entirely with a private activation map (GPPR-002)",
+    "GPP-003-javascript-whitespace-semantics-not-preserved-in-goal-and-permission-parsing": "residual, runtime-confirmed (GPPR-003)"
+  },
+  "defects": [
+    {
+      "id": "GPPR-001-permissionPresets-set-remains-unregistered-404",
+      "severity": "high",
+      "classification": "residual subset of fleet40 GPP-001",
+      "summary": "commands/list and commands/execute are now registered and execute successfully, but the oracle Remote endpoint permissionPresets/set still has no desktop route. The exact candidate binary returns HTTP 404 not found for a live-session set request.",
+      "oracle_refs": [
+        "packages/interaction/permission-presets/src/index.ts:325-327",
+        "packages/interaction/permission-presets/src/index.ts:343-350"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh/src/desktop_remote.rs:699-724",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:693-718"
+      ],
+      "runtime_evidence": "runtime-probe.json permission_presets_set = {\"status\":404,\"body\":\"not found\"}",
+      "reproduction": "Launch exact dsh binary as desktop-host with the private control socket, create a session, then POST /api/permissionPresets/set with args {\"request\":{\"sessionId\":sid,\"preset\":\"read-only\"}} and the valid desktop cookie. Observe HTTP 404 before any permission/preset, sandbox/mode, or approval/policy state effect."
+    },
+    {
+      "id": "GPPR-002-goal-command-activation-is-not-connected-to-oracle-goal-service-or-round-driver",
+      "severity": "critical",
+      "classification": "fleet40 GPP-002 residual and broadened/changed",
+      "summary": "The production /goal handler does not call the oracle-equivalent goals service. It keeps activation in a private HashMap inside command_handlers and directly appends/folds goal/change. Runtime therefore reports Activation: armed, but the goal service used by goal-round execution never receives create/resume activation; the process-local pendingActivation/session-event boundary is absent as well.",
+      "oracle_refs": [
+        "packages/goal/command-goal/src/index.ts:136-174",
+        "packages/goal/goal/src/index.ts:180-186",
+        "packages/goal/goal/src/index.ts:256-270",
+        "packages/goal/goal/src/index.ts:608-618"
+      ],
+      "rust_refs": [
+        "rust/apps/web/src/command_handlers.rs:83-89",
+        "rust/apps/web/src/command_handlers.rs:281-305",
+        "rust/apps/web/src/command_handlers.rs:421-425",
+        "rust/apps/web/src/command_handlers.rs:489-499",
+        "rust/apps/web/src/command_handlers.rs:556-562",
+        "rust/apps/web/src/command_handlers.rs:677-687",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:242-249",
+        "rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:250-252"
+      ],
+      "runtime_evidence": "runtime-probe.json goal_create/goal_resume return Activation: armed while desktop-host.stderr.log simultaneously admits legacy @deepseek-ai/dsh-goal and @deepseek-ai/dsh-goal-round-driver modules; no shared service mutation path exists in source.",
+      "reproduction": "Statically trace /goal: CatalogCommandHandler constructs BackendGoalDomain and stores activation in NativeCommandHandlerContext.goal_activation rather than invoking ctx.goals/GoalService. Runtime POST /goal runtime probe then /goal resume; both report armed, but that bit is only the command handler HashMap. A goal-round driver reading the actual goals service requires active+armed and cannot inherit this bit. Externally observed goal/change events also have no disarm path in the HashMap implementation."
+    },
+    {
+      "id": "GPPR-003-javascript-whitespace-u-feff-semantics-still-diverge-in-goal-and-permission-parsing",
+      "severity": "medium",
+      "classification": "fleet40 GPP-003 residual, runtime-confirmed",
+      "summary": "Rust str::trim/char::is_whitespace still do not implement JavaScript trim/\\s U+FEFF semantics. Exact runtime probes show /permission U+FEFF is unknown preset and /goal edit\\uFEFFobjective is parsed as a create-objective attempt rather than an edit.",
+      "oracle_refs": [
+        "packages/goal/command-goal/src/index.ts:35-45",
+        "packages/interaction/permission-presets/src/index.ts:271-280"
+      ],
+      "rust_refs": [
+        "rust/crates/goal/command-goal/src/units/u035b/mod.rs:263-315",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633-655"
+      ],
+      "runtime_evidence": "runtime-probe.json permission_feff text is unknown preset \"\\uFEFF\"; goal_unknown_edit text says a goal is already active instead of performing edit. logs/js-whitespace-check.log shows the oracle parses edit\\uFEFF as edit and trims U+FEFF to empty.",
+      "reproduction": "In the live exact-binary session execute /permission \\uFEFF and /goal edit\\uFEFFobjective after creating a goal. Compare with Node: /^edit(?=\\s)/iu.test(\"edit\\uFEFFobjective\") === true and \"\\uFEFF\".trim() === \"\"."
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "commands/list production registration/catalog",
+      "result": "pass",
+      "evidence": "runtime commands/list returned compact, export, feedback, goal, permission, plan"
+    },
+    {
+      "surface": "commands/execute lifecycle ordering command/run -> state events -> command/done",
+      "result": "pass for tested successful and command-error paths",
+      "evidence": "runtime events seq 0-33"
+    },
+    {
+      "surface": "/goal create/status/pause/resume/clear durable shapes",
+      "result": "pass for direct command output and goal/change ordering; fail activation execution semantics GPPR-002",
+      "evidence": "runtime events seq 0-15"
+    },
+    {
+      "surface": "/plan on/off state effects and notices",
+      "result": "pass for no-open-turn probe",
+      "evidence": "runtime events seq 16-23"
+    },
+    {
+      "surface": "/permission status/read-only switch ordering",
+      "result": "pass for tested command path: permission/preset before sandbox/mode before command/done; approval unchanged because both presets use ask",
+      "evidence": "runtime events seq 24-29"
+    },
+    {
+      "surface": "permissionPresets/set remote state effect",
+      "result": "fail",
+      "evidence": "HTTP 404; GPPR-001"
+    },
+    {
+      "surface": "command-scoped error surfacing",
+      "result": "pass for unknown preset and malformed objective state: kind error appears in command/done without state writes; unknown slash command returns absent value for client-side unknown-command surfacing",
+      "evidence": "runtime command_results and events seq 30-33"
+    },
+    {
+      "surface": "JavaScript whitespace edge semantics",
+      "result": "fail",
+      "evidence": "GPPR-003"
+    },
+    {
+      "surface": "GPUI shell smoke",
+      "result": "pass/limited: exact dsh-gpui launched, rendered, accepted slash text; API-level desktop host probe was used for deterministic execution evidence",
+      "evidence": "screen-initial.png, screen-goal-draft.png"
+    }
+  ],
+  "summary": "Candidate fixes the principal command endpoint integration for commands/list and commands/execute, and basic goal/plan/permission command state effects are observable in the durable event order. Validation still fails with 3 defects: permissionPresets/set remains a 404, /goal activation is disconnected from the oracle goal service/round driver (and the activation commit boundary remains absent), and U+FEFF JavaScript whitespace parsing remains divergent. Fleet40 GPP-001 is partly fixed, GPP-002 residual/broadened, GPP-003 residual."
+}

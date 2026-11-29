@@ -1,0 +1,46 @@
+  2680	    workspace_mutations: Mutex<()>,
+  2681	    directory_picker: ComposedDirectoryPicker,
+  2682	    documents_directory: Option<String>,
+  2683	    documents_lookup_timeout: Duration,
+  2684	    projections: Arc<SessionProjectionRuntime>,
+  2685	    projection_tokens: SyncMutex<HashMap<String, u64>>,
+  2686	    projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
+  2687	    next_projection_token: AtomicU64,
+  2688	    session_create_lock: AsyncMutex<()>,
+  2689	    command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+  2690	    /// Canonical slash-command registry owning the `commands/list` Remote
+  2691	    /// surface. Command plugins register into this one runtime as their
+  2692	    /// migration units land; the endpoint reads the live registry, so the
+  2693	    /// catalog is never a second handwritten copy.
+  2694	    command_runtime: Arc<CommandRuntime>,
+  2695	    agent_host: LiveAgentHost,
+  2696	    _command_registrations: Vec<InteractionCommandRegistration>,
+  2697	    host_event_broker: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+  2698	    default_model: AgentModelSelection,
+  2699	    session_event_objects: SyncMutex<HashMap<String, u64>>,
+  2700	    account: AccountBackend,
+  2701	    settings: SettingsBackend,
+  2702	    credentials: CredentialsBackend,
+  2703	    home: String,
+  2704	    cwd: String,
+  2705	    _builtin_tool_registrations: Vec<ToolRegistration>,
+  2706	    _jobs_service: Arc<JobsService>,
+  2707	    _jobs_controller: JobControllerRegistration,
+  2708	    file_uploads: Arc<dsh_client_file_upload::units::u167a::host::FileUploads>,
+  2709	    upload_agents: Arc<UploadLiveAgents>,
+  2710	    session_agents: Arc<ApiSessionAgentController>,
+  2711	    _legacy_runtime: Option<LegacyToolingRuntime>,
+  2712	}
+  2713	
+  2714	fn truncate_code_points(text: &str, limit: usize) -> String {
+  2715	    text.chars().take(limit).collect()
+  2716	}
+  2717	
+  2718	fn event_content_text(data: &Value) -> String {
+  2719	    data.get("content")
+  2720	        .or_else(|| {
+  2721	            data.get("message")
+  2722	                .and_then(|message| message.get("content"))
+  2723	        })
+  2724	        .and_then(Value::as_array)
+  2725	        .into_iter()

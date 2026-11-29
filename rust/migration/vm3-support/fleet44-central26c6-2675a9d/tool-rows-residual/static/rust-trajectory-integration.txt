@@ -1,0 +1,50 @@
+    76	dsh-client-ui-sidebar-browser = { path = "../../crates/client/ui-sidebar-browser" }
+    77	dsh-client-shortcuts = { path = "../../crates/client/shortcuts" }
+    78	dsh-client-ui-shortcuts = { path = "../../crates/client/ui-shortcuts" }
+    79	dsh-client-store = { path = "../../crates/client/store" }
+    80	dsh-client-remote-connection = { path = "../../crates/client/remote-connection" }
+    81	dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory" }
+    82	dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
+    83	dsh-client-ui-context-menu = { path = "../../crates/client/ui-context-menu" }
+    84	
+
+  9371	    fn sync_trajectory_events(&mut self, events: &[CentralEvent], cx: &mut Context<Self>) {
+  9372	        let locale = cx
+  9373	            .try_global::<Catalog>()
+  9374	            .map_or(Locale::En, |catalog| catalog.locale());
+  9375	        let turns = native_trajectory_turns(events, locale);
+  9376	        self.trajectory_table.update(cx, |table, cx| {
+  9377	            table.update_snapshot(
+  9378	                TrajectoryTableSnapshot {
+  9379	                    turns,
+  9380	                    string_wrapping_default: true,
+  9381	                    ..TrajectoryTableSnapshot::default()
+  9382	                },
+  9383	                cx,
+  9384	            );
+  9385	        });
+
+ 19387	                        .child(make_tab(
+ 19388	                            "conversation-view-chat",
+ 19389	                            "Chat",
+ 19390	                            self.session_view == NativeSessionView::Chat,
+ 19391	                            NativeSessionView::Chat,
+ 19392	                            cx,
+ 19393	                        ))
+ 19394	                        .child(make_tab(
+ 19395	                            "conversation-view-trajectory",
+ 19396	                            "Trajectory",
+ 19397	                            self.session_view == NativeSessionView::Trajectory,
+ 19398	                            NativeSessionView::Trajectory,
+ 19399	                            cx,
+ 19400	                        )),
+ 19401	                )
+
+ 19554	        } else if self.session_view == NativeSessionView::Trajectory {
+ 19555	            div()
+ 19556	                .flex()
+ 19557	                .flex_1()
+ 19558	                .min_h_0()
+ 19559	                .min_w_0()
+ 19560	                .child(self.trajectory_table.clone())
+ 19561	                .into_any_element()

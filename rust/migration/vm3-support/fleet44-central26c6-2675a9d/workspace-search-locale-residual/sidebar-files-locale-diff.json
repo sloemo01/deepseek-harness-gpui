@@ -1,0 +1,69 @@
+{
+  "locales": {
+    "de": {
+      "extra_in_rust": [],
+      "mismatched": [],
+      "missing_in_rust": [],
+      "oracle_key_count": 53,
+      "rust_key_count": 53
+    },
+    "en": {
+      "extra_in_rust": [],
+      "mismatched": [],
+      "missing_in_rust": [],
+      "oracle_key_count": 53,
+      "rust_key_count": 53
+    },
+    "es": {
+      "extra_in_rust": [],
+      "mismatched": [],
+      "missing_in_rust": [],
+      "oracle_key_count": 53,
+      "rust_key_count": 53
+    },
+    "fr": {
+      "extra_in_rust": [],
+      "mismatched": [],
+      "missing_in_rust": [],
+      "oracle_key_count": 53,
+      "rust_key_count": 53
+    },
+    "ja": {
+      "extra_in_rust": [],
+      "mismatched": [],
+      "missing_in_rust": [],
+      "oracle_key_count": 53,
+      "rust_key_count": 53
+    },
+    "pt": {
+      "extra_in_rust": [],
+      "mismatched": [],
+      "missing_in_rust": [],
+      "oracle_key_count": 53,
+      "rust_key_count": 53
+    },
+    "ru": {
+      "extra_in_rust": [],
+      "mismatched": [],
+      "missing_in_rust": [],
+      "oracle_key_count": 53,
+      "rust_key_count": 53
+    },
+    "zh": {
+      "extra_in_rust": [],
+      "mismatched": [],
+      "missing_in_rust": [],
+      "oracle_key_count": 53,
+      "rust_key_count": 53
+    }
+  },
+  "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/locales.ts",
+  "rust": "/tmp/dsh44-wsl-src/rust_crates_client_ui-sidebar-files_src_units_u162a_locales.rs",
+  "totals": {
+    "extra_in_rust": 0,
+    "mismatched": 0,
+    "missing_in_rust": 0,
+    "oracle_keys": 424,
+    "rust_keys": 424
+  }
+}

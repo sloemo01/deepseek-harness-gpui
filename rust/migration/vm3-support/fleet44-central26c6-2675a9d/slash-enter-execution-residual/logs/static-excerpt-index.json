@@ -1,0 +1,213 @@
+{
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "collected_at": "2026-11-29T05:33:28.869577Z",
+  "oracle": [
+    {
+      "end": 311,
+      "label": "keyboard arbitration",
+      "path": "packages/client/ui-input-trigger/src/client/controller.ts",
+      "start": 255
+    },
+    {
+      "end": 397,
+      "label": "enter adjudication",
+      "path": "packages/client/ui-input-trigger/src/client/controller.ts",
+      "start": 375
+    },
+    {
+      "end": 15,
+      "label": "empty ready groups auto-close contract",
+      "path": "packages/client/ui-input-trigger/src/core/menu.ts",
+      "start": 1
+    },
+    {
+      "end": 88,
+      "label": "highlight and auto-close helpers",
+      "path": "packages/client/ui-input-trigger/src/core/menu.ts",
+      "start": 52
+    },
+    {
+      "end": 153,
+      "label": "menu reduction",
+      "path": "packages/client/ui-input-trigger/src/core/menu.ts",
+      "start": 94
+    },
+    {
+      "end": 340,
+      "label": "Enter arbitration before submit",
+      "path": "packages/client/ui-conversation/src/client/input/editor/keymap.ts",
+      "start": 318
+    },
+    {
+      "end": 103,
+      "label": "claimed guard tier",
+      "path": "packages/client/ui-conversation/src/client/input/facade.ts",
+      "start": 96
+    },
+    {
+      "end": 260,
+      "label": "trigger tracking uses machine phase",
+      "path": "packages/client/ui-conversation/src/client/input/facade.ts",
+      "start": 245
+    },
+    {
+      "end": 153,
+      "label": "Enter claimed/adjudicating split",
+      "path": "packages/client/ui-conversation/src/client/input/machine.ts",
+      "start": 138
+    },
+    {
+      "end": 183,
+      "label": "adjudication outcome/failure",
+      "path": "packages/client/ui-conversation/src/client/input/machine.ts",
+      "start": 156
+    },
+    {
+      "end": 203,
+      "label": "submit settlement retention",
+      "path": "packages/client/ui-conversation/src/client/input/machine.ts",
+      "start": 185
+    },
+    {
+      "end": 369,
+      "label": "matchEnter strong wait and dispatch table",
+      "path": "packages/client/ui-commands/src/client/service.ts",
+      "start": 305
+    },
+    {
+      "end": 435,
+      "label": "canonical command execute admission semantics",
+      "path": "packages/client/ui-commands/src/client/service.ts",
+      "start": 390
+    },
+    {
+      "end": 478,
+      "label": "detached admission miss notice",
+      "path": "packages/client/ui-commands/src/client/service.ts",
+      "start": 460
+    },
+    {
+      "end": 203,
+      "label": "claimed Enter behavior test",
+      "path": "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx",
+      "start": 192
+    },
+    {
+      "end": 810,
+      "label": "command service behavior tests",
+      "path": "packages/client/ui-commands/tests/service.client.spec.ts",
+      "start": 762
+    }
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust": [
+    {
+      "end": 1398,
+      "label": "command token resolution",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 1345
+    },
+    {
+      "end": 4907,
+      "label": "draft change reset and composer submit slash dispatch",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 4840
+    },
+    {
+      "end": 12003,
+      "label": "catalog loading and failure caching",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 11965
+    },
+    {
+      "end": 12257,
+      "label": "claim synchronization and claimed input execution",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 12060
+    },
+    {
+      "end": 12375,
+      "label": "detached execute and menu key/pick handling",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 12259
+    },
+    {
+      "end": 12972,
+      "label": "menu filtering and candidate cache",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 12877
+    },
+    {
+      "end": 13334,
+      "label": "ordinary prompt admission",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 13196
+    },
+    {
+      "end": 18878,
+      "label": "trigger guard, command open facts, enter claim facts",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 18629
+    },
+    {
+      "end": 18965,
+      "label": "command overlay construction",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 18917
+    },
+    {
+      "end": 127,
+      "label": "editor arbitration gates",
+      "path": "rust/crates/ui-prelude/src/composer_view.rs",
+      "start": 115
+    },
+    {
+      "end": 206,
+      "label": "menu keys and Enter arbitration",
+      "path": "rust/crates/ui-prelude/src/composer_view.rs",
+      "start": 138
+    },
+    {
+      "end": 328,
+      "label": "propagation decision",
+      "path": "rust/crates/ui-prelude/src/composer_view.rs",
+      "start": 322
+    },
+    {
+      "end": 664,
+      "label": "gate wiring",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "start": 617
+    },
+    {
+      "end": 722,
+      "label": "fact refresh",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "start": 704
+    },
+    {
+      "end": 852,
+      "label": "parent menu key interception",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "start": 843
+    },
+    {
+      "end": 58,
+      "label": "guard tier contract",
+      "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs",
+      "start": 41
+    },
+    {
+      "end": 517,
+      "label": "slash detection under guard",
+      "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs",
+      "start": 473
+    },
+    {
+      "end": 660,
+      "label": "session.command boolean admission result",
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "start": 645
+    }
+  ]
+}

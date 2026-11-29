@@ -1,0 +1,212 @@
+# oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 path packages/fs/tool-fs/src/read.ts
+     1	/**
+     2	 * Model-facing UTF-8 read. It performs one provider stat for type, routing, and observed version,
+     3	 * streams large or size-unknown files, renders a bounded window, then emits the observation.
+     4	 * @module @deepseek-ai/dsh-tool-fs/src/read
+     5	 */
+     6	
+     7	import type { Context } from '@deepseek-ai/cordis'
+     8	import { ToolArgsError, defineTool } from '@deepseek-ai/dsh-tools'
+     9	import type { GenericCallView, ReadResultView, ToolResult } from '@deepseek-ai/dsh-tools'
+    10	import type {} from '@deepseek-ai/dsh-fs'
+    11	import { buildWindow, formatReadOutput, langFromPath, readMetaFromMeta } from './read-render.ts'
+    12	import { resolveRegularReadTarget } from './read-target.ts'
+    13	
+    14	/** Default and maximum number of lines returned by one `read` call (the `readLimit` config). */
+    15	export const READ_LIMIT = 2000
+    16	
+    17	/**
+    18	 * Default streaming threshold (the `readStreamMinSize` config): files at or
+    19	 * above this size stream; smaller files read whole into memory.
+    20	 */
+    21	export const STREAM_MIN_SIZE = 10 * 1024 * 1024
+    22	
+    23	/** Resolved read-tool caps — plugin config after defaulting (see `Config` in index.ts). */
+    24	export interface ReadToolCaps {
+    25	  /** Default and maximum number of lines returned by one call. */
+    26	  limit: number
+    27	  /** Maximum characters returned for a single line. */
+    28	  maxLineLength: number
+    29	  /** Maximum bytes returned for selected file lines. */
+    30	  maxBytes: number
+    31	  /** Files at or above this size stream; smaller files read whole into memory. */
+    32	  streamMinSize: number
+    33	}
+    34	
+    35	/** Validated `read` arguments after defaulting. */
+    36	interface ReadInput {
+    37	  filePath: string
+    38	  offset: number
+    39	  limit: number
+    40	}
+    41	
+    42	function parsePositiveInteger(value: number, name: string): number {
+    43	  if (!Number.isFinite(value) || !Number.isInteger(value) || value < 1) {
+    44	    throw new ToolArgsError([`${name} must be a positive integer`])
+    45	  }
+    46	  return value
+    47	}
+    48	
+    49	/**
+    50	 * Validate value constraints the schema DSL can't express. `maxLimit` is the deployment's line cap.
+    51	 * @param args - the schema-validated raw tool arguments; `offset`/`limit` must be positive integers when given.
+    52	 * @param maxLimit - the configured line cap: both the default `limit` and the largest one accepted.
+    53	 * @returns the validated input with `offset` defaulted to 1 and `limit` to `maxLimit`.
+    54	 */
+    55	export function parseReadArgs(args: { file_path: string; offset?: number; limit?: number }, maxLimit: number): ReadInput {
+    56	  if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path must be a non-empty string'])
+    57	  const offset = args.offset === undefined ? 1 : parsePositiveInteger(args.offset, 'offset')
+    58	  const limit = args.limit === undefined ? maxLimit : parsePositiveInteger(args.limit, 'limit')
+    59	  if (limit > maxLimit) throw new ToolArgsError([`limit must be less than or equal to ${maxLimit}`])
+    60	  return { filePath: args.file_path, offset, limit }
+    61	}
+    62	
+    63	/**
+    64	 * Register the `read` tool and its scope-aware system-prompt guidance.
+    65	 * @param ctx - the plugin context; registrations are effects scoped to it, and execution uses its `fs` service.
+    66	 * @param caps - the deployment's resolved read caps (plugin config after defaulting).
+    67	 */
+    68	export function applyReadTool(ctx: Context, caps: ReadToolCaps): void {
+    69	  ctx.systemPrompt.section({
+    70	    name: 'tool:read',
+    71	    order: ctx.systemPrompt.getSectionOrder('TOOL_READ'),
+    72	    text: ({ scope }) => ctx.tools.get('read', scope) === undefined
+    73	      ? ''
+    74	      : 'Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.',
+    75	    retirement: 'The read tool is no longer available. Its guidance no longer applies.',
+    76	  })
+    77	
+    78	  ctx.tools.register(defineTool({
+    79	    name: 'read',
+    80	    description: 'Read a UTF-8 text file and return line-numbered content.',
+    81	    parameters: {
+    82	      file_path: { type: 'string', required: true, description: 'Path to read, resolved by the filesystem backend.' },
+    83	      offset: { type: 'number', description: '1-based first line to return. Defaults to 1.' },
+    84	      limit: { type: 'number', description: `Maximum number of lines to return. Defaults to ${caps.limit}.` },
+    85	    },
+    86	    output: {
+    87	      schema: {
+    88	        type: 'object',
+    89	        additionalProperties: false,
+    90	        properties: {
+    91	          path: { type: 'string', required: true, description: 'Canonical absolute path in the filesystem execution world.' },
+    92	          offset: { type: 'integer', required: true },
+    93	          lines: {
+    94	            type: 'array',
+    95	            required: true,
+    96	            items: {
+    97	              type: 'object',
+    98	              additionalProperties: false,
+    99	              properties: {
+   100	                number: { type: 'integer', required: true },
+   101	                text: { type: 'string', required: true },
+   102	              },
+   103	            },
+   104	          },
+   105	          totalLines: { type: 'integer', required: true },
+   106	        },
+   107	      },
+   108	      render: (args, value) => {
+   109	        const input = parseReadArgs(args, caps.limit)
+   110	        const endLine = value.lines.at(-1)?.number ?? Math.max(0, value.offset - 1)
+   111	        const truncatedByBytes = value.lines.length < input.limit && endLine < value.totalLines
+   112	        return [{
+   113	          type: 'text',
+   114	          text: formatReadOutput(value.path, {
+   115	            offset: value.offset,
+   116	            lines: value.lines,
+   117	            totalLines: value.totalLines,
+   118	            ...truncatedByBytes ? { truncatedByBytes: true } : {},
+   119	          }),
+   120	        }]
+   121	      },
+   122	      // Project the structured window into persisted `meta` so a UI's read card
+   123	      // survives replay: the raw canonical output object is not on the wire, only
+   124	      // the model-facing text, from which the line/lang data cannot be recovered.
+   125	      presentationMeta: (_args, value) => {
+   126	        const lang = langFromPath(value.path)
+   127	        return {
+   128	          path: value.path,
+   129	          offset: value.offset,
+   130	          lines: value.lines.map(({ number, text }) => ({ number, text })),
+   131	          totalLines: value.totalLines,
+   132	          ...lang === undefined ? {} : { lang },
+   133	        }
+   134	      },
+   135	    },
+   136	    // Observation races fail closed because guarded mutations re-check the version in-lock.
+   137	    isConcurrencySafe: () => true,
+   138	    async execute(args, exec) {
+   139	      const input = parseReadArgs(args, caps.limit)
+   140	      // One stat: absence observation OR type check + size routing + present version.
+   141	      // A concurrent write can only make a later guarded mutation fail stale and require reread.
+   142	      const { target, info } = await resolveRegularReadTarget(ctx, exec, input.filePath)
+   143	
+   144	      // Stream when the file is large OR size is unknown, so a size-less backend
+   145	      // never buffers an arbitrarily large file.
+   146	      const chunks = info.size === undefined || info.size >= caps.streamMinSize
+   147	        ? await ctx.fs.streamText(target, exec.signal)
+   148	        : [await ctx.fs.readText(target, exec.signal)]
+   149	      const window = await buildWindow(
+   150	        chunks,
+   151	        { offset: input.offset, limit: input.limit, maxLineLength: caps.maxLineLength, maxBytes: caps.maxBytes },
+   152	        target.displayPath,
+   153	      )
+   154	
+   155	      const outcome = {
+   156	        path: ctx.fs.processPath(target),
+   157	        offset: input.offset,
+   158	        lines: window.lines,
+   159	        totalLines: window.totalLines,
+   160	      }
+   161	      // Record the present observation (a no-op when no policy plugin listens). The
+   162	      // read already succeeded; an fs/observed listener is contractually a
+   163	      // synchronous, side-effect-only recorder.
+   164	      ctx.emit('fs/observed', target, { kind: 'present', version: info.version }, exec)
+   165	      return outcome
+   166	    },
+   167	    // Result-time display: a `read` card carrying the structured line window a
+   168	    // capable UI renders as a line-numbered, syntax-highlighted view. The
+   169	    // structured data is narrowed from the persisted `meta` (replay-safe); the
+   170	    // envelope-stripped model-facing text rides along as `content` so a UI without
+   171	    // the read capability still shows the file text. A malformed or absent meta,
+   172	    // or a result whose text is not the read envelope, declines to `undefined`
+   173	    // (the generic fallback), never throwing on replay of obsolete logged output.
+   174	    presentResult(_args, result: ToolResult): ReadResultView | undefined {
+   175	      if (result.isError) return undefined
+   176	      const meta = readMetaFromMeta(result.meta)
+   177	      if (meta === undefined) return undefined
+   178	      const only = result.content.length === 1 ? result.content[0] : undefined
+   179	      const text = only?.type === 'text' ? only.text : undefined
+   180	      if (text === undefined) return undefined
+   181	      // Group 1 always captures (possibly empty) when the envelope matches.
+   182	      const body = /^<path>[^\n]*<\/path>\n<type>file<\/type>\n<content>\n([\s\S]*)\n<\/content>$/u.exec(text)?.[1]
+   183	      if (body === undefined) return undefined
+   184	      return {
+   185	        card: 'read',
+   186	        path: meta.path,
+   187	        offset: meta.offset,
+   188	        lines: meta.lines,
+   189	        totalLines: meta.totalLines,
+   190	        ...meta.lang === undefined ? {} : { lang: meta.lang },
+   191	        content: [{ type: 'text', text: body }],
+   192	      }
+   193	    },
+   194	    // Pure display: a generic card titled by the file with the read window appended (`Read
+   195	    // foo.txt (5 - 8)`), `read` kind (icon), and a follow-along location whose line is the
+   196	    // read's offset (defaulting to 1). The window reflects raw args, so an omitted limit keeps
+   197	    // the title bare instead of smuggling config into this pure presenter.
+   198	    presentCall(args): GenericCallView {
+   199	      const { offset, limit } = args
+   200	      const window = limit !== undefined && limit > 0
+   201	        ? ` (${offset ?? 1} - ${(offset ?? 1) + limit - 1})`
+   202	        : offset !== undefined ? ` (from line ${offset})` : ''
+   203	      return {
+   204	        card: 'generic',
+   205	        title: `Read ${args.file_path}${window}`,
+   206	        kind: 'read',
+   207	        locations: [{ path: args.file_path, line: offset ?? 1 }],
+   208	      }
+   209	    },
+   210	  }))
+   211	}

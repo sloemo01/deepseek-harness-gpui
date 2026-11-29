@@ -1,0 +1,31 @@
+   220	    signal,
+   221	    actions: tabActions,
+   222	    useStore,
+   223	    useTabNavigation,
+   224	  }), [tab.id, seat, fullscreen, active, signal, tabActions, useStore, useTabNavigation, shortcuts])
+   225	  const content = renderSlot(seat, {}, { entryKey: definition?.id ?? tab.kind, fallback, hookContext })
+   226	  return seat === 'sidebar.right.pane.tab.title'
+   227	    ? <span key={id} className={css.tabTitle} data-sidebar-right-tab={tab.id} data-sidebar-right-occurrence={id}>{content}</span>
+   228	    : <div key={id} className={css.tabBody} data-sidebar-right-tab={tab.id} data-sidebar-right-occurrence={id}>{content}</div>
+   229	}
+   230	
+   231	/**
+   232	 * Dispatch a tab's body to its registered type.
+   233	 *
+   234	 * A kind with no registrant is a real state, not a defect: a session log can
+   235	 * carry a tab whose type shipped in a plugin that is no longer mounted. Saying so
+   236	 * is better than an empty pane.
+   237	 */
+   238	function bodiesFor(panel: PanelProps): TabRenderer {
+   239	  const { t, ...rest } = panel
+   240	  // Slot dispatch selects a type; the record key separates bodies of that type.
+   241	  return tab => (
+   242	    <TabSlot
+   243	      key={tab.id}
+   244	      {...rest}
+   245	      tab={tab}
+   246	      seat="sidebar.right.pane.tab"
+   247	      fallback={<p className={css.unavailable} data-sidebar-right-unavailable>{t('tab.unavailable')}</p>}
+   248	    />
+   249	  )
+   250	}

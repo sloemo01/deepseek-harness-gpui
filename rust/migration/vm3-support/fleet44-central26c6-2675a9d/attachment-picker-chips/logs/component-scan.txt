@@ -1,0 +1,195 @@
+## ui-attachment key scan
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/README.md:3:Own one surface per composer. Feed native file drags and in-app image drags separately; keep directories distinguished from empty files. A recognized drop is consumed even if the composer cannot accept it. Only the composer accepts an in-app image, and only external file drags show the overlay. Keep the selected preview tied to the current attachment list.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:219:    ("en", "image.remove", "Remove image {name}"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:225:    ("pt", "image.remove", "Remover imagem {name}"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:280:    ("en", "image.preview", "Original image preview"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:281:    ("zh", "image.preview", "原图预览"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:282:    ("ja", "image.preview", "元の画像のプレビュー"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:283:    ("es", "image.preview", "Vista previa de la imagen original"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:284:    ("de", "image.preview", "Originalbildvorschau"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:287:        "image.preview",
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:290:    ("pt", "image.preview", "Visualização da imagem original"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:291:    ("en", "image.closePreview", "Close original image preview"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:292:    ("zh", "image.closePreview", "关闭原图预览"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:293:    ("ja", "image.closePreview", "元の画像のプレビューを閉じる"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:296:        "image.closePreview",
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:299:    ("de", "image.closePreview", "Originalbildvorschau schließen"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:302:        "image.closePreview",
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:307:        "image.closePreview",
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:326:    ("en", "file.remove", "Remove file {name}"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:333:    ("pt", "file.remove", "Remover arquivo {name}"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:374:    ("en", "file.retry", "Retry uploading {name}"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:430:            message(Locale::Fr, "image.preview"),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/copy.rs:431:            "Original image preview"
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:188:    preview: Option<String>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:247:    pub fn open_preview(&mut self, id: String) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:248:        self.preview = Some(id);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:250:    pub fn close_preview(&mut self) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:251:        self.preview = None;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:253:    pub fn preview(&self) -> Option<&str> {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:254:        self.preview.as_deref()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:256:    pub fn reconcile_preview<'a>(&mut self, ids: impl IntoIterator<Item = &'a str>) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:257:        if let Some(current) = self.preview()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:260:            self.close_preview();
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:640:pub struct ImagePreview {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:647:/// One gallery entry: a durable admitted reference, or a submission echo's local preview.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:654:    Preview(ImagePreview),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:661:        MessageImageSpec::Preview(preview) => preview.url.as_str(),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:670:            Self::Preview(preview) => Some((preview.width?, preview.height?)),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:680:            Self::Preview(preview) => preview.name.as_deref().unwrap_or(fallback),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:687:            Self::Preview(preview) => preview.name.as_deref(),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:691:    fn preview_url(&self) -> Option<&str> {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:693:            Self::Preview(preview) => Some(&preview.url),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:701:            Self::Preview(_) => None,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:706:/// Context-menu payload exposed for a loaded thumbnail and its lightbox original.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:714:/// Retryable per-image loading/open state with the same reset and stale-settlement
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:747:        if self.spec.preview_url().is_some() {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:756:    /// Retry re-arms the same effect path; it is not a separate loading branch.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:765:        if generation != self.request_generation || self.spec.preview_url().is_some() {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:781:        self.spec.preview_url().or(self.loaded.as_deref())
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:869:    pub lightbox: LightboxLabels,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:910:pub fn lightbox_labels(locale: Locale) -> LightboxLabels {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:912:        dialog: message(locale, "image.preview").to_owned(),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:913:        close: message(locale, "image.closePreview").to_owned(),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:924:        lightbox: lightbox_labels(locale),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:1005:    fn an_internal_image_only_drops_at_the_composer_and_removed_previews_close() {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:1021:        surface.open_preview("image".into());
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:1022:        surface.reconcile_preview(["other"]);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:1023:        assert_eq!(surface.preview(), None);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:1174:    fn preview_images_do_not_invoke_the_durable_loader() {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:1176:            MessageImageSpec::Preview(ImagePreview {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:42:    /// Localized Host refusal text. A refusal is not retryable and does not open a preview.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:43:    pub refusal: Option<String>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:64:            refusal: None,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:69:    /// Durable history uses that same original URL for the thumbnail and lightbox,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:98:            refusal: None,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:120:            refusal: None,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:134:    Retry(String),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:135:    Remove(String),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:145:    preview_focus: FocusHandle,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:166:            preview_focus: cx.focus_handle(),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:191:        let was_open = self.surface.preview().is_some();
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:192:        self.surface.reconcile_preview(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:198:        if was_open && self.surface.preview().is_none() {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:320:            self.surface.open_preview(id);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:321:            window.focus(&self.preview_focus);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:333:        self.surface.close_preview();
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:364:            matches!(item.upload, Upload::Failed { retryable: true }) && item.refusal.is_none();
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:365:        let refused = item.refusal.is_some() || (failed && !retry);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:437:                // cases, size the image to its cover rectangle and pin the edge
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:489:                    thumbnail_loading_spinner(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:549:                                .child(file_card_spinner(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:550:                                    ElementId::Name(format!("upload-spinner-{}", item.id).into()),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:647:                    indeterminate_progress_bar(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:679:                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:687:                item.refusal
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:693:            .cursor_default();
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:742:                    cx.emit(AttachmentEvent::Remove(remove_id.clone()))
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:819:/// geometry/preview presentation to [`AttachmentView`].
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:845:            if let AttachmentEvent::Retry(id) = event {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:863:    /// while a changed durable reference or preview object receives a fresh model,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:929:            MessageImageSpec::Preview(_) => None,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1037:fn paint_ring_spinner(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1091:/// One rotating ring spinner. CSS rings rotate linearly from document time zero;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1093:fn ring_spinner(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1108:            paint_ring_spinner(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1137:/// transparent, rotating once per 0.8s (`FileCard.module.css .spinner`).
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1138:fn file_card_spinner(id: impl Into<ElementId>, color: Hsla) -> AnyElement {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1140:    ring_spinner(id, 20., 2., 270., 90., 800, true, color)
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1144:/// opening at the right) under the `spinner-rotate` 0.9s linear animation.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1145:fn thumbnail_loading_spinner(id: impl Into<ElementId>, animate: bool, color: Hsla) -> AnyElement {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1146:    ring_spinner(id, 16., 1., 0., 60., 900, animate, color)
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1150:/// indeterminate animation translates it from -70% to +220% of its own width.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1166:/// The indeterminate progress bar: `1.2s ease-in-out infinite alternate` is one
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1168:fn indeterminate_progress_bar(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1200:struct Tooltip(SharedString);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1202:impl Render for Tooltip {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1223:        .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1368:            .preview()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1372:            let preview = div()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1373:                .id("attachment-preview")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1380:                .track_focus(&self.preview_focus)
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1393:                        // The stage insets the preview by 40px a side; the image
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1420:                            .id("close-attachment-preview")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1434:                        message(self.locale, "image.closePreview").into(),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1443:                deferred(anchored().position(point(px(0.), px(0.))).child(preview))
+## inputbar key scan
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:54:    pub blocked: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:64:    pub subagent: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:65:    pub continuable_subagent: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:74:    pub workspace_picker_open: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:77:    pub upload_denied: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:82:    pub uploads_pending: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:111:    pub locked: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:112:    pub model_seat_locked: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:113:    pub machine_busy: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:160:    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:161:    let locked = disabled;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:162:    let model_seat_locked = facts.removed || facts.inert || !live;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:163:    let machine_busy = matches!(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:169:    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:170:    let editable = live && !locked && !machine_busy;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:171:    let steering_available = !facts.subagent || facts.continuable_subagent;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:172:    let can_steer_queue = !locked
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:173:        && !machine_busy
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:179:    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:181:        && !facts.subagent
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:194:        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:197:        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:211:        && !facts.uploads_pending
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:225:        locked,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:226:        model_seat_locked,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:227:        machine_busy,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:246:        can_accept_drop: !facts.upload_denied
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:248:            && (!facts.subagent || facts.continuable_subagent)
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:249:            && !locked
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:250:            && !machine_busy,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:340:    continuable_child: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:343:    if continuable_child
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:425:pub fn draft_uploads_pending(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:495:    if facts.uploads_pending {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:524:/// render with the slot and whether that seat is locked.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:532:    ExternalFiles(Vec<PathBuf>),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:533:    PasteFiles(Vec<DraftFile>),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:660:                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:799:        locked: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:806:            .and_then(|render| render(slot, locked, viewport, cx))
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:896:            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx)
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:906:            decision.locked,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:926:                    decision.locked,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1034:                    cx.emit(InputBarEvent::ExternalFiles(paths.paths().to_vec()));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1082:                decision.locked,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1090:            self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx)
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1095:            self.render_slot(InputBarSlot::Left, decision.locked, popover_viewport, cx)
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1100:            self.render_slot(InputBarSlot::Right, decision.locked, popover_viewport, cx)
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1107:                decision.model_seat_locked,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1117:                decision.locked,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1133:            decision.locked,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1139:        if !decision.locked {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1282:            self.render_slot(InputBarSlot::Dock, decision.locked, popover_viewport, cx)
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1399:        f.uploads_pending = true;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1404:        f.uploads_pending = false;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1423:        // Idle and non-continuable sessions degrade every gesture to queue.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1432:        f.subagent = true;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1433:        f.continuable_subagent = false;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1442:        // Enter chooses the opposite. This applies equally to continuable children.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1443:        for subagent in [false, true] {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1444:            f.subagent = subagent;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1445:            f.continuable_subagent = subagent;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1474:        // Frozen machine phases and blocked/removed composers refuse Enter. A
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1475:        // blocked running ordinary composer still keeps Stop as primary even
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1477:        f.subagent = false;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1478:        f.continuable_subagent = false;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1484:        f.subagent = true;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1485:        f.continuable_subagent = true;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1487:        f.subagent = false;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1488:        f.continuable_subagent = false;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1489:        f.blocked = true;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1493:        f.blocked = false;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1497:        f.uploads_pending = true;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1499:        f.uploads_pending = false;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1560:        assert!(draft_uploads_pending(&[file("file")], &uploads));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1561:        assert!(!draft_uploads_pending(&[image("image")], &uploads));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1569:        assert!(draft_uploads_pending(&[image("image")], &uploads));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1577:        assert!(!draft_uploads_pending(&[image("image")], &uploads));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1585:        assert!(!draft_uploads_pending(&[file("file")], &uploads));

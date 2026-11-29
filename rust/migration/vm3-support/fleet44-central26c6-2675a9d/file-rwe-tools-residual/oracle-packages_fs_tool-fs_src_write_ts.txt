@@ -1,0 +1,155 @@
+# oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 path packages/fs/tool-fs/src/write.ts
+     1	/**
+     2	 * Model-facing full-file write. It obtains an optional intent from the single policy slot, calls
+     3	 * `ctx.fs.writeText` without a stat, then records the resulting version; no policy means an
+     4	 * unconditional atomic create-or-overwrite.
+     5	 * @module @deepseek-ai/dsh-tool-fs/src/write
+     6	 */
+     7	
+     8	import type { Context } from '@deepseek-ai/cordis'
+     9	import { ToolArgsError, defineTool } from '@deepseek-ai/dsh-tools'
+    10	import type { DiffCallView, DiffResultView, ToolResult } from '@deepseek-ai/dsh-tools'
+    11	import type { FsWriteOutcome } from '@deepseek-ai/dsh-fs'
+    12	import type {} from '@deepseek-ai/dsh-fs'
+    13	import { computeHunkDiffs, diffsFromMeta, pathFromMeta } from './diff.ts'
+    14	import { remediateFsError } from './error.ts'
+    15	import { mutationResult } from './mutation-result.ts'
+    16	import { sessionResolveOptions } from './session-cwd.ts'
+    17	import type { FsSandboxController } from './sandbox.ts'
+    18	
+    19	/**
+    20	 * Validate value constraints the schema DSL can't express: only a non-blank
+    21	 * `file_path` — an empty `content` is legitimate (it writes an empty file).
+    22	 * @param args - the schema-validated raw tool arguments.
+    23	 * @returns the camelCased input; `content` passes through untouched.
+    24	 */
+    25	export function parseWriteArgs(args: { file_path: string; content: string }): { filePath: string; content: string } {
+    26	  if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path must be a non-empty string'])
+    27	  return { filePath: args.file_path, content: args.content }
+    28	}
+    29	
+    30	/**
+    31	 * Format a write outcome as one model-facing text block body.
+    32	 * @param displayPath - the backend-resolved path rendered in the envelope's `<path>` element.
+    33	 * @param outcome - the write outcome; its `operation` selects the Created/Updated wording.
+    34	 * @returns the model-facing confirmation envelope (no file content is echoed back).
+    35	 */
+    36	export function formatWriteOutput(displayPath: string, outcome: Pick<FsWriteOutcome, 'operation'>): string {
+    37	  const verb = outcome.operation === 'create' ? 'Created' : 'Updated'
+    38	  return `<path>${displayPath}</path>
+    39	<type>file</type>
+    40	<content>
+    41	${verb} file
+    42	</content>`
+    43	}
+    44	
+    45	/**
+    46	 * The `write` tool's validated arguments: the base parameters plus the
+    47	 * two escalation fields, advertised only under a confining `ctx.fs` (absent
+    48	 * from the schema otherwise, so the validator rejects them before `execute`).
+    49	 */
+    50	interface WriteToolArgs {
+    51	  file_path: string
+    52	  content: string
+    53	  sandbox_permissions?: string
+    54	  justification?: string
+    55	}
+    56	
+    57	/**
+    58	 * Register the `write` tool and its scope-aware system-prompt guidance.
+    59	 * @param ctx - the plugin context; registrations are effects scoped to it, and execution uses its `fs` service.
+    60	 * @param sandbox - the shared sandbox-escalation API (advertisement, mode stamping, denial mapping).
+    61	 */
+    62	export function applyWriteTool(ctx: Context, sandbox: FsSandboxController): void {
+    63	  ctx.systemPrompt.section({
+    64	    name: 'tool:write',
+    65	    order: ctx.systemPrompt.getSectionOrder('TOOL_WRITE'),
+    66	    text: ({ scope }) => ctx.tools.get('write', scope) === undefined
+    67	      ? ''
+    68	      : 'Read an existing file before overwriting it with write'
+    69	        + (ctx.tools.get('edit', scope) === undefined ? '' : ' and prefer edit for targeted changes')
+    70	        + '.',
+    71	    retirement: 'The write tool is no longer available. Its guidance no longer applies.',
+    72	  })
+    73	
+    74	  ctx.tools.register(defineTool({
+    75	    name: 'write',
+    76	    description: 'Create or fully replace a UTF-8 text file.',
+    77	    parameters: {
+    78	      file_path: {
+    79	        type: 'string', required: true,
+    80	        description: 'Path to write, resolved by the filesystem backend. '
+    81	          + 'Provide `file_path` before `content` in the arguments.',
+    82	      },
+    83	      content: { type: 'string', required: true, description: 'Full UTF-8 text content to write.' },
+    84	      ...sandbox.escalationModes.length > 0 ? sandbox.schemaFields() : {},
+    85	    },
+    86	    output: {
+    87	      schema: {
+    88	        type: 'object',
+    89	        additionalProperties: false,
+    90	        properties: {
+    91	          path: { type: 'string', required: true, description: 'Canonical absolute path in the filesystem execution world.' },
+    92	          operation: { type: 'string', required: true, enum: ['create', 'update'] },
+    93	          before: {
+    94	            required: true,
+    95	            oneOf: [
+    96	              { type: 'string' },
+    97	              { type: 'null' },
+    98	            ],
+    99	          },
+   100	          after: { type: 'string', required: true },
+   101	        },
+   102	      },
+   103	      render: (_args, value) => [{ type: 'text', text: formatWriteOutput(value.path, value) }],
+   104	      presentationMeta: (_args, value) => ({
+   105	        operation: value.operation,
+   106	        path: value.path,
+   107	        diffs: value.before === null
+   108	          ? []
+   109	          : computeHunkDiffs(value.path, value.before, value.after)
+   110	            .map(({ path, oldText, newText }) => ({ path, oldText, newText })),
+   111	      }),
+   112	    },
+   113	    async execute(args: WriteToolArgs, exec) {
+   114	      const input = parseWriteArgs(args)
+   115	      // Resolve the per-call sandbox policy (approved mode > session override
+   116	      // > backend default, plus the session cwd root) BEFORE anything executes;
+   117	      // an escalating call throws its distinct text on any non-grant.
+   118	      const sandboxPolicy = await sandbox.resolvePolicy('write', args, exec)
+   119	      const target = await ctx.fs.resolve(input.filePath, await sessionResolveOptions(ctx, exec))
+   120	      // Single-slot decision: the policy plugin produces createIfAbsent/
+   121	      // replaceIfVersion; the bare default is undefined (unconditional). No stat.
+   122	      const intent = await ctx.waterfall('fs/write-intent', target, exec, () => undefined)
+   123	      let outcome: FsWriteOutcome
+   124	      try {
+   125	        outcome = await ctx.fs.writeText(target, input.content, intent, exec.signal, sandboxPolicy)
+   126	      } catch (error: unknown) {
+   127	        // A sandbox denial becomes the shared [sandbox: …] marker (the model
+   128	        // recognizes it from bash); guarded mutation failures receive their
+   129	        // stable model-facing diagnostic; anything else passes through.
+   130	        throw remediateFsError(sandbox.mapError(error, sandboxPolicy), target.displayPath)
+   131	      }
+   132	      return mutationResult(ctx, target, outcome, exec)
+   133	    },
+   134	    // Pure display: a diff card. A call-time presenter has no access to prior
+   135	    // file content, so `oldText: null` also represents an overwrite here.
+   136	    presentCall(args): DiffCallView {
+   137	      return {
+   138	        card: 'diff',
+   139	        title: `Write ${args.file_path}`,
+   140	        diffs: [{ path: args.file_path, oldText: null, newText: args.content }],
+   141	        locations: [{ path: args.file_path }],
+   142	      }
+   143	    },
+   144	    // Result-time display repeats the diff because completed views replace the
+   145	    // pending view. Overwrites use applied metadata; creates and identical
+   146	    // overwrites use the replay-safe args fallback.
+   147	    presentResult(args, result: ToolResult): DiffResultView | undefined {
+   148	      if (result.isError) return undefined
+   149	      const diffs = diffsFromMeta(result.meta)
+   150	        ?? [{ path: pathFromMeta(result.meta) ?? args.file_path, oldText: null, newText: args.content }]
+   151	      return { card: 'diff', title: `Write ${args.file_path}`, diffs }
+   152	    },
+   153	  }))
+   154	}

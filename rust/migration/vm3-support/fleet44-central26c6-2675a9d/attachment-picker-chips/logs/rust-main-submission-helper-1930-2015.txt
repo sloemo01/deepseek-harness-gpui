@@ -1,0 +1,86 @@
+  1930	                Some("gif") => "image/gif",
+  1931	                Some("txt" | "md" | "log" | "json" | "toml" | "yaml" | "yml") => "text/plain",
+  1932	                Some("pdf") => "application/pdf",
+  1933	                _ => "application/octet-stream",
+  1934	            };
+  1935	            Some(DraftFile::new(name, media_type, bytes))
+  1936	        })
+  1937	        .collect()
+  1938	}
+  1939	
+  1940	fn composer_image_limits(
+  1941	    value: &Value,
+  1942	) -> Option<dsh_client_ui_conversation::units::u119c::input_bar::ImageAttachmentLimits> {
+  1943	    const IMAGE_MEDIA_TYPES: &[&str] = &["image/png", "image/jpeg", "image/webp", "image/gif"];
+  1944	    Some(
+  1945	        dsh_client_ui_conversation::units::u119c::input_bar::ImageAttachmentLimits {
+  1946	            media_types: IMAGE_MEDIA_TYPES,
+  1947	            max_images_per_message: value.get("maxImagesPerMessage")?.as_u64()? as usize,
+  1948	            max_image_bytes: value.get("maxImageBytes")?.as_u64()?,
+  1949	            max_message_image_bytes: value.get("maxMessageImageBytes")?.as_u64()?,
+  1950	            max_image_dimension: value.get("maxImageDimension")?.as_u64()? as u32,
+  1951	        },
+  1952	    )
+  1953	}
+  1954	
+  1955	fn composer_prompt_parts(
+  1956	    controller: &ConversationController,
+  1957	    attachment_ids: &[String],
+  1958	    uploads: &DraftFileUploads,
+  1959	    text: &str,
+  1960	) -> Result<
+  1961	    (
+  1962	        Vec<api::PromptContentPart>,
+  1963	        Vec<api::session::PendingSubmissionAttachment>,
+  1964	    ),
+  1965	    String,
+  1966	> {
+  1967	    let attachments = controller.resolve_draft_attachments(attachment_ids);
+  1968	    if attachments.len() != attachment_ids.len() {
+  1969	        return Err(
+  1970	            "conversation.sendSession: one or more draft attachments are no longer available"
+  1971	                .into(),
+  1972	        );
+  1973	    }
+  1974	    let mut content = Vec::new();
+  1975	    let mut echo_attachments = Vec::new();
+  1976	    for attachment in &attachments {
+  1977	        match attachment {
+  1978	            ComposerAttachment::File(file) => {
+  1979	                let Some(DraftFileUpload::Ready {
+  1980	                    receipt_id,
+  1981	                    file: uploaded,
+  1982	                }) = uploads.get(&file.id)
+  1983	                else {
+  1984	                    return Err(
+  1985	                        "conversation.sendSession: one or more files have not finished uploading"
+  1986	                            .into(),
+  1987	                    );
+  1988	                };
+  1989	                content.push(api::PromptContentPart::File {
+  1990	                    receipt_id: api::FileUploadReceiptId(receipt_id.clone()),
+  1991	                });
+  1992	                if let Some(uploaded) = uploaded {
+  1993	                    echo_attachments.push(api::session::PendingSubmissionAttachment::File(
+  1994	                        api::FileAttachmentRef {
+  1995	                            id: uploaded.attachment_id.clone(),
+  1996	                            name: uploaded.name.clone(),
+  1997	                            media_type: Some(file.file.media_type.clone()),
+  1998	                            bytes: uploaded.bytes,
+  1999	                        },
+  2000	                    ));
+  2001	                }
+  2002	            }
+  2003	            ComposerAttachment::Image(image) => {
+  2004	                if let Some(receipt_id) = uploads
+  2005	                    .get(&image.id)
+  2006	                    .and_then(DraftFileUpload::ready_receipt)
+  2007	                {
+  2008	                    content.push(api::PromptContentPart::File {
+  2009	                        receipt_id: api::FileUploadReceiptId(receipt_id.to_owned()),
+  2010	                    });
+  2011	                } else {
+  2012	                    let encoded =
+  2013	                        dsh_client_ui_conversation::units::u119a::encode_image(&image.file)?;
+  2014	                    let dsh_client_ui_conversation::units::u119a::PromptContent::Image {
+  2015	                        media_type,

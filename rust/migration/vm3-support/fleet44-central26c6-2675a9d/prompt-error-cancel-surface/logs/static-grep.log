@@ -1,0 +1,28 @@
+$ git grep -n "prompt_error\|PromptError" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui rust/apps/dsh
+exit_status=1 (1 means zero hits)
+$ git grep -n "PromptErrorToastMachine\|prompt_error_text\|PromptErrorSurface" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:23:    PromptErrorSurface, PromptErrorToast, PromptErrorToastMachine, PromptOperation,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:24:    prompt_error_text,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:22:pub struct PromptErrorSurface {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:30:impl PromptErrorSurface {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57:pub fn prompt_error_text(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:59:    error: &PromptErrorSurface,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:92:pub struct PromptErrorToastMachine {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:93:    seen: Option<Arc<PromptErrorSurface>>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:97:impl PromptErrorToastMachine {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:107:        error: Option<&Arc<PromptErrorSurface>>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:123:            text: prompt_error_text(language, error, limits),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:134:        let error = PromptErrorSurface::send("session/writer-held", "held", None);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:136:            prompt_error_text("en", &error, None),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:143:        let error = PromptErrorSurface::send(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:149:            prompt_error_text("en", &error, None),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:156:        let error = PromptErrorSurface::send("session/internal", "boom", None);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:158:            prompt_error_text("en", &error, None),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:161:        let stop = PromptErrorSurface::stop("session/not-running", "nothing running");
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:163:            prompt_error_text("en", &stop, None),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:170:        let first = Arc::new(PromptErrorSurface::send("session/internal", "boom", None));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:171:        let same_text = Arc::new(PromptErrorSurface::send("session/internal", "boom", None));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:172:        let mut machine = PromptErrorToastMachine::new();
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:182:        let mut remounted = PromptErrorToastMachine::new();
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/migration/ts2rust/V7-composer-input-crates/evidence/2026-03-05-composer-chip-enter-prompt-error.md:109:neutral `PromptErrorSurface`/`PromptOperation` model and `prompt_error_text`.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/migration/ts2rust/V7-composer-input-crates/evidence/2026-03-05-composer-chip-enter-prompt-error.md:165:- `prompt_error_text` is the reusable exact copy mapper. App/session wiring that

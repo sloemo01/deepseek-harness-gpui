@@ -1,0 +1,8 @@
+manifest_built_at=2026-11-29T05:19:43.209565+00:00
+binary_hash_evidence_file_mtime=2026-11-29T05:26:12.902941Z
+production_direct_excerpt_mtime=2026-11-29T05:33:06.915324Z
+runtime_lock_log_mtime=2026-11-29T05:38:12.654513Z
+result_json_mtime=2026-11-29T05:39:05.524287Z
+evidence_md_mtime=2026-11-29T05:39:05.524856Z
+process_launch_time=none (runtime lock never acquired)
+screenshot_time=none (no GUI launched)

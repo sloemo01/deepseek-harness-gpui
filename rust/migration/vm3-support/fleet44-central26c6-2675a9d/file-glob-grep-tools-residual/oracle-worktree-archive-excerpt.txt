@@ -1,0 +1,36 @@
+    75	   * @param host - the service operations the module runs through.
+    76	   * @param projection - the `worktree` unit, read live and through the persisted cache.
+    77	   */
+    78	  constructor(
+    79	    private readonly ctx: Context,
+    80	    private readonly host: ReclamationHost,
+    81	    private readonly projection: ProjectionHandle<WorktreeProjectionState>,
+    82	  ) {
+    83	    // Listeners withdraw before the drain so a disposing service never fails
+    84	    // unrelated directory access or an unarchive with its own abort.
+    85	    ctx.on('working-directory/access', ({ agent, path, signal }, next) => {
+    86	      const target = path ?? ctx.workingDirectory.get(agent.session)
+    87	      const blocked = [...this.removing.keys()].find(root => within(root, target))
+    88	      if (blocked === undefined) return next()
+    89	      return this.host.exclusiveCheckout(blocked, async () => {
+    90	        signal.throwIfAborted()
+    91	        return await next()
+    92	      })
+    93	    })
+    94	    ctx.on('workspace/session-archived', ({ sessionId }) => { this.schedule(sessionId) })
+    95	    ctx.on('workspace/session-unarchiving', async ({ sessionId }) => {
+    96	      const attempt = this.attempts.get(sessionId)
+    97	      if (attempt === undefined) return
+    98	      attempt.cancelled = true
+    99	      await attempt.done
+   100	      this.attempts.delete(sessionId)
+   101	    })
+   102	    ctx.effect(() => async () => {
+   103	      this.lifetime.abort(new Error('worktree reclamation stopped'))
+   104	      for (const attempt of this.attempts.values()) attempt.cancelled = true
+   105	      await Promise.allSettled(this.pending)
+   106	      this.attempts.clear()
+   107	    }, 'worktree: drain archive cleanup')
+   108	  }
+   109	
+   110	  /**

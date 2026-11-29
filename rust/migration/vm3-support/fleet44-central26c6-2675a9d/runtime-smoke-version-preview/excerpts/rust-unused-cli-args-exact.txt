@@ -1,0 +1,151 @@
+     1	//! `dsh` launcher command-line grammar.
+     2	//!
+     3	//! Launcher flags come first. The first token the launcher does not own starts
+     4	//! the booted app's immutable argument tail, so app `-h` belongs to the app.
+     5	
+     6	/// Resolved invocation.
+     7	#[derive(Clone, Debug, PartialEq, Eq)]
+     8	pub enum DshInvocation {
+     9	    Profile {
+    10	        profile: String,
+    11	        from_default_profile: Option<String>,
+    12	        patches: Vec<String>,
+    13	        args: Vec<String>,
+    14	    },
+    15	    DumpConfig {
+    16	        profile: String,
+    17	        from_default_profile: Option<String>,
+    18	        default_only: bool,
+    19	        patches: Vec<String>,
+    20	    },
+    21	    DumpConfigSchema {
+    22	        profile: String,
+    23	        from_default_profile: Option<String>,
+    24	        patches: Vec<String>,
+    25	    },
+    26	    Plugin {
+    27	        profile: String,
+    28	        args: Vec<String>,
+    29	    },
+    30	    Version(String),
+    31	    Help(String),
+    32	}
+    33	
+    34	/// Launcher parse failure. `exit_code` is zero only for help/version output.
+    35	#[derive(Clone, Debug, PartialEq, Eq)]
+    36	pub struct ArgsError {
+    37	    pub message: String,
+    38	    pub exit_code: i32,
+    39	}
+    40	
+    41	impl ArgsError {
+    42	    fn usage(message: impl Into<String>) -> Self {
+    43	        Self {
+    44	            message: message.into(),
+    45	            exit_code: 1,
+    46	        }
+    47	    }
+    48	}
+    49	
+    50	impl std::fmt::Display for ArgsError {
+    51	    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    52	        formatter.write_str(&self.message)
+    53	    }
+    54	}
+    55	impl std::error::Error for ArgsError {}
+    56	
+    57	/// Launcher help examples copied byte-for-byte from the TypeScript CLI.
+    58	pub const HELP_EXAMPLES: &str = "Examples:\n  dsh web                                   boot the web profile (same as: dsh --profile web)\n  dsh rescue --from-default-profile web\n                                            recreate rescue from the shipped web template, then boot it\n  dsh headless \"run the tests\"              answer one task, print the result, and exit\n  dsh tui --patch ./extra.yml               boot a custom profile with one extra overlay\n  dsh tui --resume <session>                arguments after the launcher flags reach the app\n  dsh web --help                            the web app's own flags and help\n  dsh plugin --profile tui add <package>    install a plugin into the tui profile\n";
+    59	
+    60	/// Complete launcher help.
+    61	pub fn dsh_help(version: &str) -> String {
+    62	    format!(
+    63	        "Usage: dsh [--profile] <name> [options] [app-args...]\n       dsh plugin --profile <name> <pnpm-args...>\n\ndsh: boot a DeepSeek Harness profile — an ordered stack of plugin-bundle patch layers under your own overrides.\n\nOptions:\n  -V, --version                    output the version number\n  --profile <name>                 the profile under $DSH_HOME/profiles to boot\n  --from-default-profile <name>    replace a custom profile with a fresh copy of a shipped profile template\n  --patch <path>                   extra patch-list overlay applied after the profile layer (repeatable)\n  --dump-config                    print the composed profile tree and exit\n  --dump-config-schema             print JSON Schema for profile entries and patches without mounting\n  --dump-default-config            print the profile tree without its user layer or --patch overlays and exit\n\n{HELP_EXAMPLES}\nVersion: {version}\n"
+    64	    )
+    65	}
+    66	
+    67	fn reject_desktop_profile(profile: &str, manage_desktop_profile: bool) -> Result<(), ArgsError> {
+    68	    if !manage_desktop_profile && profile.eq_ignore_ascii_case("desktop") {
+    69	        Err(ArgsError::usage(
+    70	            "profile \"desktop\" is managed exclusively by the Electron application",
+    71	        ))
+    72	    } else {
+    73	        Ok(())
+    74	    }
+    75	}
+    76	
+    77	fn take_value(argv: &[String], index: &mut usize, spelling: &str) -> Result<String, ArgsError> {
+    78	    *index += 1;
+    79	    if *index >= argv.len() {
+    80	        return Err(ArgsError::usage(format!(
+   205	/// Parse arguments after the executable name.
+   206	pub fn parse_dsh_args(
+   207	    argv: &[String],
+   208	    version: &str,
+   209	    manage_desktop_profile: bool,
+   210	) -> Result<DshInvocation, ArgsError> {
+   211	    if argv.is_empty() {
+   212	        return Err(ArgsError::usage("--profile <name> is required"));
+   213	    }
+   214	    if argv.len() == 1 && matches!(argv[0].as_str(), "-V" | "--version") {
+   215	        return Ok(DshInvocation::Version(version.to_owned()));
+   216	    }
+   217	    if argv.len() == 1 && matches!(argv[0].as_str(), "-h" | "--help") {
+   218	        return Ok(DshInvocation::Help(dsh_help(version)));
+   219	    }
+   220	    if argv[0] == "plugin" {
+   221	        return parse_plugin(argv, manage_desktop_profile);
+   222	    }
+   223	
+   224	    let mut profile: Option<String> = None;
+   225	    let mut patches = Vec::new();
+   226	    let mut from_default_profile = None;
+   227	    let mut dump_config = false;
+   228	    let mut dump_default_config = false;
+   229	    let mut dump_config_schema = false;
+   230	    let mut inner = Vec::new();
+   231	    let mut index = 0;
+   232	
+   233	    // Profile shorthand expansion: `dsh web ...` is exactly `--profile web`.
+   234	    if !argv[index].starts_with('-') {
+   235	        profile = Some(argv[index].clone());
+   236	        index += 1;
+   237	    }
+   238	
+   239	    while index < argv.len() {
+   240	        match argv[index].as_str() {
+   241	            "--profile" => {
+   242	                if profile.is_some() {
+   243	                    return Err(ArgsError::usage("select a profile only once"));
+   244	                }
+   245	                profile = Some(take_value(argv, &mut index, "--profile <name>")?);
+   246	            }
+   247	            "--from-default-profile" => {
+   248	                from_default_profile = Some(take_value(
+   249	                    argv,
+   250	                    &mut index,
+   251	                    "--from-default-profile <name>",
+   252	                )?);
+   253	            }
+   254	            "--patch" => patches.push(take_value(argv, &mut index, "--patch <path>")?),
+   255	            "--dump-config" => dump_config = true,
+   256	            "--dump-config-schema" => dump_config_schema = true,
+   257	            "--dump-default-config" => dump_default_config = true,
+   258	            "-V" | "--version" => return Ok(DshInvocation::Version(version.to_owned())),
+   259	            _ => {
+   260	                inner.extend_from_slice(&argv[index..]);
+   261	                break;
+   262	            }
+   263	        }
+   264	        index += 1;
+   265	    }
+   266	
+   267	    let Some(profile) = profile else {
+   268	        if inner
+   269	            .iter()
+   270	            .any(|argument| argument == "-h" || argument == "--help")
+   271	        {
+   272	            return Ok(DshInvocation::Help(dsh_help(version)));
+   273	        }
+   274	        return Err(ArgsError::usage("--profile <name> is required"));
+   275	    };

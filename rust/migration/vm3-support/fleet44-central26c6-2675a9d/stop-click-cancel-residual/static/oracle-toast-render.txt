@@ -1,0 +1,12 @@
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx 437,447 @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   437	  return (
+   438	    <div className={clsx(css.root, variant === 'hero' && css.hero)}>
+   439	      {toast !== null && (
+   440	        <Toast
+   441	          key={toast.seq}
+   442	          text={toast.text}
+   443	          icon={<IconWarningOutlineRegular />}
+   444	          anchor={cardRef.current}
+   445	          onDone={dismissToast}
+   446	        />
+   447	      )}

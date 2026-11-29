@@ -1,0 +1,100 @@
+--- /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-catalog/exact-commit/rust__crates__client__ui-commands__src__units__u144b__mod.rs	2026-11-28 19:38:45
++++ /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/slash-catalog-residual/exact-commit/rust_crates_client_ui-commands_src_units_u144b_mod.rs	2026-11-28 21:20:38
+@@ -5,6 +5,20 @@
+ //! shell owns filtering, grouping, highlight, confirmation, cancellation, token
+ //! consumption ordering, and settlement single-flight semantics.
+ 
++pub mod directory;
++pub mod popup;
++pub mod surface;
++
++mod decision;
++
++pub use decision::{
++    BuiltinCommandName, CommandAttachmentRefusal, CommandCandidateError, CommandDecision,
++    CommandDescriptorView, CommandExecutionRoute, CommandInputDescriptorView, CommandInvocation,
++    CommandRowFace, adjudicate_enter, adjudicate_restore_claim, adjudicate_space,
++    builtin_command_name, command_candidates, dispatch_menu_pick, resolve_command,
++};
++pub use directory::{Descriptor, Directory, Pull, Status};
++
+ use std::any::Any;
+ use std::collections::{BTreeMap, HashMap};
+ use std::rc::Rc;
+@@ -13,6 +27,7 @@
+     ClientSessionContext, InputTriggerCandidate, TokenSpan,
+ };
+ use dsh_ui_prelude::async_trait;
++use dsh_util_text_search::units::u078a::{SearchKeys, TextSearchIndex};
+ 
+ /// Copy for an option that must be acknowledged before selection can run.
+ #[derive(Clone, Debug, Eq, PartialEq)]
+@@ -213,143 +228,23 @@
+         .into_iter()
+         .filter_map(|key| groups.remove(&key))
+         .collect()
+-}
+-
+-fn strip_stroked(ch: char) -> char {
+-    match ch {
+-        'ø' => 'o',
+-        'Ø' => 'O',
+-        'ł' => 'l',
+-        'Ł' => 'L',
+-        'đ' | 'ð' => 'd',
+-        'Đ' | 'Ð' => 'D',
+-        'ı' => 'i',
+-        'ħ' => 'h',
+-        'Ħ' => 'H',
+-        'ŧ' => 't',
+-        'Ŧ' => 'T',
+-        _ => ch,
+-    }
+-}
+-
+-/// Width/case/diacritic-insensitive comparison form. Full NFKC compatibility
+-/// is supplied by the host text-search facade; Latin combining marks and the
+-/// stroked letters called out by the TypeScript implementation are exact here.
+-pub fn search_fold(value: &str) -> String {
+-    value
+-        .chars()
+-        .map(strip_stroked)
+-        .flat_map(char::to_lowercase)
+-        .filter(|ch| !('\u{300}'..='\u{36f}').contains(ch))
+-        .collect()
+-}
+-
+-fn is_word_start(text: &str, byte_index: usize, ch: char) -> bool {
+-    if byte_index == 0 {
+-        return true;
+-    }
+-    let Some((_, previous)) = text
+-        .get(..byte_index)
+-        .and_then(|prefix| prefix.char_indices().next_back())
+-    else {
+-        return true;
+-    };
+-    let unspaced =
+-        matches!(ch, '\u{3400}'..='\u{9fff}' | '\u{3040}'..='\u{30ff}' | '\u{ac00}'..='\u{d7af}');
+-    !previous.is_alphanumeric() || unspaced || (ch.is_uppercase() && previous.is_lowercase())
+-}
+-
+-fn in_order(term: &str, text: &str) -> bool {
+-    let mut chars = text.chars();
+-    term.chars()
+-        .all(|needle| chars.by_ref().any(|ch| ch == needle))
+-}
+-
+-fn fuzzy_score(term: &str, text: &str) -> Option<f32> {
+-    let folded_term = search_fold(term);
+-    let folded_text = search_fold(text);
+-    if folded_term.is_empty() {
+-        return Some(4.0);
+-    }
+-    if folded_text.starts_with(&folded_term) {
+-        return Some(4.0);
+-    }
+-    if folded_text.contains(&folded_term) {
+-        return Some(3.0);
+-    }
+-    if !in_order(&folded_term, &folded_text) {

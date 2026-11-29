@@ -1,0 +1,889 @@
+===== rust/apps/dsh-gpui/src/main.rs:3200-3335 =====
+  3200	    /// Generated-Remote call whose arguments already have their exact wire
+  3201	    /// field names. Typert payloads are objects, not positional arrays.
+  3202	    pub(crate) fn rpc_local_object(
+  3203	        &self,
+  3204	        method: &'static str,
+  3205	        args: Value,
+  3206	    ) -> LocalBoxFuture<'static, Result<Value, HostRpcError>> {
+  3207	        let Some(backend) = self.backend.clone() else {
+  3208	            return async move { Err(HostRpcError::transport("desktop backend is unavailable")) }
+  3209	                .boxed_local();
+  3210	        };
+  3211	        let task = self
+  3212	            .runtime
+  3213	            .spawn(async move { host_rpc_named_typed(&backend, method, args).await });
+  3214	        async move {
+  3215	            task.await
+  3216	                .map_err(|error| HostRpcError::transport(format!("Host task failed: {error}")))?
+  3217	        }
+  3218	        .boxed_local()
+  3219	    }
+  3220	
+  3221	    /// Subscribe to the Host `$events` stream and republish each emit frame on
+  3222	    /// the shell's local event channel. The stream reconnects with bounded
+  3223	    /// backoff so restart/sync notices survive Host reloads.
+  3224	    pub(crate) fn spawn_events_stream(&self, events: mpsc::Sender<HostEvent>) {
+  3225	        let Some(backend) = self.backend.clone() else {
+  3226	            return;
+  3227	        };
+  3228	        self.runtime.spawn(async move {
+  3229	            let mut failures = 0_u32;
+  3230	            loop {
+  3231	                let connected: Result<(), String> = async {
+  3232	                    let Some((_, process_backend)) = backend.host() else {
+  3233	                        return Err("desktop backend is not ready".to_owned());
+  3234	                    };
+  3235	                    let process = process_backend
+  3236	                        .process()
+  3237	                        .ok_or_else(|| "desktop host process is not ready".to_owned())?;
+  3238	                    let mut ready_receiver = process.ready_receiver();
+  3239	                    let ready = ready_receiver
+  3240	                        .wait_for(Option::is_some)
+  3241	                        .await
+  3242	                        .map_err(|_| "desktop host readiness channel closed".to_owned())?
+  3243	                        .clone()
+  3244	                        .expect("ready receiver settled")
+  3245	                        .map_err(|error| error.to_string())?;
+  3246	                    let request = remote::mux_request(&ready.url, &ready.authentication_cookie)
+  3247	                        .map_err(|error| error.to_string())?;
+  3248	                    let (socket, _) = tokio_tungstenite::connect_async(request)
+  3249	                        .await
+  3250	                        .map_err(|error| error.to_string())?;
+  3251	                    let (mut writer, mut reader) = socket.split();
+  3252	                    let open = json!({
+  3253	                        "type": "open",
+  3254	                        "streamId": uuid::Uuid::new_v4().to_string(),
+  3255	                        "endpoint": "$events",
+  3256	                        "payload": { "args": {} },
+  3257	                    });
+  3258	                    writer
+  3259	                        .send(tokio_tungstenite::tungstenite::Message::Text(
+  3260	                            open.to_string().into(),
+  3261	                        ))
+  3262	                        .await
+  3263	                        .map_err(|error| error.to_string())?;
+  3264	                    // A replacement generation cannot replay notifications missed while
+  3265	                    // the socket was down. Ask lifecycle subscribers to reconcile their
+  3266	                    // baseline once the new logical stream is open.
+  3267	                    let _ = events.send(HostEvent {
+  3268	                        method: "$events",
+  3269	                        result: Ok(json!({
+  3270	                            "event": "plugin-manager/changed",
+  3271	                            "args": [{ "reason": "connection-replaced" }],
+  3272	                        })),
+  3273	                    });
+  3274	                    while let Some(message) = reader.next().await {
+  3275	                        let Ok(tokio_tungstenite::tungstenite::Message::Text(text)) = message
+  3276	                        else {
+  3277	                            continue;
+  3278	                        };
+  3279	                        let Ok(frame) = serde_json::from_str::<Value>(&text) else {
+  3280	                            continue;
+  3281	                        };
+  3282	                        if frame.get("type").and_then(Value::as_str) != Some("item") {
+  3283	                            continue;
+  3284	                        }
+  3285	                        let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3286	                        if value.get("type").and_then(Value::as_str) != Some("emit") {
+  3287	                            continue;
+  3288	                        }
+  3289	                        if events
+  3290	                            .send(HostEvent {
+  3291	                                method: "$events",
+  3292	                                result: Ok(json!({
+  3293	                                    "event": value.get("event").cloned().unwrap_or(Value::Null),
+  3294	                                    "args": value.get("args").cloned().unwrap_or(Value::Null),
+  3295	                                })),
+  3296	                            })
+  3297	                            .is_err()
+  3298	                        {
+  3299	                            return Err("shell event receiver closed".to_owned());
+  3300	                        }
+  3301	                    }
+  3302	                    Err("Host events stream closed".to_owned())
+  3303	                }
+  3304	                .await;
+  3305	                if connected
+  3306	                    .as_ref()
+  3307	                    .err()
+  3308	                    .is_some_and(|error| error == "shell event receiver closed")
+  3309	                {
+  3310	                    break;
+  3311	                }
+  3312	                failures = failures.saturating_add(1).min(6);
+  3313	                tokio::time::sleep(Duration::from_millis(250 * u64::from(failures))).await;
+  3314	            }
+  3315	        });
+  3316	    }
+  3317	
+  3318	    /// Probe the served Host index for its published boot release and report
+  3319	    /// it as a `shell/hostBootProbe` event: the decoded release JSON, null
+  3320	    /// when the Host publishes none, or an Err when the probe never read the
+  3321	    /// index (which is no evidence about the Host release at all).
+  3322	    fn spawn_boot_probe(&self, events: mpsc::Sender<HostEvent>) {
+  3323	        const METHOD: &'static str = "shell/hostBootProbe";
+  3324	        let Some(backend) = self.backend.clone() else {
+  3325	            return;
+  3326	        };
+  3327	        self.runtime.spawn(async move {
+  3328	            let result = host_boot_release(&backend)
+  3329	                .await
+  3330	                .map(|release| match release {
+  3331	                    Some(release) => json!({
+  3332	                        "version": release.version,
+  3333	                        "commit": release.commit,
+  3334	                    }),
+  3335	                    None => Value::Null,
+===== rust/apps/dsh-gpui/src/main.rs:3450-3575 =====
+  3450	    use tokio_tungstenite::tungstenite::Message;
+  3451	
+  3452	    let backend = bridge
+  3453	        .backend
+  3454	        .clone()
+  3455	        .ok_or_else(|| HostRpcError::transport("desktop backend is unavailable"))?;
+  3456	    let (base_url, cookie) = host_ready_metadata(&backend).await?;
+  3457	    let request = remote::mux_request(&base_url, &cookie).map_err(|error| {
+  3458	        HostRpcError::transport(format!("Remote event request failed: {error}"))
+  3459	    })?;
+  3460	    let socket_config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+  3461	        .read_buffer_size(16 * 1024)
+  3462	        .write_buffer_size(8 * 1024)
+  3463	        .max_write_buffer_size(64 * 1024)
+  3464	        .max_message_size(Some(64 * 1024))
+  3465	        .max_frame_size(Some(16 * 1024));
+  3466	    let (socket, _) =
+  3467	        tokio_tungstenite::connect_async_with_config(request, Some(socket_config), false)
+  3468	            .await
+  3469	            .map_err(|error| {
+  3470	                HostRpcError::transport(format!("Remote event socket failed: {error}"))
+  3471	            })?;
+  3472	    let (mut writer, mut reader) = socket.split();
+  3473	    let stream_id = uuid::Uuid::new_v4().to_string();
+  3474	    let open = json!({
+  3475	        "type": "open",
+  3476	        "streamId": stream_id.clone(),
+  3477	        "endpoint": "$events",
+  3478	        "payload": { "args": {} },
+  3479	    });
+  3480	    writer
+  3481	        .send(Message::Text(open.to_string().into()))
+  3482	        .await
+  3483	        .map_err(|error| HostRpcError::transport(format!("Remote event open failed: {error}")))?;
+  3484	    let mut ready = false;
+  3485	    while let Some(message) = reader.next().await {
+  3486	        let message = message.map_err(|error| {
+  3487	            HostRpcError::transport(format!("Remote event read failed: {error}"))
+  3488	        })?;
+  3489	        let Message::Text(text) = message else {
+  3490	            if matches!(message, Message::Close(_)) {
+  3491	                break;
+  3492	            }
+  3493	            continue;
+  3494	        };
+  3495	        let frame: Value = serde_json::from_str(&text).map_err(|error| {
+  3496	            HostRpcError::transport(format!("Remote event frame was invalid JSON: {error}"))
+  3497	        })?;
+  3498	        if frame.get("streamId").and_then(Value::as_str) != Some(stream_id.as_str()) {
+  3499	            continue;
+  3500	        }
+  3501	        match frame.get("type").and_then(Value::as_str) {
+  3502	            Some("item") => {
+  3503	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3504	                if !ready {
+  3505	                    if value.get("type").and_then(Value::as_str) != Some("ready") {
+  3506	                        return Err(HostRpcError::transport(
+  3507	                            "Remote event stream did not begin with ready",
+  3508	                        ));
+  3509	                    }
+  3510	                    ready = true;
+  3511	                    let _ = events.send(HostEvent {
+  3512	                        method: "permissionPresets/events-ready",
+  3513	                        result: Ok(Value::Null),
+  3514	                    });
+  3515	                    continue;
+  3516	                }
+  3517	                if value.get("type").and_then(Value::as_str) == Some("emit") {
+  3518	                    let (method, pending) = match value.get("event").and_then(Value::as_str) {
+  3519	                        Some("permission-presets/catalog-changed") => {
+  3520	                            ("permission-presets/catalog-changed", invalidation_pending)
+  3521	                        }
+  3522	                        Some("settings/document-updated") => {
+  3523	                            ("settings/document-updated", settings_invalidation_pending)
+  3524	                        }
+  3525	                        _ => continue,
+  3526	                    };
+  3527	                    if !pending.swap(true, Ordering::SeqCst)
+  3528	                        && events
+  3529	                            .send(HostEvent {
+  3530	                                method,
+  3531	                                result: Ok(Value::Null),
+  3532	                            })
+  3533	                            .is_err()
+  3534	                    {
+  3535	                        pending.store(false, Ordering::SeqCst);
+  3536	                        return Err(HostRpcError::transport(
+  3537	                            "Remote event listener receiver is closed",
+  3538	                        ));
+  3539	                    }
+  3540	                }
+  3541	            }
+  3542	            Some("error") => {
+  3543	                let message = frame
+  3544	                    .get("error")
+  3545	                    .and_then(|error| error.get("message"))
+  3546	                    .and_then(Value::as_str)
+  3547	                    .unwrap_or("Remote event stream failed");
+  3548	                return Err(HostRpcError::transport(message.to_owned()));
+  3549	            }
+  3550	            Some("end") => {
+  3551	                return Err(HostRpcError::transport(
+  3552	                    "Remote event stream ended unexpectedly",
+  3553	                ));
+  3554	            }
+  3555	            _ => {}
+  3556	        }
+  3557	    }
+  3558	    Err(HostRpcError::transport(
+  3559	        "Remote event stream carrier disconnected",
+  3560	    ))
+  3561	}
+  3562	
+  3563	fn start_permission_event_listener(
+  3564	    bridge: HostBridge,
+  3565	    events: mpsc::Sender<HostEvent>,
+  3566	    invalidation_pending: Arc<AtomicBool>,
+  3567	    settings_invalidation_pending: Arc<AtomicBool>,
+  3568	) {
+  3569	    let runtime = bridge.runtime.clone();
+  3570	    runtime.spawn(async move {
+  3571	        loop {
+  3572	            let _ = permission_event_generation(
+  3573	                &bridge,
+  3574	                &events,
+  3575	                &invalidation_pending,
+===== rust/apps/dsh-gpui/src/main.rs:6670-6865 =====
+  6670	        let locale = cx.global::<Catalog>().locale();
+  6671	        let session_id = session_id.to_string();
+  6672	        self.host_bridge.runtime.spawn(async move {
+  6673	            let failure =
+  6674	                open_compaction_summary(&backend, &session_id, summary_seq, cancellation, locale)
+  6675	                    .await;
+  6676	            let _ = events.send(HostEvent {
+  6677	                method: COMPACTION_SETTLED_EVENT,
+  6678	                result: Ok(json!({
+  6679	                    "rowSeq": row_seq,
+  6680	                    "epoch": epoch,
+  6681	                    "failure": failure,
+  6682	                })),
+  6683	            });
+  6684	        });
+  6685	        cx.notify();
+  6686	    }
+  6687	
+  6688	    fn wire_json_measure(value: &Value) -> Option<(usize, usize)> {
+  6689	        let mut nodes = 0usize;
+  6690	        let mut text = 0usize;
+  6691	        Self::wire_json_within_budget(value, &mut nodes, &mut text).then_some((nodes, text))
+  6692	    }
+  6693	
+  6694	    fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+  6695	        if event.method == "$events" {
+  6696	            if let Ok(value) = event.result {
+  6697	                let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+  6698	                let args = value.get("args").cloned().unwrap_or(Value::Null);
+  6699	                if name.starts_with("plugin-manager/") {
+  6700	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  6701	                        surface.host_event(name, &args, cx);
+  6702	                    });
+  6703	                } else if name == "web/providers-changed" {
+  6704	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  6705	                        surface.web_providers_changed(cx);
+  6706	                    });
+  6707	                } else if name == "credentials/reference-updated" {
+  6708	                    let reference = args
+  6709	                        .as_array()
+  6710	                        .and_then(|args| args.first())
+  6711	                        .and_then(Value::as_str)
+  6712	                        .or_else(|| args.as_str())
+  6713	                        .unwrap_or("")
+  6714	                        .to_owned();
+  6715	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  6716	                        surface.web_credential_changed(&reference, cx);
+  6717	                    });
+  6718	                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+  6719	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  6720	                        surface.subagent_catalog_changed(cx);
+  6721	                    });
+  6722	                }
+  6723	            }
+  6724	            return;
+  6725	        }
+  6726	        if event.method == "session/cancel-request" {
+  6727	            if let Ok(value) = event.result {
+  6728	                if let Some(generation) = value.get("generation").and_then(Value::as_u64) {
+  6729	                    stop_trace(format!(
+  6730	                        "host cancel request delivered generation={generation}"
+  6731	                    ));
+  6732	                    self.cancel_active_session(generation, cx);
+  6733	                } else {
+  6734	                    stop_trace("host cancel request missing generation");
+  6735	                }
+  6736	            } else {
+  6737	                stop_trace("host cancel request carried an error result");
+  6738	            }
+  6739	            return;
+  6740	        }
+  6741	        match event.method {
+  6742	            "remoteAccess/frame" => {
+  6743	                match event.result {
+  6744	                    Ok(value) => {
+  6745	                        if let Ok(frame) = serde_json::from_value::<
+  6746	                            dsh_api_remote_access::units::u009a::RemoteAccessFrame,
+  6747	                        >(value)
+  6748	                        {
+  6749	                            if matches!(
+  6750	                                frame,
+  6751	                                dsh_api_remote_access::units::u009a::RemoteAccessFrame::Baseline { .. }
+  6752	                            ) {
+  6753	                                self.remote_access_ready = true;
+  6754	                            }
+  6755	                            self.remote_access_state.replace(frame);
+  6756	                        }
+  6757	                    }
+  6758	                    Err(_) => {
+  6759	                        self.remote_access_ready = false;
+  6760	                        self.remote_access_state.unavailable();
+  6761	                    }
+  6762	                }
+  6763	                self.refresh_composer_access();
+  6764	                cx.notify();
+  6765	            }
+  6766	            "remoteAccess/closed" => {
+  6767	                self.remote_access_ready = false;
+  6768	                self.remote_access_state.unavailable();
+  6769	                self.refresh_composer_access();
+  6770	                cx.notify();
+  6771	            }
+  6772	            "settings/describe" => self.finish_settings_describe(
+  6773	                event.result.map_err(|message| SettingsDescribeFailure {
+  6774	                    message,
+  6775	                    transport: false,
+  6776	                }),
+  6777	                cx,
+  6778	            ),
+  6779	            "settings/mutate" => match event.result {
+  6780	                Ok(value) => {
+  6781	                    self.settings_error = None;
+  6782	                    let previous_performance_mode = self.performance_usage_mode();
+  6783	                    if let Some(ns) = value.get("ns").and_then(Value::as_str).map(str::to_owned)
+  6784	                        && Self::wire_json_allowed(&value)
+  6785	                        && (self.settings_values.contains_key(&ns)
+  6786	                            || self.settings_values.len() < 128)
+  6787	                    {
+  6788	                        self.settings_values.insert(ns.clone(), value.clone());
+  6789	                        if ns == "locale" {
+  6790	                            self.adopt_locale_preference(cx);
+  6791	                        } else if ns == "ui-theme" {
+  6792	                            let theme_value = self
+  6793	                                .settings_values
+  6794	                                .get("ui-theme")
+  6795	                                .and_then(|namespace| namespace.get("value"))
+  6796	                                .cloned()
+  6797	                                .unwrap_or_else(|| json!({}));
+  6798	                            if let Ok(section) =
+  6799	                                serde_json::from_value::<ThemeSettings>(theme_value)
+  6800	                            {
+  6801	                                self.theme_runtime.adopt(section);
+  6802	                                let snapshot = self.theme_runtime.snapshot();
+  6803	                                self.theme_snapshot = snapshot.clone();
+  6804	                                self.apply_theme_snapshot(&snapshot, cx);
+  6805	                                self.appearance_row.update(cx, |row, cx| row.sync(cx));
+  6806	                                self.font_settings_group.update(cx, |row, cx| row.sync(cx));
+  6807	                            }
+  6808	                        }
+  6809	                    }
+  6810	                    if previous_performance_mode != self.performance_usage_mode() {
+  6811	                        apply_stats_pill_gesture(
+  6812	                            &mut self.composer_stats_open,
+  6813	                            dsh_client_ui_chat::units::u115a::stats_pills::StatsPillGesture::CloseAll,
+  6814	                        );
+  6815	                    }
+  6816	                    self.accept_settings_namespace(value, cx);
+  6817	                }
+  6818	                Err(error) => {
+  6819	                    self.settings_error = Some(error);
+  6820	                    self.request_settings_describe(cx);
+  6821	                }
+  6822	            },
+  6823	            "settings/update" => self.settle_onboarding_write(event.result, cx),
+  6824	            "permissionPresets/events-ready" => {
+  6825	                self.permission_connection_generation =
+  6826	                    self.permission_connection_generation.saturating_add(1);
+  6827	                self.request_permission_catalog(cx);
+  6828	                self.request_settings_describe(cx);
+  6829	            }
+  6830	            "permission-presets/catalog-changed" => {
+  6831	                self.permission_invalidation_pending
+  6832	                    .store(false, Ordering::SeqCst);
+  6833	                self.refresh_permission_catalog(cx);
+  6834	            }
+  6835	            "settings/document-updated" => {
+  6836	                self.settings_invalidation_pending
+  6837	                    .store(false, Ordering::SeqCst);
+  6838	                self.request_settings_describe(cx);
+  6839	            }
+  6840	            "settings/openSettingsDocument" => {
+  6841	                self.settings_document
+  6842	                    .finish_open(event.result.err().map(Into::into));
+  6843	            }
+  6844	            "shell/hostBootProbe" => {
+  6845	                if let Ok(value) = event.result {
+  6846	                    let release = if value.is_null() {
+  6847	                        None
+  6848	                    } else {
+  6849	                        value
+  6850	                            .get("version")
+  6851	                            .and_then(Value::as_str)
+  6852	                            .map(|version| WebBootRelease {
+  6853	                                version: version.to_owned(),
+  6854	                                commit: value
+  6855	                                    .get("commit")
+  6856	                                    .and_then(Value::as_str)
+  6857	                                    .map(str::to_owned),
+  6858	                            })
+  6859	                    };
+  6860	                    self.host_release_tracker.observe(release);
+  6861	                }
+  6862	            }
+  6863	            "account/getState"
+  6864	            | "account/startSignIn"
+  6865	            | "account/cancelSignIn"
+===== rust/apps/dsh-gpui/src/models_host.rs:235-330 =====
+   235	
+   236	fn refresh_loaded(store: &Arc<ModelsSettingsStore>) {
+   237	    if let Some(load) = store.refresh_if_loaded() {
+   238	        tokio::spawn(load.refresh);
+   239	    }
+   240	}
+   241	
+   242	fn is_model_invalidation(event: &str) -> bool {
+   243	    matches!(
+   244	        event,
+   245	        "settings/document-updated"
+   246	            | "credentials/record-updated"
+   247	            | "credentials/reference-updated"
+   248	            | "llm/adapters-updated"
+   249	    )
+   250	}
+   251	
+   252	async fn event_connection(
+   253	    backend: &Arc<dsh_host::supervisor::BackendController<dsh_host::supervisor::ProcessBackend>>,
+   254	    store: &Arc<ModelsSettingsStore>,
+   255	) -> Result<(), String> {
+   256	    let (base_url, cookie) = super::host_ready_metadata(backend)
+   257	        .await
+   258	        .map_err(|error| error.message)?;
+   259	    let request = crate::remote::mux_request(&base_url, &cookie)
+   260	        .map_err(|error| format!("remote events request failed: {error}"))?;
+   261	    let (socket, _) = tokio_tungstenite::connect_async(request)
+   262	        .await
+   263	        .map_err(|error| format!("remote events transport failed: {error}"))?;
+   264	    let (mut writer, mut reader) = socket.split();
+   265	    let stream_id = uuid::Uuid::new_v4().to_string();
+   266	    writer
+   267	        .send(Message::Text(
+   268	            json!({
+   269	                "type": "open",
+   270	                "streamId": stream_id,
+   271	                "endpoint": "$events",
+   272	                "payload": { "args": {} },
+   273	            })
+   274	            .to_string()
+   275	            .into(),
+   276	        ))
+   277	        .await
+   278	        .map_err(|error| format!("remote events open failed: {error}"))?;
+   279	    while let Some(message) = reader.next().await {
+   280	        let message = message.map_err(|error| format!("remote events receive failed: {error}"))?;
+   281	        let Message::Text(text) = message else {
+   282	            if matches!(message, Message::Close(_)) {
+   283	                break;
+   284	            }
+   285	            continue;
+   286	        };
+   287	        let frame: Value = serde_json::from_str(&text)
+   288	            .map_err(|error| format!("remote events frame is invalid: {error}"))?;
+   289	        match frame.get("type").and_then(Value::as_str) {
+   290	            Some("item") => {
+   291	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+   292	                match value.get("type").and_then(Value::as_str) {
+   293	                    Some("ready") => {
+   294	                        // A ready event is the native connection/reset boundary: the Host
+   295	                        // listener set is attached before this frame, so reloading now cannot
+   296	                        // miss an incremental invalidation.
+   297	                        refresh_loaded(store);
+   298	                    }
+   299	                    Some("emit") => {
+   300	                        if value
+   301	                            .get("event")
+   302	                            .and_then(Value::as_str)
+   303	                            .is_some_and(is_model_invalidation)
+   304	                        {
+   305	                            refresh_loaded(store);
+   306	                        }
+   307	                    }
+   308	                    _ => {}
+   309	                }
+   310	            }
+   311	            Some("error") => {
+   312	                return Err(frame
+   313	                    .get("error")
+   314	                    .and_then(|error| error.get("message"))
+   315	                    .and_then(Value::as_str)
+   316	                    .unwrap_or("remote events stream failed")
+   317	                    .to_owned());
+   318	            }
+   319	            Some("end") => return Err("remote events stream ended".into()),
+   320	            _ => {}
+   321	        }
+   322	    }
+   323	    Err("remote events carrier disconnected".into())
+   324	}
+   325	
+   326	async fn invalidation_loop(
+   327	    backend: Arc<dsh_host::supervisor::BackendController<dsh_host::supervisor::ProcessBackend>>,
+   328	    store: std::sync::Weak<ModelsSettingsStore>,
+   329	) {
+   330	    let store_weak = store.clone();
+===== rust/apps/dsh-gpui/src/remote.rs:1840-1995 =====
+  1840	            sessions.handle_session_status(&session_id, running);
+  1841	        }
+  1842	        "api-session/activity" => {
+  1843	            if args.len() != 2 {
+  1844	                return Err(invalid(
+  1845	                    "api-session/activity expects exactly two arguments",
+  1846	                ));
+  1847	            }
+  1848	            let session_id: SessionId = serde_json::from_value(args[0].clone())
+  1849	                .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1850	            let updated_at = args[1]
+  1851	                .as_i64()
+  1852	                .ok_or_else(|| invalid("api-session/activity timestamp is not an integer"))?;
+  1853	            sessions.handle_session_activity(&session_id, updated_at);
+  1854	        }
+  1855	        "api-session/error" => {
+  1856	            if args.len() != 2 {
+  1857	                return Err(invalid("api-session/error expects exactly two arguments"));
+  1858	            }
+  1859	            let session_id: SessionId = serde_json::from_value(args[0].clone())
+  1860	                .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1861	            let message = args[1]
+  1862	                .as_str()
+  1863	                .ok_or_else(|| invalid("api-session/error message is not a string"))?;
+  1864	            sessions.handle_session_error(&session_id, message);
+  1865	        }
+  1866	        _ => {}
+  1867	    }
+  1868	    Ok(())
+  1869	}
+  1870	
+  1871	async fn session_control_generation(client: HostUnaryClient, sessions: Arc<ClientSessions>) {
+  1872	    let result: RemoteResult<()> = async {
+  1873	        let request = mux_request(client.base_url(), client.cookie()).map_err(transport_error)?;
+  1874	        let (socket, _) = tokio_tungstenite::connect_async(request)
+  1875	            .await
+  1876	            .map_err(transport_error)?;
+  1877	        let (mut writer, mut reader) = socket.split();
+  1878	        let control_stream_id = uuid::Uuid::new_v4().to_string();
+  1879	        let events_stream_id = uuid::Uuid::new_v4().to_string();
+  1880	        // Oracle client subscriptions are installed before the control carrier
+  1881	        // restarts. Opening `$events` first preserves that ordering on one mux.
+  1882	        for (stream_id, endpoint) in [
+  1883	            (&events_stream_id, "$events"),
+  1884	            (&control_stream_id, "session/control"),
+  1885	        ] {
+  1886	            let open = json!({
+  1887	                "type": "open",
+  1888	                "streamId": stream_id,
+  1889	                "endpoint": endpoint,
+  1890	                "payload": { "args": {} },
+  1891	            });
+  1892	            writer
+  1893	                .send(Message::Text(open.to_string().into()))
+  1894	                .await
+  1895	                .map_err(transport_error)?;
+  1896	        }
+  1897	        // The carrier is open: realign every projection sequence space before
+  1898	        // the generation's opening baseline, mirroring the oracle's
+  1899	        // connection-generation `handleConnected` ordering.
+  1900	        sessions.handle_connected();
+  1901	        let mut baseline = false;
+  1902	        while let Some(message) = reader.next().await {
+  1903	            let message = message.map_err(transport_error)?;
+  1904	            let Message::Text(text) = message else {
+  1905	                if matches!(message, Message::Close(_)) {
+  1906	                    break;
+  1907	                }
+  1908	                continue;
+  1909	            };
+  1910	            let frame: Value = serde_json::from_str(&text).map_err(transport_error)?;
+  1911	            let stream_id = frame
+  1912	                .get("streamId")
+  1913	                .and_then(Value::as_str)
+  1914	                .unwrap_or_default();
+  1915	            match frame.get("type").and_then(Value::as_str) {
+  1916	                Some("item") if stream_id == control_stream_id.as_str() => {
+  1917	                    let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  1918	                    let control_frame: SessionControlFrame = serde_json::from_value(value)
+  1919	                        .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1920	                    match (&control_frame, baseline) {
+  1921	                        (SessionControlFrame::Baseline { .. }, true) => {
+  1922	                            return Err(failure(
+  1923	                                "gateway/result-invalid",
+  1924	                                "session/control emitted more than one baseline",
+  1925	                            ));
+  1926	                        }
+  1927	                        (SessionControlFrame::Baseline { .. }, false) => baseline = true,
+  1928	                        (SessionControlFrame::Projection { .. }, false) => {
+  1929	                            return Err(failure(
+  1930	                                "gateway/result-invalid",
+  1931	                                "session/control emitted a projection before its baseline",
+  1932	                            ));
+  1933	                        }
+  1934	                        _ => {}
+  1935	                    }
+  1936	                    sessions.handle_control_frame(control_frame);
+  1937	                }
+  1938	                Some("item") if stream_id == events_stream_id.as_str() => {
+  1939	                    let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  1940	                    if value.get("type").and_then(Value::as_str) == Some("emit") {
+  1941	                        let event = value
+  1942	                            .get("event")
+  1943	                            .and_then(Value::as_str)
+  1944	                            .unwrap_or_default();
+  1945	                        let empty = Vec::new();
+  1946	                        let args = value
+  1947	                            .get("args")
+  1948	                            .and_then(Value::as_array)
+  1949	                            .unwrap_or(&empty);
+  1950	                        apply_api_session_host_event(&sessions, event, args)?;
+  1951	                    }
+  1952	                }
+  1953	                Some("error") => {
+  1954	                    let error = frame.get("error").cloned().unwrap_or(Value::Null);
+  1955	                    let remote: RemoteFailure =
+  1956	                        serde_json::from_value(error).unwrap_or_else(|_| {
+  1957	                            failure("gateway/internal", "Remote control stream failed")
+  1958	                        });
+  1959	                    return Err(remote);
+  1960	                }
+  1961	                Some("end") if stream_id == control_stream_id.as_str() => {
+  1962	                    return Err(failure(
+  1963	                        "gateway/internal",
+  1964	                        "session/control stream ended without a terminal result",
+  1965	                    ));
+  1966	                }
+  1967	                _ => {}
+  1968	            }
+  1969	        }
+  1970	        if baseline {
+  1971	            Ok(())
+  1972	        } else {
+  1973	            Err(failure(
+  1974	                "gateway/internal",
+  1975	                "session/control disconnected before its baseline",
+  1976	            ))
+  1977	        }
+  1978	    }
+  1979	    .await;
+  1980	    if let Err(error) = result {
+  1981	        eprintln!("dsh-gpui: session control stream generation failed: {error}");
+  1982	    }
+  1983	}
+  1984	
+  1985	/// Complete generated Remote facade bundle for one authenticated Host.
+  1986	pub fn native_session_remotes(
+  1987	    base_url: impl Into<String>,
+  1988	    cookie: impl Into<String>,
+  1989	) -> SessionRemotes {
+  1990	    let client = HostUnaryClient::new(base_url, cookie);
+  1991	    SessionRemotes {
+  1992	        session: Arc::new(NativeSessionNamespace::new(client.clone())),
+  1993	        subagents: Arc::new(NativeSubagentsNamespace {
+  1994	            client: client.clone(),
+  1995	        }),
+===== rust/crates/api/terminal-controller/src/units/u004c/model.rs:680-770 =====
+   680	                }
+   681	                state.title = Some(title.trim().into());
+   682	                self.patch(state);
+   683	                Ok(())
+   684	            }
+   685	            Err(error) => {
+   686	                self.fail(&error);
+   687	                Err(error)
+   688	            }
+   689	        }
+   690	    }
+   691	
+   692	    /// Explicitly terminate this view's process independently of its UI lifetime.
+   693	    pub async fn close(&self) -> Result<(), String> {
+   694	        let _close_operation = self.close_lock.lock().await;
+   695	        if self.state.get_snapshot().phase == TerminalViewPhase::Closed {
+   696	            return Ok(());
+   697	        }
+   698	        self.patch(TerminalViewState {
+   699	            phase: TerminalViewPhase::Closing,
+   700	            writable: false,
+   701	            error: None,
+   702	            issue: None,
+   703	            ..self.state.get_snapshot()
+   704	        });
+   705	        self.detach();
+   706	        match self.remote.close(&self.session_id, &self.id).await {
+   707	            Ok(()) => {
+   708	                self.inventory.remove(&self.id);
+   709	                self.patch(TerminalViewState {
+   710	                    phase: TerminalViewPhase::Closed,
+   711	                    writable: false,
+   712	                    ..self.state.get_snapshot()
+   713	                });
+   714	                Ok(())
+   715	            }
+   716	            Err(error) => {
+   717	                self.fail(&error);
+   718	                Err(error)
+   719	            }
+   720	        }
+   721	    }
+   722	
+   723	    /// Stop Client work on plugin unload without closing Host terminals.
+   724	    pub async fn dispose(&self) {
+   725	        *self.mounted.lock().expect("terminal view mounted poisoned") = false;
+   726	        self.lifetime.abort("Terminal view disposed");
+   727	        self.detach();
+   728	    }
+   729	
+   730	    fn detach(&self) {
+   731	        if let Some(connection) = self
+   732	            .connection
+   733	            .lock()
+   734	            .expect("terminal view connection poisoned")
+   735	            .take()
+   736	        {
+   737	            connection.abort("Terminal attachment detached");
+   738	        }
+   739	        if let Some(task) = self
+   740	            .connector
+   741	            .lock()
+   742	            .expect("terminal view connector poisoned")
+   743	            .take()
+   744	        {
+   745	            task.abort();
+   746	        }
+   747	        if let Some(attachment) = self
+   748	            .attachment
+   749	            .lock()
+   750	            .expect("terminal view attachment poisoned")
+   751	            .take()
+   752	        {
+   753	            attachment
+   754	                .cancellation
+   755	                .abort("Terminal attachment detached");
+   756	        }
+   757	        self.pending_render
+   758	            .lock()
+   759	            .expect("terminal view render poisoned")
+   760	            .take();
+   761	        self.render_acknowledged.notify_waiters();
+   762	    }
+   763	
+   764	    async fn consume(
+   765	        self: Arc<Self>,
+   766	        mut receiver: dsh_prelude::tokio::sync::mpsc::Receiver<Result<TerminalFrame, String>>,
+   767	        attachment: Arc<ActiveAttachment>,
+   768	    ) -> AttachmentOutcome {
+   769	        let mut sequence = 0u64;
+   770	        let mut snapshot_seen = false;
+===== rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:770-850 =====
+   770	    /// Receive the baseline first, then ordered follower frames.
+   771	    pub async fn next(&self) -> Result<Option<TerminalFrame>, TerminalFollowerError> {
+   772	        if let Some(frame) = self
+   773	            .baseline
+   774	            .lock()
+   775	            .expect("terminal attachment baseline poisoned")
+   776	            .take()
+   777	        {
+   778	            return Ok(Some(frame));
+   779	        }
+   780	        self.follower.next(&self.cancellation).await
+   781	    }
+   782	
+   783	    /// Detach output and input without terminating the process, joining the in-flight input operation first.
+   784	    pub async fn detach(&self) {
+   785	        {
+   786	            let mut detached = self
+   787	                .detached
+   788	                .lock()
+   789	                .expect("terminal attachment state poisoned");
+   790	            if *detached {
+   791	                return;
+   792	            }
+   793	            *detached = true;
+   794	        }
+   795	        self.cancellation.abort("Terminal attachment detached");
+   796	        self.follower.close();
+   797	        {
+   798	            let mut state = self
+   799	                .terminal
+   800	                .state
+   801	                .lock()
+   802	                .expect("browser terminal state poisoned");
+   803	            state.followers.remove(&self.id);
+   804	            if state.controller == Some(self.id) {
+   805	                state.controller = None;
+   806	                drop(state);
+   807	                self.terminal.broadcast_state();
+   808	            }
+   809	        }
+   810	        let task = {
+   811	            let mut input_task = self
+   812	                .input_task
+   813	                .lock()
+   814	                .expect("terminal attachment input task poisoned");
+   815	            input_task.take()
+   816	        };
+   817	        if let Some(task) = task {
+   818	            let _ = task.await;
+   819	        }
+   820	    }
+   821	
+   822	    pub fn writable(&self) -> bool {
+   823	        self.terminal.writable(self.id)
+   824	    }
+   825	
+   826	    pub fn follower(&self) -> TerminalFollower {
+   827	        self.follower.clone()
+   828	    }
+   829	}
+   830	
+   831	impl Drop for TerminalAttachment {
+   832	    fn drop(&mut self) {
+   833	        self.cancellation.abort("Terminal attachment dropped");
+   834	        self.follower.close();
+   835	        let mut state = self
+   836	            .terminal
+   837	            .state
+   838	            .lock()
+   839	            .expect("browser terminal state poisoned");
+   840	        state.followers.remove(&self.id);
+   841	        if state.controller == Some(self.id) {
+   842	            state.controller = None;
+   843	        }
+   844	    }
+   845	}
+   846	
+   847	/// A live emulator marker tied to terminal screen-release validation.
+   848	pub struct TerminalScreenMark {
+   849	    terminal_state: Arc<Mutex<TerminalMutableState>>,
+   850	    mark: EmulatorMark,

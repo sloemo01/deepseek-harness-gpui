@@ -1,0 +1,43 @@
+  414	        self.draft
+  415	            .marked()
+  416	            .map(|range| self.draft.range_to_utf16(range))
+  417	    }
+  418	
+  419	    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+  420	        self.draft.finish_composition();
+  421	        cx.notify();
+  422	    }
+  423	
+  424	    fn replace_text_in_range(
+  425	        &mut self,
+  426	        range: Option<Range<usize>>,
+  427	        text: &str,
+  428	        _: &mut Window,
+  429	        cx: &mut Context<Self>,
+  430	    ) {
+  431	        let changed = self.draft.commit_text(range, text);
+  432	        self.edited(changed, cx);
+  433	    }
+  434	
+  435	    fn replace_and_mark_text_in_range(
+  436	        &mut self,
+  437	        range: Option<Range<usize>>,
+  438	        text: &str,
+  439	        selection: Option<Range<usize>>,
+  440	        _: &mut Window,
+  441	        cx: &mut Context<Self>,
+  442	    ) {
+  443	        let changed = self.draft.mark_text(range, text, selection);
+  444	        self.edited(changed, cx);
+  445	    }
+  446	
+  447	    fn bounds_for_range(
+  448	        &mut self,
+  449	        range: Range<usize>,
+  450	        _: Bounds<Pixels>,
+  451	        _: &mut Window,
+  452	        _: &mut Context<Self>,
+  453	    ) -> Option<Bounds<Pixels>> {
+  454	        let layout = self.layout.as_ref()?;
+  455	        let range = self.draft.range_from_utf16(range);
+  456	        let start = layout.position(range.start)?;

@@ -1,0 +1,9 @@
+{
+  "lane": "slash-enter-execution-residual",
+  "status": "fail",
+  "summary": "Exact-commit static oracle comparison revalidated all four fleet40 slash Enter defect classes at 2675a9d. D1 cold/failed catalog literal prompt leakage and D2 claimed-argument slash trigger hijack remain residual; D3 remains residual in changed stale-render/empty-menu form; D4 is narrowed because input-claim retention improved but detached bare-command Ok(false) admission misses remain silent. Runtime binaries were hash/mtime verified, but GUI runtime validation was blocked by continuous ownership of /tmp/dsh44-runtime-lock and no runtime behavior is inferred.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/slash-enter-execution-residual",
+  "defect_count": 4,
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "binary_built_at": ""
+}

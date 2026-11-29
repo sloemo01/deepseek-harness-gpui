@@ -1,0 +1,21 @@
+   330	   */
+   331	  canPickFiles(id: SessionId): boolean {
+   332	    const binding = this.sessions().binding(id)
+   333	    return binding !== undefined && this.shells.get(binding)?.canPickFiles() === true
+   334	  }
+   335	
+   336	  /**
+   337	   * Open the target composer's file dialog under its live intake policy.
+   338	   * @param id - target Session.
+   339	   */
+   340	  pickFiles(id: SessionId): void {
+   341	    const binding = this.sessions().binding(id)
+   342	    if (binding !== undefined) this.shells.get(binding)?.pickFiles()
+   343	  }
+   344	
+   345	  /**
+   346	   * Resolve the optional slash controller for composer chrome that launches
+   347	   * the shared candidate menu without typing a trigger.
+   348	   * @param id - session id.
+   349	   * @returns the resident controller, or undefined when no trigger provider is installed.
+   350	   */

@@ -1,0 +1,3 @@
+2026-11-29T05:23Z mkdir /tmp/dsh44-runtime-lock attempt: already owned by lane=right-sidebar-panels-residual pid=25858 acquired=2026-11-29T05:23:25Z; not stolen.
+2026-11-29T05:25:39Z recheck: still owned, now lane=prompt-error-cancel-surface pid=30854 acquired=2026-11-29T05:24:55Z; not stolen.
+No dsh/dsh-gpui/app process was launched by this lane. Static exact-commit evidence is conclusive for every fail/fixed classification below, so runtime interaction was not required; the lock was never acquired.

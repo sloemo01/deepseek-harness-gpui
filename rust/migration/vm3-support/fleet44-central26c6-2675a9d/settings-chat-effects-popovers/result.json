@@ -1,0 +1,126 @@
+{
+ "lane": "settings-chat-effects-popovers",
+ "status": "fail",
+ "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+ "central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+ "generated_at": "2026-11-29T05:37:34Z",
+ "binary": {
+  "built_at": "2026-11-29T05:19:43.209565+00:00",
+  "dsh_sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+  "dsh_gpui_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+  "launch_at": "2026-11-29T05:31:32Z",
+  "backend_ready_at": "2026-11-29T05:31:33Z",
+  "screenshot_window": "2026-11-29T05:31:43Z..2026-11-29T05:31:51Z"
+ },
+ "defect_count": 14,
+ "defects": [
+  {
+   "id": "F44-SCE-D1",
+   "severity": "high",
+   "title": "Transcript view setting still has no production transcript effect",
+   "fleet40_overlap": "residual: settings-appearance-effects D1"
+  },
+  {
+   "id": "F44-SCE-D2",
+   "severity": "high",
+   "title": "Collapse timing setting still has no production transcript effect",
+   "fleet40_overlap": "residual: settings-appearance-effects D2"
+  },
+  {
+   "id": "F44-SCE-D3",
+   "severity": "medium",
+   "title": "Folded replies setting still has no production transcript effect",
+   "fleet40_overlap": "residual: settings-appearance-effects D3"
+  },
+  {
+   "id": "F44-SCE-D4",
+   "severity": "medium",
+   "title": "Content font size still does not resize primary chat user/assistant Markdown rows",
+   "fleet40_overlap": "residual: settings-appearance-effects D4"
+  },
+  {
+   "id": "F44-SCE-D5",
+   "severity": "medium",
+   "title": "Code font size and code font family still do not affect primitive Markdown code",
+   "fleet40_overlap": "residual/changed: settings-appearance-effects D5; production now delegates to primitive renderer, but primitive renderer remains hardcoded"
+  },
+  {
+   "id": "F44-SCE-D6",
+   "severity": "low",
+   "title": "Comma-separated font fallback lists are collapsed to the first family",
+   "fleet40_overlap": "residual: settings-appearance-effects D6"
+  },
+  {
+   "id": "F44-SCE-D7",
+   "severity": "high",
+   "title": "Link opening setting still does not control assistant Markdown links; production links have no click handler",
+   "fleet40_overlap": "residual: settings-appearance-effects D7"
+  },
+  {
+   "id": "F44-SCE-D8",
+   "severity": "medium",
+   "title": "Chat settings rows still do not publish optimistic local values when clicked",
+   "fleet40_overlap": "residual: settings-appearance-effects D8"
+  },
+  {
+   "id": "F44-SCE-D9",
+   "severity": "medium",
+   "title": "Transcript and Enter-behavior mutations omit expectedRevision fencing",
+   "fleet40_overlap": "new at candidate scope (not called out in fleet40 artifacts)"
+  },
+  {
+   "id": "F44-SCE-D10",
+   "severity": "high",
+   "title": "Slash /permission popupSelect command surface is still absent from the GPUI shell",
+   "fleet40_overlap": "residual: settings-permission-popovers SPP-D1"
+  },
+  {
+   "id": "F44-SCE-D11",
+   "severity": "medium",
+   "title": "Risk confirmation is now modal-like, but it still lacks oracle modal focus semantics",
+   "fleet40_overlap": "changed/residual: settings-permission-popovers SPP-D3"
+  },
+  {
+   "id": "F44-SCE-D12",
+   "severity": "low",
+   "title": "Compact narrow-composer permission mode is still never enabled",
+   "fleet40_overlap": "residual: settings-permission-popovers SPP-D6"
+  },
+  {
+   "id": "F44-SCE-D13",
+   "severity": "low",
+   "title": "Settings permission errors are still appended below the row instead of replacing the row description in-place",
+   "fleet40_overlap": "residual: settings-permission-popovers SPP-D8"
+  },
+  {
+   "id": "F44-SCE-D14",
+   "severity": "critical",
+   "title": "Runtime permission catalog endpoint is unserved, leaving the Settings permission selector Unavailable",
+   "fleet40_overlap": "new regression versus fleet40 runtime baseline"
+  }
+ ],
+ "passes": [
+  "all checked settings copy/locale keys zero-diff",
+  "settings General row order",
+  "static permission outside-dismissal parity",
+  "static permission glyph/menu-row parity improvement",
+  "static settings permission authoritative-label parity",
+  "static risk-confirmation visual structure improvement"
+ ],
+ "runtime": "FAIL: permission catalog endpoint unserved/HTTP 404 in verified binary launch; menu interaction blocked. See runtime/runtime-observations.json.",
+ "artifacts": {
+  "matrix": "pass-fail-matrix.json",
+  "defects": "defects.json",
+  "evidence": "evidence.md",
+  "runtime": "runtime/runtime-observations.json",
+  "commands": "commands.log"
+ },
+ "temp_cleanup": [
+  "/tmp/dsh44-settings-chat-effects-static removed",
+  "/tmp/dsh44-settings-chat-effects-runtime removed",
+  "runtime lock released at 2026-11-29T05:31:52Z"
+ ],
+ "summary": "FAIL: settings copy/order are zero-diff and several fleet40 permission popover defects are source-fixed, but 14 defects remain. Runtime verified binary shows permissionPresets/catalog HTTP 404 (selector Unavailable); transcript/collapse/folded-replies settings still do not affect production rendering, font/link settings remain ineffective or partially unwired, chat settings lack oracle optimistic/revision semantics, /permission popupSelect is absent, and compact/error/modal-focus permission gaps remain.",
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/settings-chat-effects-popovers",
+ "binary_built_at": "2026-11-29T05:19:43.209565+00:00"
+}

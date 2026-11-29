@@ -1,0 +1,131 @@
+{
+  "lane": "attachment-picker-chips",
+  "generated_utc": "2026-11-29T05:33:35.874202Z",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "rows": [
+    {
+      "surface": "native picker entry exists and selects files",
+      "status": "pass_static",
+      "evidence": "File command action replaces the slash span and calls cx.prompt_for_paths with files=true,multiple=true (main.rs:12356-12358,11896-11940).",
+      "defects": []
+    },
+    {
+      "surface": "desktop pathful non-image picker classification",
+      "status": "fail",
+      "evidence": "all selected files are read as bytes and uploaded; no @/path reference insertion branch",
+      "defects": [
+        "APC-001"
+      ]
+    },
+    {
+      "surface": "File row availability in shared/free, locked/machine-busy, and subagent states",
+      "status": "fail",
+      "evidence": "synthetic row inserted unconditionally; action gate ignores canAcceptDrop/subagent state",
+      "defects": [
+        "APC-002"
+      ]
+    },
+    {
+      "surface": "File row exact label/icon presentation",
+      "status": "fail",
+      "evidence": "file omitted from localized label and glyph match tables",
+      "defects": [
+        "APC-009"
+      ]
+    },
+    {
+      "surface": "ordinary-session chip rail mounting",
+      "status": "pass_static",
+      "evidence": "AttachmentView is created/subscribed and supplied at InputBarSlot::Attachments (main.rs:5066-5085,18990-18993).",
+      "defects": []
+    },
+    {
+      "surface": "chip state projection for uploading/ready/error/refusal",
+      "status": "fail",
+      "evidence": "projection maps upload rows into rail Upload states, but store updates after a frame do not wake GPUI rendering",
+      "defects": [
+        "APC-004"
+      ]
+    },
+    {
+      "surface": "image preview lightbox presence and cleanup",
+      "status": "pass_static",
+      "evidence": "AttachmentView keeps preview/preview_loading and renders deferred lightbox when original is ready (view.rs:146-151,202-207,1235-1307).",
+      "defects": []
+    },
+    {
+      "surface": "chip removal",
+      "status": "pass_static",
+      "evidence": "rail Remove event calls remove_composer_attachment, which releases draft, removes id/upload row, and notifies (main.rs:5079-5084,11943-11951).",
+      "defects": []
+    },
+    {
+      "surface": "failed upload retry",
+      "status": "pass_with_defect",
+      "evidence": "rail Retry event calls retry_file_upload (main.rs:5076-5079,11953-11962), but stale progress from superseded operations can overwrite replacement state",
+      "defects": [
+        "APC-005"
+      ]
+    },
+    {
+      "surface": "continuable-subagent image admission mode",
+      "status": "fail",
+      "evidence": "create_drafts hard-codes upload_images=true even though oracle passes ordinary=false for every subagent",
+      "defects": [
+        "APC-003"
+      ]
+    },
+    {
+      "surface": "send gate while uploads are pending/failed",
+      "status": "pass_static",
+      "evidence": "draft_uploads_pending exactly mirrors owner derivation for file rows and upload-backed image rows (input_bar.rs:425-437).",
+      "defects": []
+    },
+    {
+      "surface": "service admission of non-ready image upload rows",
+      "status": "fail",
+      "evidence": "non-ready upload-backed image falls back to inline encoding instead of throwing",
+      "defects": [
+        "APC-006"
+      ]
+    },
+    {
+      "surface": "prompt echo/admission/retire ownership lifecycle",
+      "status": "fail",
+      "evidence": "serialize-before-echo, no next paint, no retire settlement, direct removal after admission",
+      "defects": [
+        "APC-007"
+      ]
+    },
+    {
+      "surface": "shared/free prompt/cancel/upload access states",
+      "status": "fail",
+      "evidence": "upload access is live-refreshed, but prompt/cancel denial are hard-coded false and cannot omit denied Send/Stop chrome",
+      "defects": [
+        "APC-008"
+      ]
+    },
+    {
+      "surface": "unknown-total progress presentation",
+      "status": "pass_static",
+      "evidence": "Rust uses animated indeterminate progress bar when total is None; fleet40 static-bar defect is fixed.",
+      "defects": []
+    },
+    {
+      "surface": "refusal explanation pinning",
+      "status": "fail",
+      "evidence": "hover-only GPUI tooltip; no openOnClick/pinned equivalent",
+      "defects": [
+        "APC-010"
+      ]
+    },
+    {
+      "surface": "preview lightbox keyboard focus/modal trap",
+      "status": "fail",
+      "evidence": "Rust focuses preview container and lacks Tab trap; oracle focuses close control and traps Tab",
+      "defects": [
+        "APC-011"
+      ]
+    }
+  ]
+}

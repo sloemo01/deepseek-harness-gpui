@@ -1,0 +1,36 @@
+{
+  "captured_at": "2026-11-29T05:32:40.744620Z",
+  "files": [
+    {
+      "path": "sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-85e84d51-f772-4737-8698-725adcb58251/session.lock",
+      "size": 0
+    },
+    {
+      "path": "sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-85e84d51-f772-4737-8698-725adcb58251/session.v4.jsonl.zstd",
+      "size": 2608
+    },
+    {
+      "path": "settings.json",
+      "size": 1646
+    },
+    {
+      "path": "workspace/global.json",
+      "size": 211
+    },
+    {
+      "path": "workspace/records/85327001-f406-4211-b8cc-946191a5c836.json",
+      "size": 265
+    }
+  ],
+  "round": "round2-before-quit",
+  "selection": {
+    "exists": true,
+    "parsed": {
+      "sessionId": "session-85e84d51-f772-4737-8698-725adcb58251"
+    },
+    "path": "/tmp/dsh44-workspace-relaunch-autoselect-runtime/instance/client-local-storage.json",
+    "raw": {
+      "dsh.sessions.current": "{\"sessionId\":\"session-85e84d51-f772-4737-8698-725adcb58251\"}"
+    }
+  }
+}

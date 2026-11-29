@@ -1,0 +1,76 @@
+{
+  "endpoint": "commands/list",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "commands-catalog-list-1",
+    "method": "commands/list",
+    "payload": {
+      "args": {
+        "agentId": "session-1f39d4a0-95d8-4088-86dd-51b0d56c612a"
+      }
+    }
+  },
+  "started_at": "2026-11-29T05:33:41.070421Z",
+  "finished_at": "2026-11-29T05:33:41.070886Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "1035",
+    "date": "Sun, 29 Nov 2026 05:33:41 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"commands-catalog-list-1\",\"result\":{\"ok\":true,\"value\":[{\"definitionId\":\"@deepseek-ai/dsh-command-compact\",\"name\":\"compact\",\"description\":\"Compact older conversation history\"},{\"definitionId\":\"@deepseek-ai/dsh-session-log-export\",\"name\":\"export\",\"description\":\"Download this Session log as a ZIP archive\"},{\"definitionId\":\"@deepseek-ai/dsh-command-feedback\",\"name\":\"feedback\",\"description\":\"Record feedback about this session\",\"input\":{\"hint\":\"<text>\"}},{\"definitionId\":\"@deepseek-ai/dsh-command-goal\",\"name\":\"goal\",\"description\":\"Set or view the goal for a long-running task\",\"input\":{\"hint\":\"[<objective>|clear|edit <objective>|pause|resume]\",\"attachments\":true}},{\"definitionId\":\"@deepseek-ai/dsh-permission-presets\",\"name\":\"permission\",\"description\":\"Switch the permission preset (sandbox mode + approval policy)\",\"input\":{\"hint\":\"<preset>\"}},{\"definitionId\":\"@deepseek-ai/dsh-plan-mode\",\"name\":\"plan\",\"description\":\"Enter or leave plan mode\",\"input\":{\"hint\":\"[off|message]\",\"attachments\":true}}]}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "commands-catalog-list-1",
+    "result": {
+      "ok": true,
+      "value": [
+        {
+          "definitionId": "@deepseek-ai/dsh-command-compact",
+          "name": "compact",
+          "description": "Compact older conversation history"
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-session-log-export",
+          "name": "export",
+          "description": "Download this Session log as a ZIP archive"
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-command-feedback",
+          "name": "feedback",
+          "description": "Record feedback about this session",
+          "input": {
+            "hint": "<text>"
+          }
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-command-goal",
+          "name": "goal",
+          "description": "Set or view the goal for a long-running task",
+          "input": {
+            "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+            "attachments": true
+          }
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-permission-presets",
+          "name": "permission",
+          "description": "Switch the permission preset (sandbox mode + approval policy)",
+          "input": {
+            "hint": "<preset>"
+          }
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-plan-mode",
+          "name": "plan",
+          "description": "Enter or leave plan mode",
+          "input": {
+            "hint": "[off|message]",
+            "attachments": true
+          }
+        }
+      ]
+    }
+  }
+}

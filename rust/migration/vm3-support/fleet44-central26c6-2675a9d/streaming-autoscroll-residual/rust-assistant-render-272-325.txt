@@ -1,0 +1,54 @@
+   272	pub fn render_assistant_markdown(
+   273	    key: &str,
+   274	    blocks: &[AssistantBlock],
+   275	    streaming: bool,
+   276	    interrupted: bool,
+   277	    group_part: Option<&str>,
+   278	    reasoning_hidden: bool,
+   279	    settled_reasoning_preview: bool,
+   280	    reasoning_open: impl Fn(usize) -> bool,
+   281	    reasoning_toggle: impl Fn(usize) -> RowCallback,
+   282	    render_images: impl Fn(usize, &[Value]) -> AnyElement,
+   283	    markdown_links: Option<&MarkdownLinkHandler>,
+   284	    content_font_delta: f32,
+   285	    locale: Locale,
+   286	    cx: &App,
+   287	) -> AnyElement {
+   288	    let Some(items) = assistant_markdown_items(blocks, streaming, interrupted, group_part) else {
+   289	        return div().into_any_element();
+   290	    };
+   291	    let palette = cx.theme().palette;
+   292	    let gap = if group_part == Some("reasoning") {
+   293	        4.0
+   294	    } else {
+   295	        16.0
+   296	    };
+   297	    let mut body = div()
+   298	        .flex()
+   299	        .flex_col()
+   300	        .gap(px(gap))
+   301	        .min_w_0()
+   302	        .text_size(px(14.0 + content_font_delta))
+   303	        .line_height(px(24.0 + content_font_delta))
+   304	        .text_color(palette.alias_label_primary);
+   305	    for item in items {
+   306	        match item {
+   307	            AssistantMarkdownItem::Text { text, .. } => {
+   308	                body = body.child(markdown_document(&text, markdown_links, cx));
+   309	            }
+   310	            AssistantMarkdownItem::Reasoning {
+   311	                index,
+   312	                text,
+   313	                running,
+   314	            } => {
+   315	                if !reasoning_hidden {
+   316	                    let open = reasoning_open(index);
+   317	                    let model = reasoning_row_model(text, running, open, settled_reasoning_preview);
+   318	                    body = body.child(render_reasoning_row(
+   319	                        &format!("{key}-{index}"),
+   320	                        &model,
+   321	                        false,
+   322	                        None,
+   323	                        reasoning_toggle(index),
+   324	                        locale,
+   325	                        cx,

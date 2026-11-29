@@ -1,0 +1,107 @@
+{
+  "matrix": [
+    {
+      "check": "candidate-exact-commit-source",
+      "status": "pass",
+      "evidence": "all Rust citations read with git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1; no checkout/branch mutation"
+    },
+    {
+      "check": "runtime-manifest-freshness",
+      "status": "pass",
+      "evidence": "manifest candidate_commit exact; sha256/size/mtime match; binary built at 2026-11-29T05:19:43.209565+00:00"
+    },
+    {
+      "check": "serialized-runtime-launch",
+      "status": "blocked",
+      "evidence": "logs/runtime-capture.log and runtime-lock-contention.json; shared lock continuously owned by other lanes; no dsh/dsh-gpui process launched"
+    },
+    {
+      "check": "sidebar-files-locale-dictionary-parity",
+      "status": "pass",
+      "evidence": "sidebar-files-locale-diff.json: 424 keys per locale, zero diff over 8 locales"
+    },
+    {
+      "check": "rendered-file-search-keys-present",
+      "status": "pass",
+      "evidence": "rendered-key-matrix.json"
+    },
+    {
+      "check": "unicode-input-and-ime",
+      "status": "fail",
+      "defect": "D1",
+      "overlap": "residual"
+    },
+    {
+      "check": "empty-state-filter-explanations",
+      "status": "fail",
+      "defect": "D2",
+      "overlap": "residual"
+    },
+    {
+      "check": "incomplete-versus-truncated-status",
+      "status": "fail",
+      "defect": "D3",
+      "overlap": "residual"
+    },
+    {
+      "check": "localized-search-failure-and-retry",
+      "status": "fail",
+      "defect": "D4",
+      "overlap": "residual"
+    },
+    {
+      "check": "locale-owned-workspace-files-copy",
+      "status": "fail",
+      "defect": "D5",
+      "overlap": "residual/changed"
+    },
+    {
+      "check": "per-directory-empty-hidden-truncation-notes",
+      "status": "fail",
+      "defect": "D6",
+      "overlap": "residual"
+    },
+    {
+      "check": "noWorkspace-localized-state",
+      "status": "fail",
+      "defect": "D7",
+      "overlap": "residual"
+    },
+    {
+      "check": "result-count-semantics",
+      "status": "fail",
+      "defect": "D8",
+      "overlap": "residual"
+    },
+    {
+      "check": "locale-fallback-and-interpolation-semantics",
+      "status": "fail",
+      "defect": "D9",
+      "overlap": "residual"
+    },
+    {
+      "check": "nested-row-fill-geometry",
+      "status": "fail",
+      "defect": "D10",
+      "overlap": "new"
+    },
+    {
+      "check": "natural-sibling-ordering",
+      "status": "fail",
+      "defect": "D11",
+      "overlap": "new"
+    },
+    {
+      "check": "backend-search-contract-parity",
+      "status": "fail",
+      "defect": "D12",
+      "overlap": "new"
+    }
+  ],
+  "totals": {
+    "pass": 4,
+    "fail": 12,
+    "blocked": 1
+  },
+  "runtime": "blocked_by_shared_lock_before_launch"
+}

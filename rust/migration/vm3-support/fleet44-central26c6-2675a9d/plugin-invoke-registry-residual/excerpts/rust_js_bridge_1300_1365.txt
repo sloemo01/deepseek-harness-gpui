@@ -1,0 +1,66 @@
+  1300	        // 5. Activate the JS plugin in the isolated bridge backend.
+  1301	        let activation = facade
+  1302	            .bridge()
+  1303	            .activate_plugin(&resolved_spec, &scope)
+  1304	            .await?;
+  1305	
+  1306	        if std::env::var_os("DSH_TRACE_JS_ACTIVATIONS").is_some() {
+  1307	            tracing::info!(
+  1308	                plugin_id = %self.spec.id,
+  1309	                specifier = %self.spec.specifier,
+  1310	                activation_id = %activation.activation_id,
+  1311	                effects = activation.effect_count,
+  1312	                provided = activation.provided_services.len(),
+  1313	                tools = activation.tool_captures.len(),
+  1314	                routes = activation.web_route_captures.len(),
+  1315	                index_taps = activation.web_index_tap_captures.len(),
+  1316	                "js plugin activated"
+  1317	            );
+  1318	        }
+  1319	        // 6. Register JS disposal immediately as a native Cordis effect BEFORE any fallible
+  1320	        //    service publication, so collisions or later errors roll back the JS activation LIFO.
+  1321	        let dispose_bridge = facade.bridge().clone();
+  1322	        let activation_id = activation.activation_id.clone();
+  1323	        let dispose_plugin_id = self.spec.id.clone();
+  1324	        ctx.effect(move || async move {
+  1325	            if std::env::var_os("DSH_TRACE_JS_ACTIVATIONS").is_some() {
+  1326	                tracing::info!(plugin_id = %dispose_plugin_id, activation_id = %activation_id, "js plugin disposed");
+  1327	            }
+  1328	            if let Err(err) = dispose_bridge.dispose_plugin(&activation_id).await {
+  1329	                tracing::error!(%err, "failed to dispose JS plugin activation");
+  1330	            }
+  1331	        })?;
+  1332	
+  1333	        // 7. Mirror captured native-service registrations. In the oracle the
+  1334	        //    registration commits inside `apply` itself, so a mirror failure
+  1335	        //    must fail the activation and roll the JS side back through the
+  1336	        //    effect installed above. When no mirror is mounted the captures
+  1337	        //    stay inside the worker and tools remain unreachable natively;
+  1338	        //    that composition gap is loud in boot diagnostics rather than here.
+  1339	        if !activation.tool_captures.is_empty()
+  1340	            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+  1341	        {
+  1342	            for capture in &activation.tool_captures {
+  1343	                mirror
+  1344	                    .0
+  1345	                    .mirror_tool(capture, facade.bridge().clone())
+  1346	                    .map_err(anyhow::Error::msg)?;
+  1347	            }
+  1348	        }
+  1349	        if let Some(mirror) =
+  1350	            ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+  1351	        {
+  1352	            // Dynamic oracle registrations do not all occur inside activation:
+  1353	            // deferred inject callbacks and later service-binding events can
+  1354	            // register routes after the activation frame serializes. Arm the
+  1355	            // bridge-side topology sink before any post-activation worker frame
+  1356	            // can arrive; initial captures below remain atomic with activation.
+  1357	            facade
+  1358	                .bridge()
+  1359	                .set_web_route_mirror(mirror.0.clone(), facade.bridge().clone());
+  1360	            for capture in &activation.web_route_captures {
+  1361	                mirror
+  1362	                    .0
+  1363	                    .mirror_route(capture, facade.bridge().clone())
+  1364	                    .map_err(anyhow::Error::msg)?;
+  1365	            }

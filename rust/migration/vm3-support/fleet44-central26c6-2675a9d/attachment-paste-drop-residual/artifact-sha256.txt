@@ -1,0 +1,13 @@
+64d4187275443add1d498626f742845a3b1996259ee9103cf0f0180a3a4c2131  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/binary-verification.json
+3163203959cd116ebc8f4db7502eb48f9a9688d2bb9e01a83eaa5b2affe23da7  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/binary-verification.log
+6bbea2aed86739caed0793d436be6f6d48dad5911567efe071b01b20749f191b  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/commands.txt
+1cfec81ac666ab1bb507b69cef7cdbb4fd86ce4ad738a6357a9dce9631a06767  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/evidence.md
+ede7f1609e6f87e13f620ca090e4ca61c48e16a2002f32d738973425d465b9f0  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/extract-evidence.sh
+4a5ce61e5ad410cdef4773499156a6c710352f6b3097e70341bbc456eadf451b  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/integration-grep.txt
+20cfc68baeb8a91aa1449c255674a414e77f6eae636f259f15eb7589507c82a3  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/oracle-excerpts.txt
+cc403a6cd8cfa29338218cc6407ff8e98f262f665576a76101fb762b690ee670  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/pass-fail-matrix.json
+f67a2f2e0f58efd11b6bdf40a3977cd33d080e4de82d616f4f4774f6410528ec  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/result.json
+2143a47c2a7d8a6004ca75017fccac66588393865cf2f10c80d59de4df4b2cc8  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/revision-facts.txt
+691c5068a3bb980e87ffa2e7e61c988ca6009aa1225294aed5110634d784bb2c  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/runtime-lock.log
+61056f4e2b80da929da29f151adf9fa88a4b2182546cf53ac3175f624f2765c8  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/rust-excerpts.txt
+a8499d78630eb0db46c8ac9e2b75359c3f844e90d16b0c2024c9f6b4df422a17  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual/static-capture-timestamp.txt

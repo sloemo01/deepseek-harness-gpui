@@ -1,0 +1,10 @@
+static-diff-check utc=2026-11-29T05:27:16Z
+unchanged rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+unchanged rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs
+unchanged rust/crates/subprocess/subprocess/src/execution.rs
+unchanged rust/crates/session/working-directory/src/units/u030c/service.rs
+unchanged rust/crates/shell/shell-env/src/units/u114a/mod.rs
+candidate commit:
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 2026-11-28T21:19:30-08:00 Fix central26 integration compile validation
+oracle commit:
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96 2026-11-22T16:50:28+08:00 Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2

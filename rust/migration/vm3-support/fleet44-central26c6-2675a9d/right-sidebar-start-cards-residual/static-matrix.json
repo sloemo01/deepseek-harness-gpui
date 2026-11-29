@@ -1,0 +1,88 @@
+{
+  "generated_at": "2026-11-29T05:24:26Z",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "baseline_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "region_identity": "guide composition region (let mut guide .. guide.child(more_card)), open_dock_page, and post-more tail are byte-identical between baseline and candidate (diff verified)",
+  "rows": [
+    {
+      "id": "static.card-order",
+      "check": "Guide card order: Workspace files, New terminal, Browser, More tools",
+      "oracle": "files order 10 (packages/client/ui-sidebar-files/src/client/definition.tsx:34), terminal order 20 (packages/client/ui-sidebar-terminal/src/client/index.ts:74), browser order 30 (packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25), then More menu (GuideBody.tsx:143-173)",
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:16241-16331 files card then terminal card; no browser card anywhere; more card at 16332-16452",
+      "result": "fail",
+      "note": "browser card absent -> D1 residual"
+    },
+    {
+      "id": "static.browser-card",
+      "check": "Browser card presence with artwork/title/description",
+      "oracle": "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25 guide entry id 'new' order 30",
+      "candidate": "no guide-entry-browser in main.rs; GUIDE_BROWSER_ARTWORK_SVG used only for tab icon (15439); open_browser_page exists (13780) but unreachable from guide except More menu",
+      "result": "fail",
+      "note": "D1 residual"
+    },
+    {
+      "id": "static.files-shortcut-chip",
+      "check": "Workspace files chip reflects live shortcut catalog",
+      "oracle": "GuideBody.tsx:156 shortcut=shortcuts.find(id===entry.commandId); desktop:macos workspace.files = primary KeyP (ui-sidebar-files/src/client/index.ts:133-139)",
+      "candidate": "hardcoded ['\u2325','\u2318','P'] / ['Ctrl','Alt','P'] at main.rs:16232-16236; actual rust binding is secondary-shift-f (20972,20993)",
+      "result": "fail",
+      "note": "D2 residual"
+    },
+    {
+      "id": "static.overflow-safe-center",
+      "check": "Scrollable guide uses safe centering fallback",
+      "oracle": "GuideBody.module.css:16 justify-content: safe center",
+      "candidate": "plain .justify_center() at main.rs:16026 on terminal-guide-scroll",
+      "result": "fail",
+      "note": "D3 residual"
+    },
+    {
+      "id": "static.guide-close-on-open",
+      "check": "Opening an existing page also closes the guide",
+      "oracle": "GuideBody.tsx:137-140 open() always calls tab.actions.close() after openTab(replaceTab)",
+      "candidate": "open_dock_page early-returns at main.rs:13749-13753 selecting existing tab without closing guide",
+      "result": "fail",
+      "note": "D4 residual"
+    },
+    {
+      "id": "static.card-geometry",
+      "check": "Card geometry: 380px width, min-height 56px, px20/py14, gap 14, radius xl, border 0.5",
+      "oracle": "GuideBody.module.css entry rules",
+      "candidate": "main.rs:16242-16258 identical values",
+      "result": "pass",
+      "note": "byte-identical region to fleet40 baseline"
+    },
+    {
+      "id": "static.hero",
+      "check": "56px compass hero + 16px margin",
+      "oracle": "GuideBody.module.css .hero; ShippedGuide",
+      "candidate": "main.rs:16032-16044",
+      "result": "pass"
+    },
+    {
+      "id": "static.trailing-lift",
+      "check": "guide::after 10% collapsible lift",
+      "oracle": "GuideBody.module.css:27-30",
+      "candidate": "main.rs post-more tail (16453+) identical to fleet40 which matched",
+      "result": "pass"
+    },
+    {
+      "id": "static.gap-padding",
+      "check": "14px gap, 24px horizontal / 14px vertical padding, overflow-y scroll",
+      "oracle": "GuideBody.module.css:11-21",
+      "candidate": "main.rs:16027-16031",
+      "result": "pass"
+    },
+    {
+      "id": "static.more-menu",
+      "check": "More tools menu anchors below card end-aligned, min card width",
+      "oracle": "GuideMoreMenu GuideBody.tsx:101-114",
+      "candidate": "main.rs:16384-16451; entries empty array (menu_entries: 0) - oracle entries derive from registered kinds",
+      "result": "pass",
+      "note": "menu content population divergence tracked by plugin lanes; not a card defect here"
+    }
+  ],
+  "pass_count": 5,
+  "fail_count": 5
+}

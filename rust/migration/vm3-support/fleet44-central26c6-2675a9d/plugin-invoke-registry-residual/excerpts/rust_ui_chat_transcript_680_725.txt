@@ -1,0 +1,46 @@
+   680	                            progress: None,
+   681	                            manual: true,
+   682	                            fallback_summary: outcome_text,
+   683	                        });
+   684	                    } else {
+   685	                        let name = data
+   686	                            .and_then(|data| data.get("name"))
+   687	                            .and_then(serde_json::Value::as_str)
+   688	                            .map(str::to_owned);
+   689	                        let outcome = data.and_then(|data| data.get("outcome"));
+   690	                        let outcome_present = outcome.is_some_and(|value| !value.is_null());
+   691	                        let success = outcome
+   692	                            .and_then(|outcome| outcome.get("success"))
+   693	                            .and_then(serde_json::Value::as_bool)
+   694	                            .unwrap_or(false);
+   695	                        let text = outcome
+   696	                            .and_then(|outcome| outcome.get("text"))
+   697	                            .and_then(serde_json::Value::as_str)
+   698	                            .map(str::to_owned);
+   699	                        let compact = name.as_deref() == Some("compact");
+   700	                        let summary = if !outcome_present {
+   701	                            if compact {
+   702	                                t(lang, "message.compaction.running", &[])
+   703	                            } else {
+   704	                                t(lang, "command.running", &[])
+   705	                            }
+   706	                        } else {
+   707	                            text.clone().unwrap_or_else(|| {
+   708	                                if success {
+   709	                                    t(lang, "command.done", &[])
+   710	                                } else {
+   711	                                    t(lang, "command.failed", &[])
+   712	                                }
+   713	                            })
+   714	                        };
+   715	                        out(Row::Command {
+   716	                            seq,
+   717	                            title: name.unwrap_or_else(|| t(lang, "command.title", &[])),
+   718	                            summary,
+   719	                            state: if !outcome_present {
+   720	                                "running".into()
+   721	                            } else if success {
+   722	                                "ok".into()
+   723	                            } else {
+   724	                                "error".into()
+   725	                            },

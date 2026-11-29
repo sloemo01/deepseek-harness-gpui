@@ -1,0 +1,33 @@
+main.rs imports proving integrated u165c WorkspaceBrowser (lines 315-320):
+use dsh_client_ui_workspace::units::u165c::ordering::{
+    OrderingInputs, active_session_orders, ordered_flat_sessions, ordered_ungrouped_sessions,
+    ordered_workspace_sessions, ungrouped_member_ids,
+};
+use dsh_client_ui_workspace::units::u165c::{
+    BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
+
+main.rs construction/use evidence:
+        let workspace_view_store = WorkspaceViewStore::new();
+        let workspace_snapshot = BrowserSnapshot {
+            wide: true,
+            group_by: SessionGroupBy::Workspace,
+            order_by: workspace_view_store.state().order_by,
+            archived_filter: workspace_view_store.state().archived_filter,
+            directory_flow_available: true,
+            search_result_limit: api::SESSION_SEARCH_RESULT_LIMIT,
+            ..BrowserSnapshot::default()
+        };
+        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+        let mut right_controller = SidebarRightController::new("local-session");
+        right_controller.hide();
+        let initial_backend_revision = runtime.read(cx).backend_revision;
+        let launch_backend_error = host_bridge.backend_error.clone();
+                                .flex_1()
+                                .min_h_0()
+                                .w(px((width - 22.0).max(0.0)))
+                                .when_some(workspace_notice, |column, notice| column.child(notice))
+                                .child(self.workspace_browser.clone()),
+                        ),
+                )
+                .child(self.account_ui.read(cx).render_notices())
+                .child({

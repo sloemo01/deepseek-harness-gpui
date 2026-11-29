@@ -1,0 +1,86 @@
+                duration,
+                message_count: facts.map(|facts| facts.message_count),
+                tool_call_count: facts.map(|facts| facts.tool_call_count),
+                subagent_count: facts.map(|facts| facts.subagent_count),
+            })
+        })
+        .collect()
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+struct NativeCommandInputDescriptor {
+    hint: String,
+    #[serde(default)]
+    attachments: bool,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+struct NativeCommandDescriptor {
+    #[serde(default, rename = "definitionId")]
+    definition_id: Option<String>,
+    name: String,
+    description: String,
+    input: Option<NativeCommandInputDescriptor>,
+}
+
+/// First-party command identity aliases exactly as `commands/builtin.ts` publishes them.
+fn native_builtin_command_name(descriptor: &NativeCommandDescriptor) -> Option<&'static str> {
+    match descriptor.definition_id.as_deref() {
+        Some("@deepseek-ai/dsh-command-goal") => Some("goal"),
+        Some("@deepseek-ai/dsh-plan-mode") => Some("plan"),
+        Some("@deepseek-ai/dsh-command-feedback") => Some("feedback"),
+        Some("@deepseek-ai/dsh-command-compact") => Some("compact"),
+        Some("@deepseek-ai/dsh-permission-presets") => Some("permission"),
+        Some("@deepseek-ai/dsh-session-log-export") => Some("export"),
+        _ => None,
+    }
+}
+
+fn native_builtin_token(name: &str, localized: bool) -> Option<&'static str> {
+    match (name, localized) {
+        ("goal", false) => Some("goal"),
+        ("plan", false) => Some("plan"),
+        ("feedback", false) => Some("feedback"),
+        ("compact", false) => Some("compact"),
+        ("permission", false) => Some("permission"),
+        ("export", false) => Some("export"),
+        ("goal", true) => Some("目标"),
+        ("plan", true) => Some("计划"),
+        ("feedback", true) => Some("反馈"),
+        ("compact", true) => Some("压缩"),
+        ("permission", true) => Some("权限"),
+        ("export", true) => Some("导出"),
+        _ => None,
+    }
+}
+
+/// Port of `resolveCommand`: an exact scoped command name wins; English and
+/// Simplified Chinese first-party aliases then resolve through definitionId.
+fn resolve_native_command<'a>(
+    token: &str,
+    descriptors: &'a [NativeCommandDescriptor],
+) -> Option<&'a NativeCommandDescriptor> {
+    if let Some(exact) = descriptors
+        .iter()
+        .find(|descriptor| descriptor.name == token)
+    {
+        return Some(exact);
+    }
+    let builtin = [
+        "goal",
+        "plan",
+        "feedback",
+        "compact",
+        "permission",
+        "export",
+    ]
+    .into_iter()
+    .find(|name| {
+        native_builtin_token(name, false) == Some(token)
+            || native_builtin_token(name, true) == Some(token)
+    })?;
+    descriptors
+        .iter()
+        .find(|descriptor| native_builtin_command_name(descriptor) == Some(builtin))
+}
+

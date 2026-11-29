@@ -1,0 +1,10 @@
+lock_wait_start=2026-11-29T05:29:54Z
+lock_acquired=false
+lock_retry_start=2026-11-29T05:32:56Z
+lock_retry_acquired=true
+lock_retry_acquired_at=2026-11-29T05:33:03Z
+driver_exit=1
+driver_finished_at=2026-11-29T05:33:04Z
+lock_released_at=2026-11-29T05:33:04Z
+lock_retry2_start=2026-11-29T05:33:39Z
+lock_retry2_abandoned_at=2026-11-29T05:39:36Z reason=static-validation-deadline persistent fleet lock contention

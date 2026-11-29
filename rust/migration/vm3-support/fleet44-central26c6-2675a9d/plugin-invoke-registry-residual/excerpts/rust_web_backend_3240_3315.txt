@@ -1,0 +1,76 @@
+  3240	                    .clone();
+  3241	                if let Some(broker) = broker {
+  3242	                    broker.publish_notification(
+  3243	                        "api-session/status",
+  3244	                        vec![json!(session_id.as_str()), json!(running)],
+  3245	                    );
+  3246	                }
+  3247	            },
+  3248	        );
+  3249	    }
+  3250	
+  3251	    fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
+  3252	        self.command_serving.lock().expect("poisoned").clone()
+  3253	    }
+  3254	
+  3255	    async fn resolve_command_agent(&self, agent_id: &str) -> Result<(), RemoteFailure> {
+  3256	        CommandAgentResolver::resolve_agent(&self.agent_host, agent_id)
+  3257	            .await
+  3258	            .map(|_| ())
+  3259	            .map_err(|error| failure_with_details(&error.code, error.message, error.details))
+  3260	    }
+  3261	
+  3262	    /// Execute one oracle slash command against the resolved live/cold-resumed
+  3263	    /// Agent. The interaction-command runtime owns parsing, durable run/done
+  3264	    /// pairing, attachment admission, and settlement; this host layer only
+  3265	    /// bridges identity, cancellation, and wire errors.
+  3266	    async fn commands_execute(
+  3267	        &self,
+  3268	        agent_id: String,
+  3269	        line: String,
+  3270	        submitted_attachments: Vec<CommandSubmitAttachment>,
+  3271	        cancellation: dsh_api_gateway::units::u001::types::CancelToken,
+  3272	    ) -> Result<Value, RemoteFailure> {
+  3273	        CommandAgentResolver::resolve_agent(&self.agent_host, &agent_id)
+  3274	            .await
+  3275	            .map_err(|error| failure_with_details(&error.code, error.message, error.details))?;
+  3276	        let id = CoreSessionId::from(agent_id.as_str());
+  3277	        let live_agent = self.agent_host.live_registry().get(&id).ok_or_else(|| {
+  3278	            failure(
+  3279	                "commands/agent-unavailable",
+  3280	                "activated agent missing from live registry",
+  3281	            )
+  3282	        })?;
+  3283	        let agent = Arc::new(BackendCommandAgent::new(live_agent));
+  3284	        let (controller, signal) = CommandAbortController::new();
+  3285	        tokio::spawn(async move {
+  3286	            cancellation.wait().await;
+  3287	            controller.abort(cancellation.reason());
+  3288	        });
+  3289	        let execution = self
+  3290	            .command_runtime
+  3291	            .execute(agent, &line, &submitted_attachments, &signal)
+  3292	            .await
+  3293	            .map_err(|error| {
+  3294	                if error.is_abort() {
+  3295	                    failure("commands/aborted", error.message)
+  3296	                } else {
+  3297	                    failure("commands/execute-failed", error.message)
+  3298	                }
+  3299	            })?;
+  3300	        encode(execution)
+  3301	    }
+  3302	
+  3303	    /// The backend-owned slash-command registry. Mirrors the oracle
+  3304	    /// `commands` service: one runtime every command plugin registers into.
+  3305	    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+  3306	        self.command_runtime.clone()
+  3307	    }
+  3308	
+  3309	    /// Stable runtime token for one session id. Tokens are never reused across
+  3310	    /// distinct sessions, so watermark cells of different sessions cannot
+  3311	    /// alias; the maps grow only with the number of distinct sessions served,
+  3312	    /// which the durable session set already bounds.
+  3313	    fn projection_token(&self, session_id: &str) -> u64 {
+  3314	        let mut tokens = self.projection_tokens.lock().expect("poisoned");
+  3315	        if let Some(token) = tokens.get(session_id) {

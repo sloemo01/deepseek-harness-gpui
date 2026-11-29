@@ -1,0 +1,439 @@
+16018:         } else {
+16019:             let description = terminal_copy(cx, "description", &[]);
+16020:             let terminal_entry_title = terminal_copy(cx, "new", &[]);
+16021:             let mut guide = div()
+16022:                 .flex()
+16023:                 .flex_col()
+16024:                 .flex_1()
+16025:                 .items_center()
+16026:                 .justify_center()
+16027:                 .gap(px(14.0))
+16028:                 .px(px(24.0))
+16029:                 .py(px(14.0))
+16030:                 .id("terminal-guide-scroll")
+16031:                 .overflow_y_scroll()
+16032:                 .child(
+16033:                     div()
+16034:                         .flex_none()
+16035:                         .w(px(56.0))
+16036:                         .h(px(56.0))
+16037:                         .mb(px(16.0))
+16038:                         .text_color(p.specific_guide_hero)
+16039:                         .child(inline_svg_current_color(
+16040:                             GUIDE_COMPASS_SVG,
+16041:                             56.0,
+16042:                             p.specific_guide_hero,
+16043:                         )),
+16044:                 );
+16045: 
+16046:             let trigger = div()
+16047:                 .id("terminal-shell-menu-trigger")
+16048:                 .flex_none()
+16049:                 .w(px(20.0))
+16050:                 .h(px(20.0))
+16051:                 .items_center()
+16052:                 .justify_center()
+16053:                 .rounded(px(4.0))
+16054:                 .cursor_pointer()
+16055:                 .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16056:                 .on_click(cx.listener(|this, _, _, cx| {
+16057:                     cx.stop_propagation();
+16058:                     if this.terminal_shell_menu_open {
+16059:                         this.close_terminal_shell_menu();
+16060:                     } else {
+16061:                         this.terminal_shell_menu_open = true;
+16062:                         this.request_terminal_shells(cx);
+16063:                     }
+16064:                     cx.notify();
+16065:                 }))
+16066:                 .child(
+16067:                     icon("chevron-down-outline")
+16068:                         .size(14.0)
+16069:                         .color(p.alias_label_tertiary),
+16070:                 );
+16071:             let mut shell_anchor = div().relative().flex_none().child(trigger);
+16072:             if self.terminal_shell_menu_open {
+16073:                 let mut menu = div()
+16074:                     .flex()
+16075:                     .flex_col()
+16076:                     .min_w(px(144.0))
+16077:                     .max_w(px(360.0))
+16078:                     .p(px(4.0))
+16079:                     .rounded(px(radius::LG))
+16080:                     .bg(p.specific_menu)
+16081:                     .shadow_lg();
+16082:                 if let Some(error) = self.terminal_error.clone() {
+16083:                     menu = menu
+16084:                         .child(
+16085:                             div()
+16086:                                 .flex()
+16087:                                 .items_center()
+16088:                                 .h(px(34.0))
+16089:                                 .px(px(8.0))
+16090:                                 .rounded(px(radius::MD))
+16091:                                 .text_size(px(13.0))
+16092:                                 .line_height(px(20.0))
+16093:                                 .text_color(p.alias_label_primary)
+16094:                                 .opacity(0.4)
+16095:                                 .child(div().flex_1().min_w_0().child(truncated(terminal_copy(
+16096:                                     cx,
+16097:                                     "failed",
+16098:                                     &[("message", &error)],
+16099:                                 )))),
+16100:                         )
+16101:                         .child(
+16102:                             div()
+16103:                                 .id("terminal-shell-retry")
+16104:                                 .flex()
+16105:                                 .items_center()
+16106:                                 .h(px(34.0))
+16107:                                 .px(px(8.0))
+16108:                                 .rounded(px(radius::MD))
+16109:                                 .cursor_pointer()
+16110:                                 .text_size(px(13.0))
+16111:                                 .line_height(px(20.0))
+16112:                                 .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16113:                                 .on_click(cx.listener(|this, _, _, cx| {
+16114:                                     cx.stop_propagation();
+16115:                                     this.request_terminal_shells(cx);
+16116:                                     cx.notify();
+16117:                                 }))
+16118:                                 .child(terminal_copy(cx, "retry", &[])),
+16119:                         );
+16120:                 } else if self.terminal_shells_requested {
+16121:                     menu = menu.child(
+16122:                         div()
+16123:                             .flex()
+16124:                             .items_center()
+16125:                             .h(px(34.0))
+16126:                             .px(px(8.0))
+16127:                             .rounded(px(radius::MD))
+16128:                             .text_size(px(13.0))
+16129:                             .line_height(px(20.0))
+16130:                             .text_color(p.alias_label_tertiary)
+16131:                             .opacity(0.4)
+16132:                             .child(terminal_copy(cx, "shellLoading", &[])),
+16133:                     );
+16134:                 } else if self.terminal_shells.is_empty() {
+16135:                     menu = menu.child(
+16136:                         div()
+16137:                             .flex()
+16138:                             .items_center()
+16139:                             .h(px(34.0))
+16140:                             .px(px(8.0))
+16141:                             .rounded(px(radius::MD))
+16142:                             .text_size(px(13.0))
+16143:                             .line_height(px(20.0))
+16144:                             .text_color(p.alias_label_tertiary)
+16145:                             .opacity(0.4)
+16146:                             .child(terminal_copy(cx, "shellEmpty", &[])),
+16147:                     );
+16148:                 } else {
+16149:                     for shell in self.terminal_shells.clone() {
+16150:                         let path = shell.path.clone();
+16151:                         let selected =
+16152:                             self.terminal_selected_shell.as_deref() == Some(shell.path.as_str());
+16153:                         menu = menu.child(
+16154:                             div()
+16155:                                 .id(SharedString::from(format!("terminal-shell-{}", shell.name)))
+16156:                                 .flex()
+16157:                                 .items_center()
+16158:                                 .gap(px(6.0))
+16159:                                 .h(px(34.0))
+16160:                                 .px(px(8.0))
+16161:                                 .rounded(px(radius::MD))
+16162:                                 .cursor_pointer()
+16163:                                 .text_size(px(13.0))
+16164:                                 .line_height(px(20.0))
+16165:                                 .text_color(p.alias_label_primary)
+16166:                                 .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16167:                                 .on_click(cx.listener(move |this, _, window, cx| {
+16168:                                     cx.stop_propagation();
+16169:                                     this.terminal_selected_shell = Some(path.clone());
+16170:                                     this.close_terminal_shell_menu();
+16171:                                     this.open_terminal(Some(path.clone()), window, cx);
+16172:                                 }))
+16173:                                 .child(div().flex_1().min_w_0().child(truncated(shell.name)))
+16174:                                 .child(div().flex_none().size(px(14.0)).when(selected, |this| {
+16175:                                     this.child(icon("check-outline").size(14.0))
+16176:                                 })),
+16177:                         );
+16178:                     }
+16179:                 }
+16180:                 shell_anchor = shell_anchor.child(gpui::deferred(
+16181:                     div()
+16182:                         .id("terminal-shell-menu")
+16183:                         .absolute()
+16184:                         .top(relative(1.0))
+16185:                         .right_0()
+16186:                         .mt(px(4.0))
+16187:                         .child(menu)
+16188:                         .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+16189:                             this.close_terminal_shell_menu();
+16190:                             cx.notify();
+16191:                         })),
+16192:                 ));
+16193:             }
+16194:             let title_row = div()
+16195:                 .flex()
+16196:                 .items_center()
+16197:                 .min_w_0()
+16198:                 .gap(px(4.0))
+16199:                 .child(
+16200:                     div()
+16201:                         .flex_1()
+16202:                         .min_w_0()
+16203:                         .overflow_hidden()
+16204:                         .text_size(px(14.0))
+16205:                         .line_height(px(19.6))
+16206:                         .text_color(p.alias_label_primary)
+16207:                         .truncate()
+16208:                         .child(terminal_entry_title.clone()),
+16209:                 )
+16210:                 .child(shell_anchor);
+16211: 
+16212:             let card_text = div()
+16213:                 .flex()
+16214:                 .flex_col()
+16215:                 .flex_1()
+16216:                 .min_w_0()
+16217:                 .gap(px(3.0))
+16218:                 .child(title_row)
+16219:                 .child(
+16220:                     div()
+16221:                         .text_size(px(11.0))
+16222:                         .line_height(px(15.4))
+16223:                         .text_color(p.alias_label_tertiary)
+16224:                         .truncate()
+16225:                         .child(description),
+16226:                 );
+16227:             let shortcut_modifier = if platform == Platform::MacOs {
+16228:                 "⌃"
+16229:             } else {
+16230:                 "Ctrl"
+16231:             };
+16232:             let files_shortcut_keys: Vec<&str> = if platform == Platform::MacOs {
+16233:                 vec!["⌥", "⌘", "P"]
+16234:             } else {
+16235:                 vec!["Ctrl", "Alt", "P"]
+16236:             };
+16237:             if !self
+16238:                 .right_unpinned_guide_entries
+16239:                 .contains("files:workspace")
+16240:             {
+16241:                 guide = guide.child(
+16242:                     div()
+16243:                         .id("guide-entry-files-workspace")
+16244:                         .flex()
+16245:                         .items_center()
+16246:                         .gap(px(14.0))
+16247:                         .w(px(380.0))
+16248:                         .max_w_full()
+16249:                         .min_h(px(56.0))
+16250:                         .px(px(20.0))
+16251:                         .py(px(14.0))
+16252:                         .overflow_hidden()
+16253:                         .rounded(px(radius::XL))
+16254:                         .border(px(0.5))
+16255:                         .border_color(p.alias_border_l3)
+16256:                         .bg(p.alias_bg_layer_1)
+16257:                         .cursor_pointer()
+16258:                         .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16259:                         .on_click(cx.listener(|this, _, _, cx| {
+16260:                             this.open_files_page();
+16261:                             cx.notify();
+16262:                         }))
+16263:                         .child(
+16264:                             div()
+16265:                                 .flex_none()
+16266:                                 .w(px(26.0))
+16267:                                 .h(px(26.0))
+16268:                                 .items_center()
+16269:                                 .justify_center()
+16270:                                 .child(inline_svg(GUIDE_FILES_ARTWORK_SVG, 26.0)),
+16271:                         )
+16272:                         .child(
+16273:                             div()
+16274:                                 .flex()
+16275:                                 .flex_col()
+16276:                                 .flex_1()
+16277:                                 .min_w_0()
+16278:                                 .gap(px(3.0))
+16279:                                 .child(
+16280:                                     div()
+16281:                                         .text_size(px(14.0))
+16282:                                         .line_height(px(19.6))
+16283:                                         .text_color(p.alias_label_primary)
+16284:                                         .truncate()
+16285:                                         .child(files_copy(cx, "guide.title", &[])),
+16286:                                 )
+16287:                                 .child(
+16288:                                     div()
+16289:                                         .text_size(px(11.0))
+16290:                                         .line_height(px(15.4))
+16291:                                         .text_color(p.alias_label_tertiary)
+16292:                                         .truncate()
+16293:                                         .child(files_copy(cx, "guide.description", &[])),
+16294:                                 ),
+16295:                         )
+16296:                         .child(render_shortcut_keys(&files_shortcut_keys, false, cx)),
+16297:                 );
+16298:             }
+16299:             guide = guide.child(
+16300:                 div()
+16301:                     .id("terminal-guide-entry")
+16302:                     .flex()
+16303:                     .items_center()
+16304:                     .gap(px(14.0))
+16305:                     .w(px(380.0))
+16306:                     .max_w_full()
+16307:                     .min_h(px(56.0))
+16308:                     .px(px(20.0))
+16309:                     .py(px(14.0))
+16310:                     .overflow_hidden()
+16311:                     .rounded(px(radius::XL))
+16312:                     .border(px(0.5))
+16313:                     .border_color(p.alias_border_l3)
+16314:                     .bg(p.alias_bg_layer_1)
+16315:                     .cursor_pointer()
+16316:                     .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16317:                     .on_click(cx.listener(|this, _, window, cx| {
+16318:                         this.open_terminal(None, window, cx);
+16319:                     }))
+16320:                     .child(
+16321:                         div()
+16322:                             .flex_none()
+16323:                             .w(px(26.0))
+16324:                             .h(px(26.0))
+16325:                             .items_center()
+16326:                             .justify_center()
+16327:                             .child(inline_svg(TERMINAL_ARTWORK_SVG, 26.0)),
+16328:                     )
+16329:                     .child(card_text)
+16330:                     .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
+16331:             );
+16332:             let mut more_card = div()
+16333:                 .id("guide-entry-more-tools")
+16334:                 .relative()
+16335:                 .flex()
+16336:                 .items_center()
+16337:                 .gap(px(14.0))
+16338:                 .w(px(380.0))
+16339:                 .max_w_full()
+16340:                 .min_h(px(56.0))
+16341:                 .px(px(20.0))
+16342:                 .py(px(14.0))
+16343:                 .overflow_hidden()
+16344:                 .rounded(px(radius::XL))
+16345:                 .border(px(0.5))
+16346:                 .border_color(p.alias_border_l3)
+16347:                 .bg(if self.right_more_menu_open {
+16348:                     p.alias_interactive_bg_hover
+16349:                 } else {
+16350:                     p.alias_bg_layer_1
+16351:                 })
+16352:                 .cursor_pointer()
+16353:                 .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16354:                 .on_click(cx.listener(|this, _, _, cx| {
+16355:                     cx.stop_propagation();
+16356:                     this.right_more_menu_open = !this.right_more_menu_open;
+16357:                     cx.notify();
+16358:                 }))
+16359:                 .child(
+16360:                     div()
+16361:                         .flex_none()
+16362:                         .w(px(26.0))
+16363:                         .h(px(26.0))
+16364:                         .items_center()
+16365:                         .justify_center()
+16366:                         .child(inline_svg(GUIDE_MORE_ARTWORK_SVG, 22.0)),
+16367:                 )
+16368:                 .child(
+16369:                     div()
+16370:                         .flex()
+16371:                         .flex_col()
+16372:                         .flex_1()
+16373:                         .min_w_0()
+16374:                         .gap(px(3.0))
+16375:                         .child(
+16376:                             div()
+16377:                                 .text_size(px(14.0))
+16378:                                 .line_height(px(19.6))
+16379:                                 .text_color(p.alias_label_primary)
+16380:                                 .truncate()
+16381:                                 .child(sidebar_copy(cx, "tab.guide.more", &[])),
+16382:                         ),
+16383:                 );
+16384:             if self.right_more_menu_open {
+16385:                 let menu_entries: [SidebarMenuEntry<'_>; 0] = [];
+16386:                 let shell = cx.entity();
+16387:                 let menu_action: entry_customization::MenuAction =
+16388:                     Rc::new(move |_, action, window, cx| {
+16389:                         let _ = shell.update(cx, |this, cx| {
+16390:                             this.right_more_menu_open = false;
+16391:                             match action {
+16392:                                 entry_customization::Action::Open(id) => {
+16393:                                     if id.starts_with("terminal:") {
+16394:                                         this.open_terminal(None, window, cx);
+16395:                                     } else if id.starts_with("browser:") {
+16396:                                         this.open_browser_page();
+16397:                                     }
+16398:                                 }
+16399:                                 entry_customization::Action::Pin(id) => {
+16400:                                     this.right_unpinned_guide_entries.remove(id);
+16401:                                 }
+16402:                                 entry_customization::Action::Browse => {
+16403:                                     this.sidebar_state
+16404:                                         .select_panel(sidebar_shell::FIXED_PANEL_ID);
+16405:                                 }
+16406:                                 entry_customization::Action::Create => {
+16407:                                     this.start_rightbar_creator_draft(cx);
+16408:                                 }
+16409:                             }
+16410:                             cx.notify();
+16411:                         });
+16412:                     });
+16413:                 let secondary_ink = p.alias_label_secondary;
+16414:                 let entry_icon = move |request: EntryIconRequest<'_>| {
+16415:                     icon("plugin-pinwheel-outline")
+16416:                         .size(request.size as f32)
+16417:                         .color(secondary_ink)
+16418:                         .into_any_element()
+16419:                 };
+16420:                 let content = entry_customization::menu_content(
+16421:                     EntryRegion::Rightbar,
+16422:                     &menu_entries,
+16423:                     true,
+16424:                     cx.global::<Catalog>().locale(),
+16425:                     &entry_icon,
+16426:                     menu_action,
+16427:                     cx,
+16428:                 );
+16429:                 more_card = more_card.child(gpui::deferred(
+16430:                     div()
+16431:                         .id("right-guide-more-menu")
+16432:                         .absolute()
+16433:                         .top(relative(1.0))
+16434:                         .right_0()
+16435:                         .mt(px(4.0))
+16436:                         .child(
+16437:                             div()
+16438:                                 .min_w(px(380.0))
+16439:                                 .max_w(px(480.0))
+16440:                                 .p(px(4.0))
+16441:                                 .rounded(px(radius::LG))
+16442:                                 .bg(p.specific_menu)
+16443:                                 .shadow_lg()
+16444:                                 .child(content),
+16445:                         )
+16446:                         .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+16447:                             this.right_more_menu_open = false;
+16448:                             cx.notify();
+16449:                         })),
+16450:                 ));
+16451:             }
+16452:             guide = guide.child(more_card);
+16453:             // Oracle `.guide::after`: a collapsible tenth-height trailing
+16454:             // basis lifts the centred capsule chain by five percent of the pane.
+16455:             guide = guide.child(div().flex_shrink().h(relative(0.10)));
+16456:             body = body.child(guide);

@@ -1,0 +1,85 @@
+{
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "backend_append_manual_send_after_observer": {
+    "forward_before_append_line": 3484,
+    "append_many_line": 3497,
+    "manual_broadcast_line": 3521,
+    "object_guard_line": 3433
+  },
+  "core_observer_sync": {
+    "observer_loop_line": 760,
+    "catch_unwind_call_line": 761
+  },
+  "follow_cursor": {
+    "immutable_cursor_line": 4876,
+    "duplicate_filter_line": 4957,
+    "gap_throw_present": false,
+    "cursor_assignment_count_after_snapshot": 0
+  },
+  "projection_tokens": {
+    "integration_allocator_starts_at_line": 161,
+    "integration_attach_allocate_line": 236,
+    "backend_allocator_init_line": 3175,
+    "backend_allocate_line": 3318,
+    "registry_key_is_token_string_line": 1302,
+    "control_lookup_line": 3048
+  },
+  "native_event_stream": {
+    "open_spawns_single_follow_line": 871,
+    "restart_replaces_watch_channel_line": 905,
+    "failed_listener_invocations_in_remote_rs": 1,
+    "carrier_disconnect_error_line": 853,
+    "self_failed_invocations_in_remote_rs": 0,
+    "failed_listener_invocations_in_remote_rs_note": "the stored failure listener is never invoked; the only syntactic uses are construction/storage"
+  },
+  "native_control_manager": {
+    "control_reconnect_loop_line": 1788,
+    "handle_connected_call_line": 1900,
+    "manager_clear_under_lock_line": 902,
+    "manager_listener_reenters_lock_line": 411,
+    "store_clear_invokes_changed_line": 244,
+    "manager_mutex_type_line": 138,
+    "manager_lock_helper_line": 146
+  },
+  "events_plane": {
+    "main_independent_events_stream_line": 3224,
+    "control_mux_opens_dollar_events_line": 1883,
+    "synthetic_plugin_manager_changed_line": 3270,
+    "api_session_events_applied_on_control_mux_line": 1950
+  },
+  "desktop_events_endpoint": {
+    "dynamic_dispatcher_registration_line": 718,
+    "pinned_session_events_line": 2041,
+    "dispatcher_events_registration_line": 5449,
+    "backend_events_impl_line": 3526
+  },
+  "interpretation": {
+    "smc001": "residual: synchronous observer plus manual broadcast remains; cursor is immutable and no skipped-seq error exists",
+    "smc002": "residual: integration and backend allocators both start at 1 and feed token-string registry keys; backend map cannot own live tokens, so collisions/wrong-or-dropped control frames remain",
+    "smc003": "changed/residual: restart generation poisoning is fixed, but carrier loss has no supervisor and the failure listener is never invoked",
+    "smc004": "residual: reconnect exists but handle_connected clears stores while holding the manager mutex; store listeners synchronously reenter manager.lock",
+    "smc005": "fixed-for-session-sync: api-session events now travel on the control mux and each generation calls handle_connected; independent plugin events stream remains but no longer owns session repair",
+    "smc006": "fixed-static: session/events is implemented in the dispatcher and desktop router dynamically exposes dispatcher unary endpoints",
+    "smc007": "new: shipped projection registry omits the title/titleInput units, so cross-client title projection synchronization cannot occur even aside from token aliasing",
+    "smc008": "new: session/rename bypasses the session-title service, skipping normalization, automatic-generation supersession, liveness ownership, and the oracle error contract"
+  },
+  "title_projection": {
+    "oracle_title_projection_key": "packages/session/session-title/src/index.ts:268 registers key title; manager list rows read it at packages/api/session-controller/src/client/sessions/manager.ts:755-758",
+    "rust_title_apply_function_line": 149,
+    "rust_title_apply_use_count_outside_owner": 0,
+    "register_ready_units_line": 209,
+    "register_ready_units_omits_title": true,
+    "runtime_rename_control_frames_client1": 0,
+    "runtime_rename_control_frames_client2": 0,
+    "interpretation": "new/residual title-sync defect: title projection fold exists only as dead owner code and is not registered in the shipped Host projection runtime; rename produced no control projection frame even on the token path that should have mapped to session A"
+  },
+  "rename_title_ownership": {
+    "oracle": "packages/api/session-controller/src/commands.ts:202-210 delegates to sessionTitle.rename; packages/session/session-title/src/index.ts:414-424 normalizes, supersedes automatic generation, and appends through the service",
+    "rust_rename_line": 4561,
+    "rust_direct_title_payload_line": 4570,
+    "rust_direct_append_line": 4572,
+    "uses_session_title_service": false,
+    "normalizes_or_supersedes": false,
+    "interpretation": "newly identified title-ownership defect: Rust Host writes raw session/title directly instead of using the session-title service owner"
+  }
+}

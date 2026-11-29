@@ -1,0 +1,120 @@
+{
+  "samples": 99,
+  "tree": {
+    "first_kb": 69552,
+    "last_kb": 318592,
+    "peak_kb": 973024,
+    "peak_at": "2026-11-29T05:26:55.080634Z",
+    "peak_processes": [
+      {
+        "pid": 36418,
+        "ppid": 36417,
+        "rss_kb": 84112,
+        "class": "dsh-gpui"
+      },
+      {
+        "pid": 36421,
+        "ppid": 36418,
+        "rss_kb": 15184,
+        "class": "dsh-host"
+      },
+      {
+        "pid": 36428,
+        "ppid": 36421,
+        "rss_kb": 208848,
+        "class": "node-materializer"
+      },
+      {
+        "pid": 36529,
+        "ppid": 36428,
+        "rss_kb": 664880,
+        "class": "npm-install"
+      }
+    ],
+    "final45_growth_kb": 96
+  },
+  "classes": {
+    "dsh-host": {
+      "first_kb": 15184,
+      "last_kb": 53440,
+      "peak_kb": 53456,
+      "pid_count": 1,
+      "pids": [
+        36421
+      ]
+    },
+    "dsh-gpui": {
+      "first_kb": 52032,
+      "last_kb": 90768,
+      "peak_kb": 90768,
+      "pid_count": 1,
+      "pids": [
+        36418
+      ]
+    },
+    "node-materializer": {
+      "first_kb": 2336,
+      "last_kb": 470128,
+      "peak_kb": 472672,
+      "pid_count": 1,
+      "pids": [
+        36428
+      ]
+    },
+    "npm-install": {
+      "first_kb": 65904,
+      "last_kb": 664880,
+      "peak_kb": 664880,
+      "pid_count": 1,
+      "pids": [
+        36529
+      ]
+    },
+    "node-worker": {
+      "first_kb": 178464,
+      "last_kb": 174384,
+      "peak_kb": 277984,
+      "pid_count": 2,
+      "pids": [
+        37818,
+        37826
+      ]
+    }
+  },
+  "node_related": {
+    "node-worker": {
+      "pid_count": 2,
+      "pids": [
+        37818,
+        37826
+      ],
+      "peak_kb": 277984,
+      "last_kb": 174384
+    },
+    "node-materializer": {
+      "pid_count": 1,
+      "pids": [
+        36428
+      ],
+      "peak_kb": 472672,
+      "last_kb": 470128
+    },
+    "npm-install": {
+      "pid_count": 1,
+      "pids": [
+        36529
+      ],
+      "peak_kb": 664880,
+      "last_kb": 664880
+    }
+  },
+  "worker_restart_observation": {
+    "node_worker_pid_count": 2,
+    "node_worker_pids": [
+      37818,
+      37826
+    ],
+    "simultaneous_node_worker_peak": 2,
+    "simultaneous_node_related_peak": 2
+  }
+}

@@ -1,0 +1,19 @@
+# exact commands, lane upload-gates-retry-residual, fleet44
+# all times UTC
+2026-11-29T05:19:43Z  manifest built_at (dsh-fleet44-runtime/build-manifest.json, candidate_commit 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1)
+2026-11-29T05:21:35Z  shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh-gpui -> da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8 (MATCHES manifest)
+2026-11-29T05:21:35Z  shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh      -> a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53 (MATCHES manifest)
+# static extraction at exact candidate (read-only; no checkout mutation):
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs > /tmp/fleet44-upg/main.rs   (22827 lines)
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119a/service.rs > /tmp/fleet44-upg/service.rs (1085 lines)
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs > /tmp/fleet44-upg/input_bar.rs (1672 lines)
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/file-upload/src/units/u167a/host.rs | grep ...
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/file-upload/src/units/u167a/http.rs | grep ...
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121a/apply.rs | grep ...
+# oracle reads (repo /Users/devin/repos/deepseek-harness @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96):
+sed -n '230,330p'  packages/client/ui-conversation/src/client/service.ts
+sed -n '50,130p;247,300p' packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+sed -n '515,545p'  packages/client/ui-conversation/src/client/apply.ts
+# runtime serialization:
+2026-11-29T05:21:35Z  ls /tmp/dsh44-runtime-lock -> held by lane=commands-goal-plan-permission-residual pid=9394 acquired=2026-11-29T05:20:15Z
+2026-11-29T05:23:01Z  mkdir /tmp/dsh44-runtime-lock -> FAILED (still held); lock NOT stolen; no dsh/dsh-gpui process launched by this lane

@@ -1,0 +1,78 @@
+--- rust/apps/web/src/backend.rs:1526-1536 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+ 1526	    pub legacy_tools: Option<LegacyToolingConfig>,
+ 1527	}
+ 1528	
+ 1529	impl Default for BrowserBackendOptions {
+ 1530	    fn default() -> Self {
+ 1531	        Self {
+ 1532	            documents_directory: None,
+ 1533	            documents_lookup_timeout: Duration::from_secs(10),
+ 1534	            directory_picker: DirectoryPickerBackendKind::Browse,
+ 1535	            legacy_tools: None,
+ 1536	        }
+--- rust/apps/web/src/backend.rs:3102-3115 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+ 3102	        let tool_registry = Arc::new(ToolRegistry::new());
+ 3103	        let jobs_service = Arc::new(
+ 3104	            JobsService::new(Default::default(), Some(Arc::new(runtime.agents())), None)
+ 3105	                .map_err(|error| error.message)?,
+ 3106	        );
+ 3107	        jobs_service.bind_agents();
+ 3108	        let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+ 3109	        let bash_registration =
+ 3110	            register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+ 3111	        let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+ 3112	            &tool_registry,
+ 3113	            jobs_service.clone(),
+ 3114	            dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+ 3115	        )?;
+--- rust/apps/web/src/backend.rs:3189-3197 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+ 3189	            _builtin_tool_registrations: {
+ 3190	                let mut registrations = vec![bash_registration];
+ 3191	                registrations.extend(job_tool_registrations);
+ 3192	                registrations.extend(file_registrations);
+ 3193	                registrations
+ 3194	            },
+ 3195	            _jobs_service: jobs_service,
+ 3196	            _jobs_controller: jobs_controller,
+ 3197	            file_uploads: shared.uploads.clone(),
+
+--- rust/apps/dsh/src/desktop_remote.rs:667-684 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+  667	/// Compose the native browser/desktop command plane and register its unary
+  668	/// Remote endpoints on the desktop Host router. The returned gateway is also
+  669	/// installed as the `/api/remote.mux` stream owner.
+  670	pub async fn install_desktop_remote(
+  671	    router: &mut RpcRouter,
+  672	    state_root: &Path,
+  673	    llm_runtime: Option<Arc<LlmRuntime>>,
+  674	    default_model: Option<ModelSelection>,
+  675	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+  676	    permission_presets: Option<PermissionPresetComposition>,
+  677	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+  678	    let backend = dsh_app_web::backend::BrowserBackend::open(state_root)
+  679	        .await
+  680	        .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+  681	    let events = RemoteEventBroker::new(None);
+  682	    backend.install_settings_event_broker(events.clone());
+  683	    backend.install_session_event_broker(events.clone());
+  684	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+
+--- rust/apps/dsh/src/desktop.rs:172-190 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 ---
+  172	        .booted
+  173	        .runtime
+  174	        .get::<AgentDefaultModelConfig>("agentDefaultModel")
+  175	        .map(|service| service.current_selection());
+  176	    let agent_presets =
+  177	        runtime
+  178	            .booted
+  179	            .runtime
+  180	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+  181	    let permission_presets = runtime.permission_presets.clone();
+  182	    let gateway = match install_desktop_remote(
+  183	        &mut router,
+  184	        &backend_state_root,
+  185	        llm_runtime,
+  186	        default_model,
+  187	        agent_presets,
+  188	        permission_presets,
+  189	    )
+  190	    .await

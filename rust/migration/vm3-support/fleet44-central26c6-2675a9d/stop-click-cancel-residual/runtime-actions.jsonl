@@ -1,0 +1,19 @@
+{"action": "static_runtime_script_start", "utc": "2026-11-29T05:32:47.846064Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T05:19:43.209565+00:00", "utc": "2026-11-29T05:32:47.901358Z"}
+{"action": "lock_acquired", "pid": 51887, "utc": "2026-11-29T05:33:11.082573Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui", "launch_utc": "2026-11-29T05:33:11.083754Z", "utc": "2026-11-29T05:33:11.083804Z"}
+{"action": "launched", "pid": 52858, "utc": "2026-11-29T05:33:11.086878Z"}
+{"action": "backend_ready_wait", "ready": true, "returncode": null, "utc": "2026-11-29T05:33:43.851510Z"}
+{"action": "screenshot", "bytes": 72774, "file": "01-initial.png", "sha256": "692c81a3403c8abb78188c1c20b5d25c84661902ed0c3288207fd692d6a58780", "utc": "2026-11-29T05:33:47.722895Z", "window": [160, 190, 1280, 820], "window_id": "207"}
+{"action": "click", "label": "hero-composer-focus", "rx": 0.55, "ry": 0.48, "utc": "2026-11-29T05:33:47.912882Z", "x": 864, "y": 584}
+{"action": "type", "label": "primary", "text": "STOPTEST PRIMARY WRITE EVERY INTEGER FROM 1 THROUGH 1200 ONE PER LINE WITH NO ELLIPSIS NO ABBREVIATION NO SUMMARY DO NOT USE TOOLS", "utc": "2026-11-29T05:33:48.256059Z"}
+{"action": "enter", "label": "primary-submit", "utc": "2026-11-29T05:33:48.790299Z"}
+{"action": "screenshot", "bytes": 70525, "file": "02-streaming-before-queue.png", "sha256": "f03ed33cc09c316c3555cc2d2804cbc5301abbad803d742012b4b27a2ca0f04c", "utc": "2026-11-29T05:33:50.285662Z", "window": [160, 190, 1280, 820], "window_id": "207"}
+{"action": "click", "label": "bottom-composer-focus", "rx": 0.55, "ry": 0.745, "utc": "2026-11-29T05:33:50.473907Z", "x": 864, "y": 801}
+{"action": "type", "label": "queued", "text": "STOPTEST QUEUED SECOND MESSAGE WRITE THE LETTERS A THROUGH Z ONE PER LINE DO NOT USE TOOLS", "utc": "2026-11-29T05:33:50.773875Z"}
+{"action": "enter", "label": "queued-submit", "utc": "2026-11-29T05:33:51.197749Z"}
+{"action": "screenshot", "bytes": 60768, "file": "03-after-queue-submit-streaming.png", "sha256": "e04746db5cca2a5c25437b117d98a68338bc8a28162420d962cb2891fb3a2f60", "utc": "2026-11-29T05:33:52.238126Z", "window": [160, 190, 1280, 820], "window_id": "207"}
+{"action": "click", "label": "primary-square-stop", "rx": 0.694, "ry": 0.746, "utc": "2026-11-29T05:33:52.497286Z", "x": 1048, "y": 802}
+{"action": "screenshot", "bytes": 66118, "file": "04-immediately-after-stop-click.png", "sha256": "9270a1f70371d5fa9f6a7b444a6d27a03a3be13a1907b7c7a1f2039ece787aa1", "utc": "2026-11-29T05:33:53.849526Z", "window": [160, 190, 1280, 820], "window_id": "207"}
+{"action": "screenshot", "bytes": 66118, "file": "05-after-cancel-settle.png", "sha256": "9270a1f70371d5fa9f6a7b444a6d27a03a3be13a1907b7c7a1f2039ece787aa1", "utc": "2026-11-29T05:33:58.675567Z", "window": [160, 190, 1280, 820], "window_id": "207"}
+{"action": "click", "label": "second-stop-if-queued-turn-running", "rx": 0.694, "ry": 0.746, "utc": "2026-11-29T05:33:59.322466Z", "x": 1048, "y": 802}

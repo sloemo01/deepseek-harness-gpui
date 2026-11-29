@@ -1,0 +1,327 @@
+  8200	            "completion": outcome,
+  8201	            "process": process,
+  8202	            "usage": usage,
+  8203	            "developerTools": developer_tools,
+  8204	        })
+  8205	    }
+  8206	
+  8207	    fn credential_onboarding_automatic(&self) -> bool {
+  8208	        self.setting("ui-settings-models", "credentialOnboarding")
+  8209	            .and_then(Value::as_bool)
+  8210	            .unwrap_or(true)
+  8211	    }
+  8212	
+  8213	    fn mount_settings_onboarding(
+  8214	        &mut self,
+  8215	        id: &str,
+  8216	        explicit: bool,
+  8217	        window: &mut Window,
+  8218	        cx: &mut Context<Self>,
+  8219	    ) -> Option<SettingsOnboardingMount> {
+  8220	        match id {
+  8221	            "welcome-notice" => {
+  8222	                let controller = WelcomeNoticeStore::new(NativeWelcomeSettingsScope::new(
+  8223	                    self.host_bridge.clone(),
+  8224	                    self.host_events.clone(),
+  8225	                ));
+  8226	                let platform = Platform::current();
+  8227	                let fullscreen = window.is_fullscreen();
+  8228	                let shell = cx.weak_entity();
+  8229	                let entity = cx.new(|cx| {
+  8230	                    WelcomeNotice::new(
+  8231	                        controller,
+  8232	                        WelcomeOverlay {
+  8233	                            frame_overlay_top: px(desktop_shell::views::frame_overlay_top(
+  8234	                                platform, fullscreen,
+  8235	                            )),
+  8236	                            frame_chrome_top: px(desktop_shell::views::frame_chrome_top(
+  8237	                                platform, fullscreen,
+  8238	                            )),
+  8239	                            reduce_motion: false,
+  8240	                        },
+  8241	                        move |_, cx| {
+  8242	                            let _ = shell.update(cx, |this, cx| {
+  8243	                                this.complete_settings_onboarding("welcome-notice", cx);
+  8244	                            });
+  8245	                        },
+  8246	                        |error| {
+  8247	                            eprintln!("dsh-gpui: preview notice acknowledgement failed: {error}")
+  8248	                        },
+  8249	                        window,
+  8250	                        cx,
+  8251	                    )
+  8252	                });
+  8253	                Some(SettingsOnboardingMount::Welcome { entity })
+  8254	            }
+  8255	            "deepseek-official" => {
+  8256	                let host = Rc::new(NativeCredentialOnboardingHost {
+  8257	                    bridge: self.host_bridge.clone(),
+  8258	                    store: self.models_store.clone(),
+  8259	                    account: self.account_ui.clone(),
+  8260	                    use_api_key: self.onboarding_use_api_key.clone(),
+  8261	                });
+  8262	                let automatic = !explicit && self.credential_onboarding_automatic();
+  8263	                let entity = cx
+  8264	                    .new(|cx| DeepSeekOnboardingDialog::new(host, automatic, explicit, window, cx));
+  8265	                let subscription = cx.subscribe(&entity, |this, _, _: &OnboardingComplete, cx| {
+  8266	                    this.complete_settings_onboarding("deepseek-official", cx);
+  8267	                });
+  8268	                Some(SettingsOnboardingMount::DeepSeek {
+  8269	                    entity,
+  8270	                    _subscription: subscription,
+  8271	                })
+  8272	            }
+  8273	            _ => None,
+  8274	        }
+  8275	    }
+  8276	
+  8277	    fn complete_settings_onboarding(&mut self, id: &str, cx: &mut Context<Self>) {
+  8278	        self.settings_state.complete_onboarding(id);
+  8279	        if self
+  8280	            .onboarding_mount
+  8281	            .as_ref()
+  8282	            .map(SettingsOnboardingMount::id)
+  8283	            == Some(id)
+  8284	        {
+  8285	            self.onboarding_mount = None;
+  8286	        }
+  8287	        if id == "deepseek-official" {
+  8288	            *self.onboarding_use_api_key.borrow_mut() = None;
+  8289	            self.account_ui.update(cx, |ui, cx| {
+  8290	                ui.set_model_onboarding(false, cx);
+  8291	            });
+  8292	        }
+  8293	        cx.notify();
+  8294	    }
+  8295	
+  8296	    fn sync_account_model_onboarding(&mut self, active: bool, cx: &mut Context<Self>) {
+  8297	        let current = self.account_ui.read(cx).signed_in();
+  8298	        let _ = current;
+  8299	        self.account_ui.update(cx, |ui, cx| {
+  8300	            ui.set_model_onboarding(active, cx);
+  8301	        });
+  8302	    }
+  8303	
+  8304	    fn deepseek_onboarding_snapshot(
+  8305	        &self,
+  8306	    ) -> (
+  8307	        dsh_client_ui_settings_models::units::u155b::ModelsStatus,
+  8308	        dsh_client_ui_settings_models::units::u155b::OnboardingReadiness,
+  8309	        Option<OfficialCredentialTarget>,
+  8310	    ) {
+  8311	        use dsh_client_ui_settings_models::units::u155b::{
+  8312	            ModelsStatus as StepStatus, OnboardingReadiness as StepReadiness,
+  8313	        };
+  8314	        let state = self.models_store.snapshot();
+  8315	        let status = match state.status {
+  8316	            ModelsStatus::Idle => StepStatus::Idle,
+  8317	            ModelsStatus::Loading => StepStatus::Loading,
+  8318	            ModelsStatus::Ready => StepStatus::Ready,
+  8319	            ModelsStatus::Error => StepStatus::Error,
+  8320	        };
+  8321	        let readiness = match models_join::onboarding_readiness(&state) {
+  8322	            models_join::OnboardingReadiness::Loading => StepReadiness::Loading,
+  8323	            models_join::OnboardingReadiness::AdapterAbsent => StepReadiness::AdapterAbsent,
+  8324	            models_join::OnboardingReadiness::ProviderReady => StepReadiness::ProviderReady,
+  8325	            models_join::OnboardingReadiness::CredentialMissing => StepReadiness::CredentialMissing,
+  8326	            models_join::OnboardingReadiness::Unavailable(reason) => match reason {
+  8327	                models_join::OnboardingUnavailability::LoadFailed => StepReadiness::LoadFailed,
+  8328	                models_join::OnboardingUnavailability::ProviderInactive => {
+  8329	                    StepReadiness::ProviderInactive
+  8330	                }
+  8331	                models_join::OnboardingUnavailability::CredentialsUnavailable => {
+  8332	                    StepReadiness::CredentialsUnavailable
+  8333	                }
+  8334	                models_join::OnboardingUnavailability::SettingsReadOnly => {
+  8335	                    StepReadiness::SettingsReadOnly
+  8336	                }
+  8337	                models_join::OnboardingUnavailability::CredentialReadOnly => {
+  8338	                    StepReadiness::CredentialReadOnly
+  8339	                }
+  8340	            },
+  8341	        };
+  8342	        let target = state
+  8343	            .rows
+  8344	            .iter()
+  8345	            .find(|row| {
+  8346	                let route = &row.entry.declaration;
+  8347	                route.provider == "deepseek-official"
+  8348	                    && route.settings_ns == "llm-deepseek"
+  8349	                    && route.settings_path.is_empty()
+  8350	            })
+  8351	            .and_then(|row| {
+  8352	                let namespace = state.namespaces.get("llm-deepseek")?;
+  8353	                let credential = row.credential.as_ref().or(row.derived_credential.as_ref());
+  8354	                let reference = row.api_key_env.clone().unwrap_or_else(|| {
+  8355	                    models_join::derive_key_ref(&row.entry.declaration.provider)
+  8356	                });
+  8357	                Some(OfficialCredentialTarget {
+  8358	                    reference,
+  8359	                    auth_hints: row
+  8360	                        .entry
+  8361	                        .declaration
+  8362	                        .native_auth
+  8363	                        .as_ref()
+  8364	                        .map(|auth| auth.env.clone())
+  8365	                        .unwrap_or_default(),
+  8366	                    saved: credential.and_then(|credential| {
+  8367	                        credential.configured.then(|| {
+  8368	                            (
+  8369	                                credential.masked.clone().unwrap_or_default(),
+  8370	                                credential.writable,
+  8371	                            )
+  8372	                        })
+  8373	                    }),
+  8374	                    schema_path_resolved: !namespace.schema.is_null(),
+  8375	                    retry_failure: None,
+  8376	                })
+  8377	            });
+  8378	        (status, readiness, target)
+  8379	    }
+  8380	
+  8381	    fn coordinate_settings_onboarding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+  8382	        let sessions = self.runtime.read(cx).sessions.clone();
+  8383	        let onboarding_active = sessions.as_ref().is_some_and(|sessions| {
+  8384	            let list = sessions.list_snapshot();
+  8385	            let main = list
+  8386	                .by_id
+  8387	                .values()
+  8388	                .find(|summary| summary.retained_by.get("mainView").copied().unwrap_or(0) > 0);
+  8389	            settings_shell::blank_hero_onboarding_active(
+  8390	                list.phase == api::SessionListPhase::Ready,
+  8391	                main.map(|summary| summary.blank),
+  8392	            )
+  8393	        });
+  8394	        let steps = self.settings_onboarding_registry.steps();
+  8395	        let step = self
+  8396	            .settings_state
+  8397	            .coordinate_onboarding(&steps, onboarding_active)
+  8398	            .map(|step| {
+  8399	                (
+  8400	                    step.id.clone(),
+  8401	                    self.settings_state.requested_onboarding.is_some(),
+  8402	                )
+  8403	            });
+  8404	        if self.onboarding_api_key_requested {
+  8405	            self.onboarding_api_key_requested = false;
+  8406	            let callback = self.onboarding_use_api_key.borrow().clone();
+  8407	            if let Some(callback) = callback {
+  8408	                callback(window, cx);
+  8409	            }
+  8410	        }
+  8411	        match (
+  8412	            step,
+  8413	            self.onboarding_mount
+  8414	                .as_ref()
+  8415	                .map(SettingsOnboardingMount::id),
+  8416	        ) {
+  8417	            (Some((id, _explicit)), Some(mounted)) if mounted == id => {
+  8418	                let deepseek_entity = match self.onboarding_mount.as_ref() {
+  8419	                    Some(SettingsOnboardingMount::DeepSeek { entity, .. }) => Some(entity.clone()),
+  8420	                    _ => None,
+  8421	                };
+  8422	                if let Some(entity) = deepseek_entity {
+  8423	                    let (status, readiness, target) = self.deepseek_onboarding_snapshot();
+  8424	                    entity.update(cx, |dialog, cx| {
+  8425	                        dialog.update_snapshot(status, readiness, target, window, cx);
+  8426	                    });
+  8427	                }
+  8428	            }
+  8429	            (Some((id, explicit)), _) => {
+  8430	                self.onboarding_mount = self.mount_settings_onboarding(&id, explicit, window, cx);
+  8431	                if id == "deepseek-official" && self.onboarding_mount.is_some() {
+  8432	                    self.sync_account_model_onboarding(true, cx);
+  8433	                }
+  8434	            }
+  8435	            (None, _) => {
+  8436	                if self
+  8437	                    .onboarding_mount
+  8438	                    .as_ref()
+  8439	                    .is_some_and(|mount| mount.id() == "deepseek-official")
+  8440	                {
+  8441	                    self.sync_account_model_onboarding(false, cx);
+  8442	                }
+  8443	                self.onboarding_mount = None;
+  8444	                *self.onboarding_use_api_key.borrow_mut() = None;
+  8445	            }
+  8446	        }
+  8447	    }
+  8448	
+  8449	    fn ensure_models_loaded(&mut self, cx: &mut Context<Self>) {
+  8450	        if self.models_store.snapshot().status != ModelsStatus::Idle {
+  8451	            return;
+  8452	        }
+  8453	        let load = self.models_store.load();
+  8454	        cx.spawn(async move |this, cx| {
+  8455	            load.refresh.await;
+  8456	            let _ = load.completion.await;
+  8457	            let _ = this.update(cx, |_, cx| cx.notify());
+  8458	        })
+  8459	        .detach();
+  8460	    }
+ 20680	            let initial_focus = self
+ 20681	                .settings_panel_focus
+ 20682	                .initial_focus(active.as_deref())
+ 20683	                .clone();
+ 20684	            let body = self.settings_section_body(active.as_deref(), window, cx);
+ 20685	            let settings_sections = self.settings_sections.clone();
+ 20686	            let focus_panel = self.settings_focus_pending;
+ 20687	            if focus_panel && self.settings_previous_focus.is_none() {
+ 20688	                self.settings_previous_focus = window.focused(cx);
+ 20689	            }
+ 20690	            self.settings_focus_pending = false;
+ 20691	            root = root.child(render_settings_panel(
+ 20692	                &self.settings_sections,
+ 20693	                &rows,
+ 20694	                active.as_deref(),
+ 20695	                Some(&self.settings_document),
+ 20696	                &self.settings_nav_scroll,
+ 20697	                &self.settings_options_scroll,
+ 20698	                body,
+ 20699	                f32::from(window.viewport_size().width),
+ 20700	                f32::from(window.viewport_size().height),
+ 20701	                window.is_fullscreen(),
+ 20702	                &self.settings_panel_focus,
+ 20703	                cx.global::<Catalog>().locale(),
+ 20704	                &self.settings_dispatch,
+ 20705	                cx,
+ 20706	            ));
+ 20707	            if focus_panel {
+ 20708	                initial_focus.focus(window);
+ 20709	            }
+ 20710	        }
+ 20711	        if let Some(mount) = &self.onboarding_mount {
+ 20712	            match mount {
+ 20713	                SettingsOnboardingMount::Welcome { entity, .. } => {
+ 20714	                    root = root.child(entity.clone());
+ 20715	                }
+ 20716	                SettingsOnboardingMount::DeepSeek { entity, .. } => {
+ 20717	                    root = root.child(entity.clone());
+ 20718	                }
+ 20719	            }
+ 20720	        }
+ 20721	        root = root.child(
+ 20722	            self.account_ui
+ 20723	                .update(cx, |ui, cx| ui.render_shell_overlay(window, cx)),
+ 20724	        );
+ 20725	        if drawer && self.sidebar_open {
+ 20726	            let width = layout::SIDEBAR_DEFAULT.min(viewport);
+ 20727	            root = root
+ 20728	                .child(
+ 20729	                    div()
+ 20730	                        .id("drawer-mask")
+ 20731	                        .absolute()
+ 20732	                        .inset_0()
+ 20733	                        .bg(p.alias_bg_mask_1)
+ 20734	                        .on_click(cx.listener(|this, _, _, cx| {
+ 20735	                            this.sidebar_open = false;
+ 20736	                            cx.notify();
+ 20737	                        })),
+ 20738	                )
+ 20739	                .child(
+ 20740	                    div()
+ 20741	                        .absolute()
+ 20742	                        .top_0()
+ 20743	                        .left_0()
+ 20744	                        .h_full()
+ 20745	                        .shadow(cx.theme().elevation_prominent(p.alias_border_l2))

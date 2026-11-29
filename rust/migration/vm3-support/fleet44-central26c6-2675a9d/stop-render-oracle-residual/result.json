@@ -1,0 +1,60 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "status": "fail",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "validated_at": "2026-11-29T05:25:00Z",
+  "binary": {
+    "path": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+    "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "sha256_matches_manifest": true,
+    "built_at": "2026-11-29T05:19:43Z",
+    "launched": false,
+    "launch_reason_skipped": "all lane checks statically decidable; running-state composer requires live model stream infrastructure fleet40 proved blocked; runtime lock left uncontended"
+  },
+  "defects": [
+    {
+      "id": "DEFECT-1-stop-glyph-geometry-inexact",
+      "summary": "Stop buttons use stop-fill artwork (11x11 rounded path 2.5-13.5, corner radius ~1) instead of oracle-exact rect x3 y3 w10 h10 rx3; exact glyph composer-stop-exact exists in registry but has no consumer",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:558-560,577-579",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1203,1217; rust/crates/ui-prelude/src/generated/icons.rs:336-340,785-789",
+      "fleet40_overlap": "stale-incorrect-pass (fleet40 pass-stop-shape claimed equivalence)"
+    },
+    {
+      "id": "DEFECT-2-stop-action-availability-missing",
+      "summary": "primary_disabled uses cancel_denied (a render-gating fact) instead of oracle stopAction===undefined; no stop-action-availability fact exists; independent circular stop hardcodes disabled=false",
+      "oracle_ref": "InputBar.tsx:381-382,548-556",
+      "candidate_ref": "input_bar.rs:191-195,1194-1201",
+      "fleet40_overlap": "new (not covered by fleet40)"
+    },
+    {
+      "id": "DEFECT-3-stop-tooltip-missing-stopkeys",
+      "summary": "Stop tooltips render bare label only; oracle renders shortcutKeys stopKeys keycaps (double-Escape) and joins them into tooltip aria-label",
+      "oracle_ref": "InputBar.tsx:59,549,565; packages/client/ui-primitives/src/Tooltip.tsx:44,217-220",
+      "candidate_ref": "input_bar.rs:575-596,753,790-792",
+      "fleet40_overlap": "new (not covered by fleet40)"
+    },
+    {
+      "id": "DEFECT-4-no-aria-keyboard-semantics",
+      "summary": "Composer stop/primary buttons are click-only divs: not focusable, no Enter/Space activation, no aria-label/aria-busy exposure; hidden label div exposed to nothing",
+      "oracle_ref": "InputBar.tsx:551-556,567-572",
+      "candidate_ref": "input_bar.rs:745-805,1204-1212,1258-1263",
+      "fleet40_overlap": "new (not covered by fleet40)"
+    }
+  ],
+  "passes": [
+    "primaryStops derivation mechanical match (input_bar.rs:179 vs InputBar.tsx:376)",
+    "interruptible rule match (input_bar.rs:197-198 vs InputBar.tsx:384)",
+    "cancel_denied/prompt_denied render gating match (input_bar.rs:241-245,1194)",
+    "keepFocus stop_propagation on mouse down (input_bar.rs:1206-1210,1255-1258)",
+    "stop click emits InputBarEvent::Stop (input_bar.rs:727-732,1211)"
+  ],
+  "fleet40_reclassifications": {
+    "stop-click-cancel-DEFECT-1-promptError-toast": "residual (toast: None still hardcoded main.rs:18888; zero prompt_error consumers)",
+    "double-escape-shell-binding": "fixed (stop_sequence wired main.rs:11,4422,5950-5954,7209-7211,9184)",
+    "composer-icons-D1-primary-fill-token": "fixed (alias_button_info_fill input_bar.rs:758-766)",
+    "composer-icons-D2-disabled-sending-opacity": "fixed (input_bar.rs:772-778)"
+  },
+  "defect_count": 4
+}

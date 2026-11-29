@@ -1,0 +1,228 @@
+     1	use std::{
+     2	    collections::BTreeMap,
+     3	    sync::{Arc, Mutex},
+     4	};
+     5	
+     6	use dsh_prelude::{
+     7	    anyhow::Result,
+     8	    async_trait,
+     9	    serde_json::{Map, Value},
+    10	};
+    11	
+    12	use super::Subscription;
+    13	
+    14	pub const WELCOME_NOTICE_SETTINGS_NAMESPACE: &str = "ui-settings-general";
+    15	pub const WELCOME_NOTICE_ACK_FIELD: &str = "welcomeNoticeVersion";
+    16	pub const WELCOME_NOTICE_VERSION: &str = "2026-09-28.1";
+    17	
+    18	/// Malformed sections are unacknowledged rather than holding an earlier value.
+    19	pub fn decode_welcome_section(value: Value) -> Map<String, Value> {
+    20	    match value {
+    21	        Value::Object(section) => section,
+    22	        _ => Map::new(),
+    23	    }
+    24	}
+    25	
+    26	#[derive(Clone, Debug)]
+    27	pub enum WelcomeScopeSnapshot {
+    28	    Loading,
+    29	    Unavailable,
+    30	    Ready(Option<Value>),
+    31	}
+    32	
+    33	type Listener = Arc<dyn Fn() + Send + Sync>;
+    34	
+    35	/// Shared config form bound to ui-settings-general, including revision fencing
+    36	/// and recovery read on refusal. Expected refusals are state, not Result errors.
+    37	#[async_trait]
+    38	pub trait WelcomeSettingsScope: Send + Sync {
+    39	    fn snapshot(&self) -> WelcomeScopeSnapshot;
+    40	    fn subscribe(&self, listener: Listener) -> Subscription;
+    41	    async fn set(&self, field: &str, value: &str) -> Result<()>;
+    42	}
+    43	
+    44	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    45	pub enum WelcomeStatus {
+    46	    #[default]
+    47	    Idle,
+    48	    Loading,
+    49	    Ready,
+    50	    Saving,
+    51	    Error,
+    52	}
+    53	
+    54	#[derive(Clone, Debug, Default, PartialEq, Eq)]
+    55	pub struct WelcomeNoticeState {
+    56	    pub status: WelcomeStatus,
+    57	    pub acknowledged: bool,
+    58	    pub error: Option<&'static str>,
+    59	}
+    60	
+    61	#[derive(Default)]
+    62	struct Inner {
+    63	    state: WelcomeNoticeState,
+    64	    saving: bool,
+    65	    follow_generation: u64,
+    66	    following: bool,
+    67	    scope_subscription: Option<Subscription>,
+    68	    listeners: BTreeMap<u64, Listener>,
+    69	    next_listener: u64,
+    70	}
+    71	
+    72	/// One durable-source controller per Models plugin instance.
+    73	pub struct WelcomeNoticeStore {
+    74	    inner: Mutex<Inner>,
+    75	    scope: Arc<dyn WelcomeSettingsScope>,
+    76	}
+    77	
+    78	impl WelcomeNoticeStore {
+    79	    pub fn new(scope: Arc<dyn WelcomeSettingsScope>) -> Arc<Self> {
+    80	        Arc::new(Self {
+    81	            inner: Mutex::default(),
+    82	            scope,
+    83	        })
+    84	    }
+    85	
+    86	    pub fn snapshot(&self) -> WelcomeNoticeState {
+    87	        self.inner.lock().unwrap().state.clone()
+    88	    }
+    89	
+    90	    pub fn subscribe(self: &Arc<Self>, listener: Listener) -> Subscription {
+    91	        let mut inner = self.inner.lock().unwrap();
+    92	        let id = inner.next_listener;
+    93	        inner.next_listener += 1;
+    94	        inner.listeners.insert(id, listener);
+    95	        let weak = Arc::downgrade(self);
+    96	        Subscription::new(move || {
+    97	            if let Some(store) = weak.upgrade() {
+    98	                store.inner.lock().unwrap().listeners.remove(&id);
+    99	            }
+   100	        })
+   101	    }
+   102	
+   103	    /// Start following and publish the config form's current view.
+   104	    pub fn load(self: &Arc<Self>) {
+   105	        let generation = {
+   106	            let mut inner = self.inner.lock().unwrap();
+   107	            if !inner.following {
+   108	                inner.following = true;
+   109	                inner.follow_generation += 1;
+   110	                Some(inner.follow_generation)
+   111	            } else {
+   112	                None
+   113	            }
+   114	        };
+   115	        if let Some(generation) = generation {
+   116	            let weak = Arc::downgrade(self);
+   117	            let guard = self.scope.subscribe(Arc::new(move || {
+   118	                if let Some(store) = weak.upgrade() {
+   119	                    store.derive(Some(generation));
+   120	                }
+   121	            }));
+   122	            let mut inner = self.inner.lock().unwrap();
+   123	            if inner.following && inner.follow_generation == generation {
+   124	                inner.scope_subscription = Some(guard);
+   125	            }
+   126	        }
+   127	        self.derive(None);
+   128	    }
+   129	
+   130	    pub fn dispose(&self) {
+   131	        let guard = {
+   132	            let mut inner = self.inner.lock().unwrap();
+   133	            inner.following = false;
+   134	            inner.scope_subscription.take()
+   135	        };
+   136	        drop(guard);
+   137	    }
+   138	
+   139	    /// Record this copy version only when Continue is activated.
+   140	    /// Success is decided by the scope snapshot after settlement.
+   141	    pub async fn acknowledge(&self) -> Result<bool> {
+   142	        let listeners = {
+   143	            let mut inner = self.inner.lock().unwrap();
+   144	            if inner.saving {
+   145	                return Ok(false);
+   146	            }
+   147	            inner.saving = true;
+   148	            inner.state.status = WelcomeStatus::Saving;
+   149	            inner.state.error = None;
+   150	            listeners(&inner)
+   151	        };
+   152	        struct Saving<'a>(&'a Mutex<Inner>);
+   153	        impl Drop for Saving<'_> {
+   154	            fn drop(&mut self) {
+   155	                self.0.lock().unwrap().saving = false;
+   156	            }
+   157	        }
+   158	        let saving = Saving(&self.inner);
+   159	        notify(listeners);
+   160	        let result = self
+   161	            .scope
+   162	            .set(WELCOME_NOTICE_ACK_FIELD, WELCOME_NOTICE_VERSION)
+   163	            .await;
+   164	        drop(saving);
+   165	        result?;
+   166	        self.derive(None);
+   167	        let listeners = {
+   168	            let mut inner = self.inner.lock().unwrap();
+   169	            if inner.state.acknowledged {
+   170	                return Ok(true);
+   171	            }
+   172	            inner.state.status = WelcomeStatus::Error;
+   173	            inner.state.error = Some("the acknowledgement did not persist");
+   174	            self::listeners(&inner)
+   175	        };
+   176	        notify(listeners);
+   177	        Ok(false)
+   178	    }
+   179	
+   180	    fn derive(&self, generation: Option<u64>) {
+   181	        let listeners = {
+   182	            let mut inner = self.inner.lock().unwrap();
+   183	            if inner.saving
+   184	                || generation
+   185	                    .is_some_and(|current| !inner.following || inner.follow_generation != current)
+   186	            {
+   187	                return;
+   188	            }
+   189	            let before = inner.state.clone();
+   190	            match self.scope.snapshot() {
+   191	                WelcomeScopeSnapshot::Loading => {
+   192	                    inner.state.status = WelcomeStatus::Loading;
+   193	                    inner.state.error = None;
+   194	                }
+   195	                WelcomeScopeSnapshot::Unavailable => {
+   196	                    inner.state.status = WelcomeStatus::Error;
+   197	                    inner.state.acknowledged = false;
+   198	                    inner.state.error = Some("welcome acknowledgement settings are unavailable");
+   199	                }
+   200	                WelcomeScopeSnapshot::Ready(section) => {
+   201	                    inner.state.status = WelcomeStatus::Ready;
+   202	                    inner.state.acknowledged = section
+   203	                        .as_ref()
+   204	                        .and_then(Value::as_object)
+   205	                        .and_then(|section| section.get(WELCOME_NOTICE_ACK_FIELD))
+   206	                        .and_then(Value::as_str)
+   207	                        == Some(WELCOME_NOTICE_VERSION);
+   208	                    inner.state.error = None;
+   209	                }
+   210	            }
+   211	            if before == inner.state {
+   212	                return;
+   213	            }
+   214	            listeners(&inner)
+   215	        };
+   216	        notify(listeners);
+   217	    }
+   218	}
+   219	
+   220	fn listeners(inner: &Inner) -> Vec<Listener> {
+   221	    inner.listeners.values().cloned().collect()
+   222	}
+   223	
+   224	fn notify(listeners: Vec<Listener>) {
+   225	    for listener in listeners {
+   226	        listener();
+   227	    }
+   228	}

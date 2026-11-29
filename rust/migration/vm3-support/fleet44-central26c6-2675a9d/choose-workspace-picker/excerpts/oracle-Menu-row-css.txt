@@ -1,0 +1,131 @@
+   200	.itemWrap {
+   201	  position: relative;
+   202	}
+   203	
+   204	/* Menu cell: compact text, icon, and selection spacing. */
+   205	.item {
+   206	  display: flex;
+   207	  align-items: center;
+   208	  gap: 6px;
+   209	  width: 100%;
+   210	  min-height: var(--dsh-menu-row-height);
+   211	  padding: 6px 8px;
+   212	  border: none;
+   213	  border-radius: var(--dsw-radius-md);
+   214	  background: transparent;
+   215	  cursor: pointer;
+   216	  font-size: 13px;
+   217	  line-height: 20px;
+   218	  color: var(--dsw-alias-label-primary);
+   219	  text-align: left;
+   220	}
+   221	
+   222	@media (hover: hover) {
+   223	  .item:hover:not(:disabled):not([aria-disabled='true']) {
+   224	    background: var(--dsw-alias-interactive-bg-hover);
+   225	  }
+   226	}
+   227	
+   228	/* Arrow navigation moves real focus, so the row the keyboard is on carries the
+   229	   same fill the pointer gets: the fill is the row's focus indication, and the
+   230	   browser's default ring would double it. */
+   231	.item:focus-visible:not(:disabled) {
+   232	  background: var(--dsw-alias-interactive-bg-hover);
+   233	  outline: none;
+   234	}
+   235	
+   236	.denseList {
+   237	  --dsh-menu-row-height: 30px;
+   238	}
+   239	
+   240	.denseList .item {
+   241	  padding-block: 4px;
+   242	}
+   243	
+   244	.denseList .label {
+   245	  padding-block: 3px;
+   246	}
+   247	
+   248	.list.compactList,
+   249	.submenu.compactList {
+   250	  --dsh-menu-row-height: 24px;
+   251	  min-width: min(156px, calc(100vw - 24px));
+   252	  padding: 4px;
+   253	}
+   254	
+   255	.compactList .item {
+   256	  gap: 5px;
+   257	  padding: 2px 6px;
+   258	  border-radius: var(--dsw-radius-sm);
+   259	  font-size: 11px;
+   260	  line-height: 17px;
+   261	}
+   262	
+   263	.compactList .itemIcon {
+   264	  width: 12px;
+   265	  height: 12px;
+   266	}
+   267	
+   268	.compactList .separator {
+   269	  margin: 2px 6px;
+   270	}
+   271	
+   272	.compactList .label {
+   273	  padding: 3px 6px;
+   274	  font-size: 10px;
+   275	  line-height: 15px;
+   276	}
+   277	
+   278	.item:disabled,
+   279	.item[aria-disabled='true'] {
+   280	  opacity: 0.4;
+   281	  cursor: not-allowed;
+   282	}
+   283	
+   284	.itemIcon {
+   285	  display: inline-flex;
+   286	  flex: none;
+   287	  width: 14px;
+   288	  height: 14px;
+   289	  align-items: center;
+   290	  justify-content: center;
+   291	  color: var(--dsw-alias-menu-icon);
+   292	}
+   293	
+   294	.itemIcon svg,
+   295	.check {
+   296	  width: 14px;
+   297	  height: 14px;
+   298	}
+   299	
+   300	.compactList .itemIcon svg,
+   301	.compactList .check {
+   302	  width: 12px;
+   303	  height: 12px;
+   304	}
+   305	
+   306	.itemLabel {
+   307	  flex: 1;
+   308	  min-width: 0;
+   309	  overflow: hidden;
+   310	  text-overflow: ellipsis;
+   311	  white-space: nowrap;
+   312	}
+   313	
+   314	.shortcut {
+   315	  flex: none;
+   316	  margin-inline-start: auto;
+   317	}
+   318	
+   319	.shortcut .shortcutKeys {
+   320	  color: var(--dsw-alias-label-caption);
+   321	  font-size: 11px;
+   322	  line-height: 16px;
+   323	}
+   324	
+   325	@media (pointer: coarse) {
+   326	  :global(html:not([data-input-modality='keyboard'])) .shortcut {
+   327	    display: none;
+   328	  }
+   329	}
+   330	

@@ -1,0 +1,96 @@
+  5350	            let backend = backend.clone();
+  5351	            Arc::new(move |args, _invocation| {
+  5352	                let backend = backend.clone();
+  5353	                Box::pin(async move {
+  5354	                    let path = decode(&args, 0, "directoryPicker/createDirectory path")?;
+  5355	                    let name = decode(&args, 1, "directoryPicker/createDirectory name")?;
+  5356	                    backend.directory_picker_create(path, name).await
+  5357	                })
+  5358	            })
+  5359	        },
+  5360	    );
+  5361	    register_stream(&mut dispatcher, "workspace", "follow", vec![], {
+  5362	        let backend = backend.clone();
+  5363	        Arc::new(move |_args, _invocation| {
+  5364	            let backend = backend.clone();
+  5365	            Box::pin(async move { Ok(backend.workspace_follow_stream()) })
+  5366	        })
+  5367	    });
+  5368	
+  5369	    register_commands_execute(&mut dispatcher, backend.clone());
+  5370	
+  5371	    register_unary(
+  5372	        &mut dispatcher,
+  5373	        "fileUploads",
+  5374	        "upload",
+  5375	        vec!["agentId", "request"],
+  5376	        {
+  5377	            let backend = backend.clone();
+  5378	            Arc::new(move |args, _invocation| {
+  5379	                let backend = backend.clone();
+  5380	                Box::pin(async move {
+  5381	                    let agent_id = decode(&args, 0, "fileUploads/upload agentId")?;
+  5382	                    let request = decode(&args, 1, "fileUploads/upload request")?;
+  5383	                    backend.file_uploads_upload(agent_id, request).await
+  5384	                })
+  5385	            })
+  5386	        },
+  5387	    );
+  5388	    register_unary(&mut dispatcher, "session", "list", vec!["_request"], {
+  5389	        let backend = backend.clone();
+  5390	        Arc::new(move |_args, _invocation| {
+  5391	            let backend = backend.clone();
+  5392	            Box::pin(async move { backend.session_list().await })
+  5393	        })
+  5394	    });
+  5395	    register_unary(&mut dispatcher, "session", "search", vec!["request"], {
+  5396	        let backend = backend.clone();
+  5397	        Arc::new(move |args, _invocation| {
+  5398	            let backend = backend.clone();
+  5399	            Box::pin(async move {
+  5400	                let request = decode(&args, 0, "session/search request")?;
+  5401	                backend.session_search(request).await
+  5402	            })
+  5403	        })
+  5404	    });
+  5405	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5406	    // name-sorted effective descriptors of the receiving agent's scope after
+  5407	    // scoped shadowing, read live from the one backend-owned registry.
+  5408	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5409	        let backend = backend.clone();
+  5410	        Arc::new(move |args, _invocation| {
+  5411	            let backend = backend.clone();
+  5412	            Box::pin(async move {
+  5413	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5414	                let scope = ScopeKey::new(agent_id);
+  5415	                encode(backend.command_runtime().list(Some(&scope)))
+  5416	            })
+  5417	        })
+  5418	    });
+  5419	    register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+  5420	        let backend = backend.clone();
+  5421	        Arc::new(move |args, _invocation| {
+  5422	            let backend = backend.clone();
+  5423	            Box::pin(async move {
+  5424	                let request = decode(&args, 0, "session/create request")?;
+  5425	                backend.session_create(request).await
+  5426	            })
+  5427	        })
+  5428	    });
+  5429	    register_unary(&mut dispatcher, "session", "rename", vec!["request"], {
+  5430	        let backend = backend.clone();
+  5431	        Arc::new(move |args, _invocation| {
+  5432	            let backend = backend.clone();
+  5433	            Box::pin(async move {
+  5434	                let request = decode(&args, 0, "session/rename request")?;
+  5435	                backend.session_rename(request).await
+  5436	            })
+  5437	        })
+  5438	    });
+  5439	    register_unary(&mut dispatcher, "session", "prompt", vec!["request"], {
+  5440	        let backend = backend.clone();
+  5441	        Arc::new(move |args, invocation| {
+  5442	            let backend = backend.clone();
+  5443	            Box::pin(async move {
+  5444	                let request = decode(&args, 0, "session/prompt request")?;
+  5445	                backend.session_prompt(request, Some(&invocation)).await

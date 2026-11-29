@@ -1,0 +1,401 @@
+# exact source: git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/fs/tool-fs/src/units/u107a/mod.rs
+     1	mod window;
+     2	
+     3	use async_trait::async_trait;
+     4	use dsh_fs_fs::units::u113a::tool_facade::{
+     5	    Tool, ToolContext, ToolError, ToolSchema, canonical_tool_schema,
+     6	};
+     7	use dsh_fs_fs::{
+     8	    EditRequest, EntryKind, FileSystem, FsError, FsErrorCode, FsTarget, FsVersion, WriteIntent,
+     9	};
+    10	use dsh_fs_fs_observation_policy::units::u112a::{Observations, WriteGuard};
+    11	use serde::Deserialize;
+    12	use serde_json::{Value, json};
+    13	use std::path::Path;
+    14	use std::sync::Arc;
+    15	pub use window::{ReadCaps, ReadResult};
+    16	
+    17	#[derive(Clone, Copy)]
+    18	pub enum Operation {
+    19	    Read(ReadCaps),
+    20	    Write,
+    21	    Edit,
+    22	}
+    23	
+    24	#[derive(Clone)]
+    25	pub enum ObservationPolicy {
+    26	    Disabled,
+    27	    Agentless,
+    28	    Session(Arc<Observations>),
+    29	}
+    30	
+    31	#[derive(Clone)]
+    32	pub struct FsTool {
+    33	    operation: Operation,
+    34	    provider: Arc<dyn FileSystem>,
+    35	    observations: ObservationPolicy,
+    36	}
+    37	
+    38	#[derive(Deserialize)]
+    39	#[serde(deny_unknown_fields)]
+    40	struct ReadArgs {
+    41	    file_path: String,
+    42	    offset: Option<f64>,
+    43	    limit: Option<f64>,
+    44	}
+    45	#[derive(Deserialize)]
+    46	#[serde(deny_unknown_fields)]
+    47	struct WriteArgs {
+    48	    file_path: String,
+    49	    content: String,
+    50	}
+    51	#[derive(Deserialize)]
+    52	#[serde(deny_unknown_fields)]
+    53	struct EditArgs {
+    54	    file_path: String,
+    55	    old_string: String,
+    56	    new_string: String,
+    57	    #[serde(default)]
+    58	    replace_all: bool,
+    59	}
+    60	
+    61	fn parse<T: serde::de::DeserializeOwned>(input: Value) -> Result<T, ToolError> {
+    62	    serde_json::from_value(input).map_err(|error| ToolError::invalid_args(error.to_string()))
+    63	}
+    64	
+    65	fn positive(value: Option<f64>, fallback: usize, field: &str) -> Result<usize, ToolError> {
+    66	    match value {
+    67	        None => Ok(fallback),
+    68	        Some(value) if value >= 1.0 && value < usize::MAX as f64 && value.fract() == 0.0 => {
+    69	            Ok(value as usize)
+    70	        }
+    71	        _ => Err(ToolError::invalid_args(format!(
+    72	            "{field} must be a positive integer"
+    73	        ))),
+    74	    }
+    75	}
+    76	
+    77	fn remediated(error: FsError, path: &Path) -> ToolError {
+    78	    let message = match error.code {
+    79	        FsErrorCode::NotObserved => format!(
+    80	            "cannot modify \"{}\": file has not been read — read the file, then retry",
+    81	            path.display()
+    82	        ),
+    83	        FsErrorCode::StaleVersion => format!("{error} — re-read the file, then retry"),
+    84	        _ => return error.into(),
+    85	    };
+    86	    ToolError::new("FsError", error.code.as_str(), message)
+    87	}
+    88	
+    89	impl FsTool {
+    90	    pub fn new(
+    91	        operation: Operation,
+    92	        provider: Arc<dyn FileSystem>,
+    93	        observations: ObservationPolicy,
+    94	    ) -> Self {
+    95	        Self {
+    96	            operation,
+    97	            provider,
+    98	            observations,
+    99	        }
+   100	    }
+   101	
+   102	    fn target(&self, cwd: &Path, input: &str) -> Result<FsTarget, ToolError> {
+   103	        if input.trim().is_empty() {
+   104	            return Err(ToolError::invalid_args(
+   105	                "file_path must be a non-empty string",
+   106	            ));
+   107	        }
+   108	        let path = Path::new(input);
+   109	        let path = if path.starts_with("~") {
+   110	            path.to_path_buf()
+   111	        } else {
+   112	            cwd.join(path)
+   113	        };
+   114	        self.provider.resolve(&path).map_err(Into::into)
+   115	    }
+   116	
+   117	    fn observe(&self, target: &FsTarget, version: Option<FsVersion>) {
+   118	        if let ObservationPolicy::Session(observations) = &self.observations {
+   119	            observations.observe(target, version);
+   120	        }
+   121	    }
+   122	
+   123	    fn run(&self, input: Value, context: &ToolContext) -> Result<Value, ToolError> {
+   124	        context.check_cancelled()?;
+   125	        match self.operation {
+   126	            Operation::Read(caps) => {
+   127	                let args: ReadArgs = parse(input)?;
+   128	                let offset = positive(args.offset, 1, "offset")?;
+   129	                let limit = positive(args.limit, caps.limit, "limit")?;
+   130	                if limit > caps.limit {
+   131	                    return Err(ToolError::invalid_args(format!(
+   132	                        "limit must be less than or equal to {}",
+   133	                        caps.limit
+   134	                    )));
+   135	                }
+   136	                let target = self.target(&context.cwd, &args.file_path)?;
+   137	                let Some(info) = self.provider.stat(&target)? else {
+   138	                    self.observe(&target, None);
+   139	                    return Err(FsError::at(
+   140	                        FsErrorCode::NotFound,
+   141	                        "read",
+   142	                        &target.display_path,
+   143	                        "not found",
+   144	                    )
+   145	                    .into());
+   146	                };
+   147	                if info.kind != EntryKind::File {
+   148	                    return Err(FsError::at(
+   149	                        FsErrorCode::NotRegularFile,
+   150	                        "read",
+   151	                        &target.display_path,
+   152	                        "not a regular file",
+   153	                    )
+   154	                    .into());
+   155	                }
+   156	                let data = self.provider.read_bytes(&target, caps.max_file_bytes)?;
+   157	                let result = window::build(&data, &target, offset, limit, caps, context)?;
+   158	                self.observe(&target, Some(info.version));
+   159	                serde_json::to_value(result).map_err(|error| {
+   160	                    ToolError::new("ToolError", "TOOL_RESULT_INVALID", error.to_string())
+   161	                })
+   162	            }
+   163	            Operation::Write => {
+   164	                let args: WriteArgs = parse(input)?;
+   165	                let target = self.target(&context.cwd, &args.file_path)?;
+   166	                let guard = match &self.observations {
+   167	                    ObservationPolicy::Disabled => None,
+   168	                    ObservationPolicy::Agentless => Some(WriteGuard::CreateIfAbsent),
+   169	                    ObservationPolicy::Session(observations) => {
+   170	                        Some(observations.write_intent(&target))
+   171	                    }
+   172	                };
+   173	                let intent = guard.as_ref().map(|guard| match guard {
+   174	                    WriteGuard::CreateIfAbsent => WriteIntent::CreateIfAbsent,
+   175	                    WriteGuard::ReplaceIfVersion(version) => WriteIntent::ReplaceIfVersion(version),
+   176	                });
+   177	                context.check_cancelled()?;
+   178	                let outcome = self
+   179	                    .provider
+   180	                    .write_text(&target, &args.content, intent)
+   181	                    .map_err(|error| remediated(error, &target.display_path))?;
+   182	                self.observe(&target, Some(outcome.version));
+   183	                Ok(
+   184	                    json!({"path":display_path(&target.key), "operation": if outcome.created { "create" } else { "update" },
+   185	                    "before":outcome.before, "after":outcome.after}),
+   186	                )
+   187	            }
+   188	            Operation::Edit => {
+   189	                let args: EditArgs = parse(input)?;
+   190	                if args.old_string.is_empty() {
+   191	                    return Err(ToolError::invalid_args(
+   192	                        "old_string must be a non-empty string",
+   193	                    ));
+   194	                }
+   195	                if args.old_string == args.new_string {
+   196	                    return Err(ToolError::invalid_args(
+   197	                        "old_string and new_string must differ",
+   198	                    ));
+   199	                }
+   200	                let target = self.target(&context.cwd, &args.file_path)?;
+   201	                let guard = match &self.observations {
+   202	                    ObservationPolicy::Disabled => None,
+   203	                    ObservationPolicy::Agentless => {
+   204	                        return Err(remediated(
+   205	                            FsError::new(FsErrorCode::NotObserved, "no session"),
+   206	                            &target.display_path,
+   207	                        ));
+   208	                    }
+   209	                    ObservationPolicy::Session(observations) => Some(
+   210	                        observations
+   211	                            .edit_intent(&target)
+   212	                            .map_err(|error| remediated(error, &target.display_path))?,
+   213	                    ),
+   214	                };
+   215	                context.check_cancelled()?;
+   216	                let outcome = self
+   217	                    .provider
+   218	                    .edit_text(
+   219	                        &target,
+   220	                        EditRequest {
+   221	                            old: &args.old_string,
+   222	                            new: &args.new_string,
+   223	                            replace_all: args.replace_all,
+   224	                        },
+   225	                        guard.as_ref(),
+   226	                    )
+   227	                    .map_err(|error| remediated(error, &target.display_path))?;
+   228	                self.observe(&target, Some(outcome.version));
+   229	                Ok(
+   230	                    json!({"path":display_path(&target.key), "before":outcome.before, "after":outcome.after}),
+   231	                )
+   232	            }
+   233	        }
+   234	    }
+   235	}
+   236	
+   237	fn display_path(path: &Path) -> String {
+   238	    path.to_string_lossy().into_owned()
+   239	}
+   240	
+   241	#[async_trait]
+   242	impl Tool for FsTool {
+   243	    fn schema(&self) -> ToolSchema {
+   244	        let field = |description| json!({"type":"string", "description":description});
+   245	        let (name, description, properties, required) = match self.operation {
+   246	            Operation::Read(caps) => (
+   247	                "read",
+   248	                "Read a UTF-8 text file and return line-numbered content.",
+   249	                json!({
+   250	                    "file_path":field("Path to read, resolved by the filesystem backend."),
+   251	                    "offset":{"type":"number", "description":"1-based first line to return. Defaults to 1."},
+   252	                    "limit":{"type":"number", "description":format!("Maximum number of lines to return. Defaults to {}.", caps.limit)}
+   253	                }),
+   254	                vec!["file_path"],
+   255	            ),
+   256	            Operation::Write => (
+   257	                "write",
+   258	                "Create or fully replace a UTF-8 text file.",
+   259	                json!({
+   260	                    "file_path":field("Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."),
+   261	                    "content":field("Full UTF-8 text content to write.")
+   262	                }),
+   263	                vec!["file_path", "content"],
+   264	            ),
+   265	            Operation::Edit => (
+   266	                "edit",
+   267	                "Edit an existing UTF-8 text file by replacing literal text.",
+   268	                json!({
+   269	                    "file_path":field("Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."),
+   270	                    "old_string":field("Literal text to replace."),
+   271	                    "new_string":field("Literal replacement text. Use an empty string to delete the match."),
+   272	                    "replace_all":{"type":"boolean", "description":"Replace all matches. Defaults to false; when false, old_string must appear exactly once."}
+   273	                }),
+   274	                vec!["file_path", "old_string", "new_string"],
+   275	            ),
+   276	        };
+   277	        canonical_tool_schema(
+   278	            name,
+   279	            description,
+   280	            json!({"type":"object","properties":properties,"required":required}),
+   281	        )
+   282	    }
+   283	
+   284	    fn output_schema(&self) -> Value {
+   285	        let (properties, required) = match self.operation {
+   286	            Operation::Read(_) => (
+   287	                json!({
+   288	                    "path":{"type":"string"}, "offset":{"type":"integer"}, "totalLines":{"type":"integer"},
+   289	                    "lines":{"type":"array", "items": {"type":"object","additionalProperties":false,
+   290	                        "required":["number","text"],"properties":{"number":{"type":"integer"},"text":{"type":"string"}}}}
+   291	                }),
+   292	                vec!["path", "offset", "totalLines", "lines"],
+   293	            ),
+   294	            Operation::Write => (
+   295	                json!({
+   296	                    "path":{"type":"string"}, "operation":{"type":"string","enum":["create","update"]},
+   297	                    "before":{"oneOf":[{"type":"string"},{"type":"null"}]}, "after":{"type":"string"},
+   298	                }),
+   299	                vec!["path", "operation", "before", "after"],
+   300	            ),
+   301	            Operation::Edit => (
+   302	                json!({"path":{"type":"string"},"before":{"type":"string"},"after":{"type":"string"}}),
+   303	                vec!["path", "before", "after"],
+   304	            ),
+   305	        };
+   306	        json!({"type":"object","additionalProperties":false,"properties":properties,"required":required})
+   307	    }
+   308	
+   309	    async fn execute(&self, input: Value, context: &ToolContext) -> Result<Value, ToolError> {
+   310	        let tool = self.clone();
+   311	        let context = context.clone();
+   312	        tokio::task::spawn_blocking(move || tool.run(input, &context))
+   313	            .await
+   314	            .map_err(|error| ToolError::new("FsError", "FS_IO_ERROR", error.to_string()))?
+   315	    }
+   316	}
+   317	
+   318	#[cfg(test)]
+   319	mod tests {
+   320	    use super::*;
+   321	    use dsh_fs_fs_local::LocalFileSystem;
+   322	
+   323	    #[tokio::test]
+   324	    async fn composes_observation_guards_and_bounded_read_results() {
+   325	        let dir = tempfile::tempdir().unwrap();
+   326	        let cwd = dir.path().canonicalize().unwrap();
+   327	        let context = ToolContext {
+   328	            cwd: cwd.clone(),
+   329	            cancellation: Default::default(),
+   330	        };
+   331	        let provider = Arc::new(LocalFileSystem::new(&cwd, 1024).unwrap());
+   332	        let obs = ObservationPolicy::Session(Arc::new(Observations::default()));
+   333	        let write = FsTool::new(Operation::Write, provider.clone(), obs.clone());
+   334	        let edit = FsTool::new(Operation::Edit, provider.clone(), obs.clone());
+   335	        let args = json!({"file_path":"test.txt","old_string":"hello","new_string":"bye"});
+   336	        assert_eq!(
+   337	            edit.execute(args.clone(), &context).await.unwrap_err().code,
+   338	            "FS_NOT_OBSERVED"
+   339	        );
+   340	        assert_eq!(
+   341	            write
+   342	                .execute(
+   343	                    json!({"file_path":"test.txt","content":"hello\r\nworld"}),
+   344	                    &context
+   345	                )
+   346	                .await
+   347	                .unwrap()["operation"],
+   348	            "create"
+   349	        );
+   350	        assert_eq!(
+   351	            edit.execute(args, &context).await.unwrap()["after"],
+   352	            "bye\nworld"
+   353	        );
+   354	        let read = FsTool::new(
+   355	            Operation::Read(ReadCaps {
+   356	                limit: 2,
+   357	                max_line_length: 15,
+   358	                max_bytes: 3,
+   359	                max_file_bytes: 100,
+   360	            }),
+   361	            provider,
+   362	            obs,
+   363	        );
+   364	        let result = read
+   365	            .execute(json!({"file_path":"test.txt"}), &context)
+   366	            .await
+   367	            .unwrap();
+   368	        assert_eq!(result["totalLines"], 2);
+   369	        assert_eq!(result["lines"], json!([{"number":1,"text":"bye"}]));
+   370	        assert_eq!(
+   371	            read.execute(json!({"file_path":"test.txt","offset":3}), &context)
+   372	                .await
+   373	                .unwrap_err()
+   374	                .code,
+   375	            "FS_NOT_FOUND"
+   376	        );
+   377	        write
+   378	            .execute(json!({"file_path":"test.txt","content":""}), &context)
+   379	            .await
+   380	            .unwrap();
+   381	        assert_eq!(
+   382	            read.execute(json!({"file_path":"test.txt"}), &context)
+   383	                .await
+   384	                .unwrap()["lines"],
+   385	            json!([])
+   386	        );
+   387	    }
+   388	}
+   389	
+   390	pub mod diff;
+   391	pub mod executor;
+   392	pub mod image;
+   393	pub mod patch;
+   394	pub mod text;
+   395	
+   396	pub use diff::*;
+   397	pub use executor::*;
+   398	pub use image::*;
+   399	pub use patch::*;
+   400	pub use text::*;

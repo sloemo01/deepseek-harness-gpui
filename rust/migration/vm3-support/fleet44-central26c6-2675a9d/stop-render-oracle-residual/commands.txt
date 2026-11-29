@@ -1,0 +1,11 @@
+# exact commands run (all read-only)
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/ui-prelude/src/generated/icons.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "composer-stop-exact" 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- 'rust/**'
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh-gpui /Users/devin/dsh-fleet44-runtime/dsh
+# oracle reads: /Users/devin/repos/deepseek-harness @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+#   packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+#   packages/client/ui-conversation/src/client/stop-shortcut.ts, stop-sequence.ts
+#   packages/client/ui-primitives/src/Tooltip.tsx

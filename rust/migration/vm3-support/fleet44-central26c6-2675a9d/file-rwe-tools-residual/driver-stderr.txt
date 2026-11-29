@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/file-rwe-tools-residual/drive_desktop_host.py", line 74, in <module>
+    frame=read_frame(max(1,deadline-time.time()))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/file-rwe-tools-residual/drive_desktop_host.py", line 64, in read_frame
+    if not chunk: raise RuntimeError("control channel closed")
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: control channel closed

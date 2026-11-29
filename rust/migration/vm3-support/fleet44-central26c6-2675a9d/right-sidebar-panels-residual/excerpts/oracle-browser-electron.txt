@@ -1,0 +1,51 @@
+    45	  }
+    46	
+    47	  /** @returns immutable carrier-neutral navigation state. */
+    48	  getSnapshot = (): BrowserFrameState => this.store.getSnapshot()
+    49	  /** @param listener - state invalidation. @returns unsubscribe callback. */
+    50	  subscribe = (listener: () => void): (() => void) => this.store.subscribe(listener)
+    51	
+    52	  /** A physical mount may recreate a lost guest; ordinary Sidebar hiding never calls this. */
+    53	  attach(): void {
+    54	    if (this.lifetime.signal.aborted) return
+    55	    this.attachment = new AbortController()
+    56	    this.pending ??= this.store.getSnapshot().target
+    57	    if (this.pending !== undefined) {
+    58	      this.store.set({ ...this.store.getSnapshot(), address: 'requested', loading: true,
+    59	        canGoBack: false, canGoForward: false, error: undefined })
+    60	      this.initialize()
+    61	    }
+    62	  }
+    63	
+    64	  /** Invalidate pending attachment before the containing DOM is removed. */
+    65	  detach(): void {
+    66	    this.attachment?.abort()
+    67	    this.attachment = undefined
+    68	    this.pending = this.store.getSnapshot().target
+    69	    void this.dropGuest()
+    70	  }
+    71	
+    72	  /** @param target - validated address, loaded without replacing the guest. */
+    73	  loadUrl(target: BrowserTarget): void {
+    74	    if (this.lifetime.signal.aborted) return
+    75	    const current = this.store.getSnapshot()
+    76	    if (this.ready && current.address === 'observed' && current.target?.url === target.url) {
+    77	      this.reload()
+    78	      return
+    79	    }
+    80	    this.revision++
+    81	    this.pending = target
+    82	    this.store.set({ ...current, target, address: 'requested', loading: true, error: undefined })
+    83	    this.persist(target)
+    84	    if (this.ready) this.loadPending()
+    85	    else this.initialize()
+    86	  }
+    87	
+    88	  /** Move backward through Chromium history. */
+    89	  goBack(): void {
+    90	    if (this.store.getSnapshot().canGoBack) this.navigate('goBack')
+    91	  }
+    92	
+    93	  /** Move forward through Chromium history. */
+    94	  goForward(): void {
+    95	    if (this.store.getSnapshot().canGoForward) this.navigate('goForward')

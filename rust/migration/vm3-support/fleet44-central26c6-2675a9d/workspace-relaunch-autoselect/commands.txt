@@ -1,0 +1,24 @@
+# Exact commands/operations used by lane workspace-relaunch-autoselect
+
+Static exact-candidate inspection used `git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path>` in /Users/devin/repos/deepseek-harness-gpui. No branch switching, builds, tests, source edits, commits, or pushes.
+
+Representative commands:
+- git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '2095,2185p'
+- git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '21180,21370p'
+- git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-core/src/workspace/navigation.rs | nl -ba | sed -n '277,370p'
+- nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/navigation.ts | sed -n '250,515p'
+- nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx | sed -n '1,60p'
+- nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx | sed -n '203,224p'
+- rg -n 'workspace|hydrat|subagent|relaunch|startup|blank' /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/fleet40-defect-register.md
+
+Runtime driver:
+- python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/workspace-relaunch-autoselect/relaunch_runtime.py > logs/driver.stdout.json 2> logs/driver.stderr.log
+
+Runtime lock discipline:
+- Driver acquired mkdir lock /tmp/dsh44-runtime-lock only after hash verification, wrote lane/pid owner, held it for both dsh-gpui rounds and GUI input/screenshot operations, killed no foreign process, released it at 2026-11-29T05:32:41.408355Z.
+- Before acquiring it, the driver only waited; it never stole another lane's lock.
+
+Binary verification before launch:
+- /Users/devin/dsh-fleet44-runtime/build-manifest.json candidate_commit matched 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1.
+- dsh-gpui sha256 da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8, size 57649424, manifest built_at 2026-11-29T05:19:43.209565+00:00.
+- Full record: logs/binary-verification.txt, logs/build-manifest-copy.json, runtime-summary.json.

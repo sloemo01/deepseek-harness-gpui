@@ -1,0 +1,80 @@
+   953	        if decision.workspace_trigger {
+   954	            input = input
+   955	                .track_focus(&self.workspace_focus)
+   956	                .cursor_pointer()
+   957	                .on_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
+   958	                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+   959	                        window.prevent_default();
+   960	                        cx.stop_propagation();
+   961	                        cx.emit(InputBarEvent::RequestWorkspace);
+   962	                    }
+   963	                }));
+   964	        } else {
+   965	            input = input.child(self.editor.clone());
+   966	        }
+   967	        if let Some(hint) = hint {
+   968	            input = input.child(div().text_color(palette.alias_label_caption).child(hint));
+   969	        }
+   970	
+   971	        let mut grow = div().relative().child(input);
+   972	        if let Some(placeholder_element) = placeholder_element {
+   973	            let mut placeholder_box = div()
+   974	                .absolute()
+   975	                .top(px(4.0))
+   976	                .right(px(8.0))
+   977	                .left(px(14.0))
+   978	                .text_color(palette.alias_label_caption)
+   979	                .overflow_hidden()
+   980	                .child(placeholder_element);
+   981	            placeholder_box = if hero {
+   982	                placeholder_box.max_h(px(composer_text.line_height * 2.0))
+   983	            } else {
+   984	                placeholder_box.whitespace_nowrap().text_ellipsis()
+   985	            };
+   986	            grow = grow.child(placeholder_box);
+   987	        }
+   988	        let input_surface = div()
+   989	            .id("composer-input-surface")
+   990	            .debug_selector(|| "composer-input-surface".into())
+   991	            .w_full()
+   992	            .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+   993	            .overflow_y_scroll()
+   994	            .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
+   995	            .child(grow);
+   996	
+   997	        let mut card = div()
+   998	            .id("composer-card")
+   999	            .debug_selector(|| "composer-card".into())
+  1000	            .group("composer-card")
+  1001	            .w_full()
+  1002	            .max_w(px(axis.composer_card_max_width))
+  1003	            .mx_auto()
+  1004	            .flex()
+  1005	            .flex_col()
+  1006	            .gap(px(composer_metrics::CARD_GAP))
+  1007	            .pt(px(composer_metrics::CARD_PADDING_TOP))
+  1008	            .rounded(px(composer_metrics::CARD_RADIUS))
+  1009	            .bg(palette.specific_input_major)
+  1010	            .shadow(cx.theme().elevation_soft(if decision.workspace_trigger {
+  1011	                dsh_ui_prelude::gpui::rgba(0x00000000)
+  1012	            } else {
+  1013	                palette.alias_border_l2
+  1014	            }))
+  1015	            .when(decision.workspace_trigger, |card| card.cursor_pointer())
+  1016	            .when(!decision.workspace_trigger, |card| {
+  1017	                card.on_mouse_down(
+  1018	                    dsh_ui_prelude::gpui::MouseButton::Left,
+  1019	                    cx.listener(|this, _, window, _cx| {
+  1020	                        if derive_input_bar(&this.props.facts).editable {
+  1021	                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+  1022	                        }
+  1023	                    }),
+  1024	                )
+  1025	            })
+  1026	            .when(decision.workspace_trigger, |card| {
+  1027	                card.on_click(cx.listener(|this, _, window, cx| {
+  1028	                    window.focus(&this.workspace_focus);
+  1029	                    cx.emit(InputBarEvent::RequestWorkspace);
+  1030	                }))
+  1031	            })
+  1032	            .when(decision.can_accept_drop, |card| {

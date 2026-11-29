@@ -1,0 +1,296 @@
+===== rust/crates/api/settings-controller/src/units/u006b/settings.rs:560-640 =====
+   560	            controller.describe().unwrap_err().message,
+   561	            SETTINGS_ABSENT_MESSAGE
+   562	        );
+   563	        let failure = controller
+   564	            .update("missing".to_owned(), serde_json::Map::new(), None)
+   565	            .await
+   566	            .unwrap_err();
+   567	        assert_eq!(failure.code, "gateway/internal");
+   568	    }
+   569	
+   570	    #[tokio::test]
+   571	    async fn mutate_commits_and_update_with_stale_revision_conflicts() {
+   572	        let (controller, _settings, _opener) = boot();
+   573	        let described = controller.describe().unwrap();
+   574	        let view = &described.namespaces[0];
+   575	        let saved = controller
+   576	            .mutate(
+   577	                view.ns.clone(),
+   578	                vec![SettingsPathOpView::Set {
+   579	                    path: vec!["model".to_owned()],
+   580	                    value: json!("next"),
+   581	                }],
+   582	                Some(view.revision),
+   583	            )
+   584	            .await
+   585	            .unwrap();
+   586	        assert_eq!(saved.value, json!({ "model": "next" }));
+   587	        let conflict = controller
+   588	            .update(
+   589	                "default-model".to_owned(),
+   590	                serde_json::Map::from_iter([("model".to_owned(), json!("stale"))]),
+   591	                Some(view.revision),
+   592	            )
+   593	            .await
+   594	            .unwrap_err();
+   595	        assert_eq!(conflict.code, "settings/conflict");
+   596	        assert_eq!(
+   597	            conflict.details,
+   598	            json!({ "ns": "default-model", "expected": view.revision, "actual": saved.revision })
+   599	        );
+   600	    }
+   601	
+   602	    #[tokio::test]
+   603	    async fn write_refusals_are_classified() {
+   604	        let (controller, _settings, _opener) = boot();
+   605	        let empty_ns = controller
+   606	            .update(String::new(), serde_json::Map::new(), None)
+   607	            .await
+   608	            .unwrap_err();
+   609	        assert_eq!(empty_ns.code, "gateway/bad-request");
+   610	        assert_eq!(empty_ns.message, "invalid payload for settings.update");
+   611	        let missing = controller
+   612	            .update("missing".to_owned(), serde_json::Map::new(), None)
+   613	            .await
+   614	            .unwrap_err();
+   615	        assert_eq!(missing.code, "settings/rejected");
+   616	        assert_eq!(missing.details, json!({ "ns": "missing" }));
+   617	    }
+   618	
+   619	    #[tokio::test]
+   620	    async fn replace_returns_the_new_view() {
+   621	        let (controller, _settings, _opener) = boot();
+   622	        controller
+   623	            .mutate(
+   624	                "default-model".to_owned(),
+   625	                vec![SettingsPathOpView::Set {
+   626	                    path: vec!["model".to_owned()],
+   627	                    value: json!("next"),
+   628	                }],
+   629	                None,
+   630	            )
+   631	            .await
+   632	            .unwrap();
+   633	        let replaced = controller
+   634	            .replace("default-model".to_owned(), serde_json::Map::new(), None)
+   635	            .await
+   636	            .unwrap();
+   637	        assert_eq!(replaced.value, json!({}));
+   638	    }
+   639	
+   640	    #[tokio::test]
+===== rust/crates/client/ui-settings/src/units/u155a/settings_mirror.rs:120-225 =====
+   120	        self.0.store.read()
+   121	    }
+   122	    pub fn subscribe(&self, listener: Listener) -> Subscription {
+   123	        self.0.store.subscribe(listener)
+   124	    }
+   125	
+   126	    pub fn namespace(&self, ns: &str) -> Option<Rc<SettingsNamespaceView>> {
+   127	        self.get_snapshot()
+   128	            .view
+   129	            .as_ref()?
+   130	            .namespaces
+   131	            .iter()
+   132	            .find(|row| row.ns == ns)
+   133	            .cloned()
+   134	    }
+   135	
+   136	    /// Read only from idle; join an existing read without marking another refresh.
+   137	    pub fn ensure(&self) -> LocalBoxFuture<'static, ()> {
+   138	        let existing = self.0.in_flight.borrow().clone();
+   139	        if let Some(read) = existing {
+   140	            return read.boxed_local();
+   141	        }
+   142	        if self.get_snapshot().status == MirrorStatus::Idle {
+   143	            return self.load();
+   144	        }
+   145	        ready(()).boxed_local()
+   146	    }
+   147	
+   148	    /// Refresh once. If already reading, coalesce invalidations into a rerun.
+   149	    pub fn load(&self) -> LocalBoxFuture<'static, ()> {
+   150	        if let Some(read) = self.0.in_flight.borrow().clone() {
+   151	            self.0.rerun.set(true);
+   152	            return read.boxed_local();
+   153	        }
+   154	        let this = self.clone();
+   155	        let read = async move { this.run().await }.boxed_local().shared();
+   156	        self.0.in_flight.replace(Some(read.clone()));
+   157	        (self.0.spawn)(read.clone().boxed_local());
+   158	        read.boxed_local()
+   159	    }
+   160	
+   161	    /// Replace matching rows in place (or append), fencing off older reads.
+   162	    /// A write answer does not invent a partial document before the first read.
+   163	    pub fn accept_view(&self, view: SettingsNamespaceView) {
+   164	        self.advance_generation();
+   165	        if self.0.in_flight.borrow().is_some() {
+   166	            self.0.rerun.set(true);
+   167	        }
+   168	        let before = self.get_snapshot();
+   169	        let Some(document) = &before.view else {
+   170	            return;
+   171	        };
+   172	        let view = Rc::new(view);
+   173	        let mut document = (**document).clone();
+   174	        let mut found = false;
+   175	        for row in &mut document.namespaces {
+   176	            if row.ns == view.ns {
+   177	                *row = view.clone();
+   178	                found = true;
+   179	            }
+   180	        }
+   181	        if !found {
+   182	            if document.namespaces.len() >= MAX_MIRRORED_SETTINGS_NAMESPACES
+   183	                || view.ns.len() > MAX_MIRRORED_NAMESPACE_BYTES
+   184	            {
+   185	                self.0.store.publish(SettingsMirrorSnapshot {
+   186	                    error: Some(SETTINGS_NAMESPACE_BUDGET_ERROR.to_owned()),
+   187	                    ..(*before).clone()
+   188	                });
+   189	                return;
+   190	            }
+   191	            document.namespaces.push(view);
+   192	        }
+   193	        self.0.store.publish(SettingsMirrorSnapshot {
+   194	            view: Some(Rc::new(document)),
+   195	            ..(*before).clone()
+   196	        });
+   197	    }
+   198	
+   199	    fn advance_generation(&self) -> u64 {
+   200	        let generation = self.0.generation.get() + 1;
+   201	        self.0.generation.set(generation);
+   202	        generation
+   203	    }
+   204	
+   205	    async fn run(self) {
+   206	        struct ReleaseSlot<'a>(&'a RefCell<Option<Read>>);
+   207	        impl Drop for ReleaseSlot<'_> {
+   208	            fn drop(&mut self) {
+   209	                self.0.replace(None);
+   210	            }
+   211	        }
+   212	        let _release = ReleaseSlot(&self.0.in_flight);
+   213	        loop {
+   214	            let before = self.get_snapshot();
+   215	            if before.status == MirrorStatus::Idle {
+   216	                self.0.store.publish(SettingsMirrorSnapshot {
+   217	                    status: MirrorStatus::Loading,
+   218	                    ..(*before).clone()
+   219	                });
+   220	            }
+   221	            self.0.rerun.set(false);
+   222	            let generation = self.advance_generation();
+   223	            let outcome = self
+   224	                .0
+   225	                .remote
+===== rust/apps/dsh-gpui/src/main.rs settings describe handling 4940-4995 approximate =====
+  5360	                cx,
+  5361	            );
+  5362	        let agent_preset_roster_observation =
+  5363	            dsh_client_ui_agent_preset::units::u154b::gpui_bind::observe_store(
+  5364	                &agent_preset_roster_controller.store,
+  5365	                cx,
+  5366	            );
+  5367	        let account_ui = cx.new(|_| AccountUi::new(locale, false));
+  5368	        let account_events = cx.subscribe(&account_ui, |this, _, command, cx| {
+  5369	            this.handle_account_command(command.clone(), cx);
+  5370	        });
+  5371	        let notification_locale = Arc::new(std::sync::Mutex::new(locale.code().to_owned()));
+  5372	        let notification_remote = Arc::new(NativeNotificationRemote {
+  5373	            bridge: host_bridge.clone(),
+  5374	            locale: notification_locale,
+  5375	        });
+  5376	        let notification_client = create_notification_client(
+  5377	            notification_remote,
+  5378	            locale.code(),
+  5379	            Arc::new(|| ABSENT_POLL_INTERVAL_MS),
+  5380	            runtime_handle.clone(),
+  5381	        );
+  5382	        let notice_events_sender = host_events.clone();
+  5383	        let notice_store_subscription =
+  5384	            notification_client.notices.subscribe(Arc::new(move || {
+  5385	                let _ = notice_events_sender.send(HostEvent {
+  5386	                    method: "account/notifications-updated",
+  5387	                    result: Ok(Value::Null),
+  5388	                });
+  5389	            }));
+  5390	        let notice_stack = cx.new(|_| {
+  5391	            NoticeStack::new(
+  5392	                account_notifications::Controller::new(locale.code().to_owned()),
+  5393	                locale,
+  5394	            )
+  5395	        });
+  5396	        let notice_events = cx.subscribe(&notice_stack, |this, _, interaction, cx| {
+  5397	            notice_interaction(&this.notification_client.lifecycle, interaction);
+  5398	            if interaction.event == account_notifications::Event::CtaClicked {
+  5399	                this.settings_state.open();
+  5400	                this.settings_state.select("account".to_owned());
+  5401	                this.refresh_account_data(cx);
+  5402	            }
+  5403	            cx.notify();
+  5404	        });
+  5405	        let launcher_notices = notice_stack.clone();
+  5406	        account_ui.update(cx, |ui, cx| {
+  5407	            ui.set_notifications(
+  5408	                Box::new(move |_| launcher_notices.clone().into_any_element()),
+  5409	                cx,
+  5410	            );
+  5411	        });
+  5412	        let models_store = ModelsSettingsStore::new(
+  5413	            NativeModelsHost::new(host_bridge.clone()),
+  5414	            NativeSettingsSchema::new(),
+  5415	        );
+  5416	        let settings_sections = SettingsSectionRegistry::new();
+  5417	        let settings_section_registrations = register_product_settings_sections(&settings_sections);
+  5418	
+  5419	        let models_section = cx.new(|cx| NativeModelsSection::new(host_bridge.clone(), window, cx));
+  5420	        let browser_settings_report = activate_static_settings_manifest();
+  5421	        let manual_workspace = WorkspaceBackend::current();
+  5422	        let (workspace, workspace_error) = match &manual_workspace {
+  5423	            Ok(workspace) => (Some(workspace.clone()), None),
+  5424	            Err(error) => (None, Some(error.clone())),
+  5425	        };
+  5426	        let files_navigator =
+  5427	            cx.new(|cx| FilesNavigatorView::new(FilesController::new(Vec::new()), cx));
+  5428	        let document_preview = cx.new(|cx| DocumentPreview::new(locale, cx));
+  5429	        let open_toast_source = OpenInAppToastSource::new(false);
+  5430	        let open_toast = cx.new(|_| OpenInAppToast::new(open_toast_source.clone()));
+  5431	        let open_path_cell = Rc::new(RefCell::new(None::<String>));
+  5432	        let execute = {
+  5433	            let handle = runtime_handle.clone();
+  5434	            let open_path_cell = open_path_cell.clone();
+  5435	            Rc::new(move |operation: OpenTargetOperation| {
+  5436	                let path = open_path_cell.borrow().clone();
+  5437	                let handle = handle.clone();
+  5438	                Box::pin(async move {
+  5439	                    let Some(path) = path else {
+  5440	                        return OpenInAppOutcome::Failed(OpenInAppPathFailure::OpenError);
+  5441	                    };
+  5442	                    let (tx, rx) = tokio::sync::oneshot::channel();
+  5443	                    handle.spawn(async move {
+  5444	                        let outcome = open_target_path(&path, operation).await;
+  5445	                        let _ = tx.send(outcome);
+  5446	                    });
+  5447	                    rx.await
+  5448	                        .unwrap_or(OpenInAppOutcome::Failed(OpenInAppPathFailure::OpenError))
+  5449	                }) as futures::future::LocalBoxFuture<'static, OpenInAppOutcome>
+  5450	            })
+  5451	        };
+  5452	        let report = {
+  5453	            let source = open_toast_source.clone();
+  5454	            Rc::new(move |outcome: OpenInAppOutcome| source.report(outcome))
+  5455	        };
+  5456	        let open_target = cx.new(|_| {
+  5457	            OpenTargetButton::new(OpenTargetSpec {
+  5458	                kind: OpenTargetKind::Directory,
+  5459	                applications: Vec::new(),
+  5460	                default_id: None,
+  5461	                failed: false,
+  5462	                busy: false,
+  5463	                loading: true,
+  5464	                prominent: false,
+  5465	                shortcut_keys: None,

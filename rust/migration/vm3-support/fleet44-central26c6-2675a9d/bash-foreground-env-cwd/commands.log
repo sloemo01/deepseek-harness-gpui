@@ -1,0 +1,16 @@
+# Exact command families used (no product source edits; no commits/pushes/PRs)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/bash-foreground-env-cwd
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path> | nl -ba | sed -n <oracle/rust ranges>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --quiet b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- <relevant rust paths>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <working-directory/profile/node/spill symbols> 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/crates rust/apps
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/render.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/shell-env/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/session/working-directory/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/bash-local/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/subprocess/subprocess/src/types.ts
+# Runtime lock probes only: test -d /tmp/dsh44-runtime-lock && cat /tmp/dsh44-runtime-lock/owner
+# No dsh/dsh-gpui process was launched by this lane, so no process tree needed cleanup.
+rm -rf /tmp/dsh44-bash-fg-env-cwd

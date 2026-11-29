@@ -1,0 +1,253 @@
+{
+  "blocked_or_error": 1,
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_after_completion": "028c2cb85",
+  "central_at_launch": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "completed_at": "2026-11-29T05:50:00.273095+00:00",
+  "fail": 38,
+  "lanes": [
+    {
+      "defect_count": 7,
+      "lane": "attachment-paste-drop-residual",
+      "status": "fail",
+      "summary": "FAIL: fleet40 integration/submission/progress defects are partly fixed, but 7 defects remain or are newly reachable: generic clipboard file/directory paste unsupported, no document-level paste routing, no document-wide drop overlay/blocked workflow, desktop path-reference and directory classification bypassed, refusal tooltip not click-pinned, canonical file dedup lacks alias/integrity/durability parity, and the chip rail consumes pure-horizontal wheel pans. Static exact-candidate/oracle evidence is conclusive; fresh exact-candidate binaries were hash-verified but no GUI process was launched because runtime lock was owned by other lanes and runtime evidence could not alter these source-proven absences."
+    },
+    {
+      "defect_count": 11,
+      "lane": "attachment-picker-chips",
+      "status": "fail",
+      "summary": "Exact candidate now has basic picker/chip/preview/remove/retry integration, but fails oracle parity with 11 defects: desktop pathful non-images are uploaded instead of inserted as @/path references, file-row availability/presentation is wrong, subagent image upload policy is wrong, upload-state invalidation/progress/admission/echo-retire/access/refusal behaviors diverge. Runtime was not launched because the mandated shared lock stayed continuously owned by other lanes during 582 serialized attempts; fail is established by exact-commit static evidence."
+    },
+    {
+      "defect_count": 5,
+      "lane": "bash-foreground-env-cwd",
+      "status": "fail",
+      "summary": "Exact-candidate mechanical comparison revalidates the foreground bash fleet40 cwd/env/spill defects as residual, confirms a foreground-visible timeout schema-text mismatch, and finds one new oracle-text defect: null exitCode renders as exit code 0. Relevant implementation blobs are byte-identical to fleet40; the newer bash-local spill implementation is not on the production sandboxed bash path. Runtime was not launched because the mandated cross-lane runtime lock stayed owned by other lanes."
+    },
+    {
+      "defect_count": 14,
+      "lane": "bash-jobs-lifecycle-residual",
+      "status": "fail",
+      "summary": "Production-path revalidation at the exact candidate is worse than fleet40: all 9 fleet40 contract failures remain externally residual (several with changed direct-backend manifestations), and central26c6 production composition adds 5 new defects. The desktop/GPUI backend uses BrowserBackend::open direct native bash/jobs, not the previously analyzed sandbox_factories plugin path. New failures: no completion-notice/prompt wiring, no timeout promotion, job_kill normally cannot signal the child due to a mutex lockout, descendants escape process-tree termination, and bash terminal outcome details are wrong. Runtime was not launched because the mandated lock stayed owned by other lanes."
+    },
+    {
+      "defect_count": 14,
+      "lane": "choose-workspace-picker",
+      "status": "fail",
+      "summary": "FAIL: exact-candidate static oracle comparison found 14 defects in choose-workspace picker opening, plus/loading/busy/error behavior, search focus/keyboard/filter semantics, outside dismissal/focus restoration, placement/width, row/footer geometry, chip hover, and localized default title. One relevant fleet40 hero-row defect is residual. Fresh exact binaries were hash-verified and the GUI launched once after successful seeding, but runtime picker interaction is incomplete due a harness driver fault followed by persistent shared-lock contention; no stale binary or stolen lock was used."
+    },
+    {
+      "defect_count": 0,
+      "lane": "commands-catalog-residual",
+      "status": "pass",
+      "summary": "PASS at exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1: fresh fleet44 desktop-host runtime returned HTTP 200 result.ok=true for commands/list and the decoded value exactly matched the six-command oracle catalog in order compact/export/feedback/goal/permission/plan with exact ids, descriptions, input hints, and attachment flags. Fleet40 commands-list-unregistered-desktop-host is fixed; no residual or new catalog defect found."
+    },
+    {
+      "defect_count": 6,
+      "lane": "commands-compact-export-feedback-residual",
+      "status": "fail",
+      "summary": "Exact-commit static validation found endpoint composition fixed since fleet40, but six residual/changed/new defects: compact unsupported in production, feedback durable event contract mismatch, silent detached unmatched admission, missing export download flow, wrong session-menu JSON download artifact, and inactive/non-equivalent Rust archive implementation. Runtime execution was blocked by foreign ownership of /tmp/dsh44-runtime-lock; binaries were hash-verified but never launched."
+    },
+    {
+      "defect_count": 3,
+      "lane": "commands-goal-plan-permission-residual",
+      "status": "fail",
+      "summary": "Candidate fixes the principal command endpoint integration for commands/list and commands/execute, and basic goal/plan/permission command state effects are observable in the durable event order. Validation still fails with 3 defects: permissionPresets/set remains a 404, /goal activation is disconnected from the oracle goal service/round driver (and the activation commit boundary remains absent), and U+FEFF JavaScript whitespace parsing remains divergent. Fleet40 GPP-001 is partly fixed, GPP-002 residual/broadened, GPP-003 residual."
+    },
+    {
+      "defect_count": 10,
+      "lane": "composer-icons-geometry-residual",
+      "status": "fail",
+      "summary": "Exact-candidate static comparison finds 10 composer geometry/icon/control-row defects and 13 passes. Central26c6 fixed 9 fleet40 composer items, but 5 fleet40 composer residuals remain, the hero agent-preset row split remains residual, and 4 integration defects are new in this lane scope: production model/plan slots are unwired and the oracle control-row compaction measurements are not driven. Corroborating exact-candidate runtime screenshots visually confirm missing permission/model controls and missing hero Standard mode; this lane's own runtime probe was blocked by continuous fleet44 lock contention and never launched."
+    },
+    {
+      "defect_count": 3,
+      "lane": "composer-submit-draft-paste",
+      "status": "fail",
+      "summary": "Exact-candidate mechanical oracle comparison finds 3 defects: both fleet40 composer submission defects remain residual (mutable in-flight draft; exact-equality clear failure after drift), and integrated paste does not strip oracle reference-placeholder codepoints. Runtime completed under the fresh binary and directly confirmed line-ending paste insertion plus the placeholder-sanitizer failure; the in-flight mutation probe was inconclusive because admission settled before synthetic drift. Plain paste insertion, one-paste undo boundary, mixed image+text preservation, local echo ordering, single-flight locking, and failure draft preservation pass statically. Runtime status: completed."
+    },
+    {
+      "defect_count": 5,
+      "lane": "double-escape-cancel-residual",
+      "status": "fail",
+      "summary": "Candidate 2675a9d fixes the fleet40 total absence of a production double-Escape cancellation path and wires configurable timing plus basic identity/expiry semantics. The lane remains fail because exact-source comparison proves residual/changed parity defects: missing pointer/focus/blur/reset invalidation, acceptance from non-Conversation shell focus, capture preemption of local menu/defaultPrevented arbitration, missing response.stop fixed registration, and wrong cancellation-failure surface. Runtime was not launched because the mandatory shared UI lock remained owned by other lanes; no runtime result is claimed."
+    },
+    {
+      "defect_count": 10,
+      "lane": "file-glob-grep-tools-residual",
+      "status": "fail",
+      "summary": "Fail: all eight applicable fleet40 glob/grep defects remain residual at 2675a9d; additionally the JS bridge has no functional subprocess projection (so legacy glob/grep cannot execute) and mirror working-directory access bypasses worktree cleanup coordination. Runtime was blocked by the serialization lock, but static/mechanical evidence is decisive."
+    },
+    {
+      "defect_count": 8,
+      "lane": "file-rwe-tools-residual",
+      "status": "completed-static-runtime-blocked",
+      "summary": ""
+    },
+    {
+      "defect_count": 6,
+      "lane": "hero-session-list-visual",
+      "status": "fail",
+      "summary": "Fail at exact candidate 2675a9da. The visual-parity merge fixed timestamp/resting-pin composition, activity precedence, session-row radius, and exact base SVG artwork, and preset/workspace chip internals now match. However all six fleet40 defect surfaces remain fail-level in residual or changed form: preset still outside hero row; hover action strip cannot reveal due gpui display:none/visibility mismatch and More is oversized; running spinner remains wrong; triangle remains 16px; paint inset geometry remains wrong; flat first row still has top margin. Runtime capture was blocked by continuous external ownership of /tmp/dsh44-runtime-lock, so conclusions are exact-commit mechanical static evidence plus oracle screenshot/reference comparison."
+    },
+    {
+      "defect_count": 2,
+      "lane": "memory-base-light",
+      "status": "fail",
+      "summary": "FAIL: exact-candidate fresh serialized boot peaked at 924.6 MiB during runtime npm legacy-payload materialization; quiescent base was stable at 314.4 MiB and light-use peak was 314.9 MiB, both above the 150 MiB budget. MEM-BASE-1/D2 and MEM-BASE-2/D1 remain residual; cleanup and quiescent-growth gates passed."
+    },
+    {
+      "defect_count": 2,
+      "lane": "memory-payload-node-attribution",
+      "status": "fail",
+      "summary": "Exact candidate 2675a9d remains failing for node/payload memory attribution. Central26 changes materially improved composition scoping and made the boot worker lifecycle explainable (separate metadata worker retires promptly; no leak/restart loop), but first launch still runs system node/npm, peaks at 950.2 MiB tree RSS, writes 633.6 MiB logical payload bytes into DSH_HOME (911.6 MiB logical bytes including cold npm cache), and leaves a 170.3 MiB Node worker dominating a 311.1 MiB steady process tree. Two residual defects; fleet40 boot-payload and steady-node findings remain unfixed though somewhat changed/reduced."
+    },
+    {
+      "defect_count": 16,
+      "lane": "plugin-install-activate-residual",
+      "status": "fail",
+      "summary": "All 16 fleet40 install/activation defects remain residual at exact candidate 2675a9d; several have partial implementation changes but none close the oracle mismatch. Runtime was not used because the mandated serialized runtime lock was actively owned by another lane."
+    },
+    {
+      "defect_count": 4,
+      "lane": "plugin-invoke-registry-residual",
+      "status": "fail",
+      "summary": "Fleet40 D1/D2 are fixed at exact candidate: commands/list and commands/execute are implemented and exposed, with an exact six-row first-party catalog. Validation still fails with four defects: JS plugin command registrations are not mirrored, production plugin tool mirroring remains unwired despite new optional infrastructure, plugin_manager is absent from the active GPUI model registry, and the native plugin_manager authorization adapter is still missing. PluginManager Remote namespace and chat command lifecycle projection pass static comparison. Runtime confirmation was not performed because the mandated lock never became available; counted defects are absence/negative-composition defects already decisive from exact-source comparison."
+    },
+    {
+      "defect_count": 1,
+      "lane": "prompt-error-cancel-surface",
+      "status": "fail",
+      "summary": "Residual fleet40 defect: object-layer cancel failure correctly records promptError op=stop, but GPUI never consumes promptError, hardcodes composer toast to None, and instead routes cancel failure text into runtime.error rendered as a permanent transcript Row::Error. Fresh candidate binary hashes matched and the GUI launched; runtime surface reproduction was inconclusive due backend/workspace readiness, so the fail verdict rests on direct exact-source routing evidence."
+    },
+    {
+      "defect_count": 8,
+      "lane": "right-sidebar-panels-residual",
+      "status": "fail",
+      "summary": ""
+    },
+    {
+      "defect_count": 4,
+      "lane": "right-sidebar-start-cards-residual",
+      "status": "fail",
+      "summary": "All 4 fleet40 start-card defects residual at candidate 2675a9d: Browser card missing (static+runtime confirmed), Workspace files chip hardcoded \u2325\u2318P (static+runtime), unsafe overflow justify_center, existing-page path leaves guide open (both static control-flow). Guide composition/open_dock_page/post-more regions byte-identical between baseline b94d86436 and candidate; wave26/central-26c6a216 did not touch the surface. No new defects; card geometry/hero/gap/trailing-lift rows pass."
+    },
+    {
+      "defect_count": 4,
+      "lane": "runtime-smoke-version-preview",
+      "status": "fail",
+      "summary": "Fresh sha256-verified candidate binaries boot cleanly to a fully composed 1280\u00d7820 GPUI window with backend Ready and no panic. However validation fails: the preview notice still clips the second paragraph/Continue, keyboard input escapes the supposedly blocking modal and collapses the sidebar instead of acknowledging, reduced-motion is hardcoded off, and dsh --version remains exit 1 rather than printing 0.2.3-alpha.2."
+    },
+    {
+      "defect_count": 14,
+      "lane": "settings-chat-effects-popovers",
+      "status": "fail",
+      "summary": "FAIL: settings copy/order are zero-diff and several fleet40 permission popover defects are source-fixed, but 14 defects remain. Runtime verified binary shows permissionPresets/catalog HTTP 404 (selector Unavailable); transcript/collapse/folded-replies settings still do not affect production rendering, font/link settings remain ineffective or partially unwired, chat settings lack oracle optimistic/revision semantics, /permission popupSelect is absent, and compact/error/modal-focus permission gaps remain."
+    },
+    {
+      "defect_count": 10,
+      "lane": "slash-catalog-residual",
+      "status": "fail",
+      "summary": "Fail: 10 slash-catalog defects remain residual or residual-changed at exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1. Fleet40 popup filtering defect SLASH-CATALOG-011 is fixed, definitionId typed resolution and a partial hard-coded /file row improved, but /model/contributions, popupSelect integration, stale catalog failure semantics, skill grouping, fuzzy ranking, icons, frozen/blocked handling, plus-launcher draft mutation, and independent loading groups remain defective. Runtime interaction was not performed because the mandatory lock stayed owned by other lanes; fresh binary hashes were verified and no stale binary evidence was used."
+    },
+    {
+      "defect_count": 4,
+      "lane": "slash-enter-execution-residual",
+      "status": "fail",
+      "summary": "Exact-commit static oracle comparison revalidated all four fleet40 slash Enter defect classes at 2675a9d. D1 and D2 remain residual; D3 remains residual in changed stale-render/empty-menu form; D4 is narrowed because input-claim retention improved but detached bare-command Ok(false) admission misses remain silent. Fresh runtime binaries were hash/mtime verified, but GUI runtime validation was blocked by continuous ownership of /tmp/dsh44-runtime-lock and was not attempted or inferred."
+    },
+    {
+      "defect_count": 4,
+      "lane": "stats-pills-elapsed-residual",
+      "status": "fail",
+      "summary": "Exact-commit mechanical oracle comparison passes labels/copy, duration formatting, cache-hit rounding, normal context occupancy, StatsPills trigger dismissal, and ordinary StatsPills Escape dismissal. Four defects remain: windowed fallback drops decode when stepStartTime is absent, recursively counts nested tool time, ContextMeter cannot be closed by its own trigger, and ContextMeter Escape is not document-level."
+    },
+    {
+      "defect_count": 1,
+      "lane": "stop-click-cancel-residual",
+      "status": "fail",
+      "summary": ""
+    },
+    {
+      "defect_count": 4,
+      "lane": "stop-render-oracle-residual",
+      "status": "fail",
+      "summary": ""
+    },
+    {
+      "defect_count": 6,
+      "lane": "streaming-autoscroll-residual",
+      "status": "fail",
+      "summary": "Fail on exact-candidate static oracle comparison: fleet40 SA-1/SA-2/SA-3 remain residual, fleet40 SA-4 is fixed only in presence, and the integrated pin/affordance path has three additional mechanical mismatches (no 25 px release tolerance, visibility underreporting, click not restoring bottom-owned following). Runtime launched with the exact fresh binary under the lock but is inconclusive because the integrated backend hard-codes the NVIDIA adapter and the live window became inaccessible before valid scrolling."
+    },
+    {
+      "defect_count": 6,
+      "lane": "sync-session-multiclient-residual",
+      "status": "fail",
+      "summary": "fail: 6 defects. Runtime reconfirmed fleet40 SMC-001 duplicate follow events ([0,0] on both clients) and SMC-002 projection misownership (A prompt labeled B; correct=0 wrong=6). Static exact-candidate comparison confirms residual native follow reconnect and control-reconnect deadlock defects. fleet40 SMC-005 session-event repair and SMC-006 session/events 404 are fixed. Newly identified title defects: title/titleInput projections are not registered, and session/rename bypasses the session-title service owner. Duplicate prompt requestId admission passed (one logical durable user message); runtime used exact manifest-matching binaries under the required lock."
+    },
+    {
+      "defect_count": 6,
+      "lane": "sync-terminal-settings-residual",
+      "status": "fail",
+      "summary": "Exact-candidate static oracle comparison finds 6 residual synchronization/stale-client defects. fleet40 STS-002 is fixed, and event invalidation streams now reconnect, but session follow still has no automatic failure/reconnect path, journal/assistant transport validation and repair remain absent, GPUI owner event streams still do not answer waterfalls, and terminal close/dispose/drop lifecycle defects remain. Fresh candidate binary hashes were verified, but runtime launch was not attempted because the shared runtime lock stayed owned by other lanes."
+    },
+    {
+      "defect_count": 7,
+      "lane": "terminal-basic-lifecycle-residual",
+      "status": "fail",
+      "summary": "Runtime basic terminal lifecycle mostly passes and six fleet40 findings are fixed, but seven defects remain: runtime-confirmed attachment-drop missing release broadcast; static exact unordered roster, Agent capacity, retry, ended-tab replacement, missing-terminal empty state, and roster-removal cleanup defects."
+    },
+    {
+      "defect_count": 9,
+      "lane": "thinking-rows-residual",
+      "status": "fail",
+      "summary": "Static exact-source/mechanical validation at candidate 2675a9d: pure helpers pass, but all 9 fleet40 thinking/running defect families remain residual (several partially changed). Runtime was blocked before launch by continuous foreign ownership of the mandatory /tmp/dsh44-runtime-lock; no runtime parity evidence is claimed."
+    },
+    {
+      "defect_count": 8,
+      "lane": "tool-rows-residual",
+      "status": "fail",
+      "summary": "Fail: exact-candidate mechanical comparison found 8 current defects in tool/activity rows. Fleet40 defects TOOLROWS-001/006/007 are fixed; nested subcall geometry/identity, hover affordance, error coloring, running/settled expansion identity, process lifecycle, view-mode wiring, and inner-disclosure reset remain residual or new. Runtime was blocked because the shared GUI lock stayed owned by other lanes; this lane never launched dsh-gpui."
+    },
+    {
+      "defect_count": 7,
+      "lane": "upload-gates-retry-residual",
+      "status": "fail",
+      "summary": "Revalidated at exact candidate 2675a9da. fleet40's critical integration defect UPG-1 is FIXED: the GPUI composer now wires picker/paste/drop intake, an attachment rail with retry/remove, the oracle-mirroring uploads-pending send gate with held-copy, real upload access via remoteAccess fileUploads/upload, attachment-carrying prompt content, local echo registration, and an acceptance race. However 5 fleet40 defects remain residual or residual-mitigated (prompt/cancel access constants; image non-ready inline fallback at service level; stale retry progress token gap; missing echo-retirement ownership; non-quiescent disposal) and 2 NEW defects were introduced by the wiring itself: continuable subagent images are wrongly staged as Host uploads (create_drafts upload_images hardcoded true) which then block sending, and the /file picker plus intake path bypass the oracle's non-continuable-subagent/locked/busy intake refusal. Runtime GUI capture was not performed: the shared runtime lock was con"
+    },
+    {
+      "defect_count": 4,
+      "lane": "usage-panel-dismiss-residual",
+      "status": "fail",
+      "summary": ""
+    },
+    {
+      "defect_count": 4,
+      "lane": "workspace-ownership-race",
+      "status": "fail",
+      "summary": "Runtime simple duplicate/relaunch probes pass, but production create/rename bypass the oracle Agent-ownership command plane; cross-process rename dynamically returns session/unavailable instead of session/writer-held; write-handle rollback is incomplete; blankness is checked after activation/publication."
+    },
+    {
+      "defect_count": 9,
+      "lane": "workspace-relaunch-autoselect",
+      "status": "fail",
+      "summary": "FAIL: exact-binary runtime shows persisted workspace/session id auto-selection succeeds, but the relaunched nonblank transcript remains visibly empty after seven seconds. Static exact-candidate/oracle comparison adds eight startup restoration parity defects: forced blank/hero hydration, no cancellation, missing subagent restore, unwanted creation, no retry, wrong workspace affinity, missing declined-blank refresh, and divergent default-workspace failure handling."
+    },
+    {
+      "defect_count": 9,
+      "lane": "workspace-rows-icons-visual",
+      "status": "fail",
+      "summary": "Exact candidate static/mechanical revalidation at 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 found 9 remaining row-parity defects. Fleet40 workspace hover display, resting time/pending/pin, radius/right-padding/title-margin, and icon artwork issues are fixed or still passing, but folder active color, chevron geometry/rotation/motion, indentation/top spacing, session paint inset, oracle slot composition, session hover action visibility (display:none), search row geometry, oversized ellipsis glyphs, and drag-marker chevrons remain defective. Fresh manifest binaries were sha256-verified; runtime GUI launch was not performed because the shared runtime lock was continuously owned by other lanes."
+    },
+    {
+      "defect_count": 12,
+      "lane": "workspace-search-locale-residual",
+      "status": "fail",
+      "summary": ""
+    }
+  ],
+  "lanes_total": 40,
+  "pass": 1,
+  "workflow": "wfr-8c5c4a7ade42418c8a2d69968b3b2a16"
+}

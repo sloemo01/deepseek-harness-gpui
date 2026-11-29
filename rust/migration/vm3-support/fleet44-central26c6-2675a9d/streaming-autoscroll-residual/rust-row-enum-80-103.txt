@@ -1,0 +1,24 @@
+    80	pub enum Row {
+    81	    User {
+    82	        seq: u64,
+    83	        text: String,
+    84	        attachments: Vec<String>,
+    85	        actions_visible: bool,
+    86	    },
+    87	    Assistant {
+    88	        seq: u64,
+    89	        text: String,
+    90	        streaming: bool,
+    91	    },
+    92	    Reasoning {
+    93	        seq: u64,
+    94	        text: String,
+    95	        language: String,
+    96	    },
+    97	    Process {
+    98	        seq: u64,
+    99	        title: String,
+   100	        running: Option<String>,
+   101	        calls: usize,
+   102	        activity: ProcessActivity,
+   103	    },

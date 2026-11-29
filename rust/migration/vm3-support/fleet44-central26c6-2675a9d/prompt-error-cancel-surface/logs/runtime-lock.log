@@ -1,0 +1,5 @@
+2026-11-29T05:23:31Z initial lock state: lane=right-sidebar-panels-residual;pid=25858;acquired=2026-11-29T05:23:25Z;
+2026-11-29T05:23:31Z lock unavailable
+2026-11-29T05:24:55Z observed owner lane=right-sidebar-panels-residual;pid=25858;acquired=2026-11-29T05:23:25Z; alive=no
+2026-11-29T05:24:55Z removed stale lock dead_pid=25858
+2026-11-29T05:24:55Z lock acquired pid=30854

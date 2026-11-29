@@ -1,0 +1,381 @@
+     1	//! React-free terminal state and reconnecting Remote-stream ownership.
+     2	
+     3	use super::inventory::TerminalInventory;
+     4	use super::reconnect::{is_carrier_failure, wait_for_replacement};
+     5	use super::remote::{TerminalAttachmentStream, TerminalRemote};
+     6	use super::shell_preference::{preferred_shell, remember_shell};
+     7	use super::storage::KeyValueStorage;
+     8	use super::store::SnapshotStore;
+     9	use crate::units::u004b::signal::CancelToken;
+    10	use crate::units::u004b::types::{
+    11	    RemoteUplinkWindow, SessionId, TerminalCreateRequest, TerminalEnvironment, TerminalFrame,
+    12	    TerminalInput, TerminalProcessState, WebTerminalId, WebTerminalInfo,
+    13	};
+    14	use dsh_prelude::serde::{Deserialize, Serialize};
+    15	use dsh_prelude::tokio::sync::Notify;
+    16	use dsh_prelude::tokio::task::JoinHandle;
+    17	use std::collections::{BTreeMap, VecDeque};
+    18	use std::future::Future;
+    19	use std::pin::Pin;
+    20	use std::sync::{Arc, Mutex};
+    21	
+    22	/// Product error identifiers translated by the terminal UI.
+    23	#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    24	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+    25	pub enum TerminalViewIssue {
+    26	    MissingTerminal,
+    27	    InputFull,
+    28	    AttachmentEnded,
+    29	    InvalidOutput,
+    30	    TerminalLimit,
+    31	}
+    32	
+    33	/// Waits for the shared window hold to be acknowledged before output attachment.
+    34	pub type TerminalRetain = Arc<
+    35	    dyn Fn(CancelToken) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send>> + Send + Sync,
+    36	>;
+    37	
+    38	/// One screen write awaiting the emulator's callback.
+    39	#[derive(Clone, Debug, PartialEq)]
+    40	pub struct TerminalRenderFrame {
+    41	    pub revision: u64,
+    42	    pub frame: TerminalFrame,
+    43	}
+    44	
+    45	/// Observable phase of one sidebar occurrence.
+    46	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+    47	#[serde(crate = "dsh_prelude::serde", rename_all = "kebab-case")]
+    48	pub enum TerminalViewPhase {
+    49	    #[default]
+    50	    Idle,
+    51	    Loading,
+    52	    Creating,
+    53	    Connecting,
+    54	    Connected,
+    55	    Disconnected,
+    56	    Closing,
+    57	    Closed,
+    58	    Failed,
+    59	}
+    60	
+    61	/// Observable state of one sidebar occurrence.
+    62	#[derive(Clone, Debug, Default, PartialEq)]
+    63	pub struct TerminalViewState {
+    64	    pub phase: TerminalViewPhase,
+    65	    pub environment: Option<TerminalEnvironment>,
+    66	    pub title: Option<String>,
+    67	    pub info: Option<WebTerminalInfo>,
+    68	    pub writable: bool,
+    69	    pub render: Option<TerminalRenderFrame>,
+    70	    pub error: Option<String>,
+    71	    pub issue: Option<TerminalViewIssue>,
+    72	}
+    73	
+    74	#[derive(Clone, Copy, Debug, Default)]
+    75	struct InputCost {
+    76	    input_bytes: usize,
+    77	    frame_bytes: usize,
+    78	}
+    79	
+    80	#[derive(Default)]
+    81	struct InputAccounting {
+    82	    sequence: u64,
+    83	    acknowledged: u64,
+    84	    pending: BTreeMap<u64, InputCost>,
+    85	    queued: VecDeque<(TerminalInput, InputCost)>,
+    86	    window: Option<RemoteUplinkWindow>,
+    87	    bytes: usize,
+    88	    buffered_bytes: usize,
+    89	    in_flight_bytes: usize,
+    90	}
+    91	
+    92	struct ActiveAttachment {
+    93	    stream: Arc<TerminalAttachmentStream>,
+    94	    cancellation: CancelToken,
+    95	    accounting: Mutex<InputAccounting>,
+    96	}
+    97	
+    98	enum AttachmentOutcome {
+    99	    Ended,
+   100	    Carrier,
+   101	    Failed(String),
+   102	    Invalidated,
+   103	}
+   104	
+   105	/// A view survives UI unmount; its process only ends on explicit close.
+   106	pub struct TerminalView {
+   107	    pub state: SnapshotStore<TerminalViewState>,
+   108	    session_id: SessionId,
+   109	    remote: Arc<dyn TerminalRemote>,
+   110	    inventory: Arc<TerminalInventory>,
+   111	    storage: Arc<dyn KeyValueStorage>,
+   112	    pub id: WebTerminalId,
+   113	    create_when_missing: Mutex<bool>,
+   114	    shell_path: Option<String>,
+   115	    retain: TerminalRetain,
+   116	    lifetime: CancelToken,
+   117	    mounted: Mutex<bool>,
+   118	    connection: Mutex<Option<CancelToken>>,
+   119	    connector: Mutex<Option<JoinHandle<()>>>,
+   120	    attachment: Mutex<Option<Arc<ActiveAttachment>>>,
+   121	    pending_render: Mutex<Option<u64>>,
+   122	    render_acknowledged: Notify,
+   123	    revision: Mutex<u64>,
+   124	    operation_lock: dsh_prelude::tokio::sync::Mutex<()>,
+   125	    close_lock: dsh_prelude::tokio::sync::Mutex<()>,
+   126	    runtime: dsh_prelude::tokio::runtime::Handle,
+   127	}
+   128	
+   129	impl TerminalView {
+   130	    pub fn new(
+   131	        session_id: SessionId,
+   132	        remote: Arc<dyn TerminalRemote>,
+   133	        inventory: Arc<TerminalInventory>,
+   134	        storage: Arc<dyn KeyValueStorage>,
+   135	        id: WebTerminalId,
+   136	        create_when_missing: bool,
+   137	        shell_path: Option<String>,
+   138	        retain: TerminalRetain,
+   139	    ) -> Arc<Self> {
+   140	        Arc::new(Self {
+   141	            state: SnapshotStore::new(TerminalViewState::default()),
+   142	            session_id,
+   143	            remote,
+   144	            inventory,
+   145	            storage,
+   146	            id,
+   147	            create_when_missing: Mutex::new(create_when_missing),
+   148	            shell_path,
+   149	            retain,
+   150	            lifetime: CancelToken::new(),
+   151	            mounted: Mutex::new(false),
+   152	            connection: Mutex::new(None),
+   153	            connector: Mutex::new(None),
+   154	            attachment: Mutex::new(None),
+   155	            pending_render: Mutex::new(None),
+   156	            render_acknowledged: Notify::new(),
+   157	            revision: Mutex::new(0),
+   158	            operation_lock: dsh_prelude::tokio::sync::Mutex::new(()),
+   159	            close_lock: dsh_prelude::tokio::sync::Mutex::new(()),
+   160	            runtime: dsh_prelude::tokio::runtime::Handle::current(),
+   161	        })
+   162	    }
+   163	
+   164	    /// Attach the UI lifetime, starting the chosen shell or reconnecting the saved process.
+   165	    pub fn mount(self: &Arc<Self>) -> Box<dyn FnOnce() + Send + 'static> {
+   166	        *self.mounted.lock().expect("terminal view mounted poisoned") = true;
+   167	        let state = self.state.get_snapshot();
+   168	        if state.phase == TerminalViewPhase::Idle {
+   169	            let view = Arc::clone(self);
+   170	            self.runtime.spawn(async move {
+   171	                let _ = view.refresh().await;
+   172	            });
+   173	        } else if state.info.is_some()
+   174	            && !matches!(
+   175	                state.phase,
+   176	                TerminalViewPhase::Failed | TerminalViewPhase::Closed
+   177	            )
+   178	        {
+   179	            self.connect();
+   180	        }
+   560	        else {
+   561	            return;
+   562	        };
+   563	        if !state.writable || attachment.cancellation.is_aborted() {
+   564	            return;
+   565	        }
+   566	        let cols = cols.min(
+   567	            state
+   568	                .environment
+   569	                .as_ref()
+   570	                .map_or(cols, |environment| environment.max_cols),
+   571	        );
+   572	        let rows = rows.min(
+   573	            state
+   574	                .environment
+   575	                .as_ref()
+   576	                .map_or(rows, |environment| environment.max_rows),
+   577	        );
+   578	        let mut accounting = attachment
+   579	            .accounting
+   580	            .lock()
+   581	            .expect("terminal input accounting poisoned");
+   582	        let sequence = accounting.sequence + 1;
+   583	        let command = TerminalInput::Resize {
+   584	            sequence,
+   585	            cols,
+   586	            rows,
+   587	        };
+   588	        if !Self::send_or_queue(&mut accounting, command, 0, state.environment.as_ref()) {
+   589	            drop(accounting);
+   590	            self.fail_input(TerminalViewIssue::InputFull, "inputFull");
+   591	            return;
+   592	        }
+   593	        if let Err(error) = self.flush_input(&attachment, &mut accounting) {
+   594	            drop(accounting);
+   595	            self.fail(&error);
+   596	            self.detach();
+   597	        }
+   598	    }
+   599	
+   600	    fn send_or_queue(
+   601	        accounting: &mut InputAccounting,
+   602	        command: TerminalInput,
+   603	        input_bytes: usize,
+   604	        environment: Option<&TerminalEnvironment>,
+   605	    ) -> bool {
+   606	        let frame_bytes = encoded_input_bytes(&command)
+   607	            + accounting
+   608	                .window
+   609	                .as_ref()
+   610	                .map_or(0, |window| window.frame_overhead_bytes);
+   611	        if accounting.buffered_bytes + frame_bytes
+   612	            > environment.map_or(0, |environment| environment.max_buffered_bytes)
+   613	            || accounting
+   614	                .window
+   615	                .is_some_and(|window| frame_bytes > window.max_bytes)
+   616	        {
+   617	            return false;
+   618	        }
+   619	        accounting.queued.push_back((
+   620	            command,
+   621	            InputCost {
+   622	                input_bytes,
+   623	                frame_bytes,
+   624	            },
+   625	        ));
+   626	        accounting.sequence += 1;
+   627	        accounting.bytes += input_bytes;
+   628	        accounting.buffered_bytes += frame_bytes;
+   629	        true
+   630	    }
+   631	
+   632	    fn flush_input(
+   633	        &self,
+   634	        attachment: &Arc<ActiveAttachment>,
+   635	        accounting: &mut InputAccounting,
+   636	    ) -> Result<(), String> {
+   637	        while self.state.get_snapshot().writable && !attachment.cancellation.is_aborted() {
+   638	            let Some((command, cost)) = accounting.queued.pop_front() else {
+   639	                return Ok(());
+   640	            };
+   641	            if let Some(window) = accounting.window {
+   642	                if accounting.in_flight_bytes + cost.frame_bytes > window.max_bytes
+   643	                    || cost.frame_bytes > window.max_bytes
+   644	                {
+   645	                    accounting.queued.push_front((command, cost));
+   646	                    return Ok(());
+   647	                }
+   648	            }
+   649	            if let Err(error) = attachment.stream.send(command.clone()) {
+   650	                accounting.queued.push_front((command, cost));
+   651	                return Err(error);
+   652	            }
+   653	            accounting.pending.insert(command.sequence(), cost);
+   654	            accounting.in_flight_bytes += cost.frame_bytes;
+   655	        }
+   656	        Ok(())
+   657	    }
+   658	
+   659	    fn fail_input(&self, issue: TerminalViewIssue, message: &str) {
+   660	        self.fail_issue(issue, message);
+   661	        self.detach();
+   662	    }
+   663	
+   664	    /// Update the Host terminal's display name.
+   665	    pub async fn rename(&self, title: &str) -> Result<(), String> {
+   666	        if title.trim() == self.state.get_snapshot().title.as_deref().unwrap_or("")
+   667	            || self.lifetime.is_aborted()
+   668	        {
+   669	            return Ok(());
+   670	        }
+   671	        match self.remote.rename(&self.session_id, &self.id, title).await {
+   672	            Ok(()) => {
+   673	                if self.stopped() {
+   674	                    return Ok(());
+   675	                }
+   676	                let mut state = self.state.get_snapshot();
+   677	                if let Some(info) = state.info.as_mut() {
+   678	                    info.title = title.trim().into();
+   679	                    self.inventory.update(info.clone());
+   680	                }
+   681	                state.title = Some(title.trim().into());
+   682	                self.patch(state);
+   683	                Ok(())
+   684	            }
+   685	            Err(error) => {
+   686	                self.fail(&error);
+   687	                Err(error)
+   688	            }
+   689	        }
+   690	    }
+   691	
+   692	    /// Explicitly terminate this view's process independently of its UI lifetime.
+   693	    pub async fn close(&self) -> Result<(), String> {
+   694	        let _close_operation = self.close_lock.lock().await;
+   695	        if self.state.get_snapshot().phase == TerminalViewPhase::Closed {
+   696	            return Ok(());
+   697	        }
+   698	        self.patch(TerminalViewState {
+   699	            phase: TerminalViewPhase::Closing,
+   700	            writable: false,
+   701	            error: None,
+   702	            issue: None,
+   703	            ..self.state.get_snapshot()
+   704	        });
+   705	        self.detach();
+   706	        match self.remote.close(&self.session_id, &self.id).await {
+   707	            Ok(()) => {
+   708	                self.inventory.remove(&self.id);
+   709	                self.patch(TerminalViewState {
+   710	                    phase: TerminalViewPhase::Closed,
+   711	                    writable: false,
+   712	                    ..self.state.get_snapshot()
+   713	                });
+   714	                Ok(())
+   715	            }
+   716	            Err(error) => {
+   717	                self.fail(&error);
+   718	                Err(error)
+   719	            }
+   720	        }
+   721	    }
+   722	
+   723	    /// Stop Client work on plugin unload without closing Host terminals.
+   724	    pub async fn dispose(&self) {
+   725	        *self.mounted.lock().expect("terminal view mounted poisoned") = false;
+   726	        self.lifetime.abort("Terminal view disposed");
+   727	        self.detach();
+   728	    }
+   729	
+   730	    fn detach(&self) {
+   731	        if let Some(connection) = self
+   732	            .connection
+   733	            .lock()
+   734	            .expect("terminal view connection poisoned")
+   735	            .take()
+   736	        {
+   737	            connection.abort("Terminal attachment detached");
+   738	        }
+   739	        if let Some(task) = self
+   740	            .connector
+   741	            .lock()
+   742	            .expect("terminal view connector poisoned")
+   743	            .take()
+   744	        {
+   745	            task.abort();
+   746	        }
+   747	        if let Some(attachment) = self
+   748	            .attachment
+   749	            .lock()
+   750	            .expect("terminal view attachment poisoned")
+   751	            .take()
+   752	        {
+   753	            attachment
+   754	                .cancellation
+   755	                .abort("Terminal attachment detached");
+   756	        }
+   757	        self.pending_render
+   758	            .lock()
+   759	            .expect("terminal view render poisoned")
+   760	            .take();

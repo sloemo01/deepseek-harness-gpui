@@ -1,0 +1,6 @@
+runtime lock observations (utc,state,owner)
+2026-11-29T05:23:12Z locked lane=right-sidebar-panels-residual
+2026-11-29T05:26:37Z locked lane=memory-payload-node-attribution
+2026-11-29T05:29:00Z locked lane=right-sidebar-start-cards-residual
+2026-11-29T05:30:23Z locked lane=stop-click-cancel-residual pid=42995 acquired=2026-11-29T05:29:37.958135Z 
+2026-11-29T05:33:08Z locked lane=terminal-basic-lifecycle-residual pid=46970 acquired=2026-11-29T05:31:52Z (final observation)

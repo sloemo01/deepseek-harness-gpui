@@ -1,0 +1,8 @@
+{
+  "provenance": "cross-lane corroboration copied from fleet44 composer-submit-draft-paste; same exact shared candidate binary and same runtime lock discipline; not a substitute for this lane's own serialized probe",
+  "copied_at": "2026-11-29T05:36:46.534600Z",
+  "files": {
+    "corroborating-fleet44-hero-composer-active-blank.png": "composer-submit-draft-paste/screenshots/02-paste-line-endings.png; hero composer before submit with text present; visually lacks oracle Workspace Write/model triggers and lacks Standard mode in row above",
+    "corroborating-fleet44-docked-composer-active-session.png": "composer-submit-draft-paste/screenshots/04-unicode-after-submit.png; docked composer after submit; visually lacks oracle permission/model triggers while stats dock is present"
+  }
+}

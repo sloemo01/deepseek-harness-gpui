@@ -1,0 +1,33 @@
+# oracle null-exit render contract
+    52	  // A command may trap SIGTERM and exit 0 after timeout; still report interruption.
+    53	  if (result.timedOut) markers.push(`[timed out after ${result.timeoutMs}ms]`)
+    54	  // A kill from outside the call (the human stopping its job) is not a
+    55	  // command failure: the reason tells the model not to retry.
+    56	  if (result.stopped !== undefined) markers.push(`[stopped: ${result.stopped}]`)
+    57	  if (result.signal !== null) {
+    58	    markers.push(`[killed by signal: ${result.signal}]`)
+    59	  } else if (result.exitCode !== 0) {
+    60	    markers.push(`[exit code: ${result.exitCode}]`)
+    61	  }
+    62	  if (markers.length === 0) return body
+    63	
+    64	  if (!body.endsWith('\n')) body += '\n'
+    65	  return body + markers.join('\n')
+    66	}
+
+# rust candidate null-exit render
+  1130	    if let Some(stopped) = value.get("stopped").and_then(Value::as_str) {
+  1131	        markers.push(format!("[stopped: {stopped}]"));
+  1132	    }
+  1133	    if let Some(signal) = value.get("signal").and_then(Value::as_str) {
+  1134	        markers.push(format!("[killed by signal: {signal}]"));
+  1135	    } else if value.get("exitCode").and_then(Value::as_i64) != Some(0) {
+  1136	        markers.push(format!(
+  1137	            "[exit code: {}]",
+  1138	            value
+  1139	                .get("exitCode")
+  1140	                .and_then(Value::as_i64)
+  1141	                .unwrap_or_default()
+  1142	        ));
+  1143	    }
+  1144	    if markers.is_empty() {

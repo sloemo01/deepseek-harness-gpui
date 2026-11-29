@@ -1,0 +1,53 @@
+# Exact principal validation commands (run from macOS shell; artifact paths abbreviated as $ART)
+
+export C=2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+export R=/Users/devin/repos/deepseek-harness-gpui
+export O=/Users/devin/repos/deepseek-harness
+export ART=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-picker-chips
+
+# Exact-commit freshness and binary manifest verification
+git -C "$R" rev-parse HEAD
+git -C "$R" log -1 --format='%H%n%cd%n%s' "$C"
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f 'mtime=%Sm size=%z path=%N' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+
+# Exact candidate static source extraction; mutable checkout was not used as evidence
+git -C "$R" show "$C":rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '11660,11985p' > "$ART/logs/rust-main-attachment-controller-11660-11985.txt"
+git -C "$R" show "$C":rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '12870,13070p' > "$ART/logs/rust-main-command-menu-12870-13070.txt"
+git -C "$R" show "$C":rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '1860,2085p' > "$ART/logs/rust-main-submission-1860-2085.txt"
+git -C "$R" show "$C":rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13200,13310p' > "$ART/logs/rust-main-submit-call-13200-13310.txt"
+git -C "$R" show "$C":rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13300,13385p' > "$ART/logs/rust-main-submit-completion-13300-13385.txt"
+git -C "$R" show "$C":rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '18550,19025p' > "$ART/logs/rust-main-composer-render-18550-19025.txt"
+git -C "$R" show "$C":rust/crates/client/ui-conversation/src/units/u119a/service.rs | nl -ba | sed -n '704,925p' > "$ART/logs/rust-service-upload-704-925.txt"
+git -C "$R" show "$C":rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba | sed -n '140,260p'
+git -C "$R" show "$C":rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba | sed -n '420,445p'
+git -C "$R" show "$C":rust/crates/client/ui-attachment/src/units/u146a/view.rs | nl -ba | sed -n '650,750p' > "$ART/logs/rust-attachment-view-key-states.txt"
+git -C "$R" grep -n 'composer_upload' "$C" -- rust/apps/dsh-gpui/src/main.rs
+
+# TypeScript/React oracle extraction
+nl -ba "$O/packages/client/ui-conversation/src/client/apply.ts" | sed -n '490,535p' > "$ART/logs/oracle-apply-490-535.txt"
+nl -ba "$O/packages/client/ui-conversation/src/client/service.ts" | sed -n '240,320p' > "$ART/logs/oracle-service-240-320.txt"
+nl -ba "$O/packages/client/ui-conversation/src/client/service.ts" | sed -n '350,430p' > "$ART/logs/oracle-service-upload-350-430.txt"
+nl -ba "$O/packages/client/ui-conversation/src/client/service.ts" | sed -n '580,625p' > "$ART/logs/oracle-service-settle-580-625.txt"
+nl -ba "$O/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx" | sed -n '55,125p' > "$ART/logs/oracle-inputbar-55-125.txt"
+nl -ba "$O/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx" | sed -n '230,535p' > "$ART/logs/oracle-inputbar-230-535.txt"
+nl -ba "$O/packages/client/ui-commands/src/client/service.ts" | sed -n '220,365p' > "$ART/logs/oracle-command-service-220-365.txt"
+nl -ba "$O/apps/desktop/tests/preload-app.spec.ts" | sed -n '127,135p' > "$ART/logs/oracle-desktop-preload-picked-path.txt"
+
+# Runtime-lock attempt loop actually started at 2026-11-29T05:34Z; output in logs/runtime-lock-attempts.log
+for i in $(seq 1 90); do
+  out=$(python3 "$ART/runtime_control.py" begin 2>&1); rc=$?
+  echo "$(date -u +%H:%M:%SZ) attempt=$i rc=$rc $(echo "$out" | head -c 120 | tr '\n' ' ')" >> "$ART/logs/runtime-lock-attempts.log"
+  if [ $rc -eq 0 ]; then echo "$out" > "$ART/logs/runtime-begin-output.json"; exit 0; fi
+  sleep 2
+done
+
+# If begin succeeds, interaction/finish commands are driven through:
+python3 "$ART/runtime_control.py" metrics
+python3 "$ART/runtime_control.py" shot NAME.png
+python3 "$ART/runtime_control.py" clickrel RX RY LABEL
+python3 "$ART/runtime_control.py" type TEXT
+python3 "$ART/runtime_control.py" key CODE [mods...]
+python3 "$ART/runtime_control.py" picker ABSOLUTE_FIXTURE_PATH
+python3 "$ART/runtime_control.py" finish

@@ -1,0 +1,169 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/plugin-invoke-registry-residual",
+  "binary_built_at": "",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "commands": [
+    "git show/git grep exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1; see COMMANDS_AND_TIMESTAMPS.txt",
+    "shasum/stat verification of /Users/devin/dsh-fleet44-runtime binaries; see logs/binary-verification.json",
+    "python static-analysis scripts wrote static-analysis.json and pass-fail-matrix.json"
+  ],
+  "defect_count": 4,
+  "defects": [
+    {
+      "classification": "residual",
+      "evidence": [
+        "mechanical-grep.txt: exact git grep for commands in rust/crates/cordis returns no matches",
+        "excerpts/rust_js_bridge_390_470.txt: captures defined for tools/prompt sections/web routes, no command capture",
+        "excerpts/rust_js_bridge_1300_1365.txt: activation mirrors tool and web-route captures only",
+        "oracle packages/interaction/commands/README.md:34-45 and index.ts:263-320"
+      ],
+      "fleet40_id": "D3",
+      "id": "PIR-D1",
+      "reproduction": "Install or compose a legacy plugin whose apply/inject calls ctx.commands.register({name:\"x\",...}). In the oracle the registration enters the shared CommandRuntime and appears in commands/list/commands/execute. In the Rust candidate no commands capture/mirror exists in the Cordis JS bridge, while the desktop command plane uses a separate native CommandRuntime, so the registration cannot be enumerated or invoked by GPUI.",
+      "severity": "major",
+      "title": "JS plugin command registrations remain worker-local and are not captured or mirrored"
+    },
+    {
+      "classification": "changed-residual",
+      "evidence": [
+        "rust/apps/web/src/backend.rs:1520-1536 default legacy_tools=None; 3117-3122 activates legacy tooling only when explicitly configured",
+        "rust/apps/dsh/src/desktop_remote.rs:667-680 production desktop uses BrowserBackend::open, which selects default options",
+        "rust/apps/web/src/backend.rs:5147-5152 product compose_dispatcher_for_host also defaults legacy_tools to None",
+        "js-toolmirror-allgrep.txt: JsToolMirrorService production wiring occurs only in backend legacy-tooling setup/tests, not runtime boot",
+        "rust/apps/dsh/src/desktop.rs:170-188 extracts llm/default-model/presets/permission from the booted runtime but never extracts tools",
+        "oracle packages/core/tools/src/index.ts:128 and README.md:69"
+      ],
+      "fleet40_id": "D4",
+      "id": "PIR-D2",
+      "reproduction": "Install a plugin contributing ctx.tools.register and start a GPUI model turn. Although candidate now contains a mirror implementation and an optional BrowserBackend legacy tooling mode, production desktop/web composition never enables that mode or mounts JsToolMirrorService. BrowserBackend builds a fresh ToolRegistry (backend.rs:3102) consumed by CanonicalToolResolver (session-controller composer.rs:2136-2139), so the worker registration cannot become model-visible.",
+      "severity": "blocker",
+      "title": "Legacy/installed plugin tools still cannot reach the production desktop model tool registry"
+    },
+    {
+      "classification": "new",
+      "evidence": [
+        "rust/apps/web/src/backend.rs:3102-3117 creates a fresh registry and registers only bash/jobs/file tools plus optional legacy tooling",
+        "mechanical grep/static-analysis.json: no plugin_manager/PluginManagerTool registration in rust/apps/web/src/backend.rs",
+        "rust/apps/dsh/src/desktop.rs:170-188 does not pass the booted tools registry into install_desktop_remote",
+        "rust/crates/api/session-controller/src/units/u002/composer.rs:2066-2110,2136-2139 shows model turns consume exactly the BrowserBackend registry",
+        "oracle packages/bundle/web-app/presets/standard.patch.yml:134-139 includes tool-plugin-manager when profileContext exists"
+      ],
+      "fleet40_id": "newly isolated consequence",
+      "id": "PIR-D3",
+      "reproduction": "Start a standard-profile GPUI model turn and inspect the effective tool catalog boundary statically: CanonicalToolResolver receives the fresh BrowserBackend registry. That registry has no plugin_manager registration, so the model cannot even see or call the oracle plugin_manager tool. This is independent of the native plugin-manager factory being mounted in the separate booted Cordis runtime.",
+      "severity": "blocker",
+      "title": "plugin_manager is absent from the active GPUI BrowserBackend tool registry"
+    },
+    {
+      "classification": "residual",
+      "evidence": [
+        "excerpts/rust_plugin_manager_tools_375_535.txt lines 377-448: execution fails with APPROVAL_UNAVAILABLE when authorization is None",
+        "mechanical-grep.txt: pluginManagerAuthorization appears only at the key declaration and consumption; no provider or implementation exists in rust/",
+        "oracle packages/boot/plugin-manager/src/tools.ts:105-163 resolves sandboxPolicy and approveEscalation before every action"
+      ],
+      "fleet40_id": "D5",
+      "id": "PIR-D4",
+      "reproduction": "In the separate booted Cordis runtime where PluginManagerToolNativeFactory does register the native tool, invoke {\"action\":\"list_plugins\"}. PluginManagerToolPlugin reads pluginManagerAuthorization at tools.rs:513-516; because no production provider exists, authorization is None and execution returns ApprovalError/APPROVAL_UNAVAILABLE before even a read-only list. Oracle behavior is danger-full-access or an approval answerer permitting the operation.",
+      "severity": "blocker",
+      "title": "plugin_manager still has no authorization adapter wherever the native tool is registered"
+    }
+  ],
+  "fleet40_overlap": {
+    "D1 commands endpoints absent": "fixed",
+    "D2 CommandRuntime/catalog uncomposed": "fixed",
+    "D3 JS command registrations not mirrored": "residual as PIR-D1",
+    "D4 plugin tools cannot reach production registry": "changed-residual as PIR-D2",
+    "D5 plugin_manager authorization missing": "residual as PIR-D4; active GPUI absence newly isolated as PIR-D3"
+  },
+  "generated_at": "2026-11-29T05:39:25.310230Z",
+  "lane": "plugin-invoke-registry-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": [
+    {
+      "candidate_static": "pass",
+      "classification": "fixed",
+      "evidence": "backend.rs:5405-5418; desktop_remote.rs:709-724,1977-2151",
+      "fleet40": "D1 fail",
+      "runtime": "blocked_lock_unavailable_static_only",
+      "surface": "commands/list desktop host endpoint"
+    },
+    {
+      "candidate_static": "pass",
+      "classification": "fixed",
+      "evidence": "backend.rs:617-663,3262-3301,5369; desktop route derivation",
+      "fleet40": "D1 fail",
+      "runtime": "blocked_lock_unavailable_static_only",
+      "surface": "commands/execute desktop host endpoint"
+    },
+    {
+      "candidate_static": "pass",
+      "classification": "fixed",
+      "evidence": "backend.rs:3150-3157; command_handlers.rs:762-828; static-analysis.json exact catalog comparison",
+      "fleet40": "D2 fail",
+      "runtime": "blocked_lock_unavailable_static_only",
+      "surface": "first-party command registry/catalog composition"
+    },
+    {
+      "candidate_static": "fail",
+      "classification": "residual",
+      "evidence": "git grep commands in rust/crates/cordis is empty; js_bridge mirrors only tools/prompt/web captures",
+      "fleet40": "D3 fail",
+      "runtime": "not_viable_without_mirror",
+      "surface": "installed-plugin ctx.commands.register mirroring"
+    },
+    {
+      "candidate_static": "fail",
+      "classification": "changed-residual",
+      "evidence": "mirror implementation exists but production BrowserBackend open/default legacy_tools=None; no production JsToolMirrorService provider",
+      "fleet40": "D4 fail",
+      "runtime": "not_viable_without_production_wiring",
+      "surface": "installed/legacy plugin ctx.tools.register reaching production model registry"
+    },
+    {
+      "candidate_static": "fail",
+      "classification": "new",
+      "evidence": "desktop backend creates fresh ToolRegistry and never extracts booted tools; no plugin_manager registration in apps/web",
+      "fleet40": "not separately isolated",
+      "runtime": "not_applicable_statically_decisive",
+      "surface": "plugin_manager model tool in active GPUI model registry"
+    },
+    {
+      "candidate_static": "fail",
+      "classification": "residual",
+      "evidence": "pluginManagerAuthorization appears only at service key declaration and consumption; no provider/implementation",
+      "fleet40": "D5 fail",
+      "runtime": "masked_by_absent_active_registration",
+      "surface": "plugin_manager authorization adapter"
+    },
+    {
+      "candidate_static": "pass",
+      "classification": "still-pass",
+      "evidence": "15 oracle methods exactly same order in static-analysis.json",
+      "fleet40": "pass-static",
+      "runtime": "blocked_lock_unavailable_static_only",
+      "surface": "pluginManager/* UI remote namespace"
+    },
+    {
+      "candidate_static": "pass",
+      "classification": "still-pass",
+      "evidence": "ui-chat transcript.rs:680-725,1988-2015; oracle GenericCommandCard.tsx:17-28",
+      "fleet40": "pass-static",
+      "runtime": "blocked_lock_unavailable_static_only",
+      "surface": "chat-visible command lifecycle states"
+    }
+  ],
+  "passes": [
+    "commands/list and commands/execute are dispatcher-implemented and desktop routes are derived from dispatcher inventory",
+    "backend-owned CommandRuntime is composed and exact six-row first-party oracle catalog metadata is registered",
+    "pluginManager Remote method names match all 15 oracle methods in exact order statically",
+    "chat command lifecycle folding/rendering still matches oracle running/error/ok summary and multiline body shape statically"
+  ],
+  "runtime": {
+    "dsh_gpui_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "lock_status_file": "logs/runtime-lock-status.txt",
+    "manifest_candidate_verified": true,
+    "status": "blocked: /tmp/dsh44-runtime-lock remained continuously owned by streaming-autoscroll-residual during the validation window; no runtime process was launched by this lane"
+  },
+  "status": "fail",
+  "summary": "Fleet40 D1/D2 are fixed at exact candidate: commands/list and commands/execute are implemented and exposed, with an exact six-row first-party catalog. Validation still fails with four defects: JS plugin command registrations are not mirrored, production plugin tool mirroring remains unwired despite new optional infrastructure, plugin_manager is absent from the active GPUI model registry, and the native plugin_manager authorization adapter is still missing. PluginManager Remote namespace and chat command lifecycle projection pass static comparison. Runtime confirmation was not performed because the mandated lock never became available; counted defects are absence/negative-composition defects already decisive from exact-source comparison."
+}

@@ -1,0 +1,10 @@
+# Exact commands/operations (representative; timestamps in runtime/actions.jsonl and artifact mtimes)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/settings-chat-effects-popovers
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%N %z %Sm' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src rust/crates/client/ui-chat rust/crates/client/ui-permission-presets
+git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path>  # exact-candidate extraction for every Rust excerpt; no branch switch
+python3 compare2.py / cmp2.py / cmp-ns4.py  # copied from fleet40 artifact, run against exact-candidate extracted dictionaries; outputs *-diff.json
+python3 runtime/validate_runtime.py  # verifies manifest/hashes, waits for /tmp/dsh44-runtime-lock, launches isolated dsh-gpui only when acquired

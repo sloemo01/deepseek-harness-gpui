@@ -1,0 +1,58 @@
+  548	    /// Replace the whole draft; placeholder-sanitized, caret at end, merged
+  549	    /// into history unless `undoable` creates its own step.
+  550	    pub fn set_draft(&mut self, text: &str, undoable: bool) {
+  551	        let clean = sanitize_external_text(text);
+  552	        if clean == self.projected.clipboard_text
+  553	            && self.projected.occurrences.is_empty()
+  554	            && self.projected.quotes.is_empty()
+  555	        {
+  556	            return;
+  557	        }
+  558	        if undoable {
+  559	            self.keep_undo_baseline();
+  560	        }
+  561	        self.nodes.clear();
+  562	        if !clean.is_empty() {
+  563	            self.nodes.push(ComposerNode::Text(clean));
+  564	        }
+  565	        let end = utf16_len(&self.nodes_text_detect());
+  566	        self.selection = Some(EditSelection { start: end, end });
+  567	        self.commit();
+  568	    }
+  569	
+  570	    fn nodes_text_detect(&self) -> String {
+  571	        let mut text = String::new();
+  572	        for node in &self.nodes {
+  573	            match node {
+  574	                ComposerNode::Text(part) => text.push_str(part),
+  575	                _ => text.push(ATOMIC_CHAR),
+  576	            }
+  577	        }
+  578	        text
+  579	    }
+  580	
+  581	    /// Add plain text after the current draft as new paragraphs.
+  582	    pub fn append_draft(&mut self, text: &str) {
+  583	        let clean = sanitize_external_text(text);
+  584	        if clean.is_empty() {
+  585	            return;
+  586	        }
+  587	        if self.projected.clipboard_text.is_empty() && self.projected.occurrences.is_empty() {
+  588	            self.set_draft(&clean, false);
+  589	            return;
+  590	        }
+  591	        self.nodes.push(ComposerNode::Text(format!("\n{clean}")));
+  592	        let end = utf16_len(&self.nodes_text_detect());
+  593	        self.selection = Some(EditSelection { start: end, end });
+  594	        self.commit();
+  595	    }
+  596	
+  597	    /// Insert pasted plain text over the current selection.
+  598	    pub fn paste(&mut self, text: &str) -> bool {
+  599	        let clean = sanitize_external_text(text);
+  600	        if clean.is_empty() {
+  601	            return false;
+  602	        }
+  603	        self.replace_detect_span_with_nodes(self.caret_span(), vec![ComposerNode::Text(clean)])
+  604	    }
+  605	

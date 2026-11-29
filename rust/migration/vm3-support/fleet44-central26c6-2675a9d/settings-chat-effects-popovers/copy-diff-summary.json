@@ -1,0 +1,362 @@
+{
+ "actioncards-diff.json": {
+  "total_diffs": 0,
+  "locales": {
+   "zh": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "en": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 5,
+    "rust_count": 5,
+    "diff_count": 0
+   }
+  }
+ },
+ "chat-settings-diff.json": {
+  "total_diffs": 0,
+  "locales": {
+   "zh": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "en": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 22,
+    "rust_count": 22,
+    "diff_count": 0
+   }
+  }
+ },
+ "enterbehavior-diff.json": {
+  "total_diffs": 0,
+  "locales": {
+   "zh": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "en": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   }
+  }
+ },
+ "locale-diff.json": {
+  "total_diffs": 0,
+  "locales": {
+   "zh": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "en": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 65,
+    "rust_count": 65,
+    "diff_count": 0
+   }
+  }
+ },
+ "permission-diff.json": {
+  "total_diffs": 0,
+  "locales": {
+   "zh": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "en": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 12,
+    "rust_count": 12,
+    "diff_count": 0
+   }
+  }
+ },
+ "sessionlog-diff.json": {
+  "total_diffs": 0,
+  "locales": {
+   "zh": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "en": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 4,
+    "rust_count": 4,
+    "diff_count": 0
+   }
+  }
+ },
+ "shortcuts-diff.json": {
+  "total_diffs": 0,
+  "locales": {
+   "zh": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "en": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 56,
+    "rust_count": 56,
+    "diff_count": 0
+   }
+  }
+ },
+ "theme-diff.json": {
+  "total_diffs": 0,
+  "locales": {
+   "zh": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "en": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "ja": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "es": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "fr": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "de": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "ru": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   },
+   "pt": {
+    "oracle_count": 25,
+    "rust_count": 25,
+    "diff_count": 0
+   }
+  }
+ }
+}

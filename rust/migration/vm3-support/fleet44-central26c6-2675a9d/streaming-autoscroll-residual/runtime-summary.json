@@ -1,0 +1,76 @@
+{
+  "backend_ready": true,
+  "backend_wait_ended_at": "2026-11-29T05:46:13.451921Z",
+  "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "binary_verification": {
+    "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "size_bytes": 57649424,
+    "verified": true
+  },
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "finished_at": "2026-11-29T05:46:51.290306Z",
+  "launched_at": "2026-11-29T05:46:12.307303Z",
+  "mock_completion_requests": 0,
+  "pid": 98527,
+  "process_exit": -15,
+  "runtime_result": "completed-first-stream-probe",
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "bytes": 73568,
+      "file": "screenshots/00-backend-ready.png",
+      "sha256": "6a82cf3dd7e401c0fbcd8f2bda79d7a19054a0f6893a8fc512bc86627677ade5",
+      "window_id": "319"
+    },
+    {
+      "bytes": 73568,
+      "file": "screenshots/01-composer-ready.png",
+      "sha256": "6a82cf3dd7e401c0fbcd8f2bda79d7a19054a0f6893a8fc512bc86627677ade5",
+      "window_id": "319"
+    },
+    {
+      "bytes": 60962,
+      "file": "screenshots/02-first-early-reasoning.png",
+      "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba",
+      "window_id": "319"
+    },
+    {
+      "bytes": 60962,
+      "file": "screenshots/03-after-scroll-away.png",
+      "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba",
+      "window_id": "319"
+    },
+    {
+      "bytes": 60962,
+      "file": "screenshots/04-after-reasoning-text-transition.png",
+      "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba",
+      "window_id": "319"
+    },
+    {
+      "bytes": 60962,
+      "file": "screenshots/05-continued-stream-after-release.png",
+      "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba",
+      "window_id": "319"
+    },
+    {
+      "bytes": 60962,
+      "file": "screenshots/06-after-back-bottom-click.png",
+      "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba",
+      "window_id": "319"
+    },
+    {
+      "bytes": 60962,
+      "file": "screenshots/07-tail-after-back-bottom-click.png",
+      "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba",
+      "window_id": "319"
+    },
+    {
+      "bytes": 60962,
+      "file": "screenshots/08-final-first-stream-probe.png",
+      "sha256": "cf1209a7608008a1135733e9398428737a428066096bd8cfeb9302094d3ce0ba",
+      "window_id": "319"
+    }
+  ]
+}

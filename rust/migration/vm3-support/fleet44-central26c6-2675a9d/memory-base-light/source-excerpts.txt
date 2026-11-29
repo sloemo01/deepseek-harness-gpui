@@ -1,0 +1,134 @@
+### rust/apps/dsh/src/runtime_boot.rs lines 410-485
+   410	/// Materialize the admitted legacy workspace payload selected by the composed
+   411	/// inventory. Packaged installations already carry compiled packages; source
+   412	/// checkouts do not, so the compatibility boundary builds the same ESM package
+   413	/// shape once per immutable source fingerprint below the Harness home.
+   414	fn materialize_legacy_payload(
+   415	    install_directory: &Path,
+   416	    home: &Path,
+   417	    entries: &[String],
+   418	) -> Result<Option<Vec<(String, PathBuf, Option<String>)>>> {
+   419	    if entries.is_empty()
+   420	        || !install_directory.join("packages").is_dir()
+   421	        || !install_directory.join("vendor").is_dir()
+   422	    {
+   423	        return Ok(None);
+   424	    }
+   425	    let output_parent = home.join("legacy-plugin-payload");
+   426	    std::fs::create_dir_all(&output_parent)
+   427	        .with_context(|| format!("create {}", output_parent.display()))?;
+   428	    let _lock = legacy_payload_lock(&output_parent)?;
+   429	    let script_path = output_parent.join("legacy-payload-materializer.mjs");
+   430	    std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
+   431	        .with_context(|| format!("write {}", script_path.display()))?;
+   432	    let installation_package =
+   433	        std::fs::read_to_string(install_directory.join("apps/cli/package.json"))
+   434	            .ok()
+   435	            .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+   436	            .and_then(|manifest| manifest.get("name")?.as_str().map(str::to_owned))
+   437	            .unwrap_or_else(|| "@deepseek-ai/dsh".to_owned());
+   438	    let config = serde_json::json!({
+   439	        "sourceRoot": install_directory,
+   440	        "outputParent": output_parent,
+   441	        "entries": entries,
+   442	        "installationPackage": installation_package,
+   443	    });
+   444	    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+   445	    std::fs::write(&config_path, serde_json::to_vec(&config)?)
+   446	        .with_context(|| format!("write {}", config_path.display()))?;
+   447	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   448	        .filter(|value| !value.is_empty())
+   449	        .map(PathBuf::from)
+   450	        .unwrap_or_else(|| PathBuf::from("node"));
+   451	    let output = Command::new(&node)
+   452	        .arg(&script_path)
+   453	        .arg(&config_path)
+   454	        .output()
+   455	        .with_context(|| format!("spawn {}", node.display()))?;
+   456	    if !output.status.success() {
+   457	        return Err(anyhow!(
+   458	            "legacy payload materialization failed: {}",
+   459	            String::from_utf8_lossy(&output.stderr)
+   460	        ));
+   461	    }
+   462	    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+   463	    let report = legacy_payload_report(&stdout)?;
+   464	    if let Some(missing) = report
+   465	        .get("missing")
+   466	        .and_then(serde_json::Value::as_array)
+   467	        .filter(|missing| !missing.is_empty())
+   468	    {
+   469	        return Err(anyhow!(
+   470	            "legacy payload materialization could not resolve source modules: {}",
+   471	            serde_json::to_string(missing)?
+   472	        ));
+   473	    }
+   474	    let packages = report
+   475	        .get("packages")
+   476	        .and_then(serde_json::Value::as_array)
+   477	        .ok_or_else(|| anyhow!("legacy payload materializer report has no packages"))?
+   478	        .iter()
+   479	        .filter_map(|package| {
+   480	            let name = package.get("name")?.as_str()?.to_owned();
+   481	            let dir = PathBuf::from(package.get("dir")?.as_str()?);
+   482	            let version = package
+   483	                .get("version")
+   484	                .and_then(serde_json::Value::as_str)
+   485	                .map(str::to_owned);
+### rust/apps/dsh/src/assets/legacy-payload-materializer.mjs lines 136-151
+   136	function ensureTypescript() {
+   137	  const toolsDir = path.join(outputParent, '.build-tools');
+   138	  const moduleDir = path.join(toolsDir, 'node_modules/typescript');
+   139	  if (!fs.existsSync(path.join(moduleDir, 'package.json'))) {
+   140	    fs.mkdirSync(toolsDir, { recursive: true });
+   141	    fs.writeFileSync(path.join(toolsDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   142	    const rootManifest = readJson(path.join(sourceRoot, 'package.json'));
+   143	    const typescriptSpec = lockedVersion('.', 'typescript') || rootManifest.devDependencies?.typescript || rootManifest.dependencies?.typescript || '6.0.3';
+   144	    const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   145	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', `typescript@${typescriptSpec}`], { cwd: toolsDir });
+   146	  }
+   147	  return createRequire(import.meta.url)(moduleDir);
+   148	}
+   149	
+   150	fs.mkdirSync(outputParent, { recursive: true });
+   151	const ts = ensureTypescript();
+### rust/crates/cordis/src/js_bridge/node_worker.rs lines 44-82
+    44	const DEFAULT_WORKER_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
+    45	
+    46	/// Upper bound on one newline-delimited worker frame. Legitimate frames carry
+    47	/// tool schemas and bounded service facts — kilobytes, not megabytes — while a
+    48	/// runaway worker serialization grows without limit. 32 MiB is two orders of
+    49	/// magnitude above the largest legitimate activation report the bounded
+    50	/// worker-side sanitizer can produce (16384 nodes of small JSON), so crossing
+    51	/// it means the worker is malfunctioning and the frame is a transport fault.
+    52	const MAX_WORKER_FRAME_BYTES: usize = 32 * 1024 * 1024;
+    53	
+    54	/// Configuration for [`NodeJsBridge`].
+    55	#[derive(Debug, Clone)]
+    56	pub struct NodeJsBridgeConfig {
+    57	    /// Executable name or path for Node.js (defaults to `"node"`).
+    58	    pub node_bin: PathBuf,
+    59	    /// Per-RPC request timeout for control-plane methods (eval, inspect,
+    60	    /// activate, dispose). Tool invocations size their own timeout from the
+    61	    /// captured `timeoutMs` facet plus this margin.
+    62	    pub request_timeout: Duration,
+    63	    /// Extra `node` arguments, e.g. `--experimental-strip-types` or loader
+    64	    /// hooks for workspace resolution in source checkouts.
+    65	    pub node_args: Vec<String>,
+    66	    /// How long the Node worker may sit idle without any live plugin
+    67	    /// activation before the bridge tears it down. `!!js` evaluation and
+    68	    /// module inspection are stateless across calls, so once no activation
+    69	    /// remains the resident worker only pins tens of MiB of V8/heap memory;
+    70	    /// the next request lazily respawns a fresh worker. A zero timeout
+    71	    /// disables idle reaping and keeps the worker resident until
+    72	    /// [`JsBridge::shutdown`].
+    73	    pub worker_idle_timeout: Duration,
+    74	}
+    75	
+    76	impl Default for NodeJsBridgeConfig {
+    77	    fn default() -> Self {
+    78	        Self {
+    79	            node_bin: PathBuf::from("node"),
+    80	            request_timeout: DEFAULT_REQUEST_TIMEOUT,
+    81	            node_args: Vec::new(),
+    82	            worker_idle_timeout: DEFAULT_WORKER_IDLE_TIMEOUT,

@@ -1,0 +1,20 @@
+  421	
+  422	  /**
+  423	   * Clear committed content using the model's suffix decision inside the editor update.
+  424	   * @param prefixLength - returns the clipboard-prefix length to remove, or null to clear the root.
+  425	   */
+  426	  clearCommittedDraft(prefixLength: (clipboardText: string) => number | null): void {
+  427	    this.editor.update(() => {
+  428	      const layout = $composerLayout()
+  429	      const length = prefixLength(layout.clipboardText)
+  430	      if (length !== null) {
+  431	        $replaceDetectSpanWithText(
+  432	          { start: 0, end: detectOffsetOfClipboardOffset(layout, length) }, '',
+  433	        )
+  434	        return
+  435	      }
+  436	      const root = $getRoot()
+  437	      root.clear()
+  438	      root.selectEnd()
+  439	    }, { discrete: true, tag: [HISTORY_MERGE_TAG, DRAFT_SUBMITTED_TAG] })
+  440	  }

@@ -1,0 +1,20 @@
+   267	    seq: u64,
+   268	    blocks: &[AssistantBlock],
+   269	    streaming: bool,
+   270	    lang: &str,
+   271	) {
+   272	    for b in blocks {
+   273	        match b {
+   274	            AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
+   275	                seq,
+   276	                text: r.clone(),
+   277	                language: lang.to_owned(),
+   278	            }),
+   279	            AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
+   280	                seq,
+   281	                text: s.clone(),
+   282	                streaming,
+   283	            }),
+   284	            _ => {}
+   285	        }
+   286	    }

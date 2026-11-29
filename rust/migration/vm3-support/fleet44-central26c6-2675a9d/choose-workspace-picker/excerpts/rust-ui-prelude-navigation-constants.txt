@@ -1,0 +1,13 @@
+    20	
+    21	const ROW_GAP: f32 = 2.0;
+    22	pub(crate) const WORKSPACE_CHOICE_HEIGHT: f32 = 34.0;
+    23	pub(crate) const VISIBLE_WORKSPACE_CHOICES: usize = 6;
+    24	const TREE_INDENT: f32 = 12.0;
+    25	const SLOT_WIDTH: f32 = 16.0;
+    26	const SLOT_HEIGHT: f32 = 20.0;
+    27	
+    28	#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+    29	pub enum NavigationId {
+    30	    Workspace(SharedString),
+    31	    Session(SharedString),
+    32	}

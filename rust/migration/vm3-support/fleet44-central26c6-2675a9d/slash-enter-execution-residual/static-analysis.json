@@ -1,0 +1,109 @@
+{
+  "lane": "slash-enter-execution-residual",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "static_completed_at": "2026-11-29T05:34:30Z",
+  "fleet40_baseline": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "cases": [
+    {
+      "case": "menu_enter_ready_highlight",
+      "oracle": "A ready highlighted row is picked and ordinary submit is prevented (packages/client/ui-input-trigger/src/client/controller.ts:287-295; packages/client/ui-conversation/src/client/input/editor/keymap.ts:330-339).",
+      "candidate": "ComposerInput emits CommandKey only when enter_claimed is true (rust/crates/ui-prelude/src/composer_view.rs:185-197); HarnessShell picks the cached highlighted candidate (rust/apps/dsh-gpui/src/main.rs:12333-12341).",
+      "verdict": "pass-shaped"
+    },
+    {
+      "case": "menu_pick_input_command",
+      "oracle": "A leadingInput command becomes a claim; it does not execute until a later Enter (packages/client/ui-commands/src/client/service.ts:359-362,390-405).",
+      "candidate": "Input commands rewrite the trigger span to a textual token plus a space and do not execute (rust/apps/dsh-gpui/src/main.rs:12359-12370). The representation is textual rather than the oracle's atomic chip, but Enter timing is claim-shaped.",
+      "verdict": "partial"
+    },
+    {
+      "case": "menu_pick_bare_command",
+      "oracle": "A bare no-input command consumes the token and executes detached (packages/client/ui-commands/src/client/service.ts:363-367).",
+      "candidate": "No-input commands remove the span and execute through session.command (rust/apps/dsh-gpui/src/main.rs:12370-12374).",
+      "verdict": "pass-shaped-except-admission-miss"
+    },
+    {
+      "case": "typed_input_command_warm_catalog",
+      "oracle": "The typed token is canonicalized and submitted through command.execute, never through the default sink (packages/client/ui-commands/src/client/service.ts:344-362,390-435).",
+      "candidate": "execute_claimed_command resolves the token, canonicalizes claim.name, calls commands/execute, and clears the draft only after success (rust/apps/dsh-gpui/src/main.rs:12122-12256).",
+      "verdict": "pass-shaped"
+    },
+    {
+      "case": "typed_input_command_cold_catalog",
+      "oracle": "matchEnter strong-waits the catalog before adjudication; warmup failure rejects and must not silently downgrade (packages/client/ui-commands/src/client/service.ts:305-321,344; packages/client/ui-input-trigger/src/client/controller.ts:386-397).",
+      "candidate": "Enter synchronously consults only the already-populated command_catalog and otherwise calls submit_composer_admission (rust/apps/dsh-gpui/src/main.rs:4861-4888,13196-13334). There is no strong wait or adjudicating phase.",
+      "verdict": "fail",
+      "defect": "D1"
+    },
+    {
+      "case": "catalog_failure",
+      "oracle": "Catalog warmup failure is an adjudication failure notice with the draft retained, never an empty catalog downgrade.",
+      "candidate": "ensure_command_catalog caches Vec::new on error (rust/apps/dsh-gpui/src/main.rs:11987-11997), after which known commands miss and fall to prompt submission.",
+      "verdict": "fail",
+      "defect": "D1"
+    },
+    {
+      "case": "slash_inside_claimed_args",
+      "oracle": "The machine phase maps claimed to GuardTier::Claimed (packages/client/ui-conversation/src/client/input/facade.ts:96-103,245-260), and claimed suppresses slash detection.",
+      "candidate": "The shell computes command claims but still calls detect_trigger with GuardTier::Plain (rust/apps/dsh-gpui/src/main.rs:18633-18655). Slash detection only suppresses slash when tier is Claimed (rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:473-517).",
+      "verdict": "fail",
+      "defect": "D2"
+    },
+    {
+      "case": "menu_open_no_highlight_or_empty_rows_enter",
+      "oracle": "Empty ready groups auto-close (packages/client/ui-input-trigger/src/core/menu.ts:77-88,111-129); if highlight is null Enter passes to submit (packages/client/ui-input-trigger/src/client/controller.ts:287-295).",
+      "candidate": "The new enter_claimed check requires nonempty candidates and a valid highlight (rust/apps/dsh-gpui/src/main.rs:18869-18877), but those facts are computed before command_menu_overlay repopulates the candidate cache later in the same render (rust/apps/dsh-gpui/src/main.rs:18917-18965,12877-12972). On the first keystroke that filters rows to empty, stale prior candidates keep enter_claimed true; ComposerInput emits CommandKey and handle_command_menu_key returns because the now-empty cache has no rows (rust/apps/dsh-gpui/src/main.rs:12318-12321), swallowing Enter.",
+      "verdict": "fail",
+      "defect": "D3"
+    },
+    {
+      "case": "empty_menu_non_enter_keyboard",
+      "oracle": "Once all ready groups are empty the menu is closed, so ordinary editor keyboard behavior resumes.",
+      "candidate": "command_menu_open remains true merely because the raw catalog is nonempty (rust/apps/dsh-gpui/src/main.rs:18675-18696,18869); ComposerInput routes up/down/escape to CommandKey whenever menu_open is true (rust/crates/ui-prelude/src/composer_view.rs:145-158), and empty candidates return without action (rust/apps/dsh-gpui/src/main.rs:12318-12321). Up/down are swallowed by a logically empty menu.",
+      "verdict": "fail",
+      "defect": "D3"
+    },
+    {
+      "case": "claimed_command_submit_failure_or_miss",
+      "oracle": "Failed claimed submission keeps/restores claim and draft (packages/client/ui-conversation/src/client/input/machine.ts:185-203); unmatched command execution is an error outcome (packages/client/ui-commands/src/client/service.ts:424-435).",
+      "candidate": "The candidate now retains the draft until commands/execute succeeds and reports transport/unknown-command errors (rust/apps/dsh-gpui/src/main.rs:12197-12250).",
+      "verdict": "fixed-for-input-claims"
+    },
+    {
+      "case": "detached_bare_command_admission_miss",
+      "oracle": "Detached execution surfaces admission misses as composer errors because they never logged a lifecycle (packages/client/ui-commands/src/client/service.ts:460-478).",
+      "candidate": "execute_command_line ignores session.command's boolean success value and handles only Err (rust/apps/dsh-gpui/src/main.rs:12259-12280), even though session.command maps None/admission miss to false (rust/crates/api/session-controller/src/units/u003/session.rs:650-657).",
+      "verdict": "fail",
+      "defect": "D4"
+    },
+    {
+      "case": "host_command_lifecycle",
+      "oracle": "command/run precedes handler execution and command/done follows settlement; commands do not become model turns.",
+      "candidate": "The interaction command runtime shape remains present in the candidate and desktop_remote tests pin commands/list plus session creation; no contrary slash-shell change was found.",
+      "verdict": "pass-shaped"
+    }
+  ],
+  "defects": [
+    {
+      "id": "D1",
+      "fleet40_overlap": "residual",
+      "summary": "typed slash fallback does not strong-wait the command catalog and can leak literal command text as a prompt; catalog failure is cached as empty and later leaks"
+    },
+    {
+      "id": "D2",
+      "fleet40_overlap": "residual",
+      "summary": "claimed command mode is not used as the slash trigger guard, so slash-like arguments can reopen the menu and hijack Enter"
+    },
+    {
+      "id": "D3",
+      "fleet40_overlap": "residual-changed",
+      "summary": "empty/no-highlight menu keyboard arbitration is still wrong: the candidate's nonempty-cache Enter fix is stale-render dependent, and empty menus swallow navigation keys instead of auto-closing"
+    },
+    {
+      "id": "D4",
+      "fleet40_overlap": "residual-narrowed",
+      "summary": "input-claim dispatch retention/admission handling is substantially fixed, but detached bare-command admission misses remain silent because Ok(false) is ignored"
+    }
+  ]
+}

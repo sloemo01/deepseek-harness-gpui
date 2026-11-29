@@ -1,0 +1,81 @@
+   390	/// One tool registration captured from a JS plugin's `ctx.tools.register` call.
+   391	///
+   392	/// Function-valued facets (execute, render, presenters) stay live inside the
+   393	/// bridge backend under `callback_id`; every serialized facet is the exact
+   394	/// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+   395	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   396	#[serde(rename_all = "camelCase")]
+   397	pub struct JsToolCapture {
+   398	    pub callback_id: String,
+   399	    pub name: String,
+   400	    pub description: String,
+   401	    pub parameters: Map<String, Value>,
+   402	    pub output_schema: Value,
+   403	    #[serde(default)]
+   404	    pub timeout_ms: Option<f64>,
+   405	    #[serde(default)]
+   406	    pub defer_loading: Option<bool>,
+   407	    #[serde(default)]
+   408	    pub has_render: bool,
+   409	}
+   410	
+   411	/// One system-prompt section captured from a JS plugin's
+   412	/// `ctx.systemPrompt.section` call. The `text` callback stays inside the
+   413	/// bridge backend under `callback_id` when the section text is dynamic.
+   414	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   415	#[serde(rename_all = "camelCase")]
+   416	pub struct JsPromptSectionCapture {
+   417	    pub callback_id: String,
+   418	    pub name: String,
+   419	    #[serde(default)]
+   420	    pub order: Option<f64>,
+   421	    #[serde(default)]
+   422	    pub static_text: Option<String>,
+   423	    #[serde(default)]
+   424	    pub retirement: Option<String>,
+   425	}
+   426	
+   427	/// Facts about one tool invocation as seen by the oracle `ToolRunContext`.
+   428	/// Serializable identity and cancellation facts cross the bridge; the worker
+   429	/// reconstructs the operative `exec` surface (signal, deferContext,
+   430	/// concludeTurn) around them.
+   431	#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+   432	#[serde(rename_all = "camelCase")]
+   433	pub struct JsToolExecFacts {
+   434	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   435	    pub call_id: Option<String>,
+   436	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   437	    pub root_call_id: Option<String>,
+   438	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   439	    pub name: Option<String>,
+   440	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   441	    pub schema: Option<Value>,
+   442	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   443	    pub arguments: Option<Value>,
+   444	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   445	    pub parent: Option<u64>,
+   446	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   447	    pub token: Option<u64>,
+   448	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   449	    pub agent: Option<Value>,
+   450	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   451	    pub session_id: Option<String>,
+   452	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   453	    pub cwd: Option<String>,
+   454	}
+   455	
+   456	/// Outcome of invoking one JS tool `execute` callback.
+   457	#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+   458	#[serde(rename_all = "camelCase")]
+   459	pub struct JsToolInvokeOutcome {
+   460	    pub value: Value,
+   461	    #[serde(default)]
+   462	    pub deferred_contexts: Vec<Value>,
+   463	    #[serde(default)]
+   464	    pub concludes_turn: bool,
+   465	}
+   466	
+   467	/// One `webServer.register`/`registerFallback` call captured from a JS plugin.
+   468	///
+   469	/// The route handler or resource closure stays live inside the bridge backend
+   470	/// under `callback_id`; every serialized facet is the exact oracle route

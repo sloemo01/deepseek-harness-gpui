@@ -1,0 +1,92 @@
+{
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "lane": "slash-enter-execution-residual",
+  "matrix": [
+    {
+      "area": "fresh binary manifest",
+      "evidence": "logs/binary-verification.json",
+      "note": "candidate commit, sha256, size, and mtime matched; no launch occurred",
+      "result": "pass"
+    },
+    {
+      "area": "serialized runtime acquisition",
+      "evidence": "runtime-lock-contention.json",
+      "note": "lock continuously owned; watcher stopped without stealing",
+      "result": "blocked"
+    },
+    {
+      "area": "menu_enter_ready_highlight",
+      "defect": "",
+      "evidence": "static-analysis.json",
+      "result": "pass-shaped"
+    },
+    {
+      "area": "menu_pick_input_command",
+      "defect": "",
+      "evidence": "static-analysis.json",
+      "result": "partial"
+    },
+    {
+      "area": "menu_pick_bare_command",
+      "defect": "",
+      "evidence": "static-analysis.json",
+      "result": "pass-shaped-except-admission-miss"
+    },
+    {
+      "area": "typed_input_command_warm_catalog",
+      "defect": "",
+      "evidence": "static-analysis.json",
+      "result": "pass-shaped"
+    },
+    {
+      "area": "typed_input_command_cold_catalog",
+      "defect": "D1",
+      "evidence": "static-analysis.json",
+      "result": "fail"
+    },
+    {
+      "area": "catalog_failure",
+      "defect": "D1",
+      "evidence": "static-analysis.json",
+      "result": "fail"
+    },
+    {
+      "area": "slash_inside_claimed_args",
+      "defect": "D2",
+      "evidence": "static-analysis.json",
+      "result": "fail"
+    },
+    {
+      "area": "menu_open_no_highlight_or_empty_rows_enter",
+      "defect": "D3",
+      "evidence": "static-analysis.json",
+      "result": "fail"
+    },
+    {
+      "area": "empty_menu_non_enter_keyboard",
+      "defect": "D3",
+      "evidence": "static-analysis.json",
+      "result": "fail"
+    },
+    {
+      "area": "claimed_command_submit_failure_or_miss",
+      "defect": "",
+      "evidence": "static-analysis.json",
+      "result": "fixed-for-input-claims"
+    },
+    {
+      "area": "detached_bare_command_admission_miss",
+      "defect": "D4",
+      "evidence": "static-analysis.json",
+      "result": "fail"
+    },
+    {
+      "area": "host_command_lifecycle",
+      "defect": "",
+      "evidence": "static-analysis.json",
+      "result": "pass-shaped"
+    }
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "overall_status": "fail"
+}

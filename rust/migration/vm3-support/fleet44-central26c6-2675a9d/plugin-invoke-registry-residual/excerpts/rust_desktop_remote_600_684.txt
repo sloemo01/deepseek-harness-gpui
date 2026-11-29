@@ -1,0 +1,85 @@
+   600	                message: error.to_string(),
+   601	                details: Default::default(),
+   602	            })
+   603	    }
+   604	}
+   605	
+   606	struct CatalogLiveSessions;
+   607	
+   608	impl LiveSessions for CatalogLiveSessions {
+   609	    fn get(&self, _id: &dsh_core::ids::SessionId) -> Option<Arc<dyn PermissionSession>> {
+   610	        None
+   611	    }
+   612	}
+   613	
+   614	struct PermissionCatalogEndpoint {
+   615	    service: Arc<PermissionPresetService>,
+   616	}
+   617	
+   618	#[async_trait]
+   619	impl RemoteEndpoint for PermissionCatalogEndpoint {
+   620	    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+   621	        empty_arguments("permissionPresets/catalog", &payload)?;
+   622	        let catalog = self.service.catalog().map_err(|error| RemoteFailure {
+   623	            code: "gateway/bad-request".into(),
+   624	            message: error.to_string(),
+   625	            details: Default::default(),
+   626	        })?;
+   627	        serde_json::to_value(catalog)
+   628	            .map(Some)
+   629	            .map_err(|error| RemoteFailure {
+   630	                code: "gateway/internal".into(),
+   631	                message: error.to_string(),
+   632	                details: Default::default(),
+   633	            })
+   634	    }
+   635	}
+   636	
+   637	fn permission_service(
+   638	    composition: PermissionPresetComposition,
+   639	    backend: Arc<dsh_app_web::backend::BrowserBackend>,
+   640	) -> anyhow::Result<Arc<PermissionPresetService>> {
+   641	    let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
+   642	    let configured_default = file.default_preset.clone();
+   643	    let config =
+   644	        PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
+   645	            backend
+   646	                .permission_default_preset()
+   647	                .or_else(|| configured_default.clone())
+   648	        }));
+   649	    let sandbox = match composition.shell_sandbox_mode.as_deref() {
+   650	        Some("read-only") => Some(SandboxMode::ReadOnly),
+   651	        Some("workspace-write") => Some(SandboxMode::WorkspaceWrite),
+   652	        Some("danger-full-access") => Some(SandboxMode::DangerFullAccess),
+   653	        Some(value) => anyhow::bail!("unknown composed sandbox mode: {value}"),
+   654	        None => None,
+   655	    };
+   656	    let approval = match composition.approval_default_policy.as_deref() {
+   657	        Some("ask") => Some(ApprovalPolicy::Ask),
+   658	        Some("never") => Some(ApprovalPolicy::Never),
+   659	        Some(value) => anyhow::bail!("unknown composed approval policy: {value}"),
+   660	        None => None,
+   661	    };
+   662	    PermissionPresetService::new(config, sandbox, approval, Arc::new(CatalogLiveSessions))
+   663	        .map(Arc::new)
+   664	        .map_err(|error| anyhow::anyhow!("{error}"))
+   665	}
+   666	
+   667	/// Compose the native browser/desktop command plane and register its unary
+   668	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   669	/// installed as the `/api/remote.mux` stream owner.
+   670	pub async fn install_desktop_remote(
+   671	    router: &mut RpcRouter,
+   672	    state_root: &Path,
+   673	    llm_runtime: Option<Arc<LlmRuntime>>,
+   674	    default_model: Option<ModelSelection>,
+   675	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   676	    permission_presets: Option<PermissionPresetComposition>,
+   677	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   678	    let backend = dsh_app_web::backend::BrowserBackend::open(state_root)
+   679	        .await
+   680	        .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   681	    let events = RemoteEventBroker::new(None);
+   682	    backend.install_settings_event_broker(events.clone());
+   683	    backend.install_session_event_broker(events.clone());
+   684	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(

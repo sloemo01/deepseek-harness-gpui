@@ -1,0 +1,64 @@
+   155	}
+   156	
+   157	/**
+   158	 * Render untrusted assistant-authored Markdown as semantic React elements.
+   159	 * @param props - Markdown source text preserved by the session projection;
+   160	 * `streaming` parses incrementally across chunks and highlights fences as
+   161	 * they grow (each fence re-tokenizes only appended text; TeX stays literal
+   162	 * until the finalize swap so incomplete formulae never flash errors);
+   163	 * `labels` forwards localized fence and footnote chrome — pass a
+   164	 * reference-stable object (memoized per locale revision), because a new
+   165	 * identity discards the streaming render cache mid-message. `fileMentions`
+   166	 * links inline-code tokens its resolver recognizes as real files, and
+   167	 * `pathImages` rewrites image destinations that are local file paths into
+   168	 * displayable URLs its resolver vouches for. Those two vocabularies are the
+   169	 * single streaming gate — they apply to settled renders only, because a
+   170	 * streaming message's vocabulary is not final and frozen cached elements
+   171	 * must not bake in handlers that could go stale. A surrounding
+   172	 * `MarkdownDelegateProvider` can delegate ordinary HTTP(S) activation while
+   173	 * modified clicks retain native behavior. `variant="compact"` uses secondary
+   174	 * text sizing, uniform bold headings, and tight block spacing; the default
+   175	 * `body` variant uses the full document typography. `omitHtml` renders raw
+   176	 * HTML as nothing instead of literal text, for documents written for HTML
+   177	 * renderers, such as package READMEs. `textInteractionSource` marks the
+   178	 * existing root as a source for text selection interactions.
+   179	 * The provider's `openFile` enables local Markdown links in settled messages,
+   180	 * including `#L24` / `#L24-L30` fragments and `:24` / `:24-30` / `:24:5` suffixes
+   181	 * (ranges open at their first line, columns are ignored, and invalid locations
+   182	 * open only the file; see the README for URL/path classification).
+   183	 * Copying a selection inside the document writes selected formulas as
+   184	 * `$…$` / `$$…$$` TeX source.
+   185	 * @returns A GFM document with TeX math rendered through KaTeX; raw HTML never
+   186	 * renders as markup, and unsafe protocols are disabled. Local links without an opener remain text;
+   187	 * absolute HTTP(S) images render directly.
+   188	 */
+   189	export const MarkdownText = memo(function MarkdownText({
+   190	  text, streaming = false, labels, fileMentions, pathImages, variant = 'body', omitHtml = false, textInteractionSource = false,
+   191	}: {
+   192	  text: string
+   193	  streaming?: boolean
+   194	  labels: MarkdownLabels
+   195	  fileMentions?: MarkdownFileMentions | undefined
+   196	  pathImages?: MarkdownPathImages | undefined
+   197	  variant?: 'body' | 'compact'
+   198	  omitHtml?: boolean
+   199	  textInteractionSource?: boolean
+   200	}) {
+   201	  const streamRef = useRef<StreamingRenderer | null>(null)
+   202	  const streamLabelsRef = useRef<MarkdownLabels>(labels)
+   203	  const children = useMemo(() => {
+   204	    if (!streaming) {
+   205	      streamRef.current = null
+   206	      return renderSettled(text, labels, fileMentions, pathImages, omitHtml)
+   207	    }
+   208	    if (streamRef.current === null || streamLabelsRef.current !== labels || streamRef.current.omitHtml !== omitHtml) {
+   209	      streamRef.current = new StreamingRenderer(labels, omitHtml)
+   210	      streamLabelsRef.current = labels
+   211	    }
+   212	    return streamRef.current.render(text)
+   213	  }, [text, streaming, labels, fileMentions, pathImages, omitHtml])
+   214	  return <div className={clsx(css.markdown, variant === 'compact' && css.compact)}
+   215	    data-text-interaction-source={textInteractionSource ? '' : undefined}
+   216	    data-markdown-variant={variant === 'compact' ? variant : undefined}
+   217	    onCopy={(event) => { copyKatexAsTex(event.nativeEvent, event.currentTarget) }}>{children}</div>
+   218	})

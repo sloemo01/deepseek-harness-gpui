@@ -1,0 +1,81 @@
+   190	            .child(
+   191	                div()
+   192	                    .absolute()
+   193	                    .left_0()
+   194	                    .w_full()
+   195	                    .h(relative(ratio))
+   196	                    .top(relative(progress * (1.0 - ratio)))
+   197	                    .rounded(px(scrollbar::WIDTH))
+   198	                    .bg(thumb_color)
+   199	                    .hover(move |s| s.bg(thumb_hover)),
+   200	            )
+   201	            .into_any_element()
+   202	    });
+   203	    div()
+   204	        .relative()
+   205	        .flex()
+   206	        .flex_col()
+   207	        .flex_1()
+   208	        .min_h_0()
+   209	        .child(
+   210	            scroller
+   211	                .flex()
+   212	                .flex_col()
+   213	                .size_full()
+   214	                .overflow_y_scroll()
+   215	                .track_scroll(handle),
+   216	        )
+   217	        .children(thumb)
+   218	}
+   219	
+   220	/// Vertical variable-height virtualized list region with the same themed
+   221	/// overlay thumb as [`scroll_area`]. The [`ListState`] remains view-owned, so
+   222	/// item measurement and logical scroll anchors survive frames.
+   223	pub fn list_scroll_area(
+   224	    state: &ListState,
+   225	    elevation: Elevation,
+   226	    content: impl IntoElement,
+   227	    cx: &App,
+   228	) -> Div {
+   229	    let theme: &Theme = cx.theme();
+   230	    let viewport = state.viewport_bounds().size.height;
+   231	    let max = state.max_offset_for_scrollbar().height;
+   232	    let thumb: Option<AnyElement> = (max > px(0.5) && viewport > px(0.0)).then(|| {
+   233	        let content_height = viewport + max;
+   234	        let ratio = (viewport / content_height).clamp(0.05, 1.0);
+   235	        let progress = (-state.scroll_px_offset_for_scrollbar().y / max).clamp(0.0, 1.0);
+   236	        let thumb_color = theme.scrollbar_thumb(elevation, false);
+   237	        let thumb_hover = theme.scrollbar_thumb(elevation, true);
+   238	        div()
+   239	            .absolute()
+   240	            .top_0()
+   241	            .bottom_0()
+   242	            .right_0()
+   243	            .w(px(scrollbar::WIDTH))
+   244	            .child(
+   245	                div()
+   246	                    .absolute()
+   247	                    .left_0()
+   248	                    .w_full()
+   249	                    .h(relative(ratio))
+   250	                    .top(relative(progress * (1.0 - ratio)))
+   251	                    .rounded(px(scrollbar::WIDTH))
+   252	                    .bg(thumb_color)
+   253	                    .hover(move |s| s.bg(thumb_hover)),
+   254	            )
+   255	            .into_any_element()
+   256	    });
+   257	    div()
+   258	        .relative()
+   259	        .flex()
+   260	        .flex_col()
+   261	        .flex_1()
+   262	        .min_h_0()
+   263	        .child(div().flex().flex_col().size_full().child(content))
+   264	        .children(thumb)
+   265	}
+   266	
+   267	/// Re-render the owning view while a pointer scroll moves a [`scroll_area`].
+   268	pub fn notify_on_scroll(window: &mut Window) {
+   269	    window.refresh();
+   270	}

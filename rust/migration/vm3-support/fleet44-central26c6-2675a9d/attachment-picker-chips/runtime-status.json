@@ -1,0 +1,20 @@
+{
+  "attempt_log": "logs/runtime-lock-attempts.log",
+  "finished_utc": "2026-11-29T05:38:49.671008Z",
+  "first_attempt_utc": "2026-11-29T05:34:09.652907Z",
+  "last_attempt_utc": "2026-11-29T05:38:38.005575Z",
+  "lock_busy_attempts": 582,
+  "lock_path": "/tmp/dsh44-runtime-lock",
+  "owners_seen": {
+    "lane=streaming-autoscroll-residual pid=53808 acquired=2026-11-29T05:33:41Z": 19,
+    "lane=streaming-autoscroll-residual pid=58509 acquired=2026-11-29T05:34:48.898207Z": 24,
+    "lane=streaming-autoscroll-residual pid=61879 acquired=2026-11-29T05:35:43.439224Z": 29,
+    "lane=streaming-autoscroll-residual pid=65828 acquired=2026-11-29T05:36:46.446235Z": 253,
+    "lane=streaming-autoscroll-residual pid=71944 acquired=2026-11-29T05:37:53.728336Z": 242,
+    "lane=streaming-autoscroll-residual pid=manual-cleanup acquired=2026-11-29T05:36:00Z": 2,
+    "lane=streaming-autoscroll-residual pid=manual-cleanup acquired=2026-11-29T05:38:00Z": 1,
+    "lane=streaming-autoscroll-residual pid=manual-cleanup acquired=2026-11-29T05:39:00Z": 12
+  },
+  "reason": "runtime lock continuously owned by other lanes during serialized acquisition attempts",
+  "runtime_launched": false
+}

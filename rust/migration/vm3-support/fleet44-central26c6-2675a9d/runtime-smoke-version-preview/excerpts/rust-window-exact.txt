@@ -1,0 +1,130 @@
+     1	//! Native window behaviour mirroring the Electron `BrowserWindow` configuration.
+     2	
+     3	use gpui::{
+     4	    App, Bounds, Div, InteractiveElement, IntoElement, ParentElement, SharedString, Styled,
+     5	    TitlebarOptions, WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowOptions,
+     6	    div, point, px, size,
+     7	};
+     8	
+     9	use crate::icons::icon;
+    10	use crate::metrics::window as m;
+    11	use crate::theme::{ActiveTheme, Platform};
+    12	
+    13	/// Unsigned development fallback from the TypeScript packaging environment.
+    14	const DEFAULT_DESKTOP_APP_ID: &str = "com.deepseek.harness";
+    15	const PACKAGED_DESKTOP_APP_ID: Option<&str> = option_env!("DSH_DESKTOP_APP_ID");
+    16	
+    17	const fn reverse_dns_app_id(value: &str) -> bool {
+    18	    let bytes = value.as_bytes();
+    19	    if bytes.is_empty() {
+    20	        return false;
+    21	    }
+    22	    let mut labels = 1;
+    23	    let mut label_bytes = 0;
+    24	    let mut index = 0;
+    25	    while index < bytes.len() {
+    26	        let byte = bytes[index];
+    27	        if byte == b'.' {
+    28	            if label_bytes == 0 {
+    29	                return false;
+    30	            }
+    31	            labels += 1;
+    32	            label_bytes = 0;
+    33	        } else if byte.is_ascii_alphanumeric() || byte == b'-' {
+    34	            label_bytes += 1;
+    35	        } else {
+    36	            return false;
+    37	        }
+    38	        index += 1;
+    39	    }
+    40	    labels > 1 && label_bytes > 0
+    41	}
+    42	
+    43	const DESKTOP_APP_ID: &str = match PACKAGED_DESKTOP_APP_ID {
+    44	    Some(value) => {
+    45	        assert!(
+    46	            reverse_dns_app_id(value),
+    47	            "DSH_DESKTOP_APP_ID must be a reverse-DNS application identifier"
+    48	        );
+    49	        value
+    50	    }
+    51	    None => DEFAULT_DESKTOP_APP_ID,
+    52	};
+    53	
+    54	/// Primary window options: 1280×820 centred, 520×600 minimum, macOS `hiddenInset`
+    55	/// with traffic lights at (16, 18) over sidebar vibrancy, Windows hidden titlebar.
+    56	pub fn main_window_options(cx: &App, platform: Platform, title: SharedString) -> WindowOptions {
+    57	    let bounds = Bounds::centered(None, size(px(m::DEFAULT_SIZE.0), px(m::DEFAULT_SIZE.1)), cx);
+    58	    let (tx, ty) = m::TRAFFIC_LIGHT_POSITION;
+    59	    WindowOptions {
+    60	        window_bounds: Some(WindowBounds::Windowed(bounds)),
+    61	        titlebar: Some(TitlebarOptions {
+    62	            title: Some(title),
+    63	            appears_transparent: platform != Platform::Linux,
+    64	            traffic_light_position: (platform == Platform::MacOs).then(|| point(px(tx), px(ty))),
+    65	        }),
+    66	        window_min_size: Some(size(px(m::MIN_SIZE.0), px(m::MIN_SIZE.1))),
+    67	        window_background: if platform.has_vibrancy() {
+    68	            WindowBackgroundAppearance::Blurred
+    69	        } else {
+    70	            WindowBackgroundAppearance::Opaque
+    71	        },
+    72	        app_id: Some(DESKTOP_APP_ID.into()),
+    73	        focus: true,
+    74	        show: true,
+    75	        ..Default::default()
+    76	    }
+    77	}
+    78	
+    79	/// Leading inset the header keeps clear of the macOS traffic lights.
+    80	pub fn leading_chrome_clearance(platform: Platform, fullscreen: bool) -> f32 {
+    81	    match (platform, fullscreen) {
+    82	        (Platform::MacOs, false) => m::MAC_LEADING_CLEARANCE,
+    83	        (Platform::MacOs, true) => m::MAC_LEADING_CLEARANCE_FULLSCREEN,
+    84	        _ => 0.0,
+    85	    }
+    86	}
+    87	
+    88	/// Windows caption buttons standing in for Electron's `titleBarOverlay`
+    89	/// (minimize / maximize / close, 46×40, hit-tested natively via [`WindowControlArea`]).
+    90	pub fn windows_caption_controls(cx: &App) -> Div {
+    91	    let p = cx.theme().palette;
+    92	    let button = |id: &'static str, area: WindowControlArea, glyph: &'static str, danger: bool| {
+    93	        div()
+    94	            .id(id)
+    95	            .flex()
+    96	            .items_center()
+    97	            .justify_center()
+    98	            .w(px(m::WINDOWS_CAPTION_BUTTON_WIDTH))
+    99	            .h(px(m::WINDOWS_TITLEBAR_HEIGHT))
+   100	            .window_control_area(area)
+   101	            .text_color(p.alias_label_primary)
+   102	            .hover(move |s| {
+   103	                if danger {
+   104	                    s.bg(p.alias_state_error_primary).text_color(gpui::white())
+   105	                } else {
+   106	                    s.bg(p.alias_interactive_bg_hover)
+   107	                }
+   108	            })
+   109	            .child(icon(glyph).size(12.0).color(p.alias_label_primary))
+   110	            .into_any_element()
+   111	    };
+   112	    div()
+   113	        .flex()
+   114	        .flex_none()
+   115	        .h(px(m::WINDOWS_TITLEBAR_HEIGHT))
+   116	        .child(button(
+   117	            "caption-min",
+   118	            WindowControlArea::Min,
+   119	            "drag-handle-outline",
+   120	            false,
+   121	        ))
+   122	        .child(button(
+   123	            "caption-max",
+   124	            WindowControlArea::Max,
+   125	            "fullscreen-outline",
+   126	            false,
+   127	        ))
+   128	        .child(button(
+   129	            "caption-close",
+   130	            WindowControlArea::Close,

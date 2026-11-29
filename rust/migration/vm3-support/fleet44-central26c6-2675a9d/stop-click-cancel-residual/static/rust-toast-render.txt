@@ -1,0 +1,40 @@
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs 854,892 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+   854	        if let Some((kind, text, seq)) = &facts.notice
+   855	            && *kind == NoticeKind::Info
+   856	        {
+   857	            root = root.child(
+   858	                div()
+   859	                    .id(SharedString::from(format!("input-notice-{seq}")))
+   860	                    .w_full()
+   861	                    .max_w(px(axis.composer_card_max_width))
+   862	                    .mb(px(6.0))
+   863	                    .px(px(8.0))
+   864	                    .py(px(4.0))
+   865	                    .rounded(px(radius::MD))
+   866	                    .bg(palette.alias_interactive_bg_hover)
+   867	                    .text_size(px(12.0))
+   868	                    .line_height(px(18.0))
+   869	                    .text_color(palette.alias_label_secondary)
+   870	                    .child(text.clone()),
+   871	            );
+   872	        }
+   873	
+   874	        if let Some((text, seq)) = &facts.toast {
+   875	            root = root.child(
+   876	                div()
+   877	                    .id(SharedString::from(format!("input-toast-{seq}")))
+   878	                    .mb(px(6.0))
+   879	                    .flex()
+   880	                    .items_center()
+   881	                    .gap(px(6.0))
+   882	                    .px(px(10.0))
+   883	                    .py(px(5.0))
+   884	                    .rounded(px(radius::MD))
+   885	                    .bg(palette.alias_state_error_secondary)
+   886	                    .text_size(px(12.0))
+   887	                    .line_height(px(18.0))
+   888	                    .text_color(palette.alias_state_error_primary)
+   889	                    .child(icon("warning-outline").size(14.0))
+   890	                    .child(text.clone()),
+   891	            );
+   892	        }

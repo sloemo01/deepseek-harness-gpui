@@ -1,0 +1,22 @@
+{
+  "conversation:context.aria": "{percent} of context used",
+  "conversation:context.used": "of context used",
+  "conversation:context.system": "System prompt",
+  "conversation:context.tools": "Tool definitions",
+  "conversation:context.messages": "Messages",
+  "chat:stats.counts": "{turns} turns {steps} steps",
+  "chat:stats.cacheHit": "Cache hit {percent}%",
+  "chat:stats.dialog.title": "Session statistics",
+  "chat:stats.dialog.usageTitle": "Token usage",
+  "chat:stats.dialog.llmTime": "LLM time",
+  "chat:stats.dialog.toolTime": "Tool time",
+  "chat:stats.dialog.ttft": "Avg time to first token (TTFT)",
+  "chat:stats.dialog.speed": "Tokens per second (TPS)",
+  "chat:message.tokensPerSecond": "{tps} tok/s",
+  "chat:message.turnUsage.cacheHit": "Cache hit",
+  "chat:message.turnUsage.input": "Uncached input",
+  "chat:message.turnUsage.cacheRead": "Cached input",
+  "chat:message.turnUsage.cacheWrite": "Cache write",
+  "chat:message.turnUsage.output": "Output",
+  "chat:message.turnUsage.count": "{count} tok"
+}

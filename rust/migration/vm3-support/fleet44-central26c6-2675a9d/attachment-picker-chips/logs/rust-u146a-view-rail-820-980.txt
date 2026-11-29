@@ -1,0 +1,161 @@
+   820	pub struct MessageImageGallery {
+   821	    keys: Vec<String>,
+   822	    models: HashMap<String, MessageImageModel>,
+   823	    view: Entity<AttachmentView>,
+   824	    loader: Arc<dyn ImageLoader>,
+   825	    locale: Locale,
+   826	    align_end: bool,
+   827	    compact: bool,
+   828	    thumbnail: bool,
+   829	    _subscription: Subscription,
+   830	}
+   831	
+   832	impl MessageImageGallery {
+   833	    pub fn new(loader: Arc<dyn ImageLoader>, locale: Locale, cx: &mut Context<Self>) -> Self {
+   834	        let view = cx.new(|cx| {
+   835	            AttachmentView::new(
+   836	                Presentation::Gallery {
+   837	                    align_end: false,
+   838	                    tiles: false,
+   839	                },
+   840	                locale,
+   841	                cx,
+   842	            )
+   843	        });
+   844	        let subscription = cx.subscribe(&view, |this, _, event: &AttachmentEvent, cx| {
+   845	            if let AttachmentEvent::Retry(id) = event {
+   846	                this.retry(id, cx);
+   847	            }
+   848	        });
+   849	        Self {
+   850	            keys: Vec::new(),
+   851	            models: HashMap::new(),
+   852	            view,
+   853	            loader,
+   854	            locale,
+   855	            align_end: false,
+   856	            compact: false,
+   857	            thumbnail: false,
+   858	            _subscription: subscription,
+   859	        }
+   860	    }
+   861	
+   862	    /// Replace the ordered gallery input. Keys preserve per-image effect state,
+   863	    /// while a changed durable reference or preview object receives a fresh model,
+   864	    /// matching React's keyed component remount/effect dependency behavior.
+   865	    pub fn set_images(
+   866	        &mut self,
+   867	        specs: Vec<MessageImageSpec>,
+   868	        align_end: bool,
+   869	        compact: bool,
+   870	        thumbnail: bool,
+   871	        locale: Locale,
+   872	        cx: &mut Context<Self>,
+   873	    ) {
+   874	        self.locale = locale;
+   875	        self.align_end = align_end;
+   876	        self.compact = compact;
+   877	        self.thumbnail = thumbnail;
+   878	        let presentation = match image_variant(specs.len(), compact, thumbnail) {
+   879	            Some(ImageVariant::Single) => Presentation::Gallery {
+   880	                align_end,
+   881	                tiles: false,
+   882	            },
+   883	            Some(ImageVariant::Tile) => Presentation::Gallery {
+   884	                align_end,
+   885	                tiles: true,
+   886	            },
+   887	            Some(ImageVariant::Thumbnail) => Presentation::ThumbnailGallery { align_end },
+   888	            None => Presentation::Gallery {
+   889	                align_end,
+   890	                tiles: false,
+   891	            },
+   892	        };
+   893	        self.view
+   894	            .update(cx, |view, cx| view.set_presentation(presentation, cx));
+   895	
+   896	        let fallback = message(locale, "image.label").to_owned();
+   897	        let mut next = HashMap::with_capacity(specs.len());
+   898	        self.keys.clear();
+   899	        for (index, spec) in specs.into_iter().enumerate() {
+   900	            let key = message_image_key(&spec, index);
+   901	            let model = match self.models.remove(&key) {
+   902	                Some(mut model) if model.spec() == &spec => {
+   903	                    model.set_fallback_label(fallback.clone());
+   904	                    model
+   905	                }
+   906	                // The constructor peek is superseded by the first effect arm below,
+   907	                // which reinstalls the current cache value before loading.
+   908	                _ => MessageImageModel::new(spec, fallback.clone(), None),
+   909	            };
+   910	            self.keys.push(key.clone());
+   911	            next.insert(key, model);
+   912	        }
+   913	        self.models = next;
+   914	        self.start_missing_loads(cx);
+   915	        self.refresh_projection(cx);
+   916	    }
+   917	
+   918	    pub fn model(&self, key: &str) -> Option<&MessageImageModel> {
+   919	        self.models.get(key)
+   920	    }
+   921	
+   922	    pub fn keys(&self) -> &[String] {
+   923	        &self.keys
+   924	    }
+   925	
+   926	    fn durable(model: &MessageImageModel) -> Option<super::ImageAttachmentRef> {
+   927	        match model.spec() {
+   928	            MessageImageSpec::Attachment { attachment, .. } => Some(attachment.clone()),
+   929	            MessageImageSpec::Preview(_) => None,
+   930	        }
+   931	    }
+   932	
+   933	    fn start_missing_loads(&mut self, cx: &mut Context<Self>) {
+   934	        let keys = self.keys.clone();
+   935	        for key in keys {
+   936	            let Some(model) = self.models.get_mut(&key) else {
+   937	                continue;
+   938	            };
+   939	            let Some(attachment) = Self::durable(model) else {
+   940	                continue;
+   941	            };
+   942	            if model.load_started() {
+   943	                continue;
+   944	            }
+   945	            let peek = self.loader.peek(&attachment);
+   946	            if let Some(generation) = model.start_load(peek) {
+   947	                Self::spawn_load(self.loader.clone(), key, attachment, generation, cx);
+   948	            }
+   949	        }
+   950	    }
+   951	
+   952	    fn retry(&mut self, key: &str, cx: &mut Context<Self>) {
+   953	        let Some(model) = self.models.get_mut(key) else {
+   954	            return;
+   955	        };
+   956	        let Some(attachment) = Self::durable(model) else {
+   957	            return;
+   958	        };
+   959	        let peek = self.loader.peek(&attachment);
+   960	        if let Some(generation) = model.retry(peek) {
+   961	            Self::spawn_load(
+   962	                self.loader.clone(),
+   963	                key.to_owned(),
+   964	                attachment,
+   965	                generation,
+   966	                cx,
+   967	            );
+   968	        }
+   969	    }
+   970	
+   971	    fn spawn_load(
+   972	        loader: Arc<dyn ImageLoader>,
+   973	        key: String,
+   974	        attachment: super::ImageAttachmentRef,
+   975	        generation: u64,
+   976	        cx: &mut Context<Self>,
+   977	    ) {
+   978	        let future = loader.load(attachment);
+   979	        cx.spawn(async move |entity, cx| {
+   980	            let result = future.await.map_err(|error| error.to_string());

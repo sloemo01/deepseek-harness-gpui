@@ -1,0 +1,90 @@
+--- packages/client/ui-permission-presets/src/client/PermissionSelect.tsx:97-140 @ oracle-worktree
+    97	  if (selection === undefined || catalog === null) return null
+    98	
+    99	  const currentValue = pick !== null && catalog.options.some(option => option.value === pick)
+   100	    ? pick : selection.currentValue
+   101	  const current = catalog.options.find(option => option.value === currentValue)
+   102	  const currentLabel = current === undefined
+   103	    ? permissionLabel(currentValue, currentValue, t)
+   104	    : permissionLabel(current.value, current.name, t)
+   105	  const busy = pick !== null || confirmation !== null
+   106	
+   107	  const items: MenuEntry[] = catalog.options.map((option) => {
+   108	    const icon = permissionGlyph(option.value, 'menu')
+   109	    const label = permissionLabel(option.value, option.name, t)
+   110	    const badge = optionBadge(option.value, t)
+   111	    return {
+   112	      id: option.value,
+   113	      label: badge === undefined
+   114	        ? label
+   115	        : (
+   116	          <span className={css.optionLabel} aria-label={`${label} ${badge}`}>
+   117	            <span className={css.optionLabelText}>{label}</span>
+   118	            <span className={css.badge}>{badge}</span>
+   119	          </span>
+   120	        ),
+   121	      ...icon === undefined ? {} : { icon },
+   122	    }
+   123	  })
+   124	
+   125	  const submit = (id: string): void => {
+   126	    setPick(id)
+   127	    void select(id)
+   128	      .catch(() => false)
+   129	      .then(() => { setPick(null) })
+   130	  }
+   131	
+   132	  const choose = (id: string): void => {
+   133	    setOpen(false)
+   134	    if (id === selection.currentValue) return
+   135	    if (id === FULL_ACCESS || id === AUTO_REVIEW) {
+   136	      setAcknowledged(false)
+   137	      setConfirmation(id)
+   138	      return
+   139	    }
+   140	    submit(id)
+--- packages/client/ui-permission-presets/src/client/PermissionSelect.tsx:166-209 @ oracle-worktree
+   166	  return (
+   167	    <>
+   168	      <Menu
+   169	        open={open}
+   170	        items={items}
+   171	        selectedId={currentValue}
+   172	        onSelect={choose}
+   173	        onClose={() => { setOpen(false) }}
+   174	        side="top"
+   175	        portal
+   176	        anchor={
+   177	          <button
+   178	            type="button"
+   179	            className={css.trigger}
+   180	            aria-label={t('mode', { name: currentLabel })}
+   181	            title={current === undefined ? undefined : optionDescription(current, t)}
+   182	            disabled={locked || busy}
+   183	            onClick={() => { setOpen(!open) }}
+   184	          >
+   185	            {permissionGlyph(currentValue, 'trigger') !== undefined && (
+   186	              <span className={css.triggerIcon} aria-hidden>{permissionGlyph(currentValue, 'trigger')}</span>
+   187	            )}
+   188	            <span className={css.triggerLabel}>{currentLabel}</span>
+   189	            <span className={clsx(css.chevron, open && css.chevronOpen)} aria-hidden>
+   190	              <IconChevronDownOutlineRegular />
+   191	            </span>
+   192	          </button>
+   193	        }
+   194	      />
+   195	      {confirmation !== null && (
+   196	        <RiskConfirmation
+   197	          open
+   198	          title={confirmationTitle}
+   199	          description={confirmationDescription}
+   200	          acknowledgeLabel={confirmationAcknowledge}
+   201	          cancelLabel={t('confirm.cancel')}
+   202	          closeLabel={t('close')}
+   203	          confirmLabel={confirmationEnable}
+   204	          acknowledged={acknowledged}
+   205	          disabled={locked}
+   206	          onAcknowledgedChange={setAcknowledged}
+   207	          onCancel={closeConfirmation}
+   208	          onConfirm={() => { confirmSelection(confirmation) }}
+   209	        />

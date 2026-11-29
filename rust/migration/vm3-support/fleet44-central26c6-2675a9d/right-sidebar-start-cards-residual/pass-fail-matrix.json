@@ -1,0 +1,64 @@
+{
+  "generated_at": "2026-11-29T05:31:44Z",
+  "rows": [
+    {
+      "surface": "Start tab card order",
+      "expect": "Workspace files, New terminal, Browser, More tools",
+      "observed": "Workspace files, New terminal, More tools (no Browser)",
+      "result": "fail",
+      "defect": "D1"
+    },
+    {
+      "surface": "Browser card content (artwork/title/description)",
+      "expect": "present, order 30",
+      "observed": "absent",
+      "result": "fail",
+      "defect": "D1"
+    },
+    {
+      "surface": "Workspace files shortcut chip",
+      "expect": "live catalog, desktop macOS \u2318P",
+      "observed": "hardcoded \u2325\u2318P",
+      "result": "fail",
+      "defect": "D2"
+    },
+    {
+      "surface": "Guide overflow centering",
+      "expect": "safe center fallback to start",
+      "observed": "plain justify_center",
+      "result": "fail",
+      "defect": "D3"
+    },
+    {
+      "surface": "Existing-page activation closes guide",
+      "expect": "always close",
+      "observed": "early return leaves guide open",
+      "result": "fail",
+      "defect": "D4"
+    },
+    {
+      "surface": "Card geometry 380w/56min-h/px20/py14/gap14/radius-xl/border0.5",
+      "expect": "oracle match",
+      "observed": "match",
+      "result": "pass"
+    },
+    {
+      "surface": "Hero compass 56px + 16px margin",
+      "expect": "oracle match",
+      "observed": "match",
+      "result": "pass"
+    },
+    {
+      "surface": "Column gap 14, padding 24/14, overflow-y scroll",
+      "expect": "oracle match",
+      "observed": "match",
+      "result": "pass"
+    },
+    {
+      "surface": "Trailing 10% collapsible lift",
+      "expect": "oracle match",
+      "observed": "match",
+      "result": "pass"
+    }
+  ]
+}

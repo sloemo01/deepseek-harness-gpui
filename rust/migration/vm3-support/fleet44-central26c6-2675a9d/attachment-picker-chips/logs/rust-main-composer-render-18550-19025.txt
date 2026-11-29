@@ -1,0 +1,476 @@
+ 18550	                        );
+ 18551	                        item.width = image.width;
+ 18552	                        item.height = image.height;
+ 18553	                        item
+ 18554	                    } else {
+ 18555	                        RailAttachment::file(
+ 18556	                            id.clone(),
+ 18557	                            name.clone(),
+ 18558	                            image.file.bytes.len() as f64,
+ 18559	                            upload_state,
+ 18560	                        )
+ 18561	                    }
+ 18562	                }
+ 18563	                ComposerAttachment::File(file) => RailAttachment::file(
+ 18564	                    id.clone(),
+ 18565	                    name.clone(),
+ 18566	                    file.file.bytes.len() as f64,
+ 18567	                    upload_state,
+ 18568	                ),
+ 18569	            };
+ 18570	            item.refusal = refusal;
+ 18571	            items.push(item);
+ 18572	        }
+ 18573	        let accepting = !self.composer_upload_denied && self.composer_controller.is_some();
+ 18574	        let drop_limits = limits.map(|limits| {
+ 18575	            (
+ 18576	                limits.max_images_per_message,
+ 18577	                dsh_client_ui_conversation::units::u119c::input_bar::image_size_text(
+ 18578	                    limits.max_image_bytes,
+ 18579	                ),
+ 18580	            )
+ 18581	        });
+ 18582	        projection_key.push_str(&format!("|{accepting}|{drop_limits:?}|{}", locale.code()));
+ 18583	        if projection_key != self.composer_attachment_projection_key {
+ 18584	            self.composer_attachment_projection_key = projection_key;
+ 18585	            self.composer_attachment_view.update(cx, |view, cx| {
+ 18586	                view.project(items, locale, accepting, drop_limits, window, cx);
+ 18587	            });
+ 18588	        }
+ 18589	
+ 18590	        let mut rail = div()
+ 18591	            .id("composer-attachments")
+ 18592	            .flex()
+ 18593	            .items_center()
+ 18594	            .gap(px(6.0))
+ 18595	            .pb(px(6.0));
+ 18596	        if let Some(claim) = &self.composer_claim {
+ 18597	            rail = rail.child(command_chip(
+ 18598	                &CommandChipProps {
+ 18599	                    token: format!("/{}", claim.name),
+ 18600	                },
+ 18601	                cx,
+ 18602	            ));
+ 18603	        }
+ 18604	        if !attachments.is_empty() {
+ 18605	            rail = rail.child(self.composer_attachment_view.clone());
+ 18606	        }
+ 18607	        Some(rail.into_any_element())
+ 18608	    }
+ 18609	
+ 18610	    fn composer(
+ 18611	        &mut self,
+ 18612	        hero: bool,
+ 18613	        column: f32,
+ 18614	        transcript: &BrowserTranscriptSnapshot,
+ 18615	        window: &mut Window,
+ 18616	        cx: &mut Context<Self>,
+ 18617	    ) -> impl IntoElement {
+ 18618	        let performance_mode = self
+ 18619	            .setting("ui-chat", "performanceUsage")
+ 18620	            .and_then(Value::as_str)
+ 18621	            .and_then(PerformanceUsageMode::parse)
+ 18622	            .unwrap_or_default();
+ 18623	        if self.composer_stats_mode != performance_mode {
+ 18624	            self.composer_stats_mode = performance_mode;
+ 18625	            self.composer_stats_open = ComposerStatsOpen::default();
+ 18626	        }
+ 18627	        let locale = cx.global::<Catalog>().locale();
+ 18628	        let language = locale.code();
+ 18629	        self.ensure_command_catalog(cx);
+ 18630	        self.ensure_composer_file_lifecycle(cx);
+ 18631	        self.pump_composer_uploads();
+ 18632	        self.ensure_skill_catalog(cx);
+ 18633	        let draft = self.composer_draft_text(cx);
+ 18634	        self.sync_composer_claim(&draft, cx);
+ 18635	        let attachments = self.composer_attachments();
+ 18636	        let uploads_pending =
+ 18637	            dsh_client_ui_conversation::units::u119c::input_bar::draft_uploads_pending(
+ 18638	                &attachments,
+ 18639	                &self.composer_uploads,
+ 18640	            );
+ 18641	        let uploads_held_text =
+ 18642	            dsh_client_ui_conversation::units::u119c::input_bar::uploads_held_text(
+ 18643	                language,
+ 18644	                &attachments,
+ 18645	                &self.composer_uploads,
+ 18646	                self.current_composer_image_limits(cx),
+ 18647	            );
+ 18648	        let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+ 18649	        let trigger_hit = detect_trigger(
+ 18650	            &draft,
+ 18651	            caret,
+ 18652	            TriggerGuard {
+ 18653	                tier: GuardTier::Plain,
+ 18654	            },
+ 18655	        );
+ 18656	        if let Some(hit) = &trigger_hit {
+ 18657	            self.ensure_reference_menu(hit, cx);
+ 18658	        } else {
+ 18659	            self.reference_menu.replace(None);
+ 18660	            self.reference_menu_highlight = 0;
+ 18661	            self.reference_menu_dismissed = None;
+ 18662	            self.reference_menu_drilled = None;
+ 18663	            self.command_menu_dismissed = None;
+ 18664	        }
+ 18665	        let reference_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+ 18666	            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::At
+ 18667	        }) && self.reference_menu.borrow().is_some();
+ 18668	        let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+ 18669	            self.command_menu_dismissed
+ 18670	                .as_ref()
+ 18671	                .is_some_and(|(start, query)| {
+ 18672	                    *start == hit.span.start && hit.query.starts_with(query)
+ 18673	                })
+ 18674	        });
+ 18675	        let slash_trigger_open = !command_menu_dismissed
+ 18676	            && trigger_hit.as_ref().is_some_and(|hit| {
+ 18677	                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+ 18678	            })
+ 18679	            && self
+ 18680	                .runtime
+ 18681	                .read(cx)
+ 18682	                .active_session_id
+ 18683	                .as_ref()
+ 18684	                .is_some_and(|session_id| {
+ 18685	                    let key = session_id.as_str();
+ 18686	                    self.command_catalog_loading.contains(key)
+ 18687	                        || self.skill_catalog_loading.contains(key)
+ 18688	                        || self
+ 18689	                            .command_catalog
+ 18690	                            .get(key)
+ 18691	                            .is_some_and(|commands| !commands.is_empty())
+ 18692	                        || self
+ 18693	                            .skill_catalog
+ 18694	                            .get(key)
+ 18695	                            .is_some_and(|skills| !skills.is_empty())
+ 18696	                });
+ 18697	        let (
+ 18698	            projections,
+ 18699	            session_present,
+ 18700	            running,
+ 18701	            subagent,
+ 18702	            removed,
+ 18703	            open_state,
+ 18704	            pending_submissions,
+ 18705	            queue_len,
+ 18706	            pending_human_input,
+ 18707	            retryable_failure,
+ 18708	            plan_active,
+ 18709	            has_goal,
+ 18710	        ) = {
+ 18711	            let runtime = self.runtime.read(cx);
+ 18712	            let session_facts = runtime.session.as_ref().map(|session| {
+ 18713	                let snapshot = session.snapshot();
+ 18714	                let inbox = session
+ 18715	                    .projections
+ 18716	                    .get("inbox")
+ 18717	                    .map(|inbox| decode_inbox_projection(&inbox));
+ 18718	                let plan_active = session
+ 18719	                    .projections
+ 18720	                    .get("plan")
+ 18721	                    .and_then(|plan| {
+ 18722	                        let active = plan.get("active").and_then(Value::as_bool)?;
+ 18723	                        let pending = plan
+ 18724	                            .get("pending")
+ 18725	                            .and_then(Value::as_bool)
+ 18726	                            .unwrap_or(false);
+ 18727	                        Some(if pending { !active } else { active })
+ 18728	                    })
+ 18729	                    .unwrap_or(false);
+ 18730	                (
+ 18731	                    snapshot.running,
+ 18732	                    snapshot.subagent,
+ 18733	                    snapshot.removed,
+ 18734	                    Some(snapshot.open_state),
+ 18735	                    !snapshot.pending_submissions.is_empty(),
+ 18736	                    inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+ 18737	                    inbox.as_ref().is_some_and(|inbox| {
+ 18738	                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+ 18739	                    }),
+ 18740	                    session
+ 18741	                        .projections
+ 18742	                        .get("conversationContinuation")
+ 18743	                        .is_some(),
+ 18744	                    plan_active,
+ 18745	                    session
+ 18746	                        .projections
+ 18747	                        .get("goal")
+ 18748	                        .is_some_and(|goal| !goal.is_null()),
+ 18749	                )
+ 18750	            });
+ 18751	            match session_facts {
+ 18752	                Some((
+ 18753	                    running,
+ 18754	                    subagent,
+ 18755	                    removed,
+ 18756	                    open_state,
+ 18757	                    submission_pending,
+ 18758	                    queue_len,
+ 18759	                    pending_human_input,
+ 18760	                    retryable_failure,
+ 18761	                    plan_active,
+ 18762	                    has_goal,
+ 18763	                )) => (
+ 18764	                    runtime.composer_projections,
+ 18765	                    true,
+ 18766	                    running,
+ 18767	                    subagent,
+ 18768	                    removed,
+ 18769	                    open_state,
+ 18770	                    submission_pending,
+ 18771	                    queue_len,
+ 18772	                    pending_human_input,
+ 18773	                    retryable_failure,
+ 18774	                    plan_active,
+ 18775	                    has_goal,
+ 18776	                ),
+ 18777	                None => (
+ 18778	                    runtime.composer_projections,
+ 18779	                    false,
+ 18780	                    false,
+ 18781	                    None,
+ 18782	                    false,
+ 18783	                    None,
+ 18784	                    false,
+ 18785	                    0,
+ 18786	                    false,
+ 18787	                    false,
+ 18788	                    false,
+ 18789	                    false,
+ 18790	                ),
+ 18791	            }
+ 18792	        };
+ 18793	        let continuable_subagent = subagent
+ 18794	            .as_ref()
+ 18795	            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+ 18796	        let stats: WindowStats = projections
+ 18797	            .session_stats
+ 18798	            .map(Into::into)
+ 18799	            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+ 18800	        let activity = (!hero && session_present)
+ 18801	            .then(|| activity_pill_model(stats, performance_mode, locale))
+ 18802	            .flatten();
+ 18803	        let usage = (!hero && session_present)
+ 18804	            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+ 18805	            .flatten();
+ 18806	        let placeholder_key = match self.composer_placeholder_mode {
+ 18807	            ComposerPlaceholderMode::Hero => "placeholder.hero",
+ 18808	            ComposerPlaceholderMode::Session => "placeholder.default",
+ 18809	        };
+ 18810	        let command_claim = if draft.starts_with('/') {
+ 18811	            self.runtime
+ 18812	                .read(cx)
+ 18813	                .active_session_id
+ 18814	                .as_ref()
+ 18815	                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+ 18816	                .and_then(|commands| {
+ 18817	                    commands.iter().find_map(|command| {
+ 18818	                        let input = command.input.as_ref()?;
+ 18819	                        let shown = if matches!(
+ 18820	                            command.name.as_str(),
+ 18821	                            "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 18822	                        ) {
+ 18823	                            cx.t("command", &format!("token.{}", command.name))
+ 18824	                                .to_string()
+ 18825	                        } else {
+ 18826	                            command.name.clone()
+ 18827	                        };
+ 18828	                        let token = format!("/{shown} ");
+ 18829	                        draft.starts_with(&token).then(|| CommandClaim {
+ 18830	                            name: command.name.clone(),
+ 18831	                            token,
+ 18832	                            hint: Some(input.hint.clone()),
+ 18833	                            attachments: input.attachments.then_some(true),
+ 18834	                        })
+ 18835	                    })
+ 18836	                })
+ 18837	        } else {
+ 18838	            None
+ 18839	        };
+ 18840	        let facts = InputBarFacts {
+ 18841	            live_input: session_present,
+ 18842	            live_keyboard: session_present,
+ 18843	            live_actions: session_present,
+ 18844	            draft: draft.clone(),
+ 18845	            draft_rev: 0,
+ 18846	            attachment_count: attachments.len(),
+ 18847	            queue_len,
+ 18848	            phase: if self.composer_submitting {
+ 18849	                InputPhase::Sending
+ 18850	            } else if command_claim.is_some() {
+ 18851	                InputPhase::Claimed
+ 18852	            } else {
+ 18853	                InputPhase::Plain
+ 18854	            },
+ 18855	            claim: command_claim,
+ 18856	            inert: !session_present,
+ 18857	            blocked: false,
+ 18858	            removed,
+ 18859	            running,
+ 18860	            retryable_failure,
+ 18861	            retry_available: false,
+ 18862	            pending_human_input,
+ 18863	            history_open: open_state == Some(api::OpenState::Open),
+ 18864	            submission_pending: pending_submissions,
+ 18865	            subagent: subagent.is_some(),
+ 18866	            continuable_subagent,
+ 18867	            plan_active,
+ 18868	            has_goal,
+ 18869	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 18870	            enter_claimed: (slash_trigger_open
+ 18871	                && !self.command_menu_candidates.borrow().is_empty()
+ 18872	                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+ 18873	                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+ 18874	                    !menu.loading
+ 18875	                        && !menu.rows.is_empty()
+ 18876	                        && self.reference_menu_highlight < menu.rows.len()
+ 18877	                }),
+ 18878	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 18879	            workspace_trigger_available: true,
+ 18880	            workspace_picker_open: self.workspace_picker_open,
+ 18881	            prompt_denied: false,
+ 18882	            cancel_denied: false,
+ 18883	            upload_denied: self.composer_upload_denied,
+ 18884	            file_intake_available: session_present && self.composer_controller.is_some(),
+ 18885	            uploads_pending,
+ 18886	            uploads_held_text: uploads_held_text.into(),
+ 18887	            notice: None,
+ 18888	            toast: None,
+ 18889	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 18890	            session_present,
+ 18891	            column_width: column,
+ 18892	            user_width: None,
+ 18893	            activity_expanded: false,
+ 18894	            context_pressure: projections.context_pressure,
+ 18895	            context_breakdown: projections.context_breakdown,
+ 18896	        };
+ 18897	        let composer_decision = derive_input_bar(&facts);
+ 18898	        if composer_decision.editable {
+ 18899	            let key = self
+ 18900	                .runtime
+ 18901	                .read(cx)
+ 18902	                .active_session_id
+ 18903	                .as_ref()
+ 18904	                .map(|session_id| session_id.as_str().to_owned())
+ 18905	                .unwrap_or_else(|| "session".to_owned());
+ 18906	            if self.composer_focus_key.as_deref() != Some(key.as_str()) {
+ 18907	                self.composer_focus_key = Some(key);
+ 18908	                let focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+ 18909	                window.defer(cx, move |window, _| focus.focus(window));
+ 18910	            }
+ 18911	        } else {
+ 18912	            self.composer_focus_key = None;
+ 18913	        }
+ 18914	        let permission_current = self.permission_session_current(cx);
+ 18915	        self.project_permission_session_picker(composer_decision.locked, cx);
+ 18916	        let permission_seat = self.permission_session_picker.clone();
+ 18917	        let command_menu = if reference_trigger_open {
+ 18918	            self.reference_menu
+ 18919	                .borrow()
+ 18920	                .clone()
+ 18921	                .map(|menu| self.reference_menu_overlay(menu, cx.entity(), cx))
+ 18922	        } else if !command_menu_dismissed {
+ 18923	            trigger_hit
+ 18924	                .filter(|hit| {
+ 18925	                    hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+ 18926	                })
+ 18927	                .and_then(|hit| {
+ 18928	                    let session_id = self.runtime.read(cx).active_session_id.clone()?;
+ 18929	                    let key = session_id.as_str();
+ 18930	                    let loading = self.command_catalog_loading.contains(key)
+ 18931	                        || self.skill_catalog_loading.contains(key);
+ 18932	                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+ 18933	                    if let Some(skills) = self.skill_catalog.get(key) {
+ 18934	                        for skill in skills {
+ 18935	                            if commands.iter().any(|command| command.name == skill.name) {
+ 18936	                                continue;
+ 18937	                            }
+ 18938	                            let description = if skill.model_invocable {
+ 18939	                                skill.description.clone()
+ 18940	                            } else {
+ 18941	                                format!(
+ 18942	                                    "{} · {}",
+ 18943	                                    skill_message(locale, SkillKey::UserOnly),
+ 18944	                                    skill.description
+ 18945	                                )
+ 18946	                            };
+ 18947	                            commands.push(NativeCommandDescriptor {
+ 18948	                                definition_id: None,
+ 18949	                                name: skill.name.clone(),
+ 18950	                                description,
+ 18951	                                input: Some(NativeCommandInputDescriptor {
+ 18952	                                    hint: String::new(),
+ 18953	                                    attachments: false,
+ 18954	                                }),
+ 18955	                            });
+ 18956	                        }
+ 18957	                    }
+ 18958	                    if !loading && commands.is_empty() {
+ 18959	                        return None;
+ 18960	                    }
+ 18961	                    Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+ 18962	                })
+ 18963	        } else {
+ 18964	            None
+ 18965	        };
+ 18966	        let command_menu = Rc::new(RefCell::new(command_menu));
+ 18967	        let attachment_slot = Rc::new(RefCell::new(self.composer_attachment_slot(window, cx)));
+ 18968	        let stats_renderer = stats_pills_dock_slot_renderer(
+ 18969	            activity,
+ 18970	            usage,
+ 18971	            self.composer_stats_open,
+ 18972	            self.composer_stats_dispatch.clone(),
+ 18973	        );
+ 18974	        self.composer.update(cx, |bar, cx| {
+ 18975	            bar.update(
+ 18976	                InputBarProps {
+ 18977	                    facts,
+ 18978	                    variant: if hero {
+ 18979	                        InputBarVariant::Hero
+ 18980	                    } else {
+ 18981	                        InputBarVariant::Docked
+ 18982	                    },
+ 18983	                    language: language.into(),
+ 18984	                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {
+ 18985	                        if slot == InputBarSlot::Overlay && !locked {
+ 18986	                            if let Some(menu) = command_menu.borrow_mut().take() {
+ 18987	                                return Some(menu);
+ 18988	                            }
+ 18989	                        }
+ 18990	                        if slot == InputBarSlot::Attachments {
+ 18991	                            if let Some(rail) = attachment_slot.borrow_mut().take() {
+ 18992	                                return Some(rail);
+ 18993	                            }
+ 18994	                        }
+ 18995	                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+ 18996	                            return Some(permission_seat.clone().into_any_element());
+ 18997	                        }
+ 18998	                        stats_renderer(slot, locked, viewport, cx)
+ 18999	                    })),
+ 19000	                },
+ 19001	                cx,
+ 19002	            );
+ 19003	        });
+ 19004	        self.composer.clone()
+ 19005	    }
+ 19006	
+ 19007	    fn terminal_header_button(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+ 19008	        let p = cx.theme().palette;
+ 19009	        let label = terminal_copy(cx, "title", &[]);
+ 19010	        div()
+ 19011	            .id("conversation-terminal-toggle")
+ 19012	            .flex()
+ 19013	            .items_center()
+ 19014	            .justify_center()
+ 19015	            .size(px(28.0))
+ 19016	            .rounded(px(radius::MD))
+ 19017	            .cursor_pointer()
+ 19018	            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+ 19019	            .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
+ 19020	            .on_click(
+ 19021	                cx.listener(|this, _, window, cx| {
+ 19022	                    this.toggle_terminal(&ToggleTerminal, window, cx)
+ 19023	                }),
+ 19024	            )
+ 19025	            .child(icon("code-outline").size(16.0).color(p.alias_label_primary))

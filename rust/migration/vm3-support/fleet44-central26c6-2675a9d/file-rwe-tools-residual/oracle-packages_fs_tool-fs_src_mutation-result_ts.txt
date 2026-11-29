@@ -1,0 +1,22 @@
+# oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 path packages/fs/tool-fs/src/mutation-result.ts
+     1	/** Shared observation and result fields for successful file mutations. */
+     2	
+     3	import type { Context } from '@deepseek-ai/cordis'
+     4	import type { FsTarget, FsVersion } from '@deepseek-ai/dsh-fs'
+     5	import type { ToolExecution } from '@deepseek-ai/dsh-tools'
+     6	
+     7	/**
+     8	 * Record the new file version and expose the mutation result with its canonical path.
+     9	 * @param ctx - filesystem and observation event owner.
+    10	 * @param target - resolved file that was mutated.
+    11	 * @param outcome - successful provider result; its version stays in the observation event.
+    12	 * @param exec - calling tool execution.
+    13	 * @returns the provider's result fields without the version, plus the canonical absolute path.
+    14	 */
+    15	export function mutationResult<T extends { version: FsVersion }>(
+    16	  ctx: Context, target: FsTarget, outcome: T, exec: ToolExecution,
+    17	): Omit<T, 'version'> & { path: string } {
+    18	  const { version, ...result } = outcome
+    19	  ctx.emit('fs/observed', target, { kind: 'present', version }, exec)
+    20	  return { path: ctx.fs.processPath(target), ...result }
+    21	}

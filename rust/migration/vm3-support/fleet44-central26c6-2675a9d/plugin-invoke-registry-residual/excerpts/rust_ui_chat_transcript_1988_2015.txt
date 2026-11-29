@@ -1,0 +1,28 @@
+  1988	            *seq,
+  1989	            call_id,
+  1990	            name,
+  1991	            phase,
+  1992	            *depth,
+  1993	            args_raw,
+  1994	            result_text,
+  1995	            result_content,
+  1996	            *is_error,
+  1997	            metadata.as_deref(),
+  1998	            process,
+  1999	            cx,
+  2000	        ),
+  2001	        Row::Command {
+  2002	            title,
+  2003	            summary,
+  2004	            state,
+  2005	            body,
+  2006	            ..
+  2007	        } => render_command_status_row(title, summary, state, body.as_deref(), cx),
+  2008	        Row::Compaction { .. } => render_compaction_row(row, None, cx),
+  2009	        Row::SystemPrompt { text, update, .. } => {
+  2010	            let interaction = system_prompt.expect(
+  2011	                "rendering a system-prompt row requires shell disclosure interaction state",
+  2012	            );
+  2013	            render_system_prompt_row(
+  2014	                &SystemPromptData {
+  2015	                    text: text.clone(),

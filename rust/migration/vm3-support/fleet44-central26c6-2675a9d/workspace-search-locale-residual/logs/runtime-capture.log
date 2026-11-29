@@ -1,0 +1,3 @@
+wait_started_at=2026-11-29T05:32:38Z
+capture_abandoned_at=2026-11-29T05:38:01Z
+reason=shared runtime lock continuously owned by other fleet44 lanes; waiter terminated before any dsh/dsh-gpui launch

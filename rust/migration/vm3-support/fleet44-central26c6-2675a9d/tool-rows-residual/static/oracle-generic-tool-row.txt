@@ -1,0 +1,208 @@
+    64	  const rowExpands = expandable && expandOnRowClick
+    65	  const toggleFromLeading = (event: MouseEvent<HTMLButtonElement>) => {
+    66	    event.stopPropagation()
+    67	    onToggle()
+    68	  }
+    69	  const toggleFromKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
+    70	    if (!rowExpands || (event.key !== 'Enter' && event.key !== ' ')) return
+    71	    event.preventDefault()
+    72	    onToggle()
+    73	  }
+    74	  const collapsedLeading = previewChevron
+    75	    ? (
+    76	      <>
+    77	        <span className={css.iconIdle}>{icon}</span>
+    78	        <IconChevronDownOutlineRegular className={clsx(chevronClassName, css.chevronHover)} />
+    79	      </>
+    80	    )
+    81	    : icon
+    82	  const leading = open
+    83	    ? <IconChevronUpOutlineRegular className={chevronClassName} />
+    84	    : collapsedLeading
+    85	
+    86	  return (
+    87	    <div className={clsx(css.root, className)} data-open={open || undefined}>
+    88	      <div className={css.header} data-disclosure-header data-has-accessory={!!headerAccessory || undefined}>
+    89	        <div
+    90	          className={clsx(css.row, rowClassName)}
+    91	          data-disclosure-row
+    92	          data-expandable={rowExpands || undefined}
+    93	          role={rowExpands ? 'button' : undefined}
+    94	          tabIndex={rowExpands ? 0 : undefined}
+    95	          aria-expanded={rowExpands ? open : undefined}
+    96	          onClick={rowExpands ? onToggle : undefined}
+    97	          onKeyDown={rowExpands ? toggleFromKeyboard : undefined}
+    98	        >
+    99	          {expandable && !rowExpands ? (
+   100	            <button
+   101	              type="button"
+   102	              className={clsx(css.leading, leadingClassName)}
+   103	              aria-label={title}
+   104	              aria-expanded={open}
+   105	              onClick={toggleFromLeading}
+   106	            >
+   107	              {leading}
+   108	            </button>
+   109	          ) : (
+   110	            <span className={clsx(css.leading, leadingClassName)}>
+   111	              {leading}
+   112	            </span>
+   113	          )}
+   114	          <TextShimmer active={running} className={contentClassName} contentClassName={contentLayoutClassName}>
+   115	            <TextShimmer className={clsx(css.title, titleClassName)}>{title}</TextShimmer>
+   116	            {(keepContentWhenOpen || !open) && collapsedContent}
+   117	          </TextShimmer>
+   118	        </div>
+
+    35	  align-items: center;
+    36	  height: calc(24px + var(--dsh-content-font-delta, 0px));
+    37	  min-width: 0;
+    38	  color: var(--dsw-alias-label-tertiary);
+    39	  transition: color 100ms ease;
+    40	}
+    41	
+    42	.row[data-expandable] {
+    43	  cursor: pointer;
+    44	}
+    45	
+    46	@media (hover: hover) {
+    47	  .row:hover {
+    48	    color: var(--dsw-alias-label-secondary);
+    49	  }
+    50	}
+    51	
+    52	.leading {
+    53	  position: relative;
+    54	  flex: none;
+    55	  width: calc(16px + var(--dsh-content-font-delta, 0px));
+    56	  height: calc(16px + var(--dsh-content-font-delta, 0px));
+    57	  display: inline-flex;
+    58	  align-items: center;
+    59	  justify-content: center;
+    60	  margin-right: 6px;
+    61	  padding: 0;
+    62	  border: none;
+    63	  background: none;
+    64	  color: inherit;
+    65	}
+    66	
+    67	/* Flow-row glyphs render at 14px inside the 16px box; the CSS edge overrides
+    68	   each svg's own width/height attributes so every registered icon scales
+    69	   without a per-callsite size prop. StateDot (its svg carries data-state)
+    70	   stays at its fixed figma size — it is a status mark, not text furniture. */
+    71	.leading svg:not([data-state]) {
+    72	  width: calc(14px + var(--dsh-content-font-delta, 0px));
+    73	  height: calc(14px + var(--dsh-content-font-delta, 0px));
+    74	}
+    75	
+    76	button.leading {
+    77	  cursor: pointer;
+    78	}
+    79	
+    80	.iconIdle {
+    81	  display: inline-flex;
+    82	  opacity: 1;
+    83	  transition: opacity 100ms ease;
+    84	}
+    85	
+    86	.chevronHover {
+    87	  position: absolute;
+    88	  inset: 0;
+    89	  margin: auto;
+    90	  opacity: 0;
+    91	  transition: opacity 100ms ease;
+    92	}
+    93	
+    94	@media (hover: hover) {
+    95	  .row:hover .iconIdle {
+    96	    opacity: 0;
+    97	  }
+    98	
+    99	  .row:hover .chevronHover {
+   100	    opacity: 1;
+   101	  }
+   102	}
+   103	
+   104	.title {
+   105	  flex: none;
+   106	  font-size: var(--dsh-content-font-size-secondary, 13px);
+   107	  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+   108	  color: inherit;
+   109	}
+   110	
+   111	@media (prefers-reduced-motion: reduce) {
+   112	  .row {
+   113	    transition: none;
+   114	  }
+   115	}
+
+   309	      ) : (
+   310	        <span
+   311	          className={clsx(
+   312	            css.summary,
+   313	            exitLabel === null && state === 'error' && css.errorSummary,
+   314	            exitLabel === null && state === 'stopped' && css.stoppedSummary,
+   315	          )}
+   316	        >
+   317	          <TextShimmer>{summaryText}</TextShimmer>
+   318	        </span>
+   319	      )}
+   320	      {exitLabel !== null && <ExitCodeBadge label={exitLabel} />}
+   321	      {suffix !== null && (
+   322	        <TextShimmer className={css.summarySuffix}>{suffix}</TextShimmer>
+   323	      )}
+   324	      {totals !== null && (
+   325	        <TextShimmer className={clsx(css.summarySuffix, css.diffStat)}>
+   326	          <span className={css.diffAdded}>{`+${totals.added}`}</span>{' '}<span className={css.diffRemoved}>{`-${totals.removed}`}</span>
+   327	        </TextShimmer>
+   328	      )}
+   329	    </>
+   330	  ), [summaryLinkKeyDown, fileContextMenuProps, urlContextMenuProps, linkHref, openFile, fileTargets, openTarget,
+   331	    fileTargetContextMenuProps, state, suffix, totals, summaryText, exitLabel])
+
+   459	  return (
+   460	    <div className={css.root} data-variant={variant} data-tool={toolName} data-state={state}>
+   461	      {status !== null && <span className={css.visuallyHidden}>{status}</span>}
+   462	      <DisclosureRow
+   463	        rowClassName={css.row}
+   464	        leadingClassName={css.leading}
+   465	        titleClassName={css.title}
+   466	        icon={icon}
+   467	        title={title}
+   468	        running={running}
+   469	        open={open}
+   470	        expandable={expandable}
+   471	        expandOnRowClick
+   472	        keepContentWhenOpen
+   473	        onToggle={toggleExpand}
+   474	        collapsedContent={collapsedContent}
+   475	      >
+   476	        {expandedContent}
+   477	      </DisclosureRow>
+
+   148	/* Pointing at one file of a multi-file patch brightens that file alone: the
+   149	   row keeps its idle color and diff totals instead of the whole-row hover. */
+   150	@media (hover: hover) {
+   151	  .row:has(.fileTargetLink:hover) {
+   152	    color: var(--dsw-alias-label-tertiary);
+   153	  }
+   154	
+   155	  .row:not([aria-expanded='true']):has(.fileTargetLink:hover) .diffAdded,
+   156	  .row:not([aria-expanded='true']):has(.fileTargetLink:hover) .diffRemoved {
+   157	    color: inherit;
+   158	  }
+   159	
+   160	  .fileTargetLink:hover {
+   161	    color: var(--dsw-alias-label-secondary);
+   162	  }
+   163	}
+   164	
+   165	/* Error row's collapsed summary: the failure's first line in the error color. */
+   166	.errorSummary {
+   167	  color: var(--dsw-alias-state-error-primary);
+   168	}
+   169	
+   170	/* Interrupted rows retain their business glyph and replace the summary with a visible warning. */
+   171	.stoppedSummary {
+   172	  color: var(--dsw-alias-state-warn-label);
+   173	}

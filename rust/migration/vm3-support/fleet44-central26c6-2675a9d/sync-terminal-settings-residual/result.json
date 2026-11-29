@@ -1,0 +1,191 @@
+{
+  "lane": "sync-terminal-settings-residual",
+  "status": "fail",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "integration_central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "validated_at": "2026-11-29T05:25:31Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/sync-terminal-settings-residual",
+  "oracle_repo": {
+    "path": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "rust_repo": {
+    "path": "/Users/devin/repos/deepseek-harness-gpui",
+    "static_source_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "method": "git show at exact candidate only"
+  },
+  "freshness": {
+    "manifest": "/Users/devin/dsh-fleet44-runtime/build-manifest.json",
+    "manifest_candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "manifest_built_at": "2026-11-29T05:19:43.209565+00:00",
+    "verified_at": "2026-11-29T05:20:29Z",
+    "dsh": {
+      "path": "/Users/devin/dsh-fleet44-runtime/dsh",
+      "sha256_manifest": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+      "sha256_verified": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+      "size": 59587392,
+      "local_mtime": "2026-11-28T21:19:42Z"
+    },
+    "dsh_gpui": {
+      "path": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+      "sha256_manifest": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+      "sha256_verified": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+      "size": 57649424,
+      "local_mtime": "2026-11-28T21:19:43Z"
+    },
+    "runtime_launch": null,
+    "screenshot": null,
+    "runtime_evidence": false,
+    "runtime_not_run_reason": "/tmp/dsh44-runtime-lock remained owned by other lanes at 05:20:29Z, 05:23:42Z, and 05:25:08Z; lock was never stolen. Static defects are decisive."
+  },
+  "defect_count": 6,
+  "fleet40_overlap": [
+    {"id": "STS-001", "classification": "residual"},
+    {"id": "STS-002", "classification": "fixed"},
+    {"id": "STS-003", "classification": "residual-changed"},
+    {"id": "STS-004", "classification": "residual-changed"},
+    {"id": "STS-005", "classification": "residual"},
+    {"id": "STS-006", "classification": "residual"},
+    {"id": "STS-007", "classification": "residual"}
+  ],
+  "defects": [
+    {
+      "id": "STS-001",
+      "severity": "critical",
+      "surface": "session event synchronization / stale client",
+      "status": "residual-confirmed-static",
+      "rust": "rust/apps/dsh-gpui/src/remote.rs:672-679,745-861,866-884,928-936; rust/crates/api/session-controller/src/units/u003/manager.rs:899-926",
+      "oracle": "packages/api/gateway/src/client/journal-stream.ts:223-241,243-267",
+      "defect": "Per-session session/follow still has no automatic reconnect generation chain and never invokes the stored StreamFailureListener when its carrier disconnects or ends. dispose aborts without quiescence. The separate session/control reconnect loop does not resync open per-session event streams.",
+      "reproduction": [
+        "Open a native session.",
+        "Restart the Host or close the session/follow websocket after the opening snapshot.",
+        "Append a session event from another client.",
+        "The native follow task has exited; no failure notification or automatic replacement occurs, so the client remains stale."
+      ],
+      "evidence": "negative-grep-evidence.txt shows failed is stored but never invoked in the NativeSessionEventStream implementation region."
+    },
+    {
+      "id": "STS-003",
+      "severity": "critical",
+      "surface": "session journal ordering, repair, assistant stream",
+      "status": "residual-changed-confirmed-static",
+      "rust": "rust/apps/dsh-gpui/src/remote.rs:825-829,890-894; rust/crates/api/session-controller/src/units/u003/assistant_stream.rs:122-136,139-255; rust/crates/api/session-controller/src/units/u003/session.rs:1196-1207,1359-1367; rust/crates/api/session-controller/src/units/u003/wire.rs:857-877",
+      "oracle": "packages/api/session-controller/src/client/transport.ts:199-206,241-249; packages/api/gateway/src/client/journal-stream.ts:277-320",
+      "defect": "Assistant presentation folding improved, but transport revision contiguity is still not validated, durable duplicate/overlap/gap detection and bounded repair are absent, replacement snapshots are not cursor-validated, and bufferOlder remains a no-op.",
+      "reproduction": [
+        "Drop, reorder, or duplicate a websocket item, or reconnect after missing durable events.",
+        "Native code appends what arrives without the oracle transport continuity checks; a missed assistant Start can make later chunks inert instead of causing carrier failure/repair.",
+        "Trim older history and scroll upward; the no-op older buffer cannot provide locally buffered entries."
+      ],
+      "evidence": "negative-grep-evidence.txt shows no revision use in assistant_stream.rs despite revision fields on every wire frame variant."
+    },
+    {
+      "id": "STS-004",
+      "severity": "critical",
+      "surface": "forwarded remote events / multi-client waterfall behavior",
+      "status": "residual-changed-confirmed-static",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:3221-3315,3474-3540,3563-3581; rust/apps/dsh-gpui/src/models_host.rs:252-324,326-345; rust/apps/dsh-gpui/src/remote.rs:1882-1885,1938-1951",
+      "oracle": "packages/api/gateway/src/client/remote-events.ts:147-167,211-224; packages/api/gateway/src/index.ts:474-484",
+      "defect": "GPUI still opens multiple independent owner $events streams but handles emit frames only. waterfall/cancel frames are ignored and no $events/result call exists in rust/apps/dsh-gpui/src, so scoped Host waterfalls can remain unanswered and first-result/delegation semantics diverge.",
+      "reproduction": [
+        "Start the native shell so its owner event streams connect.",
+        "Trigger a scoped forwarded waterfall event visible to owner clients.",
+        "Observe no corresponding $events/result RPC from the GPUI client; the Host waterfall remains pending for that generation."
+      ],
+      "evidence": "negative-grep-evidence.txt has no $events/result or waterfall match in the GPUI app source at exact candidate."
+    },
+    {
+      "id": "STS-005",
+      "severity": "high",
+      "surface": "terminal close/create race",
+      "status": "residual-confirmed-static",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:189-264,267-300,693-721",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:308-320",
+      "defect": "close() does not await the in-flight creation operation before remote.close; create can commit after a missing/no-op close and leave an orphaned terminal.",
+      "reproduction": [
+        "Start terminal creation on a slow Host/shell.",
+        "Close the tab before create settles.",
+        "Native close is concurrent with create rather than ordered after it."
+      ]
+    },
+    {
+      "id": "STS-006",
+      "severity": "high",
+      "surface": "terminal stale-client cleanup",
+      "status": "residual-confirmed-static",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:723-762",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:327-343",
+      "defect": "dispose() aborts lifetime/attachments and returns without awaiting connector, stream iterator, or input cleanup quiescence.",
+      "reproduction": [
+        "Mount a terminal with slow input/render or detach during output.",
+        "Dispose the view/plugin.",
+        "Dispose returns after cancellation signals, not after active and previously detached stream iterators have closed."
+      ]
+    },
+    {
+      "id": "STS-007",
+      "severity": "medium",
+      "surface": "terminal input-control broadcast on attachment drop",
+      "status": "residual-confirmed-static",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:783-820,831-844",
+      "oracle": "packages/api/terminal-controller/src/terminal.ts:111-120",
+      "defect": "TerminalAttachment Drop clears controller without broadcast_state(), unlike explicit detach and the oracle finally path; other clients can retain stale writable/controller state.",
+      "reproduction": [
+        "Attach two clients so the newer attachment owns input.",
+        "Drop the controlling TerminalAttachment without awaiting detach().",
+        "Controller state is cleared internally but no state frame is broadcast."
+      ]
+    }
+  ],
+  "pass_fail_matrix": [
+    {"area": "terminal roster sharing/reconnect baseline", "result": "pass-static", "evidence": "no contradictory candidate change found; not runtime-confirmed"},
+    {"area": "terminal broadcast/input-control core", "result": "pass-static-with-lifecycle-failures", "evidence": "u004b attach ordering matches oracle; STS-005..007 remain"},
+    {"area": "settings revision fencing/conflict vocabulary", "result": "pass-static", "evidence": "candidate-settings-excerpts.txt; oracle-excerpts.txt"},
+    {"area": "settings describe mirror freshness", "result": "pass-static", "evidence": "settings_mirror.rs:136-225 vs oracle settings-mirror.ts:114-190"},
+    {"area": "settings invalidation reconnect", "result": "pass-static-not-runtime-confirmed", "evidence": "main.rs:3563-3581,6824-6829; models_host.rs:326-345"},
+    {"area": "session event reconnect/stale-client behavior", "result": "fail", "evidence": "STS-001"},
+    {"area": "session journal ordering/repair/assistant validation", "result": "fail", "evidence": "STS-003"},
+    {"area": "forwarded event waterfall multi-client behavior", "result": "fail", "evidence": "STS-004"},
+    {"area": "terminal stale lifecycle behavior", "result": "fail", "evidence": "STS-005..007"},
+    {"area": "runtime fresh-binary validation", "result": "not-run-lock-contended", "evidence": "fresh hashes verified; no process launched"}
+  ],
+  "artifacts": [
+    "evidence.md",
+    "result.json",
+    "candidate-static-excerpts.txt",
+    "candidate-events-terminal-excerpts.txt",
+    "candidate-terminal-model-full-excerpt.txt",
+    "candidate-browser-terminal-attach.txt",
+    "candidate-remote-session-stream.txt",
+    "candidate-session-object-stream.txt",
+    "candidate-session-journal-fold.txt",
+    "candidate-assistant-stream.txt",
+    "candidate-settings-excerpts.txt",
+    "oracle-excerpts.txt",
+    "negative-grep-evidence.txt",
+    "diff-remote-fleet40-candidate.txt",
+    "diff-terminal-fleet40-candidate.txt"
+  ],
+  "commands": [
+    "cat /Users/devin/dsh-fleet44-runtime/build-manifest.json",
+    "shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui",
+    "stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui",
+    "git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path> | nl -ba | sed -n <ranges>",
+    "git -C /Users/devin/repos/deepseek-harness-gpui grep -n <pattern> 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- <paths>",
+    "git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- <paths>",
+    "nl -ba /Users/devin/repos/deepseek-harness/<oracle-path> | sed -n <ranges>",
+    "mkdir /tmp/dsh44-runtime-lock (attempts only; never acquired)"
+  ],
+  "constraints_observed": [
+    "no product source edits",
+    "no commits/pushes/PRs",
+    "no branch switches",
+    "no cargo builds/tests/dependency installs/worktrees",
+    "no runtime process launched",
+    "runtime lock never stolen or removed",
+    "artifact directory contains only text evidence, no binaries/node_modules/target/payload caches"
+  ],
+  "summary": "Exact-candidate static oracle comparison finds 6 residual synchronization/stale-client defects. fleet40 STS-002 is fixed, and event invalidation streams now reconnect, but session follow still has no automatic failure/reconnect path, journal/assistant transport validation and repair remain absent, GPUI owner event streams still do not answer waterfalls, and terminal close/dispose/drop lifecycle defects remain. Fresh candidate binary hashes were verified, but runtime launch was not attempted because the shared runtime lock stayed owned by other lanes."
+}

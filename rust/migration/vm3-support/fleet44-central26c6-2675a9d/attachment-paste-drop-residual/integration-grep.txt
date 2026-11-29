@@ -1,0 +1,31 @@
+## production uses of clipboard/file intake in app
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4853:                InputBarEvent::PasteFiles(files) => {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:13861:                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:13902:            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:533:    PasteFiles(Vec<DraftFile>),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:659:                ComposerInputEvent::PasteImages(images) => {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:660:                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/ui-prelude/src/composer_view.rs:38:    PasteImages(Vec<ComposerClipboardImage>),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/ui-prelude/src/composer_view.rs:295:                    if let Some(item) = cx.read_from_clipboard() {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/ui-prelude/src/composer_view.rs:308:                            cx.emit(ComposerInputEvent::PasteImages(images));
+## production uses of AttachmentView drag/drop surface
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:30:    pub fn on_drag_enter(&mut self) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:35:    pub fn on_drag_leave(&mut self) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:133:        s.on_drag_enter();
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:134:        s.on_drag_enter();
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:135:        s.on_drag_leave();
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-session-panel/src/units/u126b/behavior.rs:278:    pub fn drag_leave(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-session-panel/src/units/u126b/behavior.rs:388:        reorder.drag_leave("change-requests", 150.0, 160.0, 0.0, 140.0, 300.0, 40.0);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-session-panel/src/units/u126b/behavior.rs:393:        reorder.drag_leave("change-requests", -1.0, 160.0, 0.0, 140.0, 300.0, 40.0);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-settings-models/src/units/u155c/editor.rs:191:    pub fn drag_leave(&mut self, index: usize) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar/src/units/u168b/scroll.rs:371:    pub fn drag_leave(&self, related_target_inside_viewport: bool) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-sidebar/src/units/u168b/scroll.rs:622:        handoff.drag_leave(false);
+## ExternalPaths handlers
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:331:    Entity, ExternalPaths, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18419:            .drag_over::<ExternalPaths>(move |style, _, _, _| {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18422:            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:17:    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, ExternalPaths,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1033:                card.on_drop(cx.listener(|_, paths: &ExternalPaths, _, cx| {
+## classify_file_intake uses
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();

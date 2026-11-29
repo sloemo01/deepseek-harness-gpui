@@ -1,0 +1,19 @@
+# commands
+mkdir -p artifact dir: 2026-11-29T05:20Z-ish
+sha256sum runtime binaries and cat build-manifest.json
+git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path> | nl -ba | sed -n ... (exact excerpts saved under excerpts/)
+# Additional exact-source/runtime commands executed in this lane
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/backend.rs | nl -ba | sed -n '3455,3510p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/backend.rs | nl -ba | sed -n '5415,5438p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u002/agent.rs | nl -ba | sed -n '580,670p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u002/live.rs | nl -ba | sed -n '880,930p;1120,1164p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/session/session-persistence/src/runtime.rs | nl -ba | sed -n '493,641p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs | nl -ba | sed -n '1075,1145p'
+python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/workspace-ownership-race/runtime_validate.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/workspace-ownership-race/runtime_validate.py
+# Runtime serialization/cleanup operations actually performed
+mkdir /tmp/dsh44-runtime-lock  # performed inside runtime_validate.py only when free; owner file written with lane/pid/timestamp
+# An interrupted first acquisition by this same lane was cleaned before measurement: its host/node processes containing /tmp/dsh44-workspace-ownership-race-runtime were killed, then the stale own-lane lock directory was removed.
+# Final measurement acquisition: pid 94494 at 2026-11-29T05:44:05Z; runtime_validate.py killed its host process trees, removed /tmp/dsh44-workspace-ownership-race-runtime, and removed /tmp/dsh44-runtime-lock.
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui

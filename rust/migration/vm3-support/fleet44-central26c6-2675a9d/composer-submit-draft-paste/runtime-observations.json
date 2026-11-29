@@ -1,0 +1,47 @@
+{
+  "generated_utc": "2026-11-29T05:34:20Z",
+  "runtime_status": "completed",
+  "lock": {
+    "path": "/tmp/dsh44-runtime-lock",
+    "acquired_utc": "2026-11-29T05:32:49.619307Z",
+    "released_utc": "2026-11-29T05:33:03.762048Z",
+    "owner": "composer-submit-draft-paste pid 51054 (driver parent); launched dsh-gpui pid 51927"
+  },
+  "observations": [
+    {
+      "check": "paste_inserts_plain_text_over_selection_and_normalizes_line_endings",
+      "status": "runtime-pass",
+      "screenshot": "screenshots/02-paste-line-endings.png",
+      "evidence": "Clipboard hex 70617374655f616c7068610d0a70617374655f626574610d70617374655f67616d6d61 (CRLF then CR) rendered as three visible lines: paste_alpha, paste_beta, paste_gamma."
+    },
+    {
+      "check": "paste_strips_reference_placeholders",
+      "status": "runtime-fail-confirmed",
+      "screenshot": "screenshots/03-unicode-before-submit.png",
+      "evidence": "Clipboard hex 41efbfbcee848042 is A + U+FFFC + U+E100 + B. The composer visibly rendered A<missing-glyph-box>B rather than oracle-sanitized AB, confirming at least one forbidden placeholder codepoint survived integrated paste insertion."
+    },
+    {
+      "check": "successful_exact_match_submission_clears",
+      "status": "runtime-pass-narrow",
+      "screenshot": "screenshots/04-unicode-after-submit.png",
+      "evidence": "After submitting the unmodified unicode probe, the composer was empty and the sidebar/session chrome showed an Untitled session with one turn/step. This corroborates only the exact-match happy-path clear, not the drifted-clear defect."
+    },
+    {
+      "check": "in_flight_draft_is_immutable_read_only",
+      "status": "runtime-inconclusive",
+      "screenshot": "screenshots/05-freeze-180ms.png",
+      "evidence": "The synthetic Enter+DRIFT probe landed after the very fast Host admission/clear path; the screenshot cannot distinguish post-clear typing from in-flight mutation. Static exact-source evidence remains authoritative for D1."
+    },
+    {
+      "check": "accepted_message_clears_committed_draft_after_drift",
+      "status": "runtime-inconclusive",
+      "screenshot": "screenshots/06-freeze-1580ms.png",
+      "evidence": "Only DRIFT remains in the hero composer, consistent with post-clear typing; the probe did not capture a drifted in-flight draft. Static exact-source evidence remains authoritative for D2."
+    },
+    {
+      "check": "session_log_user_echo",
+      "status": "not-used",
+      "evidence": "runtime-session-summary.json contains only the session metadata event because the app was terminated before further session-log flush; no user_echo claim is made from runtime."
+    }
+  ]
+}

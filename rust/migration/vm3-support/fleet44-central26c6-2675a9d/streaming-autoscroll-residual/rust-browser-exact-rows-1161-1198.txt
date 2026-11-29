@@ -1,0 +1,38 @@
+  1161	    fn exact_assistant_rows(&self) -> Vec<BrowserTranscriptRow> {
+  1162	        let mut rows = Vec::new();
+  1163	        for context in self.assistant_contexts.values() {
+  1164	            let Some(projection) = assistant::project_assistant(&context.context) else {
+  1165	                continue;
+  1166	            };
+  1167	            if !projection.visible {
+  1168	                continue;
+  1169	            }
+  1170	            let data = &projection.data;
+  1171	            let status = match data.status {
+  1172	                assistant::AssistantStatus::Running => "running",
+  1173	                assistant::AssistantStatus::Settled => "settled",
+  1174	                assistant::AssistantStatus::Interrupted => "interrupted",
+  1175	            }
+  1176	            .to_owned();
+  1177	            let blocks = data.blocks.iter().map(exact_assistant_block).collect();
+  1178	            let timing = data.final_node.as_ref().and_then(|final_node| {
+  1179	                final_node.timing.map(|timing| BrowserAssistantTiming {
+  1180	                    step_start_time: timing.step_start_time,
+  1181	                    first_token_time: timing.first_token_time,
+  1182	                    completed_time: timing.completed_time,
+  1183	                })
+  1184	            });
+  1185	            rows.push(BrowserTranscriptRow::Assistant(BrowserAssistantRow {
+  1186	                key: context.context.key.clone(),
+  1187	                anchor_seq: projection.anchor_seq,
+  1188	                time: data.time,
+  1189	                turn: data.turn,
+  1190	                step: data.step,
+  1191	                status,
+  1192	                blocks,
+  1193	                usage: data.usage.clone(),
+  1194	                provider_metadata: self.provider_metadata(data.turn, data.step),
+  1195	                request_config: self.latest_request_config(projection.anchor_seq),
+  1196	                timing,
+  1197	                interrupted: data
+  1198	                    .final_node

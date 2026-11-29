@@ -1,0 +1,257 @@
+[
+  {
+    "id": "BASH-SCHEMA-BACKGROUND",
+    "classification": "residual",
+    "severity": "major",
+    "surface": "bash run_in_background schema advertisement and model-facing schema text",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:414-435",
+      "packages/shell/tool-bash/src/index.ts:440-522"
+    ],
+    "rust_refs": [
+      "rust/apps/web/src/backend.rs:2257-2282"
+    ],
+    "expected": "Oracle schema exactly: detailed description examples, composition-dependent timeout text, exact workdir text, conditional run_in_background with exact model-facing wording, and a precise foreground/promoted/background output schema including spillPath.",
+    "actual": "The production BrowserBackend bash schema uses shortened/different descriptions, static timeout/background wording, always exposes run_in_background in this composition, and uses output_schema {type:object,additionalProperties:true}. The central26c6 production path does not use the previously analyzed sandbox_factories schema.",
+    "reproduction": "Inspect the bash tool schema served to a model in the default native desktop/browser backend and byte-compare descriptions plus output schema with the oracle. Mount without jobs/background and compare conditional advertisement/error behavior."
+  },
+  {
+    "id": "BASH-BG-ACK-TEXT",
+    "classification": "residual",
+    "severity": "critical",
+    "surface": "background start acknowledgement",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:514-520"
+    ],
+    "rust_refs": [
+      "rust/apps/web/src/backend.rs:1607-1656",
+      "rust/apps/web/src/backend.rs:2330-2341",
+      "static-render-projection.json"
+    ],
+    "expected": "started background job <jobId>",
+    "actual": "The production renderer never branches on kind==\"background\". For the returned {kind:\"background\",jobId,cwd} value it derives `(no output)\\n[exit code: 0]`: stdout/stderr are absent, and absent exitCode takes the nonzero-marker branch with unwrap_or_default rendering zero. This is a changed and worse manifestation of the fleet40 acknowledgement defect.",
+    "reproduction": "Start any bash call with run_in_background:true in the production backend and inspect the model-facing rendered tool result. Compare static-render-projection.json."
+  },
+  {
+    "id": "BASH-CWD-PROJECTION",
+    "classification": "residual",
+    "severity": "critical",
+    "surface": "bash default working-directory projection",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:534-535",
+      "packages/session/working-directory/src/index.ts:155-189",
+      "packages/session/working-directory/src/index.ts:233-252"
+    ],
+    "rust_refs": [
+      "rust/apps/web/src/backend.rs:1708-1714",
+      "rust/apps/web/src/backend.rs:2317-2322"
+    ],
+    "expected": "Default cwd comes from ctx.workingDirectory.ensure(agent, signal), including workspace-root changes and recovery.",
+    "actual": "Production native_tool_cwd reads only the immutable agent header cwd or backend fallback; no working-directory projection/ensure is consulted.",
+    "reproduction": "Create a session in /tmp/a, append a workspace-root/change to /tmp/b, then run bash pwd without workdir. Oracle uses /tmp/b; production Rust remains at header/fallback cwd."
+  },
+  {
+    "id": "BASH-ENV-BUILTINS",
+    "classification": "residual",
+    "severity": "major",
+    "surface": "managed DSH_* bash environment",
+    "oracle_refs": [
+      "packages/shell/shell-env/src/index.ts:101-114",
+      "packages/shell/shell-env/src/index.ts:164-200"
+    ],
+    "rust_refs": [
+      "rust/apps/web/src/backend.rs:2102-2120",
+      "rust/apps/web/src/backend.rs:2353-2371"
+    ],
+    "expected": "Ambient DSH_* values are scrubbed and replaced with the shell-env registry snapshot: configured DSH_HOME, DSH_SHELL, DSH_SESSION_ID from session.header.id, node executable when applicable, profile/install facts, and registered contributors.",
+    "actual": "Production manually scrubs ambient keys and injects only a small hard-coded subset. It uses the host HOME environment variable as DSH_HOME rather than the configured DSH home, omits profile/install/node facts and contributors, and has no shell-env service resolution.",
+    "reproduction": "Run `env | grep ^DSH_ | sort` through the production bash tool in a profile and compare keys/values with the oracle shellEnv.collect output."
+  },
+  {
+    "id": "BASH-SPILL-LOSS",
+    "classification": "residual",
+    "severity": "critical",
+    "surface": "foreground/background output truncation and complete-output spill",
+    "oracle_refs": [
+      "packages/shell/bash-local/src/index.ts:100-106",
+      "packages/shell/bash-local/src/index.ts:154-168",
+      "packages/shell/tool-bash/src/index.ts:480-498",
+      "packages/shell/tool-bash/src/background.ts:67-86",
+      "packages/jobs/tool-jobs/src/render.ts:75-84"
+    ],
+    "rust_refs": [
+      "rust/apps/web/src/backend.rs:1607-1656",
+      "rust/apps/web/src/backend.rs:1658-1704",
+      "rust/apps/web/src/backend.rs:2130-2144",
+      "rust/apps/web/src/backend.rs:2416-2419",
+      "rust/apps/web/src/backend.rs:2438-2440"
+    ],
+    "expected": "Oracle bounds each stream at the configured output bytes, writes complete streams to spill files, propagates spillPath in foreground output and job output coordinates, and renders truncation/drop notices naming those files.",
+    "actual": "Production writes output to temporary files, reads only a 32 KiB tail into the tool value, includes no spillPath field, never renders the truncated boolean, deletes both files when BashTempFiles drops, and hard-codes spill_path None for job output sources. Output is silently truncated and complete output is destroyed.",
+    "reproduction": "Run foreground `python3`/`yes` output exceeding 32 KiB (also compare oracle at its 64,000-byte default) and inspect rendered text/result. Start the same as a background job and force ring loss; no complete-output path exists."
+  },
+  {
+    "id": "JOBS-OUTPUT-CONCURRENCY",
+    "classification": "residual",
+    "severity": "major",
+    "surface": "job_output concurrency contract",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:434-547",
+      "packages/jobs/tool-jobs/src/index.ts:549-555"
+    ],
+    "rust_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:679-701",
+      "rust/apps/web/src/backend.rs:3111-3115"
+    ],
+    "expected": "job_output is not concurrency-safe because reads consume cursor/notice state; only job_list is safe.",
+    "actual": "The production register_tool_jobs_tools path uses the same job_output_tool that marks job_output is_concurrency_safe true.",
+    "reproduction": "Inspect production job_output metadata or issue two parallel job_output calls with unread output. Rust permits concurrent consuming reads; oracle serializes them."
+  },
+  {
+    "id": "JOBS-WAITER-LEAK",
+    "classification": "residual",
+    "severity": "critical",
+    "surface": "job_output wait user-steer release and exactly-once settlement notices",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:476-525",
+      "packages/jobs/jobs-local/src/index.ts:512-544",
+      "packages/jobs/jobs-local/src/index.ts:619-650"
+    ],
+    "rust_refs": [
+      "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs:194-224",
+      "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:837-865",
+      "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:1152-1170"
+    ],
+    "expected": "A user-steered wait aborts through the registry wait, whose cleanup unregisters the waiter; settlement awaited state and completion delivery happen exactly once.",
+    "actual": "Rust breaks the polling loop and drops the pinned registry wait future, so cleanup at registry.rs:861 never executes. The stale waiter id makes settlement awaited=true and suppresses completion delivery in implementations that do wire delivery.",
+    "reproduction": "Start a long background job, call job_output wait:true, inject user-authored next-step input, then let the job settle without relying on that read. Oracle unregisters the waiter; Rust leaves waiter_ids populated."
+  },
+  {
+    "id": "JOBS-ERROR-IDENTITY",
+    "classification": "residual",
+    "severity": "major",
+    "surface": "job tool error identity and kill failure propagation",
+    "oracle_refs": [
+      "packages/jobs/jobs-local/src/index.ts:412-429",
+      "packages/jobs/tool-jobs/src/index.ts:599-612"
+    ],
+    "rust_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:356-405",
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:826-854"
+    ],
+    "expected": "Unknown/foreign jobs retain coded JobError identity (JOB_NOT_FOUND/JOB_FOREIGN_SESSION), and producer cancel failure is not reported as a successful already-finished kill.",
+    "actual": "Production uses the same ComposedJobsFacade, which erases codes/names into strings/type_error and maps every kill Err to AlreadyFinished.",
+    "reproduction": "Call job_output/job_kill for an unknown or foreign job, or make the producer cancel hook fail. Compare error code/name/outcome with oracle."
+  },
+  {
+    "id": "PROC-KILL-ESCALATION",
+    "classification": "residual",
+    "severity": "critical",
+    "surface": "process termination escalation on cancel/kill/timeout",
+    "oracle_refs": [
+      "packages/subprocess/subprocess/src/types.ts:84-98",
+      "packages/subprocess/subprocess-local/src/spawn.ts:360-376"
+    ],
+    "rust_refs": [
+      "rust/apps/web/src/backend.rs:2221-2227",
+      "rust/apps/web/src/backend.rs:2398-2408"
+    ],
+    "expected": "Abort starts SIGTERM against the managed range/process group, then SIGKILL after graceMs.",
+    "actual": "The production direct bash implementation calls tokio Child::kill/start_kill immediately, with no SIGTERM grace step (when the cancel path reaches the child at all).",
+    "reproduction": "Run a command trapping SIGTERM and writing a cleanup marker, then cancel or timeout it. Oracle executes the trap before escalation; production Rust cannot."
+  },
+  {
+    "id": "JOBS-PRODUCTION-NOTICE-WIRING",
+    "classification": "new",
+    "severity": "critical",
+    "surface": "production browser/desktop direct composition completion notices and jobs prompt wiring",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:313-321",
+      "packages/jobs/tool-jobs/src/index.ts:330-432"
+    ],
+    "rust_refs": [
+      "rust/apps/dsh/src/desktop.rs:172-190",
+      "rust/apps/dsh/src/desktop_remote.rs:667-684",
+      "rust/apps/web/src/backend.rs:1526-1536",
+      "rust/apps/web/src/backend.rs:3102-3115",
+      "rust/apps/web/src/backend.rs:3189-3197",
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:471-502",
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:511-628"
+    ],
+    "expected": "When a job settles uncollected, tool-jobs observes registry events, records exactly-once pending state, injects/follows up a user message sourced as tool-jobs, and contributes the jobs system-prompt section.",
+    "actual": "install_desktop_remote uses BrowserBackend::open, whose default legacy_tools is None. That backend directly calls register_tool_jobs_tools. The helper only registers the three tools; it does not install the plugin prompt section, inbox/session-event observers, or jobs.registry subscription/deliver_settlement path. Exact-candidate grep finds no such wiring in rust/apps/web/src or rust/apps/dsh-gpui/src.",
+    "reproduction": "In the default native desktop/browser backend, start a short bash job with run_in_background:true and do not call job_output. Oracle emits a durable user/message source kind tool-jobs completion notice that wakes or injects into the owner. Production has no subscriber that can create that notice."
+  },
+  {
+    "id": "BASH-TIMEOUT-PROMOTION-MISSING",
+    "classification": "new",
+    "severity": "critical",
+    "surface": "foreground bash timeout promotion",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:553-567",
+      "packages/shell/tool-bash/src/index.ts:383-397"
+    ],
+    "rust_refs": [
+      "rust/apps/web/src/backend.rs:2330-2342",
+      "rust/apps/web/src/backend.rs:2406-2419"
+    ],
+    "expected": "With jobs composed and promotion enabled, a foreground command is registered as a job at start; when the wait expires the command keeps running and the result kind is promoted, seeded with current output.",
+    "actual": "Production only registers a job for explicit run_in_background. Foreground execution is a detached Child outside the jobs registry; timeout immediately kills it and returns kind foreground/timedOut. The production renderer also appends a bogus `[exit code: 0]` for that null-exit timeout result through the generic renderer bug described in BASH-BG-ACK-TEXT.",
+    "reproduction": "Run foreground bash `sleep 5` with timeoutMs:100 in the production backend. Oracle returns a promoted live job id/result; production kills sleep and returns a foreground timeout."
+  },
+  {
+    "id": "JOBS-KILL-LOCKOUT",
+    "classification": "new",
+    "severity": "critical",
+    "surface": "job_kill cancellation reaches the running process",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:328-333",
+      "packages/jobs/jobs-local/src/index.ts:500-510"
+    ],
+    "rust_refs": [
+      "rust/apps/web/src/backend.rs:2180-2184",
+      "rust/apps/web/src/backend.rs:2221-2227",
+      "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:770-800"
+    ],
+    "expected": "job_kill invokes the producer cancel hook, which signals the live process; only after cancellation does the registry mark stopping/requested.",
+    "actual": "The production done future locks NativeBashJobShared.child across the entire child.wait().await. The cancel hook uses try_lock and silently does nothing when that normal wait holds the mutex, yet returns Ok. The registry then reports cancellation requested/stopping even though no signal was sent; when the process eventually exits naturally it is mislabeled killed.",
+    "reproduction": "Start production background bash `exec sleep 30`, allow the done future to begin waiting, then job_kill it. The process keeps running until its natural exit because try_lock cannot acquire the mutex; oracle terminates it promptly."
+  },
+  {
+    "id": "PROC-PROCESS-GROUP-ESCAPE",
+    "classification": "new",
+    "severity": "critical",
+    "surface": "process-tree/managed-range termination",
+    "oracle_refs": [
+      "packages/subprocess/subprocess/src/types.ts:84-98",
+      "packages/subprocess/subprocess-local/src/spawn.ts:360-376",
+      "packages/subprocess/subprocess-local/src/spawn.ts:127-151",
+      "packages/subprocess/subprocess-local/src/spawn.ts:457-490"
+    ],
+    "rust_refs": [
+      "rust/apps/web/src/backend.rs:2093-2101",
+      "rust/apps/web/src/backend.rs:2221-2227",
+      "rust/apps/web/src/backend.rs:2343-2352",
+      "rust/apps/web/src/backend.rs:2398-2408"
+    ],
+    "expected": "The subprocess provider owns a managed range/process group so escalation terminates the shell and its descendants.",
+    "actual": "Production spawns /bin/bash as a plain tokio Child with no new process group or range owner. Even when kill reaches the child, it targets only the shell process; children spawned by the command survive timeout/cancel/kill.",
+    "reproduction": "Run `(sleep 60; echo child-done) & wait` or a shell that spawns a child and waits, then timeout or kill it. Oracle terminates the managed tree/range; production at most SIGKILLs the shell and leaves the descendant behind."
+  },
+  {
+    "id": "JOBS-BASH-OUTCOME-DETAIL",
+    "classification": "new",
+    "severity": "major",
+    "surface": "background bash terminal outcome detail visible in job_output/job_list/notices",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/background.ts:43-64",
+      "packages/jobs/tool-jobs/src/render.ts:29-60"
+    ],
+    "rust_refs": [
+      "rust/apps/web/src/backend.rs:2186-2205"
+    ],
+    "expected": "Completed bash jobs carry detail `exit code: <code>` including zero; killed jobs carry signal detail such as `signal: SIGKILL`, with kill reasons merged by the registry.",
+    "actual": "Production omits detail for a zero exit, emits detail only for nonzero exits, and uses the generic string `killed` with no signal. Public job snapshots/status lines therefore omit or misstate the terminal reason.",
+    "reproduction": "Run background `true` and inspect job_output/job_list after settlement. Oracle status includes `[status: completed, exit code: 0]`; production has only `[status: completed]`. Kill a job and compare signal detail."
+  }
+]

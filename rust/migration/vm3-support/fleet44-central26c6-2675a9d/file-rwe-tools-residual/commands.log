@@ -1,0 +1,24 @@
+# Exact high-level commands used by lane file-rwe-tools-residual
+
+# Binary freshness verification (sha256/mtime output saved in binary-verification.txt)
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f 'mtime=%Sm size=%z %N' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+
+# Exact candidate static reads (all read-only; examples)
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/fs/tool-fs/src/units/u107a/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/fs/tool-fs/src/units/u107a/window.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/fs/tool-fs/src/units/u107a/text.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/fs/fs-local/src/local.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-tool/src/units/u127a/cards.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u002/composer.rs
+
+# Runtime serialization and launch attempt; secret was supplied only through process environment by the caller, never written.
+mkdir /tmp/dsh44-runtime-lock
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/file-rwe-tools-residual/drive_desktop_host.py
+rm -rf /tmp/dsh44-runtime-lock   # only after the lane-owned host was terminated
+
+# Cleanup checks
+ls -d /tmp/dsh44-rwe-* 2>/dev/null || true
+cat /tmp/dsh44-runtime-lock/owner 2>/dev/null || true

@@ -1,0 +1,201 @@
+---rust/apps/dsh/src/desktop_remote.rs
+   684	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   685	        backend.clone(),
+   686	        llm_runtime,
+   687	        default_model,
+   688	    );
+   689	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   690	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   691	
+   692	    if let Some(registry) = agent_presets {
+   693	        register(
+   694	            router,
+   695	            "agentPresets/list",
+   696	            Arc::new(AgentPresetListEndpoint { registry }),
+   697	        )?;
+   698	    }
+   699	    if let Some(composition) = permission_presets {
+   700	        register(
+   701	            router,
+   702	            "permissionPresets/catalog",
+   703	            Arc::new(PermissionCatalogEndpoint {
+   704	                service: permission_service(composition, backend)?,
+   705	            }),
+   706	        )?;
+   707	    }
+   708	
+   709	    // The desktop owner client may name every unary endpoint the composed
+   710	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+   711	    // full gateway surface to the owner. Deriving the route set from the
+   712	    // dispatcher inventory — instead of a second handwritten copy — is the
+   713	    // durable fix for the missing-route defect class (`commands/list`,
+   714	    // `terminal/create` 404s): an implemented endpoint can never again be
+   715	    // left unregistered. The inventory is bounded by the dispatcher's
+   716	    // registered method set, and each registration is an Arc-owned endpoint
+   717	    // dropped with the router.
+   718	    for endpoint in dispatcher_unary_endpoints {
+   719	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   720	            endpoint: endpoint.clone(),
+   721	            gateway: gateway.clone(),
+   722	        });
+   723	        register(router, &endpoint, target)?;
+   724	    }
+   725	
+   726	    Ok(gateway)
+---rust/apps/web/src/backend.rs
+  5401	                backend.session_search(request).await
+  5402	            })
+  5403	        })
+  5404	    });
+  5405	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5406	    // name-sorted effective descriptors of the receiving agent's scope after
+  5407	    // scoped shadowing, read live from the one backend-owned registry.
+  5408	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5409	        let backend = backend.clone();
+  5410	        Arc::new(move |args, _invocation| {
+  5411	            let backend = backend.clone();
+  5412	            Box::pin(async move {
+  5413	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5414	                let scope = ScopeKey::new(agent_id);
+  5415	                encode(backend.command_runtime().list(Some(&scope)))
+  5416	            })
+  5417	        })
+  5418	    });
+  5419	    register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+  5420	        let backend = backend.clone();
+---rust/apps/web/src/command_handlers.rs
+   763	pub fn register_oracle_command_catalog(
+   764	    runtime: &Arc<CommandRuntime>,
+   765	    context: Arc<NativeCommandHandlerContext>,
+   766	) -> Result<Vec<InteractionCommandRegistration>, String> {
+   767	    let definitions = [
+   768	        catalog_definition(
+   769	            "@deepseek-ai/dsh-command-compact",
+   770	            "compact",
+   771	            "Compact older conversation history",
+   772	            None,
+   773	            None,
+   774	            context.clone(),
+   775	        ),
+   776	        catalog_definition(
+   777	            "@deepseek-ai/dsh-session-log-export",
+   778	            "export",
+   779	            "Download this Session log as a ZIP archive",
+   780	            None,
+   781	            None,
+   782	            context.clone(),
+   783	        ),
+   784	        catalog_definition(
+   785	            "@deepseek-ai/dsh-command-feedback",
+   786	            "feedback",
+   787	            "Record feedback about this session",
+   788	            Some(command_input("<text>", false)),
+   789	            Some(false),
+   790	            context.clone(),
+   791	        ),
+   792	        catalog_definition(
+   793	            "@deepseek-ai/dsh-command-goal",
+   794	            "goal",
+   795	            "Set or view the goal for a long-running task",
+   796	            Some(command_input(
+   797	                "[<objective>|clear|edit <objective>|pause|resume]",
+   798	                true,
+   799	            )),
+   800	            None,
+   801	            context.clone(),
+   802	        ),
+   803	        catalog_definition(
+   804	            "@deepseek-ai/dsh-permission-presets",
+   805	            "permission",
+   806	            "Switch the permission preset (sandbox mode + approval policy)",
+   807	            Some(command_input("<preset>", false)),
+   808	            None,
+   809	            context.clone(),
+   810	        ),
+   811	        catalog_definition(
+   812	            "@deepseek-ai/dsh-plan-mode",
+   813	            "plan",
+   814	            "Enter or leave plan mode",
+   815	            Some(command_input("[off|message]", true)),
+   816	            None,
+   817	            context,
+   818	        ),
+   819	    ];
+   820	    definitions
+   821	        .into_iter()
+   822	        .map(|definition| {
+   823	            runtime
+---rust/crates/interaction/commands/src/units/u007c/runtime.rs
+   682	    /// List the effective immutable command descriptors for one agent scope,
+   683	    /// name-sorted after scoped shadowing. Mirrors the `list` Remote.
+   684	    pub fn list(&self, scope: Option<&ScopeKey>) -> Vec<CommandDescriptor> {
+   685	        let view = self.view(scope);
+   686	        let mut descriptors: Vec<CommandDescriptor> = view
+   687	            .values()
+   688	            .map(|command| command.descriptor.clone())
+   689	            .collect();
+   690	        // Names are unique in the effective view, so equality is impossible.
+   691	        descriptors.sort_by(|left, right| left.name.cmp(&right.name));
+   692	        descriptors
+   693	    }
+   694	
+---rust/crates/interaction/commands/src/units/u007c/types.rs
+   133	/// Immutable metadata for a command's optional unstructured input.
+   134	#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   135	pub struct CommandInputDescriptor {
+   136	    /// Placeholder shown before the user supplies free-form input.
+   137	    pub hint: String,
+   138	    /// Whether composer attachments may accompany an invocation. Absent or
+   139	    /// false means the executor rejects an invocation carrying attachments.
+   140	    /// Normalized definitions only ever carry `Some(true)`.
+   141	    #[serde(skip_serializing_if = "Option::is_none", default)]
+   142	    pub attachments: Option<bool>,
+   143	}
+---rust/crates/interaction/commands/src/units/u007c/types.rs
+   176	/// Handler-free immutable command view returned to UI adapters.
+   177	#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   178	#[serde(rename_all = "camelCase")]
+   179	pub struct CommandDescriptor {
+   180	    /// Stable plugin-owned identity; absent for definitions without
+   181	    /// identity-based client behavior.
+   182	    #[serde(skip_serializing_if = "Option::is_none", default)]
+   183	    pub definition_id: Option<CommandDefinitionId>,
+   184	    /// Lowercase command name without the leading slash.
+   185	    pub name: String,
+   186	    /// Human-readable summary used in discovery UI.
+   187	    pub description: String,
+   188	    /// Optional free-form input hint advertised to capable clients.
+   189	    #[serde(skip_serializing_if = "Option::is_none", default)]
+   190	    pub input: Option<CommandInputDescriptor>,
+   191	}
+---rust/crates/host/src/rpc.rs
+   221	    let Some(handler) = state
+   222	        .remote
+   223	        .endpoints
+   224	        .get(endpoint)
+   225	        .filter(|_| parts.method == Method::POST)
+   226	    else {
+   227	        return (StatusCode::NOT_FOUND, "not found").into_response();
+   228	    };
+---rust/apps/dsh-gpui/src/main.rs
+ 11974	        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+ 11975	            return;
+ 11976	        }
+ 11977	        self.command_catalog_loading.insert(key.clone());
+ 11978	        cx.spawn(async move |this, cx| {
+ 11979	            let result = client
+ 11980	                .unary_args::<Vec<NativeCommandDescriptor>>(
+ 11981	                    "commands/list",
+ 11982	                    json!({ "agentId": session_id }),
+ 11983	                )
+ 11984	                .await;
+ 11985	            let _ = this.update(cx, |this, cx| {
+ 11986	                this.command_catalog_loading.remove(&key);
+ 11987	                match result {
+ 11988	                    Ok(commands) => {
+ 11989	                        this.command_catalog.insert(key, commands);
+ 11990	                    }
+ 11991	                    Err(error) => {
+ 11992	                        this.command_catalog.insert(key, Vec::new());
+ 11993	                        this.runtime.update(cx, |runtime, cx| {
+ 11994	                            runtime.error = Some(error.to_string());

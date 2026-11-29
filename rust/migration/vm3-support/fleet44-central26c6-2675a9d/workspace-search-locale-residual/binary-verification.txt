@@ -1,0 +1,30 @@
+verify_started_at=2026-11-29T05:22:54Z
+manifest=/Users/devin/dsh-fleet44-runtime/build-manifest.json
+{
+  "binaries": {
+    "dsh": {
+      "mtime": "2026-11-29T05:19:42.987199+00:00",
+      "sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+      "size": 59587392
+    },
+    "dsh-gpui": {
+      "mtime": "2026-11-29T05:19:43.028807+00:00",
+      "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+      "size": 57649424
+    }
+  },
+  "built_at": "2026-11-29T05:19:43.209565+00:00",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "validation_head": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1"
+}dsh path=/Users/devin/dsh-fleet44-runtime/dsh
+dsh sha256=a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53
+dsh mtime_epoch=1795929582
+dsh mtime_local=2026-11-28T21:19:42-0800
+dsh size=59587392
+dsh-gpui path=/Users/devin/dsh-fleet44-runtime/dsh-gpui
+dsh-gpui sha256=da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8
+dsh-gpui mtime_epoch=1795929583
+dsh-gpui mtime_local=2026-11-28T21:19:43-0800
+dsh-gpui size=57649424
+verify_finished_at=2026-11-29T05:22:54Z

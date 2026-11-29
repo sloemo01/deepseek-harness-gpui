@@ -1,0 +1,11 @@
+Manifest path: /Users/devin/dsh-fleet44-runtime/build-manifest.json
+Manifest candidate_commit: 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+Manifest built_at: 2026-11-29T05:19:43.209565+00:00
+Verified sha256 dsh: a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53
+Verified sha256 dsh-gpui: da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8
+stat dsh: mtime Nov 28 21:19:42 2026 local; size 59587392
+stat dsh-gpui: mtime Nov 28 21:19:43 2026 local; size 57649424
+Launch timestamp: none
+Screenshot timestamp: none
+Runtime lock check 2026-11-29T05:20Z/05:21Z: /tmp/dsh44-runtime-lock existed, owner lane=commands-goal-plan-permission-residual, acquired=2026-11-29T05:20:15Z. Active process evidence included /Users/devin/dsh-fleet44-runtime/dsh web --no-open --host 127.0.0.1 --port 31944 (pid 17066) and legacy payload materializer pid 17075. This lane did not steal the lock and did not launch any dsh/dsh-gui/app process.
+Runtime lock recheck 2026-11-29T05:23:25Z: lock remained owned by another lane, then lane=right-sidebar-panels-residual acquired=2026-11-29T05:23:12Z. Runtime remained unavailable to this lane without stealing the lock.

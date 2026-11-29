@@ -1,0 +1,211 @@
+{
+  "lane": "hero-session-list-visual",
+  "status": "fail",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "integrated_central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/hero-session-list-visual",
+  "defect_count": 6,
+  "summary": "Fail at exact candidate 2675a9da. The visual-parity merge fixed timestamp/resting-pin composition, activity precedence, session-row radius, and exact base SVG artwork, and preset/workspace chip internals now match. However all six fleet40 defect surfaces remain fail-level in residual or changed form: preset still outside hero row; hover action strip cannot reveal due gpui display:none/visibility mismatch and More is oversized; running spinner remains wrong; triangle remains 16px; paint inset geometry remains wrong; flat first row still has top margin. Runtime capture was blocked by continuous external ownership of /tmp/dsh44-runtime-lock, so conclusions are exact-commit mechanical static evidence plus oracle screenshot/reference comparison.",
+  "oracle": {
+    "repo": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "reference_screenshot": {
+      "path": "screenshots/oracle-reference-workspace-row.png",
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909",
+      "width": 1440,
+      "height": 900
+    }
+  },
+  "runtime": {
+    "captured": false,
+    "blocked": "ui-lock-contention",
+    "manifest_present": true,
+    "manifest_candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "binary_verified_at": "2026-11-29T05:24:13Z",
+    "dsh_sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "dsh_gpui_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "lock_probes": "logs/runtime-lock-probes.log",
+    "lock_probe_window": "2026-11-29T05:21:30Z..2026-11-29T05:28:55Z",
+    "processes_launched": 0,
+    "lock_stolen": false,
+    "note": "No dsh/dsh-gpui process launched because seeding itself starts a Host and the lock never became available."
+  },
+  "pass_fail_matrix": [
+    {
+      "surface": "workspace chip internal metrics/icons",
+      "result": "pass"
+    },
+    {
+      "surface": "base scoped SVG artwork",
+      "result": "pass"
+    },
+    {
+      "surface": "agent preset seat internal metrics/icon",
+      "result": "pass"
+    },
+    {
+      "surface": "hero workspace row metrics",
+      "result": "partial/fail HSLG-001"
+    },
+    {
+      "surface": "agent preset placement",
+      "result": "fail HSLG-001"
+    },
+    {
+      "surface": "resting timestamp/pin",
+      "result": "static-pass"
+    },
+    {
+      "surface": "hover actions/context trigger",
+      "result": "fail HSLG-002"
+    },
+    {
+      "surface": "activity precedence",
+      "result": "pass"
+    },
+    {
+      "surface": "ongoing spinner geometry",
+      "result": "fail HSLG-003"
+    },
+    {
+      "surface": "triangle replacement behavior",
+      "result": "pass"
+    },
+    {
+      "surface": "triangle size",
+      "result": "fail HSLG-004"
+    },
+    {
+      "surface": "session row height/radius",
+      "result": "pass"
+    },
+    {
+      "surface": "paint inset/content x geometry",
+      "result": "fail HSLG-005"
+    },
+    {
+      "surface": "flat first row spacing",
+      "result": "fail HSLG-006"
+    }
+  ],
+  "fleet40_classification": {
+    "HSLG-001": "residual-unchanged",
+    "HSLG-002": "residual-changed",
+    "HSLG-003": "residual-mitigated",
+    "HSLG-004": "residual-unchanged",
+    "HSLG-005": "residual-mitigated",
+    "HSLG-006": "residual-unchanged"
+  },
+  "fixed_aspects": [
+    "compact relative timestamp bucketing matches oracle exactly",
+    "resting pinned row now has one passive pin rather than duplicate pin glyphs",
+    "activity priority now puts pending/running ahead of unread completion",
+    "session rows now use radius::MD=12px",
+    "ten scoped base SVG assets exactly match oracle artwork"
+  ],
+  "defects": [
+    {
+      "id": "HSLG-001",
+      "fleet40_classification": "residual-unchanged",
+      "severity": "critical",
+      "summary": "Agent preset seat remains outside the horizontal hero workspace row",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx:123-147",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css:690-700",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css:1-2"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19533-19551",
+        "rust/crates/client/ui-conversation/src/units/u117c/hero.rs:162-194"
+      ],
+      "reproduction": "Blank hero with presets: oracle has workspace chip and Standard mode adjacent in one row; candidate appends the seat as a separate vertical child before composer."
+    },
+    {
+      "id": "HSLG-002",
+      "fleet40_classification": "residual-changed",
+      "severity": "critical",
+      "summary": "Resting timestamp/pin is now implemented, but hover actions cannot reveal because display:none is only paired with a visibility change; context trigger is 16px rather than row-effective 14px",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:650-678",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:253-324",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:439-458",
+        "packages/client/ui-context-menu/src/client/Button.tsx:25-52"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1363-1451",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1453-1551"
+      ],
+      "reproduction": "Hover a nonblank session row. Oracle replaces time/pin with More/archive/pin controls; candidate hides resting content but never displays the strip."
+    },
+    {
+      "id": "HSLG-003",
+      "fleet40_classification": "residual-mitigated",
+      "severity": "major",
+      "summary": "Activity precedence now matches oracle, but running activity still uses a 10px generic loading-outline instead of the 14px StateDot track+arc spinner",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:294-351",
+        "packages/client/ui-primitives/src/StateDot.tsx:50-66",
+        "packages/client/ui-primitives/src/StateDot.module.css:1-15",
+        "packages/client/ui-primitives/src/StateDot.module.css:34-66"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:317-386",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2998-3059"
+      ],
+      "reproduction": "Inspect a running session marker; candidate shows a smaller open loading glyph rather than the oracle ring/track spinner."
+    },
+    {
+      "id": "HSLG-004",
+      "fleet40_classification": "residual-unchanged",
+      "severity": "minor",
+      "summary": "Workspace expand triangle remains 16px instead of oracle default 14px",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:228-233",
+        "packages/client/ui-primitives/src/icons/artwork.ts:42"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2025-2031"
+      ],
+      "reproduction": "Hover a grouped workspace row and compare replacement triangle size/alignment."
+    },
+    {
+      "id": "HSLG-005",
+      "fleet40_classification": "residual-mitigated",
+      "severity": "major",
+      "summary": "Session row radius is fixed to 12px, but candidate still uses a 2px focus-ring compensation and lacks the oracle 3px transparent paint-inset/background-clip model",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:1-11",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.module.css:9-13"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1312-1328",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:3140-3144",
+        "rust/crates/client/ui-core/src/layout/metrics.rs:4-8"
+      ],
+      "reproduction": "Select a session row; paint begins 3px too far outward and content 2px too far left versus oracle."
+    },
+    {
+      "id": "HSLG-006",
+      "fleet40_classification": "residual-unchanged",
+      "severity": "minor",
+      "summary": "First flat-list session row still receives a 2px top margin",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:396-400"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1322",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2759-2783"
+      ],
+      "reproduction": "Switch to Flat ordering; first row is 2px lower than oracle."
+    }
+  ],
+  "timestamps": {
+    "artifact_created_utc": "2026-11-29T05:21:50Z",
+    "static_extraction_utc": "2026-11-29T05:22:37Z",
+    "binary_verified_utc": "2026-11-29T05:24:13Z",
+    "runtime_lock_last_probe_utc": "2026-11-29T05:28:55Z",
+    "result_written_utc": "2026-11-29T05:30:30Z"
+  },
+  "constraints": "No product source edit, no branch switch, no commit/push/PR, no cargo build/test, no dependency install, no lock stealing, no large runtime state copied."
+}

@@ -1,0 +1,70 @@
+--- packages/client/ui-permission-presets/src/client/PermissionRow.tsx:58-126 @ oracle-worktree
+    58	  if (state.status === 'unavailable') return null
+    59	  const selected = state.options.find(option => option.id === state.currentValue)
+    60	  const busy = state.status === 'loading' || state.status === 'saving' || confirmingFullAccess
+    61	  const optionLabel = (option: PermissionSettingsState['options'][number]): string =>
+    62	    displayPermissionPreset(option.id, option.label, t)
+    63	  const label = selected !== undefined ? optionLabel(selected) : (busy ? t('loading') : t('unavailable'))
+    64	  const description: string = state.error ?? t('description')
+    65	
+    66	  return (
+    67	    <>
+    68	      <div className={css.row}>
+    69	        <div className={css.rowText}>
+    70	          <div className={css.title}>{t('title')}</div>
+    71	          <div className={css.desc} role={state.error === null ? undefined : 'alert'}>{description}</div>
+    72	        </div>
+    73	        <Menu
+    74	          open={open}
+    75	          onClose={() => { setOpen(false) }}
+    76	          items={state.options.map(option => ({ id: option.id, label: optionLabel(option) }))}
+    77	          selectedId={state.currentValue}
+    78	          onSelect={(id) => {
+    79	            setOpen(false)
+    80	            if (id === state.currentValue) return
+    81	            if (id === FULL_ACCESS_PRESET) {
+    82	              setAcknowledged(false)
+    83	              setConfirmingFullAccess(true)
+    84	              return
+    85	            }
+    86	            void select(id)
+    87	          }}
+    88	          align="end"
+    89	          portal
+    90	          anchor={(
+    91	            <button
+    92	              type="button"
+    93	              className={css.selector}
+    94	              aria-haspopup="menu"
+    95	              aria-expanded={open}
+    96	              disabled={busy || !state.writable || state.options.length === 0}
+    97	              onClick={() => { setOpen(value => !value) }}
+    98	            >
+    99	              {label}
+   100	              <IconChevronDownOutlineRegular className={css.chevron} />
+   101	            </button>
+   102	          )}
+   103	        />
+   104	      </div>
+   105	      <RiskConfirmation
+   106	        open={confirmingFullAccess}
+   107	        title={t('confirm.title')}
+   108	        description={t('confirm.description')}
+   109	        acknowledgeLabel={t('confirm.acknowledge')}
+   110	        cancelLabel={t('confirm.cancel')}
+   111	        closeLabel={t('close')}
+   112	        confirmLabel={t('confirm.enable')}
+   113	        acknowledged={acknowledged}
+   114	        disabled={!state.writable || state.status === 'saving'}
+   115	        onAcknowledgedChange={setAcknowledged}
+   116	        onCancel={() => {
+   117	          setAcknowledged(false)
+   118	          setConfirmingFullAccess(false)
+   119	        }}
+   120	        onConfirm={() => {
+   121	          setAcknowledged(false)
+   122	          setConfirmingFullAccess(false)
+   123	          void select(FULL_ACCESS_PRESET)
+   124	        }}
+   125	      />
+   126	    </>

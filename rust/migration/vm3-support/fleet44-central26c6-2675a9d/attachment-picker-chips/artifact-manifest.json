@@ -1,0 +1,346 @@
+{
+  "file_count": 68,
+  "files": [
+    {
+      "bytes": 4257,
+      "path": "commands.txt",
+      "sha256": "c669cd4e7a093252d61c9bb729bdbadf9d2f136942ef99ed677a40f43367e040"
+    },
+    {
+      "bytes": 19229,
+      "path": "defects.json",
+      "sha256": "f49cfcde8d8eaf828e8c06fb991c84931bde7883b9cde173903c9f3e152e8ce1"
+    },
+    {
+      "bytes": 11126,
+      "path": "evidence.md",
+      "sha256": "44dc5c467a45f69ca6897400166dd107435ccb3e5bc3bcbf25518e447f533d29"
+    },
+    {
+      "bytes": 30493,
+      "path": "logs/component-scan.txt",
+      "sha256": "3d2d01a7d03534b27f497682ff2ec2f9cbe7ab7439f59936227ea443e0436891"
+    },
+    {
+      "bytes": 13279,
+      "path": "logs/oracle-apply-290-550.txt",
+      "sha256": "e5a2e70266ce268c29dd149f19808fdc2102f664a6ee381da39bc8b605cb14a1"
+    },
+    {
+      "bytes": 2887,
+      "path": "logs/oracle-apply-490-535.txt",
+      "sha256": "0441654cee69a203a02d4b7becf1bc4a6cc9acee74e89bee863e5ca5fdc54473"
+    },
+    {
+      "bytes": 4556,
+      "path": "logs/oracle-command-rows-test-360-420.txt",
+      "sha256": "b7877eafb518a0610f280487826be349e54d9c0f295920942e3f58613f46f0ed"
+    },
+    {
+      "bytes": 10082,
+      "path": "logs/oracle-command-service-1-180.txt",
+      "sha256": "9a0f315fdf28d3093fc84cd476d8498188f66f8bce90c8b2c1303ace175df683"
+    },
+    {
+      "bytes": 8335,
+      "path": "logs/oracle-command-service-220-365.txt",
+      "sha256": "b4100cc0243c15e5aa3a860b5c1e43d0e5581c8696da31e2142be77267a9d174"
+    },
+    {
+      "bytes": 8174,
+      "path": "logs/oracle-composer-attachments-1-145.txt",
+      "sha256": "eb9ae8c44917e2455fac1683585ae72350b35a7b38e87f279f1af5c1328f5b96"
+    },
+    {
+      "bytes": 8996,
+      "path": "logs/oracle-composer-attachments-1-180.txt",
+      "sha256": "af5f412249a58379124756b3221ee832cd9cd426c6f12a0618d21729abfec5fa"
+    },
+    {
+      "bytes": 744,
+      "path": "logs/oracle-desktop-preload-picked-path.txt",
+      "sha256": "d3f701093a9419ff81229088de6940e8c59986a1c020329d85cf22c9f5185156"
+    },
+    {
+      "bytes": 745,
+      "path": "logs/oracle-facade-pickfiles.txt",
+      "sha256": "473f21d52044f8a1701de626d989280d0046a04b8b75b6f97d5030ba9773ec7e"
+    },
+    {
+      "bytes": 3297,
+      "path": "logs/oracle-filecard-1-100.txt",
+      "sha256": "4c3cb7adc2cbb00a4253c44456c5bf31b4d2a3759580fa11e01570900005bebe"
+    },
+    {
+      "bytes": 875,
+      "path": "logs/oracle-hub-pickfiles.txt",
+      "sha256": "97a5011e30d1fb0a00b9fc8ecc439b455f24bb974137ccf6e3b8c1e44b6c0699"
+    },
+    {
+      "bytes": 3453,
+      "path": "logs/oracle-image-lightbox-1-145.txt",
+      "sha256": "35e39b04a07a7c33aca7aeaaf63e51ff9f8d207242c617db8b8104b2a4a16e5e"
+    },
+    {
+      "bytes": 17127,
+      "path": "logs/oracle-inputbar-230-535.txt",
+      "sha256": "c979823dd3b330cc8a038ced9e46e581edcac3678a12746b4a371aacdd207cf5"
+    },
+    {
+      "bytes": 5263,
+      "path": "logs/oracle-inputbar-55-125.txt",
+      "sha256": "4716e6bb19dcc4df0df075fd459576dbb4b7c56ce8bce8f791eab4bfb6ad4b0d"
+    },
+    {
+      "bytes": 16890,
+      "path": "logs/oracle-service-220-530.txt",
+      "sha256": "885c2b0bdd7affab932ea14fdfef8465942d615ec2ac3b14bf2126d49c85e69a"
+    },
+    {
+      "bytes": 4661,
+      "path": "logs/oracle-service-240-320.txt",
+      "sha256": "f517e38c4c088c148a2a2c16781873a430c70929ea90b315d65211c09993f362"
+    },
+    {
+      "bytes": 2300,
+      "path": "logs/oracle-service-settle-580-625.txt",
+      "sha256": "cbae54cfa915e8b20f09fd5b70d774fbebf167a55c836e497a9e9d9b12854546"
+    },
+    {
+      "bytes": 4732,
+      "path": "logs/oracle-service-upload-150-230.txt",
+      "sha256": "6460abb59a1a098e618760b01c82825538c3dd634f366a81fd4b19b11916a5c3"
+    },
+    {
+      "bytes": 4480,
+      "path": "logs/oracle-service-upload-350-430.txt",
+      "sha256": "2b5cedcaff4d70aa5124ca15ec6d53bcfc14affb42d65c7a6b1610bbfb25c3d3"
+    },
+    {
+      "bytes": 1606,
+      "path": "logs/oracle-view-binding-picker.txt",
+      "sha256": "88d0b4e5fd72bb905549a1c495de85eda0af585865cda4c14975b75511b51b85"
+    },
+    {
+      "bytes": 11426,
+      "path": "logs/runtime-lock-attempts.log",
+      "sha256": "a886edf72b8dd333391ef407f05aa7a89309d46ad822b86f9433dfbf7e28a5df"
+    },
+    {
+      "bytes": 7620,
+      "path": "logs/rust-attachment-view-focus-150-340.txt",
+      "sha256": "58639408a21dff6d4fa6e6a6f623fe19a93a75dd824499c253784060867e6c33"
+    },
+    {
+      "bytes": 4294,
+      "path": "logs/rust-attachment-view-key-states.txt",
+      "sha256": "55cd4fee145e8e213768c7c83da2fc380be176d5dc99876258fefb7a3bfc119d"
+    },
+    {
+      "bytes": 2901,
+      "path": "logs/rust-composer-view-paste-270-325.txt",
+      "sha256": "4cffc06ed46a6a87b8e701c8f5eca677c4f558fd0979cc9f89781b69a3e904c4"
+    },
+    {
+      "bytes": 2579,
+      "path": "logs/rust-inputbar-drop-1000-1050.txt",
+      "sha256": "1b656d24718bf780a157def1bc78e119aa83edb09430b998da4c66357e1d75a4"
+    },
+    {
+      "bytes": 3307,
+      "path": "logs/rust-inputbar-paste-620-675.txt",
+      "sha256": "5d72b4d72ce8b07e47c31fa6c99f42fb94baf165f0f407ae1f82b0ee06459506"
+    },
+    {
+      "bytes": 2051,
+      "path": "logs/rust-main-access-init-5928-5965.txt",
+      "sha256": "71b61900ef7b9bf427a1a7728b3360663cda261bcbca59513672d1c7c7638430"
+    },
+    {
+      "bytes": 4725,
+      "path": "logs/rust-main-access-maps-1400-1510.txt",
+      "sha256": "cc31778743a1b1d228b879e8a9ae25b9273ac266bb5caf8547dfadfcb91e814f"
+    },
+    {
+      "bytes": 14849,
+      "path": "logs/rust-main-attachment-controller-11660-11985.txt",
+      "sha256": "1b1aba1f50881ccb4f366105273928e35fcde592b4f515d834fc625c71a1fca6"
+    },
+    {
+      "bytes": 5003,
+      "path": "logs/rust-main-attachment-projection-18480-18575.txt",
+      "sha256": "689cdfa9332833f24daf9252ef5b768e385f4c9598da2ccf2ac081d1517b5807"
+    },
+    {
+      "bytes": 4208,
+      "path": "logs/rust-main-attachment-view-create-5035-5115.txt",
+      "sha256": "8464acd95488f01da66fe6d18e36b74f58572a23a7f2a6d4059bb8023c573ba6"
+    },
+    {
+      "bytes": 9745,
+      "path": "logs/rust-main-command-menu-12870-13070.txt",
+      "sha256": "1cc344a44ddbaea0e674be785d0561df244531d30f401f451a6e0dbab4ece7f9"
+    },
+    {
+      "bytes": 3068,
+      "path": "logs/rust-main-command-pick-12320-12385.txt",
+      "sha256": "45e06da13398156864909ac056862de339a7bdb08e255e15fa217e265bd4dbe2"
+    },
+    {
+      "bytes": 5668,
+      "path": "logs/rust-main-command-submit-12140-12255.txt",
+      "sha256": "7b815c94bd043f5f30fe8a4f4f3567114a283a51fb3a324bc82bf68969d68e3b"
+    },
+    {
+      "bytes": 23025,
+      "path": "logs/rust-main-composer-render-18550-19025.txt",
+      "sha256": "30ec573e22e7e595b3d117710eec107dd44a35e0c2aca21d00c105fe899cdcd3"
+    },
+    {
+      "bytes": 5620,
+      "path": "logs/rust-main-imports-70-160.txt",
+      "sha256": "5a468208de07ecf59bcf4952979fc7dd4606c095a579db003d53d61e0605f199"
+    },
+    {
+      "bytes": 5937,
+      "path": "logs/rust-main-input-events-4828-4935.txt",
+      "sha256": "1d1cd9c1951ef1488bdf83d61b6eb03f7c928f09de6cad491a088619e5e38c31"
+    },
+    {
+      "bytes": 4461,
+      "path": "logs/rust-main-prompt-submit-940-1045.txt",
+      "sha256": "fa0178316f28e6afd2d5513540aec7e310c949004031886afa7efa822dd60ea2"
+    },
+    {
+      "bytes": 2779,
+      "path": "logs/rust-main-remote-access-events-6720-6778.txt",
+      "sha256": "784773ee4abf61f18a69805f6503c03df863d151f60b31244402a1bf85aa8780"
+    },
+    {
+      "bytes": 3495,
+      "path": "logs/rust-main-state-fields-4380-4445.txt",
+      "sha256": "2367df33ad226978ec9921e65e354c601d10f55cd849fc916b0b8f85ef260a00"
+    },
+    {
+      "bytes": 10006,
+      "path": "logs/rust-main-submission-1860-2085.txt",
+      "sha256": "0901d82371048607dd9df409d95acd40ab7fa37745e960707d5ff5eb3622edaf"
+    },
+    {
+      "bytes": 4153,
+      "path": "logs/rust-main-submission-helper-1930-2015.txt",
+      "sha256": "b4a6f48478b83b3e5826a4ebe491ae2514f29b7e8dad58b9bf2fc57599ac1370"
+    },
+    {
+      "bytes": 5597,
+      "path": "logs/rust-main-submit-call-13200-13310.txt",
+      "sha256": "8c80678fe08668a5bef504cb13f04737f3bcabbcf43efda29f10affe6f405174"
+    },
+    {
+      "bytes": 4156,
+      "path": "logs/rust-main-submit-completion-13300-13385.txt",
+      "sha256": "45613771ef710fbe8e19b56ec1561b90223ee80705523d2468666f2cbd38bc60"
+    },
+    {
+      "bytes": 3739,
+      "path": "logs/rust-main-upload-provider-1510-1595.txt",
+      "sha256": "4c30599e23ad7717c3bc11924989b9e00f4e31eea81482460f1aca2905ca70d5"
+    },
+    {
+      "bytes": 13371,
+      "path": "logs/rust-service-380-680.txt",
+      "sha256": "9d11de3009d2a1e9de471fa6687300a25a3ff2d34bf822a3221ea852ba77fc1b"
+    },
+    {
+      "bytes": 9082,
+      "path": "logs/rust-service-upload-704-925.txt",
+      "sha256": "dfb2741e3ca18f6a918165a461b03b60dcab45ed31e9f9e1aaee95ce5ddfaf04"
+    },
+    {
+      "bytes": 3075,
+      "path": "logs/rust-snapshot-store-33-112.txt",
+      "sha256": "c5efc99d981205a95d94ccdb2d8658c684936b3825531ff370892c936492c1ca"
+    },
+    {
+      "bytes": 8488,
+      "path": "logs/rust-u146a-copy-200-390.txt",
+      "sha256": "b5278163b22866b8f3bde01f5f53c17db279d62d8cba382fa3357d9e9d7bc3f4"
+    },
+    {
+      "bytes": 7064,
+      "path": "logs/rust-u146a-mod-520-700.txt",
+      "sha256": "80cc63bca78b36791d695a37522fa0fb8800beb2b029366170f1b06dbaa651cd"
+    },
+    {
+      "bytes": 14724,
+      "path": "logs/rust-u146a-view-chips-520-820.txt",
+      "sha256": "f88ff2ba64d30246a7ec1747b1a1260569f2fdffed63d077db81ff7411c9c830"
+    },
+    {
+      "bytes": 5336,
+      "path": "logs/rust-u146a-view-item-start-420-525.txt",
+      "sha256": "f234a7d8b254e93ac5e94249ab8c308d8d8b85e2f4936a694a212a1ae749491c"
+    },
+    {
+      "bytes": 12913,
+      "path": "logs/rust-u146a-view-preview-tooltip-1180-1455.txt",
+      "sha256": "c5cdf58fad1c704c47b17b6c6a81aca94900663426b3c407bc7caa6c22432311"
+    },
+    {
+      "bytes": 6490,
+      "path": "logs/rust-u146a-view-rail-820-980.txt",
+      "sha256": "b0f9b7789664ff4c6eb05ba7fc3dda6fc65268c90729110b171bc34d57cdaf85"
+    },
+    {
+      "bytes": 2384,
+      "path": "logs/rust-upload-client-progress-285-337.txt",
+      "sha256": "1d14591c3344fb38afc19bddbf053fb8f8a34a05f7d6c95d8a32275779d202ca"
+    },
+    {
+      "bytes": 13467,
+      "path": "logs/static-scan.txt",
+      "sha256": "3eb9e08c07b7219ee33573dfd22f8d99d67993d34fe81bb30efdacb37503a78d"
+    },
+    {
+      "bytes": 2469,
+      "path": "macgui.py",
+      "sha256": "0b96e1f7218e1c3adc8979ad600eddcb6998ed932ec19503c3c85922ea599928"
+    },
+    {
+      "bytes": 4681,
+      "path": "pass-fail-matrix.json",
+      "sha256": "321e455368e2f431d81a0cb9f9026de50a0da41f8f659533bfcb9aa5782252fc"
+    },
+    {
+      "bytes": 1922,
+      "path": "result.json",
+      "sha256": "bf4874522a4c81c0845923217c5b35aa545e9a50672ba36bb26724fc62e772f9"
+    },
+    {
+      "bytes": 0,
+      "path": "runtime-actions.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 879,
+      "path": "runtime-preflight.json",
+      "sha256": "70d57cf90c6f6ffddf15479915360ae817164de3eb253238da738d905f1d2ae2"
+    },
+    {
+      "bytes": 1177,
+      "path": "runtime-status.json",
+      "sha256": "3f8f78a103fc8065612855fb15ad7d2823fad198f56b1ce3a491280ede0fc798"
+    },
+    {
+      "bytes": 11700,
+      "path": "runtime_control.py",
+      "sha256": "7e8c6a566f7abe18083917e59b4fdab9237e62e615ee2abb2fdbf95d8bd320db"
+    },
+    {
+      "bytes": 1646,
+      "path": "seed-settings.json",
+      "sha256": "bf34f16bb24843aa47a6b9bb802d694bb23385903e1cf0e379543364daa16bb9"
+    }
+  ],
+  "generated_utc": "2026-11-29T05:42:51.456149Z"
+}

@@ -1,0 +1,316 @@
+{
+  "artifact_cleanup": "temporary /tmp/dsh44-terminal-basic-lifecycle-host is removed after runtime; artifact contains scripts, text logs, JSON, and source excerpts only",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/terminal-basic-lifecycle-residual",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "binary_sha256_verified": {
+    "dsh": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "dsh_gpui": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "dsh_gpui_mtime_utc": "2026-11-29T05:19:43.028807Z",
+    "dsh_mtime_utc": "2026-11-29T05:19:42.987199Z",
+    "note": "sha256, size, and exact mtime epoch matched /Users/devin/dsh-fleet44-runtime/build-manifest.json; initial sha256/mtime check at 2026-11-29T05:20:35Z preceded Host launch at 2026-11-29T05:31:52Z; only /Users/devin/dsh-fleet44-runtime/dsh was executed. See binary-verification.json."
+  },
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "defect_count": 7,
+  "defects": [
+    {
+      "fleet40_overlap": "residual (terminal-basic D5; partially changed because explicit detach now broadcasts)",
+      "id": "T44-1",
+      "oracle": "packages/api/terminal-controller/src/terminal.ts:111-121 finally always removes the follower, clears controller, broadcastState(), returns uplink, and joins input.",
+      "reproduction": "Attach follower A, attach follower B (B takes input control), then abruptly close B's websocket/TCP carrier without a logical cancel. The mux aborts B's pump; A should receive the oracle-mandated state release frame but does not when Drop is the only cleanup path.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:831-844 Drop removes follower/controller but never calls broadcast_state; normal detach at 783-820 does broadcast. rust/crates/api/gateway/src/units/u001/stream_server.rs:455-464 cancels then aborts the pump on socket close, so the backend post-loop detach at rust/apps/web/src/backend.rs:3735-3748 is not guaranteed to run.",
+      "severity": "minor",
+      "status": "runtime-confirmed",
+      "title": "Abrupt attachment drop still clears controller without broadcasting control release"
+    },
+    {
+      "fleet40_overlap": "residual (terminal-basic D6 / terminal-lifecycle TL-D9)",
+      "id": "T44-2",
+      "oracle": "packages/api/terminal-controller/src/index.ts:178-183 reads insertion-ordered JavaScript Map values.",
+      "reproduction": "Create terminals order-a, order-b, order-c in one Session and inspect terminal/list or terminal/watch order.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:175-177 stores terminals in HashMap; list_from_owners at 1282-1298 collects unordered values and allocations.",
+      "severity": "minor",
+      "status": "static-exact",
+      "title": "Host terminal list/watch order remains nondeterministic HashMap iteration"
+    },
+    {
+      "fleet40_overlap": "changed/residual fragment of terminal-lifecycle TL-D2 (user-create pending and failed allocation cleanup are now fixed)",
+      "id": "T44-3",
+      "oracle": "packages/api/terminal-controller/src/index.ts:222-243 sends every Agent creation through allocate(); allocate publishes owner.pending at 413-432, and requireCapacity at 409-410 counts pending plus terminals plus allocations.",
+      "reproduction": "With seven retained terminals (default maxTerminals=8), start two concurrent Agent terminal opens. Both can pass the total-capacity check before either commits because agent_pending is excluded, yielding nine retained terminals.",
+      "rust": "open_for_agent records only owner.agent_pending at controller.rs:461-465 and allocate() never enters owner.pending for Agent creations; require_capacity at 852-867 counts terminals + user pending + allocations but not agent_pending.",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "In-flight Agent terminal creations are still omitted from total Session terminal capacity"
+    },
+    {
+      "fleet40_overlap": "residual (terminal-lifecycle TL-D4)",
+      "id": "T44-4",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:128-134 computes retry from a non-idle phase and passes it to inventory.read(retry).",
+      "reproduction": "Open/restore an existing-terminal tab while discovery fails, restore connectivity, then click Retry; the cached failure is returned instead of a fresh list request.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:221-239 always calls inventory.read(false); inventory.rs:75-80 returns cached failure when refresh is false.",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Retry after terminal-list failure reuses the cached failure"
+    },
+    {
+      "fleet40_overlap": "residual (terminal-lifecycle TL-D5)",
+      "id": "T44-5",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-34 creates the New terminal action with openTab('terminal', { replaceTab: true }) and lines 53-64 use it for ended terminals.",
+      "reproduction": "Type exit in a terminal, wait for Process exited, click New terminal; the corpse remains and an additional terminal tab accumulates.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:15728-15744 wires terminal-new-ended to open_terminal(None); open_terminal at 13433-13482 always mints a fresh content id/open_content tab and only replaces a guide.",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "New terminal after exit/closure opens an additional tab instead of replacing the ended tab"
+    },
+    {
+      "fleet40_overlap": "residual (terminal-lifecycle TL-D6)",
+      "id": "T44-6",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:36-45 returns a centered icon, missingTerminal message, and New terminal button before rendering the screen.",
+      "reproduction": "Restore or bind a sidebar tab to a terminal the Host no longer retains; observe a blank/normal terminal body plus bottom error rather than the dedicated empty state.",
+      "rust": "candidate main.rs has no missingTerminal/terminal-new-missing match (static-grep-checks.txt); missingTerminal is rendered only through the generic bottom error path at main.rs:15845-15858. The generic u168c empty state at view.rs:263-302 is not wired into main.rs.",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Missing-terminal empty state and in-place replacement action are absent from the GPUI body"
+    },
+    {
+      "fleet40_overlap": "residual (terminal-lifecycle TL-D7)",
+      "id": "T44-7",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/index.ts:116-125 closes ended agent tabs through sidebarRight.closeIn; ui-sidebar-right service.ts:453-464 invokes the registered close handler, and ui-sidebar-terminal/index.ts:76-78 routes it to webTerminals.close.",
+      "reproduction": "Let an Agent-controlled terminal leave the roster while its sidebar tab exists; the tab disappears but the mounted TerminalView attachment/detach ownership is dropped without being called.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:14022-14029 directly closes layout rows and removes views/presentations/scrolls; it never invokes the terminal close service or TerminalPresentation::unmount (terminal.rs:251-267).",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Agent-terminal roster removal bypasses close-handler cleanup and leaves client attachments mounted"
+    }
+  ],
+  "fixed_fleet40_findings": [
+    [
+      "shell discovery default-first ordering",
+      "fixed",
+      "fleet40 D1. Candidate shells.rs:128-141 uses preferred-first Vec; runtime shell order: [\"zsh\", \"bash\"]"
+    ],
+    [
+      "close waits pending user creation; close/create overlap cannot orphan",
+      "fixed",
+      "fleet40 D2/TL-D1. controller.rs:344-399 tracks pending and 582-592 waits; runtime leaks=0"
+    ],
+    [
+      "post-spawn cancellation failed-allocation cleanup",
+      "fixed-static",
+      "fleet40 D3/TL-D2 main spawn-cancellation path. controller.rs:894-980 now creates TerminalRetention cleanup/allocation; user pending counted. Residual Agent capacity fragment is T44-3."
+    ],
+    [
+      "attach baseline frame ordering/no extra immediate state",
+      "fixed",
+      "fleet40 D4. terminal.rs:235-257 broadcast_state before followers.insert; runtime prefix=[\"snapshot\", \"ack\", \"output\", \"output\", \"output\", \"output\", \"output\", \"output\"]"
+    ],
+    [
+      "session-owner disposal retains ownership after cleanup failure",
+      "fixed-static",
+      "fleet40 TL-D3. controller.rs:726-801 now disposes first and removes owner only when errors are empty."
+    ],
+    [
+      "single scaled cursor presentation",
+      "fixed-static",
+      "fleet40 TL-D8. candidate main.rs has one cursor_fill use at 15767-15833 and scaled terminal_cell_width/line_height; static grep found no inner second cursor."
+    ]
+  ],
+  "lane": "terminal-basic-lifecycle-residual",
+  "oracle_repo_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": [
+    {
+      "evidence": "sha256 values in binary-sha256.txt match build-manifest-copy.json exactly; candidate_commit/validation_head are correct",
+      "result": "pass",
+      "surface": "binary freshness"
+    },
+    {
+      "evidence": "{\"cwd\": \"/private/tmp/dsh44-terminal-basic-lifecycle-host/workspace\", \"maxInputBytes\": 65536, \"maxBufferedBytes\": 2097152, \"maxCols\": 500, \"maxRows\": 200, \"scrollback\": 1000}",
+      "result": "pass-runtime",
+      "surface": "terminal/environment limits"
+    },
+    {
+      "evidence": "[{\"path\": \"/bin/zsh\", \"args\": [\"-i\"], \"name\": \"zsh\"}, {\"path\": \"/opt/homebrew/bin/bash\", \"args\": [\"-i\"], \"name\": \"bash\"}]",
+      "result": "pass-runtime",
+      "surface": "shell discovery content and default-first order"
+    },
+    {
+      "evidence": "{\"create_id\": \"lane-e2e-terminal\", \"create_shell\": {\"path\": \"/bin/zsh\", \"args\": [\"-i\"], \"name\": \"zsh\"}, \"create_idempotent_equal\": true}",
+      "result": "pass-runtime",
+      "surface": "terminal/create and same-id idempotency"
+    },
+    {
+      "evidence": "[\"snapshot\", \"ack\", \"output\", \"output\", \"output\", \"output\", \"output\", \"output\"]",
+      "result": "pass-runtime",
+      "surface": "attach baseline ordering"
+    },
+    {
+      "evidence": "{\"input_ack_seen\": true, \"output_marker_seen\": true}",
+      "result": "pass-runtime",
+      "surface": "typed input ack and end-to-end output"
+    },
+    {
+      "evidence": "{\"resize_ack_seen\": true, \"gap_error_seen\": true}",
+      "result": "pass-runtime",
+      "surface": "resize ack and sequence-gap rejection"
+    },
+    {
+      "evidence": "list_after_close_count=0",
+      "result": "pass-runtime",
+      "surface": "explicit close/idempotent close/list cleanup"
+    },
+    {
+      "evidence": "remaining_ids=[\"order-a\", \"order-c\"]; exited-close-probe absent",
+      "result": "pass-runtime",
+      "surface": "exited terminal close cleanup"
+    },
+    {
+      "evidence": "postrestart_count=0",
+      "result": "pass-runtime",
+      "surface": "host restart inventory cleanup"
+    },
+    {
+      "evidence": "leaks=0 ids=[]",
+      "result": "pass-runtime",
+      "surface": "close/create overlap cleanup"
+    },
+    {
+      "evidence": "T44-2 created=[\"order-a\", \"order-b\", \"order-c\"] listed=[\"order-a\", \"order-b\", \"order-c\"]; this runtime sample coincidentally matched, but candidate still uses unordered HashMap values rather than insertion order",
+      "result": "fail-static",
+      "surface": "deterministic insertion-ordered terminal list"
+    },
+    {
+      "evidence": "T44-1 state_broadcast=false",
+      "result": "fail-runtime",
+      "surface": "attachment drop release broadcast"
+    },
+    {
+      "evidence": "T44-3",
+      "result": "fail-static",
+      "surface": "agent creation total-capacity accounting"
+    },
+    {
+      "evidence": "T44-4",
+      "result": "fail-static",
+      "surface": "retry after terminal-list failure"
+    },
+    {
+      "evidence": "T44-5",
+      "result": "fail-static",
+      "surface": "ended terminal replacement action"
+    },
+    {
+      "evidence": "T44-6",
+      "result": "fail-static",
+      "surface": "missing terminal empty state"
+    },
+    {
+      "evidence": "T44-7",
+      "result": "fail-static",
+      "surface": "agent roster removal cleanup"
+    },
+    {
+      "evidence": "u168c/locales.rs EN entries match oracle locales.ts:32-52 for lifecycle/presentation strings",
+      "result": "pass-static",
+      "surface": "sidebar English copy keys"
+    },
+    {
+      "evidence": "fixed; no residual defect",
+      "result": "pass-static",
+      "surface": "single scaled cursor presentation"
+    }
+  ],
+  "runtime_method": "headless desktop-host control channel (fd 3 NDJSON) plus exact unary JSON RPC and /api/remote.mux websocket frames; runtime serialized with mkdir /tmp/dsh44-runtime-lock",
+  "runtime_summary": {
+    "attach_abort_frame_count": 0,
+    "attach_abort_state_broadcast": false,
+    "attach_baseline_first": true,
+    "attach_frame_type_prefix": [
+      "snapshot",
+      "ack",
+      "output",
+      "output",
+      "output",
+      "output",
+      "output",
+      "output"
+    ],
+    "attach_no_immediate_extra_state": true,
+    "create_id": "lane-e2e-terminal",
+    "create_idempotent_equal": true,
+    "create_shell": {
+      "args": [
+        "-i"
+      ],
+      "name": "zsh",
+      "path": "/bin/zsh"
+    },
+    "environment": {
+      "cwd": "/private/tmp/dsh44-terminal-basic-lifecycle-host/workspace",
+      "maxBufferedBytes": 2097152,
+      "maxCols": 500,
+      "maxInputBytes": 65536,
+      "maxRows": 200,
+      "scrollback": 1000
+    },
+    "exited_close_remaining": [
+      "order-a",
+      "order-c"
+    ],
+    "gap_error_seen": true,
+    "input_ack_seen": true,
+    "list_after_close_count": 0,
+    "ordering_created": [
+      "order-a",
+      "order-b",
+      "order-c"
+    ],
+    "ordering_list": [
+      "order-a",
+      "order-b",
+      "order-c"
+    ],
+    "ordering_matches": true,
+    "output_marker_seen": true,
+    "postrestart_count": 0,
+    "postrestart_terminals": [],
+    "race_iterations": 16,
+    "race_leak_count": 0,
+    "race_leak_ids": [],
+    "resize_ack_seen": true,
+    "shell_order": [
+      "zsh",
+      "bash"
+    ],
+    "shell_order_matches_default_first": true,
+    "shells": [
+      {
+        "args": [
+          "-i"
+        ],
+        "name": "zsh",
+        "path": "/bin/zsh"
+      },
+      {
+        "args": [
+          "-i"
+        ],
+        "name": "bash",
+        "path": "/opt/homebrew/bin/bash"
+      }
+    ],
+    "snapshot_seen": true
+  },
+  "status": "fail",
+  "summary": "Runtime basic terminal lifecycle mostly passes and six fleet40 findings are fixed, but seven defects remain: runtime-confirmed attachment-drop missing release broadcast; static exact unordered roster, Agent capacity, retry, ended-tab replacement, missing-terminal empty state, and roster-removal cleanup defects.",
+  "timestamps": {
+    "artifact_started_at": "2026-11-29T05:23:22Z",
+    "host1_ready_at": "2026-11-29T05:31:53Z",
+    "lock_acquired_at": "2026-11-29T05:31:52Z",
+    "lock_released_at": "2026-11-29T05:32:11Z",
+    "postrestart_finished_at": "2026-11-29T05:32:09Z",
+    "probe_basic_finished_at": "2026-11-29T05:31:56Z",
+    "probe_lifecycle_finished_at": "2026-11-29T05:32:08Z",
+    "result_written_at": "2026-11-29T05:37:07Z"
+  },
+  "visual_screenshot_status": "not captured; lane evidence is exact static GPUI/TS mechanical comparison plus headless wire-protocol runtime. No GUI screenshot claim is made."
+}

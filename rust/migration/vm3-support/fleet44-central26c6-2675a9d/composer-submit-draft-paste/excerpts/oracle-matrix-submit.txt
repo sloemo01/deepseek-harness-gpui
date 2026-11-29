@@ -1,0 +1,12 @@
+  159	  it('enter falls to the default sink; no claim on the currency; the draft clears once accepted', async () => {
+  160	    const { textarea, shell, sink } = bench()
+  161	    act(() => { shell.setDraft('普通消息') })
+  162	    expect(shell.snapshot.claim).toBeUndefined()
+  163	    fireEvent.keyDown(textarea, { key: 'Enter' })
+  164	    expect(sink).toHaveBeenCalledWith('普通消息', [], 'queue', expect.any(AbortSignal), expect.any(Function))
+  165	    // The composer holds the message, read-only, until the Host accepts it.
+  166	    expect(shell.snapshot).toMatchObject({ phase: 'sending', draft: '普通消息' })
+  167	    await vi.waitFor(() => { expect(shell.snapshot.phase).toBe('plain') })
+  168	    expect(shell.snapshot.draft).toBe('')
+  169	    expect(shell.snapshot.claim).toBeUndefined()
+  170	  })

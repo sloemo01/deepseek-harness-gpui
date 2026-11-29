@@ -1,0 +1,40 @@
+{
+  "conclusion": "No slash-lane GUI process was launched because the serialized lock was continuously owned. Static exact-candidate evidence is unaffected; no runtime pass/fail claims are made.",
+  "lane_watcher_pid": 52681,
+  "launch_attempted": false,
+  "launch_time": "",
+  "lock": "/tmp/dsh44-runtime-lock",
+  "observations": [
+    {
+      "at": "2026-11-29T05:33:41Z",
+      "owner": "streaming-autoscroll-residual",
+      "pid": 53808
+    },
+    {
+      "at": "2026-11-29T05:35:43Z",
+      "owner": "streaming-autoscroll-residual",
+      "pid": 61879
+    },
+    {
+      "at": "2026-11-29T05:36:46Z",
+      "owner": "streaming-autoscroll-residual",
+      "pid": 65828
+    },
+    {
+      "at": "2026-11-29T05:37:53Z",
+      "owner": "streaming-autoscroll-residual",
+      "pid": 71944
+    },
+    {
+      "at": "2026-11-29T05:40:18Z",
+      "note": "owner python and child dsh-gpui were still running",
+      "owner": "streaming-autoscroll-residual",
+      "pid": 71944
+    }
+  ],
+  "policy": "atomic mkdir lock required before any dsh/dsh-gpui launch; never steal another lane lock",
+  "recorded_at": "2026-11-29T05:41:06.528440Z",
+  "screenshot_time": "",
+  "status": "blocked_lock_contention",
+  "watcher_stopped_at": "2026-11-29T05:41:06.528440Z"
+}

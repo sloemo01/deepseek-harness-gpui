@@ -1,0 +1,408 @@
+candidate archive
+     1	//! Host-side Session-log export entries and deterministic ZIP serialization.
+     2	
+     3	use serde_json::{Value, json};
+     4	
+     5	pub const DEFAULT_SESSION_LOG_COMPRESSION_LEVEL: u8 = 6;
+     6	pub const SESSION_FORMAT_VERSION: u64 = 2;
+     7	pub const SESSION_LOG_FILENAME: &str = "session.v2.jsonl";
+     8	pub const MISSING_ATTACHMENTS_FILENAME: &str = "attachments-missing.txt";
+     9	
+    10	/// One exported file: a serialized log or a referenced attachment object.
+    11	#[derive(Clone, Debug, PartialEq, Eq)]
+    12	pub struct SessionLogZipEntry {
+    13	    pub path: String,
+    14	    pub data: Vec<u8>,
+    15	}
+    16	
+    17	/// Serialize one logical log as canonical JSONL: header then events, ending in newline.
+    18	pub fn serialize_session_log(header: &Value, events: &[Value]) -> String {
+    19	    let line = json!({
+    20	        "type": "session",
+   204	/// Collect distinct image/file references from canonical JSONL artifact text.
+   205	pub fn attachment_refs_in_artifact(content: &str) -> (Vec<Value>, Vec<Value>) {
+   206	    let mut images = std::collections::BTreeMap::new();
+   207	    let mut files = std::collections::BTreeMap::new();
+   208	    for line in content.lines().filter(|line| !line.is_empty()) {
+   209	        if let Ok(event) = serde_json::from_str::<Value>(line) {
+   210	            collect_event_refs(&event, &mut images, &mut files);
+   211	        }
+   212	    }
+   213	    (
+   214	        images.into_values().collect(),
+   215	        files.into_values().collect(),
+   216	    )
+   217	}
+   218	
+   219	/// Path of a descendant Session log inside one export archive.
+   220	pub fn descendant_log_path(session_id: &str) -> String {
+   221	    format!("subagents/{}/{SESSION_LOG_FILENAME}", safe_id(session_id))
+   222	}
+   223	
+   224	fn crc32(data: &[u8]) -> u32 {
+   225	    let mut crc = 0xffff_ffffu32;
+   226	    for byte in data {
+   227	        crc ^= u32::from(*byte);
+   228	        for _ in 0..8 {
+   229	            crc = if crc & 1 != 0 {
+   230	                (crc >> 1) ^ 0xedb8_8320
+   231	            } else {
+   232	                crc >> 1
+   233	            };
+   234	        }
+   235	    }
+   236	    !crc
+   237	}
+   238	
+   239	fn le16(out: &mut Vec<u8>, value: u16) {
+   240	    out.extend(value.to_le_bytes());
+   241	}
+   242	fn le32(out: &mut Vec<u8>, value: u32) {
+   243	    out.extend(value.to_le_bytes());
+   244	}
+   245	
+   246	/// Write a valid seekable ZIP archive incrementally in memory order. Entries
+   247	/// are stored uncompressed because correctness and stream boundaries are the
+   248	/// export contract; integration lanes can layer DEFLATE while preserving this
+   249	/// entry ordering and names.
+   250	pub fn write_zip(entries: &[SessionLogZipEntry]) -> Result<Vec<u8>, String> {
+   251	    let mut out = Vec::new();
+   252	    let mut central = Vec::new();
+   253	    for entry in entries {
+   254	        if entry.path.len() > u16::MAX as usize || entry.data.len() > u32::MAX as usize {
+   255	            return Err(format!("zip entry \"{}\" is too large", entry.path));
+   256	        }
+   257	        let offset = out.len() as u32;
+   258	        let crc = crc32(&entry.data);
+   259	        let size = entry.data.len() as u32;
+   260	        let name = entry.path.as_bytes();
+   261	        le32(&mut out, 0x04034b50);
+   262	        le16(&mut out, 20);
+   263	        le16(&mut out, 0x0800);
+   264	        le16(&mut out, 0);
+   265	        le16(&mut out, 0);
+   266	        le16(&mut out, 0);
+   267	        le32(&mut out, crc);
+   268	        le32(&mut out, size);
+   269	        le32(&mut out, size);
+   270	        le16(&mut out, name.len() as u16);
+   271	        le16(&mut out, 0);
+   272	        out.extend(name);
+   273	        out.extend(&entry.data);
+   274	
+   275	        le32(&mut central, 0x02014b50);
+   276	        le16(&mut central, 20);
+   277	        le16(&mut central, 20);
+   278	        le16(&mut central, 0x0800);
+   279	        le16(&mut central, 0);
+   280	        le16(&mut central, 0);
+   281	        le16(&mut central, 0);
+   282	        le32(&mut central, crc);
+   283	        le32(&mut central, size);
+   284	        le32(&mut central, size);
+   285	        le16(&mut central, name.len() as u16);
+   286	        le16(&mut central, 0);
+   287	        le16(&mut central, 0);
+   288	        le16(&mut central, 0);
+   289	        le16(&mut central, 0);
+   290	        le32(&mut central, 0);
+   291	        le32(&mut central, offset);
+   292	        central.extend(name);
+   293	    }
+   294	    let central_offset = out.len() as u32;
+   295	    let central_size = central.len() as u32;
+   296	    out.extend(central);
+   297	    le32(&mut out, 0x06054b50);
+   298	    le16(&mut out, 0);
+   299	    le16(&mut out, 0);
+   300	    le16(&mut out, entries.len() as u16);
+   301	    le16(&mut out, entries.len() as u16);
+   302	    le32(&mut out, central_size);
+   303	    le32(&mut out, central_offset);
+   304	    le16(&mut out, 0);
+   305	    Ok(out)
+   306	}
+   307	
+   308	/// Build entries in zip order for a root log plus optional already-read descendant logs.
+   309	pub fn session_log_zip_entries(
+   310	    root_content: String,
+   311	    descendants: Vec<(String, String)>,
+   312	) -> Vec<SessionLogZipEntry> {
+   313	    let mut out = vec![SessionLogZipEntry {
+   314	        path: SESSION_LOG_FILENAME.into(),
+   315	        data: root_content.into_bytes(),
+   316	    }];
+   317	    for (id, content) in descendants {
+   318	        out.push(SessionLogZipEntry {
+   319	            path: descendant_log_path(&id),
+   320	            data: content.into_bytes(),
+   321	        });
+   322	    }
+   323	    out
+   324	}
+candidate feedback pure
+    43	pub fn feedback_event_payload(entry: &FeedbackRecord) -> FeedbackRecord {
+    44	    FeedbackRecord {
+    45	        text: entry
+    46	            .text
+    47	            .as_deref()
+    48	            .map(str::trim)
+    49	            .filter(|text| !text.is_empty())
+    50	            .map(str::to_owned),
+    51	        category: entry.category,
+    52	    }
+    53	}
+    54	
+    55	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    56	#[serde(rename_all = "camelCase")]
+    57	pub struct SessionFeedbackRecordRequest {
+    58	    pub session_id: String,
+    59	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    60	    pub text: Option<String>,
+    61	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    62	    pub category: Option<FeedbackCategory>,
+    63	}
+    64	
+    65	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    66	pub struct SessionFeedbackRecorded {
+    67	    pub recorded: bool,
+    68	}
+    69	
+    70	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    71	#[serde(tag = "code", rename_all = "kebab-case")]
+    72	pub enum SessionFeedbackFailure {
+    73	    #[serde(rename = "session-not-found")]
+    74	    SessionNotFound {
+    75	        #[serde(rename = "sessionId")]
+    76	        session_id: String,
+    77	    },
+    78	}
+    79	
+    80	pub type SessionFeedbackRecordResult = Result<SessionFeedbackRecorded, SessionFeedbackFailure>;
+    81	
+    82	#[derive(Debug, Clone, PartialEq, Eq)]
+    83	pub enum FeedbackCommandResult {
+    84	    Error { text: String },
+    85	    Success { text: String, event: FeedbackRecord },
+    86	}
+    87	
+    88	/// Pure `/feedback` execution; the Session owner appends the returned event.
+    89	pub fn execute_feedback_command(
+    90	    raw_input: &str,
+    91	    session_id: &str,
+    92	    anonymous_user: &str,
+    93	) -> FeedbackCommandResult {
+    94	    if raw_input.trim().is_empty() {
+    95	        return FeedbackCommandResult::Error {
+    96	            text: format!("Feedback text is required. {USAGE}"),
+    97	        };
+    98	    }
+    99	    FeedbackCommandResult::Success {
+   100	        text: format!(
+   101	            "Feedback recorded for session {session_id}\nAnonymous user: {anonymous_user}."
+   102	        ),
+   103	        event: feedback_event_payload(&FeedbackRecord {
+   104	            text: Some(raw_input.to_owned()),
+   105	            category: None,
+   106	        }),
+   107	    }
+   108	}
+candidate compact port key
+   239	/// Expected failures are delivered as [`ManualCompactionError`] inside the
+   240	/// `anyhow::Error` chain so consumers recover the classification with
+   241	/// `downcast_ref`, mirroring the TypeScript `error instanceof
+   242	/// ManualCompactionError` check. Any other error is unexpected and propagates.
+   243	#[async_trait]
+   244	pub trait CompactionSeam: Send + Sync {
+   245	    /// Run one explicit idle-session compaction. Returns `Ok(None)` when no
+   246	    /// compactable history exists yet.
+   247	    async fn compact_now(
+   248	        &self,
+   249	        agent: Arc<dyn AgentHandle>,
+   250	        signal: CancellationToken,
+   251	        command_id: CommandId,
+   252	    ) -> Result<Option<CompactOutcome>, anyhow::Error>;
+   253	}
+   254	
+   255	// ---------------------------------------------------------------------------
+   256	// Command behavior — the exact port of `executeCompact` / `expectedFailure`.
+   257	// ---------------------------------------------------------------------------
+   258	
+   259	/// Convert expected capability failures into concise human-only outcomes.
+   260	///
+   261	/// The TypeScript closed union ends in `assertNever`; Rust's exhaustive match
+   262	/// on [`ManualCompactionErrorCode`] is the compile-time backstop, so an
+   263	/// unhandled member cannot compile rather than throwing at runtime.
+   264	fn expected_failure(error: &ManualCompactionError) -> CommandResult {
+   265	    match error.code {
+   266	        ManualCompactionErrorCode::Busy => CommandResult::Error {
+   267	            text: "Compaction is unavailable because this process has an active compaction, or the agent is not idle.".to_string(),
+   268	        },
+   269	        ManualCompactionErrorCode::Cancelled => CommandResult::Error {
+   270	            text: "Compaction cancelled.".to_string(),
+   271	        },
+   272	        ManualCompactionErrorCode::Changed => CommandResult::Error {
+   273	            text: "The history selected for compaction changed before it could be replaced. The attempt is recorded in the session log.".to_string(),
+   274	        },
+   275	        ManualCompactionErrorCode::Summary => CommandResult::Error {
+   276	            text: "Compaction could not produce a useful summary. The attempt is recorded in the session log.".to_string(),
+   277	        },
+   278	        ManualCompactionErrorCode::Commit => CommandResult::Error {
+   279	            text: "Compaction did not finish cleanly; some session history may have changed. Inspect the current session state before retrying.".to_string(),
+   280	        },
+   281	        ManualCompactionErrorCode::Persistence => CommandResult::Error {
+   282	            text: "Compaction finished, but the session could not be saved.".to_string(),
+   283	        },
+   284	    }
+   285	}
+   286	
+   287	/// Execute one argument-free manual compaction request.
+   288	///
+   289	/// Exact port of the TypeScript `executeCompact`:
+   290	/// 1. Any non-whitespace `raw_input` settles as the usage error.
+   291	/// 2. A `None` outcome means no compactable history yet.
+   292	/// 3. A compacted outcome reports the shadowed item count and token estimate,
+   293	///    identifying the summary event as the richer presentation source.
+   294	/// 4. On failure, an aborted signal wins over every error class — including
+   295	///    unexpected ones — with `Compaction cancelled.`; expected classified
+   296	///    failures map to their human-only outcomes; anything else propagates.
+   297	pub async fn execute_compact(
+   298	    compaction: &dyn CompactionSeam,
+   299	    invocation: CommandInvocation,
+   300	) -> Result<CommandResult, anyhow::Error> {
+   301	    if !invocation.raw_input.trim().is_empty() {
+   302	        return Ok(CommandResult::Error {
+   303	            text: USAGE.to_string(),
+   304	        });
+   305	    }
+   306	    let result = compaction
+   307	        .compact_now(
+   308	            invocation.agent.clone(),
+   309	            invocation.signal.clone(),
+   310	            invocation.command_id.clone(),
+   311	        )
+   312	        .await;
+   313	    match result {
+   314	        Ok(None) => Ok(CommandResult::Success {
+   315	            text: Some("No compactable history yet.".to_string()),
+   316	            source_event_seq: None,
+   317	        }),
+   318	        Ok(Some(outcome)) => Ok(CommandResult::Success {
+   319	            text: Some(format!(
+   320	                "Compacted {} history items (~{} tokens).",
+   321	                outcome.shadowed_seqs.len(),
+   322	                outcome.shadowed_token_count,
+   323	            )),
+   324	            source_event_seq: Some(outcome.summary_seq),
+   325	        }),
+   326	        Err(error) => {
+   327	            if invocation.signal.is_cancelled() {
+   328	                return Ok(CommandResult::Error {
+   329	                    text: "Compaction cancelled.".to_string(),
+   330	                });
+   331	            }
+   332	            if let Some(manual) = error.downcast_ref::<ManualCompactionError>() {
+   333	                return Ok(expected_failure(manual));
+   334	            }
+   335	            Err(error)
+   336	        }
+   337	    }
+   338	}
+   339	
+   340	// ---------------------------------------------------------------------------
+   341	// Plugin lifecycle — the exact port of `apply`.
+   342	// ---------------------------------------------------------------------------
+   343	
+   344	/// In-flight operation tracker mirroring the TypeScript `active` promise set.
+   345	///
+   390	}
+   391	
+   392	impl CommandCompact {
+   393	    /// Composite teardown, mirroring the TypeScript effect's LIFO ordering:
+   394	    /// the registration yielded second disposes first, then the drain barrier
+   395	    /// yielded first runs while no new invocation can enter.
+   396	    pub async fn shutdown(self) {
+   397	        let disposer = self
+   398	            .active
+   399	            .registration
+   400	            .lock()
+   401	            .expect("command-compact registration lock poisoned")
+   402	            .take();
+   403	        if let Some(disposer) = disposer {
+   404	            disposer.dispose();
+   405	        }
+   406	        self.active.drain().await;
+   407	    }
+   408	
+   409	    /// Number of operations currently in flight; exposed for tests and for
+   410	    /// lifecycle diagnostics.
+   411	    pub fn in_flight(&self) -> usize {
+   412	        self.active.count.load(Ordering::SeqCst)
+   413	    }
+   414	}
+   415	
+   416	/// Register `/compact` for every composed human-command adapter.
+   417	///
+   418	/// Exact port of the TypeScript `apply`: each invocation is detached onto the
+   419	/// runtime — matching promise semantics, where the operation progresses even
+   420	/// if the dispatching executor drops its interest — tracked in the active set
+   421	/// from synchronous invocation time until settlement in either branch, with
+   422	/// the result relayed through the returned future.
+   423	///
+   424	/// Must be called from within a Tokio runtime context; command dispatch is an
+   425	/// async surface in every embedding.
+   426	pub fn apply(
+   427	    registry: &mut dyn CommandsRegistry,
+   428	    compaction: Arc<dyn CompactionSeam>,
+   429	) -> Result<CommandCompact, anyhow::Error> {
+   430	    let active = Arc::new(ActiveOperations {
+   431	        count: AtomicUsize::new(0),
+   432	        idle: tokio::sync::Notify::new(),
+   433	        registration: Mutex::new(None),
+   434	    });
+   435	
+   436	    let handler_active = active.clone();
+   437	    let handler = move |invocation: CommandInvocation| -> CommandFuture {
+   438	        let compaction = compaction.clone();
+   439	        let active = handler_active.clone();
+   440	        // `active.add(operation)`: counted synchronously at invocation time,
+   441	        // before the operation is driven by anyone.
+   442	        active.enter();
+   443	        let (tx, rx) = tokio::sync::oneshot::channel();
+   444	        tokio::spawn(async move {
+   445	            let result = execute_compact(compaction.as_ref(), invocation).await;
+   446	            // Both branches retire without rethrowing: the outcome — expected
+   447	            // or unexpected — travels the result channel, never a panic.
+   448	            active.retire();
+   449	            // A dropped receiver means the dispatching executor lost interest;
+   450	            // the operation still completed and retired, matching the promise
+   451	            // settlement the TypeScript plugin observes.
+   452	            let _ = tx.send(result);
+   453	        });
+   454	        Box::pin(async move {
+   455	            match rx.await {
+   456	                Ok(result) => result,
+   457	                Err(_) => Err(anyhow::anyhow!(
+   458	                    "command-compact operation terminated before settling"
+   459	                )),
+   460	            }
+   461	        })
+   462	    };
+   463	
+   464	    let disposer = registry.register(CommandRegistration {
+   465	        definition_id: Some(CommandDefinitionId(COMPACT_DEFINITION_ID.to_string())),
+   466	        name: "compact".to_string(),
+   467	        description: "Compact older conversation history".to_string(),
+   468	        handler: Arc::new(handler),
+   469	    })?;
+   470	    *active
+   471	        .registration
+   472	        .lock()
+   473	        .expect("command-compact registration lock poisoned") = Some(disposer);
+   474	
+   475	    Ok(CommandCompact { active })
+   476	}
+   477	
+   478	#[cfg(test)]
+   479	mod tests {
+   480	    use super::*;

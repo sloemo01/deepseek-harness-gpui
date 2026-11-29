@@ -1,0 +1,104 @@
+    97	/// First non-empty detail from the (possibly partial) arguments, in key priority order.
+    98	pub fn live_tool_detail(call: &ToolCallBlock) -> String {
+    99	    let Some(args) = crate::conversation::records::partial_json_object(&call.args_raw) else {
+   100	        return String::new();
+   101	    };
+   102	    LIVE_TOOL_DETAIL_KEYS
+   103	        .iter()
+   104	        .filter_map(|k| args.get(*k).map(|v| detail_value(k, v)))
+   105	        .find(|d| !d.is_empty())
+   106	        .unwrap_or_default()
+   107	}
+   108	
+   109	/// Summarize calls (and nested PTC calls) of one process group.
+   110	pub fn summarize(calls: &[&ToolCallBlock], context_items: usize) -> ProcessActivitySummary {
+   111	    let mut summary = ProcessActivitySummary::default();
+   112	    fn bump(counts: &mut Vec<ProcessActivityCount>, kind: ProcessActivity) {
+   113	        match counts.iter_mut().find(|entry| entry.kind == kind) {
+   114	            Some(entry) => entry.count += 1,
+   115	            None => counts.push(ProcessActivityCount { kind, count: 1 }),
+   116	        }
+   117	    }
+   118	    fn walk(c: &ToolCallBlock, s: &mut ProcessActivitySummary) {
+   119	        let kind = activity(&c.name);
+   120	        bump(&mut s.counts, kind);
+   121	        if c.is_running() {
+   122	            s.running = Some(kind);
+   123	            s.preparing = matches!(c.phase, ToolPhase::Preparing);
+   124	            s.running_detail = live_tool_detail(c);
+   125	        }
+   126	        c.sub_calls.iter().for_each(|sub| walk(sub, s));
+   127	    }
+   128	    calls.iter().for_each(|c| walk(c, &mut summary));
+   129	    for _ in 0..context_items {
+   130	        bump(&mut summary.counts, ProcessActivity::Context);
+   131	    }
+   132	    // Stable sort keeps first-seen order among equal counts.
+   133	    summary.counts.sort_by(|a, b| b.count.cmp(&a.count));
+   134	    summary
+   135	}
+
+   137	/// Settled group title (`processTitle`).
+   138	pub fn process_title(summary: &ProcessActivitySummary, lang: &str) -> String {
+   139	    let labels: Vec<String> = summary
+   140	        .counts
+   141	        .iter()
+   142	        .take(3)
+   143	        .map(|entry| {
+   144	            t(
+   145	                lang,
+   146	                &format!("message.stepProcess.done.{}", entry.kind.key()),
+   147	                &[],
+   148	            )
+   149	        })
+   150	        .collect();
+   151	    let Some(first) = labels.first() else {
+   152	        return t(lang, "message.stepProcess.done.thinking", &[]);
+   153	    };
+   154	    let continuation = |label: &str| {
+   155	        let mut chars = label.chars();
+   156	        chars
+   157	            .next()
+   158	            .map(|c| c.to_lowercase().collect::<String>() + chars.as_str())
+   159	            .unwrap_or_default()
+   160	    };
+   161	    let Some(second) = labels.get(1) else {
+   162	        return first.clone();
+   163	    };
+   164	    if labels.len() == 2 {
+   165	        let prefix = t(lang, "message.stepProcess.sharedPrefix", &[]);
+   166	        let shared =
+   167	            !prefix.is_empty() && first.starts_with(&prefix) && second.starts_with(&prefix);
+   168	        let second = if shared {
+   169	            &second[prefix.len()..]
+   170	        } else {
+   171	            second.as_str()
+   172	        };
+   173	        return t(
+   174	            lang,
+   175	            "message.stepProcess.joinTwo",
+   176	            &[("first", first), ("second", &continuation(second))],
+   177	        );
+   178	    }
+   179	    let rest: Vec<String> = labels[1..].iter().map(|l| continuation(l)).collect();
+   180	    let title = std::iter::once(first.clone())
+   181	        .chain(rest)
+   182	        .collect::<Vec<_>>()
+   183	        .join(&t(lang, "message.stepProcess.comma", &[]));
+   184	    if summary.counts.len() > 3 {
+   185	        t(lang, "message.stepProcess.more", &[("title", &title)])
+   186	    } else {
+   187	        title
+   188	    }
+   189	}
+   190	
+   191	/// Live title while a call runs: `prepare.<kind>` while arguments stream, else `<kind>`.
+   192	pub fn running_title(summary: &ProcessActivitySummary, lang: &str) -> Option<String> {
+   193	    let kind = summary.running?;
+   194	    let key = if summary.preparing {
+   195	        format!("message.stepProcess.prepare.{}", kind.key())
+   196	    } else {
+   197	        format!("message.stepProcess.{}", kind.key())
+   198	    };
+   199	    Some(t(lang, &key, &[]))
+   200	}

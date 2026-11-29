@@ -1,0 +1,79 @@
+{
+  "lane": "workspace-ownership-race",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "static_source_method": "exact `git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path>` for Rust candidate; oracle read from /Users/devin/repos/deepseek-harness working tree",
+  "oracle_refs": {
+    "create_contract": [
+      "packages/api/session-controller/src/agent.ts:213-233 documents blank reuse, ordered same-id claims, ownership before preset resolution, and minted replacement when another owner writes the named session",
+      "packages/api/session-controller/src/agent.ts:333-380 observes before claiming, resumes with reuseSetup, mints on ApiSessionStartedSinceObserved or SessionAlreadyOwnedError without a live Agent",
+      "packages/api/session-controller/src/agent.ts:404-412 rechecks blankness inside pre-publication setup and records preset before publication",
+      "packages/api/session-controller/src/commands.ts:120-158 delegates session create to agents.createSession"
+    ],
+    "rename_contract": [
+      "packages/api/session-controller/src/commands.ts:202-218 resolves the owning Agent before renaming",
+      "packages/api/session-controller/src/agent.ts:187-209 maps SessionAlreadyOwnedError to RemoteError session/writer-held"
+    ],
+    "write_lease_contract": [
+      "packages/session/session-persistence-jsonl/src/lease.ts:90-115 acquires an exclusive kernel lock and verifies inode/device identity",
+      "packages/session/session-persistence-jsonl/src/lease.ts:118-134 releases by closing the descriptor and never removes the lock file",
+      "packages/session/session-persistence/README.md documents one write owner and writer-owned torn-tail recovery"
+    ]
+  },
+  "candidate_refs": {
+    "assembled_correct_plane_exists": [
+      "rust/crates/api/session-controller/src/units/u002/composition.rs:1-10 says desktop Host and web backend instantiate this production command root",
+      "rust/crates/api/session-controller/src/units/u002/composition.rs:95-120 exposes CommandPortAdapter.create delegating to SessionCommandController.create",
+      "rust/crates/api/session-controller/src/units/u002/commands.rs:302-343 delegates create to agents.create_session",
+      "rust/crates/api/session-controller/src/units/u002/commands.rs:417-425 resolves an Agent before rename",
+      "rust/crates/api/session-controller/src/units/u002/agent.rs:794-818 maps AlreadyOwned to session/writer-held"
+    ],
+    "production_bypass": [
+      "rust/apps/web/src/backend.rs:5419-5428 registers session/create directly to backend.session_create",
+      "rust/apps/web/src/backend.rs:5429-5438 registers session/rename directly to backend.session_rename",
+      "rust/apps/web/src/backend.rs:4418-4559 implements create through runtime.create_session/flush_session without Agent activation",
+      "rust/apps/web/src/backend.rs:4561-4578 implements rename through direct append_events without resolving an owning Agent",
+      "rust/apps/web/src/backend.rs:3467-3502 cold-resumes and flushes direct event appends"
+    ],
+    "blankness_publication_divergence": [
+      "rust/crates/api/session-controller/src/units/u002/agent.rs:620-640 calls host.resume_agent and only afterward checks host.is_blank; a nonblank agent has already been activated/published before the minted replacement decision",
+      "rust/crates/api/session-controller/src/units/u002/live.rs:880-920 activate_session attaches the session and registry publication; failure cleanup removes host maps but does not close the persistence write handle",
+      "rust/crates/api/session-controller/src/units/u002/live.rs:1121-1144 resumes persistence then activates the session"
+    ],
+    "kernel_lease": [
+      "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:1075-1130 opens/truncates session.lock, flock(LOCK_EX|LOCK_NB), and verifies inode/device identity",
+      "rust/crates/session/session-persistence/src/runtime.rs:create_session_with_seed/resume_session register LiveSession write attachments; crash releases the kernel flock by process death"
+    ]
+  },
+  "mechanical_comparison": [
+    {
+      "surface": "POSIX write lease primitive",
+      "result": "pass-static",
+      "evidence": "Rust uses nonblocking exclusive flock plus inode/device verification matching oracle open/stat/lock/inode logic closely enough for the same kernel-ownership semantics. Process death releases the kernel lock."
+    },
+    {
+      "surface": "same-process duplicate prevention",
+      "result": "mixed",
+      "evidence": "The correct controller has per-session ordering, and backend has a global async mutex, so the simple concurrent-create duplicate case should not duplicate. However production create bypasses Agent publication and therefore does not implement the oracle's full claim lifecycle."
+    },
+    {
+      "surface": "writer ownership routing",
+      "result": "fail-static",
+      "evidence": "The production generated endpoints bypass the assembled command controller even though that controller exists. Create never activates/publishes an Agent; rename never resolves one."
+    },
+    {
+      "surface": "writer-held error contract",
+      "result": "fail-static",
+      "evidence": "Correct controller maps AlreadyOwned to session/writer-held, but production rename goes through append_events and maps resume failures as session/unavailable before any controller mapping can run."
+    },
+    {
+      "surface": "blank reuse race",
+      "result": "fail-static",
+      "evidence": "Oracle rechecks blankness in pre-publication setup. Rust correct controller checks only after host.resume_agent returns, after activation/publication; production backend does not activate at all and can leave a resumed writer materialized when it decides to mint."
+    }
+  ],
+  "fleet40_overlap_assessment": {
+    "direct_defect_overlap": "none found in fleet40 artifacts for this lane's create/rename ownership routing",
+    "stale_or_incomplete_prior_conclusion": "fleet40 sync-session-multiclient marked writer ownership conflict mapping pass-static because u002 mapping exists. That conclusion is incomplete at this candidate: mapping exists, but production session/rename registration bypasses it.",
+    "classification_basis": "no evidence copied from fleet40; all candidate references above are exact-commit reads"
+  }
+}

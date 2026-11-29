@@ -1,0 +1,47 @@
+    50	export function Modal({
+    51	  open, onClose, title, closeLabel, description, children, footer, className, contentClassName,
+    52	  onKeyDownCapture, headless = false, backdropBlur = true, shortcutModal, tone,
+    53	}: ModalProps) {
+    54	  const dialog = useRef<HTMLDivElement>(null)
+    55	  useModalLayer(dialog, open, onClose)
+    56	
+    57	  if (!open) return null
+    58	
+    59	  return createPortal((
+    60	    <div className={css.root} role="presentation" onKeyDownCapture={onKeyDownCapture}>
+    61	      <div className={css.mask} style={backdropBlur ? undefined : { backdropFilter: 'none' }} aria-hidden="true" onClick={onClose} />
+    62	      <div
+    63	        ref={dialog}
+    64	        tabIndex={-1}
+    65	        data-shortcut-modal={shortcutModal}
+    66	        className={clsx(css.dialog, !headless && tone === 'warning' && css.warning, className)}
+    67	        role="dialog"
+    68	        aria-modal="true"
+    69	        aria-label={title}
+    70	      >
+    71	        {headless
+    72	          ? children
+    73	          : (
+    74	            <>
+    75	              <div className={clsx(css.content, contentClassName)}>
+    76	                <div className={css.header}>
+    77	                  <h2 className={css.title}>
+    78	                    {tone === 'warning' && <IconWarningOutlineRegular size={18} className={css.warningIcon} aria-hidden="true" />}
+    79	                    {title}
+    80	                  </h2>
+    81	                  <button type="button" className={css.close} aria-label={closeLabel} onClick={onClose}>
+    82	                    <IconCloseOutlineRegular size={14} />
+    83	                  </button>
+    84	                </div>
+    85	                {description !== undefined && description !== '' && (
+    86	                  <p className={css.description}>{description}</p>
+    87	                )}
+    88	                {children !== undefined && <div className={css.body}>{children}</div>}
+    89	              </div>
+    90	              {footer !== undefined && <div className={css.footer}>{footer}</div>}
+    91	            </>
+    92	          )}
+    93	      </div>
+    94	    </div>
+    95	  ), document.body)
+    96	}

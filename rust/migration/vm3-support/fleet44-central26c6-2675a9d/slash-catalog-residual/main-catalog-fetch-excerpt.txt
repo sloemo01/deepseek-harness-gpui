@@ -1,0 +1,121 @@
+        .detach();
+    }
+
+    fn remove_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+        if let Some(controller) = &self.composer_controller {
+            controller.release_draft_attachment(id);
+        }
+        self.composer_attachment_ids
+            .retain(|candidate| candidate != id);
+        self.composer_uploads.remove(id);
+        cx.notify();
+    }
+
+    fn retry_composer_upload(&mut self, id: &str, cx: &mut Context<Self>) {
+        let (Some(session_id), Some(controller)) = (
+            self.composer_attachment_session.clone(),
+            self.composer_controller.clone(),
+        ) else {
+            return;
+        };
+        controller.retry_file_upload(&session_id, id);
+        self.composer_uploads = controller.file_uploads().snapshot();
+        cx.notify();
+    }
+
+    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => return,
+            }
+        };
+        let key = session_id.as_str().to_owned();
+        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+            return;
+        }
+        self.command_catalog_loading.insert(key.clone());
+        cx.spawn(async move |this, cx| {
+            let result = client
+                .unary_args::<Vec<NativeCommandDescriptor>>(
+                    "commands/list",
+                    json!({ "agentId": session_id }),
+                )
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.command_catalog_loading.remove(&key);
+                match result {
+                    Ok(commands) => {
+                        this.command_catalog.insert(key, commands);
+                    }
+                    Err(error) => {
+                        this.command_catalog.insert(key, Vec::new());
+                        this.runtime.update(cx, |runtime, cx| {
+                            runtime.error = Some(error.to_string());
+                            cx.notify();
+                        });
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn ensure_skill_catalog(&mut self, cx: &mut Context<Self>) {
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => return,
+            }
+        };
+        let key = session_id.as_str().to_owned();
+        if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+            return;
+        }
+        self.skill_catalog_loading.insert(key.clone());
+        cx.spawn(async move |this, cx| {
+            let result = client
+                .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.skill_catalog_loading.remove(&key);
+                this.skill_catalog.insert(
+                    key,
+                    result.map(|catalog| catalog.skills).unwrap_or_default(),
+                );
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn replace_composer_span(
+        &mut self,
+        start: usize,
+        end: usize,
+        replacement: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let mut draft = self.composer_draft_text(cx);
+        if start > end
+            || end > draft.len()
+            || !draft.is_char_boundary(start)
+            || !draft.is_char_boundary(end)
+        {
+            return;
+        }
+        draft.replace_range(start..end, replacement);
+        let caret = start + replacement.len();
+        self.composer.update(cx, |bar, cx| {
+            bar.editor().update(cx, |input, cx| {
+                let mut next = Draft::new(&draft);
+                next.select_to(caret, false);
+                input.set_draft(next, cx);
+            });
+        });
+    }
+
+    fn adjudicate_composer_space(&mut self, draft: &str, cx: &mut Context<Self>) {

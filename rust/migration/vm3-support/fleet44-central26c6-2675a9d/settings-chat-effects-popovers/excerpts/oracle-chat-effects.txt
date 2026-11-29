@@ -1,0 +1,74 @@
+--- packages/client/ui-chat/src/client/apply.ts:162-227 @ oracle-worktree
+   162	  const chatSettings = ctx.configForms.get<ChatSettings>(CHAT_SETTINGS_NAMESPACE)
+   163	  const linkOpening = createSnapshotStore(chatSettings.getSnapshot().value?.linkOpening ?? DEFAULT_LINK_OPENING)
+   164	  ctx.effect(() => chatSettings.subscribe(() => {
+   165	    const accepted = chatSettings.getSnapshot().value?.linkOpening
+   166	    if (accepted !== undefined) linkOpening.set(accepted)
+   167	  }))
+   168	  ctx.inject(['sidebarRightTabs'], (scope) => {
+   169	    const tabs = scope.sidebarRightTabs
+   170	    const browserAvailable: ObservableSnapshot<boolean> = {
+   171	      getSnapshot: () => tabs.get('browser') !== undefined,
+   172	      subscribe: listener => tabs.subscribe(listener),
+   173	    }
+   174	    scope.slots.inject('settings.general.item', () => scope.slots.register({
+   175	      name: 'settings.general.item',
+   176	      id: 'link-opening',
+   177	      order: 17,
+   178	      locale: NS,
+   179	      inject: (): LinkOpeningRowInjected => ({
+   180	        hooks: { linkOpening, browserAvailable },
+   181	        setLinkOpening: (destination) => {
+   182	          linkOpening.set(destination)
+   183	          void chatSettings.set('linkOpening', destination).catch((_error: unknown) => {
+   184	            // The local choice remains usable when persistence is unavailable.
+   185	          })
+   186	        },
+   187	      }),
+   188	    }, LinkOpeningRow))
+   189	  })
+   190	  const transcriptView = new TranscriptViewPolicy(chatSettings, 'dshDesktop' in globalThis ? 'standard' : DEFAULT_TRANSCRIPT_VIEW_MODE)
+   191	  const presentation = derivePresentationPolicy(transcriptView.mode, transcriptView.collapseTiming, transcriptView.foldedReplies)
+   192	  const performancePolicy = new PerformanceUsagePolicy(chatSettings)
+   193	  ctx.effect(() => () => { transcriptView.dispose(); performancePolicy.dispose() })
+   194	  const performanceUsage = performancePolicy.mode
+   195	  registerChatNodeRenderers(ctx, performanceUsage, presentation)
+   196	  ctx.slots.registerFactory({
+   197	    name: 'conversation.chat.user.content', scope: 'session', locale: NS,
+   198	    children: { 'conversation.chat.user.images': { kind: 'single', scope: 'session' } },
+   199	  }, UserContent)
+   200	
+   201	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   202	    name: 'settings.general.item',
+   203	    id: 'performance-usage',
+   204	    order: 30,
+   205	    locale: NS,
+   206	    inject: (): PerformanceUsageRowInjected => ({
+   207	      hooks: { performanceUsage },
+   208	      setPerformanceUsage: (mode) => { performancePolicy.setMode(mode) },
+   209	    }),
+   210	  }, PerformanceUsageRow))
+   211	
+   212	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   213	    name: 'settings.general.item',
+   214	    id: 'transcript-view',
+   215	    order: 12,
+   216	    locale: NS,
+   217	    inject: (): TranscriptViewRowInjected => ({
+   218	      hooks: {
+   219	        transcriptView: transcriptView.mode,
+   220	        collapseTiming: transcriptView.collapseTiming,
+   221	        foldedReplies: transcriptView.foldedReplies,
+   222	      },
+   223	      setTranscriptView: (mode) => { transcriptView.setMode(mode) },
+   224	      setCollapseTiming: (timing) => { transcriptView.setCollapseTiming(timing) },
+   225	      setFoldedReplies: (replies) => { transcriptView.setFoldedReplies(replies) },
+   226	    }),
+   227	  }, TranscriptViewRow))
+--- packages/client/ui-chat/src/client/apply.ts:300-305 @ oracle-worktree
+   300	          openExternalLink: (url) => {
+   301	            if (linkOpening.getSnapshot() === 'sidebar' && ctx.get('sidebarRightTabs')?.get('browser') !== undefined) {
+   302	              ctx.sidebarRight.openTab('browser', { params: { url } })
+   303	            } else {
+   304	              window.open(url, '_blank', 'noopener,noreferrer')
+   305	            }

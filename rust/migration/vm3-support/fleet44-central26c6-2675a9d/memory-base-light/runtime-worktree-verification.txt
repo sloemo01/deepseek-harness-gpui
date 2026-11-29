@@ -1,0 +1,4 @@
+worktree_head=2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+worktree_status=0
+
+worktree_branch=vm3rem27/central7ee3-integration-validation

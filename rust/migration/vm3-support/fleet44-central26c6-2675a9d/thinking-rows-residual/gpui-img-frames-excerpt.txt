@@ -1,0 +1,91 @@
+   620	                    body
+   621	                }
+   622	                Resource::Embedded(path) => {
+   623	                    let data = asset_source.load(&path).ok().flatten();
+   624	                    if let Some(data) = data {
+   625	                        data.to_vec()
+   626	                    } else {
+   627	                        return Err(ImageCacheError::Asset(
+   628	                            format!("Embedded resource not found: {}", path).into(),
+   629	                        ));
+   630	                    }
+   631	                }
+   632	            };
+   633	
+   634	            let data = if let Ok(format) = image::guess_format(&bytes) {
+   635	                let data = match format {
+   636	                    ImageFormat::Gif => {
+   637	                        let decoder = GifDecoder::new(Cursor::new(&bytes))?;
+   638	                        let mut frames = SmallVec::new();
+   639	
+   640	                        for frame in decoder.into_frames() {
+   641	                            let mut frame = frame?;
+   642	                            // Convert from RGBA to BGRA.
+   643	                            for pixel in frame.buffer_mut().chunks_exact_mut(4) {
+   644	                                pixel.swap(0, 2);
+   645	                            }
+   646	                            frames.push(frame);
+   647	                        }
+   648	
+   649	                        frames
+   650	                    }
+   651	                    ImageFormat::WebP => {
+   652	                        let mut decoder = WebPDecoder::new(Cursor::new(&bytes))?;
+   653	
+   654	                        if decoder.has_animation() {
+   655	                            let _ = decoder.set_background_color(Rgba([0, 0, 0, 0]));
+   656	                            let mut frames = SmallVec::new();
+   657	
+   658	                            for frame in decoder.into_frames() {
+   659	                                let mut frame = frame?;
+   660	                                // Convert from RGBA to BGRA.
+   661	                                for pixel in frame.buffer_mut().chunks_exact_mut(4) {
+   662	                                    pixel.swap(0, 2);
+   663	                                }
+   664	                                frames.push(frame);
+   665	                            }
+   666	
+   667	                            frames
+   668	                        } else {
+   669	                            let mut data = DynamicImage::from_decoder(decoder)?.into_rgba8();
+   670	
+   671	                            // Convert from RGBA to BGRA.
+   672	                            for pixel in data.chunks_exact_mut(4) {
+   673	                                pixel.swap(0, 2);
+   674	                            }
+   675	
+   676	                            SmallVec::from_elem(Frame::new(data), 1)
+   677	                        }
+   678	                    }
+   679	                    _ => {
+   680	                        let mut data =
+   681	                            image::load_from_memory_with_format(&bytes, format)?.into_rgba8();
+   682	
+   683	                        // Convert from RGBA to BGRA.
+   684	                        for pixel in data.chunks_exact_mut(4) {
+   685	                            pixel.swap(0, 2);
+   686	                        }
+   687	
+   688	                        SmallVec::from_elem(Frame::new(data), 1)
+   689	                    }
+   690	                };
+   691	
+   692	                RenderImage::new(data)
+   693	            } else {
+   694	                let pixmap =
+   695	                    // TODO: Can we make svgs always rescale?
+   696	                    svg_renderer.render_pixmap(&bytes, SvgSize::ScaleFactor(SMOOTH_SVG_SCALE_FACTOR))?;
+   697	
+   698	                let mut buffer =
+   699	                    ImageBuffer::from_raw(pixmap.width(), pixmap.height(), pixmap.take()).unwrap();
+   700	
+   701	                for pixel in buffer.chunks_exact_mut(4) {
+   702	                    swap_rgba_pa_to_bgra(pixel);
+   703	                }
+   704	
+   705	                let mut image = RenderImage::new(SmallVec::from_elem(Frame::new(buffer), 1));
+   706	                image.scale_factor = SMOOTH_SVG_SCALE_FACTOR;
+   707	                image
+   708	            };
+   709	
+   710	            Ok(Arc::new(data))

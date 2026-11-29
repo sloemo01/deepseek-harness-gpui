@@ -1,0 +1,46 @@
+   490	                                .group_hover(group, |style| style.visible())
+   491	                                .child(triangle),
+   492	                        ),
+   493	                )
+   494	                .child(truncated(title.clone()).flex_1())
+   495	        }
+   496	        NavigationRow::WorkspaceChoice {
+   497	            title,
+   498	            detail,
+   499	            selected,
+   500	            ..
+   501	        } => root
+   502	            .child(leading_slot().child(icon("folder-close").size(SLOT_WIDTH)))
+   503	            .child(
+   504	                div()
+   505	                    .flex()
+   506	                    .flex_1()
+   507	                    .min_w_0()
+   508	                    .items_center()
+   509	                    .gap(px(4.0))
+   510	                    .child(truncated(title.clone()))
+   511	                    .children(detail.clone().map(|detail| {
+   512	                        truncated(detail)
+   513	                            .max_w(relative(0.5))
+   514	                            .text_color(p.alias_label_tertiary)
+   515	                    })),
+   516	            )
+   517	            .child(leading_slot().children(selected.then(|| icon("check-outline").size(14.0)))),
+   518	        NavigationRow::Session { title, row, .. } => root
+   519	            .child(
+   520	                leading_slot().children(
+   521	                    (!row.blank && !row.archived)
+   522	                        .then(|| activity_marker(row.activity, cx))
+   523	                        .flatten(),
+   524	                ),
+   525	            )
+   526	            .child(
+   527	                truncated(title.clone())
+   528	                    .flex_1()
+   529	                    .mr(px(6.0))
+   530	                    .text_color(if row.archived {
+   531	                        p.alias_label_caption
+   532	                    } else {
+   533	                        p.alias_label_primary
+   534	                    }),
+   535	            )

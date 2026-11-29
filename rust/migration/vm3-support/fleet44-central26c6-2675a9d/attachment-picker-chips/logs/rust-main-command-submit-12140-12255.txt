@@ -1,0 +1,116 @@
+ 12140	                    .get(session_id.as_str())
+ 12141	                    .and_then(|commands| resolve_native_command(typed_name, commands))
+ 12142	                    .cloned()
+ 12143	                    .map(|claim| (client.clone(), claim))
+ 12144	            }) else {
+ 12145	                return false;
+ 12146	            };
+ 12147	            (claim.0, session_id, claim.1)
+ 12148	        };
+ 12149	        if claim.input.is_none() {
+ 12150	            return false;
+ 12151	        }
+ 12152	        let accepts_attachments = claim.input.as_ref().is_some_and(|input| input.attachments);
+ 12153	        if !accepts_attachments && !self.composer_attachment_ids.is_empty() {
+ 12154	            let text = cx
+ 12155	                .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+ 12156	                .to_string();
+ 12157	            self.runtime.update(cx, |runtime, cx| {
+ 12158	                runtime.error = Some(text);
+ 12159	                cx.notify();
+ 12160	            });
+ 12161	            return true;
+ 12162	        }
+ 12163	        let args = separator
+ 12164	            .map(|index| trimmed[index..].trim_start())
+ 12165	            .unwrap_or("");
+ 12166	        let line = if args.is_empty() {
+ 12167	            format!("/{} ", claim.name)
+ 12168	        } else {
+ 12169	            format!("/{} {}", claim.name, args)
+ 12170	        };
+ 12171	        let submitted_draft = trimmed.to_owned();
+ 12172	        let attachment_ids = self.composer_attachment_ids.clone();
+ 12173	        let submitted_attachment_ids = attachment_ids.clone();
+ 12174	        let controller = self.composer_controller.clone();
+ 12175	        cx.spawn(async move |this, cx| {
+ 12176	            let serialized = if attachment_ids.is_empty() {
+ 12177	                Ok(Vec::new())
+ 12178	            } else if let Some(controller) = controller {
+ 12179	                controller
+ 12180	                    .serialize_draft_attachments(&attachment_ids)
+ 12181	                    .await
+ 12182	                    .map(|result| {
+ 12183	                        result
+ 12184	                            .attachments
+ 12185	                            .into_iter()
+ 12186	                            .map(|attachment| {
+ 12187	                                serde_json::to_value(attachment).unwrap_or(Value::Null)
+ 12188	                            })
+ 12189	                            .collect::<Vec<_>>()
+ 12190	                    })
+ 12191	            } else {
+ 12192	                Err(
+ 12193	                    "conversation.serializeDraftAttachments: attachment store is unavailable"
+ 12194	                        .to_owned(),
+ 12195	                )
+ 12196	            };
+ 12197	            let outcome = match serialized {
+ 12198	                Ok(attachments) => client
+ 12199	                    .unary_args::<Option<Value>>(
+ 12200	                        "commands/execute",
+ 12201	                        json!({
+ 12202	                            "agentId": session_id,
+ 12203	                            "line": line.clone(),
+ 12204	                            "submittedAttachments": attachments,
+ 12205	                        }),
+ 12206	                    )
+ 12207	                    .await
+ 12208	                    .map_err(|error| error.to_string())
+ 12209	                    .and_then(|value| {
+ 12210	                        let Some(value) = value else {
+ 12211	                            return Err(format!("unknown or malformed command: {line}"));
+ 12212	                        };
+ 12213	                        if value
+ 12214	                            .get("result")
+ 12215	                            .and_then(|result| result.get("kind"))
+ 12216	                            .and_then(Value::as_str)
+ 12217	                            == Some("error")
+ 12218	                            && !submitted_attachment_ids.is_empty()
+ 12219	                        {
+ 12220	                            Err(value
+ 12221	                                .get("result")
+ 12222	                                .and_then(|result| result.get("text"))
+ 12223	                                .and_then(Value::as_str)
+ 12224	                                .unwrap_or("Command failed")
+ 12225	                                .to_owned())
+ 12226	                        } else {
+ 12227	                            Ok(())
+ 12228	                        }
+ 12229	                    }),
+ 12230	                Err(error) => Err(error),
+ 12231	            };
+ 12232	            let _ = this.update(cx, |this, cx| {
+ 12233	                match outcome {
+ 12234	                    Ok(()) => {
+ 12235	                        if this.composer_draft_text(cx).trim() == submitted_draft {
+ 12236	                            this.composer.update(cx, |bar, cx| {
+ 12237	                                bar.editor().update(cx, |input, cx| {
+ 12238	                                    input.set_draft(Draft::new(""), cx);
+ 12239	                                });
+ 12240	                            });
+ 12241	                        }
+ 12242	                        this.release_composer_attachment_ids(&submitted_attachment_ids);
+ 12243	                        this.composer_claim = None;
+ 12244	                    }
+ 12245	                    Err(error) => {
+ 12246	                        this.runtime.update(cx, |runtime, cx| {
+ 12247	                            runtime.error = Some(error);
+ 12248	                            cx.notify();
+ 12249	                        });
+ 12250	                    }
+ 12251	                }
+ 12252	                cx.notify();
+ 12253	            });
+ 12254	        })
+ 12255	        .detach();

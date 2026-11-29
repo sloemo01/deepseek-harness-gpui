@@ -1,0 +1,86 @@
+  1510	                    }),
+  1511	                };
+  1512	            }
+  1513	            () = tokio::time::sleep(Duration::from_millis(25)) => {}
+  1514	        }
+  1515	    }
+  1516	}
+  1517	
+  1518	#[async_trait]
+  1519	impl FileUploadProvider for GpuiFileUploadProvider {
+  1520	    async fn upload(
+  1521	        &self,
+  1522	        session_id: &str,
+  1523	        file: DraftFile,
+  1524	        name: Option<String>,
+  1525	        cancellation: UploadCancellation,
+  1526	        progress: dsh_client_ui_conversation::units::u119a::UploadProgress,
+  1527	    ) -> UploadOutcome {
+  1528	        let callback: dsh_client_file_upload::units::u167a::ProgressCallback =
+  1529	            Arc::new(move |update| progress(update.loaded, update.total));
+  1530	        let work = Box::pin(self.runtime.upload(
+  1531	            UploadSessionId::new(session_id),
+  1532	            UploadData::Blob(bytes::Bytes::from(file.bytes)),
+  1533	            name,
+  1534	            None,
+  1535	            Some(callback),
+  1536	        ));
+  1537	        settle_upload(work, cancellation).await.map(|value| {
+  1538	            dsh_client_ui_conversation::units::u119a::UploadReceipt {
+  1539	                receipt_id: value.receipt_id.as_str().to_owned(),
+  1540	                file: Some(
+  1541	                    dsh_client_ui_conversation::units::u119a::slots::FileAttachmentRef {
+  1542	                        attachment_id: value.file.attachment_id.as_str().to_owned(),
+  1543	                        name: Some(value.file.name),
+  1544	                        bytes: value.file.bytes,
+  1545	                    },
+  1546	                ),
+  1547	            }
+  1548	        })
+  1549	    }
+  1550	
+  1551	    async fn upload_image(
+  1552	        &self,
+  1553	        session_id: &str,
+  1554	        file: DraftFile,
+  1555	        media_type: dsh_client_ui_conversation::units::u119a::slots::ImageMediaType,
+  1556	        name: Option<String>,
+  1557	        cancellation: UploadCancellation,
+  1558	        progress: dsh_client_ui_conversation::units::u119a::UploadProgress,
+  1559	    ) -> UploadOutcome {
+  1560	        let upload_media = match media_type.as_str() {
+  1561	            "image/png" => dsh_client_file_upload::units::u167a::ImageMediaType::Png,
+  1562	            "image/jpeg" => dsh_client_file_upload::units::u167a::ImageMediaType::Jpeg,
+  1563	            "image/webp" => dsh_client_file_upload::units::u167a::ImageMediaType::Webp,
+  1564	            _ => dsh_client_file_upload::units::u167a::ImageMediaType::Gif,
+  1565	        };
+  1566	        let callback: dsh_client_file_upload::units::u167a::ProgressCallback =
+  1567	            Arc::new(move |update| progress(update.loaded, update.total));
+  1568	        let work = Box::pin(self.runtime.upload_image(
+  1569	            UploadSessionId::new(session_id),
+  1570	            bytes::Bytes::from(file.bytes),
+  1571	            upload_media,
+  1572	            name,
+  1573	            None,
+  1574	            Some(callback),
+  1575	        ));
+  1576	        settle_upload(work, cancellation).await.map(|value| {
+  1577	            dsh_client_ui_conversation::units::u119a::UploadReceipt {
+  1578	                receipt_id: value.receipt_id.as_str().to_owned(),
+  1579	                file: None,
+  1580	            }
+  1581	        })
+  1582	    }
+  1583	}
+  1584	
+  1585	#[derive(Clone, Debug, serde::Deserialize)]
+  1586	#[serde(rename_all = "camelCase")]
+  1587	struct NativeSkillEntry {
+  1588	    name: String,
+  1589	    description: String,
+  1590	    model_invocable: bool,
+  1591	}
+  1592	
+  1593	#[derive(Clone, Debug, serde::Deserialize)]
+  1594	struct NativeSkillCatalog {
+  1595	    skills: Vec<NativeSkillEntry>,

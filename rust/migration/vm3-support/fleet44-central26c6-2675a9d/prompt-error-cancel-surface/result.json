@@ -1,0 +1,89 @@
+{
+  "lane": "prompt-error-cancel-surface",
+  "status": "fail",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "validation_head": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "integration_central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "candidate_commit_timestamp": "2026-11-28T21:19:30-08:00",
+  "oracle": {
+    "repository": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "references": [
+      "packages/api/session-controller/src/client/sessions/session.ts:378-388",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447",
+      "packages/client/ui-conversation/src/client/apply.ts:262-265",
+      "packages/api/session-controller/tests/session.client.spec.ts:918-927,1151-1156,1312-1318",
+      "packages/client/ui-conversation/tests/input-bar.client.spec.tsx:2123-2134"
+    ]
+  },
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet44-runtime/build-manifest.json",
+    "manifest_candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+    "binary_mtime": "2026-11-29T05:19:43.028807+00:00",
+    "binary_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "binary_sha256_verified": true,
+    "launched_at": "2026-11-29T05:25:44Z",
+    "screenshot_times": {
+      "00-launch": "2026-11-29T05:25:53Z",
+      "01-typed": "2026-11-29T05:25:58Z",
+      "02-after-submit": "2026-11-29T05:26:07Z"
+    },
+    "lock": "acquired and released by lane pid 33098; prior dead-pid stale locks documented in logs/runtime-lock.log; no active lock stolen",
+    "result": "launch smoke passed; submit probe was inconclusive because backend/workspace was not ready and no failure surface was exercised",
+    "process_cleanup": "GUI terminated; child dead; isolated profile removed"
+  },
+  "defect_count": 1,
+  "defects": [
+    {
+      "id": "PE-CANCEL-1",
+      "severity": "major",
+      "classification": "residual",
+      "fleet40_overlap": [
+        "stop-click-cancel/SCC-1",
+        "double-escape-cancel/D3"
+      ],
+      "title": "promptError composer surface is unwired and cancel failures are misrouted to transcript rows",
+      "rust_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:608-632 stores prompt_error op Stop (partial pass)",
+        "zero hits for prompt_error/PromptError under rust/apps at 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+        "rust/apps/dsh-gpui/src/main.rs:18887-18888 hardcodes notice/toast to None",
+        "rust/apps/dsh-gpui/src/main.rs:13360-13369 writes cancel failure to runtime.error",
+        "rust/apps/dsh-gpui/src/main.rs:19779-19784 appends runtime.error as transcript Row::Error",
+        "rust/crates/api/session-controller/src/units/u003/wire.rs:126-129 formats Display as code: message rather than oracle message (code)",
+        "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57-125 is present but has no app caller"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71 reads promptError",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141 announces transient toast copy message (code)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447 renders keyed fading Toast",
+        "packages/client/ui-conversation/src/client/apply.ts:262-265 treats promptError as the stop failure surface"
+      ],
+      "reproduction": "Force session/cancel or subagents/interruptByUser to return a business failure and invoke Stop during a running turn. Oracle: transient composer toast `<message> (<code>)`, no transcript error row. Candidate: composer toast can never appear because InputBarFacts.toast is hardcoded None; failure is written to runtime.error and rendered as a transcript Row::Error.",
+      "runtime_evidence": "No decisive runtime surface reproduction; static exact-source path is direct. Fresh binary launch smoke is in runtime/00-launch.png."
+    }
+  ],
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "artifacts": [
+    "result.json",
+    "evidence.md",
+    "commands.log",
+    "pass-fail-matrix.json",
+    "excerpts/rust-candidate.txt",
+    "excerpts/oracle.txt",
+    "logs/static-grep.log",
+    "logs/binary-verification.json",
+    "logs/build-manifest.snapshot.json",
+    "logs/runtime-lock.log",
+    "runtime/00-launch.png",
+    "runtime/01-typed.png",
+    "runtime/02-after-submit.png",
+    "runtime/timestamps.log",
+    "run-runtime-probe.sh",
+    "ui-driver.swift",
+    "window-info.swift"
+  ],
+  "summary": "Residual fleet40 defect: object-layer cancel failure correctly records promptError op=stop, but GPUI never consumes promptError, hardcodes composer toast to None, and instead routes cancel failure text into runtime.error rendered as a permanent transcript Row::Error. Fresh candidate binary hashes matched and the GUI launched; runtime surface reproduction was inconclusive due backend/workspace readiness, so the fail verdict rests on direct exact-source routing evidence."
+}

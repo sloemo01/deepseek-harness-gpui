@@ -1,0 +1,71 @@
+{"action": "lock_busy", "owner": "lane=memory-payload-node-attribution;pid=36056;acquired=2026-11-29T05:26:37Z;", "utc": "2026-11-29T05:28:25.171266Z"}
+{"action": "lock_busy", "owner": "lane=memory-payload-node-attribution;pid=36056;acquired=2026-11-29T05:26:37Z;", "utc": "2026-11-29T05:28:30.176281Z"}
+{"action": "lock_busy", "owner": "lane=memory-payload-node-attribution;pid=36056;acquired=2026-11-29T05:26:37Z;", "utc": "2026-11-29T05:28:35.183044Z"}
+{"action": "lock_busy", "owner": "lane=memory-payload-node-attribution;pid=36056;acquired=2026-11-29T05:26:37Z;", "utc": "2026-11-29T05:28:40.188228Z"}
+{"action": "lock_busy", "owner": "lane=runtime-smoke-version-preview;pid=42204;acquired=2026-11-29T05:28:43.478090Z;", "utc": "2026-11-29T05:28:45.188492Z"}
+{"action": "lock_busy", "owner": "lane=runtime-smoke-version-preview;pid=42204;acquired=2026-11-29T05:28:43.478090Z;", "utc": "2026-11-29T05:28:50.193828Z"}
+{"action": "lock_busy", "owner": "lane=runtime-smoke-version-preview;pid=42204;acquired=2026-11-29T05:28:43.478090Z;", "utc": "2026-11-29T05:28:55.205139Z"}
+{"action": "lock_busy", "owner": "lane=runtime-smoke-version-preview;pid=42204;acquired=2026-11-29T05:28:43.478090Z;", "utc": "2026-11-29T05:29:00.210704Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual;pid=27126;acquired=2026-11-29T05:29:00Z;", "utc": "2026-11-29T05:29:05.214593Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual;pid=27126;acquired=2026-11-29T05:29:00Z;", "utc": "2026-11-29T05:29:10.220008Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual;pid=27126;acquired=2026-11-29T05:29:00Z;", "utc": "2026-11-29T05:29:15.225487Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual;pid=27126;acquired=2026-11-29T05:29:00Z;", "utc": "2026-11-29T05:29:20.233668Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual;pid=27126;acquired=2026-11-29T05:29:00Z;", "utc": "2026-11-29T05:29:25.238994Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual;pid=27126;acquired=2026-11-29T05:29:00Z;", "utc": "2026-11-29T05:29:30.246319Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual;pid=27126;acquired=2026-11-29T05:29:00Z;", "utc": "2026-11-29T05:29:35.261941Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;", "utc": "2026-11-29T05:29:40.267464Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;", "utc": "2026-11-29T05:29:45.272637Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;", "utc": "2026-11-29T05:29:50.277848Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;", "utc": "2026-11-29T05:29:55.290650Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;", "utc": "2026-11-29T05:30:00.295920Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;", "utc": "2026-11-29T05:30:05.301304Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;", "utc": "2026-11-29T05:30:10.306354Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;", "utc": "2026-11-29T05:30:15.311658Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;", "utc": "2026-11-29T05:30:20.316820Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;", "utc": "2026-11-29T05:30:25.325002Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;", "utc": "2026-11-29T05:30:30.326132Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=42995;acquired=2026-11-29T05:29:37.958135Z;", "utc": "2026-11-29T05:30:35.331348Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=46005;acquired=2026-11-29T05:30:38.363217Z;", "utc": "2026-11-29T05:30:40.338700Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=46005;acquired=2026-11-29T05:30:38.363217Z;", "utc": "2026-11-29T05:30:45.350841Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=46005;acquired=2026-11-29T05:30:38.363217Z;", "utc": "2026-11-29T05:30:50.351066Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=46005;acquired=2026-11-29T05:30:38.363217Z;", "utc": "2026-11-29T05:30:55.356176Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=46005;acquired=2026-11-29T05:30:38.363217Z;", "utc": "2026-11-29T05:31:00.361285Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=46005;acquired=2026-11-29T05:30:38.363217Z;", "utc": "2026-11-29T05:31:05.363965Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=46005;acquired=2026-11-29T05:30:38.363217Z;", "utc": "2026-11-29T05:31:10.365831Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=46005;acquired=2026-11-29T05:30:38.363217Z;", "utc": "2026-11-29T05:31:15.371211Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=46005;acquired=2026-11-29T05:30:38.363217Z;", "utc": "2026-11-29T05:31:20.373898Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=46005;acquired=2026-11-29T05:30:38.363217Z;", "utc": "2026-11-29T05:31:25.378298Z"}
+{"action": "lock_busy", "owner": "lane=composer-submit-draft-paste;pid=46902;acquired=2026-11-29T05:31:27.371688Z;", "utc": "2026-11-29T05:31:30.383422Z"}
+{"action": "lock_busy", "owner": "lane=settings-chat-effects-popovers;pid=46918;acquired=2026-11-29T05:31:32Z;", "utc": "2026-11-29T05:31:35.390080Z"}
+{"action": "lock_busy", "owner": "lane=settings-chat-effects-popovers;pid=46918;acquired=2026-11-29T05:31:32Z;", "utc": "2026-11-29T05:31:40.394253Z"}
+{"action": "lock_busy", "owner": "lane=settings-chat-effects-popovers;pid=46918;acquired=2026-11-29T05:31:32Z;", "utc": "2026-11-29T05:31:45.399375Z"}
+{"action": "lock_busy", "owner": "lane=settings-chat-effects-popovers;pid=46918;acquired=2026-11-29T05:31:32Z;", "utc": "2026-11-29T05:31:50.401106Z"}
+{"action": "lock_busy", "owner": "lane=terminal-basic-lifecycle-residual;pid=46970;acquired=2026-11-29T05:31:52Z;", "utc": "2026-11-29T05:31:55.406320Z"}
+{"action": "lock_busy", "owner": "lane=terminal-basic-lifecycle-residual;pid=46970;acquired=2026-11-29T05:31:52Z;", "utc": "2026-11-29T05:32:00.411506Z"}
+{"action": "lock_busy", "owner": "lane=terminal-basic-lifecycle-residual;pid=46970;acquired=2026-11-29T05:31:52Z;", "utc": "2026-11-29T05:32:05.416571Z"}
+{"action": "lock_busy", "owner": "lane=terminal-basic-lifecycle-residual;pid=46970;acquired=2026-11-29T05:31:52Z;", "utc": "2026-11-29T05:32:10.421723Z"}
+{"action": "lock_busy", "owner": "lane=choose-workspace-picker pid=31380 token=1795929904943470000;acquired=2026-11-29T05:32:12.021065Z;", "utc": "2026-11-29T05:32:15.426851Z"}
+{"action": "lock_busy", "owner": "lane=choose-workspace-picker pid=31380 token=1795929904943470000;acquired=2026-11-29T05:32:12.021065Z;", "utc": "2026-11-29T05:32:20.432359Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect;pid=49931;acquired=2026-11-29T05:32:24.332691Z;", "utc": "2026-11-29T05:32:25.437506Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect;pid=49931;acquired=2026-11-29T05:32:24.332691Z;", "utc": "2026-11-29T05:32:30.443529Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect;pid=49931;acquired=2026-11-29T05:32:24.332691Z;", "utc": "2026-11-29T05:32:35.445477Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect;pid=49931;acquired=2026-11-29T05:32:24.332691Z;", "utc": "2026-11-29T05:32:40.450679Z"}
+{"action": "lock_busy", "owner": "lane=commands-catalog-residual;pid=51738;acquired=2026-11-29T05:32:41Z;", "utc": "2026-11-29T05:32:45.452363Z"}
+{"action": "lock_busy", "owner": "lane=composer-submit-draft-paste;pid=51054;acquired=2026-11-29T05:32:49.618980Z;", "utc": "2026-11-29T05:32:50.457811Z"}
+{"action": "lock_busy", "owner": "lane=composer-submit-draft-paste;pid=51054;acquired=2026-11-29T05:32:49.618980Z;", "utc": "2026-11-29T05:32:55.462996Z"}
+{"action": "lock_busy", "owner": "lane=composer-submit-draft-paste;pid=51054;acquired=2026-11-29T05:32:49.618980Z;", "utc": "2026-11-29T05:33:00.468096Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual;pid=45251;acquired=2026-11-29T05:33:04Z;", "utc": "2026-11-29T05:33:05.473250Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual;pid=45251;acquired=2026-11-29T05:33:04Z;", "utc": "2026-11-29T05:33:10.475375Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=51887;acquired=2026-11-29T05:33:11.082146Z;", "utc": "2026-11-29T05:33:15.482803Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=51887;acquired=2026-11-29T05:33:11.082146Z;", "utc": "2026-11-29T05:33:20.489443Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=51887;acquired=2026-11-29T05:33:11.082146Z;", "utc": "2026-11-29T05:33:25.490410Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual;pid=51887;acquired=2026-11-29T05:33:11.082146Z;", "utc": "2026-11-29T05:33:30.495602Z"}
+{"action": "lock_busy", "owner": "lane=commands-catalog-residual;pid=53605;acquired=2026-11-29T05:33:33Z;", "utc": "2026-11-29T05:33:35.625827Z"}
+{"action": "lock_busy", "owner": "lane=commands-catalog-residual;pid=53605;acquired=2026-11-29T05:33:33Z;", "utc": "2026-11-29T05:33:40.650579Z"}
+{"action": "lock_busy", "owner": "lane=streaming-autoscroll-residual pid=53808 acquired=2026-11-29T05:33:41Z;", "utc": "2026-11-29T05:33:45.655105Z"}
+{"action": "lock_busy", "owner": "lane=streaming-autoscroll-residual pid=53808 acquired=2026-11-29T05:33:41Z;", "utc": "2026-11-29T05:33:50.660420Z"}
+{"action": "lock_busy", "owner": "lane=streaming-autoscroll-residual pid=53808 acquired=2026-11-29T05:33:41Z;", "utc": "2026-11-29T05:33:55.661956Z"}
+{"action": "lock_busy", "owner": "lane=streaming-autoscroll-residual pid=53808 acquired=2026-11-29T05:33:41Z;", "utc": "2026-11-29T05:34:00.663640Z"}
+{"action": "lock_busy", "owner": "lane=streaming-autoscroll-residual pid=53808 acquired=2026-11-29T05:33:41Z;", "utc": "2026-11-29T05:34:05.669086Z"}
+{"action": "lock_busy", "owner": "lane=streaming-autoscroll-residual pid=53808 acquired=2026-11-29T05:33:41Z;", "utc": "2026-11-29T05:34:10.674245Z"}
+{"action": "lock_busy", "owner": "lane=streaming-autoscroll-residual pid=53808 acquired=2026-11-29T05:33:41Z;", "utc": "2026-11-29T05:34:15.679683Z"}

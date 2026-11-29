@@ -1,0 +1,41 @@
+    35	    browser: { readonly url?: string }
+    36	  }
+    37	}
+    38	
+    39	/** Required Browser services. */
+    40	export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs']
+    41	
+    42	/** Register the Browser type, localized guide entry, body, and title. */
+    43	export function apply(ctx: Context): void {
+    44	  const namespace = 'sidebarBrowser'
+    45	  const t = ctx.locale.bind(namespace)
+    46	  ctx.inject(['shortcuts'], (ctx) => {
+    47	    ctx.effect(() => ctx.shortcuts.register({
+    48	      id: 'browser.new' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['browser', 'new browser tab'],
+    49	      defaults: {
+    50	        'desktop:macos': { code: 'KeyT', modifiers: ['primary'] },
+    51	        'desktop:windows': { code: 'KeyT', modifiers: ['primary'] },
+    52	        'desktop:linux': { code: 'KeyT', modifiers: ['primary'] },
+    53	        'web:macos': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+    54	        'web:windows': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+    55	      },
+    56	      // Each tab plugin owns its command's availability, localized refusal, and tab kind.
+    57	      /* jscpd:ignore-start */
+    58	      regions: ['page', 'editable', 'terminal'], modals: [],
+    59	      resolve: ({ target: element }) => {
+    60	        const target = ctx.sidebarRight.commandTarget(element)
+    61	        if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
+    62	        return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('browser', target) } }
+    63	      },
+    64	      /* jscpd:ignore-end */
+    65	    }), 'ui-sidebar-browser: shortcut')
+    66	  })
+    67	  const store = createBrowserStore()
+    68	  const openTabs = ctx.sidebarRight.openTabs
+    69	  const carrier = (globalThis as typeof globalThis & {
+    70	    dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }
+    71	  }).dshDesktop
+    72	  const desktop = carrier?.protocolVersion === 1 ? carrier.browser : undefined
+    73	  ctx.effect(() => ctx.locale.register(namespace, { zh, en, ja, es, fr, de, ru, pt }), 'ui-sidebar-browser.copy')
+    74	  ctx.effect(() => ctx.sidebarRightTabs.register({ ...browserDefinition(t), keepMounted: desktop !== undefined }), 'ui-sidebar-browser.type')
+    75	  const installFrames = (scope: Context, factory: (sessionId: BrowserBodyProps['sessionId']) => BrowserPageFactory): void => {

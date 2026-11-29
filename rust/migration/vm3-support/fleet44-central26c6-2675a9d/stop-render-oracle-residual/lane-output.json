@@ -1,0 +1,9 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "status": "fail",
+  "summary": "4 defects at candidate 2675a9da: (1) stop buttons render stop-fill artwork (11x11 rounded path, rx~1) instead of oracle-exact rect x3 y3 w10 h10 rx3 — the exact composer-stop-exact glyph exists in the registry but is never used, so fleet40's pass-stop-shape was a stale incorrect pass; (2) primary-state logic diverges — primary_disabled substitutes cancel_denied for oracle stopAction===undefined and the independent stop hardcodes disabled=false; (3) stop tooltips omit the stopKeys double-Escape shortcut keycaps the oracle renders; (4) no aria/keyboard semantics — click-only divs, no focus/Enter/Space activation, no aria-label/aria-busy. Passes: primaryStops derivation, interruptible rule, cancel_denied render gating, keepFocus propagation, stop-click wiring. fleet40 overlap: promptError toast defect residual (toast: None still hardcoded main.rs:18888); double-escape shell binding, primary info-fill token, and disabled/sending opacity are FIXED at candidate. Validation static-mechanical against git show of exact candidate; binary sha256 verified matching manifest but no GUI launch (all checks source-decidable; runtime lock left uncontended).",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/stop-render-oracle-residual",
+  "defect_count": 4,
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "binary_built_at": "2026-11-29T05:19:43Z"
+}

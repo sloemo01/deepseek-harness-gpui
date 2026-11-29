@@ -1,0 +1,20 @@
+--- rust/apps/dsh-gpui/src/main.rs 19772,19790 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+ 19772	                };
+ 19773	                compaction_bindings.push(Some(CompactionRowBinding {
+ 19774	                    available,
+ 19775	                    interaction,
+ 19776	                    open,
+ 19777	                }));
+ 19778	            }
+ 19779	            if let Some(error) = runtime_error {
+ 19780	                transcript_rows.push(Row::Error {
+ 19781	                    seq: 0,
+ 19782	                    text: error,
+ 19783	                });
+ 19784	                compaction_bindings.push(None);
+ 19785	            }
+ 19786	            let workflow_rows: Vec<_> = workflow_nodes
+ 19787	                .iter()
+ 19788	                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())
+ 19789	                .collect();
+ 19790	            let chat_row_count = transcript_rows.len();

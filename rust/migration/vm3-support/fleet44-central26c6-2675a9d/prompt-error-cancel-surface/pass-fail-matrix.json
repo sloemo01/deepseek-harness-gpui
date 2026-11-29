@@ -1,0 +1,58 @@
+[
+  {
+    "check": "object-layer cancel failure publishes promptError op=stop",
+    "status": "pass-static",
+    "oracle": "packages/api/session-controller/src/client/sessions/session.ts:378-388",
+    "rust": "rust/crates/api/session-controller/src/units/u003/session.rs:608-632",
+    "evidence": "exact candidate stores PromptError { op: Stop, error } and marks dirty on Err"
+  },
+  {
+    "check": "composer reads Session.promptError",
+    "status": "fail",
+    "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71",
+    "rust": "zero hits for prompt_error/PromptError under rust/apps at candidate; InputBarFacts construction uses toast: None at rust/apps/dsh-gpui/src/main.rs:18887-18888",
+    "evidence": "composer never consumes the object-layer state"
+  },
+  {
+    "check": "ordinary cancel failure announced as transient composer toast with message (code)",
+    "status": "fail",
+    "oracle": "InputBar.tsx:123-141 and Toast render 437-447; input-bar.client.spec.tsx:2123-2134",
+    "rust": "copy helper rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57-75 is dead in apps; toast fact hardcoded None",
+    "evidence": "no user-visible composer announcement can occur"
+  },
+  {
+    "check": "promptError remains transient surface rather than permanent transcript content",
+    "status": "fail",
+    "oracle": "apply.ts:262-265 swallows stop rejection because promptError is the surface; no transcript row is appended",
+    "rust": "cancel_active_session writes failure into runtime.error at main.rs:13360-13369 and conversation appends runtime_error as Row::Error at main.rs:19779-19784",
+    "evidence": "cancel failure is misrouted to the transcript"
+  },
+  {
+    "check": "failure copy shape at the surface",
+    "status": "fail",
+    "oracle": "`${error.message} (${error.code})` at InputBar.tsx:138-140",
+    "rust": "shell uses error.to_string(); session wire Display is `code: message` at u003/wire.rs:126-129, and in any case it is rendered in the wrong surface",
+    "evidence": "even the transcript copy shape does not match the oracle toast copy"
+  },
+  {
+    "check": "successful cancel leaves no promptError/error surface",
+    "status": "pass-static",
+    "oracle": "session.client.spec.ts:1312-1318",
+    "rust": "cancel_active_session only writes runtime.error in the failure branch at main.rs:13366-13372",
+    "evidence": "success path does not publish an error"
+  },
+  {
+    "check": "fresh binary launch smoke",
+    "status": "pass-runtime-smoke",
+    "oracle": "not applicable",
+    "rust": "dsh-gpui sha256 da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8 matched fleet44 manifest; process launched at 2026-11-29T05:25:44Z",
+    "evidence": "runtime/00-launch.png"
+  },
+  {
+    "check": "runtime submit/cancel-surface reproduction",
+    "status": "inconclusive",
+    "oracle": "not applicable",
+    "rust": "initial automated probe happened before backend/workspace readiness; typed text was not admitted and no failure surface was exercised",
+    "evidence": "runtime/01-typed.png and runtime/02-after-submit.png; static exact-source evidence remains decisive"
+  }
+]

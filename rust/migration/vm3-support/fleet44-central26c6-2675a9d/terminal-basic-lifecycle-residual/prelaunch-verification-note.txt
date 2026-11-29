@@ -1,0 +1,12 @@
+Pre-launch verification shell output captured before Host launch (the stat timestamp label Z was produced by the requested format but macOS stat used local UTC-8 time; exact epoch verification is in binary-verification.json):
+
+$ shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53  /Users/devin/dsh-fleet44-runtime/dsh
+da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8  /Users/devin/dsh-fleet44-runtime/dsh-gpui
+$ stat -f '%N %Sm %z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+/Users/devin/dsh-fleet44-runtime/dsh 2026-11-28T21:19:42Z 59587392
+/Users/devin/dsh-fleet44-runtime/dsh-gpui 2026-11-28T21:19:43Z 57649424
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-11-29T05:20:35Z
+
+Host launch was later requested at 2026-11-29T05:31:52Z (logs/host1-launch-requested-at.txt).

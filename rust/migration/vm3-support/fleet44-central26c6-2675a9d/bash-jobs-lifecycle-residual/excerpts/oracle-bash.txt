@@ -1,0 +1,332 @@
+--- oracle packages/shell/tool-bash/src/index.ts:426-435 ---
+  426	        timeoutMs: {
+  427	          type: 'number',
+  428	          description: promote
+  429	            ? 'Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.'
+  430	            : 'Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry.',
+  431	        },
+  432	        workdir: { type: 'string', description: 'Working directory for this command. Defaults to the session workspace; a relative path is resolved against it.' },
+  433	        ...background ? {
+  434	          run_in_background: { type: 'boolean' as const, description: 'Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.' },
+  435	        } : {},
+--- oracle packages/shell/tool-bash/src/index.ts:514-520 ---
+  514	        render: (_args, value) => [{
+  515	          type: 'text',
+  516	          text: value.kind === 'background'
+  517	            ? `started background job ${value.jobId}`
+  518	            : value.kind === 'promoted'
+  519	              ? renderPromoted(value)
+  520	              : renderResult(value as { kind: 'foreground' } & ShellRunResult, escalationModes),
+--- oracle packages/shell/tool-bash/src/index.ts:528-540 ---
+  528	        const approvedMode = args.sandbox_permissions !== undefined && args.justification !== undefined
+  529	          ? await approveBashEscalation(args.sandbox_permissions, args.justification, exec, standingPolicy)
+  530	          : undefined
+  531	        const policy = approvedMode === undefined
+  532	          ? standingPolicy
+  533	          : { ...(standingPolicy as SandboxExecutionPolicy), mode: approvedMode }
+  534	        const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+  535	        const workdir = resolveWorkdir(args.workdir, cwd)
+  536	        const dshEnv = ctx.shellEnv.collect(exec)
+  537	        const request: ShellExecRequest = {
+  538	          command: args.command,
+  539	          ...workdir !== undefined ? { workdir } : {},
+  540	          ...args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {},
+--- oracle packages/shell/shell-env/src/index.ts:174-205 ---
+  174	      values[DSH_SESSION_ID_KEY] = execution.agent.session.header.id
+  175	    }
+  176	    const profile = this.ctx.get('profileContext')
+  177	    if (profile !== undefined) {
+  178	      values[DSH_PROFILE_KEY] = profile.name
+  179	      values[DSH_PROFILE_DIR_KEY] = profile.dir
+  180	      values[DSH_INSTALL_DIR_KEY] = dirname(profile.installAnchor)
+  181	    }
+  182	
+  183	    for (const contributor of [...this.contributors.values()].sort((left, right) => left.name.localeCompare(right.name))) {
+  184	      const resolved = contributor.resolve(execution)
+  185	      for (const [rawKey, value] of Object.entries(resolved)) {
+  186	        const key = rawKey as DshEnvironmentKey
+  187	        if (!Object.hasOwn(contributor.variables, key)) {
+  188	          throw new ShellEnvError(`bash env contributor "${contributor.name}" returned undeclared key "${key}"`, 'SHELL_ENV_CONTRIBUTION_INVALID')
+  189	        }
+  190	        if (typeof value !== 'string') {
+  191	          throw new ShellEnvError(
+  192	            `bash env contributor "${contributor.name}" returned a non-string value for "${key}"`,
+  193	            'SHELL_ENV_CONTRIBUTION_INVALID',
+  194	          )
+  195	        }
+  196	        values[key] = value
+  197	      }
+  198	    }
+  199	
+  200	    return Object.freeze(Object.fromEntries(Object.entries(values).sort(([left], [right]) => left.localeCompare(right))))
+  201	  }
+  202	
+  203	  // TODO(bash-env-list-builtins): Include registry-owned built-ins before diagnostics,
+  204	  // prompt, or UI code treats list() as an exhaustive environment catalog.
+  205	  /**
+--- oracle packages/shell/bash-local/src/index.ts:100-106 ---
+  100	  static Config = z.object({
+  101	    cwd: z.string().volatile(),
+  102	    timeoutMs: z.number().default(120_000).volatile(),
+  103	    maxTimeoutMs: z.number().default(600_000).volatile(),
+  104	    maxOutputBytes: z.number().default(64_000).volatile(),
+  105	    maxSpillBytes: z.number().default(DEFAULT_MAX_SPILL_BYTES).volatile(),
+  106	    graceMs: z.number().default(DEFAULT_GRACE_MS).volatile(),
+--- oracle packages/shell/bash-local/src/index.ts:154-168 ---
+  154	    stdoutMaxBytes: number,
+  155	    signal: AbortSignal | undefined,
+  156	  ): SubprocessSpawnSpec {
+  157	    const collect = (maxBytes: number): SubprocessCollect =>
+  158	      ({ maxBytes, spill: { maxBytes: this.config.maxSpillBytes.get() } })
+  159	    return {
+  160	      argv,
+  161	      cwd: spec.workdir,
+  162	      stdio: {
+  163	        stdin: spec.stdin !== undefined ? { data: spec.stdin } : 'ignore',
+  164	        stdout: collect(stdoutMaxBytes),
+  165	        stderr: collect(this.config.maxOutputBytes.get()),
+  166	      },
+  167	      graceMs: this.config.graceMs.get(),
+  168	      signal,
+
+--- oracle packages/shell/tool-bash/src/index.ts:303-338 ---
+  303	  const bashTool = (jobs: JobRegistry | undefined): ToolDefinition => {
+  304	    const background = jobs !== undefined
+  305	    const promote = background && promoteOnTimeout
+  306	    /** Register the command as a job; the process spawns inside the starter, after admission. */
+  307	    const startJob = (registry: JobRegistry, args: BashToolArgs, exec: ToolExecution, spec: ShellExecSpec): StartedJob => {
+  308	      let proc: ShellExecution | undefined
+  309	      let stopped: string | undefined
+  310	      let hooks: ProcessJobHooks | undefined
+  311	      const id = registry.start({
+  312	        kind: 'bash',
+  313	        label: args.command,
+  314	        toolCall: { callId: exec.callId, rootCallId: exec.rootCallId },
+  315	        ...exec.agent ? { owner: exec.agent.id } : {},
+  316	        output: processSources(() => proc),
+  317	        run: () => {
+  318	          const job = processJob(
+  319	            async (signal) => {
+  320	              proc = await ctx.shell.execute({ ...spec, signal })
+  321	              return proc
+  322	            },
+  323	            started => processOutcome(started, escalationModes),
+  324	          )
+  325	          hooks = job
+  326	          return {
+  327	            done: job.done,
+  328	            // A kill from outside this call (the human's, a parallel job_kill)
+  329	            // reaches the process here; its reason is what the model reads.
+  330	            cancel: (reason) => {
+  331	              stopped = reason
+  332	              job.cancel(reason)
+  333	            },
+  334	          }
+  335	        },
+  336	      })
+  337	      return { id, process: () => proc, stopped: () => stopped, failure: () => hooks?.failure() }
+  338	    }
+--- oracle packages/shell/tool-bash/src/index.ts:339-397 ---
+  339	    /** Wait on a registered foreground command until it settles or the timeout passes. */
+  340	    const waitOnJob = async (registry: JobRegistry, attached: StartedJob, exec: ToolExecution, spec: ShellExecSpec) => {
+  341	      const owner = exec.agent?.id
+  342	      const timeoutMs = spec.timeoutMs
+  343	      /**
+  344	       * Stop the job on this call's own account and stay on it until it
+  345	       * settles, so the settlement is `awaited` and no completion notice
+  346	       * follows a result this call already carries; the record then leaves
+  347	       * with the call, as the model never saw the id.
+  348	       */
+  349	      const stop = async (reason: string): Promise<JobView> => {
+  350	        registry.kill(attached.id, owner, reason)
+  351	        const settled = await registry.wait(attached.id, timeoutMs, owner)
+  352	        if (settled.status !== 'running' && settled.status !== 'stopping') registry.remove(attached.id, owner)
+  353	        return settled
+  354	      }
+  355	      let view: JobView
+  356	      try {
+  357	        view = await registry.wait(attached.id, timeoutMs, owner, exec.signal)
+  358	      } catch {
+  359	        // A wait on the caller's own live job rejects only for the caller's
+  360	        // abort: the model's call is over, so the command goes with it, as
+  361	        // under the deadline kill.
+  362	        await stop('tool call aborted')
+  363	        throw toolAborted()
+  364	      }
+  365	      if ((view.status === 'running' || view.status === 'stopping') && attached.process() === undefined) {
+  366	        // The wait expired while preparation still ran: nothing is running
+  367	        // to keep, so this is the deadline's preparation timeout, with the
+  368	        // settled empty result the executor's own deadline would have given.
+  369	        await stop('timed out during preparation')
+  370	        return {
+  371	          kind: 'foreground' as const,
+  372	          cwd: spec.workdir,
+  373	          exitCode: null,
+  374	          signal: null,
+  375	          timedOut: true,
+  376	          aborted: false,
+  377	          timeoutMs,
+  378	          stdout: { text: '', truncated: false },
+  379	          stderr: { text: '', truncated: false },
+  380	          ...spec.sandboxPolicy !== undefined ? { sandbox: { mode: spec.sandboxPolicy.mode, denied: false } } : {},
+  381	        }
+  382	      }
+  383	      if (view.status === 'running' || view.status === 'stopping') {
+  384	        // The wait timed out: the job keeps running. One consuming read seeds
+  385	        // the result with the output so far, so `job_output` continues exactly
+  386	        // where this result stops.
+  387	        const read = registry.read(attached.id, owner)
+  388	        return {
+  389	          kind: 'promoted' as const,
+  390	          cwd: spec.workdir,
+  391	          jobId: attached.id,
+  392	          timeoutMs,
+  393	          output: renderJobRead(
+  394	            ringDelta(read.chunks), read.lossy, read.job.output.spillPaths ?? [], attached.process()?.sandbox, escalationModes,
+  395	          ),
+  396	        }
+  397	      }
+--- oracle packages/shell/tool-bash/src/index.ts:544-568 ---
+  544	        if (args.run_in_background === true) {
+  545	          if (jobs === undefined) {
+  546	            throw new ToolContextUnavailableError('background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs')
+  547	          }
+  548	          // The caller owns cancellation until ctx.jobs commits detached ownership.
+  549	          if (exec.signal.aborted) throw toolAborted()
+  550	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+  551	          return { kind: 'background' as const, jobId: startJob(jobs, args, exec, spec).id, cwd: spec.workdir }
+  552	        }
+  553	        // A foreground call is a job the tool waits on, so the command is
+  554	        // visible and killable from the moment it starts and outlives the wait
+  555	        // when the timeout passes. Admission refused at the start (the owner's
+  556	        // job limit, no controller) runs the command under the deadline kill
+  557	        // instead, exactly as a composition without a registry does.
+  558	        if (jobs !== undefined && promote) {
+  559	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+  560	          let attached: StartedJob | undefined
+  561	          try {
+  562	            attached = startJob(jobs, args, exec, spec)
+  563	          } catch (error) {
+  564	            ctx.logger.warn(`bash: job registration refused, running in the foreground with the timeout kill instead: ${String(error)}`)
+  565	          }
+  566	          if (attached !== undefined) return waitOnJob(jobs, attached, exec, spec)
+  567	        }
+  568	        const spec = ctx.shell.resolve({ ...request, signal: exec.signal })
+
+--- oracle packages/shell/tool-bash/src/background.ts:43-64 ---
+   43	/**
+   44	 * Map a settled background process onto the generic job-outcome vocabulary:
+   45	 * `killed` stays `killed` (detail: the signal when one is known), everything
+   46	 * else is `completed` with the exit code as detail. A nonzero command exit is
+   47	 * reported, not failed, exactly like the foreground rendering. Sandbox facts
+   48	 * join the detail, since a job's terminal reason is the one line every
+   49	 * reader — the model's status line, the roster row — shows.
+   50	 * @param proc - the settled process handle.
+   51	 * @param escalationModes - escalation targets advertised by this composition.
+   52	 * @returns the outcome for the `ctx.jobs` registration.
+   53	 */
+   54	export function processOutcome(proc: ShellProcess, escalationModes: readonly SandboxMode[] = []): JobOutcome {
+   55	  // TODO(background-infrastructure-outcome): widen ShellProcess with an explicit
+   56	  // infrastructure-failure outcome, then map it to job `failed`. Restricted
+   57	  // runner failures expose sandbox.runnerFailed, but unconfined spawn failures
+   58	  // still alias a signal-less kill; real nonzero command exits must remain
+   59	  // `completed`.
+   60	  const base: JobOutcome = proc.status === 'killed'
+   61	    ? { status: 'killed', detail: proc.signal !== null ? `signal: ${proc.signal}` : 'killed before exit' }
+   62	    : { status: 'completed', detail: `exit code: ${proc.exitCode ?? 0}`, exitCode: proc.exitCode ?? 0 }
+   63	  const notes = sandboxNotes(proc.sandbox, escalationModes)
+   64	  return notes.length === 0 ? base : { ...base, detail: `${base.detail}; ${notes.join(' ')}` }
+--- oracle packages/shell/tool-bash/src/background.ts:67-86 ---
+   67	/**
+   68	 * The process's non-consuming stream readers as registry pull sources. They
+   69	 * bind lazily because the process is spawned inside the starter, after the
+   70	 * registry admitted the job; a read before the spawn yields nothing, and the
+   71	 * pump keeps the model's consuming cursor untouched. A rejected spawn's
+   72	 * stderr reader carries the provider's `subprocess failed before reporting an
+   73	 * outcome: …` note.
+   74	 * @param proc - the started process's observed streams, once the starter has spawned it.
+   75	 * @returns one source per stream, stdout first.
+   76	 */
+   77	export function processSources(proc: () => Pick<ShellProcess, 'observed'> | undefined): JobOutputSource[] {
+   78	  const source = (channel: 'stdout' | 'stderr'): JobOutputSource => ({
+   79	    channel,
+   80	    read: (fromByte) => {
+   81	      const live = proc()
+   82	      return live === undefined ? { text: '', nextOffset: fromByte, lossy: false } : live.observed[channel].readFrom(fromByte)
+   83	    },
+   84	  })
+   85	  return [source('stdout'), source('stderr')]
+   86	}
+
+--- oracle packages/shell/tool-bash/src/index.ts:440-510 ---
+  440	            description: sandboxPermissionsDescription('command'),
+  441	          },
+  442	          justification: {
+  443	            type: 'string' as const,
+  444	            description: 'Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. '
+  445	              + 'Use the language of the user’s current request.',
+  446	          },
+  447	        } : {},
+  448	      },
+  449	      output: {
+  450	        schema: {
+  451	          oneOf: [
+  452	            {
+  453	              type: 'object',
+  454	              additionalProperties: false,
+  455	              properties: BACKGROUND_OUTPUT_PROPERTIES,
+  456	            },
+  457	            {
+  458	              type: 'object',
+  459	              additionalProperties: false,
+  460	              properties: {
+  461	                kind: { type: 'string', required: true, const: 'promoted' },
+  462	                cwd: { type: 'string', required: true },
+  463	                jobId: { type: 'string', required: true },
+  464	                timeoutMs: { type: 'number', required: true },
+  465	                output: { type: 'string', required: true },
+  466	              },
+  467	            },
+  468	            {
+  469	              type: 'object',
+  470	              additionalProperties: false,
+  471	              properties: {
+  472	                kind: { type: 'string', required: true, const: 'foreground' },
+  473	                cwd: { type: 'string', required: true },
+  474	                exitCode: { required: true, oneOf: [{ type: 'integer' }, { type: 'null' }] },
+  475	                signal: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
+  476	                timedOut: { type: 'boolean', required: true },
+  477	                aborted: { type: 'boolean', required: true },
+  478	                stopped: { type: 'string' },
+  479	                timeoutMs: { type: 'number', required: true },
+  480	                stdout: {
+  481	                  type: 'object',
+  482	                  additionalProperties: false,
+  483	                  required: true,
+  484	                  properties: {
+  485	                    text: { type: 'string', required: true },
+  486	                    truncated: { type: 'boolean', required: true },
+  487	                    spillPath: { type: 'string' },
+  488	                  },
+  489	                },
+  490	                stderr: {
+  491	                  type: 'object',
+  492	                  additionalProperties: false,
+  493	                  required: true,
+  494	                  properties: {
+  495	                    text: { type: 'string', required: true },
+  496	                    truncated: { type: 'boolean', required: true },
+  497	                    spillPath: { type: 'string' },
+  498	                  },
+  499	                },
+  500	                sandbox: {
+  501	                  type: 'object',
+  502	                  additionalProperties: false,
+  503	                  properties: {
+  504	                    mode: { type: 'string', required: true },
+  505	                    denied: { type: 'boolean', required: true },
+  506	                    enforcement: { type: 'string' },
+  507	                    runnerFailed: { type: 'boolean' },
+  508	                  },
+  509	                },
+  510	              },

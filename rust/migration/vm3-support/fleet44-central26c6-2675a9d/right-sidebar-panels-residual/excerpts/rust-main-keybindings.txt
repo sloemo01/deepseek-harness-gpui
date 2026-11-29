@@ -1,0 +1,37 @@
+ 20961	/// Startup keymap. Escape is deliberately absent: matching gpui actions are
+ 20962	/// dispatched before key-event listeners, so a CloseDrawer binding consumes the
+ 20963	/// fixed Conversation stop sequence before capture routing can observe it.
+ 20964	fn initial_shell_key_bindings() -> Vec<KeyBinding> {
+ 20965	    vec![
+ 20966	        KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 20967	        KeyBinding::new("secondary-n", NewSession, None),
+ 20968	        KeyBinding::new("tab", FocusNext, None),
+ 20969	        KeyBinding::new("shift-tab", FocusPrevious, None),
+ 20970	        KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 20971	        KeyBinding::new("ctrl-`", NewTerminal, None),
+ 20972	        KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 20973	        KeyBinding::new("cmd-q", Quit, None),
+ 20974	    ]
+ 20975	}
+ 20976	
+ 20977	fn shell_key_bindings(command_keys: bool) -> Vec<KeyBinding> {
+ 20978	    let mut bindings = Vec::new();
+ 20979	    if command_keys {
+ 20980	        bindings.extend([
+ 20981	            KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 20982	            KeyBinding::new("secondary-n", NewSession, None),
+ 20983	        ]);
+ 20984	    }
+ 20985	    bindings.extend([
+ 20986	        KeyBinding::new("tab", FocusNext, None),
+ 20987	        KeyBinding::new("shift-tab", FocusPrevious, None),
+ 20988	    ]);
+ 20989	    if command_keys {
+ 20990	        bindings.extend([
+ 20991	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 20992	            KeyBinding::new("secondary-t", NewTerminal, None),
+ 20993	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 20994	        ]);
+ 20995	    }
+ 20996	    bindings.push(KeyBinding::new("cmd-q", Quit, None));
+ 20997	    bindings

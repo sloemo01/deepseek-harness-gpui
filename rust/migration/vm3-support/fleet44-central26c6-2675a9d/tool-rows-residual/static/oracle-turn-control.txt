@@ -1,0 +1,208 @@
+    14	  const open = !turnProcess.foldable || turnProcess.open
+    15	  const turn = node.location.kind === 'turn' || node.location.kind === 'step'
+    16	    ? node.location.turn
+    17	    : undefined
+    18	  if (turn?.status !== 'closed') return null
+    19	  const canCollapse = turnProcess.foldable && turnProcess.hasContent && !turnProcessAlwaysOpen(node)
+    20	  const reason = turn.end?.data.reason.kind
+    21	  const stopped = reason === 'aborted' || reason === 'interrupted'
+    22	  const elapsedMs = turn.start === undefined || turn.end === undefined ? undefined
+    23	    : Math.max(1000, turn.end.time - turn.start.time)
+    24	  const duration = elapsedMs === undefined || stopped || reason === 'error' ? undefined
+    25	    : formatRunDuration(elapsedMs, t)
+    26	  // Other end reasons retain elapsed time; only stops and failure replace it.
+    27	  const label = stopped ? t('message.stopped')
+    28	    : reason === 'error' ? t('message.turnProcess.failed')
+    29	      : duration === undefined ? t('message.turnProcess.worked')
+    30	        : t('message.turnProcess.took')
+    31	  const announcement = stopped ? t('message.stopped')
+    32	    : reason === 'error' ? t('message.turnProcess.failed')
+    33	      : t('message.turnProcess.worked')
+    34	  return (
+    35	    <>
+    36	      <span className={a11yCss.visuallyHidden} role="status" aria-live="polite" aria-atomic="true">{announcement}</span>
+    37	      <button
+    38	        type="button"
+    39	        className={css.root}
+    40	        data-open={open || undefined}
+    41	        data-turn-process={node.data.turn}
+    42	        data-turn-process-messages={node.data.messageCount}
+    43	        data-turn-process-tool-calls={node.data.toolCallCount}
+    44	        data-turn-process-subagents={node.data.subagentCount}
+    45	        disabled={!canCollapse}
+    46	        aria-expanded={turnProcess.hasContent ? open : undefined}
+    47	        onClick={(event) => {
+    48	          event.currentTarget.focus()
+    49	          turnProcess.setOpen(!open)
+    50	        }}
+    51	      >
+    52	        <span className={css.label}>
+    53	          {label}
+    54	          {duration?.map((part, index) => (
+    55	            <span key={index} className={part.numeric ? css.durationNumber : undefined}>{part.text}</span>
+    56	          ))}
+    57	        </span>
+    58	        {canCollapse && <IconChevronDownOutlineRegular className={css.chevron} />}
+    59	      </button>
+    60	    </>
+
+     1	.root {
+     2	  box-sizing: border-box;
+     3	  display: flex;
+     4	  align-items: center;
+     5	  width: 100%;
+     6	  min-width: 0;
+     7	  height: calc(33px + var(--dsh-content-font-delta, 0px));
+     8	  padding: 0 0 8px;
+     9	  border: none;
+    10	  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+    11	  background: none;
+    12	  color: var(--dsw-alias-label-tertiary);
+    13	  font: inherit;
+    14	  font-size: var(--dsh-content-font-size, 14px);
+    15	  cursor: pointer;
+    16	  text-align: left;
+    17	  transition: color 100ms ease;
+    18	}
+    19	
+    20	.root:disabled {
+    21	  cursor: default;
+    22	}
+    23	
+    24	@media (hover: hover) {
+    25	  .root:hover:not(:disabled) {
+    26	    color: var(--dsw-alias-label-secondary);
+    27	  }
+    28	}
+    29	
+    30	.chevron {
+    31	  flex: none;
+    32	  width: 14px;
+    33	  height: 14px;
+    34	  margin-left: 4px;
+    35	  color: inherit;
+    36	  transition: transform 100ms ease;
+    37	}
+    38	
+    39	.root[data-open] .chevron {
+    40	  transform: rotate(180deg);
+    41	}
+    42	
+    43	.label {
+    44	  min-width: 0;
+    45	  overflow: hidden;
+    46	  font-size: inherit;
+    47	  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+    48	  text-overflow: ellipsis;
+    49	  white-space: nowrap;
+    50	}
+    51	
+    52	.durationNumber {
+    53	  font-family: var(--ds-font-family-code);
+    54	  font-variant-numeric: tabular-nums;
+    55	}
+    56	
+    57	@media (prefers-reduced-motion: reduce) {
+    58	  .root,
+    59	  .chevron {
+    60	    transition: none;
+    61	  }
+    62	}
+
+     1	/** Bind independent disclosure state to a Chat seat's reset source. */
+     2	import { useCallback, useState, useSyncExternalStore } from 'react'
+     3	import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+     4	import type { UseDisclosure } from '../contract/slots.ts'
+     5	
+     6	/**
+     7	 * Own one initially collapsed disclosure without an external subscription.
+     8	 * @param version - reset generation; unchanged generations retain local open state.
+     9	 * @returns the open state, an explicit setter, and a toggle action.
+    10	 */
+    11	export function useDisclosure(version = 0): ReturnType<UseDisclosure> {
+    12	  const [expandedVersion, setExpandedVersion] = useState<number | null>(null)
+    13	  const expanded = expandedVersion === version
+    14	  const setExpanded = useCallback((open: boolean) => {
+    15	    setExpandedVersion(open ? version : null)
+    16	  }, [version])
+    17	  const toggle = useCallback(() => {
+    18	    setExpandedVersion(previous => previous === version ? null : version)
+    19	  }, [version])
+    20	  return { expanded, setExpanded, toggle }
+    21	}
+    22	
+    23	/**
+    24	 * Bind a Hook without subscribing until a component calls it.
+    25	 * @param reset - stable source whose version advances when the seat is hidden by its Turn.
+    26	 * @returns a Hook with independent open state for each invocation.
+    27	 */
+    28	export function bindDisclosure(reset: ObservableSnapshot<number>): UseDisclosure {
+    29	  const subscribe = (listener: () => void) => reset.subscribe(listener)
+    30	  const getSnapshot = () => reset.getSnapshot()
+    31	  return function useBoundDisclosure() {
+    32	    const version = useSyncExternalStore(subscribe, getSnapshot)
+    33	    return useDisclosure(version)
+    34	  }
+    35	}
+
+# ChatNodeSeat foldable/hasContent derivation
+    99	  const foldable = processWindowReady
+   100	    && (liveProcess || processMember || ownsDisclosure)
+   101	  const turnProcess = useMemo(() => processSpec === undefined
+   102	    ? undefined
+   103	    : {
+   104	      spec: processSpec,
+   105	      foldable,
+   106	      hasContent: !interleavedInput && (processSpec.inlineReasoning || (keepReplies
+   107	        ? processPresentation?.hasNonReplyProcess === true
+   108	        : processPresentation?.hasExternalProcess === true)),
+   109	      open: processOpen,
+   110	      setOpen,
+   111	    }, [
+   112	    foldable, interleavedInput, keepReplies, processOpen, processSpec,
+   113	    processPresentation?.hasExternalProcess, processPresentation?.hasNonReplyProcess, setOpen,
+   114	  ])
+
+# ChatNodeSeat inner-disclosure reset evidence
+   115	  const controllerInactive = routedNode?.kind === 'turn-process'
+   116	    && foldCompleted && !foldable
+   117	  const processHidden = controllerInactive || (foldable && processMember && !processOpen)
+   118	  const revealProcess = useCallback(() => {
+   119	    if (processMember) setOpen(true)
+   120	  }, [processMember, setOpen])
+   121	  const wrapperRef = useGroupAction(processHidden, revealProcess)
+   122	  const [disclosureReset] = useState(() => createSnapshotStore(0))
+   123	  const turnData = turnDataOf(routedNode)
+   124	  const hookContext = useMemo<ChatNodeHookContext>(
+   125	    () => ({ turnData, disclosureReset, useGroupAction }), [turnData, disclosureReset, useGroupAction],
+   126	  )
+   127	  useEffect(() => {
+   128	    if (processMember && processHidden && wrapperRef.current !== null && hiddenOrCollapsing(wrapperRef.current)) {
+   129	      disclosureReset.set(disclosureReset.getSnapshot() + 1)
+   130	    }
+   131	  }, [processMember, processHidden, wrapperRef, disclosureReset])
+
+# Oracle elapsed duration fragments
+    48	 * Build elapsed-time fragments for both live and completed Turn labels.
+    49	 * @param ms - elapsed milliseconds; negatives clamp to zero and fractions floor.
+    50	 * @param t - translate seat supplying units and their trailing spacing.
+    51	 * @returns numbers and localized units in display order, without leading zeros;
+    52	 * minutes start at 60 seconds and hours at 60 minutes.
+    53	 */
+    54	export function formatRunDuration(ms: number, t: RunDurationTranslate): RunDurationPart[] {
+    55	  const total = Math.max(0, Math.floor(ms / 1000))
+    56	  const hours = Math.floor(total / 3600)
+    57	  const minutes = Math.floor(total / 60) % 60
+    58	  const seconds = total % 60
+    59	  const parts: RunDurationPart[] = []
+    60	  if (hours > 0) parts.push({ text: String(hours), numeric: true }, { text: t('duration.hourUnit'), numeric: false })
+    61	  if (total >= 60) parts.push({ text: String(minutes), numeric: true }, { text: t('duration.minuteUnit'), numeric: false })
+    62	  parts.push({ text: String(seconds), numeric: true }, { text: t('duration.secondUnit'), numeric: false })
+    63	  return parts
+    64	}
+    65	
+    66	/**
+    67	 * Decode-throughput figure: whole tokens from ten up, one decimal below.
+    68	 * @param tps - Tokens per second.
+    69	 * @returns Display number without unit.
+    70	 */

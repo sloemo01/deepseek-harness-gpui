@@ -1,0 +1,87 @@
+{
+  "generated_at": "2026-11-29T05:33:26.240035+00:00",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "method": "exact git show source plus targeted lexical/structural checks; full context in candidate-source-excerpts.txt",
+  "checks": [
+    {
+      "id": "S1",
+      "fact": "Row::Reasoning carries running",
+      "expected_for_parity": true,
+      "observed": false,
+      "status": "fail",
+      "evidence": "transcript.rs:92-96"
+    },
+    {
+      "id": "S2",
+      "fact": "browser reasoning projection preserves row.status",
+      "expected_for_parity": true,
+      "observed": false,
+      "status": "fail",
+      "evidence": "transcript.rs:555-560"
+    },
+    {
+      "id": "S3",
+      "fact": "production reasoning renderer hard-codes running=false",
+      "expected_for_parity": false,
+      "observed": true,
+      "status": "fail",
+      "evidence": "transcript.rs:1629"
+    },
+    {
+      "id": "S4",
+      "fact": "reasoning row invokes shared text_shimmer",
+      "expected_for_parity": true,
+      "observed": true,
+      "status": "partially fixed but inactive in production",
+      "evidence": "reasoning.rs:178-183,201-206"
+    },
+    {
+      "id": "S5",
+      "fact": "text_shimmer uses translated opposed sweep/highlight masks",
+      "expected_for_parity": true,
+      "observed": false,
+      "status": "fail",
+      "evidence": "controls.rs:524-557"
+    },
+    {
+      "id": "S6",
+      "fact": "process row fold filter has terminal-reason always-open exception",
+      "expected_for_parity": true,
+      "observed": false,
+      "status": "fail",
+      "evidence": "main.rs:19597-19627"
+    },
+    {
+      "id": "S7",
+      "fact": "running renderer accepts paused/connection state",
+      "expected_for_parity": true,
+      "observed": false,
+      "status": "fail",
+      "evidence": "running.rs:45-65"
+    },
+    {
+      "id": "S8",
+      "fact": "running whale uses an APNG frame extractor or animated mask equivalent",
+      "expected_for_parity": true,
+      "observed": false,
+      "status": "fail",
+      "evidence": "running.rs:28-39 plus gpui img decoder excerpt"
+    },
+    {
+      "id": "S9",
+      "fact": "flat transcript filter consumes transcriptView/collapseTiming/foldedReplies policy",
+      "expected_for_parity": true,
+      "observed": false,
+      "status": "fail",
+      "evidence": "main.rs:19563-19647"
+    },
+    {
+      "id": "S10",
+      "fact": "closed footer numeric fragments use tnum shaping",
+      "expected_for_parity": true,
+      "observed": true,
+      "status": "pass",
+      "evidence": "transcript.rs:917-964"
+    }
+  ]
+}

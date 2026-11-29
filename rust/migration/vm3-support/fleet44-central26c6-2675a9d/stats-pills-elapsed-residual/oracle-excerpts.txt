@@ -1,0 +1,271 @@
+===== packages/client/ui-chat/src/client/contract/turn-metrics.ts:23-43 @ oracle worktree
+    23	function usageOutputTokens(usage: unknown): number | null {
+    24	  if (typeof usage !== 'object' || usage === null) return null
+    25	  const value = (usage as UsageLike).outputTokens
+    26	  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+    27	}
+    28	
+    29	/**
+    30	 * Read one assistant node's TTFT, decode wall time, and output tokens.
+    31	 * @param node - A settled assistant node.
+    32	 * @returns Per-part readings with `null` for unrecorded values.
+    33	 */
+    34	export function assistantStepReading(node: AssistantNode): StepReading {
+    35	  const timing = node.timing
+    36	  const ttftMs = timing !== undefined && timing.stepStartTime !== null && timing.firstTokenTime !== null
+    37	    ? Math.max(0, timing.firstTokenTime - timing.stepStartTime)
+    38	    : null
+    39	  const decodeMs = timing !== undefined && timing.firstTokenTime !== null
+    40	    ? Math.max(0, timing.completedTime - timing.firstTokenTime)
+    41	    : null
+    42	  return { ttftMs, decodeMs, outputTokens: usageOutputTokens(node.usage) }
+    43	}
+===== packages/client/ui-chat/src/client/chat/StatsPills.tsx:53-99 @ oracle worktree
+    53	export function deriveStats(nodes: ChatSnapshot['legacy']['nodes']): WindowStats {
+    54	  const turns = new Set<number>()
+    55	  let steps = 0
+    56	  let llmMs = 0
+    57	  let toolMs = 0
+    58	  let ttftMs = 0
+    59	  let ttftSteps = 0
+    60	  let decodeMs = 0
+    61	  let decodeTokens = 0
+    62	  for (const node of nodes) {
+    63	    if (node.kind === 'tool-result') {
+    64	      if (node.callTime !== null) toolMs += Math.max(0, node.time - node.callTime)
+    65	      continue
+    66	    }
+    67	    if (node.kind !== 'assistant') continue
+    68	    turns.add(node.turn)
+    69	    steps += 1
+    70	    if (node.timing !== undefined && node.timing.stepStartTime !== null) {
+    71	      llmMs += Math.max(0, node.timing.completedTime - node.timing.stepStartTime)
+    72	    }
+    73	    const reading = assistantStepReading(node)
+    74	    if (reading.ttftMs !== null) {
+    75	      ttftMs += reading.ttftMs
+    76	      ttftSteps += 1
+    77	    }
+    78	    if (reading.decodeMs !== null && reading.outputTokens !== null) {
+    79	      decodeMs += reading.decodeMs
+    80	      decodeTokens += reading.outputTokens
+    81	    }
+    82	  }
+    83	  return { turns: turns.size, steps, llmMs, toolMs, ttftMs, ttftSteps, decodeMs, decodeTokens }
+    84	}
+    85	
+    86	/**
+    87	 * Compact duration: 45.2s under a minute, 2m42s from there on.
+    88	 * @param ms - duration in milliseconds.
+    89	 * @returns display string.
+    90	 */
+    91	export function formatDuration(ms: number, t: ChatViewSlotProps['t']): string {
+    92	  const s = ms / 1_000
+    93	  if (s < 60) return t('duration.compactSeconds', { seconds: Math.round(s * 10) / 10 })
+    94	  const whole = Math.round(s)
+    95	  return t('duration.compactMinutes', {
+    96	    minutes: Math.floor(whole / 60),
+    97	    seconds: whole % 60,
+    98	  })
+    99	}
+===== packages/client/ui-chat/src/client/chat/token-format.ts:60-105 @ oracle worktree
+    60	 * Display-ready cache-hit share without rounding a partial hit to 100%.
+    61	 * @param cacheReadTokens - exact prompt tokens served from cache.
+    62	 * @param promptTokens - exact aggregate prompt tokens.
+    63	 * @param decimalPlaces - ordinary-ratio precision; partial hits that would
+    64	 * round to 100 automatically use enough additional precision to stay honest.
+    65	 * @returns percentage text, or null when there was no prompt input.
+    66	 */
+    67	export function formatCacheHitPercent(
+    68	  cacheReadTokens: number,
+    69	  promptTokens: number,
+    70	  decimalPlaces: 0 | 1 = 0,
+    71	): string | null {
+    72	  if (promptTokens === 0) return null
+    73	  const missedInputTokens = promptTokens - cacheReadTokens
+    74	  if (missedInputTokens === 0) return '100'
+    75	
+    76	  const roundedUnits = roundedPercentUnits(cacheReadTokens, promptTokens, decimalPlaces)
+    77	  const fullHitUnits = decimalPlaces === 0 ? 100 : 1_000
+    78	  if (roundedUnits < fullHitUnits) return displayPercentUnits(roundedUnits, decimalPlaces)
+    79	
+    80	  let distinguishingPlaces = 1
+    81	  let scaledDoubleGap = missedInputTokens * 200
+    82	  const denominatorTens = Math.floor(promptTokens / 10)
+    83	  while (scaledDoubleGap <= denominatorTens) {
+    84	    scaledDoubleGap *= 10
+    85	    distinguishingPlaces += 1
+    86	  }
+    87	  const denominatorOnes = promptTokens % 10
+    88	  let roundedLoss = 5
+    89	  for (let loss = 1; loss < 5; loss += 1) {
+    90	    const factor = loss * 2 + 1
+    91	    const threshold = factor * denominatorTens + Math.floor(factor * denominatorOnes / 10)
+    92	    if (scaledDoubleGap <= threshold) {
+    93	      roundedLoss = loss
+    94	      break
+    95	    }
+    96	  }
+    97	  return `99.${'9'.repeat(distinguishingPlaces - 1)}${10 - roundedLoss}`
+    98	}
+===== packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:16-34 @ oracle worktree
+    16	export function useDismissOnOutsidePointer(
+    17	  root: RefObject<HTMLElement | null>,
+    18	  open: boolean,
+    19	  setOpen: (open: boolean) => void,
+    20	  portal?: RefObject<HTMLElement | null>,
+    21	): void {
+    22	  useEffect(() => {
+    23	    if (!open) return
+    24	    const closeOutside = (event: PointerEvent): void => {
+    25	      if (event.target instanceof Node
+    26	        && root.current?.contains(event.target) !== true
+    27	        && portal?.current?.contains(event.target) !== true) {
+    28	        setOpen(false)
+    29	      }
+    30	    }
+    31	    document.addEventListener('pointerdown', closeOutside)
+    32	    return () => { document.removeEventListener('pointerdown', closeOutside) }
+    33	  }, [root, open, setOpen, portal])
+    34	}
+===== packages/client/ui-chat/src/client/chat/stat-dialog.ts:21-55 @ oracle worktree
+    21	export function useStatDialog(): StatDialogSeat {
+    22	  const [open, setOpen] = useState(false)
+    23	  const rootRef = useRef<HTMLSpanElement | null>(null)
+    24	  const panelRef = useRef<HTMLDivElement | null>(null)
+    25	
+    26	  const anchorName = `--dsh-stat-${useId().replaceAll(':', '')}`
+    27	
+    28	  // Outside pointerdown closes through the shared primitive; the portaled
+    29	  // panel counts as inside. An outside click also closes, because keyboard
+    30	  // activation of a sibling trigger fires click without pointerdown; the
+    31	  // capture phase lets that click close this dialog before the sibling opens.
+    32	  // Escape closes.
+    33	  useDismissOnOutsidePointer(rootRef, open, setOpen, panelRef)
+    34	  useEffect(() => {
+    35	    if (!open) return
+    36	    const onKeyDown = (e: KeyboardEvent): void => {
+    37	      if (e.key === 'Escape') setOpen(false)
+    38	    }
+    39	    const onClick = (e: MouseEvent): void => {
+    40	      if (e.target instanceof Node
+    41	        && rootRef.current?.contains(e.target) !== true
+    42	        && panelRef.current?.contains(e.target) !== true) {
+    43	        setOpen(false)
+    44	      }
+    45	    }
+    46	    document.addEventListener('keydown', onKeyDown)
+    47	    document.addEventListener('click', onClick, true)
+    48	    return () => {
+    49	      document.removeEventListener('keydown', onKeyDown)
+    50	      document.removeEventListener('click', onClick, true)
+    51	    }
+    52	  }, [open, setOpen])
+    53	
+    54	  return { open, setOpen, rootRef, panelRef, anchorName }
+    55	}
+===== packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:56-111 @ oracle worktree
+    56	export function ContextMeter({ useProjection, t }: ContextMeterProps) {
+    57	  const pressure = useProjection('contextPressure')
+    58	  const breakdown = useProjection('contextBreakdown')
+    59	  const [open, setOpen] = useState(false)
+    60	  const rootRef = useRef<HTMLSpanElement | null>(null)
+    61	  const panelRef = useRef<HTMLDivElement | null>(null)
+    62	  const context = contextOccupancy(pressure)
+    63	  const available = context !== null
+    64	  const anchorName = `--dsh-context-${useId().replaceAll(':', '')}`
+    65	  useDismissOnOutsidePointer(rootRef, open && available, setOpen, panelRef)
+    66	
+    67	  // A model switch can temporarily remove capacity while this component stays
+    68	  // mounted. Close the now-unavailable panel instead of preserving stale UI.
+    69	  useEffect(() => {
+    70	    if (!available && open) setOpen(false)
+    71	  }, [available, open])
+    72	
+    73	  useEffect(() => {
+    74	    if (!open || !available) return
+    75	    const onKeyDown = (e: KeyboardEvent): void => {
+    76	      if (e.key === 'Escape') setOpen(false)
+    77	    }
+    78	    document.addEventListener('keydown', onKeyDown)
+    79	    return () => { document.removeEventListener('keydown', onKeyDown) }
+    80	  }, [available, open])
+    81	
+    82	  if (context === null) return null
+    83	  const percent = context.percent
+    84	  const reading = `${percent}%`
+    85	  const [headBefore = '', headAfter = ''] = t('context.aria', { percent: READING_SLOT })
+    86	    .split(READING_SLOT)
+    87	    .map(part => part.trim())
+    88	
+    89	  // The bar's overall length stays the provider-exact percent; the heuristic
+    90	  // breakdown only proportions its colored parts. A zero-width part is dropped
+    91	  // instead of rendered: `.segment`'s min-width keeps a hairline part visible,
+    92	  // which at 0% occupancy would draw a filled bar over an empty context.
+    93	  const breakdownTotal = breakdown === undefined
+    94	    ? 0
+    95	    : breakdown.systemTokens + breakdown.toolsTokens + breakdown.messageTokens
+    96	  const parts = breakdown === undefined || breakdownTotal === 0
+    97	    ? [{ key: 'total', color: undefined, width: percent }]
+    98	    : ROWS.map(row => ({ key: row.key, color: row.color, width: percent * breakdown[row.key] / breakdownTotal }))
+    99	  const segments = parts.filter(part => part.width > 0)
+   100	
+   101	  return (
+   102	    <span ref={rootRef} style={{ anchorName }} className={css.root}>
+   103	      <Tooltip label={t('context.aria', { percent: reading })} side="top" delayMs={200} disabled={open} portal>
+   104	        <button
+   105	          type="button"
+   106	          className={css.trigger}
+   107	          aria-label={t('context.aria', { percent: reading })}
+   108	          aria-haspopup="dialog"
+   109	          aria-expanded={open}
+   110	          onClick={() => { setOpen(!open) }}
+   111	        >
+===== packages/client/ui-conversation/src/client/context-occupancy.ts:1-35 @ oracle worktree
+     1	import type { ContextPressureProjection } from '@deepseek-ai/dsh-token-meter/client'
+     2	
+     3	/** Context usage rendered by conversation and Chat status surfaces. */
+     4	export interface ContextOccupancy {
+     5	  percent: number
+     6	  usedTokens: number
+     7	  contextWindow: number
+     8	}
+     9	
+    10	/**
+    11	 * Resolve bounded display occupancy from independently updated pressure fields.
+    12	 * @param pressure - latest token-meter projection.
+    13	 * @returns occupancy, or null until numerator and capacity are known.
+    14	 */
+    15	export function contextOccupancy(
+    16	  pressure: ContextPressureProjection | undefined,
+    17	): ContextOccupancy | null {
+    18	  const usedTokens = pressure?.projectedTokens ?? pressure?.pressureTokens
+    19	  if (usedTokens === undefined || pressure?.contextWindow === undefined) return null
+    20	  return {
+    21	    percent: Math.min(100, Math.round(usedTokens / pressure.contextWindow * 100)),
+    22	    usedTokens,
+    23	    contextWindow: pressure.contextWindow,
+    24	  }
+    25	}
+===== packages/client/ui-conversation/tests/context-meter.client.spec.tsx:48-68 @ oracle worktree
+    48	  it('shows the occupancy ring and opens the breakdown panel on click', () => {
+    49	    const view = meter({
+    50	      contextPressure: { pressureTokens: 32_000, contextWindow: 128_000 },
+    51	      contextBreakdown: BREAKDOWN,
+    52	    })
+    53	    const trigger = view.getByRole('button', { name: '上下文已用 25%' })
+    54	    expect(view.queryByRole('dialog')).toBeNull()
+    55	    fireEvent.click(trigger)
+    56	    const panel = view.queryByRole('dialog')!
+    57	    expect(panel.textContent).toContain('~32K / 128K')
+    58	    expect(panel.textContent).toContain('25%')
+    59	    expect(panel.textContent).toContain('上下文已用')
+    60	    expect(panel.textContent).toContain('系统提示词~120')
+    61	    expect(panel.textContent).toContain('工具定义~21.5K')
+    62	    expect(panel.textContent).toContain('对话消息~477K')
+    63	    // The occupancy bar splits into one colored segment per composition row.
+    64	    expect(panel.getElementsByClassName(segmentClass)).toHaveLength(3)
+    65	    // Clicking the trigger again toggles the panel shut.
+    66	    fireEvent.click(trigger)
+    67	    expect(view.queryByRole('dialog')).toBeNull()
+    68	  })

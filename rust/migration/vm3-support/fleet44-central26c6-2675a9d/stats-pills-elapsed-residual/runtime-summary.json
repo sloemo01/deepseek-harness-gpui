@@ -1,0 +1,18 @@
+{
+  "runtime_status": "blocked-lock-contention",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "binary_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+  "binary_verified_at": "2026-11-29T05:36:43.183477Z",
+  "lock": "/tmp/dsh44-runtime-lock",
+  "lock_never_acquired": true,
+  "lock_owner_when_abandoned": "lane=memory-base-light\npid=79497\nacquired=2026-11-29T05:40:26Z\n",
+  "wait_window": "2026-11-29T05:36:43Z through 2026-11-29T05:40:00Z; earlier manifest verification began 2026-11-29T05:28Z",
+  "launch_time": null,
+  "screenshot_times": [],
+  "process_launched": false,
+  "decision": "The lane did not launch dsh-gpui because the mandatory mkdir lock remained owned by other lanes. Runtime evidence is absent rather than improvised with a stale or concurrent process. Static exact-commit oracle comparison remains valid and is the basis for counted defects.",
+  "temp_cleanup": "/tmp/dsh44-stats-pills-runtime removed after abandonment",
+  "finalized_at": "2026-11-29T05:40:47.294235Z"
+}

@@ -1,0 +1,66 @@
+## production stop symbols at 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4422:    stop_sequence: stop_sequence::StopSequence,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4423:    stop_sequence_ms: Arc<AtomicU64>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4898:                InputBarEvent::Stop => this.stop_composer(cx),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4923:                    this.escape_key_down(&key_event, window, cx);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5795:        let stop_sequence_ms = Arc::new(AtomicU64::new(500));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5796:        let stop_sequence_interval = Arc::clone(&stop_sequence_ms);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5950:            stop_sequence: stop_sequence::StopSequence::new(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:5954:            stop_sequence_ms,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:7210:        self.stop_sequence_ms.store(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:8974:            self.escape_key_down(event, window, cx);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:9159:    fn escape_key_down(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:13348:        stop_trace(format!("invoking session.cancel generation={generation}"));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:13351:            let _ = done_tx.send(session.cancel().await);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:13367:                    stop_trace(format!("session.cancel failed: {failure}"));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:13371:                    stop_trace("session.cancel accepted");
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:13378:    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:18888:            toast: None,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20413:            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20447:            .capture_key_down(cx.listener(Self::shortcut_key_down))
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20449:            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/stop_sequence.rs:30:pub struct StopSequence {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/stop_sequence.rs:36:impl StopSequence {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/stop_sequence.rs:150:        let sequence = StopSequence::new(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/stop_sequence.rs:174:        let sequence = StopSequence::new(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/stop_sequence.rs:188:        let sequence = StopSequence::new(Arc::new(|| 100), Arc::new(|| {}));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u003/session.rs:137:    pub prompt_error: Option<PromptError>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u003/session.rs:225:    prompt_error: Option<PromptError>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u003/session.rs:253:            prompt_error: None,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u003/session.rs:401:            prompt_error: state.prompt_error.clone(),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u003/session.rs:455:    /// Send a prompt into the session; failures land in `snapshot.prompt_error`.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u003/session.rs:468:            state.prompt_error = None;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u003/session.rs:530:                    state.prompt_error = Some(PromptError {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u003/session.rs:626:            self.lock().prompt_error = Some(PromptError {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/api/session-controller/src/units/u010b/snapshot.rs:116:    pub prompt_error: Option<PromptError>,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:731:            cx.emit(InputBarEvent::Stop);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1211:                .on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:6:pub mod prompt_error;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:22:pub use prompt_error::{
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:24:    prompt_error_text,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57:pub fn prompt_error_text(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:123:            text: prompt_error_text(language, error, limits),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:136:            prompt_error_text("en", &error, None),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:149:            prompt_error_text("en", &error, None),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:158:            prompt_error_text("en", &error, None),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:163:            prompt_error_text("en", &stop, None),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:397:        id: "response.stop",
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121c/mod.rs:50:pub use stop::{StopSequence, StopTarget};
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:10:use super::stop::{StopSequence, StopTarget};
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:76:    sequence: StopSequence,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:84:            sequence: StopSequence::new(Arc::new(move || interval_ms), Arc::new(|| {})),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:30:pub struct StopSequence {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:36:impl StopSequence {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:150:        let sequence = StopSequence::new(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:174:        let sequence = StopSequence::new(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:188:        let sequence = StopSequence::new(Arc::new(|| 100), Arc::new(|| {}));
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59:/// `response.stop` stays after the other fixed input actions.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:62:        id == "response.stop",
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-shortcuts/src/units/u142c/view.rs:208:            toast: None,
+
+## fixed stop use scan
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:397:        id: "response.stop",
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59:/// `response.stop` stays after the other fixed input actions.
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:62:        id == "response.stop",

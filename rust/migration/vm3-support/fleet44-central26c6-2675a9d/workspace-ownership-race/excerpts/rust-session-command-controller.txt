@@ -1,0 +1,116 @@
+   305	                "session.create accepts workspaceId or cwd, not both",
+   306	            ));
+   307	        }
+   308	        let workspace = match &request.workspace_id {
+   309	            Some(workspace_id) => Some(self.workspaces.get(workspace_id).ok_or_else(|| {
+   310	                RemoteError::new(
+   311	                    "workspace/not-found",
+   312	                    format!("workspace \"{workspace_id}\" not found"),
+   313	                    json!({ "workspaceId": workspace_id }),
+   314	                )
+   315	            })?),
+   316	            None => None,
+   317	        };
+   318	        let cwd = workspace
+   319	            .as_ref()
+   320	            .map(|workspace| workspace.path())
+   321	            .or(request.cwd.clone())
+   322	            .unwrap_or_else(|| self.default_cwd.clone());
+   323	        let registry = self.workspaces.clone();
+   324	        let workspace_for_reuse = workspace.clone();
+   325	        let reusable = move |session_id: &str| {
+   326	            !registry
+   327	                .archived_session_ids()
+   328	                .iter()
+   329	                .any(|id| id == session_id)
+   330	                && workspace_for_reuse.as_ref().is_none_or(|workspace| {
+   331	                    workspace.session_ids().iter().any(|id| id == session_id)
+   332	                })
+   333	        };
+   334	        let created = self
+   335	            .agents
+   336	            .create_session(ApiSessionCreateRequest {
+   337	                session_id: request.session_id.clone(),
+   338	                cwd,
+   339	                agent_preset: request.agent_preset.clone(),
+   340	                reusable,
+   341	            })
+   342	            .await
+   343	            .map_err(reject_creation)?;
+   344	        let session_id = created.agent.id();
+   345	        if let Some(workspace) = workspace {
+   346	            workspace.attach_session(&session_id).await.map_err(|error| RemoteError::new(
+   347	                "session/workspace-attach-failed",
+   348	                format!(
+   349	                    "session \"{session_id}\" was created but could not attach to workspace \"{}\": {error}",
+   350	                    workspace.id()
+   351	                ),
+   352	                json!({ "sessionId": session_id, "workspaceId": workspace.id() }),
+   353	            ))?;
+   354	        }
+   355	        Ok(SessionCreateValue {
+   356	            session_id,
+   357	            agent_preset: created.agent_preset,
+   358	        })
+   359	    }
+   360	
+   361	    /// Validate and record one Session model selection; save the default in the background.
+   362	    pub async fn select_model(
+   363	        &self,
+   364	        request: SessionSelectModelRequest,
+   365	    ) -> RemoteResult<SessionSelectModelValue> {
+   366	        let agent = self.resolve_agent(&request.session_id).await?;
+   367	        let selected = ModelSelection {
+   368	            provider: request.provider.clone(),
+   369	            model: request.model.clone(),
+   370	            reasoning_effort: request.reasoning_effort.clone(),
+   371	        };
+   372	        let result = self
+   373	            .agents
+   374	            .serialize_image_admission(&agent.id(), || async {
+   375	                if !model_available(&*self.llm, &selected).await? {
+   376	                    return Err(RemoteError::new(
+   377	                        "session/model-unavailable",
+   378	                        "Select an available model before sending a message.",
+   379	                        json!({ "provider": selected.provider, "model": selected.model }),
+   380	                    ));
+   381	                }
+   382	                self.llm_commands
+   383	                    .resolve_call_config(&selected)
+   384	                    .await
+   385	                    .map_err(|message| {
+   386	                        RemoteError::new(
+   387	                            "session/model-unavailable",
+   388	                            message,
+   389	                            json!({ "provider": selected.provider, "model": selected.model }),
+   390	                        )
+   391	                    })?;
+   392	                agent.select_model(&selected).map_err(|message| {
+   393	                    RemoteError::new(
+   394	                        "session/model-unavailable",
+   395	                        message,
+   396	                        json!({ "provider": selected.provider, "model": selected.model }),
+   397	                    )
+   398	                })?;
+   399	                Ok::<ModelSelection, RemoteError>(selected.clone())
+   400	            })
+   401	            .await;
+   402	        let selected = result?;
+   403	        let default_model = self.default_model.clone();
+   404	        let logger = self.logger.clone();
+   405	        let background = selected.clone();
+   406	        dsh_prelude::tokio::spawn(async move {
+   407	            if let Err(error) = default_model.save_selection(background).await {
+   408	                logger.warn(&format!(
+   409	                    "session-controller: model selection changed for the Session but the default was not saved: {error}"
+   410	                ));
+   411	            }
+   412	        });
+   413	        Ok(SessionSelectModelValue { selected })
+   414	    }
+   415	
+   416	    /// Normalize and append a user-owned Session title.
+   417	    pub async fn rename(&self, request: SessionRenameRequest) -> RemoteResult<SessionRenameValue> {
+   418	        let agent = self.resolve_agent(&request.session_id).await?;
+   419	        let Some(titles) = &self.titles else {
+   420	            return Err(RemoteError::internal(

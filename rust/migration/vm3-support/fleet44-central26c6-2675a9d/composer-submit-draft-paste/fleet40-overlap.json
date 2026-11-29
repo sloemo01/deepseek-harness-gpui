@@ -1,0 +1,48 @@
+{
+  "baseline": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "candidate": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "rows": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet40_exact_clear_conditional": true,
+      "candidate_exact_clear_conditional": true,
+      "fleet40_composer_edit_gate": null,
+      "candidate_composer_edit_gate": null,
+      "candidate_paste_images": null,
+      "fleet40_paste_images": null
+    },
+    {
+      "path": "rust/crates/ui-prelude/src/composer_view.rs",
+      "fleet40_exact_clear_conditional": false,
+      "candidate_exact_clear_conditional": false,
+      "fleet40_composer_edit_gate": false,
+      "candidate_composer_edit_gate": false,
+      "candidate_paste_images": true,
+      "fleet40_paste_images": false
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "fleet40_exact_clear_conditional": false,
+      "candidate_exact_clear_conditional": false,
+      "fleet40_composer_edit_gate": null,
+      "candidate_composer_edit_gate": null,
+      "candidate_paste_images": null,
+      "fleet40_paste_images": null
+    },
+    {
+      "path": "rust/crates/client/ui-core/src/composer/draft_state.rs",
+      "fleet40_exact_clear_conditional": false,
+      "candidate_exact_clear_conditional": false,
+      "fleet40_composer_edit_gate": null,
+      "candidate_composer_edit_gate": null,
+      "candidate_paste_images": null,
+      "fleet40_paste_images": null
+    }
+  ],
+  "classification": {
+    "composer-submit-draft-D1": "residual",
+    "composer-submit-draft-D2": "residual",
+    "attachment-paste-drop-D2": "fixed for the narrow clipboard image+text path; broader attachment validation belongs to its own lane",
+    "paste-placeholder-sanitizer": "newly identified in fleet44 lane scope"
+  }
+}

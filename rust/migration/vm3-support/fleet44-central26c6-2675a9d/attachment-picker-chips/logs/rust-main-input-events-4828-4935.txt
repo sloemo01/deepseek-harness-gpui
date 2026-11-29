@@ -1,0 +1,108 @@
+  4828	                        ..InputBarFacts::default()
+  4829	                    },
+  4830	                    variant: InputBarVariant::Hero,
+  4831	                    language: cx.global::<Catalog>().locale().code().into(),
+  4832	                    render_slot: None,
+  4833	                },
+  4834	                window,
+  4835	                cx,
+  4836	            )
+  4837	        });
+  4838	        let composer_events = cx.subscribe_in(
+  4839	            &composer,
+  4840	            window,
+  4841	            |this, _input, event, window, cx| match event {
+  4842	                InputBarEvent::DraftChanged(draft) => {
+  4843	                    this.command_menu_highlight = 0;
+  4844	                    this.adjudicate_composer_space(draft, cx);
+  4845	                    cx.notify();
+  4846	                }
+  4847	                InputBarEvent::ExternalFiles(paths) => {
+  4848	                    this.add_composer_draft_files(
+  4849	                        composer_draft_files_from_paths(paths.clone()),
+  4850	                        cx,
+  4851	                    );
+  4852	                }
+  4853	                InputBarEvent::PasteFiles(files) => {
+  4854	                    this.add_composer_draft_files(files.clone(), cx);
+  4855	                }
+  4856	                InputBarEvent::Submit { draft, mode, .. } => {
+  4857	                    let trimmed = draft.trim();
+  4858	                    if this.execute_claimed_command(trimmed.to_owned(), cx) {
+  4859	                        return;
+  4860	                    }
+  4861	                    let command = trimmed
+  4862	                        .strip_prefix('/')
+  4863	                        .and_then(|line| line.split_whitespace().next())
+  4864	                        .and_then(|name| {
+  4865	                            let session_id = this.runtime.read(cx).active_session_id.clone()?;
+  4866	                            this.command_catalog
+  4867	                                .get(session_id.as_str())
+  4868	                                .and_then(|commands| resolve_native_command(name, commands))
+  4869	                                .cloned()
+  4870	                        });
+  4871	                    if let Some(command) = command {
+  4872	                        let bare = trimmed.find(char::is_whitespace).is_none();
+  4873	                        if bare && command.input.is_none() {
+  4874	                            if !this.composer_attachment_ids.is_empty() {
+  4875	                                let text = cx
+  4876	                                    .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+  4877	                                    .to_string();
+  4878	                                this.runtime.update(cx, |runtime, cx| {
+  4879	                                    runtime.error = Some(text);
+  4880	                                    cx.notify();
+  4881	                                });
+  4882	                                return;
+  4883	                            }
+  4884	                            this.execute_command_line(format!("/{}", command.name), true, cx);
+  4885	                            return;
+  4886	                        }
+  4887	                    }
+  4888	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+  4889	                }
+  4890	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+  4891	                InputBarEvent::UploadsHeld(text) => {
+  4892	                    let text = text.to_string();
+  4893	                    this.runtime.update(cx, |runtime, cx| {
+  4894	                        runtime.error = Some(text);
+  4895	                        cx.notify();
+  4896	                    });
+  4897	                }
+  4898	                InputBarEvent::Stop => this.stop_composer(cx),
+  4899	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+  4900	                InputBarEvent::ToggleCommandMenu => {
+  4901	                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+  4902	                    window.focus(&focus);
+  4903	                    this.toggle_composer_command_menu(cx);
+  4904	                }
+  4905	                InputBarEvent::CommandMenuKey(key) => {
+  4906	                    this.handle_command_menu_key(key, cx);
+  4907	                }
+  4908	                InputBarEvent::Escape(escape) => {
+  4909	                    let key_event = KeyDownEvent {
+  4910	                        keystroke: gpui::Keystroke {
+  4911	                            key: "escape".into(),
+  4912	                            key_char: None,
+  4913	                            modifiers: gpui::Modifiers {
+  4914	                                control: escape.control,
+  4915	                                alt: escape.alt,
+  4916	                                shift: escape.shift,
+  4917	                                platform: escape.platform,
+  4918	                                function: false,
+  4919	                            },
+  4920	                        },
+  4921	                        is_held: escape.held,
+  4922	                    };
+  4923	                    this.escape_key_down(&key_event, window, cx);
+  4924	                }
+  4925	                InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
+  4926	            },
+  4927	        );
+  4928	        let workspace_view_store = WorkspaceViewStore::new();
+  4929	        let workspace_snapshot = BrowserSnapshot {
+  4930	            wide: true,
+  4931	            group_by: SessionGroupBy::Workspace,
+  4932	            order_by: workspace_view_store.state().order_by,
+  4933	            archived_filter: workspace_view_store.state().archived_filter,
+  4934	            directory_flow_available: true,
+  4935	            search_result_limit: api::SESSION_SEARCH_RESULT_LIMIT,

@@ -1,0 +1,15 @@
+2026-11-29T05:25:44Z lock owned by measurement pid=33098
+2026-11-29T05:25:44Z launch_prepare profile=/tmp/dsh44-prompt-error-profile-33098
+2026-11-29T05:25:44Z launched pid=33110
+window=100,160.0,190.0,1280.0,820.0
+2026-11-29T05:25:53Z screenshot 00-launch winid=100
+2026-11-29T05:25:53Z click new-session x=265 y=310
+2026-11-29T05:25:56Z click composer x=864 y=905
+2026-11-29T05:25:58Z typed probe
+2026-11-29T05:25:58Z screenshot 01-typed winid=100
+2026-11-29T05:25:59Z submitted probe
+2026-11-29T05:26:07Z screenshot 02-after-submit winid=100
+2026-11-29T05:26:07Z measurement complete
+2026-11-29T05:26:07Z cleanup begin
+2026-11-29T05:26:08Z lock released
+2026-11-29T05:26:51Z removed temp profile /tmp/dsh44-prompt-error-profile-33098

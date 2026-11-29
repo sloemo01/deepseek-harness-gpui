@@ -1,0 +1,406 @@
+{
+ "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+ "generated_at": "2026-11-29T05:29:43Z",
+ "defect_count": 14,
+ "defects": [
+  {
+   "id": "F44-SCE-D1",
+   "severity": "high",
+   "status": "open",
+   "fleet40_overlap": "residual: settings-appearance-effects D1",
+   "area": "chat-effects",
+   "title": "Transcript view setting still has no production transcript effect",
+   "reproduction": [
+    "Open Settings > General and set Work details to Verbose or Compact.",
+    "Return to a session with process rows and completed turns.",
+    "Observe that production transcript grouping/filtering does not change with the setting."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:42-45",
+    "packages/client/ui-chat/src/client/presentation-policy.ts:25-53",
+    "packages/client/ui-chat/src/client/apply.ts:190-195"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7120-7137 (row state only)",
+    "rust/apps/dsh-gpui/src/main.rs:19587-19628 (production filtering derives only latest completed turn/manual toggles)"
+   ],
+   "evidence": [
+    "excerpts/rust-chat-settings-production.txt",
+    "excerpts/oracle-presentation-policy.txt"
+   ],
+   "notes": "The value is read into the settings row and persisted, but no transcriptView input reaches production row derivation."
+  },
+  {
+   "id": "F44-SCE-D2",
+   "severity": "high",
+   "status": "open",
+   "fleet40_overlap": "residual: settings-appearance-effects D2",
+   "area": "chat-effects",
+   "title": "Collapse timing setting still has no production transcript effect",
+   "reproduction": [
+    "Set When to collapse work details to On next input.",
+    "Complete one turn and send another prompt.",
+    "Observe whether completed work folds immediately; candidate logic has no collapseTiming input."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:52-55",
+    "packages/client/ui-chat/src/client/presentation-policy.ts:11-14,56-85",
+    "packages/client/ui-chat/src/client/apply.ts:190-195"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7125-7137 (row state only)",
+    "rust/apps/dsh-gpui/src/main.rs:19587-19628"
+   ],
+   "evidence": [
+    "excerpts/rust-chat-settings-production.txt"
+   ],
+   "notes": "Only latest_completed_turn_start and manual toggles determine open state."
+  },
+  {
+   "id": "F44-SCE-D3",
+   "severity": "medium",
+   "status": "open",
+   "fleet40_overlap": "residual: settings-appearance-effects D3",
+   "area": "chat-effects",
+   "title": "Folded replies setting still has no production transcript effect",
+   "reproduction": [
+    "Set Replies after collapse to Final reply only.",
+    "Complete a turn with multiple assistant replies and collapse it.",
+    "Candidate row filtering has no foldedReplies input."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:62-65",
+    "packages/client/ui-chat/src/client/presentation-policy.ts:13-14,56-85"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7130-7137 (row state only)",
+    "rust/apps/dsh-gpui/src/main.rs:19587-19628"
+   ],
+   "evidence": [
+    "excerpts/rust-chat-settings-production.txt"
+   ],
+   "notes": "Same missing presentation-policy seam as D1/D2."
+  },
+  {
+   "id": "F44-SCE-D4",
+   "severity": "medium",
+   "status": "open",
+   "fleet40_overlap": "residual: settings-appearance-effects D4",
+   "area": "appearance-effects",
+   "title": "Content font size still does not resize primary chat user/assistant Markdown rows",
+   "reproduction": [
+    "Set Settings > Appearance > Content font size to minimum and then maximum.",
+    "Send/inspect ordinary user and assistant Markdown rows.",
+    "Primary rows remain at hardcoded 14px user/assistant body sizes."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-layout/src/client/theme-presenter.ts:81-96",
+    "packages/client/ui-theme/src/styles/gradient-shadow-text.css:60-67"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7456-7461 (theme receives sizes)",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1878-1879",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1923-1925",
+    "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:864-867"
+   ],
+   "evidence": [
+    "excerpts/rust-transcript-font-links.txt",
+    "excerpts/rust-primitive-markdown-fonts.txt"
+   ],
+   "notes": "Some application chrome may consume theme sizes, but the oracle-relevant transcript typography remains constant."
+  },
+  {
+   "id": "F44-SCE-D5",
+   "severity": "medium",
+   "status": "open",
+   "fleet40_overlap": "residual/changed: settings-appearance-effects D5; production now delegates to primitive renderer, but primitive renderer remains hardcoded",
+   "area": "appearance-effects",
+   "title": "Code font size and code font family still do not affect primitive Markdown code",
+   "reproduction": [
+    "Change Settings > Appearance > Code font and Code font size.",
+    "Inspect inline and fenced code in assistant output.",
+    "Candidate primitive Markdown still renders monospace at fixed 13px/20px (or 12px/18px compact)."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-layout/src/client/theme-presenter.ts:81-96",
+    "packages/client/ui-theme/src/styles/gradient-shadow-text.css:163-174"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:416-432",
+    "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:521-523",
+    "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:576-578",
+    "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:875-876"
+   ],
+   "evidence": [
+    "excerpts/rust-primitive-markdown-fonts.txt"
+   ],
+   "notes": "The old local u115a renderer duplication is gone, so the mechanism changed, but the user-visible parity defect remains."
+  },
+  {
+   "id": "F44-SCE-D6",
+   "severity": "low",
+   "status": "open",
+   "fleet40_overlap": "residual: settings-appearance-effects D6",
+   "area": "appearance-effects",
+   "title": "Comma-separated font fallback lists are collapsed to the first family",
+   "reproduction": [
+    "Enter a fallback list such as \"Missing Font, Menlo\" as text/code font.",
+    "Inspect rendered text/code in a session.",
+    "Candidate configured_family takes only split(',').next() and discards every fallback."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-layout/src/client/theme-presenter.ts:81-96",
+    "packages/client/ui-theme/src/styles/gradient-shadow-text.css:163-174"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7430-7441",
+    "rust/apps/dsh-gpui/src/main.rs:7446-7457"
+   ],
+   "evidence": [
+    "excerpts/rust-chat-settings-production.txt"
+   ],
+   "notes": "CSS family lists in the oracle preserve fallback order; GPUI receives one family only."
+  },
+  {
+   "id": "F44-SCE-D7",
+   "severity": "high",
+   "status": "open",
+   "fleet40_overlap": "residual: settings-appearance-effects D7",
+   "area": "chat-effects",
+   "title": "Link opening setting still does not control assistant Markdown links; production links have no click handler",
+   "reproduction": [
+    "Set Link opening to Sidebar.",
+    "Ask for or restore an assistant reply containing an external Markdown link.",
+    "Click the link. Production row construction passes None as the link handler, so it cannot route through the setting."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/apply.ts:300-305"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:17924-17951 (setting row only)",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1917-1925",
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:416-432"
+   ],
+   "evidence": [
+    "excerpts/rust-transcript-font-links.txt"
+   ],
+   "notes": "The setting label persists, but no production consumer uses linkOpening for Markdown links."
+  },
+  {
+   "id": "F44-SCE-D8",
+   "severity": "medium",
+   "status": "open",
+   "fleet40_overlap": "residual: settings-appearance-effects D8",
+   "area": "settings-persistence",
+   "title": "Chat settings rows still do not publish optimistic local values when clicked",
+   "reproduction": [
+    "Click a transcript/link-opening/performance/enter-behavior option while offline, throttled, or watching a fresh session projection immediately.",
+    "Candidate click callbacks persist through Host RPC and only cx.notify; they do not locally update the authoritative settings value before readback."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:42-65"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:5655-5674",
+    "rust/apps/dsh-gpui/src/main.rs:5680-5694",
+    "rust/apps/dsh-gpui/src/main.rs:17923-17952",
+    "rust/apps/dsh-gpui/src/main.rs:17961-17990"
+   ],
+   "evidence": [
+    "excerpts/rust-chat-settings-production.txt",
+    "excerpts/oracle-transcript-policy.txt"
+   ],
+   "notes": "Permission settings now intentionally avoid optimistic relabeling for authoritative revisioned state; this defect is limited to oracle-optimistic chat settings."
+  },
+  {
+   "id": "F44-SCE-D9",
+   "severity": "medium",
+   "status": "open",
+   "fleet40_overlap": "new at candidate scope (not called out in fleet40 artifacts)",
+   "area": "settings-persistence",
+   "title": "Transcript and Enter-behavior mutations omit expectedRevision fencing",
+   "reproduction": [
+    "Cause a settings revision race (for example two rapid transcript preference changes or another settings writer interleaving).",
+    "Inspect or instrument settings/mutate payloads.",
+    "Transcript and busyEnter paths pass only ns and ops; no expectedRevision is supplied."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-settings/src/client/config-form.ts:133-134"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:5666-5671",
+    "rust/apps/dsh-gpui/src/main.rs:5686-5691",
+    "rust/apps/dsh-gpui/src/main.rs:3752 (positional projection can carry expectedRevision, but callers omit it)"
+   ],
+   "evidence": [
+    "excerpts/rust-chat-settings-production.txt"
+   ],
+   "notes": "Adjacent linkOpening/performanceUsage use persist_setting and therefore do include the current revision; this defect is narrower than all settings writes."
+  },
+  {
+   "id": "F44-SCE-D10",
+   "severity": "high",
+   "status": "open",
+   "fleet40_overlap": "residual: settings-permission-popovers SPP-D1",
+   "area": "permission-popovers",
+   "title": "Slash /permission popupSelect command surface is still absent from the GPUI shell",
+   "reproduction": [
+    "Focus the composer in a GPUI session.",
+    "Type /permission.",
+    "No oracle popupSelect permission command/options are registered in the GPUI app."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/index.ts:186-201"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/Cargo.toml (permission crate present but no dsh-client-ui-commands dependency)",
+    "logs/static-grep.txt (no popupSelect/command.decorate matches in dsh-gpui)"
+   ],
+   "evidence": [
+    "logs/static-grep.txt",
+    "excerpts/oracle-permission.txt"
+   ],
+   "notes": "The Settings and composer-slot picker exist, but the oracle command popup integration does not."
+  },
+  {
+   "id": "F44-SCE-D11",
+   "severity": "medium",
+   "status": "open",
+   "fleet40_overlap": "changed/residual: settings-permission-popovers SPP-D3",
+   "area": "permission-popovers",
+   "title": "Risk confirmation is now modal-like, but it still lacks oracle modal focus semantics",
+   "reproduction": [
+    "Open the permission picker and choose Full access.",
+    "Use keyboard Tab/Shift-Tab after the risk confirmation appears.",
+    "Candidate focuses the whole picker shell and has no oracle-equivalent autofocus, focus containment, or focus restoration layer."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-primitives/src/Modal.tsx:55-95",
+    "packages/client/ui-primitives/src/useModalLayer.ts:62-110",
+    "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx:196-209"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:175-179",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:593-799"
+   ],
+   "evidence": [
+    "excerpts/rust-permission-view.txt",
+    "excerpts/oracle-menu-modal.txt"
+   ],
+   "notes": "The anchored-panel visual defect itself is fixed: there is now a mask, centered dialog, warning glyph, copy, checkbox, and buttons. This is the remaining behavioral gap."
+  },
+  {
+   "id": "F44-SCE-D12",
+   "severity": "low",
+   "status": "open",
+   "fleet40_overlap": "residual: settings-permission-popovers SPP-D6",
+   "area": "permission-popovers",
+   "title": "Compact narrow-composer permission mode is still never enabled",
+   "reproduction": [
+    "Narrow the session/composer below the oracle 460px compact threshold.",
+    "The oracle hides the preset text label and keeps only the icon.",
+    "Candidate constructs every Session permission surface with compact:false."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/PermissionSelect.module.css:93-96"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:5731-5735",
+    "rust/apps/dsh-gpui/src/main.rs:6502-6506",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396-399"
+   ],
+   "evidence": [
+    "excerpts/rust-permission-main.txt",
+    "excerpts/oracle-permission-css.txt"
+   ],
+   "notes": "No width measurement or adaptive compact assignment was found."
+  },
+  {
+   "id": "F44-SCE-D13",
+   "severity": "low",
+   "status": "open",
+   "fleet40_overlap": "residual: settings-permission-popovers SPP-D8",
+   "area": "permission-popovers",
+   "title": "Settings permission errors are still appended below the row instead of replacing the row description in-place",
+   "reproduction": [
+    "Force a permission catalog/load or settings write failure in Settings > General.",
+    "Observe error placement.",
+    "Candidate renders an extra text block below the permission row rather than replacing the description inside the row."
+   ],
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:64-72"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:17720-17755"
+   ],
+   "evidence": [
+    "excerpts/rust-permission-main.txt",
+    "excerpts/oracle-permission-row.txt"
+   ],
+   "notes": "This is a layout/copy-placement mismatch, not merely styling."
+  },
+  {
+   "id": "F44-SCE-D14",
+   "severity": "critical",
+   "status": "open",
+   "fleet40_overlap": "new regression versus fleet40 runtime baseline",
+   "area": "permission-popovers",
+   "title": "Runtime permission catalog endpoint is unserved, leaving the Settings permission selector Unavailable",
+   "reproduction": [
+    "Launch the verified fleet44 dsh-gpui binary in an isolated HOME/runtime/project.",
+    "Open Settings > General.",
+    "Observe the Permission selector display Unavailable and the error \"gateway/http: Host endpoint permissionPresets/catalog failed with HTTP 404 Not Found\".",
+    "Attempts to open the permission menu produce no menu, so risk confirmation and persistence cannot be exercised."
+   ],
+   "oracle_refs": [
+    "packages/bundle/base/cordis.patch.yml:270-282 (desktop/base composition includes @deepseek-ai/dsh-permission-presets)",
+    "packages/api/remotes/src/client/index.ts:28,215 (client remote assembly imports/mounts permissionPresetsRemote)",
+    "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:58-72"
+   ],
+   "candidate_refs": [
+    "runtime/run1-with-project-package/02-permission-menu-open.png",
+    "runtime/run1-with-project-package/06-after-risk-enable.png",
+    "runtime/run1-with-project-package/actions.jsonl",
+    "rust/apps/dsh-gpui/src/main.rs:17721-17755 (renders the host error)"
+   ],
+   "evidence": [
+    "runtime/run1-with-project-package/02-permission-menu-open.png",
+    "runtime/run1-with-project-package/06-after-risk-enable.png",
+    "runtime/run1-with-project-package/settings-persistence-scan.json"
+   ],
+   "notes": "Fleet40 runtime screenshots at the older baseline showed Workspace Write and a working menu in the same kind of isolated launch. At the candidate the selector is unavailable before any click; this blocks runtime validation of the fixed popover behavior. A confirmation run without the extra project package seed was attempted/queued; if its screenshots differ, root runtime/0*.png supersedes run1."
+  }
+ ],
+ "fleet40_reclassification": [
+  {
+   "fleet40_id": "settings-permission-popovers SPP-D2",
+   "classification": "fixed",
+   "note": "candidate permission menu uses on_mouse_down_out at view.rs:528-530; oracle Menu.tsx:375-381"
+  },
+  {
+   "fleet40_id": "settings-permission-popovers SPP-D3 visual structure",
+   "classification": "fixed partially / behavior residual as F44-SCE-D11",
+   "note": "candidate now has mask/occlusion, centered dialog, warning glyph, buttons at view.rs:593-799"
+  },
+  {
+   "fleet40_id": "settings-permission-popovers SPP-D4",
+   "classification": "fixed",
+   "note": "settings selected value no longer optimistically relabels; view.rs:359-369 matches authoritative oracle behavior"
+  },
+  {
+   "fleet40_id": "settings-permission-popovers SPP-D5",
+   "classification": "fixed",
+   "note": "exact inline vector oracle path data now exists in vector.rs and row content uses glyph/label/check rather than dot+chevron"
+  },
+  {
+   "fleet40_id": "settings-permission-popovers SPP-D7",
+   "classification": "fixed",
+   "note": "session/settings menu rows no longer expose long detail descriptions in the menu row; they use compact label/badge/check structure"
+  },
+  {
+   "fleet40_id": "settings-general-copy all copy/order rows",
+   "classification": "still fixed",
+   "note": "fresh mechanical extraction at exact candidate yielded zero diffs in all namespace/locale diff JSONs and row-order.json"
+  }
+ ]
+}

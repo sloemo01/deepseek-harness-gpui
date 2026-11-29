@@ -1,0 +1,9 @@
+{
+  "lane": "thinking-rows-residual",
+  "status": "fail",
+  "summary": "Exact-candidate static/mechanical validation: pure reasoning and elapsed helpers pass (5,911 paragraph cases, zero mismatches), but all 9 fleet40 thinking/running-row defect families remain residual at 2675a9d; several are partially changed, none fully fixed. Runtime was blocked before launch by continuous foreign ownership of /tmp/dsh44-runtime-lock, so no runtime parity evidence is claimed.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/thinking-rows-residual",
+  "defect_count": 9,
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "binary_built_at": ""
+}

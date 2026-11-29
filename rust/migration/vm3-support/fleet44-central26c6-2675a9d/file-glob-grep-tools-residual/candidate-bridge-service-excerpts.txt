@@ -1,0 +1,183 @@
+--- rust/crates/core/tools/src/units/u022a/js_mirror.rs lines 43-112
+    43	pub struct ToolRegistryMirror {
+    44	    registry: ToolRegistry,
+    45	    registrations: Mutex<Vec<ToolRegistration>>,
+    46	    working_directory: Arc<WorkingDirectoryService>,
+    47	}
+    48	
+    49	impl ToolRegistryMirror {
+    50	    pub fn new(registry: ToolRegistry) -> Arc<Self> {
+    51	        let launch_directory = std::env::current_dir()
+    52	            .expect("launch directory must resolve for the working-directory service")
+    53	            .to_string_lossy()
+    54	            .into_owned();
+    55	        let service_directory = launch_directory.clone();
+    56	        let working_directory = WorkingDirectoryService::new(
+    57	            Arc::new(HostFsFacade),
+    58	            WorkingDirectoryConfig {
+    59	                default_directory: Some(service_directory),
+    60	            },
+    61	            move || launch_directory,
+    62	            None,
+    63	        )
+    64	        .expect("absolute launch directory constructs the working-directory service");
+    65	        Arc::new(Self {
+    66	            registry,
+    67	            registrations: Mutex::new(Vec::new()),
+    68	            working_directory,
+    69	        })
+    70	    }
+    71	
+    72	    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    73	    pub fn mirrored_count(&self) -> usize {
+    74	        self.registrations.lock().expect("mirror poisoned").len()
+    75	    }
+    76	}
+    77	
+    78	struct MirrorToolInvocationHost {
+    79	    working_directory: Arc<WorkingDirectoryService>,
+    80	    agent: Arc<dyn AgentFacade>,
+    81	}
+    82	
+    83	#[async_trait]
+    84	impl JsToolInvocationHost for MirrorToolInvocationHost {
+    85	    async fn invoke_service(
+    86	        &self,
+    87	        service: &str,
+    88	        method: &str,
+    89	        args: Value,
+    90	    ) -> Result<Value, String> {
+    91	        if service != "workingDirectory" {
+    92	            return Err(format!("unsupported native service projection {service}"));
+    93	        }
+    94	        match method {
+    95	            "ensure" => self
+    96	                .working_directory
+    97	                .ensure(self.agent.clone(), None)
+    98	                .await
+    99	                .map(Value::String)
+   100	                .map_err(|error| error.message),
+   101	            "set" => {
+   102	                let Some(path) = args.get("path").and_then(Value::as_str) else {
+   103	                    return Err("workingDirectory.set requires a string path".to_owned());
+   104	                };
+   105	                self.working_directory
+   106	                    .set(self.agent.clone(), path, None)
+   107	                    .await
+   108	                    .map(Value::String)
+   109	                    .map_err(|error| error.message)
+   110	            }
+   111	            _ => Err(format!(
+   112	                "unsupported workingDirectory method projection {method}"
+--- rust/crates/cordis/src/js_bridge/node_worker.rs lines 2800-2824
+  2800	function makeWorkingDirectoryProjection(scope) {
+  2801	  const defaultDirectory = scope?.cwd ?? process.cwd();
+  2802	  return {
+  2803	    __bridgeProjection: 'workingDirectory',
+  2804	    defaultDirectory,
+  2805	    get(session) {
+  2806	      return session?.workingDirectory ?? session?.header?.cwd ?? defaultDirectory;
+  2807	    },
+  2808	    async ensure(agent, signal) {
+  2809	      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+  2810	      if (agent === undefined || agent === null) {
+  2811	        throw new TypeError('workingDirectory.ensure requires an agent');
+  2812	      }
+  2813	      return await hostInvoke('workingDirectory', 'ensure', { agent });
+  2814	    },
+  2815	    async set(agent, path, signal) {
+  2816	      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+  2817	      if (agent === undefined || agent === null) {
+  2818	        throw new TypeError('workingDirectory.set requires an agent');
+  2819	      }
+  2820	      return await hostInvoke('workingDirectory', 'set', { agent, path });
+  2821	    },
+  2822	  };
+  2823	}
+  2824	
+--- rust/crates/cordis/src/js_bridge/node_worker.rs lines 3952-4008
+  3952	function installBridgeProjections(scope, scopeServices) {
+  3953	  const names = scope?.serviceNames ?? [];
+  3954	  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+  3955	    serviceRegistry.tools = makeToolsProjection();
+  3956	    serviceOwners.set('tools', 'bridge-projection');
+  3957	  }
+  3958	  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+  3959	    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+  3960	    serviceOwners.set('systemPrompt', 'bridge-projection');
+  3961	  }
+  3962	  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+  3963	    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+  3964	    serviceOwners.set('sessionProjections', 'bridge-projection');
+  3965	  }
+  3966	  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+  3967	    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+  3968	    serviceOwners.set('workingDirectory', 'bridge-projection');
+  3969	  }
+  3970	  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+  3971	    serviceRegistry.connection = makeConnectionProjection();
+  3972	    serviceOwners.set('connection', 'bridge-projection');
+  3973	  }
+  3974	  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+  3975	    serviceRegistry['connection.authentication'] = {};
+  3976	    serviceOwners.set('connection.authentication', 'bridge-projection');
+  3977	  }
+  3978	  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+  3979	    serviceRegistry.webServer = makeWebServerProjection(scope);
+  3980	    serviceOwners.set('webServer', 'bridge-projection');
+  3981	  }
+  3982	  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+  3983	    serviceRegistry.connection = makeConnectionProjection();
+  3984	    serviceOwners.set('connection', 'bridge-projection');
+  3985	  }
+  3986	  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+  3987	    serviceRegistry.llm = makeLlmProjection();
+  3988	    serviceOwners.set('llm', 'bridge-projection');
+  3989	  }
+  3990	  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+  3991	    serviceRegistry.approval = makeApprovalProjection();
+  3992	    serviceOwners.set('approval', 'bridge-projection');
+  3993	  }
+  3994	  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+  3995	    serviceRegistry.loader = getWorkerRootContext().loader;
+  3996	    serviceOwners.set('loader', 'bridge-projection');
+  3997	  }
+  3998	  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+  3999	    serviceRegistry.agents = makeAgentsProjection();
+  4000	    serviceOwners.set('agents', 'bridge-projection');
+  4001	  }
+  4002	  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+  4003	    serviceRegistry.subagents = makeSubagentsProjection();
+  4004	    serviceOwners.set('subagents', 'bridge-projection');
+  4005	  }
+  4006	  // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+  4007	  // host pushes afterwards; this pull covers everything admitted before the
+  4008	  // worker spawned.
+--- rust/crates/cordis/src/js_bridge/node_worker.rs lines 4025-4051
+  4025	  const serviceNames = new Set(scope?.serviceNames ?? []);
+  4026	  const ctxObj = Object.create(null);
+  4027	  ctxObj.dshHomePath = dshHomePath;
+  4028	  ctxObj.dshPath = dshPath;
+  4029	  ctxObj.baseUrl = bridgeLoaderBaseUrl;
+  4030	  const lookup = (name) => {
+  4031	    // A live worker provision always wins over the sanitized projection that
+  4032	    // may have crossed the native scope earlier. Generic bridge projections
+  4033	    // are only stand-ins for native services, though: when the native service
+  4034	    // itself was published as exact serializable data, that data remains the
+  4035	    // oracle value visible to loader expressions.
+  4036	    if (serviceRegistry[name] !== undefined && serviceOwners.get(name) !== 'bridge-projection') {
+  4037	      return serviceRegistry[name];
+  4038	    }
+  4039	    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+  4040	    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+  4041	    if (serviceNames.has(name)) return {};
+  4042	    return undefined;
+  4043	  };
+  4044	  ctxObj.get = (name) => lookup(name);
+  4045	  // Oracle service reads are proxy-resolved context properties, never own
+  4046	  // data/accessor properties on the context target. Keeping them own here
+  4047	  // would both shadow live worker provisions and break scoped service-boundary
+  4048	  // code that legitimately inspects and temporarily shadows a service on its
+  4049	  // injected child context (the oracle permits exactly that ownership rule).
+  4050	  ctxObj.ctx = ctxObj;
+  4051	  return { ctxObj, dshHomePath, dshPath, services, serviceNames, lookup };

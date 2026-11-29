@@ -1,0 +1,74 @@
+[
+  {
+    "surface": "commands/list desktop host endpoint",
+    "fleet40": "D1 fail",
+    "candidate_static": "pass",
+    "runtime": "blocked_lock_unavailable_static_only",
+    "classification": "fixed",
+    "evidence": "backend.rs:5405-5418; desktop_remote.rs:709-724,1977-2151"
+  },
+  {
+    "surface": "commands/execute desktop host endpoint",
+    "fleet40": "D1 fail",
+    "candidate_static": "pass",
+    "runtime": "blocked_lock_unavailable_static_only",
+    "classification": "fixed",
+    "evidence": "backend.rs:617-663,3262-3301,5369; desktop route derivation"
+  },
+  {
+    "surface": "first-party command registry/catalog composition",
+    "fleet40": "D2 fail",
+    "candidate_static": "pass",
+    "runtime": "blocked_lock_unavailable_static_only",
+    "classification": "fixed",
+    "evidence": "backend.rs:3150-3157; command_handlers.rs:762-828; static-analysis.json exact catalog comparison"
+  },
+  {
+    "surface": "installed-plugin ctx.commands.register mirroring",
+    "fleet40": "D3 fail",
+    "candidate_static": "fail",
+    "runtime": "not_viable_without_mirror",
+    "classification": "residual",
+    "evidence": "git grep commands in rust/crates/cordis is empty; js_bridge mirrors only tools/prompt/web captures"
+  },
+  {
+    "surface": "installed/legacy plugin ctx.tools.register reaching production model registry",
+    "fleet40": "D4 fail",
+    "candidate_static": "fail",
+    "runtime": "not_viable_without_production_wiring",
+    "classification": "changed-residual",
+    "evidence": "mirror implementation exists but production BrowserBackend open/default legacy_tools=None; no production JsToolMirrorService provider"
+  },
+  {
+    "surface": "plugin_manager model tool in active GPUI model registry",
+    "fleet40": "not separately isolated",
+    "candidate_static": "fail",
+    "runtime": "not_applicable_statically_decisive",
+    "classification": "new",
+    "evidence": "desktop backend creates fresh ToolRegistry and never extracts booted tools; no plugin_manager registration in apps/web"
+  },
+  {
+    "surface": "plugin_manager authorization adapter",
+    "fleet40": "D5 fail",
+    "candidate_static": "fail",
+    "runtime": "masked_by_absent_active_registration",
+    "classification": "residual",
+    "evidence": "pluginManagerAuthorization appears only at service key declaration and consumption; no provider/implementation"
+  },
+  {
+    "surface": "pluginManager/* UI remote namespace",
+    "fleet40": "pass-static",
+    "candidate_static": "pass",
+    "runtime": "blocked_lock_unavailable_static_only",
+    "classification": "still-pass",
+    "evidence": "15 oracle methods exactly same order in static-analysis.json"
+  },
+  {
+    "surface": "chat-visible command lifecycle states",
+    "fleet40": "pass-static",
+    "candidate_static": "pass",
+    "runtime": "blocked_lock_unavailable_static_only",
+    "classification": "still-pass",
+    "evidence": "ui-chat transcript.rs:680-725,1988-2015; oracle GenericCommandCard.tsx:17-28"
+  }
+]

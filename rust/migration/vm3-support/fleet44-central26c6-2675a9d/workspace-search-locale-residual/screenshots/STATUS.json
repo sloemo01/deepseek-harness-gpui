@@ -1,0 +1,7 @@
+{
+  "status": "blocked_before_launch",
+  "reason": "shared runtime lock /tmp/dsh44-runtime-lock was continuously owned by other fleet44 lanes; this lane did not steal it and terminated its waiter before launching dsh/dsh-gpui",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "launch_timestamp": "",
+  "screenshot_timestamp": ""
+}

@@ -1,0 +1,39 @@
+# exact command provenance (validation only; no product edits)
+
+Timestamps are UTC. Working tree source was never used for candidate semantics; every candidate code reference was obtained with `git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:path`.
+
+1. Verified runtime manifest and binary identity:
+   - `cp /Users/devin/dsh-fleet44-runtime/build-manifest.json <artifact>/logs/build-manifest.json`
+   - `shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui`
+   - `stat -f '%N %Sm %z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui`
+
+2. Extracted exact candidate source excerpts (small text excerpts only), examples:
+   - `git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh/src/desktop_remote.rs | nl -ba | sed -n '680,728p;2020,2093p'`
+   - `git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/backend.rs | nl -ba | sed -n '620,663p;3265,3301p;6504,6555p;8167,8260p'`
+   - `git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/web/src/command_handlers.rs | nl -ba | sed -n '590,742p;744,828p'`
+   - `git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '4815,4890p;12122,12280p;12350,12375p;20156,20212p'`
+   - `git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs | nl -ba | sed -n '1,20p;204,324p'`
+   - `git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/feedback/command-feedback/src/units/u004c/mod.rs | nl -ba | sed -n '43,108p'`
+   - `git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/compaction/command-compact/src/units/u037a/mod.rs | nl -ba | sed -n '239,345p;390,480p'`
+   - `git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/interaction/commands/src/units/u007c/runtime.rs | nl -ba | sed -n '809,910p'`
+
+3. Extracted TypeScript oracle line-numbered excerpts:
+   - `nl -ba /Users/devin/repos/deepseek-harness/packages/compaction/command-compact/src/index.ts | sed -n '15,109p'`
+   - `nl -ba /Users/devin/repos/deepseek-harness/packages/feedback/command-feedback/src/index.ts | sed -n '52,128p'`
+   - `nl -ba /Users/devin/repos/deepseek-harness/packages/interaction/commands/src/index.ts | sed -n '125,132p;333,431p'`
+   - `nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-commands/src/client/service.ts | sed -n '410,478p'`
+   - `nl -ba /Users/devin/repos/deepseek-harness/packages/session-query/session-log-export/src/index.ts | sed -n '70,115p;173,234p'`
+   - `nl -ba /Users/devin/repos/deepseek-harness/packages/session-query/session-log-export/src/client/controller.ts | sed -n '56,132p'`
+   - `nl -ba /Users/devin/repos/deepseek-harness/packages/session-query/session-log-export/src/client/index.ts | sed -n '40,103p'`
+   - `nl -ba /Users/devin/repos/deepseek-harness/packages/session-query/session-log-export/src/archive.ts | sed -n '1,21p;94,169p;331,428p;496,620p'`
+   - `git -C /Users/devin/repos/deepseek-harness rev-parse HEAD`
+
+4. Runtime lock probes (never acquired, never stolen):
+   - `if [ -d /tmp/dsh44-runtime-lock ]; then cat /tmp/dsh44-runtime-lock/owner; fi`
+   - observations: 05:20:15Z commands-goal-plan-permission-residual pid 9394; 05:23:25Z right-sidebar-panels-residual pid 25858; 05:24:55Z prompt-error-cancel-surface pid 30854; 05:26:37Z and 05:27:20Z memory-payload-node-attribution pid 36056.
+
+5. Additional composition checks:
+   - `git grep -n 'zip_route_response\\|markdown_route_response\\|SESSION_LOG_EXPORT_PATH\\|session.export' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust`
+   - `git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/bundle/web-app/oracle/cordis.patch.yml | nl -ba | sed -n '55,80p'`
+
+No cargo commands, dependency installation, broad tests, worktree creation, product-source edits, commits, pushes, or PR operations were run. No dsh/dsh-gpui/app process was launched.

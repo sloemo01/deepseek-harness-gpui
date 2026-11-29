@@ -1,0 +1,126 @@
+{
+  "scan": "all literal/dynamic keys reachable through files_copy in exact-candidate view.rs were checked against all 8 byte-identical dictionaries",
+  "keys": [
+    {
+      "key": "empty",
+      "view_lines": [
+        700
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "loading",
+      "view_lines": [
+        688
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "search.empty",
+      "view_lines": [
+        702
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "search.placeholder",
+      "view_lines": [
+        242
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "search.results",
+      "view_lines": [
+        667
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "search.truncated",
+      "view_lines": [
+        817
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "settings.add",
+      "view_lines": [
+        416
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "settings.description",
+      "view_lines": [
+        604
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "settings.invalid.absolute",
+      "view_lines": [
+        323
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "settings.invalid.empty",
+      "view_lines": [
+        321
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "settings.invalid.glob",
+      "view_lines": [
+        325
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "settings.invalid.nul",
+      "view_lines": [
+        322
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "settings.invalid.parent",
+      "view_lines": [
+        324
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "settings.respectGitignore",
+      "view_lines": [
+        397
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "settings.title",
+      "view_lines": [
+        332
+      ],
+      "present_in_all_8_locales": true
+    },
+    {
+      "key": "truncated",
+      "view_lines": [
+        819
+      ],
+      "present_in_all_8_locales": true
+    }
+  ],
+  "missing": [],
+  "raw_key_fallback_reachable_for_this_surface": false,
+  "locale_diff_totals": {
+    "extra_in_rust": 0,
+    "mismatched": 0,
+    "missing_in_rust": 0,
+    "oracle_keys": 424,
+    "rust_keys": 424
+  }
+}

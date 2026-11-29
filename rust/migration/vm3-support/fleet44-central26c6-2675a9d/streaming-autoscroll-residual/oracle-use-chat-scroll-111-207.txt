@@ -1,0 +1,97 @@
+   111	  useLayoutEffect(() => {
+   112	    const disconnectViewport = viewport.connect({
+   113	      scroll: (event) => {
+   114	        if (!content.current.opened) return
+   115	        if (!event.movedByReader && viewport.motion.foldActive()) return
+   116	        reading.onScroll(event)
+   117	      },
+   118	      scrollEnd: (outer) => {
+   119	        reading.onScrollEnd(outer)
+   120	        navigation.requestHistoryCheck()
+   121	      },
+   122	      interact: () => { navigation.readerInteracted() },
+   123	      history: () => {
+   124	        setHistoryInputHeld(viewport.historyInputHeld)
+   125	        if (content.current.opened) navigation.requestHistoryCheck()
+   126	      },
+   127	      intent: () => { cancelPendingFollow(); reading.interruptFollow() },
+   128	      resize: () => {
+   129	        if (!content.current.opened) return
+   130	        navigation.requestHistoryCheck()
+   131	        if (navigation.contentCommitted()) {
+   132	          navigation.reconcile()
+   133	          return
+   134	        }
+   135	        if (!content.current.input.deferCompletedTurns || !viewport.motion.foldActive()) reading.onResize()
+   136	        navigation.reconcile()
+   137	      },
+   138	    })
+   139	    const disconnectReading = reading.connect((sample) => {
+   140	      navigation.readerSampled(sample)
+   141	      processContent()
+   142	      navigation.requestHistoryCheck()
+   143	    })
+   144	    return () => {
+   145	      disconnectViewport()
+   146	      disconnectReading()
+   147	      content.current.opened = false
+   148	      content.current.applied = null
+   149	    }
+   150	  }, [viewport, reading, navigation, processContent, cancelPendingFollow])
+   151	
+   152	  useLayoutEffect(() => {
+   153	    const previous = content.current.input
+   154	    content.current.input = {
+   155	      order, lastKey, lastIsUser, steeringId, submissionId, submissionSteers, running, loadedTurns,
+   156	      chatScroll, deferCompletedTurns, transcriptView, ...navigationInput,
+   157	    }
+   158	    if (!deferCompletedTurns) {
+   159	      cancelPendingFollow()
+   160	      reading.interruptFollow()
+   161	    }
+   162	    viewport.updateTurns(loadedTurns)
+   163	    const layoutChanged = previous.order !== order || previous.isOpen !== isOpen
+   164	    const historyConsumed = previous.historyLoadStatus === 'pendingConsumption' && historyLoadStatus === 'idle'
+   165	    if (!isOpen || historyLoadStatus === 'error') viewport.cancelHistoryPrepend()
+   166	    else if (layoutChanged || historyConsumed) {
+   167	      const landing = viewport.finishHistoryPrepend()
+   168	      if (landing !== null) reading.preservePosition(landing)
+   169	    }
+   170	    if (layoutChanged) viewport.invalidate()
+   171	    viewport.reclaimBelow()
+   172	    processContent()
+   173	    if (layoutChanged && content.current.opened) reading.refreshActiveTurn()
+   174	    if (content.current.opened) navigation.requestHistoryCheck()
+   175	  }, [
+   176	    viewport, reading, processContent, navigationInput, isOpen, order, lastKey, lastIsUser,
+   177	    steeringId, submissionId, submissionSteers, running, loadedTurns, chatScroll, deferCompletedTurns, transcriptView,
+   178	    cancelPendingFollow,
+   179	  ])
+   180	
+   181	  const previousView = useRef(transcriptView)
+   182	  useLayoutEffect(() => {
+   183	    if (previousView.current === transcriptView) return
+   184	    previousView.current = transcriptView
+   185	    cancelPendingFollow()
+   186	    reading.interruptFollow()
+   187	    return viewport.motion.onFoldIdle(() => {
+   188	      viewport.resetBelow()
+   189	      if (content.current.opened) reading.onResize()
+   190	    })
+   191	  }, [transcriptView, viewport, reading, cancelPendingFollow])
+   192	
+   193	  const returnToBottom = useCallback(() => {
+   194	    cancelPendingFollow()
+   195	    navigation.cancel()
+   196	    reading.followTail()
+   197	  }, [navigation, reading, cancelPendingFollow])
+   198	
+   199	  return {
+   200	    listRef, columnRef, ...state, busyTurn, motion: viewport.motion,
+   201	    navigateToTurn: navigation.navigateToTurn,
+   202	    loadEarlier: navigation.loadEarlier,
+   203	    historyPending,
+   204	    historyProcessing,
+   205	    historyInputHeld,
+   206	    historyEdgeRef: viewport.setHistoryEdge,
+   207	    returnToBottom,

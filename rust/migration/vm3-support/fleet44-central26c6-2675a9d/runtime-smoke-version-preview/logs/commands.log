@@ -1,0 +1,5 @@
+# exact-candidate static extraction commands
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-settings-models/src/units/u155b/onboarding.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh/src/config.rs
+nl -ba oracle files under /Users/devin/repos/deepseek-harness
+generated=2026-11-29T05:21:40Z

@@ -1,0 +1,102 @@
+{
+  "lane": "memory-payload-node-attribution",
+  "status": "fail",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "manifest_central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "binary_sha256_verified": true,
+  "launch_at": "2026-11-29T05:26:37.540142Z",
+  "screenshot_at": "2026-11-29T05:27:13.537562Z",
+  "measure_end_at": "2026-11-29T05:28:23.436557Z",
+  "lock_held": [
+    "2026-11-29T05:26:37Z",
+    "2026-11-29T05:28:43Z"
+  ],
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/memory-payload-node-attribution",
+  "defect_count": 2,
+  "defects": [
+    {
+      "id": "DEFECT-1",
+      "severity": "high",
+      "fleet40_overlap": "residual_changed",
+      "title": "First-launch legacy payload materialization still peaks at 950.2 MiB process-tree RSS and writes 633.6 MiB logical file bytes into DSH_HOME (911.6 MiB logical cold isolated footprint)",
+      "reproduction": "Launch candidate dsh-gpui with fresh HOME/DSH_HOME/DSH_DESKTOP_INSTANCE_DIR/NPM_CONFIG_CACHE and sample the process tree; exact env and commands in exact-commands.txt.",
+      "evidence": [
+        "analysis.json",
+        "payload-summary.json",
+        "rss-samples.jsonl",
+        "static-oracle-comparison.md"
+      ]
+    },
+    {
+      "id": "DEFECT-2",
+      "severity": "medium",
+      "fleet40_overlap": "residual_changed",
+      "title": "Retained Node compatibility worker still dominates steady-state memory at 170.3 MiB (54.7% of a 311.1 MiB tree) with no heap bound",
+      "reproduction": "Same launch; sample after payload materialization and metadata-worker retirement. Worker pid remained stable at 174384 KiB.",
+      "evidence": [
+        "analysis.json",
+        "rss-samples.jsonl",
+        "processes-seen.json",
+        "verification-commands.txt"
+      ]
+    }
+  ],
+  "fleet40_classification": {
+    "memory-attribution-D1-first-launch-payload": "residual_changed",
+    "memory-base-light-MEM-BASE-2-boot-install-explosion": "residual_effectively_unchanged_memory_slightly_reduced_disk",
+    "memory-attribution-D2-node-worker-steady-memory": "residual",
+    "memory-attribution-D2-worker-replaced-once": "changed_partly_fixed_designed_metadata_activation_split",
+    "memory-base-light-MEM-BASE-1-steady-tree-over-150": "residual",
+    "memory-attribution-D3-preview-notice": "not_assessed_out_of_scope",
+    "memory-attribution-D4-transient-settlement": "not_assessed_out_of_scope"
+  },
+  "key_numbers": {
+    "tree_peak_kib": 973024,
+    "tree_peak_mib": 950.2,
+    "tree_steady_kib": 318592,
+    "tree_steady_mib": 311.1,
+    "steady_multiple_of_150_mib_budget": 2.07,
+    "dsh_gpui_steady_mib": 88.6,
+    "dsh_host_steady_mib": 52.2,
+    "node_worker_steady_kib": 174384,
+    "node_worker_steady_mib": 170.3,
+    "node_worker_share_steady_percent": 54.7,
+    "node_worker_aggregate_boot_peak_mib": 271.5,
+    "node_materializer_peak_mib": 461.6,
+    "npm_install_peak_mib": 649.3,
+    "materialized_package_count": 614,
+    "workspace_package_count": 354,
+    "client_workspace_package_count": 72,
+    "requested_materializer_entries": 129,
+    "requested_client_entries": 24,
+    "scanned_files": 1306,
+    "compiled_files": 2612,
+    "external_dependency_names": 59,
+    "node_worker_pids": [
+      37818,
+      37826
+    ],
+    "simultaneous_node_worker_peak_count": 2,
+    "final45_growth_kb": 96,
+    "dsh_home_logical_bytes": 664346102,
+    "legacy_payload_logical_bytes": 664158493,
+    "isolated_root_logical_bytes": 955932556,
+    "npm_cache_logical_bytes": 291586358,
+    "disk_measurement_note": "logical lstat st_size bytes, not du allocated blocks"
+  },
+  "pass_fail": {
+    "binary_freshness": "pass",
+    "runtime_lock_serialization": "pass",
+    "first_launch_payload_memory_spike": "fail",
+    "first_launch_payload_disk": "fail",
+    "oracle_prepared_runtime_parity": "fail",
+    "payload_scoped_to_live_gpui_rows": "fail",
+    "steady_node_memory_attribution": "fail",
+    "accidental_worker_restart_loop": "pass_none_observed",
+    "idle_leak_final45": "pass_no_growth_signal",
+    "process_tree_cleanup": "pass",
+    "second_launch_cached_payload": "not_run"
+  },
+  "summary": "Exact candidate 2675a9d remains failing for node/payload memory attribution. Central26 changes materially improved composition scoping and made the boot worker lifecycle explainable (separate metadata worker retires promptly; no leak/restart loop), but first launch still runs system node/npm, peaks at 950.2 MiB tree RSS, writes 633.6 MiB logical payload bytes into DSH_HOME (911.6 MiB logical bytes including cold npm cache), and leaves a 170.3 MiB Node worker dominating a 311.1 MiB steady process tree. Two residual defects; fleet40 boot-payload and steady-node findings remain unfixed though somewhat changed/reduced."
+}

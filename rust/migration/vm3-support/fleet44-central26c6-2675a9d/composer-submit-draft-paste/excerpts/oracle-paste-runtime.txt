@@ -1,0 +1,30 @@
+   41	/**
+   42	 * Detect-projection and legacy reference placeholders stripped from every
+   43	 * external text entering the document (paste, persisted-draft seed): a chip
+   44	 * is the only legitimate source of U+FFFC in the detect projection, so a
+   45	 * literal one in text would forge chip positions.
+   46	 */
+   47	const REFERENCE_PLACEHOLDER_RE = /[\uE100-\uE11D\uFFFC]/gu
+   48	
+   49	/**
+   50	 * Append one paragraph per line of `text` to the editor root and move the caret
+   51	 * to the end. Must run inside an editor update.
+   52	 * @param text - sanitized plain text.
+   53	 */
+   54	function $appendParagraphs(text: string): void {
+   55	  const root = $getRoot()
+   56	  for (const line of text.split('\n')) {
+   57	    const paragraph = $createParagraphNode()
+   58	    if (line !== '') paragraph.append($createTextNode(line))
+   59	    root.append(paragraph)
+   60	  }
+   61	  root.selectEnd()
+   62	}
+   63	
+   64	/** Undo merge window for contiguous typing, in ms (the old machine's mergeWindowMs). */
+   65	const HISTORY_MERGE_DELAY_MS = 1000
+   66	
+   67	/** Editor update that removes submitted content while retaining any newer draft suffix. */
+   68	export const DRAFT_SUBMITTED_TAG = 'dsh-draft-submitted'
+   69	
+   70	/** One model-owned editor; registration and disposal remain with its model. */

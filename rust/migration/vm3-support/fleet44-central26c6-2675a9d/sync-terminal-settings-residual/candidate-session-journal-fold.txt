@@ -1,0 +1,351 @@
+   920	                    before_seq: before,
+   921	                    max_messages: JUMP_PAGE_OPTIONS.max_messages,
+   922	                    turn_window: JUMP_PAGE_OPTIONS.turn_window.clone(),
+   923	                })
+   924	                .await;
+   925	            let mut errored = result.is_err();
+   926	            {
+   927	                let mut state = self.lock();
+   928	                if generation != state.open_generation || state.pending_history.is_none() {
+   929	                    return;
+   930	                }
+   931	                let pending = state.pending_history.as_mut().expect("checked");
+   932	                if !errored && pending.before_seq >= before {
+   933	                    errored = pending.has_more;
+   934	                }
+   935	                if errored {
+   936	                    state.history_load_status = HistoryLoadStatus::Error;
+   937	                }
+   938	            }
+   939	            if errored {
+   940	                break;
+   941	            }
+   942	        }
+   943	        let publish = {
+   944	            let mut state = self.lock();
+   945	            if let Some(pending) = state.pending_history.take() {
+   946	                state.jump_target_seq = None;
+   947	                if state.history_load_status == HistoryLoadStatus::Loading {
+   948	                    state.history_load_status = HistoryLoadStatus::Idle;
+   949	                }
+   950	                let mut entries = Vec::new();
+   951	                for page in pending.pages.iter().rev() {
+   952	                    entries.extend(page.iter().cloned());
+   953	                }
+   954	                Some((entries, pending.has_more))
+   955	            } else {
+   956	                None
+   957	            }
+   958	        };
+   959	        if let Some((entries, has_more)) = publish {
+   960	            if !entries.is_empty() || !has_more {
+   961	                self.prepend_window(entries, has_more);
+   962	            }
+   963	        }
+   964	        self.mark_dirty();
+   965	    }
+   966	
+   967	    /// Rebuild an opened history source after address replacement.
+   968	    pub async fn resync(self: &Arc<Self>) {
+   969	        if self.lock().open_state == OpenState::Cold {
+   970	            return;
+   971	        }
+   972	        let (generation, stream) = {
+   973	            let mut state = self.lock();
+   974	            state.open_generation += 1;
+   975	            let generation = state.open_generation;
+   976	            state.older_request = None;
+   977	            state.history_load_status = HistoryLoadStatus::Idle;
+   978	            let stream = state.events.take();
+   979	            state.open_state = OpenState::Cold;
+   980	            state.open_error = None;
+   981	            state.base_seq = 0;
+   982	            (generation, stream)
+   983	        };
+   984	        if let Some(stream) = stream {
+   985	            stream.dispose().await;
+   986	        }
+   987	        if self.lock().open_generation != generation {
+   988	            return;
+   989	        }
+   990	        self.mark_dirty();
+   991	        let _ = self.open().await;
+   992	    }
+   993	
+   994	    /// Running-bit relay from the host stream.
+   995	    pub fn handle_running(&self, running: bool) {
+   996	        let changed = {
+   997	            let mut state = self.lock();
+   998	            let mut changed = false;
+   999	            if running && state.blank {
+  1000	                state.blank = false;
+  1001	                changed = true;
+  1002	            }
+  1003	            if running {
+  1004	                state.first_prompt_pending_turn = false;
+  1005	            }
+  1006	            if state.running != running {
+  1007	                state.running = running;
+  1008	                changed = true;
+  1009	            }
+  1010	            changed
+  1011	        };
+  1012	        if changed {
+  1013	            self.mark_dirty();
+  1014	        }
+  1015	    }
+  1016	
+  1017	    /// Install or clear the catalog-discovered transport address.
+  1018	    pub fn configure_subagent(self: &Arc<Self>, address: Option<SubagentAddress>) {
+  1019	        let same = {
+  1020	            let mut state = self.lock();
+  1021	            let same = state.address == address;
+  1022	            state.address = address;
+  1023	            (same, state.open_state == OpenState::Cold).0
+  1024	        };
+  1025	        if !same && self.lock().open_state != OpenState::Cold {
+  1026	            let session = Arc::clone(self);
+  1027	            tokio::spawn(async move { session.resync().await });
+  1028	        } else {
+  1029	            self.mark_dirty();
+  1030	        }
+  1031	    }
+  1032	
+  1033	    /// Apply the Manager's effective display blank, reconciled with metadata projection.
+  1034	    pub fn handle_blank(&self, blank: bool) {
+  1035	        let metadata_blank = self
+  1036	            .projections
+  1037	            .values()
+  1038	            .get("sessionListMetadata")
+  1039	            .and_then(|value| value.get("blank"))
+  1040	            .and_then(Value::as_bool);
+  1041	        let blank = blank && metadata_blank != Some(false);
+  1042	        let changed = {
+  1043	            let mut state = self.lock();
+  1044	            if blank == state.blank || (blank && (state.prompt_attempted || state.running)) {
+  1045	                false
+  1046	            } else {
+  1047	                state.blank = blank;
+  1048	                true
+  1049	            }
+  1050	        };
+  1051	        if changed {
+  1052	            self.mark_dirty();
+  1053	        }
+  1054	    }
+  1055	
+  1056	    /// `api-session/removed` relay: flag the snapshot while retaining the resident instance.
+  1057	    pub fn handle_removed(&self) {
+  1058	        self.lock().removed = true;
+  1059	        self.mark_dirty();
+  1060	    }
+  1061	
+  1062	    /// `api-session/error` relay for live failures with no turn position.
+  1063	    pub fn handle_agent_error(&self, message: impl Into<String>) {
+  1064	        self.lock().last_agent_error = Some(message.into());
+  1065	        self.mark_dirty();
+  1066	    }
+  1067	
+  1068	    /// Keep only the last page visible and buffer older entries in the event stream.
+  1069	    pub fn buffer_older(self: &Arc<Self>) {
+  1070	        self.consume_older();
+  1071	        let snapshot = self.event_source.snapshot();
+  1072	        let start = tail_page_start(&snapshot.entries, PAGE_MESSAGES, 2);
+  1073	        if start == 0 || start >= snapshot.entries.len() {
+  1074	            return;
+  1075	        }
+  1076	        let older = snapshot.entries[..start].to_vec();
+  1077	        if older.iter().any(|entry| entry.as_event().is_none()) {
+  1078	            return;
+  1079	        }
+  1080	        let first = snapshot.entries[start].clone();
+  1081	        let Some(first_event) = first.as_event() else {
+  1082	            return;
+  1083	        };
+  1084	        let stream = {
+  1085	            let state = self.lock();
+  1086	            if state.open_state != OpenState::Open
+  1087	                || state.older_request.is_some()
+  1088	                || state.pending_history.is_some()
+  1089	            {
+  1090	                return;
+  1091	            }
+  1092	            state.events.clone()
+  1093	        };
+  1094	        let Some(stream) = stream else { return };
+  1095	        stream.buffer_older(older, first_event.seq, snapshot.has_more);
+  1096	        {
+  1097	            let mut state = self.lock();
+  1098	            state.base_seq = first_event.seq;
+  1099	            state.has_more = true;
+  1100	            state.history_was_partial = true;
+  1101	        }
+  1102	        self.event_source
+  1103	            .replace(snapshot.entries[start..].to_vec(), true);
+  1104	        self.mark_dirty();
+  1105	    }
+  1106	
+  1107	    /// Close the event connection and drop the window while retaining pending echoes.
+  1108	    pub async fn disconnect(self: &Arc<Self>) {
+  1109	        let stream = {
+  1110	            let mut state = self.lock();
+  1111	            if state.open_state == OpenState::Cold {
+  1112	                return;
+  1113	            }
+  1114	            state.open_generation += 1;
+  1115	            state.older_request = None;
+  1116	            state.history_load_status = HistoryLoadStatus::Idle;
+  1117	            let stream = state.events.take();
+  1118	            state.open_state = OpenState::Cold;
+  1119	            state.open_error = None;
+  1120	            state.base_seq = 0;
+  1121	            state.has_more = false;
+  1122	            stream
+  1123	        };
+  1124	        self.event_source.replace(Vec::new(), false);
+  1125	        self.mark_dirty();
+  1126	        if let Some(stream) = stream {
+  1127	            stream.dispose().await;
+  1128	        }
+  1129	    }
+  1130	
+  1131	    /// Stop the Session's live Remote source and retire unsettled echoes.
+  1132	    pub async fn dispose(self: &Arc<Self>) {
+  1133	        let settlements: Vec<SessionRequestId> =
+  1134	            self.lock().submission_settlements.keys().cloned().collect();
+  1135	        for request_id in settlements {
+  1136	            let admitted = self
+  1137	                .lock()
+  1138	                .submission_settlements
+  1139	                .get(&request_id)
+  1140	                .and_then(|settlement| settlement.admitted.clone());
+  1141	            if let Some(attachments) = admitted {
+  1142	                self.schedule_observed_retirement(&request_id, attachments);
+  1143	            } else {
+  1144	                self.retire_failed_submission(&request_id);
+  1145	            }
+  1146	        }
+  1147	        let stream = {
+  1148	            let mut state = self.lock();
+  1149	            state.open_generation += 1;
+  1150	            state.older_request = None;
+  1151	            state.history_load_status = HistoryLoadStatus::Idle;
+  1152	            state.events.take()
+  1153	        };
+  1154	        if let Some(stream) = stream {
+  1155	            stream.dispose().await;
+  1156	        }
+  1157	    }
+  1158	}
+  1159	
+  1160	impl Session {
+  1161	    /// Apply one contiguous journal update already reconciled by the Remote stream.
+  1162	    fn accept_event_change(
+  1163	        self: &Arc<Self>,
+  1164	        generation: u64,
+  1165	        change: super::remote::SessionJournalChange,
+  1166	    ) {
+  1167	        if self.lock().open_generation != generation {
+  1168	            return;
+  1169	        }
+  1170	        match change {
+  1171	            super::remote::SessionJournalChange::Replace {
+  1172	                entries,
+  1173	                has_more,
+  1174	                projections,
+  1175	                assistant_stream,
+  1176	            } => {
+  1177	                self.install_window(entries, has_more, projections, assistant_stream);
+  1178	            }
+  1179	            super::remote::SessionJournalChange::Prepend { entries, has_more } => {
+  1180	                let buffered = {
+  1181	                    let mut state = self.lock();
+  1182	                    if let Some(request) = state.older_request.as_mut() {
+  1183	                        request.page = Some(OlderHistoryPage {
+  1184	                            entries: entries.clone(),
+  1185	                            has_more,
+  1186	                        });
+  1187	                        true
+  1188	                    } else {
+  1189	                        false
+  1190	                    }
+  1191	                };
+  1192	                if !buffered {
+  1193	                    self.prepend_window(entries, has_more);
+  1194	                }
+  1195	            }
+  1196	            super::remote::SessionJournalChange::Append { entry } => {
+  1197	                let result = self.lock().assistant_stream.accept_durable(entry);
+  1198	                if let Some(result) = result {
+  1199	                    self.publish_assistant_entry(result);
+  1200	                }
+  1201	            }
+  1202	            super::remote::SessionJournalChange::AssistantStream { frame } => {
+  1203	                let result = self.lock().assistant_stream.accept_frame(frame);
+  1204	                if let Some(result) = result {
+  1205	                    self.publish_assistant_entry(result);
+  1206	                }
+  1207	            }
+  1208	        }
+  1209	    }
+  1210	
+  1211	    /// Replace the complete contiguous window and apply page-owned projection metadata.
+  1212	    fn install_window(
+  1213	        self: &Arc<Self>,
+  1214	        entries: Vec<SessionEventLikeEntry>,
+  1215	        has_more: bool,
+  1216	        projections: Option<SessionProjectionBaseline>,
+  1217	        assistant_stream: Option<SessionAssistantStreamBaseline>,
+  1218	    ) {
+  1219	        let visible = {
+  1220	            let mut state = self.lock();
+  1221	            let visible = state
+  1222	                .assistant_stream
+  1223	                .replace(&entries, assistant_stream.as_ref());
+  1224	            if state.older_request.as_ref().is_some_and(|request| {
+  1225	                state.history_load_status == HistoryLoadStatus::Loading && !request.recovering
+  1226	            }) {
+  1227	                if let Some(request) = state.older_request.as_mut() {
+  1228	                    request.invalidated = true;
+  1229	                    request.page = None;
+  1230	                }
+  1231	            } else {
+  1232	                state.older_request = None;
+  1233	                state.history_load_status = if state.pending_history.is_none() {
+  1234	                    HistoryLoadStatus::Idle
+  1235	                } else {
+  1236	                    HistoryLoadStatus::Loading
+  1237	                };
+  1238	            }
+  1239	            state.base_seq = entries.first().map(|entry| entry.seq() as i64).unwrap_or(0);
+  1240	            state.has_more = has_more;
+  1241	            state.history_was_partial |= has_more;
+  1242	            if let Some(pending) = state.pending_history.as_mut() {
+  1243	                pending.before_seq = entries.first().map(|entry| entry.seq() as i64).unwrap_or(0);
+  1244	                pending.has_more = has_more;
+  1245	                pending.pages.clear();
+  1246	            }
+  1247	            if visible
+  1248	                .iter()
+  1249	                .any(|entry| entry.event_type() == "turn/start")
+  1250	            {
+  1251	                state.first_prompt_pending_turn = false;
+  1252	            }
+  1253	            visible
+  1254	        };
+  1255	        if let Some(projections) = &projections {
+  1256	            self.projections.seed(projections);
+  1257	        }
+  1258	        self.event_source.replace(visible.clone(), has_more);
+  1259	        if let Some(projections) = &projections {
+  1260	            let retire: Vec<(SessionRequestId, Vec<ObservedAttachmentRef>)> = self
+  1261	                .lock()
+  1262	                .submission_settlements
+  1263	                .iter()
+  1264	                .filter_map(|(request_id, settlement)| {
+  1265	                    settlement.receipt.as_ref().and_then(|receipt| {
+  1266	                        (receipt.seq <= projections.as_of_seq)
+  1267	                            .then(|| (request_id.clone(), receipt.attachments.clone()))
+  1268	                    })
+  1269	                })
+  1270	                .collect();

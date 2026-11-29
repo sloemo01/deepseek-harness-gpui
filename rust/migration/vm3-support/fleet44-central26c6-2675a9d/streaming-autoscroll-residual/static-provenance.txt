@@ -1,0 +1,5 @@
+candidate_commit=2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+extracted_at=2026-11-29T05:23:34Z
+gpui_crate=0.2.2 registry cache (same version resolved by candidate rust/Cargo.lock)
+gpui_list_sha256=6925a79d205f34ce347f140c4c3044bc7e457c6a483df2af86988e58197159d3

@@ -1,0 +1,38 @@
+{
+ "generated_at": "2026-11-29T05:28:39Z",
+ "method": "exact-candidate static inspection of render_settings_general in rust/apps/dsh-gpui/src/main.rs lines 17699-18064",
+ "candidate_order": [
+  "Permission",
+  "Language",
+  "Appearance",
+  "Font",
+  "Transcript / work details rows",
+  "Developer tools",
+  "Keyboard shortcut",
+  "Link opening",
+  "Enter behavior",
+  "Performance usage",
+  "Action cards",
+  "Session log",
+  "Desktop channel",
+  "Current version"
+ ],
+ "evidence": {
+  "permission": "main.rs:17720",
+  "language": "main.rs:17855-17860",
+  "appearance": "main.rs:17861",
+  "font": "main.rs:17862",
+  "transcript": "main.rs:17863",
+  "developerTools": "main.rs:17865-17900",
+  "shortcut": "main.rs:17902-17921",
+  "linkOpening": "main.rs:17935-17958",
+  "enterBehavior": "main.rs:17959",
+  "performanceUsage": "main.rs:17973-17990",
+  "actionCards": "main.rs:18000-18025",
+  "sessionLog": "main.rs:18027-18052",
+  "desktopChannel": "main.rs:18053-18062",
+  "currentVersion": "main.rs:18063-18064"
+ },
+ "oracle_expected": "same stable sequence as fleet40/oracle settings surface; no new mismatch found",
+ "status": "pass"
+}

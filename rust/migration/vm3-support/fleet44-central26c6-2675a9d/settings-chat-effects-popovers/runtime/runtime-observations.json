@@ -1,0 +1,53 @@
+{
+ "generated_at": "2026-11-29T05:37:34Z",
+ "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+ "binary_verified_at": "2026-11-29T05:26:36Z and 2026-11-29T05:30:43Z",
+ "lock": "/tmp/dsh44-runtime-lock acquired by lane=settings-chat-effects-popovers pid=46918 at 2026-11-29T05:31:32Z and released at 2026-11-29T05:31:52Z",
+ "launch": {
+  "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+  "pid": 49373,
+  "launch_at": "2026-11-29T05:31:32Z",
+  "backend_ready_at": "2026-11-29T05:31:33Z",
+  "window_metrics": [
+   160,
+   190,
+   1280,
+   820
+  ]
+ },
+ "screenshots": [
+  {
+   "file": "runtime/run1-with-project-package/01-settings-general.png",
+   "bytes": 1465869,
+   "sha256": "3b1718b59e21b6862d5b75b5ffc2e69032d93764952a903f500e9af535452a74"
+  },
+  {
+   "file": "runtime/run1-with-project-package/02-permission-menu-open.png",
+   "bytes": 1466027,
+   "sha256": "b171adba5965bccbca53ec79b09d6ccdc43a5a2cfb282e1d6a03d28dc8e2c6a5"
+  },
+  {
+   "file": "runtime/run1-with-project-package/03-permission-menu-after-outside-click.png",
+   "bytes": 1466027,
+   "sha256": "b171adba5965bccbca53ec79b09d6ccdc43a5a2cfb282e1d6a03d28dc8e2c6a5"
+  },
+  {
+   "file": "runtime/run1-with-project-package/04-full-access-confirmation.png",
+   "bytes": 1465869,
+   "sha256": "3b1718b59e21b6862d5b75b5ffc2e69032d93764952a903f500e9af535452a74"
+  },
+  {
+   "file": "runtime/run1-with-project-package/05-risk-acknowledged.png",
+   "bytes": 1466027,
+   "sha256": "b171adba5965bccbca53ec79b09d6ccdc43a5a2cfb282e1d6a03d28dc8e2c6a5"
+  },
+  {
+   "file": "runtime/run1-with-project-package/06-after-risk-enable.png",
+   "bytes": 1466027,
+   "sha256": "b171adba5965bccbca53ec79b09d6ccdc43a5a2cfb282e1d6a03d28dc8e2c6a5"
+  }
+ ],
+ "key_observation": "Settings > General Permission row shows Unavailable plus gateway/http: Host endpoint permissionPresets/catalog failed with HTTP 404 Not Found; permission menu never opens, so popover interaction and risk confirmation cannot be runtime-exercised.",
+ "menu_open_attempt": "02-permission-menu-open.png and 03-permission-menu-after-outside-click.png have identical sha256 b171adba5965bccbca53ec79b09d6ccdc43a5a2cfb282e1d6a03d28dc8e2c6a5 because the selector was unavailable rather than because outside dismissal was validated.",
+ "process_cleanup": "process group terminated/quit attempt completed; lock released; isolated runtime dirs deleted. A second no-project-package confirmation run was queued but not needed for the fail verdict and its waiter was stopped without touching another lane lock."
+}

@@ -1,0 +1,200 @@
+@@ -8,11 +8,12 @@ mod remote;
+@@ -31,6 +32,7 @@ use dsh_api_terminal_controller::units::u004b::types::{
+@@ -38,6 +40,12 @@ use dsh_client_central_workflows::{
++use dsh_client_file_upload::units::u167a::{
+@@ -47,7 +55,10 @@ use dsh_client_shortcuts::units::u144a::{
+@@ -67,6 +78,10 @@ use dsh_client_ui_agent_preset::units::u154b::{
+@@ -92,6 +107,9 @@ use dsh_client_ui_chat::units::u115a::transcript::{
+@@ -114,6 +132,12 @@ use dsh_client_ui_conversation::units::u117c::{
+@@ -122,7 +146,7 @@ use dsh_client_ui_conversation::units::u121b::hub::{HubQueuedMessage, decode_inb
+@@ -145,6 +169,7 @@ use dsh_client_ui_permission_presets::units::u147b::{
+@@ -158,6 +183,11 @@ use dsh_client_ui_reference::units::u147c::{
+@@ -213,6 +243,7 @@ use dsh_client_ui_sidebar_browser::units::u169b::{
+@@ -234,7 +265,7 @@ use dsh_client_ui_sidebar_files::units::u162c::default_search_preferences;
+@@ -250,6 +281,18 @@ use dsh_client_ui_theme::units::u138b::{
+@@ -284,11 +327,12 @@ use dsh_ui_prelude::components::{
+@@ -301,6 +345,7 @@ use dsh_ui_prelude::{
++use dsh_util_workspace_path::units::u076c::{FileAddress, file_address_for, parse_file_address};
+@@ -319,6 +364,488 @@ use workspace_files::{
+@@ -452,6 +979,30 @@ struct WorkspaceSessionHint {
+@@ -764,11 +1315,273 @@ struct NativeCommandInputDescriptor {
++    #[serde(default, rename = "definitionId")]
++    definition_id: Option<String>,
++    match descriptor.definition_id.as_deref() {
++/// Simplified Chinese first-party aliases then resolve through definitionId.
++            "fileUploads/upload",
++            details: dsh_client_file_upload::units::u167a::error::detail_object(failure.details),
++    F: std::future::Future<Output = dsh_client_file_upload::units::u167a::ClientUploadResult<T>>,
++        file: DraftFile,
++        let callback: dsh_client_file_upload::units::u167a::ProgressCallback =
++            UploadData::Blob(bytes::Bytes::from(file.bytes)),
++                file: Some(
++                        attachment_id: value.file.attachment_id.as_str().to_owned(),
++                        name: Some(value.file.name),
++                        bytes: value.file.bytes,
++        file: DraftFile,
++            "image/png" => dsh_client_file_upload::units::u167a::ImageMediaType::Png,
++            "image/jpeg" => dsh_client_file_upload::units::u167a::ImageMediaType::Jpeg,
++            "image/webp" => dsh_client_file_upload::units::u167a::ImageMediaType::Webp,
++            _ => dsh_client_file_upload::units::u167a::ImageMediaType::Gif,
++        let callback: dsh_client_file_upload::units::u167a::ProgressCallback =
++            bytes::Bytes::from(file.bytes),
++                file: None,
+@@ -812,6 +1625,56 @@ struct NativeReferenceMenu {
++/// Browser-localStorage equivalent backed by the shell's shared JSON file.
+@@ -844,6 +1707,7 @@ struct ChatRuntime {
+@@ -854,6 +1718,7 @@ struct ChatRuntime {
+@@ -901,7 +1766,7 @@ fn runtime_central_event(entry: &api::SessionEventLikeEntry) -> CentralEvent {
+@@ -920,7 +1785,41 @@ fn running_turn_start_ms(entries: &[api::SessionEventLikeEntry]) -> Option<i64>
+@@ -939,10 +1838,24 @@ impl ChatRuntime {
+@@ -959,6 +1872,8 @@ impl ChatRuntime {
+@@ -969,7 +1884,7 @@ impl ChatRuntime {
+@@ -978,7 +1893,7 @@ impl ChatRuntime {
+@@ -990,7 +1905,143 @@ struct ComposerPromptSubmission {
++fn composer_draft_files_from_paths(paths: Vec<std::path::PathBuf>) -> Vec<DraftFile> {
++        .filter(|path| path.is_file())
++                .file_name()
++                .unwrap_or_else(|| "file".to_owned());
++            ComposerAttachment::File(file) => {
++                    file: uploaded,
++                }) = uploads.get(&file.id)
++                        "conversation.sendSession: one or more files have not finished uploading"
++                            media_type: Some(file.file.media_type.clone()),
++                        dsh_client_ui_conversation::units::u119a::encode_image(&image.file)?;
++                        name: (!image.file.name.is_empty()).then(|| image.file.name.clone()),
+@@ -1001,9 +2052,7 @@ async fn submit_composer_prompt(
+@@ -1104,8 +2153,16 @@ fn install_session_runtime(
+@@ -1492,6 +2549,8 @@ fn project_browser_snapshot(
+@@ -1562,6 +2621,119 @@ fn recent_workspace_id(
+@@ -1637,6 +2809,17 @@ fn workspace_location_for_session(
+@@ -3215,9 +4398,29 @@ struct HarnessShell {
+@@ -3292,10 +4495,17 @@ struct HarnessShell {
+@@ -3312,6 +4522,7 @@ struct HarnessShell {
+@@ -3349,6 +4560,8 @@ struct HarnessShell {
+@@ -3600,6 +4813,7 @@ impl HarnessShell {
+@@ -3621,18 +4835,29 @@ impl HarnessShell {
++                    this.add_composer_draft_files(
++                        composer_draft_files_from_paths(paths.clone()),
++                InputBarEvent::PasteFiles(files) => {
++                    this.add_composer_draft_files(files.clone(), cx);
+@@ -3640,46 +4865,23 @@ impl HarnessShell {
+@@ -3703,6 +4905,23 @@ impl HarnessShell {
+@@ -3731,10 +4950,12 @@ impl HarnessShell {
+@@ -3842,6 +5063,26 @@ impl HarnessShell {
+@@ -4227,6 +5468,46 @@ impl HarnessShell {
+@@ -4511,6 +5792,8 @@ impl HarnessShell {
+@@ -4639,9 +5922,36 @@ impl HarnessShell {
+@@ -4709,10 +6019,17 @@ impl HarnessShell {
+@@ -4729,6 +6046,7 @@ impl HarnessShell {
+@@ -4771,6 +6089,8 @@ impl HarnessShell {
+@@ -5060,6 +6380,7 @@ impl HarnessShell {
+@@ -5402,7 +6723,52 @@ impl HarnessShell {
+@@ -5691,6 +7057,7 @@ impl HarnessShell {
+@@ -5839,11 +7206,27 @@ impl HarnessShell {
+@@ -7583,6 +8966,14 @@ impl HarnessShell {
+@@ -7756,16 +9147,159 @@ impl HarnessShell {
+@@ -7805,9 +9339,11 @@ impl HarnessShell {
+@@ -7832,6 +9368,23 @@ impl HarnessShell {
+@@ -8299,7 +9852,8 @@ impl HarnessShell {
+-    fn select_workspace_file(&mut self, path: String, cx: &mut Context<Self>) {
++    /// Update the document owner for one workspace file without changing tab layout.
+@@ -8319,6 +9873,38 @@ impl HarnessShell {
++    /// Open a workspace file through the oracle's `text` resource-claiming tab type.
++    /// so two same-named files remain distinct while repeat opens reveal one tab.
++    fn open_workspace_file_preview(&mut self, path: String, cx: &mut Context<Self>) -> String {
++        let address = file_address_for(&self.session_id.0, cwd.as_deref(), &path);
++    fn select_workspace_file(&mut self, path: String, cx: &mut Context<Self>) {
++            .is_some_and(|tab| tab.id == "files" || tab.page == "files")
++            self.open_workspace_file_preview(path, cx);
+@@ -8359,6 +9945,23 @@ impl HarnessShell {
+@@ -8739,12 +10342,20 @@ impl HarnessShell {
+@@ -8757,6 +10368,9 @@ impl HarnessShell {
+@@ -8800,6 +10414,7 @@ impl HarnessShell {
+@@ -8943,16 +10558,20 @@ impl HarnessShell {
+@@ -9099,6 +10718,12 @@ impl HarnessShell {
+@@ -9161,16 +10786,20 @@ impl HarnessShell {
+@@ -9718,6 +11347,10 @@ impl HarnessShell {
+@@ -9842,6 +11475,9 @@ impl HarnessShell {
+@@ -9959,6 +11595,7 @@ impl HarnessShell {
+@@ -9979,10 +11616,8 @@ impl HarnessShell {
+@@ -10052,6 +11687,281 @@ impl HarnessShell {
++            self.composer_uploads = controller.file_uploads().snapshot();
++        let access = self.remote_access_state.global("fileUploads/upload").get();
++    fn ensure_composer_file_lifecycle(&mut self, cx: &mut Context<Self>) {
++            let subscription = controller.file_uploads().subscribe(move || {
++            self.composer_uploads = controller.file_uploads().snapshot();
++            self.composer_uploads = controller.file_uploads().snapshot();
++    fn add_composer_draft_files(&mut self, files: Vec<DraftFile>, cx: &mut Context<Self>) {
++        if files.is_empty() || self.composer_upload_denied {
++        self.ensure_composer_file_lifecycle(cx);
++        let intake_files = files
++                |file| dsh_client_ui_conversation::units::u119c::input_bar::IntakeFile {
++                    media_type: file.media_type.clone(),
++                    bytes: file.bytes.len() as u64,
++            .map(|attachment| attachment.file().bytes.len() as u64)
++            &intake_files,
++        let created = controller.create_drafts(&session_id, &files, true);
++        self.composer_uploads = controller.file_uploads().snapshot();
++    fn pick_composer_files(&mut self, cx: &mut Context<Self>) {
++        self.ensure_composer_file_lifecycle(cx);
++            files: true,
++            let files: Vec<DraftFile> = paths
++                .filter(|path| path.is_file())
++                        .file_name()
++                        .unwrap_or_else(|| "file".to_owned());
++            let _ = this.update(cx, |this, cx| this.add_composer_draft_files(files, cx));
++        controller.retry_file_upload(&session_id, id);
++        self.composer_uploads = controller.file_uploads().snapshot();
+@@ -10144,7 +12054,206 @@ impl HarnessShell {
++            .command_catalog
++                .command_catalog
++                self.command_catalog
+@@ -10174,7 +12283,7 @@ impl HarnessShell {
+@@ -10182,14 +12291,13 @@ impl HarnessShell {
+@@ -10212,14 +12320,13 @@ impl HarnessShell {
+@@ -10229,7 +12336,7 @@ impl HarnessShell {
+@@ -10246,7 +12353,10 @@ impl HarnessShell {
++        if command.name == "file" {
++            self.pick_composer_files(cx);
+@@ -10259,6 +12369,7 @@ impl HarnessShell {
+@@ -10772,6 +12883,20 @@ impl HarnessShell {
++            && !commands.iter().any(|command| command.name == "file")
++                    definition_id: None,
++                    name: "file".to_owned(),
+@@ -11077,8 +13202,41 @@ impl HarnessShell {
+@@ -11086,7 +13244,13 @@ impl HarnessShell {
+@@ -11157,28 +13321,68 @@ impl HarnessShell {
+@@ -11187,15 +13391,19 @@ impl HarnessShell {
+@@ -11204,6 +13412,7 @@ impl HarnessShell {
+@@ -13228,6 +15437,12 @@ impl HarnessShell {
++                            FileTypeIcon::path(tab.title.clone().unwrap_or_else(|| "file".into()))
+@@ -13531,18 +15746,18 @@ impl HarnessShell {
+@@ -13556,11 +15771,11 @@ impl HarnessShell {
+@@ -13570,23 +15785,7 @@ impl HarnessShell {
+@@ -13630,7 +15829,7 @@ impl HarnessShell {
+@@ -13772,6 +15971,38 @@ impl HarnessShell {
++                .and_then(|address| match parse_file_address(address)? {
+@@ -14311,7 +16542,8 @@ impl HarnessShell {
+@@ -14321,16 +16553,48 @@ impl HarnessShell {
+-                (3, "New file", FileMenuAction::NewFile),
++            let mut items: Vec<(usize, String, FileMenuAction)> = if file_menu.directory {
++                (5, "New file".to_owned(), FileMenuAction::NewFile),
+@@ -14358,14 +16622,17 @@ impl HarnessShell {
+-                                        this.files_navigator.update(cx, |view, cx| {
+-                                        this.select_workspace_file(menu_path.clone(), cx);
++                                        this.open_workspace_file_preview(menu_path.clone(), cx);
++                                            this.open_workspace_file_preview(menu_path.clone(), cx);
+@@ -16208,12 +18475,144 @@ impl HarnessShell {
++            let name = attachment.file().name.clone();
++                        gpui::ImageFormat::from_mime_type(&image.file.media_type).map(|format| {
++                                image.file.bytes.clone(),
++                        RailAttachment::file(
++                            image.file.bytes.len() as f64,
++                ComposerAttachment::File(file) => RailAttachment::file(
++                    file.file.bytes.len() as f64,
+@@ -16228,8 +18627,24 @@ impl HarnessShell {
++        self.ensure_composer_file_lifecycle(cx);
+@@ -16428,7 +18843,7 @@ impl HarnessShell {
+@@ -16452,16 +18867,23 @@ impl HarnessShell {
+-            file_intake_available: false,
+-            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),

@@ -1,0 +1,81 @@
+  5035	                }
+  5036	                WorkspaceToastEvent::Action { action, session_id } => {
+  5037	                    this.workspace_toast
+  5038	                        .update(cx, |toast, cx| toast.dismiss(cx));
+  5039	                    match action {
+  5040	                        ToastActionId::UndoArchive => {
+  5041	                            if let Some(session_id) = session_id {
+  5042	                                this.unarchive_workspace_session(session_id, cx);
+  5043	                            }
+  5044	                        }
+  5045	                        ToastActionId::ShowArchived => {
+  5046	                            this.workspace_view_store
+  5047	                                .set_archived_filter(ArchivedFilter::Show);
+  5048	                            this.publish_workspace_snapshot(cx);
+  5049	                        }
+  5050	                        ToastActionId::OpenForkSource => {
+  5051	                            if let Some(session_id) = session_id {
+  5052	                                this.open_session_or_archived_notice(session_id, cx);
+  5053	                            }
+  5054	                        }
+  5055	                    }
+  5056	                }
+  5057	            }
+  5058	            cx.notify();
+  5059	        });
+  5060	        let registry = DefinitionRegistry::new();
+  5061	        let central_effects = register_central_definitions(&registry)
+  5062	            .expect("central workflow definitions register once");
+  5063	        let central_engine = CentralConversationEngine::new(registry);
+  5064	
+  5065	        let entity = cx.entity();
+  5066	        let composer_attachment_view = cx.new(|cx| {
+  5067	            AttachmentView::new(
+  5068	                AttachmentPresentation::Composer,
+  5069	                cx.global::<Catalog>().locale(),
+  5070	                cx,
+  5071	            )
+  5072	        });
+  5073	        let composer_attachment_view_events = cx.subscribe(
+  5074	            &composer_attachment_view,
+  5075	            |this, _, event, cx| match event {
+  5076	                RailAttachmentEvent::Retry(id) => {
+  5077	                    let id = id.clone();
+  5078	                    this.retry_composer_upload(&id, cx);
+  5079	                }
+  5080	                RailAttachmentEvent::Remove(id) => {
+  5081	                    let id = id.clone();
+  5082	                    this.remove_composer_attachment(&id, cx);
+  5083	                }
+  5084	            },
+  5085	        );
+  5086	        let sidebar_entity = entity.clone();
+  5087	        let sidebar_dispatch: sidebar_shell::Dispatch = Rc::new(move |action, window, cx| {
+  5088	            let _ = sidebar_entity.update(cx, |this, cx| {
+  5089	                this.handle_sidebar_action(action, window, cx)
+  5090	            });
+  5091	        });
+  5092	        let stats_entity = entity.clone();
+  5093	        let composer_stats_dispatch: StatsPillDispatch = Rc::new(move |gesture, _window, cx| {
+  5094	            let _ = stats_entity.update(cx, |this, cx| {
+  5095	                stats_pills::apply_stats_pill_gesture(&mut this.composer_stats_open, gesture);
+  5096	                cx.notify();
+  5097	            });
+  5098	        });
+  5099	        let meter_entity = entity.clone();
+  5100	        let context_meter_dispatch: ContextMeterDispatch = Rc::new(move |gesture, _window, cx| {
+  5101	            let _ = meter_entity.update(cx, |this, cx| {
+  5102	                match gesture {
+  5103	                    ContextMeterGesture::Toggle => this.context_meter.toggle(),
+  5104	                    ContextMeterGesture::Close => this.context_meter.close(),
+  5105	                }
+  5106	                cx.notify();
+  5107	            });
+  5108	        });
+  5109	        let hero_entity = entity.clone();
+  5110	        let hero_dispatch: Rc<dyn Fn(HeroGesture, &mut Window, &mut App)> =
+  5111	            Rc::new(move |gesture, window, cx| {
+  5112	                let _ = hero_entity.update(cx, |this, cx| match gesture {
+  5113	                    HeroGesture::ToggleWorkspaceMenu => this.toggle_workspace_picker(window, cx),
+  5114	                });
+  5115	            });

@@ -1,0 +1,242 @@
+   650	    /// Execute one slash-command line against this session's agent.
+   651	    pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+   652	        self.remote
+   653	            .commands
+   654	            .execute(self.session_id.clone(), line.into(), Vec::new())
+   655	            .await
+   656	            .map(|value| value.is_some())
+   657	    }
+   658	
+   659	    /// First open: pull the tail page and follow the live journal.
+   660	    pub async fn open(self: &Arc<Self>) -> RemoteResult<()> {
+   661	        if self.lock().open_state == OpenState::Open {
+   662	            return Ok(());
+   663	        }
+   664	        let _permit = self.open_lock.lock().await;
+   665	        if self.lock().open_state == OpenState::Open {
+   666	            return Ok(());
+   667	        }
+   668	        let generation = {
+   669	            let mut state = self.lock();
+   670	            state.open_state = OpenState::Loading;
+   671	            state.open_error = None;
+   672	            state.open_generation
+   673	        };
+   674	        self.mark_dirty();
+   675	
+   676	        let weak_publish: Weak<Self> = Arc::downgrade(self);
+   677	        let publish: JournalListener = Arc::new(move |change| {
+   678	            if let Some(session) = weak_publish.upgrade() {
+   679	                session.accept_event_change(generation, change);
+   680	            }
+   681	        });
+   682	        let weak_failed: Weak<Self> = Arc::downgrade(self);
+   683	        let failed: StreamFailureListener = Arc::new(move |error| {
+   684	            if let Some(session) = weak_failed.upgrade() {
+   685	                session.fail_event_stream(generation, error);
+   686	            }
+   687	        });
+   688	        let stream = self
+   689	            .remote
+   690	            .event_streams
+   691	            .create(self.session_address(), publish, failed);
+   692	        self.lock().events = Some(stream.clone());
+   693	        match stream.open(HISTORY_PAGE_OPTIONS).await {
+   694	            Ok(()) => {
+   695	                let mut state = self.lock();
+   696	                if generation == state.open_generation
+   697	                    && state
+   698	                        .events
+   699	                        .as_ref()
+   700	                        .is_some_and(|candidate| Arc::ptr_eq(candidate, &stream))
+   701	                {
+   702	                    state.open_state = OpenState::Open;
+   703	                    drop(state);
+   704	                    self.mark_dirty();
+   705	                }
+   706	                Ok(())
+   707	            }
+   708	            Err(error) => {
+   709	                let mut state = self.lock();
+   710	                if generation == state.open_generation
+   711	                    && state
+   712	                        .events
+   713	                        .as_ref()
+   714	                        .is_some_and(|candidate| Arc::ptr_eq(candidate, &stream))
+   715	                {
+   716	                    state.events = None;
+   717	                    state.open_state = OpenState::Error;
+   718	                    state.open_error = Some(error.clone());
+   719	                }
+   720	                drop(state);
+   721	                self.mark_dirty();
+   722	                Err(error)
+   723	            }
+   724	        }
+   725	    }
+   726	
+   727	    fn session_address(&self) -> SessionAddress {
+   728	        match &self.lock().address {
+   729	            Some(address) => address.wire_address(),
+   730	            None => SessionAddress::Session {
+   731	                session_id: self.session_id.clone(),
+   732	            },
+   733	        }
+   734	    }
+   735	
+   736	    /// Extend history by the ordinary page budget.  At most one ordinary page
+   737	    /// is active; `deferConsumption` leaves a prepared page unpublished.
+   738	    pub async fn load_older(self: &Arc<Self>, defer_consumption: bool) {
+   739	        self.consume_older();
+   740	        let _permit = self.older_lock.lock().await;
+   741	        let (generation, before_seq, stream) = {
+   742	            let state = self.lock();
+   743	            if state.open_state != OpenState::Open
+   744	                || !state.has_more
+   745	                || state.history_load_status == HistoryLoadStatus::Loading
+   746	                || state.older_request.is_some()
+   747	            {
+   748	                return;
+   749	            }
+   750	            let Some(stream) = state.events.clone() else {
+   751	                return;
+   752	            };
+   753	            (state.open_generation, state.base_seq, stream)
+   754	        };
+   755	        {
+   756	            let mut state = self.lock();
+   757	            state.older_request = Some(OlderHistoryRequest {
+   758	                generation,
+   759	                before_seq,
+   760	                page: None,
+   761	                invalidated: false,
+   762	                recovering: false,
+   763	                consuming: false,
+   764	            });
+   765	            state.history_load_status = HistoryLoadStatus::Loading;
+   766	        }
+   767	        self.mark_dirty();
+   768	        let result = stream
+   769	            .prepend(SessionPrependOptions {
+   770	                before_seq,
+   771	                max_messages: HISTORY_PAGE_OPTIONS.max_messages,
+   772	                turn_window: HISTORY_PAGE_OPTIONS.turn_window.clone(),
+   773	            })
+   774	            .await;
+   775	        let mut should_consume = false;
+   776	        {
+   777	            let mut state = self.lock();
+   778	            if generation == state.open_generation {
+   779	                let page = state
+   780	                    .older_request
+   781	                    .as_ref()
+   782	                    .and_then(|request| request.page.clone());
+   783	                match (&result, page) {
+   784	                    (Ok(()), Some(page)) => {
+   785	                        let first_seq = page.entries.first().map(|entry| entry.seq() as i64);
+   786	                        let no_progress = match first_seq {
+   787	                            Some(seq) => seq >= before_seq,
+   788	                            None => page.has_more,
+   789	                        };
+   790	                        state.history_load_status = if no_progress {
+   791	                            HistoryLoadStatus::Error
+   792	                        } else {
+   793	                            HistoryLoadStatus::PendingConsumption
+   794	                        };
+   795	                        should_consume = state.history_load_status
+   796	                            == HistoryLoadStatus::PendingConsumption
+   797	                            && (!defer_consumption || page.entries.is_empty());
+   798	                    }
+   799	                    (Ok(()), None) | (Err(_), _) => {
+   800	                        state.history_load_status = HistoryLoadStatus::Error;
+   801	                        state.older_request = None;
+   802	                    }
+   803	                }
+   804	                if state
+   805	                    .older_request
+   806	                    .as_ref()
+   807	                    .is_some_and(|request| request.invalidated)
+   808	                {
+   809	                    state.older_request.as_mut().expect("checked").recovering = true;
+   810	                    state.history_load_status = HistoryLoadStatus::Loading;
+   811	                    stream.restart();
+   812	                }
+   813	            }
+   814	        }
+   815	        self.mark_dirty();
+   816	        if should_consume {
+   817	            self.consume_older();
+   818	        }
+   819	    }
+   820	
+   821	    /// Publish a prepared older page synchronously when generation and cursor still match.
+   822	    pub fn consume_older(self: &Arc<Self>) -> bool {
+   823	        let page = {
+   824	            let mut state = self.lock();
+   825	            let valid = state.open_state == OpenState::Open
+   826	                && state.older_request.as_ref().is_some_and(|request| {
+   827	                    !request.consuming
+   828	                        && !request.invalidated
+   829	                        && request.generation == state.open_generation
+   830	                        && request.before_seq == state.base_seq
+   831	                        && state.history_load_status == HistoryLoadStatus::PendingConsumption
+   832	                        && request.page.is_some()
+   833	                });
+   834	            if !valid {
+   835	                let should_clear = state.older_request.is_some()
+   836	                    && state.history_load_status == HistoryLoadStatus::PendingConsumption;
+   837	                drop(state);
+   838	                if should_clear {
+   839	                    self.clear_older_history();
+   840	                }
+  1270	                .collect();
+  1271	            for (request_id, attachments) in retire {
+  1272	                self.schedule_observed_retirement(&request_id, attachments);
+  1273	            }
+  1274	        }
+  1275	        for entry in &visible {
+  1276	            if let Some(event) = entry.as_event() {
+  1277	                self.observe_submission_event(event);
+  1278	            }
+  1279	        }
+  1280	        if let Some(projections) = &projections {
+  1281	            if let Some(inbox) = projections.values.get("inbox") {
+  1282	                for target in ["next-turn", "next-step"] {
+  1283	                    let messages = inbox
+  1284	                        .get(target)
+  1285	                        .and_then(Value::as_array)
+  1286	                        .cloned()
+  1287	                        .unwrap_or_default();
+  1288	                    self.observe_submission_insertions(target, &messages, 0, projections.as_of_seq);
+  1289	                }
+  1290	            }
+  1291	        }
+  1292	        self.mark_dirty();
+  1293	    }
+  1294	
+  1295	    fn publish_assistant_entry(self: &Arc<Self>, result: ClientAssistantStreamResult) {
+  1296	        match result {
+  1297	            ClientAssistantStreamResult::Rebaseline => {
+  1298	                let stream = self.lock().events.clone();
+  1299	                if let Some(stream) = stream {
+  1300	                    stream.restart();
+  1301	                }
+  1302	            }
+  1303	            ClientAssistantStreamResult::Settlement { attempt_id, entry } => {
+  1304	                self.event_source
+  1305	                    .settle_assistant(&attempt_id, Some(entry.clone()));
+  1306	                self.observe_submission_event(&entry);
+  1307	                self.mark_dirty();
+  1308	            }
+  1309	            ClientAssistantStreamResult::Abandonment { attempt_id } => {
+  1310	                self.event_source.settle_assistant(&attempt_id, None);
+  1311	                self.mark_dirty();
+  1312	            }
+  1313	            ClientAssistantStreamResult::Publish {
+  1314	                entry,
+  1315	                retire_attempt_id,
+  1316	            } => {
+  1317	                let changed = self.append_live(entry);
+  1318	                let had_retirement = retire_attempt_id.is_some();
+  1319	                if let Some(attempt_id) = retire_attempt_id {
+  1320	                    self.event_source.settle_assistant(&attempt_id, None);

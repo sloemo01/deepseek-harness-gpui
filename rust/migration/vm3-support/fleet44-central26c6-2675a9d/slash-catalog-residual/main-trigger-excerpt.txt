@@ -1,0 +1,61 @@
+                } else {
+                    stop_trace("session.cancel accepted");
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+        let generation = self.runtime.read(cx).session_generation;
+        stop_trace(format!(
+            "composer Stop event received generation={generation}"
+        ));
+        self.cancel_active_session(generation, cx);
+    }
+
+    fn retry_composer_continuation(&mut self, _cx: &mut Context<Self>) {
+        // Exact retry is owned by the input object model's empty submission path.
+        // Until that shell is installed the native bar does not advertise retry
+        // (`retry_available` remains false), so this event is unreachable.
+    }
+
+    fn toggle_composer_command_menu(&mut self, cx: &mut Context<Self>) {
+        let draft = self.composer_draft_text(cx);
+        if let Some(hit) = detect_trigger(
+            &draft,
+            draft.len(),
+            TriggerGuard {
+                tier: GuardTier::Plain,
+            },
+        ) {
+            let key = (hit.span.start, hit.query.clone());
+            if self.command_menu_dismissed.as_ref() == Some(&key) {
+                self.command_menu_dismissed = None;
+            } else {
+                self.command_menu_dismissed = Some(key);
+            }
+            cx.notify();
+            return;
+        }
+        let mut next = draft;
+        if !next.is_empty() && !next.ends_with([' ', '\n']) {
+            next.push(' ');
+        }
+        next.push('/');
+        self.command_menu_dismissed = None;
+        self.composer.update(cx, |bar, cx| {
+            bar.editor().update(cx, |input, cx| {
+                input.set_draft(Draft::new(&next), cx);
+            });
+        });
+        cx.notify();
+    }
+
+    fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
+        self.terminal_sidebar.toggle_expanded();
+        cx.notify();
+    }
+
+    fn new_terminal(&mut self, _: &NewTerminal, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_terminal(None, window, cx);

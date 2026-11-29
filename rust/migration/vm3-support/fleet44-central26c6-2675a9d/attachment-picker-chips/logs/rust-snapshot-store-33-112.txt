@@ -1,0 +1,80 @@
+    33	/// The object-layer store contract: reads are synchronous and stable, writes
+    34	/// commit before listeners run, and subscriptions are removed by dropping the
+    35	/// returned handle.
+    36	pub struct SnapshotStore<T> {
+    37	    value: Arc<RwLock<T>>,
+    38	    listeners: Listeners,
+    39	    next_listener: Arc<Mutex<u64>>,
+    40	}
+    41	
+    42	impl<T> Clone for SnapshotStore<T> {
+    43	    fn clone(&self) -> Self {
+    44	        Self {
+    45	            value: Arc::clone(&self.value),
+    46	            listeners: Arc::clone(&self.listeners),
+    47	            next_listener: Arc::clone(&self.next_listener),
+    48	        }
+    49	    }
+    50	}
+    51	
+    52	impl<T> SnapshotStore<T> {
+    53	    pub fn new(value: T) -> Self {
+    54	        Self {
+    55	            value: Arc::new(RwLock::new(value)),
+    56	            listeners: Arc::new(Mutex::new(HashMap::new())),
+    57	            next_listener: Arc::new(Mutex::new(0)),
+    58	        }
+    59	    }
+    60	
+    61	    /// Read the current committed value. Rust clones across the lock boundary;
+    62	    /// callers that need identity should store `Arc` values in `T`.
+    63	    pub fn get_snapshot(&self) -> T
+    64	    where
+    65	        T: Clone,
+    66	    {
+    67	        self.value.read().expect("snapshot value poisoned").clone()
+    68	    }
+    69	
+    70	    /// Commit a replacement and synchronously publish it.
+    71	    pub fn set(&self, value: T) {
+    72	        *self.value.write().expect("snapshot value poisoned") = value;
+    73	        self.notify();
+    74	    }
+    75	
+    76	    /// Mutate in one commit. Listeners run after the write lock is released.
+    77	    pub fn update(&self, mutate: impl FnOnce(&mut T)) {
+    78	        mutate(&mut self.value.write().expect("snapshot value poisoned"));
+    79	        self.notify();
+    80	    }
+    81	
+    82	    /// Subscribe to later commits.
+    83	    pub fn subscribe(&self, listener: impl FnMut() + Send + 'static) -> Subscription {
+    84	        self.subscribe_boxed(Box::new(listener))
+    85	    }
+    86	
+    87	    /// Boxed-listener form used by object-safe observable adapters.
+    88	    pub fn subscribe_boxed(&self, listener: Listener) -> Subscription {
+    89	        let id = {
+    90	            let mut next = self
+    91	                .next_listener
+    92	                .lock()
+    93	                .expect("snapshot listener id poisoned");
+    94	            *next += 1;
+    95	            *next
+    96	        };
+    97	        self.listeners
+    98	            .lock()
+    99	            .expect("snapshot listeners poisoned")
+   100	            .insert(id, listener);
+   101	        Subscription {
+   102	            id,
+   103	            listeners: Arc::clone(&self.listeners),
+   104	        }
+   105	    }
+   106	
+   107	    fn notify(&self) {
+   108	        let mut listeners = self.listeners.lock().expect("snapshot listeners poisoned");
+   109	        for listener in listeners.values_mut() {
+   110	            listener();
+   111	        }
+   112	    }

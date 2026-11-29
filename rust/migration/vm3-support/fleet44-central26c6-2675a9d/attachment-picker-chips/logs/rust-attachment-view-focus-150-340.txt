@@ -1,0 +1,191 @@
+   150	    reduced_motion: bool,
+   151	    page_sequence: usize,
+   152	    page_task: Option<Task<()>>,
+   153	}
+   154	
+   155	impl EventEmitter<AttachmentEvent> for AttachmentView {}
+   156	
+   157	impl AttachmentView {
+   158	    pub fn new(presentation: Presentation, locale: Locale, cx: &mut Context<Self>) -> Self {
+   159	        Self {
+   160	            surface: Surface::default(),
+   161	            items: Vec::new(),
+   162	            presentation,
+   163	            locale,
+   164	            accepting: false,
+   165	            limits: None,
+   166	            preview_focus: cx.focus_handle(),
+   167	            return_focus: None,
+   168	            rail_scroll: ScrollHandle::new(),
+   169	            item_count: None,
+   170	            reveal_end: false,
+   171	            reduced_motion: false,
+   172	            page_sequence: 0,
+   173	            page_task: None,
+   174	        }
+   175	    }
+   176	
+   177	    pub fn project(
+   178	        &mut self,
+   179	        items: Vec<Attachment>,
+   180	        locale: Locale,
+   181	        accepting: bool,
+   182	        limits: Option<(usize, String)>,
+   183	        window: &mut Window,
+   184	        cx: &mut Context<Self>,
+   185	    ) {
+   186	        let count = items.len();
+   187	        if self.item_count.is_some_and(|previous| count > previous) {
+   188	            self.reveal_end = true;
+   189	        }
+   190	        self.item_count = Some(count);
+   191	        let was_open = self.surface.preview().is_some();
+   192	        self.surface.reconcile_preview(
+   193	            items
+   194	                .iter()
+   195	                .filter(|item| item.original.is_some())
+   196	                .map(|item| item.id.as_str()),
+   197	        );
+   198	        if was_open && self.surface.preview().is_none() {
+   199	            self.restore_focus(window);
+   200	        }
+   201	        self.items = items;
+   202	        self.locale = locale;
+   203	        self.accepting = accepting;
+   204	        self.limits = limits;
+   205	        cx.notify();
+   206	    }
+   207	
+   208	    pub fn set_presentation(&mut self, presentation: Presentation, cx: &mut Context<Self>) {
+   209	        self.presentation = presentation;
+   210	        cx.notify();
+   211	    }
+   212	
+   213	    /// Replace already-owned projections when focus restoration is unavailable,
+   214	    /// primarily asynchronous image-load settlement inside a gallery wrapper.
+   215	    pub fn replace_projection(
+   216	        &mut self,
+   217	        items: Vec<Attachment>,
+   218	        locale: Locale,
+   219	        accepting: bool,
+   220	        limits: Option<(usize, String)>,
+   221	        cx: &mut Context<Self>,
+   222	    ) {
+   223	        self.items = items;
+   224	        self.locale = locale;
+   225	        self.accepting = accepting;
+   226	        self.limits = limits;
+   227	        cx.notify();
+   228	    }
+   229	
+   230	    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+   231	        let recognized = self.surface.enter(drag, over_composer);
+   232	        if recognized {
+   233	            cx.notify();
+   234	        }
+   235	        recognized
+   236	    }
+   237	
+   238	    pub fn drag_leave(
+   239	        &mut self,
+   240	        drag: Drag,
+   241	        over_composer: bool,
+   242	        left_window: bool,
+   243	        cx: &mut Context<Self>,
+   244	    ) {
+   245	        self.surface.leave(drag, over_composer, left_window);
+   246	        cx.notify();
+   247	    }
+   248	
+   249	    pub fn drop_items<T>(
+   250	        &mut self,
+   251	        drag: Drag,
+   252	        over_composer: bool,
+   253	        external: Vec<Dropped<T>>,
+   254	        internal: Option<T>,
+   255	        cx: &mut Context<Self>,
+   256	    ) -> Intake<T> {
+   257	        let result = self
+   258	            .surface
+   259	            .intake(drag, over_composer, self.accepting, external, internal);
+   260	        if matches!(result, Intake::Handled(_)) {
+   261	            cx.notify();
+   262	        }
+   263	        result
+   264	    }
+   265	
+   266	    /// Forward the platform reduced-motion preference used by `pageBehavior()`.
+   267	    pub fn set_reduced_motion(&mut self, reduced_motion: bool, cx: &mut Context<Self>) {
+   268	        self.reduced_motion = reduced_motion;
+   269	        cx.notify();
+   270	    }
+   271	
+   272	    fn page_rail(&mut self, direction: f32, cx: &mut Context<Self>) {
+   273	        let viewport: f32 = self.rail_scroll.bounds().size.width.into();
+   274	        let distance = rail_page_distance(viewport);
+   275	        let offset = self.rail_scroll.offset();
+   276	        let max: f32 = self.rail_scroll.max_offset().width.into();
+   277	        let current: f32 = (-offset.x).into();
+   278	        // GPUI scroll offsets are negative while moving toward the end, opposite DOM scrollLeft.
+   279	        let target = (current + direction * distance).clamp(0., max);
+   280	        self.page_sequence += 1;
+   281	        let sequence = self.page_sequence;
+   282	        if page_behavior(self.reduced_motion) == super::ScrollBehavior::Auto {
+   283	            self.page_task = None;
+   284	            self.rail_scroll.set_offset(point(-px(target), offset.y));
+   285	            cx.notify();
+   286	            return;
+   287	        }
+   288	        const STEPS: usize = 12;
+   289	        let start: f32 = offset.x.into();
+   290	        let target_x = -target;
+   291	        let y = offset.y;
+   292	        self.page_task = Some(cx.spawn(async move |entity, cx| {
+   293	            for step in 1..=STEPS {
+   294	                cx.background_executor()
+   295	                    .timer(Duration::from_millis(16))
+   296	                    .await;
+   297	                let progress = step as f32 / STEPS as f32;
+   298	                // Ease-out motion approximates browser smooth paging. The sequence
+   299	                // prevents a stale animation from overwriting a newer wheel/page position.
+   300	                let eased = 1. - (1. - progress).powi(3);
+   301	                let _ = entity.update(cx, |this, cx| {
+   302	                    if this.page_sequence == sequence {
+   303	                        this.rail_scroll
+   304	                            .set_offset(point(px(start + (target_x - start) * eased), y));
+   305	                        cx.notify();
+   306	                    }
+   307	                });
+   308	            }
+   309	        }));
+   310	        cx.notify();
+   311	    }
+   312	
+   313	    fn open(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+   314	        if self
+   315	            .items
+   316	            .iter()
+   317	            .any(|item| item.id == id && item.original.is_some())
+   318	        {
+   319	            self.return_focus = window.focused(cx);
+   320	            self.surface.open_preview(id);
+   321	            window.focus(&self.preview_focus);
+   322	            cx.notify();
+   323	        }
+   324	    }
+   325	
+   326	    fn restore_focus(&mut self, window: &mut Window) {
+   327	        if let Some(focus) = self.return_focus.take() {
+   328	            window.focus(&focus);
+   329	        }
+   330	    }
+   331	
+   332	    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+   333	        self.surface.close_preview();
+   334	        self.restore_focus(window);
+   335	        cx.notify();
+   336	    }
+   337	
+   338	    fn label(&self, key: &str, name: &str) -> SharedString {
+   339	        message(self.locale, key).replace("{name}", name).into()
+   340	    }

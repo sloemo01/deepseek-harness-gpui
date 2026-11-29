@@ -1,0 +1,56 @@
+ 20055	            .h_full();
+ 20056	            div()
+ 20057	                .flex()
+ 20058	                .flex_col()
+ 20059	                .flex_1()
+ 20060	                .min_h_0()
+ 20061	                .child(
+ 20062	                    div()
+ 20063	                        .relative()
+ 20064	                        .flex_1()
+ 20065	                        .min_h_0()
+ 20066	                        .child(list_scroll_area(
+ 20067	                            &self.transcript_list,
+ 20068	                            Elevation::L1,
+ 20069	                            transcript_list,
+ 20070	                            cx,
+ 20071	                        ))
+ 20072	                        .when(self.transcript_scrolled_up, |container| {
+ 20073	                            container.child(
+ 20074	                                div()
+ 20075	                                    .id("conversation-scroll-to-bottom")
+ 20076	                                    .absolute()
+ 20077	                                    .right(px(24.0))
+ 20078	                                    .bottom(px(16.0))
+ 20079	                                    .flex()
+ 20080	                                    .items_center()
+ 20081	                                    .justify_center()
+ 20082	                                    .size(px(34.0))
+ 20083	                                    .rounded(px(17.0))
+ 20084	                                    .bg(p.alias_button_floating_fill)
+ 20085	                                    .shadow_lg()
+ 20086	                                    .cursor_pointer()
+ 20087	                                    .hover(move |style| style.bg(p.alias_button_floating_hover))
+ 20088	                                    .on_click(cx.listener(move |this, _, _, cx| {
+ 20089	                                        if row_count > 0 {
+ 20090	                                            this.transcript_list
+ 20091	                                                .scroll_to_reveal_item(row_count - 1);
+ 20092	                                        }
+ 20093	                                        this.transcript_scrolled_up = false;
+ 20094	                                        cx.stop_propagation();
+ 20095	                                        cx.notify();
+ 20096	                                    }))
+ 20097	                                    .child(
+ 20098	                                        icon("chevron-down-outline")
+ 20099	                                            .size(16.0)
+ 20100	                                            .color(p.alias_label_primary),
+ 20101	                                    ),
+ 20102	                            )
+ 20103	                        }),
+ 20104	                )
+ 20105	                .child(
+ 20106	                    div()
+ 20107	                        .when(shell_phase == ConversationShellPhase::Settling, |seat| {
+ 20108	                            // Keep the composer in the normal paint path while
+ 20109	                            // settling. GPUI visibility shortcuts child paint
+ 20110	                            // after prepaint; opacity preserves the same visual

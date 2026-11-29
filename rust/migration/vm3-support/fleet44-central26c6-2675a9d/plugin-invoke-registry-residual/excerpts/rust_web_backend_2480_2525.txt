@@ -1,0 +1,46 @@
+  2480	
+  2481	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2482	        // Native presence facts consumed by the worker's inject gate and
+  2483	        // capture-projection installation: `tools`/`systemPrompt` are backed
+  2484	        // by the real native services through the mirror. `workingDirectory`
+  2485	        // is a composition presence fact only; agent-less tool executions
+  2486	        // never consult it, and agent-ful working-directory resolution is a
+  2487	        // documented interop gap (see crate docs).
+  2488	        ctx.provide("tools", Arc::new(0_u8))?;
+  2489	        ctx.provide("systemPrompt", Arc::new(0_u8))?;
+  2490	        ctx.provide("workingDirectory", Arc::new(0_u8))?;
+  2491	        Ok(())
+  2492	    }
+  2493	}
+  2494	
+  2495	struct LegacyMirrorProvider {
+  2496	    mirror: Arc<dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror>,
+  2497	}
+  2498	
+  2499	#[dsh_prelude::async_trait]
+  2500	impl dsh_cordis::Plugin for LegacyMirrorProvider {
+  2501	    fn name(&self) -> &'static str {
+  2502	        "legacy-mirror-provider"
+  2503	    }
+  2504	
+  2505	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2506	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
+  2507	        ctx.provide(
+  2508	            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+  2509	            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+  2510	        )?;
+  2511	        Ok(())
+  2512	    }
+  2513	}
+  2514	
+  2515	/// Activate the oracle legacy-tooling composition against one native tool
+  2516	/// registry. Entries mount in order through the production
+  2517	/// `JsBridgePlugin` path, so every oracle activation semantic (config
+  2518	/// validation, inject gating, LIFO disposal, capture mirroring) is the one
+  2519	/// the profile loader applies.
+  2520	async fn activate_legacy_tooling(
+  2521	    tooling: &LegacyToolingConfig,
+  2522	    registry: Arc<ToolRegistry>,
+  2523	    cwd: &str,
+  2524	) -> Result<LegacyToolingRuntime, String> {
+  2525	    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};

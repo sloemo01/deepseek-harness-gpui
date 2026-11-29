@@ -1,0 +1,147 @@
+   470	            serde_json::json!({"name": error.name, "code": error.code, "reason": error.reason}),
+   471	        );
+   472	    }
+   473	    if let Some(meta) = &call.meta {
+   474	        metadata.insert("meta".into(), meta.clone());
+   475	    }
+   476	    let metadata = if metadata.is_empty() {
+   477	        None
+   478	    } else {
+   479	        Some(compact_json(&serde_json::Value::Object(metadata)))
+   480	    };
+   481	    rows(Row::Tool {
+   482	        seq: browser_seq(call.result_seq.unwrap_or(call.time)),
+   483	        call_id: call.call_id.clone(),
+   484	        name: call.name.clone(),
+   485	        phase: call.phase.clone(),
+   486	        depth,
+   487	        args_raw: call.args_raw.clone(),
+   488	        result_text,
+   489	        result_content: call.result_content.clone(),
+   490	        is_error: call.is_error,
+   491	        metadata,
+   492	    });
+   493	    for child in &call.sub_calls {
+   494	        push_browser_tool(rows, child, depth + 1);
+   495	    }
+   496	}
+
+  1552	#[allow(clippy::too_many_arguments)]
+  1553	fn exact_tool_block(
+  1554	    seq: u64,
+  1555	    call_id: &str,
+  1556	    name: &str,
+  1557	    phase: &str,
+  1558	    args_raw: &str,
+  1559	    result_content: &[serde_json::Value],
+  1560	    is_error: bool,
+  1561	    metadata: Option<&str>,
+  1562	) -> ExactToolCallBlock {
+  1563	    let durable_seq = (seq / 1024) as i64;
+  1564	    if phase == "result" {
+  1565	        ExactToolCallBlock::Result(ToolResultNode {
+  1566	            kind: "tool-result".into(),
+  1567	            seq: durable_seq,
+  1568	            time: durable_seq,
+  1569	            call_id: call_id.into(),
+  1570	            parent_call_id: None,
+  1571	            name: name.into(),
+  1572	            args: ToolArgs::from_text(args_raw),
+  1573	            call: Some(ToolCallHead {
+  1574	                name: name.into(),
+  1575	                args_raw: args_raw.into(),
+  1576	            }),
+  1577	            call_time: Some(durable_seq),
+  1578	            content: result_content
+  1579	                .iter()
+  1580	                .filter_map(ToolContentBlock::from_value)
+  1581	                .collect(),
+  1582	            is_error,
+  1583	            error: exact_error_from_metadata(metadata),
+  1584	            meta: exact_meta_from_metadata(metadata),
+  1585	            sub_calls: Vec::new(),
+  1586	        })
+  1587	    } else {
+  1588	        ExactToolCallBlock::Running(RunningToolCall {
+  1589	            phase: if phase == "preparing" {
+  1590	                RunningPhase::Preparing
+  1591	            } else {
+  1592	                RunningPhase::Start
+  1593	            },
+  1594	            call_id: call_id.into(),
+  1595	            parent_call_id: None,
+  1596	            name: name.into(),
+  1597	            args: ToolArgs::streaming(args_raw),
+  1598	            args_raw: Some(args_raw.into()),
+  1599	            sub_calls: Vec::new(),
+  1600	        })
+  1601	    }
+  1602	}
+
+  1728	#[allow(clippy::too_many_arguments)]
+  1729	fn native_tool_row(
+  1730	    seq: u64,
+  1731	    call_id: &str,
+  1732	    name: &str,
+  1733	    phase: &str,
+  1734	    depth: usize,
+  1735	    args_raw: &str,
+  1736	    result_text: &str,
+  1737	    result_content: &[serde_json::Value],
+  1738	    is_error: bool,
+  1739	    metadata: Option<&str>,
+  1740	    interaction: Option<&ProcessRowInteraction>,
+  1741	    cx: &App,
+  1742	) -> gpui::AnyElement {
+  1743	    if name == "skill" {
+  1744	        return skill_row(
+  1745	            seq,
+  1746	            call_id,
+  1747	            args_raw,
+  1748	            result_text,
+  1749	            is_error,
+  1750	            interaction,
+  1751	            cx,
+  1752	        );
+  1753	    }
+  1754	    let block = exact_tool_block(
+  1755	        seq,
+  1756	        call_id,
+  1757	        name,
+  1758	        phase,
+  1759	        args_raw,
+  1760	        result_content,
+  1761	        is_error,
+  1762	        metadata,
+  1763	    );
+  1764	    let locale = render_locale(cx).code().to_owned();
+  1765	    let translate = translate_conversation(cx);
+  1766	    let actions = ToolRowActions {
+  1767	        toggle: interaction.and_then(|state| {
+  1768	            if state.open || phase == "result" || !args_raw.is_empty() {
+  1769	                Some(state.toggle.clone())
+  1770	            } else {
+  1771	                None
+  1772	            }
+  1773	        }),
+  1774	        open_file: None,
+  1775	        inspect: None,
+  1776	        open_url: None,
+  1777	        panel: None,
+  1778	    };
+  1779	    let row = render_assembled_tool_row(
+  1780	        &block,
+  1781	        name,
+  1782	        None,
+  1783	        None,
+  1784	        &locale,
+  1785	        interaction.is_some_and(|state| state.open),
+  1786	        &actions,
+  1787	        &translate,
+  1788	        cx,
+  1789	    );
+  1790	    div()
+  1791	        .pl(px((depth as f32) * 16.0))
+  1792	        .child(row)
+  1793	        .into_any_element()
+  1794	}

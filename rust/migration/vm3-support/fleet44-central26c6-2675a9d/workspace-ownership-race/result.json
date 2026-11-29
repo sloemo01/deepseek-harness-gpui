@@ -1,0 +1,208 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/workspace-ownership-race",
+  "artifacts": {
+    "commands": "commands.txt",
+    "evidence": "evidence.md",
+    "excerpts_dir": "excerpts/",
+    "host_logs": [
+      "host-a.stderr.log",
+      "host-b.stderr.log",
+      "host-c.stderr.log"
+    ],
+    "manifest_copy": "build-manifest-copy.json",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "runtime_result": "runtime-result.json",
+    "static_analysis": "static-analysis.json"
+  },
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "binary_verification": {
+    "binary": "dsh",
+    "built_at": "2026-11-29T05:19:43.209565+00:00",
+    "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "commit_matches": true,
+    "manifest_path": "/Users/devin/dsh-fleet44-runtime/build-manifest.json",
+    "manifest_sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "manifest_size": 59587392,
+    "mtime_epoch": 1795929582.9871986,
+    "sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "sha256_matches": true,
+    "size": 59587392,
+    "size_matches": true,
+    "verified_at": "2026-11-29T05:43:22Z"
+  },
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "defect_count": 4,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:5419-5428",
+        "rust/apps/web/src/backend.rs:4418-4559",
+        "rust/crates/api/session-controller/src/units/u002/composition.rs:95-120",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:302-343"
+      ],
+      "classification": "new-no-direct-fleet40-overlap",
+      "id": "WOR-CAND-001",
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:213-233",
+        "packages/api/session-controller/src/commands.ts:120-158"
+      ],
+      "runtime_evidence": "simple create paths pass externally, but code path is direct runtime.create_session/flush without Agent activation",
+      "severity": "high",
+      "title": "Production session/create bypasses the assembled Agent-ownership command plane"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:5429-5438",
+        "rust/apps/web/src/backend.rs:4561-4578",
+        "rust/apps/web/src/backend.rs:3467-3502"
+      ],
+      "classification": "new-no-direct-fleet40-overlap",
+      "id": "WOR-CAND-002",
+      "oracle_refs": [
+        "packages/api/session-controller/src/commands.ts:202-218",
+        "packages/api/session-controller/src/agent.ts:200-202"
+      ],
+      "runtime_evidence": {
+        "error_code": "session/unavailable",
+        "oracle_expected_error_code": "session/writer-held",
+        "succeeded": false
+      },
+      "severity": "high",
+      "title": "Production session/rename bypasses owner resolution and returns wrong writer ownership error"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:4522-4531",
+        "rust/crates/session/session-persistence/src/runtime.rs:534-540",
+        "rust/crates/session/session-persistence/src/runtime.rs:619-624",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:898-927"
+      ],
+      "classification": "new-no-direct-fleet40-overlap",
+      "id": "WOR-CAND-003",
+      "oracle_refs": [
+        "packages/core/agent/src/index.ts:182-195",
+        "packages/session/session-persistence-jsonl/src/index.ts:514-557"
+      ],
+      "runtime_evidence": "not forceable through no-fault public probes; static exact-source defect",
+      "severity": "high",
+      "title": "Write-handle rollback is incomplete on creation/resume/activation failure"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:620-640",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:880-920",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:1121-1144"
+      ],
+      "classification": "new-no-direct-fleet40-overlap",
+      "id": "WOR-CAND-004",
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:404-412"
+      ],
+      "runtime_evidence": "not forceable through no-fault public probes; static exact-source defect",
+      "severity": "medium-high",
+      "title": "Blankness recheck occurs after Agent activation/publication"
+    }
+  ],
+  "fleet40_overlap": {
+    "classification": "newly identified at candidate; not copied from fleet40",
+    "direct_defect_overlap": "none found",
+    "stale_incomplete_prior_conclusion": "fleet40 sync-session-multiclient pass-static writer ownership conflict mapping is incomplete because u002 mapping exists but production session/rename bypasses it"
+  },
+  "lane": "workspace-ownership-race",
+  "pass_fail": {
+    "binary_freshness": "pass",
+    "blankness_recheck_timing": "fail-static",
+    "create_command_plane_wiring": "fail-static",
+    "cross_process_create_writer_held": "pass-runtime-limited",
+    "cross_process_rename_writer_held": "fail-runtime",
+    "foreign_write_not_committed": "pass-runtime",
+    "kernel_lease_primitive": "pass-static",
+    "relaunch_after_sigkill_reuses_blank": "pass-runtime",
+    "rename_command_plane_wiring": "fail-static",
+    "same_process_concurrent_create": "pass-runtime",
+    "write_handle_rollback": "fail-static"
+  },
+  "runtime": {
+    "cross_process_create_assessment": {
+      "error_code": null,
+      "is_error": false,
+      "minted_replacement_expected": true,
+      "returned_session_id": "session-c0d6d26c-2ea3-40d5-b5a0-0ffa4b874576",
+      "reused_held_session": false
+    },
+    "cross_process_rename_assessment": {
+      "error_code": "session/unavailable",
+      "oracle_expected_error_code": "session/writer-held",
+      "succeeded": false
+    },
+    "events_assessment": {
+      "cross_process_rename_occurrences": 0,
+      "owner_rename_occurrences": 1,
+      "turn_start_occurrences": 0
+    },
+    "finished_at": "2026-11-29T05:44:12Z",
+    "launch_a": {
+      "launched_at": "2026-11-29T05:44:05Z",
+      "ready_at": "2026-11-29T05:44:07Z",
+      "url": "http://127.0.0.1:65306"
+    },
+    "launch_b": {
+      "launched_at": "2026-11-29T05:44:07Z",
+      "ready_at": "2026-11-29T05:44:10Z",
+      "url": "http://127.0.0.1:65345"
+    },
+    "launch_c": {
+      "launched_at": "2026-11-29T05:44:10Z",
+      "ready_at": "2026-11-29T05:44:12Z",
+      "url": "http://127.0.0.1:65373"
+    },
+    "owner_rename": {
+      "seq": 0,
+      "title": "owner rename"
+    },
+    "relaunch_reclaim_assessment": {
+      "error_code": null,
+      "is_error": false,
+      "returned_session_id": "wo-held-1795931045",
+      "reused_prior_blank": true
+    },
+    "runtime_support_path": "/Users/devin/repos/deepseek-harness",
+    "same_process_concurrent_create": {
+      "all_initial_id": true,
+      "distinct_ids": [
+        "wo-held-1795931045"
+      ],
+      "errors": [],
+      "ids": [
+        "wo-held-1795931045",
+        "wo-held-1795931045",
+        "wo-held-1795931045",
+        "wo-held-1795931045",
+        "wo-held-1795931045",
+        "wo-held-1795931045",
+        "wo-held-1795931045",
+        "wo-held-1795931045"
+      ],
+      "response_count": 8
+    },
+    "session_list_assessment": {
+      "held_occurrences": 1,
+      "ids_containing_suffix": [
+        "wo-held-1795931045"
+      ]
+    },
+    "started_at": "2026-11-29T05:43:22Z",
+    "status": "completed",
+    "temp_state_removed": true
+  },
+  "runtime_lock": {
+    "acquired": true,
+    "checked_at": "2026-11-29T05:44:05Z",
+    "owner_observed_or_written": "lane=workspace-ownership-race\npid=94494\nacquired=2026-11-29T05:44:05Z\n",
+    "path": "/tmp/dsh44-runtime-lock",
+    "waited_seconds": 43.00885033607483
+  },
+  "status": "fail",
+  "summary": "Runtime simple duplicate/relaunch probes pass, but production create/rename bypass the oracle Agent-ownership command plane; cross-process rename dynamically returns session/unavailable instead of session/writer-held; write-handle rollback is incomplete; blankness is checked after activation/publication."
+}

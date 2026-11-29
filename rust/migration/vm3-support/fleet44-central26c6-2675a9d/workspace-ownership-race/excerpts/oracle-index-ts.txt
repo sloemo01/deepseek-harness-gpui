@@ -1,0 +1,42 @@
+   270	    const result = await this.listState.search(request.query, signal)
+   271	    return { ...result, items: result.items.filter(item => this.ctx.remoteAccess.allows({ kind: 'session', id: item.sessionId })) }
+   272	  }
+   273	
+   274	  /**
+   275	   * Create one ordinary Session for a new conversation, reusing the named blank Session while it is reusable.
+   276	   * @param request - optional blank Session to reuse, location, and Agent preset.
+   277	   * @returns the created or reused Session identity and its preset when configured.
+   278	   */
+   279	  @Remote('create')
+   280	  create(request: SessionCreateRequest): Promise<SessionCreateValue> {
+   281	    return this.commands.create(request)
+   282	  }
+   283	
+   284	  /**
+   285	   * Select one Session-local model after explicitly resuming the Session; save the default in the background.
+   286	   * @param request - Session identity and requested model selection.
+   287	   * @returns the normalized selection installed for the Session, without waiting for default persistence.
+   288	   */
+   289	  @Remote('selectModel')
+   290	  selectModel(request: SessionSelectModelRequest): Promise<SessionSelectModelValue> {
+   400	    }
+   401	    signal.throwIfAborted()
+   402	    return hostPath
+   403	  }
+   404	
+   405	  /**
+   406	   * Rename one Session after explicitly resuming it.
+   407	   * @param request - Session identity and proposed title.
+   408	   * @returns the accepted title and durable event sequence.
+   409	   */
+   410	  @Remote('rename')
+   411	  rename(request: SessionRenameRequest): Promise<SessionRenameValue> {
+   412	    return this.commands.rename(request)
+   413	  }
+   414	
+   415	  /**
+   416	   * Fork one cold-readable exact event prefix into a new Session. An omitted
+   417	   * boundary selects the latest completed-turn prefix; an open cut receives
+   418	   * synthetic fork closers.
+   419	   * @param request - source Session, optional exact inclusive event boundary, and migration preflight choice.
+   420	   * @returns the new Session identity.

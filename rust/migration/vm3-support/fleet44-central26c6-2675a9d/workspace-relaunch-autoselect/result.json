@@ -1,0 +1,36 @@
+{
+  "lane": "workspace-relaunch-autoselect",
+  "status": "fail",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "integrated_central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/workspace-relaunch-autoselect",
+  "defect_count": 9,
+  "defect_ids": [
+    "WRA-D1-visible-history-blank-after-relaunch",
+    "WRA-D2-nonblank-restored-session-forced-blank-hero",
+    "WRA-D3-startup-restoration-not-navigation-cancelable",
+    "WRA-D4-subagent-address-restoration-missing",
+    "WRA-D5-unrequested-session-create-with-existing-history",
+    "WRA-D6-restore-failure-has-no-retry-loop",
+    "WRA-D7-ineligible-blank-loses-workspace-affinity",
+    "WRA-D8-declined-blank-projection-refresh-missing",
+    "WRA-D9-default-workspace-failure-not-oracle-notification"
+  ],
+  "runtime": {
+    "status": "complete",
+    "summary_file": "runtime-summary.json",
+    "binary_verified": true,
+    "round1_launched_at": "2026-11-29T05:32:24.353843Z",
+    "round1_backend_ready_at": "2026-11-29T05:32:24.708981Z",
+    "round2_launched_at": "2026-11-29T05:32:33.287314Z",
+    "round2_backend_ready_at": "2026-11-29T05:32:33.643856Z",
+    "finished_at": "2026-11-29T05:32:41.407338Z",
+    "restored_session_id": "session-85e84d51-f772-4737-8698-725adcb58251",
+    "runtime_state_removed": true
+  },
+  "headline": "FAIL: persisted workspace/session id auto-selection works structurally, but visible hydration fails: relaunched nonblank transcript remains empty after seven seconds; eight additional exact-source oracle parity defects affect startup restoration semantics.",
+  "matrix_file": "pass-fail-matrix.json",
+  "summary": "FAIL: exact-binary runtime shows persisted workspace/session id auto-selection succeeds, but the relaunched nonblank transcript remains visibly empty after seven seconds. Static exact-candidate/oracle comparison adds eight startup restoration parity defects: forced blank/hero hydration, no cancellation, missing subagent restore, unwanted creation, no retry, wrong workspace affinity, missing declined-blank refresh, and divergent default-workspace failure handling."
+}

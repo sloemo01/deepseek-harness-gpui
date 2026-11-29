@@ -1,0 +1,226 @@
+   820	            log_path.display().to_string(),
+   821	        ));
+   822	    }
+   823	
+   824	    let before = read_profile_manifest("dsh", &dir)?;
+   825	    let saved_files = ["package.json", "pnpm-lock.yaml"]
+   826	        .iter()
+   827	        .map(|name| Ok((dir.join(name), optional_file(&dir.join(name))?)))
+   828	        .collect::<Result<Vec<_>, String>>()?;
+   829	    let before_dependencies = direct_dependencies(&before);
+   830	    let installed_before: BTreeMap<String, Option<String>> = before_dependencies
+   831	        .keys()
+   832	        .map(|name| {
+   833	            Ok((
+   834	                name.clone(),
+   835	                optional_file(&dir.join("node_modules").join(name).join("package.json"))?,
+   836	            ))
+   837	        })
+   838	        .collect::<Result<_, String>>()?;
+   839	    let environment = operation_environment(options);
+   840	    let exemptions = read_profile_version_exemptions(&dir);
+   841	    let registry_flags: Vec<String> = args
+   842	        .iter()
+   843	        .filter(|arg| arg.starts_with("--registry="))
+   844	        .cloned()
+   845	        .collect();
+   846	    let mut preflight = Vec::new();
+   847	    let mut incompatible = Vec::new();
+   848	    for raw in named_specs(args) {
+   849	        let anchored = anchor_path_spec(&raw, &context.cwd);
+   850	        if let Ok(Some(manifest)) =
+   851	            named_spec_manifest(&dir, &anchored, options, &environment, &registry_flags).await
+   852	        {
+   853	            if let Some(issue) =
+   854	                compatibility_issue(&manifest, &exemptions, &options.runtime_version)?
+   855	            {
+   856	                preflight.push(format!(
+   857	                    "Plugin {}@{} is incompatible with dsh {}: requirements {}",
+   858	                    issue.name,
+   859	                    issue.version,
+   860	                    issue.runtime_version,
+   861	                    serde_json::to_string(&issue.requirements).unwrap_or_else(|_| "{}".into())
+   862	                ));
+   863	                incompatible.push(issue);
+   864	            }
+   865	        }
+   866	    }
+   867	    if !preflight.is_empty() {
+   868	        let diagnostic = format!(
+   869	            "\ndsh: installation rejected: {}\ndsh: nothing was installed.\n",
+   870	            preflight.join("\n")
+   871	        );
+   872	        if let Ok(mut file) = log_file.lock() {
+   873	            let _ = file.write_all(diagnostic.as_bytes());
+   874	        }
+   875	        if let Some(callback) = &options.on_output {
+   876	            callback(&diagnostic, InstallLogStream::Stderr);
+   877	        }
+   878	        let mut result = PackageResult::new(
+   879	            1,
+   880	            diagnostic.clone(),
+   881	            diagnostic.len() > options.output_bytes,
+   882	            log_path.display().to_string(),
+   883	        );
+   884	        result.incompatible = (!incompatible.is_empty()).then_some(incompatible);
+   885	        return Ok(result);
+   886	    }
+   887	
+   888	    let anchored: Vec<String> = args
+   889	        .iter()
+   890	        .map(|arg| anchor_path_spec(arg, &context.cwd))
+   891	        .collect();
+   892	    let (run, captured, stalled) = run_captured_process(
+   893	        &dir,
+   894	        &command_name(options),
+   895	        &options.args,
+   896	        &anchored,
+   897	        &environment,
+   898	        options,
+   899	        log_file.clone(),
+   900	    )
+   901	    .await?;
+   902	    let mut output = String::from_utf8_lossy(&captured.bytes).into_owned();
+   903	    let mut truncated = captured.truncated;
+   904	    let mut exit_code = run.exit_code;
+   905	    if let Some(error) = run.spawn_error {
+   906	        if output.is_empty() {
+   907	            output = error.clone();
+   908	            truncated = error.len() > options.output_bytes;
+   909	        }
+   910	    }
+   911	    if stalled {
+   912	        let notice = format!(
+   913	            "dsh: pnpm printed nothing for {}ms and was terminated\n",
+   914	            options.idle_timeout_ms.unwrap_or_default()
+   915	        );
+   916	        if let Ok(mut file) = log_file.lock() {
+   917	            let _ = file.write_all(notice.as_bytes());
+   918	        }
+   919	        if let Some(callback) = &options.on_output {
+   920	            callback(&notice, InstallLogStream::Stderr);
+   921	        }
+   922	        output.push_str(&notice);
+   923	    }
+   924	
+   925	    let mut warnings = Vec::new();
+   926	    let mut unmet: Option<PackageUnmet> = None;
+   927	    if exit_code == 0 && !stalled {
+   928	        let after = read_profile_manifest("dsh", &dir)?;
+   929	        let mut seen = false;
+   930	        for (name, spec) in direct_dependencies(&after) {
+   931	            let package_dir = dir.join("node_modules").join(&name);
+   932	            let Ok(Some(installed)) = optional_file(&package_dir.join("package.json")) else {
+   933	                continue;
+   934	            };
+   935	            let untouched = before_dependencies.get(&name) == Some(&spec)
+   936	                && installed_before
+   937	                    .get(&name)
+   938	                    .is_some_and(|before| before.as_deref() == Some(installed.as_str()));
+   939	            let mut found = Vec::new();
+   940	            let mut issues = Vec::new();
+   941	            match read_profile_manifest("dsh", &package_dir) {
+   942	                Ok(manifest) => {
+   943	                    let installed_as =
+   944	                        format!("{}@{}", name, manifest.version.clone().unwrap_or_default());
+   945	                    if let Some(expected) = &options.expected {
+   946	                        let wanted = format!("{}@{}", expected.name, expected.version);
+   947	                        if name == expected.name {
+   948	                            seen = true;
+   949	                            if installed_as != wanted {
+   950	                                if unmet != Some(PackageUnmet::UnexpectedPackage) {
+   951	                                    unmet = Some(PackageUnmet::UnexpectedPackage);
+   952	                                }
+   953	                                found.push(format!(
+   954	                                    "{installed_as} is installed where {wanted} was expected"
+   955	                                ));
+   956	                            } else if manifest.bundle().is_none() {
+   957	                                if unmet != Some(PackageUnmet::UnexpectedPackage) {
+   958	                                    unmet = Some(PackageUnmet::NotBundle);
+   959	                                }
+   960	                                found.push(format!("{installed_as} declares no bundle"));
+   961	                            } else if let Err(error) = patch_files_validate(&package_dir, &manifest)
+   962	                            {
+   963	                                found.push(error);
+   964	                            }
+   965	                        } else if !untouched {
+   966	                            unmet = Some(PackageUnmet::UnexpectedPackage);
+   967	                            found.push(format!(
+   968	                                "{installed_as} is installed where {wanted} was expected"
+   969	                            ));
+   970	                        }
+   971	                    }
+   972	                    let mut candidates = vec![manifest_value(&manifest)];
+   973	                    candidates.extend(
+   974	                        bundle_component_manifests(
+   975	                            &manifest,
+   976	                            &package_dir,
+   977	                            &context.install_anchor,
+   978	                        )
+   979	                        .iter()
+   980	                        .map(manifest_value),
+   981	                    );
+   982	                    for candidate in candidates {
+   983	                        match compatibility_issue(
+   984	                            &candidate,
+   985	                            &read_profile_version_exemptions(&dir),
+   986	                            &options.runtime_version,
+   987	                        ) {
+   988	                            Ok(Some(issue)) => {
+   989	                                found.push(format!(
+   990	                                    "Plugin {}@{} is incompatible with dsh {}: requirements {}",
+   991	                                    issue.name,
+   992	                                    issue.version,
+   993	                                    issue.runtime_version,
+   994	                                    serde_json::to_string(&issue.requirements)
+   995	                                        .unwrap_or_else(|_| "{}".into())
+   996	                                ));
+   997	                                issues.push(issue);
+   998	                            }
+   999	                            Ok(None) => {}
+  1000	                            Err(error) => found.push(error),
+  1001	                        }
+  1002	                    }
+  1003	                }
+  1004	                Err(error) => {
+  1005	                    found.push(format!("Cannot validate installed package {name}: {error}"))
+  1006	                }
+  1007	            }
+  1008	            if !found.is_empty() {
+  1009	                if !untouched {
+  1010	                    warnings.extend(found);
+  1011	                    incompatible.extend(issues);
+  1012	                } else {
+  1013	                    let notice = format!(
+  1014	                        "\ndsh: warning: {}\ndsh: it stays installed but profile startup denies it until you grant an exemption for those exact versions.\n",
+  1015	                        found.join("\n")
+  1016	                    );
+  1017	                    if let Ok(mut file) = log_file.lock() {
+  1018	                        let _ = file.write_all(notice.as_bytes());
+  1019	                    }
+  1020	                    if let Some(callback) = &options.on_output {
+  1021	                        callback(&notice, InstallLogStream::Stderr);
+  1022	                    }
+  1023	                }
+  1024	            }
+  1025	        }
+  1026	        if let Some(expected) = &options.expected {
+  1027	            if !seen {
+  1028	                unmet = Some(PackageUnmet::UnexpectedPackage);
+  1029	                warnings.push(format!(
+  1030	                    "{}@{} is not installed",
+  1031	                    expected.name, expected.version
+  1032	                ));
+  1033	            }
+  1034	        }
+  1035	    }
+  1036	    if !warnings.is_empty() {
+  1037	        restore_files(&saved_files)?;
+  1038	        let had_lockfile = saved_files
+  1039	            .iter()
+  1040	            .any(|(path, text)| path.ends_with("pnpm-lock.yaml") && text.is_some());
+  1041	        let repair = vec![
+  1042	            "install".to_owned(),
+  1043	            if had_lockfile {
+  1044	                "--frozen-lockfile".into()
+  1045	            } else {

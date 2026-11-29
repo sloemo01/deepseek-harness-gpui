@@ -1,0 +1,9 @@
+    67	/** Cordis plugin name used by loader diagnostics. */
+    68	export const name = 'tool-fs-search'
+    69	
+    70	/** Services required by the search tool suite (`spillStore` is optional, read via `ctx.get()`). */
+    71	export const inject = ['tools', 'systemPrompt', 'subprocess', 'workingDirectory']
+    72	
+    73	/** Plugin config; over-cap glob sampling is an explicit deployment choice and the remaining fields have defaults. */
+    74	export interface Config {
+    75	  /** Whether an over-cap `glob` page is sampled across top-level entries instead of taking the modification-time head. */

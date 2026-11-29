@@ -1,0 +1,9 @@
+# grep evidence at exact candidate
+## self.failed / failed invocations in NativeSessionEventStream implementation region
+   676	    failed: StreamFailureListener,
+   687	        failed: StreamFailureListener,
+   694	            failed,
+   837	                                failure("gateway/internal", "Remote stream failed")
+## $events/result in GPUI app source
+## waterfall in GPUI app source
+## revision in assistant stream fold

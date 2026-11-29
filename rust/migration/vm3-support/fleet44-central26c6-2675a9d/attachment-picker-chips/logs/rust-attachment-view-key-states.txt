@@ -1,0 +1,101 @@
+   650	                        animate,
+   651	                        bar_color.into(),
+   652	                    )
+   653	                }
+   654	            };
+   655	            frame = frame.child(
+   656	                div()
+   657	                    .absolute()
+   658	                    .left(px(horizontal))
+   659	                    .right(px(horizontal))
+   660	                    .bottom(px(bottom))
+   661	                    .h(px(2.))
+   662	                    .relative()
+   663	                    .overflow_hidden()
+   664	                    .rounded(px(1.))
+   665	                    .bg(p.specific_file_upload_track)
+   666	                    .child(bar),
+   667	            );
+   668	        }
+   669	        if retry || open {
+   670	            let label = if retry {
+   671	                self.label("file.retry", name)
+   672	            } else {
+   673	                message(self.locale, "image.openOriginal").into()
+   674	            };
+   675	            let action_id = item.id.clone();
+   676	            frame =
+   677	                interactive(frame, label, cx).on_click(cx.listener(move |this, _, window, cx| {
+   678	                    if retry {
+   679	                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+   680	                    } else {
+   681	                        this.open(action_id.clone(), window, cx);
+   682	                    }
+   683	                }));
+   684	        } else if refused && composer {
+   685	            frame = interactive(
+   686	                frame,
+   687	                item.refusal
+   688	                    .clone()
+   689	                    .unwrap_or_else(|| message(self.locale, "file.uploadFailed").to_owned())
+   690	                    .into(),
+   691	                cx,
+   692	            )
+   693	            .cursor_default();
+   694	        }
+   695	        let mut container = div()
+   696	            .id(ElementId::Name(id))
+   697	            .group(group.clone())
+   698	            .relative()
+   699	            .flex_none()
+   700	            .h(px(64.))
+   701	            .child(frame);
+   702	        if composer {
+   703	            let remove_id = item.id.clone();
+   704	            let label = self.label(
+   705	                if item.image {
+   706	                    "image.remove"
+   707	                } else {
+   708	                    "file.remove"
+   709	                },
+   710	                name,
+   711	            );
+   712	            let remove_offset = if item.image { 4. } else { 6. };
+   713	            container = container.child(
+   714	                interactive(
+   715	                    div()
+   716	                        .id("remove-attachment")
+   717	                        .absolute()
+   718	                        .top(px(remove_offset))
+   719	                        .right(px(remove_offset))
+   720	                        .size(px(18.))
+   721	                        .flex()
+   722	                        .items_center()
+   723	                        .justify_center()
+   724	                        .rounded_full()
+   725	                        .bg(if failed {
+   726	                            p.alias_state_error_primary
+   727	                        } else {
+   728	                            p.alias_button_contrast_fill
+   729	                        })
+   730	                        .text_color(if failed {
+   731	                            p.alias_label_on_color
+   732	                        } else {
+   733	                            p.alias_label_primary_inverted
+   734	                        })
+   735	                        .opacity(if failed { 1. } else { 0. })
+   736	                        .group_hover(group, |button| button.opacity(1.))
+   737	                        .child(icon("close-fill").size(12.)),
+   738	                    label,
+   739	                    cx,
+   740	                )
+   741	                .on_click(cx.listener(move |_, _, _, cx| {
+   742	                    cx.emit(AttachmentEvent::Remove(remove_id.clone()))
+   743	                })),
+   744	            );
+   745	        }
+   746	        container
+   747	    }
+   748	
+   749	    fn overlay(&self, viewport_width: f32, cx: &App) -> Div {
+   750	        let p = cx.theme().palette;

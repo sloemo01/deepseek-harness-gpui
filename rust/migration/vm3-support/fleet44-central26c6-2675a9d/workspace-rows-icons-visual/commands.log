@@ -1,0 +1,20 @@
+# Exact commands used by lane workspace-rows-icons-visual. All artifact paths are under ART=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/workspace-rows-icons-visual.
+mkdir -p "$ART"
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format='%H%n%cd%n%s' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-workspace/src/units/u165c/view.rs > "$ART/rust-u165c-view.rs"
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-workspace/src/units/u163a/view.rs > "$ART/rust-u163a-view.rs"
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/ui-prelude/src/navigation.rs > "$ART/rust-ui-prelude-navigation.rs"
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/ui-prelude/src/generated/icons.rs > "$ART/rust-generated-icons.rs"
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# Oracle files at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 were extracted with git -C /Users/devin/repos/deepseek-harness show <commit>:<path> into "$ART/oracle/".
+python3 "$ART/compare_icons.py"
+python3 "$ART/build-static-matrix.py"
+# GPUI 0.2.2 exact API excerpts were copied from /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2 into gpui-api-semantics.txt.
+# Runtime lock observations (never stole or removed another lane's lock):
+# 2026-11-29T05:26:58Z held lane=memory-payload-node-attribution pid=36056 acquired=2026-11-29T05:26:37Z
+# 2026-11-29T05:29:37Z held lane=right-sidebar-start-cards-residual pid=27126 acquired=2026-11-29T05:29:00Z
+python3 "$ART/static_compare.py" > "$ART/static_compare_stdout.json"

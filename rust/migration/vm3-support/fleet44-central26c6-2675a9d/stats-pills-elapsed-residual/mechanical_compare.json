@@ -1,0 +1,359 @@
+{
+  "lane": "stats-pills-elapsed-residual",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "oracle_checkout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T05:34:38.127143Z",
+  "checks": [
+    {
+      "name": "exact locale copy keys",
+      "status": "pass",
+      "oracle": "all compared keys equal",
+      "rust": [],
+      "notes": "0 mismatches across 25 keys x 8 locales",
+      "oracle_ref": "packages/client/ui-chat/src/client/locale.ts; packages/client/ui-conversation/src/client/locales.ts; packages/client/locale/src/locales/*.ts",
+      "rust_ref": "rust/crates/client/ui-core/src/locale/generated.rs",
+      "counted_defect": false,
+      "fleet40_classification": "unchanged-pass"
+    },
+    {
+      "name": "compact duration 45230ms",
+      "status": "pass",
+      "oracle": "45.2s",
+      "rust": "45.2s",
+      "notes": "",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "counted_defect": false,
+      "fleet40_classification": "unchanged-pass"
+    },
+    {
+      "name": "compact duration 162000ms",
+      "status": "pass",
+      "oracle": "2m42s",
+      "rust": "2m42s",
+      "notes": "",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "counted_defect": false,
+      "fleet40_classification": "unchanged-pass"
+    },
+    {
+      "name": "compact duration 100000ms",
+      "status": "pass",
+      "oracle": "1m40s",
+      "rust": "1m40s",
+      "notes": "",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "counted_defect": false,
+      "fleet40_classification": "unchanged-pass"
+    },
+    {
+      "name": "compact duration 62000ms",
+      "status": "pass",
+      "oracle": "1m2s",
+      "rust": "1m2s",
+      "notes": "",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "counted_defect": false,
+      "fleet40_classification": "unchanged-pass"
+    },
+    {
+      "name": "compact duration 800ms",
+      "status": "pass",
+      "oracle": "0.8s",
+      "rust": "0.8s",
+      "notes": "",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "counted_defect": false,
+      "fleet40_classification": "unchanged-pass"
+    },
+    {
+      "name": "cache-hit exact rounding matrix",
+      "status": "pass",
+      "oracle": [
+        "99",
+        "99",
+        "99",
+        "99.5",
+        "99.9",
+        "99.95",
+        "99.96",
+        "99.99",
+        "99.995",
+        "99.998",
+        "99.99999999999999",
+        "100"
+      ],
+      "rust": [
+        "99",
+        "99",
+        "99",
+        "99.5",
+        "99.9",
+        "99.95",
+        "99.96",
+        "99.99",
+        "99.995",
+        "99.998",
+        "99.99999999999999",
+        "100"
+      ],
+      "notes": "Python transcription of shared integer algorithm compared against oracle acceptance rows",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:215-236; packages/client/ui-chat/src/client/chat/token-format.ts:67-98",
+      "rust_ref": "rust/crates/client/ui-core/src/chat/format.rs:36-104",
+      "counted_defect": false,
+      "fleet40_classification": "unchanged-pass"
+    },
+    {
+      "name": "production fallback selection",
+      "status": "pass",
+      "oracle": "GPUI composer fallback should be identifiable exactly",
+      "rust": {
+        "uses_browser_rows": true,
+        "main_line": 18799
+      },
+      "notes": "The live composer fallback is the browser-row implementation, so browser-row semantics are user-visible.",
+      "oracle_ref": "",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:18799",
+      "counted_defect": false,
+      "fleet40_classification": "confirmed"
+    },
+    {
+      "name": "window fallback decode with missing step start",
+      "status": "fail",
+      "oracle": {
+        "llm_ms": 0,
+        "tool_ms": 3000,
+        "ttft_ms": 0,
+        "ttft_steps": 0,
+        "decode_ms": 3000,
+        "decode_tokens": 60
+      },
+      "rust": {
+        "llm_ms": 0,
+        "tool_ms": 3500,
+        "ttft_ms": 0,
+        "ttft_steps": 0,
+        "decode_ms": 0,
+        "decode_tokens": 0
+      },
+      "notes": "Oracle decodeMs needs firstTokenTime only; Rust browser-row fallback nests decode under stepStartTime. The separate conversation-node fallback was fixed, but GPUI production does not use it.",
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:73-81",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:220; rust/apps/dsh-gpui/src/main.rs:18799",
+      "counted_defect": true,
+      "fleet40_classification": "residual"
+    },
+    {
+      "name": "window fallback recursive nested tool time",
+      "status": "fail",
+      "oracle": {
+        "llm_ms": 3800,
+        "tool_ms": 3000,
+        "ttft_ms": 800,
+        "ttft_steps": 1,
+        "decode_ms": 3000,
+        "decode_tokens": 60
+      },
+      "rust": {
+        "llm_ms": 3800,
+        "tool_ms": 3500,
+        "ttft_ms": 800,
+        "ttft_steps": 1,
+        "decode_ms": 3000,
+        "decode_tokens": 60
+      },
+      "notes": "Oracle counts only the direct tool-result node pair; Rust browser tool_wall_ms recursively adds child subcalls. Root 4000→7000 plus child 5000→5500 yields 3000 oracle vs 3500 Rust.",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:203; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:233",
+      "counted_defect": true,
+      "fleet40_classification": "residual"
+    },
+    {
+      "name": "context occupancy normal cases",
+      "status": "pass",
+      "oracle": [
+        {
+          "input": {
+            "pressureTokens": 32000,
+            "projectedTokens": 6000,
+            "contextWindow": 128000
+          },
+          "oracle": {
+            "percent": 5,
+            "usedTokens": 6000,
+            "contextWindow": 128000
+          },
+          "rust": {
+            "percent": 5,
+            "usedTokens": 6000,
+            "contextWindow": 128000
+          },
+          "equal": true
+        },
+        {
+          "input": {
+            "pressureTokens": 32000,
+            "contextWindow": 128000
+          },
+          "oracle": {
+            "percent": 25,
+            "usedTokens": 32000,
+            "contextWindow": 128000
+          },
+          "rust": {
+            "percent": 25,
+            "usedTokens": 32000,
+            "contextWindow": 128000
+          },
+          "equal": true
+        },
+        {
+          "input": {
+            "pressureTokens": 300000,
+            "contextWindow": 128000
+          },
+          "oracle": {
+            "percent": 100,
+            "usedTokens": 300000,
+            "contextWindow": 128000
+          },
+          "rust": {
+            "percent": 100,
+            "usedTokens": 300000,
+            "contextWindow": 128000
+          },
+          "equal": true
+        },
+        {
+          "input": {
+            "pressureTokens": 0,
+            "contextWindow": 128000
+          },
+          "oracle": {
+            "percent": 0,
+            "usedTokens": 0,
+            "contextWindow": 128000
+          },
+          "rust": {
+            "percent": 0,
+            "usedTokens": 0,
+            "contextWindow": 128000
+          },
+          "equal": true
+        }
+      ],
+      "rust": "same inputs through Rust algorithm",
+      "notes": "projectedTokens preference, pressureTokens fallback, clamp, and zero-percent behavior match",
+      "oracle_ref": "packages/client/ui-conversation/src/client/context-occupancy.ts:15-25; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:31-40,101-124",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:33",
+      "counted_defect": false,
+      "fleet40_classification": "unchanged-pass"
+    },
+    {
+      "name": "context occupancy zero-capacity edge",
+      "status": "warning",
+      "oracle": {
+        "percent": NaN,
+        "usedTokens": 0,
+        "contextWindow": 0
+      },
+      "rust": {
+        "percent": 100,
+        "usedTokens": 0,
+        "contextWindow": 0
+      },
+      "notes": "Oracle propagates NaN for 0/0; Rust hard-codes 100%. Valid projections require positive capacity, so this remains non-counted.",
+      "oracle_ref": "packages/client/ui-conversation/src/client/context-occupancy.ts:20-24",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:37",
+      "counted_defect": false,
+      "fleet40_classification": "unchanged-warning"
+    },
+    {
+      "name": "stats popover own-trigger toggle",
+      "status": "pass",
+      "oracle": "own trigger is inside oracle root; pressing it while open toggles closed",
+      "rust": "candidate captures pointer-down position on outside close and suppresses exactly the following same-position trigger click; root capture begins each pointer sequence",
+      "notes": "StatsPills trigger-toggle defect appears fixed structurally at the candidate.",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:641; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:881; rust/apps/dsh-gpui/src/main.rs:20450",
+      "counted_defect": false,
+      "fleet40_classification": "fixed"
+    },
+    {
+      "name": "context popover own-trigger toggle",
+      "status": "fail",
+      "oracle": "own trigger is inside oracle root; pressing it while open toggles closed",
+      "rust": "context meter still uses plain Toggle plus panel-only on_mouse_down_out Close, so capture close precedes click and the click reopens",
+      "notes": "Same GPUI capture/bubble ordering defect remains for ContextMeter; the StatsPills workaround was not ported.",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:479",
+      "counted_defect": true,
+      "fleet40_classification": "residual"
+    },
+    {
+      "name": "stats popover Escape dismissal",
+      "status": "pass",
+      "oracle": "document keydown listener closes regardless of focus while open",
+      "rust": "GPUI root capture_key_down routes unmodified Escape to close_stats_popover_on_escape whenever composer stats are open",
+      "notes": "Plain Escape after focus leaves the trigger is handled globally. Modified/IME Escape is still filtered before this branch; see warning.",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:7216; rust/apps/dsh-gpui/src/main.rs:20447",
+      "counted_defect": false,
+      "fleet40_classification": "fixed"
+    },
+    {
+      "name": "context popover Escape dismissal",
+      "status": "fail",
+      "oracle": "document keydown listener closes regardless of focus while open",
+      "rust": "ContextMeter Escape handler remains attached only to the trigger; InputBar dispatch has no global Escape path and main close_stats_popover_on_escape does not close context_meter",
+      "notes": "Residual fleet40 defect, narrowed to ContextMeter after stats global Escape fix.",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:326; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1305",
+      "counted_defect": true,
+      "fleet40_classification": "residual"
+    },
+    {
+      "name": "Escape modifier/IME exactness edge",
+      "status": "warning",
+      "oracle": "document listener closes for every KeyboardEvent whose key is Escape, independent of modifiers/composition",
+      "rust": "GPUI shortcut_key_down filters held/composing/control/alt/shift/platform Escape before the stats-popover close branch",
+      "notes": "Plain-Escape behavior is fixed; this is a narrower residual exactness edge and is not separately counted.",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:9195",
+      "counted_defect": false,
+      "fleet40_classification": "changed-warning"
+    },
+    {
+      "name": "static-to-interactive pill state transition",
+      "status": "warning",
+      "oracle": "PlainPill and DialogPill are different component states; a later interactive pill starts closed",
+      "rust": "shell-owned ComposerStatsOpen has no interactive-identity reconciliation in apps/dsh-gpui main; if rows appear while a pinned/static pill is open, the dialog can open without a new gesture",
+      "notes": "Performance-mode switches are reset, but projection/stat availability changes within detailed mode remain an edge residual.",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:181-265",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:4419",
+      "counted_defect": false,
+      "fleet40_classification": "unchanged-warning"
+    },
+    {
+      "name": "sessionStats fractional output-token accounting",
+      "status": "warning",
+      "oracle": "TypeScript sums any finite non-negative number, including fractional outputTokens",
+      "rust": "Rust converts outputTokens with `as u64`/as_u64, truncating or rejecting non-integers",
+      "notes": "Unreachable for normal integer provider usage but not exact oracle parity.",
+      "oracle_ref": "packages/session/session-stats/src/projection.ts:94-99,147-153",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:80",
+      "counted_defect": false,
+      "fleet40_classification": "unchanged-warning"
+    }
+  ],
+  "summary": {
+    "pass": 11,
+    "fail": 4,
+    "warning": 4,
+    "counted_defects": 4
+  }
+}

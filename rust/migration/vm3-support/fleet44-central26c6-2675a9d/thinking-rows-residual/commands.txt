@@ -1,0 +1,9 @@
+# Exact commands used (read-only validation; no product source edits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/thinking-rows-residual
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -e 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1^{commit}
+cd /Users/devin/repos/deepseek-harness-gpui && git show -s --format='%H %cI %s' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --stat b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- <thinking/running paths>
+cd /Users/devin/repos/deepseek-harness-gpui && git show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path> | nl -ba | sed -n '<exact ranges recorded in candidate-source-excerpts.txt>'
+cd /Users/devin/repos/deepseek-harness && nl -ba <oracle path> | sed -n '<exact ranges recorded in oracle-source-excerpts.txt>'
+python3 mechanical_compare.py > mechanical_compare.log 2>&1
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui  # implemented by binary-verification.json Python hash check

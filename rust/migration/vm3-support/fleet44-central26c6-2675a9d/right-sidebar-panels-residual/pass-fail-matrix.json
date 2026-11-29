@@ -1,0 +1,80 @@
+[
+  {
+    "check": "Browser guide card/menu/shortcut access",
+    "result": "fail",
+    "fleet40": "RSP-001 residual/changed",
+    "evidence": "01-start-guide.png; static excerpts"
+  },
+  {
+    "check": "Browser real web carrier/load completion",
+    "result": "fail-static",
+    "fleet40": "RSP-002 residual",
+    "evidence": "frame.rs/main.rs mechanical grep"
+  },
+  {
+    "check": "Browser restore/invalid/start chrome structure",
+    "result": "partial-static",
+    "fleet40": "unchanged partial",
+    "evidence": "rust-browser-viewport.txt has start/restore chrome but inaccessible and no carrier"
+  },
+  {
+    "check": "Terminal missing-terminal recovery state",
+    "result": "fail-static",
+    "fleet40": "RSP-003 residual",
+    "evidence": "integrated main.rs does not use TerminalBodyView"
+  },
+  {
+    "check": "Unknown/empty tab fallback",
+    "result": "fail-static",
+    "fleet40": "RSP-004 residual",
+    "evidence": "else branch renders guide"
+  },
+  {
+    "check": "Shell chooser loading/retry/empty/rows geometry",
+    "result": "pass-runtime rows",
+    "fleet40": "improved runtime evidence",
+    "evidence": "02-shell-menu.png shows zsh selected and bash row"
+  },
+  {
+    "check": "Interactive shell prompt input",
+    "result": "pass-after-take-control; fail-default-writability",
+    "fleet40": "changed/regressed",
+    "evidence": "03b read-only, 04 echo output RSP44_SHELL_OK"
+  },
+  {
+    "check": "Guide card width/min-height/gap/basic geometry",
+    "result": "pass-runtime visual",
+    "fleet40": "still pass",
+    "evidence": "01-start-guide.png: 380px cards, 56/66px heights, 14px gaps at 1280x820"
+  },
+  {
+    "check": "Default right sidebar width geometry",
+    "result": "pass-runtime visual",
+    "fleet40": "not a defect",
+    "evidence": "04-shell-prompt-echo.png: panel begins at x=704 in a 1280px window, matching 45% = 576px"
+  },
+  {
+    "check": "Default guide order/vertical geometry",
+    "result": "fail",
+    "fleet40": "D1/RSP-001 residual",
+    "evidence": "Browser card absent; More directly follows New terminal"
+  },
+  {
+    "check": "Workspace shortcut chip exactness",
+    "result": "fail",
+    "fleet40": "D2 residual",
+    "evidence": "\u2325\u2318P hardcoded"
+  },
+  {
+    "check": "Guide overflow safe centering",
+    "result": "fail-static",
+    "fleet40": "D3 residual",
+    "evidence": "plain justify_center"
+  },
+  {
+    "check": "Existing Files reveal closes guide",
+    "result": "fail-static",
+    "fleet40": "D4 residual",
+    "evidence": "early return before close"
+  }
+]

@@ -1,0 +1,74 @@
+# exact command record, lane slash-catalog-residual, fleet44
+# all timestamps UTC; validation/evidence only, no product-source edits
+
+2026-11-29T05:20:39Z  mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/slash-catalog-residual
+2026-11-29T05:20:39Z  ls -la /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436
+2026-11-29T05:20:39Z  find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436 -maxdepth 2 -iname '*slash*' -o -iname '*catalog*'
+2026-11-29T05:20:39Z  cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+2026-11-29T05:20:39Z  ls -la /Users/devin/dsh-fleet44-runtime
+2026-11-29T05:20:39Z  cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-catalog/result.json
+2026-11-29T05:20:39Z  sed -n '1,240p' /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-catalog/evidence.md
+2026-11-29T05:20:39Z  cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-catalog/pass-fail-matrix.json
+
+# exact-candidate object verification and source extraction (read-only)
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui show --stat --oneline --no-renames 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui ls-tree -r --name-only 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path> > exact-commit/<path-with-underscores>
+  # extracted paths: rust/apps/dsh-gpui/src/main.rs; rust/crates/client/ui-commands/src/units/u144b/{mod,directory,popup,decision,surface}.rs;
+  # rust/crates/util/text-search/src/units/u078a/mod.rs; rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs;
+  # rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs; plus oracle-equivalent package files listed in exact-commit/
+
+# binary freshness verification
+sha256sum /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui > binary-sha256.txt
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui > binary-stat.txt
+cp /Users/devin/dsh-fleet44-runtime/build-manifest.json build-manifest.copy.json
+
+# exact-candidate static inspection
+grep -nE 'struct .*Command|definition_id|definitionId|commands/change|skills/list|commands/list|PopupSelect|popup_select|GuardTier|blocked|toggle_source|slash|shield|Permission|TextSearch|search_index|skill' exact-commit/rust_apps_dsh-gpui_src_main.rs
+sed -n '11940,12060p' exact-commit/rust_apps_dsh-gpui_src_main.rs
+sed -n '12330,12440p' exact-commit/rust_apps_dsh-gpui_src_main.rs
+sed -n '12870,13060p' exact-commit/rust_apps_dsh-gpui_src_main.rs
+sed -n '13370,13430p' exact-commit/rust_apps_dsh-gpui_src_main.rs
+sed -n '18620,18990p' exact-commit/rust_apps_dsh-gpui_src_main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'PopupSelectController|dispatch_menu_pick|command_candidates\(|adjudicate_enter\(' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust
+
+# fleet40-vs-candidate exact-source comparison
+sha256sum fleet40.../rust__crates__util__text-search__src__units__u078a__mod.rs exact-commit/rust_crates_util_text-search_src_units_u078a_mod.rs
+sha256sum fleet40.../rust__crates__client__ui-input-trigger__src__units__u141b__mod.rs exact-commit/rust_crates_client_ui-input-trigger_src_units_u141b_mod.rs
+diff -q fleet40.../rust__crates__client__ui-commands__src__units__u144b__mod.rs exact-commit/rust_crates_client_ui-commands_src_units_u144b_mod.rs
+diff -u fleet40.../rust__crates__client__ui-commands__src__units__u144b__mod.rs exact-commit/rust_crates_client_ui-commands_src_units_u144b_mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-commands rust/crates/util/text-search rust/crates/client/ui-input-trigger
+git -C /Users/devin/repos/deepseek-harness-gpui diff -U3 b94d86436aaa20a324f00ddacd43788c1bc2ffb0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui/src/main.rs
+
+# oracle reads (repo /Users/devin/repos/deepseek-harness @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-commands/src/client/service.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-model-selection/src/client/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-permission-presets/src/client/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-commands/src/client/presentation.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-commands/src/client/popup.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-skill/src/client/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/facade.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-input-trigger/src/client/MenuView.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-input-trigger/src/core/menu.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/interaction/commands/src/types.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/interaction/commands/src/builtin.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/util/text-search/src/index.ts
+
+# mechanical search comparison rerun at 2026-11-29T05:22:05Z
+node /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/slash-catalog/compare-textsearch.cjs > textsearch-comparison.json 2> textsearch-comparison.stderr
+python3 -m json.tool textsearch-comparison.json >/dev/null
+
+# runtime serialization checks; lock was never acquired or stolen
+if mkdir /tmp/dsh44-runtime-lock 2>/dev/null; then echo acquired; else echo locked; cat /tmp/dsh44-runtime-lock/owner; fi
+cat /tmp/dsh44-runtime-lock/owner 2>/dev/null
+ps -p $(cat /tmp/dsh44-runtime-lock/pid 2>/dev/null) -o pid,comm,etime 2>/dev/null || true
+# result: lock held by commands-goal-plan-permission-residual, then right-sidebar-panels-residual, then prompt-error-cancel-surface; no dsh/dsh-gpui process launched by this lane
+
+# artifact generation
+python3 - <<'PY'  # inline artifact-generation program; wrote result.json/pass-fail-matrix.json at 2026-11-29T05:27:37Z and evidence.md at 2026-11-29T05:27:47Z
+python3 -m json.tool result.json >/dev/null
+2026-11-29T05:29:20Z  rm -rf /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/slash-catalog-residual/exact-commit  # artifact-size cleanup; excerpts retained
+2026-11-29T05:31:00Z  git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'commands/change' 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- rust/apps/dsh-gpui rust/crates/client > invalidation-gitgrep.txt

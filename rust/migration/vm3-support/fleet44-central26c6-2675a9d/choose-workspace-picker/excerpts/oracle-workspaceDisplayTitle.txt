@@ -1,0 +1,11 @@
+    20	 * automatic first-use title reads as the caller's localized default name; every
+    21	 * other title reads verbatim in every language. A title the user typed as
+    22	 * exactly {@link DEFAULT_WORKSPACE_DIRECTORY} is labeled as the default too;
+    23	 * nothing else depends on the distinction.
+    24	 * @param title - stored Workspace title.
+    25	 * @param localizedDefault - the default Workspace name in the active language.
+    26	 * @returns the title to display.
+    27	 */
+    28	export function workspaceDisplayTitle(title: string, localizedDefault: string): string {
+    29	  return title === DEFAULT_WORKSPACE_DIRECTORY ? localizedDefault : title
+    30	}

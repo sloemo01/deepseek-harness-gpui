@@ -1,0 +1,188 @@
+[
+  {
+    "id": "FG-01",
+    "surface": "foreground bash stdout/stderr/exit/timeout rendering",
+    "status": "fail",
+    "fleet40": "changed-regression",
+    "defect": "BASH-SPILL-LOSS;BASH-TIMEOUT-PROMOTION-MISSING",
+    "oracle": "tool-bash render.ts/index.ts exact foreground rendering",
+    "rust": "apps/web/src/backend.rs:1607-1656,2343-2440",
+    "notes": "Simple output shape partially matches, but truncation is silent and timeout/null-exit rendering is wrong in production direct implementation."
+  },
+  {
+    "id": "FG-02",
+    "surface": "foreground workdir resolution shape",
+    "status": "fail",
+    "fleet40": "residual",
+    "defect": "BASH-CWD-PROJECTION",
+    "oracle": "packages/shell/tool-bash/src/index.ts:534-535",
+    "rust": "backend.rs:1708-1714,2317-2322",
+    "notes": "Production direct implementation still ignores workingDirectory projection."
+  },
+  {
+    "id": "FG-03",
+    "surface": "foreground managed DSH_* environment",
+    "status": "fail",
+    "fleet40": "residual",
+    "defect": "BASH-ENV-BUILTINS",
+    "oracle": "shell-env/src/index.ts:164-200",
+    "rust": "backend.rs:2353-2371",
+    "notes": "Manual incomplete environment replacement."
+  },
+  {
+    "id": "FG-04",
+    "surface": "foreground output truncation spill file",
+    "status": "fail",
+    "fleet40": "residual",
+    "defect": "BASH-SPILL-LOSS",
+    "oracle": "bash-local/src/index.ts:100-106,154-168",
+    "rust": "backend.rs:1658-1704,2416-2419,2438-2440",
+    "notes": "32KiB tail, no spillPath, file deletion, silent truncation."
+  },
+  {
+    "id": "FG-05",
+    "surface": "foreground timeout promotes to background job",
+    "status": "fail",
+    "fleet40": "new-regression",
+    "defect": "BASH-TIMEOUT-PROMOTION-MISSING",
+    "oracle": "tool-bash/src/index.ts:553-567,383-397",
+    "rust": "backend.rs:2330-2342,2406-2419",
+    "notes": "Production foreground commands are not jobs and timeout kills them."
+  },
+  {
+    "id": "BG-01",
+    "surface": "run_in_background schema advertisement/exact text",
+    "status": "fail",
+    "fleet40": "residual",
+    "defect": "BASH-SCHEMA-BACKGROUND",
+    "oracle": "tool-bash/src/index.ts:414-435",
+    "rust": "backend.rs:2257-2282",
+    "notes": "Production schema is a separate, even less exact implementation."
+  },
+  {
+    "id": "BG-02",
+    "surface": "background start acknowledgement",
+    "status": "fail",
+    "fleet40": "residual-changed",
+    "defect": "BASH-BG-ACK-TEXT",
+    "oracle": "tool-bash/src/index.ts:514-520",
+    "rust": "backend.rs:1607-1656,2330-2341",
+    "notes": "Production renders `(no output)` plus bogus exit-code zero instead of oracle acknowledgement."
+  },
+  {
+    "id": "BG-03",
+    "surface": "registration, owner, output pump, durable registered/settled records",
+    "status": "pass-static-with-residuals",
+    "fleet40": "unchanged-pass-with-production-residuals",
+    "oracle": "jobs-local/src/index.ts:217-323,459-479",
+    "rust": "backend.rs:2147-2255; registry.rs:514-700,1031-1076",
+    "notes": "Core JobsService registration/pump/durable path is present in production; output source, outcome, kill, and completion-notice defects are separate."
+  },
+  {
+    "id": "BG-04",
+    "surface": "job_output consuming cursor/result delivery",
+    "status": "pass-static-with-residuals",
+    "fleet40": "unchanged-pass-with-residuals",
+    "oracle": "jobs-local/src/index.ts:481-498; tool-jobs/src/index.ts:460-545",
+    "rust": "registry.rs:729-752; jobs_factories.rs:635-718",
+    "notes": "Cursor/first terminal result implementation remains; concurrency/waiter defects separately fail."
+  },
+  {
+    "id": "BG-05",
+    "surface": "job_output concurrency contract",
+    "status": "fail",
+    "fleet40": "residual",
+    "defect": "JOBS-OUTPUT-CONCURRENCY",
+    "oracle": "tool-jobs/src/index.ts:434-555",
+    "rust": "jobs_factories.rs:679-701; backend.rs:3111-3115",
+    "notes": "Production uses same incorrect metadata."
+  },
+  {
+    "id": "BG-06",
+    "surface": "wait release and exactly-once completion settlement",
+    "status": "fail",
+    "fleet40": "residual",
+    "defect": "JOBS-WAITER-LEAK",
+    "oracle": "tool-jobs/src/index.ts:476-525; jobs-local/src/index.ts:512-544,619-650",
+    "rust": "execute.rs:194-224; registry.rs:837-865,1152-1170",
+    "notes": "Future-drop waiter leak remains."
+  },
+  {
+    "id": "BG-07",
+    "surface": "job_list projection",
+    "status": "pass-static",
+    "fleet40": "unchanged-pass",
+    "oracle": "tool-jobs/src/index.ts:549-569",
+    "rust": "jobs_factories.rs:770-799",
+    "notes": "Read-only projection and concurrency safety match, though bash detail content is wrong separately."
+  },
+  {
+    "id": "BG-08",
+    "surface": "job_kill cancellation outcome/reason merge and process delivery",
+    "status": "fail",
+    "fleet40": "new-regression",
+    "defect": "JOBS-KILL-LOCKOUT",
+    "oracle": "tool-jobs/src/index.ts:571-615; jobs-local/src/index.ts:500-510",
+    "rust": "backend.rs:2180-2184,2221-2227; registry.rs:770-800",
+    "notes": "Registry shape exists, but production cancel hook normally cannot reach child because done future holds the mutex."
+  },
+  {
+    "id": "BG-09",
+    "surface": "job error identity at tool boundary",
+    "status": "fail",
+    "fleet40": "residual",
+    "defect": "JOBS-ERROR-IDENTITY",
+    "oracle": "jobs-local/src/index.ts:412-429; tool-jobs/src/index.ts:599-612",
+    "rust": "jobs_factories.rs:356-405,826-854",
+    "notes": "Codes are erased and cancel errors can become false already-finished outcomes."
+  },
+  {
+    "id": "BG-10",
+    "surface": "production completion-notice/prompt wiring",
+    "status": "fail",
+    "fleet40": "new",
+    "defect": "JOBS-PRODUCTION-NOTICE-WIRING",
+    "oracle": "tool-jobs/src/index.ts:313-432",
+    "rust": "desktop_remote.rs:667-684; backend.rs:3102-3115,3189-3197; jobs_factories.rs:471-502",
+    "notes": "Direct production composition omits plugin lifecycle observers/subscription and prompt-section installation."
+  },
+  {
+    "id": "BG-11",
+    "surface": "bash terminal outcome detail",
+    "status": "fail",
+    "fleet40": "new",
+    "defect": "JOBS-BASH-OUTCOME-DETAIL",
+    "oracle": "tool-bash/background.ts:43-64; tool-jobs/render.ts:29-60",
+    "rust": "backend.rs:2186-2205",
+    "notes": "Zero-exit detail omitted and kill signal detail erased."
+  },
+  {
+    "id": "PROC-01",
+    "surface": "termination escalation ordering/grace",
+    "status": "fail",
+    "fleet40": "residual",
+    "defect": "PROC-KILL-ESCALATION",
+    "oracle": "subprocess/src/types.ts:84-98; subprocess-local/src/spawn.ts:360-376",
+    "rust": "backend.rs:2221-2227,2398-2408",
+    "notes": "Immediate SIGKILL/no grace in production direct path."
+  },
+  {
+    "id": "PROC-02",
+    "surface": "owner/service teardown cancels, awaits, removes jobs",
+    "status": "pass-static-with-residuals",
+    "fleet40": "unchanged-pass-with-residuals",
+    "oracle": "jobs-local/src/index.ts:656-731",
+    "rust": "registry.rs:882-916; jobs_factories.rs:123-150,434-436",
+    "notes": "Registry teardown flow exists, but production cancel hook lockout/process-tree escape means underlying processes may not actually stop."
+  },
+  {
+    "id": "PROC-03",
+    "surface": "process-tree/descendant termination",
+    "status": "fail",
+    "fleet40": "new",
+    "defect": "PROC-PROCESS-GROUP-ESCAPE",
+    "oracle": "subprocess/src/types.ts:84-98; subprocess-local/src/spawn.ts:360-376",
+    "rust": "backend.rs:2093-2101,2221-2227,2343-2352,2398-2408",
+    "notes": "No dedicated process group/range; descendants survive."
+  }
+]

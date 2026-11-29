@@ -1,0 +1,43 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-primitives/src/StateDot.tsx lines 36-77
+    36	/**
+    37	 * Render a state dot.
+    38	 * @param props.state - which of `done`, `warning`, `ongoing`, `error`, or `idle` to show.
+    39	 * @param props.size - outer diameter in px; defaults to 14 for ongoing and 10 for solid states.
+    40	 * @param props.className - extra class for layout placement.
+    41	 * @param props.appearance - compact dot by default; step uses a filled check or hollow pending circle.
+    42	 * @returns the dot element (aria-hidden; pair with text for accessibility).
+    43	 */
+    44	export function StateDot({ state, size, className, appearance = 'dot' }: {
+    45	  state: StateDotState
+    46	  size?: number | undefined
+    47	  className?: string | undefined
+    48	  appearance?: 'dot' | 'step'
+    49	}) {
+    50	  const edge = size ?? (state === 'ongoing' ? 14 : 10)
+    51	  if (state === 'ongoing') {
+    52	    return (
+    53	      <svg
+    54	        ref={syncSpinner}
+    55	        className={clsx(css.spinner, className)}
+    56	        data-state="ongoing"
+    57	        width={edge}
+    58	        height={edge}
+    59	        viewBox="0 0 24 24"
+    60	        aria-hidden="true"
+    61	      >
+    62	        <g className={css.spinnerMotion}>
+    63	          <circle className={css.spinnerTrack} cx="12" cy="12" r="9.5" />
+    64	          <circle className={css.spinnerArc} cx="12" cy="12" r="9.5" />
+    65	        </g>
+    66	      </svg>
+    67	    )
+    68	  }
+    69	  return (
+    70	    <span
+    71	      className={clsx(appearance === 'step' ? css.step : css.dot, className)}
+    72	      data-state={state}
+    73	      style={{ width: edge, height: edge }}
+    74	      aria-hidden="true"
+    75	    >{appearance === 'step' && state === 'done' && <IconCheckOutlineRegular size={edge - 2} />}</span>
+    76	  )
+    77	}

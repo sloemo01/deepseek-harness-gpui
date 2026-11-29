@@ -1,0 +1,34 @@
+{
+  "lane": "upload-gates-retry-residual",
+  "status": "fail",
+  "summary": "Revalidated at exact candidate 2675a9da. fleet40's critical integration defect UPG-1 is FIXED: the GPUI composer now wires picker/paste/drop intake, an attachment rail with retry/remove, the oracle-mirroring uploads-pending send gate with held-copy, real upload access via remoteAccess fileUploads/upload, attachment-carrying prompt content, local echo registration, and an acceptance race. However 5 fleet40 defects remain residual or residual-mitigated (prompt/cancel access constants; image non-ready inline fallback at service level; stale retry progress token gap; missing echo-retirement ownership; non-quiescent disposal) and 2 NEW defects were introduced by the wiring itself: continuable subagent images are wrongly staged as Host uploads (create_drafts upload_images hardcoded true) which then block sending, and the /file picker plus intake path bypass the oracle's non-continuable-subagent/locked/busy intake refusal. Runtime GUI capture was not performed: the shared runtime lock was continuously held by other lanes during the window and was never stolen; fresh binary sha256 verified against the fleet44 manifest. All classifications rest on exact-commit static evidence with oracle file/line citations.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/upload-gates-retry-residual",
+  "defect_count": 7,
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "binary_built_at": "2026-11-29T05:19:43Z",
+  "fleet40_classification": {
+    "UPG-1": "fixed-static",
+    "UPG-2": "partially-fixed (upload access fixed; prompt/cancel residual as D1)",
+    "UPG-3": "residual as D2",
+    "UPG-4-stale-progress": "residual as D3",
+    "UPG-5": "residual-mitigated as D4 (acceptance half fixed)",
+    "UPG-6": "residual-mitigated as D5",
+    "new": ["D6 continuable-subagent image staging", "D7 non-continuable/picker intake gate bypass"]
+  },
+  "runtime": {
+    "manifest_present": true,
+    "manifest_candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "manifest_binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+    "dsh_gpui_sha256_verified": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "dsh_sha256_verified": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "verification_time_utc": "2026-11-29T05:21:35Z",
+    "binary_launched": false,
+    "ui_lock_acquired": false,
+    "ui_lock_note": "/tmp/dsh44-runtime-lock held continuously by other lanes during 05:21-05:24Z window (commands-goal-plan-permission-residual then right-sidebar-panels-residual); mkdir probes at 05:23:01Z and 05:24:28Z failed; lock never stolen, no process launched, no other lane's evidence used."
+  },
+  "timestamps": {
+    "artifact_created_utc": "2026-11-29T05:21:00Z",
+    "static_analysis_completed_utc": "2026-11-29T05:23:30Z",
+    "result_written_utc": "2026-11-29T05:24:40Z"
+  }
+}

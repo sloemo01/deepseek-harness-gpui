@@ -1,0 +1,108 @@
+{
+  "files_copy_literal_keys": [
+    {
+      "key": "loading",
+      "lines": [
+        688
+      ],
+      "present_in_rust_dictionaries": true
+    },
+    {
+      "key": "search.placeholder",
+      "lines": [
+        242
+      ],
+      "present_in_rust_dictionaries": true
+    },
+    {
+      "key": "search.results",
+      "lines": [
+        667
+      ],
+      "present_in_rust_dictionaries": true
+    },
+    {
+      "key": "search.truncated",
+      "lines": [
+        817
+      ],
+      "present_in_rust_dictionaries": true
+    },
+    {
+      "key": "settings.add",
+      "lines": [
+        416
+      ],
+      "present_in_rust_dictionaries": true
+    },
+    {
+      "key": "settings.description",
+      "lines": [
+        604
+      ],
+      "present_in_rust_dictionaries": true
+    },
+    {
+      "key": "settings.respectGitignore",
+      "lines": [
+        397
+      ],
+      "present_in_rust_dictionaries": true
+    },
+    {
+      "key": "settings.title",
+      "lines": [
+        332
+      ],
+      "present_in_rust_dictionaries": true
+    },
+    {
+      "key": "truncated",
+      "lines": [
+        819
+      ],
+      "present_in_rust_dictionaries": true
+    }
+  ],
+  "missing_dictionary_keys": [],
+  "dictionary_keys_not_literally_referenced_in_view_rs": [
+    "autoRefresh",
+    "autoRefresh.disable",
+    "autoRefresh.enable",
+    "emptyHidden",
+    "entry.noViewer",
+    "entry.other",
+    "error.notDirectory",
+    "error.notFound",
+    "error.outsideWorkspace",
+    "error.unavailable",
+    "guide.description",
+    "guide.title",
+    "navigator.hide",
+    "navigator.resize",
+    "navigator.show",
+    "noWorkspace",
+    "reload",
+    "search.clear",
+    "search.emptyHint.all",
+    "search.emptyHint.both",
+    "search.emptyHint.excluded",
+    "search.emptyHint.excludedIgnored",
+    "search.emptyHint.hidden",
+    "search.emptyHint.hiddenIgnored",
+    "search.emptyHint.ignored",
+    "search.emptyHint.label",
+    "search.failed",
+    "search.incomplete",
+    "search.retry",
+    "search.settings",
+    "search.showHidden",
+    "settings.close",
+    "settings.remove",
+    "settings.restore",
+    "settings.toggle",
+    "shortcut.noSession",
+    "type.label"
+  ],
+  "note": "files_copy falls back to the raw key when translate misses; direct view.rs literals are mechanically scanned. Conditional dynamic settings.invalid keys are represented through validation code paths."
+}

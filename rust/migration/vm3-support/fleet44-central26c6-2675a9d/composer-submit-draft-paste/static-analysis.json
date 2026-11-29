@@ -1,0 +1,283 @@
+{
+  "generated_utc": "2026-11-29T05:35:43.182197Z",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "fleet40_baseline_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "source_mode": "exact git show blobs for Rust candidate; oracle working tree at recorded HEAD",
+  "manifest": {
+    "path": "/Users/devin/dsh-fleet44-runtime/build-manifest.json",
+    "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "manifest_central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+    "candidate_commit_matches": true,
+    "built_at": "2026-11-29T05:19:43.209565+00:00",
+    "binary_verification": {
+      "dsh": {
+        "path": "/Users/devin/dsh-fleet44-runtime/dsh",
+        "sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+        "manifest_sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+        "sha256_matches": true,
+        "size": 59587392,
+        "manifest_size": 59587392,
+        "mtime_epoch": 1795929582.9871986,
+        "manifest_mtime": "2026-11-29T05:19:42.987199+00:00"
+      },
+      "dsh-gpui": {
+        "path": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+        "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+        "manifest_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+        "sha256_matches": true,
+        "size": 57649424,
+        "manifest_size": 57649424,
+        "mtime_epoch": 1795929583.028807,
+        "manifest_mtime": "2026-11-29T05:19:43.028807+00:00"
+      }
+    }
+  },
+  "excerpts": {
+    "oracle-machine-readonly-and-settle": "excerpts/oracle-machine-readonly-and-settle.txt",
+    "oracle-inputbar-editable": "excerpts/oracle-inputbar-editable.txt",
+    "oracle-contenteditable": "excerpts/oracle-contenteditable.txt",
+    "oracle-paste-runtime": "excerpts/oracle-paste-runtime.txt",
+    "oracle-paste-method": "excerpts/oracle-paste-method.txt",
+    "oracle-paste-busy-gate": "excerpts/oracle-paste-busy-gate.txt",
+    "oracle-commit-draft": "excerpts/oracle-commit-draft.txt",
+    "oracle-clear-committed-draft": "excerpts/oracle-clear-committed-draft.txt",
+    "oracle-failure-preserves": "excerpts/oracle-failure-preserves.txt",
+    "oracle-local-echo": "excerpts/oracle-local-echo.txt",
+    "oracle-matrix-submit": "excerpts/oracle-matrix-submit.txt",
+    "oracle-matrix-readonly-failure": "excerpts/oracle-matrix-readonly-failure.txt",
+    "oracle-paste-undo-test": "excerpts/oracle-paste-undo-test.txt",
+    "rust-main-submit-admission": "excerpts/rust-main-submit-admission.txt",
+    "rust-inputbar-editable": "excerpts/rust-inputbar-editable.txt",
+    "rust-inputbar-update-gate": "excerpts/rust-inputbar-update-gate.txt",
+    "rust-composer-input-mutations": "excerpts/rust-composer-input-mutations.txt",
+    "rust-composer-input-platform-input": "excerpts/rust-composer-input-platform-input.txt",
+    "rust-draft-insert-undo": "excerpts/rust-draft-insert-undo.txt",
+    "rust-u121b-sanitizer-unintegrated": "excerpts/rust-u121b-sanitizer-unintegrated.txt",
+    "rust-u121b-sanitizer-definition": "excerpts/rust-u121b-sanitizer-definition.txt"
+  },
+  "static_checks": [
+    {
+      "id": "in_flight_draft_is_immutable_read_only",
+      "status": "fail",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:6-9",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:162-172",
+        "packages/client/ui-conversation/src/client/input/editor/ComposerContentEditable.tsx:34-42",
+        "packages/client/ui-conversation/src/client/input/editor/view-binding.ts:165-168",
+        "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx:315-330"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:170",
+        "rust/crates/ui-prelude/src/composer_view.rs:[200, 263, 272, 274, 279, 289, 311, 431, 443]"
+      ],
+      "detail": "Oracle derives editable=false in busy phases, binds it to contentEditable, and explicitly refuses paste while machineBusy/locked. Rust derives editable=false but ComposerInput has no editable/read-only/can-edit gate; insert/delete/undo/redo/cut/paste/native-input/IME mutations remain live. Mutation lines: 200,263,272,274,279,289,311,431,443",
+      "fleet40_overlap": "residual-fleet40-D1"
+    },
+    {
+      "id": "accepted_message_clears_committed_draft",
+      "status": "fail",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:205-216",
+        "packages/client/ui-conversation/src/client/input/facade.ts:801-814",
+        "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx:159-170"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13316"
+      ],
+      "detail": "Oracle default-sink acceptance always emits commit-draft with retainSuffixOf null. Rust clears only when current composer text is byte-identical to the original submitted text, so any in-flight drift leaves the already-sent text in the composer.",
+      "fleet40_overlap": "residual-fleet40-D2"
+    },
+    {
+      "id": "failed_or_refused_submission_preserves_draft",
+      "status": "pass",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:205-216",
+        "packages/client/ui-conversation/src/client/input/facade.ts:853-858",
+        "packages/client/ui-conversation/src/client/input/facade.ts:884-888",
+        "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx:332-355"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:[9589, 9727, 9839, 11876, 13292, 13295, 13298, 13303, 13308]"
+      ],
+      "detail": "Both implementations avoid commit/clear on failure and preserve the current draft for correction. Rust surfaces the failure through runtime.error rather than the oracle composer notice channel; placement is partial but visibility exists.",
+      "fleet40_overlap": "unchanged-pass-with-presentation-caveat"
+    },
+    {
+      "id": "local_echo_registered_before_host_prompt",
+      "status": "pass",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:285-320"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13240-13283"
+      ],
+      "detail": "Rust registers begin_text_submission with requestId/on_accept before awaiting session.prompt, matching oracle local-echo-first submission shape.",
+      "fleet40_overlap": "unchanged-pass"
+    },
+    {
+      "id": "one_in_flight_submission_and_enter_lock",
+      "status": "pass",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:138-153",
+        "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx:315-330"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13202-13204",
+        "rust/crates/client/ui-core/src/composer/input_machine.rs",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:479-500"
+      ],
+      "detail": "Rust has an app-level composer_submitting guard and machine/Enter arbitration refuses frozen-phase repeat submission.",
+      "fleet40_overlap": "unchanged-pass"
+    },
+    {
+      "id": "successful_clear_cuts_undo_history",
+      "status": "pass",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/facade.ts:801-814"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13316-13324",
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:23-31"
+      ],
+      "detail": "On the exact-match happy path Rust replaces the whole Draft with Draft::new(\"\"); a new Draft has empty undo/redo stacks, so that clear itself cuts undo history.",
+      "fleet40_overlap": "unchanged-pass-with-D2-caveat"
+    },
+    {
+      "id": "paste_inserts_plain_text_over_selection_and_normalizes_line_endings",
+      "status": "pass",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts:245-267"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:174",
+        "rust/crates/ui-prelude/src/composer_view.rs:294-319"
+      ],
+      "detail": "Integrated Rust paste inserts the clipboard string over the current selection and normalizes CRLF/CR to LF.",
+      "fleet40_overlap": "pass"
+    },
+    {
+      "id": "paste_is_one_undo_boundary",
+      "status": "pass",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts:245-267",
+        "packages/client/ui-conversation/tests/input-bar.client.spec.tsx:1093-1116"
+      ],
+      "rust_refs": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-319",
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:262-292"
+      ],
+      "detail": "A clipboard paste is one Draft.insert/replace operation and records one prior snapshot, so one undo removes the paste as a unit. Rust lacks oracle typing coalescing generally, but the paste-boundary assertion itself is met.",
+      "fleet40_overlap": "pass"
+    },
+    {
+      "id": "mixed_image_and_text_paste_preserves_text",
+      "status": "pass",
+      "oracle_refs": [
+        "packages/client/ui-conversation/tests/input-bar.client.spec.tsx:611-632"
+      ],
+      "rust_refs": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-319",
+        "rust/apps/dsh-gpui/src/main.rs:4853-4855"
+      ],
+      "detail": "Fleet40 attachment-paste-drop D2 is changed at this candidate for clipboard images: ComposerInput now emits PasteImages and still inserts item.text() in the same paste branch; InputBar routes PasteFiles to the attachment owner.",
+      "fleet40_overlap": "fixed-fleet40-attachment-paste-drop-D2-for-image-plus-text-static"
+    },
+    {
+      "id": "paste_strips_reference_placeholders",
+      "status": "fail",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts:41-47",
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts:245-267"
+      ],
+      "rust_refs": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-319",
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:174",
+        "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs:22-25",
+        "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs:548-605"
+      ],
+      "detail": "Oracle strips U+E100..U+E11D and U+FFFC from every external pasted/seeded text. The candidate contains sanitize_external_text in the u121b rich-editor model, but the integrated GPUI ComposerInput/Draft path bypasses that model and performs only line-ending normalization; forged placeholders remain in the visible/submittable draft.",
+      "fleet40_overlap": "newly-identified-at-fleet44"
+    }
+  ],
+  "passed_evidence": {
+    "oracle_readonly_contract": true,
+    "rust_derives_busy_editable": true,
+    "rust_composer_input_has_edit_gate": false,
+    "rust_mutation_lines": [
+      200,
+      263,
+      272,
+      274,
+      279,
+      289,
+      311,
+      431,
+      443
+    ],
+    "rust_paste_lines": [
+      38,
+      295,
+      308,
+      310,
+      311
+    ],
+    "exact_clear_line": 13316,
+    "rust_integrated_sanitizer_present": false,
+    "unintegrated_u121b_sanitizer_present": true
+  },
+  "defects": [
+    {
+      "id": "composer-submit-draft-paste-D1",
+      "fleet40_classification": "residual (fleet40 composer-submit-draft-D1)",
+      "severity": "high",
+      "title": "In-flight composer draft remains editable instead of immutable/read-only",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:6-9",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:162-172",
+        "packages/client/ui-conversation/src/client/input/editor/ComposerContentEditable.tsx:34-42",
+        "packages/client/ui-conversation/src/client/input/editor/view-binding.ts:165-168",
+        "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx:315-330"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:170",
+        "rust/crates/ui-prelude/src/composer_view.rs:[200, 263, 272, 274, 279, 289, 311, 431, 443]"
+      ],
+      "reproduction": "Start a text submission that remains awaiting Host admission. While Send is in the sending state, type characters, paste, delete, cut, undo, or use IME in the composer. Rust ComposerInput has no editable/read-only gate and applies those mutations; oracle contentEditable=false plus the paste busy gate rejects them."
+    },
+    {
+      "id": "composer-submit-draft-paste-D2",
+      "fleet40_classification": "residual (fleet40 composer-submit-draft-D2)",
+      "severity": "high",
+      "title": "Accepted submission fails to clear the committed draft after any in-flight drift",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:205-216",
+        "packages/client/ui-conversation/src/client/input/facade.ts:801-814",
+        "packages/client/ui-conversation/tests/input-matrix.client.spec.tsx:159-170"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13316"
+      ],
+      "reproduction": "Submit \"hello\". Before Host acceptance append \" world\" (possible because of D1). When the Host accepts, Rust compares current text with the original and leaves \"hello world\" in the composer because it differs; oracle success emits commit-draft and clears the committed editor content."
+    },
+    {
+      "id": "composer-submit-draft-paste-D3",
+      "fleet40_classification": "new in fleet44 lane scope (not present in the fleet40 composer-submit-draft register)",
+      "severity": "medium",
+      "title": "Integrated paste path does not strip reference placeholder codepoints",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts:41-47",
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts:245-267"
+      ],
+      "rust_refs": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-319",
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:174",
+        "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs:22-25",
+        "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs:548-605"
+      ],
+      "reproduction": "Paste text containing U+FFFC or any U+E100..U+E11D private-use reference placeholder into the composer. Oracle paste sanitizes those codepoints out; integrated Rust Draft::insert only normalizes line endings, so the placeholders remain visible/submittable. The migrated sanitizer exists in u121b but is bypassed by the integrated ComposerInput path."
+    }
+  ],
+  "defect_count": 3
+}

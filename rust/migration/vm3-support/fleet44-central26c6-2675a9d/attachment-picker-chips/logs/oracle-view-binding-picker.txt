@@ -1,0 +1,36 @@
+   100	}
+   101	
+   102	/**
+   103	 * Bind this view's file dialog through the existing keyboard face.
+   104	 * @param keyboard - the Session-owned composer operations.
+   105	 * @param gate - live intake availability retained by InputBar.
+   106	 * @param fileInputRef - the view's native file input.
+   107	 * @returns the picker unbind disposer.
+   108	 */
+   109	export function installDraftFilePicker(
+   110	  keyboard: ComposerKeyboard,
+   111	  gate: MutableRefObject<Pick<DraftViewGate, 'canAcceptDrop'>>,
+   112	  fileInputRef: RefObject<HTMLInputElement>,
+   113	): () => void {
+   114	  return keyboard.bindFilePicker({
+   115	    available: () => gate.current.canAcceptDrop && fileInputRef.current !== null && !fileInputRef.current.disabled,
+   116	    open: () => { fileInputRef.current?.click() },
+   117	  })
+   118	}
+   119	
+   120	/**
+   121	 * Bind editor gestures to the view's live guards and Session operations.
+   122	 * @param editor - the borrowed Session-owned editor.
+   123	 * @param keyboard - the existing composer keyboard operations.
+   124	 * @param gate - live view values read by the installed handlers.
+   125	 * @returns the keymap disposer.
+   126	 */
+   127	export function installDraftKeymap(
+   128	  editor: LexicalEditor,
+   129	  keyboard: ComposerKeyboard,
+   130	  gate: MutableRefObject<DraftViewGate>,
+   131	): () => void {
+   132	  return registerComposerKeymap(editor, {
+   133	    arbitrate: (key, composing) => keyboard.arbitrate(key, composing),
+   134	    space: () => {
+   135	      if (gate.current.machineBusy || gate.current.locked) return false

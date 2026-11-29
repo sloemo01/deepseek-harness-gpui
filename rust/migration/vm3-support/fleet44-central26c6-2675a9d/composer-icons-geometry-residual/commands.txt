@@ -1,0 +1,26 @@
+# Exact command families used by lane composer-icons-geometry-residual.
+# No product source edited; no branch switched; no commit/push/PR; no cargo build/test; no dependency install.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/composer-icons-geometry-residual
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+
+# Exact-object extraction (read-only; the mutable parent checkout was never switched):
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/ui-prelude/src/composer_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-core/src/layout/metrics.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/ui-prelude/src/generated/icons.rs
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-conversation/src/client/skeleton/InputBar.module.css
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-conversation/src/client/skeleton/control-row-layout.ts
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-permission-presets/src/client/PermissionSelect.module.css
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/composer-icons-geometry-residual/validate_static.py
+
+# Runtime probe command (script internally verifies the manifest hash, waits for mkdir lock /tmp/dsh44-runtime-lock,
+# launches only /Users/devin/dsh-fleet44-runtime/dsh-gpui with isolated HOME/DSH_HOME under /tmp, captures screenshots,
+# kills its process group, removes the lock only after process termination, and deletes all isolated runtime state):
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/composer-icons-geometry-residual/runtime_probe.py

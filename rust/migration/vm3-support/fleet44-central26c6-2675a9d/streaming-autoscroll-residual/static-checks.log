@@ -1,0 +1,51 @@
+$ git grep streaming/autoscroll surface at candidate
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4507:    transcript_list: ListState,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:4508:    transcript_scrolled_up: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:6031:            transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:6032:            transcript_scrolled_up: false,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:19796:            if self.transcript_list.item_count() != row_count {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:19797:                self.transcript_list.reset(row_count);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:19821:            self.transcript_list
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:19825:                        if this.transcript_scrolled_up != scrolled_up {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:19826:                            this.transcript_scrolled_up = scrolled_up;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:19831:            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20067:                            &self.transcript_list,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20069:                            transcript_list,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20072:                        .when(self.transcript_scrolled_up, |container| {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20075:                                    .id("conversation-scroll-to-bottom")
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20090:                                            this.transcript_list
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20091:                                                .scroll_to_reveal_item(row_count - 1);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/apps/dsh-gpui/src/main.rs:20093:                                        this.transcript_scrolled_up = false;
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/view.rs:44:    ReturnToBottom,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/view.rs:155:    pub following_tail: bool,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/view.rs:170:            following_tail: true,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/view.rs:1799:        ChatGesture::ReturnToBottom,
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/view.rs:1810:pub fn render_chat(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/view.rs:1941:        .when(!chrome.following_tail, |root| {
+
+$ git grep render_assistant_markdown consumers at candidate
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:20:use crate::units::u116b::reasoning::{reasoning_row_model, render_reasoning_row};
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:119:pub struct AssistantMarkdownFlags {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:125:pub fn assistant_markdown_flags(data: &AssistantChatData) -> AssistantMarkdownFlags {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:126:    AssistantMarkdownFlags {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:183:pub fn assistant_markdown_items(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:272:pub fn render_assistant_markdown(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:288:    let Some(items) = assistant_markdown_items(blocks, streaming, interrupted, group_part) else {
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:317:                    let model = reasoning_row_model(text, running, open, settled_reasoning_preview);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:400:        let items = assistant_markdown_items(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:45:use crate::units::u116b::reasoning::{reasoning_row_model, render_reasoning_row};
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1629:    let model = reasoning_row_model(text, false, open, true);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u116b/assistant.rs:22:            TypeId::of::<AssistantMarkdownFlags>(),
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u116b/assistant.rs:23:            TypeId::of::<canonical::AssistantMarkdownFlags>()
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:109:pub fn reasoning_row_model(
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:267:        let model = reasoning_row_model("**bold**\nrest", false, false, true);
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:270:        let hidden = reasoning_row_model("<signature>secret", true, false, true);
+
+$ git grep production shell use of ported u115a view/scroll reading at candidate
+(no output above means no production-shell integration found in main.rs)
+
+$ candidate Cargo.lock gpui version
+7993
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"

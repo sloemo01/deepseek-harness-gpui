@@ -1,0 +1,141 @@
+// Small exact-object excerpt: rust/crates/ui-prelude/src/palette.rs @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+
+// around generated line 70
+    alias_button_ghost_active_fill: rgba(0.921569, 0.933333, 0.949020, 1.000000),
+    alias_button_ghost_active_hover: rgba(0.913725, 0.925490, 0.949020, 1.000000),
+    alias_button_info_fill: rgba(0.254902, 0.462745, 0.901961, 1.000000),
+    alias_button_info_hover: rgba(0.478431, 0.666667, 1.000000, 1.000000),
+    alias_button_primary_dimmed: rgba(0.921569, 0.933333, 0.949020, 1.000000),
+
+// around generated line 71
+    alias_button_ghost_active_hover: rgba(0.913725, 0.925490, 0.949020, 1.000000),
+    alias_button_info_fill: rgba(0.254902, 0.462745, 0.901961, 1.000000),
+    alias_button_info_hover: rgba(0.478431, 0.666667, 1.000000, 1.000000),
+    alias_button_primary_dimmed: rgba(0.921569, 0.933333, 0.949020, 1.000000),
+    alias_button_primary_fill: rgba(0.058824, 0.066667, 0.082353, 1.000000),
+
+// around generated line 108
+    alias_interactive_bg_hover_accent: rgba(0.149020, 0.192157, 0.282353, 0.140000),
+    alias_interactive_bg_hover_danger: rgba(0.925490, 0.074510, 0.074510, 0.050000),
+    alias_interactive_bg_hover_solid: rgba(0.945098, 0.952941, 0.960784, 1.000000),
+    alias_json_tree_hover: rgba(0.235294, 0.250980, 0.262745, 0.040000),
+    alias_json_tree_icon: rgba(0.372549, 0.388235, 0.407843, 1.000000),
+
+// around generated line 116
+    alias_json_tree_punctuation: rgba(0.125490, 0.129412, 0.141176, 1.000000),
+    alias_json_tree_string: rgba(0.768627, 0.101961, 0.086275, 1.000000),
+    alias_label_caption: rgba(0.678431, 0.698039, 0.721569, 1.000000),
+    alias_label_deep_diving: rgba(0.205490, 0.367451, 0.730196, 1.000000),
+    alias_label_deep_diving_shimmer: rgba(0.139608, 0.240392, 0.501176, 1.000000),
+
+// around generated line 176
+    specific_login_input: rgba(0.976471, 0.980392, 0.984314, 1.000000),
+    specific_menu: rgba(0.988235, 0.992157, 0.996078, 0.700000),
+    specific_selector: rgba(0.960784, 0.964706, 0.968627, 1.000000),
+    specific_sidebar_fill: rgba(0.976471, 0.980392, 0.984314, 1.000000),
+    specific_sidebar_glass_collapsed_fill: rgba(0.000000, 0.000000, 0.000000, 0.000000),
+
+// around generated line 311
+    alias_button_ghost_active_fill: rgba(0.262745, 0.270588, 0.290196, 1.000000),
+    alias_button_ghost_active_hover: rgba(0.380392, 0.400000, 0.419608, 1.000000),
+    alias_button_info_fill: rgba(0.478431, 0.666667, 1.000000, 1.000000),
+    alias_button_info_hover: rgba(0.254902, 0.462745, 0.901961, 1.000000),
+    alias_button_primary_dimmed: rgba(0.262745, 0.270588, 0.290196, 1.000000),
+
+// around generated line 312
+    alias_button_ghost_active_hover: rgba(0.380392, 0.400000, 0.419608, 1.000000),
+    alias_button_info_fill: rgba(0.478431, 0.666667, 1.000000, 1.000000),
+    alias_button_info_hover: rgba(0.254902, 0.462745, 0.901961, 1.000000),
+    alias_button_primary_dimmed: rgba(0.262745, 0.270588, 0.290196, 1.000000),
+    alias_button_primary_fill: rgba(0.976471, 0.980392, 0.984314, 1.000000),
+
+// around generated line 349
+    alias_interactive_bg_hover_accent: rgba(1.000000, 1.000000, 1.000000, 0.240000),
+    alias_interactive_bg_hover_danger: rgba(0.949020, 0.352941, 0.352941, 0.150000),
+    alias_interactive_bg_hover_solid: rgba(0.207843, 0.211765, 0.219608, 1.000000),
+    alias_json_tree_hover: rgba(0.909804, 0.917647, 0.929412, 0.050000),
+    alias_json_tree_icon: rgba(0.603922, 0.627451, 0.650980, 1.000000),
+
+// around generated line 357
+    alias_json_tree_punctuation: rgba(0.909804, 0.917647, 0.929412, 1.000000),
+    alias_json_tree_string: rgba(0.949020, 0.545098, 0.509804, 1.000000),
+    alias_label_caption: rgba(0.505882, 0.521569, 0.549020, 1.000000),
+    alias_label_deep_diving: rgba(0.490784, 0.603137, 0.872549, 1.000000),
+    alias_label_deep_diving_shimmer: rgba(0.542157, 0.735490, 0.994902, 1.000000),
+
+// around generated line 417
+    specific_login_input: rgba(0.105882, 0.105882, 0.109804, 1.000000),
+    specific_menu: rgba(0.188235, 0.192157, 0.211765, 0.640000),
+    specific_selector: rgba(0.207843, 0.211765, 0.219608, 1.000000),
+    specific_sidebar_fill: rgba(0.105882, 0.105882, 0.109804, 1.000000),
+    specific_sidebar_glass_collapsed_fill: rgba(0.000000, 0.000000, 0.000000, 0.000000),
+
+// around generated line 552
+    alias_button_ghost_active_fill: rgba(0.921569, 0.933333, 0.949020, 1.000000),
+    alias_button_ghost_active_hover: rgba(0.913725, 0.925490, 0.949020, 1.000000),
+    alias_button_info_fill: rgba(0.254902, 0.462745, 0.901961, 1.000000),
+    alias_button_info_hover: rgba(0.478431, 0.666667, 1.000000, 1.000000),
+    alias_button_primary_dimmed: rgba(0.921569, 0.933333, 0.949020, 1.000000),
+
+// around generated line 553
+    alias_button_ghost_active_hover: rgba(0.913725, 0.925490, 0.949020, 1.000000),
+    alias_button_info_fill: rgba(0.254902, 0.462745, 0.901961, 1.000000),
+    alias_button_info_hover: rgba(0.478431, 0.666667, 1.000000, 1.000000),
+    alias_button_primary_dimmed: rgba(0.921569, 0.933333, 0.949020, 1.000000),
+    alias_button_primary_fill: rgba(0.058824, 0.066667, 0.082353, 1.000000),
+
+// around generated line 590
+    alias_interactive_bg_hover_accent: rgba(0.149020, 0.192157, 0.282353, 0.140000),
+    alias_interactive_bg_hover_danger: rgba(0.925490, 0.074510, 0.074510, 0.050000),
+    alias_interactive_bg_hover_solid: rgba(0.945098, 0.952941, 0.960784, 1.000000),
+    alias_json_tree_hover: rgba(0.235294, 0.250980, 0.262745, 0.040000),
+    alias_json_tree_icon: rgba(0.372549, 0.388235, 0.407843, 1.000000),
+
+// around generated line 598
+    alias_json_tree_punctuation: rgba(0.125490, 0.129412, 0.141176, 1.000000),
+    alias_json_tree_string: rgba(0.768627, 0.101961, 0.086275, 1.000000),
+    alias_label_caption: rgba(0.678431, 0.698039, 0.721569, 1.000000),
+    alias_label_deep_diving: rgba(0.205490, 0.367451, 0.730196, 1.000000),
+    alias_label_deep_diving_shimmer: rgba(0.139608, 0.240392, 0.501176, 1.000000),
+
+// around generated line 658
+    specific_login_input: rgba(0.976471, 0.980392, 0.984314, 1.000000),
+    specific_menu: rgba(0.972549, 0.976471, 0.980392, 0.940000),
+    specific_selector: rgba(0.960784, 0.964706, 0.968627, 1.000000),
+    specific_sidebar_fill: rgba(0.976471, 0.980392, 0.984314, 1.000000),
+    specific_sidebar_glass_collapsed_fill: rgba(0.000000, 0.000000, 0.000000, 0.000000),
+
+// around generated line 793
+    alias_button_ghost_active_fill: rgba(0.262745, 0.270588, 0.290196, 1.000000),
+    alias_button_ghost_active_hover: rgba(0.380392, 0.400000, 0.419608, 1.000000),
+    alias_button_info_fill: rgba(0.478431, 0.666667, 1.000000, 1.000000),
+    alias_button_info_hover: rgba(0.254902, 0.462745, 0.901961, 1.000000),
+    alias_button_primary_dimmed: rgba(0.262745, 0.270588, 0.290196, 1.000000),
+
+// around generated line 794
+    alias_button_ghost_active_hover: rgba(0.380392, 0.400000, 0.419608, 1.000000),
+    alias_button_info_fill: rgba(0.478431, 0.666667, 1.000000, 1.000000),
+    alias_button_info_hover: rgba(0.254902, 0.462745, 0.901961, 1.000000),
+    alias_button_primary_dimmed: rgba(0.262745, 0.270588, 0.290196, 1.000000),
+    alias_button_primary_fill: rgba(0.976471, 0.980392, 0.984314, 1.000000),
+
+// around generated line 831
+    alias_interactive_bg_hover_accent: rgba(1.000000, 1.000000, 1.000000, 0.240000),
+    alias_interactive_bg_hover_danger: rgba(0.949020, 0.352941, 0.352941, 0.150000),
+    alias_interactive_bg_hover_solid: rgba(0.207843, 0.211765, 0.219608, 1.000000),
+    alias_json_tree_hover: rgba(0.909804, 0.917647, 0.929412, 0.050000),
+    alias_json_tree_icon: rgba(0.603922, 0.627451, 0.650980, 1.000000),
+
+// around generated line 839
+    alias_json_tree_punctuation: rgba(0.909804, 0.917647, 0.929412, 1.000000),
+    alias_json_tree_string: rgba(0.949020, 0.545098, 0.509804, 1.000000),
+    alias_label_caption: rgba(0.505882, 0.521569, 0.549020, 1.000000),
+    alias_label_deep_diving: rgba(0.490784, 0.603137, 0.872549, 1.000000),
+    alias_label_deep_diving_shimmer: rgba(0.542157, 0.735490, 0.994902, 1.000000),
+
+// around generated line 899
+    specific_login_input: rgba(0.105882, 0.105882, 0.109804, 1.000000),
+    specific_menu: rgba(0.188235, 0.192157, 0.211765, 0.940000),
+    specific_selector: rgba(0.207843, 0.211765, 0.219608, 1.000000),
+    specific_sidebar_fill: rgba(0.105882, 0.105882, 0.109804, 1.000000),
+    specific_sidebar_glass_collapsed_fill: rgba(1.000000, 1.000000, 1.000000, 0.150000),

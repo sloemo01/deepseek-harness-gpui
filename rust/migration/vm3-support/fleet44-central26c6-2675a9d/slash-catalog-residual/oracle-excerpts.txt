@@ -1,0 +1,621 @@
+oracle_head
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- service registration/invalidation/contributions/candidates
+   115	    const inputTriggers = ctx.get('inputTriggers')
+   116	    if (inputTriggers === undefined) throw new Error('ui-commands: slash service unavailable')
+   117	    ctx.effect(() => inputTriggers.registerSource({
+   118	      trigger: '/',
+   119	      name: 'command',
+   120	      candidates: (session, req) => this.candidates(session, req),
+   121	      onPick: pick => this.dispatch(pick),
+   122	      matchSpace: (session, token) => this.matchSpace(session, token),
+   123	      matchClaim: (session, token, signal) => this.matchClaim(session, token, signal),
+   124	      matchEnter: (session, line, signal, envelope) => this.matchEnter(session, line, signal, envelope),
+   125	      warm: (session) => { this.directory.warm(session.sessionId) },
+   126	    }), 'command: slash source')
+   127	    ctx.remote.$on('commands/change', () => { this.directory.invalidateAll() })
+   128	    // A preset switch changes which commands one session's agent resolves and
+   129	    // registers nothing globally. Drop that key's old composition before
+   130	    // prewarming so a newly opened menu waits for the replacement catalog.
+   131	    ctx.remote.$on('agent-preset/selected', (sessionId) => { this.directory.resetSession(sessionId) })
+   132	    ctx.on('connection/reset', () => { this.directory.resetConnected() })
+   133	  }
+   134	
+   135	  /**
+   136	   * Register one client command contribution; effect disposer (rides the
+   137	   * caller's fiber). Duplicate names throw.
+   138	   * @param contribution - the contribution (descriptor + availability + popup spec).
+   139	   * @returns the disposer removing the registration.
+   140	   */
+   141	  register(contribution: CommandContribution): () => void {
+   142	    const dispose = this.ctx.effect(() => {
+   143	      const { contributions } = this.live
+   144	      if (contributions.has(contribution.name)) {
+   145	        throw new Error(`ui-commands: duplicate contribution for /${contribution.name}`)
+   146	      }
+   147	      contributions.set(contribution.name, contribution)
+   148	      return () => { contributions.delete(contribution.name) }
+   149	    }, 'command.register()')
+   150	    return () => { void dispose() }
+   151	  }
+   152	
+   153	  /**
+   154	   * Hang a bare-invocation decoration on one host command; effect disposer
+   155	   * (rides the caller's fiber). Duplicate names throw.
+   220	
+   221	  /**
+   222	   * Menu candidates: host catalog + contribution availability, built-in rows
+   223	   * localized, then position filtering; sections for an empty query, the
+   224	   * shared search filter for a typed one.
+   225	   */
+   226	  private async candidates(session: ClientSessionContext, req: CandidateRequest): Promise<readonly InputTriggerCandidate[]> {
+   227	    const list = await this.directory.ensureReady(session.sessionId, req.signal)
+   228	    const rows: InputTriggerCandidate[] = []
+   229	    const seen = new Set<string>()
+   230	    for (const c of list) {
+   231	      seen.add(c.name)
+   232	      rows.push({
+   233	        name: c.name,
+   234	        ...(builtinRowFace(c, this.t) ?? { description: c.description }),
+   235	        ...(c.input !== undefined ? { hint: c.input.hint } : {}),
+   236	      })
+   237	    }
+   238	    for (const contribution of this.live.contributions.values()) {
+   239	      if (!contribution.available(session)) continue
+   240	      if (seen.has(contribution.name)) {
+   241	        throw new Error(`ui-commands: contribution /${contribution.name} collides with a host command`)
+   242	      }
+   243	      rows.push({
+   244	        name: contribution.name,
+   245	        ...(contribution.label === undefined ? {} : { label: contribution.label() }),
+   246	        ...(contribution.description === undefined ? {} : { description: contribution.description() }),
+   247	        ...(contribution.icon === undefined ? {} : { icon: contribution.icon }),
+   248	      })
+   249	    }
+   250	    const visible = rows.filter(c => req.position === 'leading' || c.hint === undefined)
+   251	    return req.query === '' ? sectionRows(visible, this.t) : new TextSearchIndex(visible, row => ({ fuzzy: [row.name, row.label] })).search(req.query)
+   252	  }
+   253	
+   254	  /** Decision table, menu column: contribution/decorated-host → popup or action; host input → claim; host bare → detached execute. */
+   255	  private dispatch(pick: InputTriggerPick): PickOutcome {
+   256	    const name = pick.candidate.name
+   257	    const contribution = this.live.contributions.get(name)
+   258	    if (contribution !== undefined && contribution.available(pick.session)) {
+   259	      this.invoke(name, contribution.ui, pick.session, { via: 'menu', span: pick.span })
+   260	      return 'handled'
+   261	    }
+   262	    const desc = this.directory.resolve(pick.session.sessionId, name)
+   263	    if (desc === undefined) return undefined // snapshot swapped between menu and pick → miss
+   264	    // A decoration replaces the HOST row's bare invocation with its popup or
+   265	    // action; it decorates only a resolvable host command (checked above),
+   266	    // never manufactures one, and never touches the argument claim below.
+   267	    const decoration = this.live.decorations.get(name)
+   268	    if (decoration !== undefined && decoration.available(pick.session)) {
+   269	      this.invoke(name, decoration.ui, pick.session, { via: 'menu', span: pick.span })
+   270	      return 'handled'
+   271	    }
+   272	    if (desc.input !== undefined) return { claim: this.leadingClaim(desc, pick.session, claimToken(desc, this.t)) }
+   273	    // Menu-pick execute consumes the trigger span before the detached run
+   274	    // (scoped event; the input owns the CAS guard).
+   275	    this.consumeVia(pick.session.sessionId, { via: 'menu', span: pick.span })
+   276	    this.runDetached(desc, pick.session, `/${name}`)
+   277	    return 'handled'
+   278	  }
+   279	
+   280	  /** Decision table, space column: hot-key sync check; only host leadingInput claims. */
+   281	  private matchSpace(session: ClientSessionContext, token: string): PickOutcome {
+   282	    const claim = this.claimOf(session, token)
+   283	    return claim === undefined ? undefined : { claim }
+   284	  }
+   285	
+--- file contribution and toggle
+   299	  const inputHub = new InputHub(ctx, t)
+   300	  const composerBlocks = new ComposerBlockRegistry()
+   301	
+   302	  ctx.inject(['commandUi'], (scope) => {
+   303	    const commands = scope.get('commandUi') as FileCommandRegistry
+   304	    scope.effect(() => commands.register({
+   305	      name: 'file',
+   306	      label: () => t('input.file'),
+   307	      icon: IconPaperclipOutlineRegular,
+   308	      available: session => inputHub.canPickFiles(session.sessionId),
+   309	      ui: { kind: 'action', run: (session) => { inputHub.pickFiles(session.sessionId) } },
+   310	    }), 'ui-conversation: File action')
+   311	  })
+   312	
+   546	        toggleCommandMenu: inputTriggers === undefined
+   547	          ? undefined
+   548	          : (selection) => {
+   549	            shell.dismissPopup()
+   550	            const snapshot = shell.snapshot
+   551	            inputTriggers.toggleSource('command', {
+   552	              trigger: '/',
+   553	              query: '',
+   554	              quoted: false,
+   555	              position: snapshot.draft.slice(0, selection.start).trim() === '' ? 'leading' : 'inline',
+   556	              span: { ...selection, draftRev: snapshot.draftRev },
+   557	            })
+   558	          },
+--- model contribution
+   124	  // Entry 1: the /model popupSelect over the shared directory.
+   125	  ctx.inject(['commandUi', 'modelDirectories'], (scope: ClientContext) => {
+   126	    const command = scope.get('commandUi') as CommandUiContract
+   127	    const models = scope.modelDirectories
+   128	    const sessions = scope.sessions
+   129	    scope.effect(() => command.register({
+   130	      name: 'model',
+   131	      label: () => t('command.label'),
+   132	      description: () => t('command.description'),
+   133	      icon: IconDataOutlineRegular,
+   134	      available: session => sessions.subagentAddress(session.sessionId) === undefined,
+   135	      ui: {
+   136	        kind: 'popupSelect',
+   137	        searchLabels: () => ({
+   138	          placeholder: t('search.placeholder'),
+   139	          empty: t('empty.models'),
+   140	          noResults: t('search.empty'),
+   141	        }),
+   142	        options: async (session) => {
+   143	          if (sessions.subagentAddress(session.sessionId) !== undefined) {
+   144	            throw new Error('model selection is unavailable for addressed subagent sessions')
+   145	          }
+   146	          return optionsOf(await models.directoryFor(session.sessionId).load(), t)
+   147	        },
+   148	        onSelect: async (option, session) => {
+   149	          if (sessions.subagentAddress(session.sessionId) !== undefined) {
+   150	            throw new Error('model selection is unavailable for addressed subagent sessions')
+   151	          }
+   152	          const directory = models.directoryFor(session.sessionId)
+   153	          const selection = selectionOf(directory.store.getSnapshot(), option.id)
+   154	          if (selection === undefined) {
+   155	            throw new Error('this provider\'s catalog failed to load — pick a model from a loaded group')
+   156	          }
+   157	          const result = await directory.select(selection)
+   158	          if (!result.ok) {
+   159	            if (result.error.code === 'session/writer-held') throw new Error(t('error.sessionInUse'))
+   160	            throw result.error
+   161	          }
+   162	        },
+   163	      },
+   164	    }), 'ui-model-selection: /model contribution')
+   165	  })
+--- permission decoration
+   184	  }, PermissionSelect))
+   185	
+   186	  ctx.effect(() => command.decorate({
+   187	    name: 'permission',
+   188	    // The Session's current value alone decides availability. A missing catalog
+   189	    // surfaces through `options()`, which keeps the picker's own retry entry
+   190	    // reachable after a failed read instead of hiding the command.
+   191	    available: session => selectionOf(sessionFor(session)) !== undefined,
+   192	    ui: {
+   193	      kind: 'popupSelect',
+   194	      options: async (session) => {
+   195	        const selection = selectionOf(sessionFor(session))
+   196	        if (selection === undefined) throw new Error('permission presets are not available on this host')
+   197	        return optionsOf(await catalog.load(), selection.currentValue, t)
+   198	      },
+   199	      onSelect: (option, session) => submit(session.sessionId, option.id).then(() => undefined),
+   200	    },
+   201	  }), 'ui-permission: /permission decoration')
+   202	}
+--- presentation icons
+    32	function hostFace(name: BuiltinCommandName, icon: ComponentType<IconProps>): readonly [BuiltinCommandName, HostFace] {
+    33	  return [name, {
+    34	    label: `label.${name}`,
+    35	    description: `description.${name}`,
+    36	    icon,
+    37	  }]
+    38	}
+    39	
+    40	/** Built-in Host commands whose client face this package owns. */
+    41	const HOST_FACES: ReadonlyMap<BuiltinCommandName, HostFace> = new Map([
+    42	  hostFace('goal', IconGoalOutlineRegular),
+    43	  hostFace('plan', IconPlanOutlineRegular),
+    44	  hostFace('feedback', IconPaperPlaneOutlineRegular),
+    45	  hostFace('compact', IconCompactOutlineRegular),
+    46	  hostFace('permission', PermissionIconFullAccessRegular),
+    47	  hostFace('export', IconDownloadOutlineRegular),
+    48	])
+    49	
+    50	/**
+    51	 * The localized menu face of a catalog row.
+    52	 * @param descriptor - effective Host command descriptor.
+    53	 * @param t - the `command` namespace translator.
+    54	 * @returns title, description, and glyph for a built-in command; undefined
+    55	 * for any other row, which keeps its catalog description.
+--- popup filter
+    92	/**
+    93	 * Filter and rank rows within each group: labels match fuzzily, details as substrings.
+    94	 * Blank search keeps every row; groups keep their order.
+    95	 * @param options - the loaded rows.
+    96	 * @param search - the shell's search text.
+    97	 * @returns the original option objects in the order shown and used for selection.
+    98	 */
+    99	export function filterOptions(options: readonly SelectOption[], search: string): readonly SelectOption[] {
+   100	  return groupOptions(options).flatMap(group =>
+   101	    new TextSearchIndex(group.rows, option => ({ fuzzy: [option.label], substring: [option.detail] })).search(search))
+   102	}
+   103	
+   104	/**
+   105	 * Highlight index for a freshly loaded row list: the row marked as the current
+   106	 * value when the live search still shows it, else the top row. Opening parks
+   107	 * the highlight on the value the session already uses, so an accept gesture
+   108	 * made without looking confirms that value instead of the topmost row.
+   109	 * @param options - the loaded rows.
+   110	 * @param search - the shell's live filter text (non-empty after a retry).
+   111	 * @returns index into the filtered rows.
+   112	 */
+   113	function currentIndex(options: readonly SelectOption[], search: string): number {
+   114	  const at = filterOptions(options, search).findIndex(option => option.active === true)
+   115	  return at === -1 ? 0 : at
+--- skill source
+   139	      (skills) => {
+   140	        entry.settled = skills
+   141	        notifyLexicon(sessionId)
+   142	      },
+   143	      // A failed fetch must not poison the key: the next consumer retries.
+   144	      () => {
+   145	        if (fetches.get(sessionId) === entry) fetches.delete(sessionId)
+   146	      },
+   147	    )
+   148	    return entry
+   149	  }
+   150	
+   151	  const invalidate = (key: SessionId): void => {
+   152	    const entry = fetches.get(key)
+   153	    if (entry === undefined) return
+   154	    fetches.delete(key)
+   155	    entry.abort.abort()
+   156	    notifyLexicon(key)
+   157	  }
+   158	
+   159	  const clearAll = (): void => {
+   160	    for (const key of [...fetches.keys()]) invalidate(key)
+   161	  }
+   162	
+   163	  // The bound translate resolves against the registered dictionaries with the
+   164	  // locale service's own fallback ladder; candidate-time reads stay plain text.
+   165	  const t = ctx.locale.bind(NS)
+   166	
+   167	  const source = {
+   168	    trigger: '/',
+   169	    name: 'skill',
+   170	    order: 2,
+   171	    async candidates(session, { query, signal }) {
+   172	      if (sessions.subagentAddress(session.sessionId) !== undefined) return []
+   173	      const skills = await fetchCatalog(session.sessionId).promise
+   174	      // Superseded keystroke: the shared fetch stays warm, this caller yields.
+   175	      if (signal.aborted) return []
+   176	      // The same filter as the command group of this menu, over names only.
+   177	      return new TextSearchIndex(skills, skill => ({ fuzzy: [skill.name] })).search(query)
+   178	        .map(skill => ({
+   179	          name: skill.name,
+   180	          // The user-only marker rides the description (the menu's only
+   181	          // secondary text); `hint` is the claim-state ghost text, not a badge.
+   182	          description: skill.modelInvocable ? skill.description : `${t('menu.userOnly')} · ${skill.description}`,
+   183	        }))
+   184	    },
+   185	    warm(session) {
+   186	      // Fire-and-forget scope-birth prewarm; the shared fetch reports
+   187	      // through candidates.
+   188	      if (sessions.subagentAddress(session.sessionId) !== undefined) return
+   189	      fetchCatalog(session.sessionId).promise.catch(() => {})
+   190	    },
+   240	      openSkill: (name) => {
+   241	        if (sessions.scope(sessionId) === undefined) return
+   242	        source.openReference({ sessionId }, { ref: `/${name}` })
+   243	      },
+   244	    }),
+   245	  }, SkillReference))
+   246	
+   247	  const inputTriggers = ctx.get('inputTriggers') as InputTriggerServiceContract
+   248	  // A preset decides which skill providers an agent reads, so a switched
+   249	  // session's cached catalog belongs to the composition it no longer runs.
+   250	  ctx.remote.$on('agent-preset/selected', invalidate)
+   251	  // The Host announces every manager operation after its reload without
+   252	  // naming what changed, and a switched plugin may register providers in the
+   253	  // global layer every session reads, so each one drops every cached catalog.
+   254	  ctx.remote.$on('plugin-manager/changed', clearAll)
+   255	  ctx.on('connection/reset', clearAll)
+   256	  ctx.effect(() => {
+   257	    const unregister = inputTriggers.registerSource(source)
+   258	    return () => {
+   259	      unregister()
+   260	      clearAll()
+--- input facade guard
+    94	}
+    95	
+    96	/** Guard tier from the machine phase. */
+    97	function guardOf(phase: InputState['phase']): 'plain' | 'claimed' | 'frozen' {
+    98	  switch (phase) {
+    99	    case 'plain': return 'plain'
+   100	    case 'claimed': return 'claimed'
+   101	    default: return 'frozen' // adjudicating / submitting / sending
+   102	  }
+   103	}
+   104	
+   105	/** Whether an attempt owns the draft: the editor and attachments are read-only until it settles. */
+   106	function frozen(phase: InputState['phase']): boolean {
+   107	  return phase === 'adjudicating' || phase === 'submitting' || phase === 'sending'
+   108	}
+   252	    if (projectionContentChanged(prev, this.projection)) {
+   253	      this.rev += 1
+   254	      this.dispatchRun(({ type: 'draft-changed', command: this.projection.command }))
+   255	    }
+   256	    const caret = this.projection.caret
+   257	    if (caret !== null) {
+   258	      this.deps.inputTriggers?.()?.track(
+   259	        this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev,
+   260	      )
+   261	    }
+   262	  }
+   263	
+   264	  // ---- SessionInput face ----
+   265	
+   490	      ...allowEmpty ? { allowEmpty: true } : {},
+   491	      mode,
+   492	      draft: this.projection.clipboardText,
+   493	      occurrences: [...this.projection.occurrences],
+   494	      quotes: [...this.projection.quotes],
+   495	      attachmentIds: [...this.attachmentIds],
+   496	      submission,
+   497	    })
+   498	    if (frozen(this.snapshot.phase)) {
+   499	      this.deps.popup?.()?.dismiss()
+   500	      this.deps.inputTriggers?.()?.track(this.projection.detectText, 0, { tier: 'frozen' }, this.rev)
+   501	    }
+   502	  }
+   503	
+   504	  /**
+   505	   * Keyboard arbitration while the menu is open.
+--- menu groups/loading
+   134	        aria-activedescendant={highlight !== null ? optionId(highlight.source, highlight.index) : undefined}
+   135	        onScroll={updateOverflowHint}
+   136	      >
+   137	        {state.groups.map(group => (group.status === 'ready' && group.items.length === 0)
+   138	          ? null
+   139	          : (
+   140	            <Fragment key={group.source}>
+   141	              {/* Source names key the dictionary open-endedly: the lookup chain
+   142	                  returns an unknown key verbatim, so an unregistered source
+   143	                  shows its raw name — hence the cast past the typed key union. */}
+   144	              {group.showGroupTitle === false || group.items.some(item => item.section !== undefined)
+   145	                ? null
+   146	                : <div className={css.groupTitle} role="presentation" data-source={group.source}>{t(group.source as MenuKey)}</div>}
+   147	              {group.status === 'pending' && group.items.length === 0
+   148	                ? (
+   149	                  <div role="status" aria-label={t('loading')} data-source={group.source}>
+   150	                    <div className={css.skeletonRow}><span className={css.skeletonBar} style={{ width: '32%' }} /></div>
+   151	                    <div className={css.skeletonRow}><span className={css.skeletonBar} style={{ width: '48%' }} /></div>
+   152	                  </div>
+   153	                )
+   154	                : group.items.map((item, index) => {
+   155	                  const active = highlight !== null && highlight.source === group.source && highlight.index === index
+   156	                  return (
+   157	                    <Fragment key={optionId(group.source, index)}>
+   158	                      {item.section !== undefined && item.section !== group.items[index - 1]?.section
+   159	                        ? <div className={css.sectionTitle} role="presentation">{item.section}</div>
+   160	                        : null}
+   161	                      <button
+   162	                        id={optionId(group.source, index)}
+   163	                        type="button"
+   164	                        role="option"
+   165	                        aria-selected={active}
+   166	                        className={clsx(css.item, active && css.active)}
+   167	                        // mousedown, not click: the textarea keeps focus (combobox
+   168	                        // pattern) — preventing default stops the focus steal, and the
+   169	                        // pick runs before any blur-driven teardown.
+   170	                        onMouseDown={(ev) => {
+   171	                          ev.preventDefault()
+   172	                          onPick(group.source, index)
+   173	                        }}
+   174	                        // mousemove, not mouseenter: real pointer motion moves the
+   175	                        // shared highlight; keyboard scrolling rows under a resting
+   176	                        // pointer must not steal it back.
+   177	                        onMouseMove={active ? undefined : () => { onHover(group.source, index) }}
+   178	                      >
+   179	                        {item.icon !== undefined && (
+   180	                          <span className={css.itemIcon} aria-hidden>
+   181	                            {typeof item.icon === 'string'
+   182	                              ? <ReferenceIconRegular kind={item.icon} size={14} />
+   183	                              : <item.icon size={14} />}
+   184	                          </span>
+   185	                        )}
+   186	                        <span className={css.itemName}>{item.label ?? item.name}</span>
+   187	                        {item.label !== undefined && item.label.toLowerCase() !== item.name.toLowerCase() && (
+   188	                          <span className={css.itemAlias}>{item.name}</span>
+   189	                        )}
+   190	                        {item.description !== undefined && <span className={css.itemDescription}>{item.description}</span>}
+--- menu core generations
+    75	}
+    76	
+    77	/** True when every group is ready with zero items (the auto-close condition). */
+    78	const allReadyEmpty = (groups: MenuState['groups']): boolean =>
+    79	  groups.every(g => g.status === 'ready' && g.items.length === 0)
+    80	
+    81	/**
+    82	 * Pure menu reducer. `hit` opens a new generation over the seeded roster
+    83	 * (null hit closes); `source-settled` outside the current generation, the
+    84	 * open menu, or the roster is dropped; a settlement or failure leaving every
+    85	 * group ready-and-empty (or no groups) auto-closes; `source-failed` silently
+    86	 * removes the group (the shell logs); `move` cycles the highlight across
+    87	 * ready items; `hover` parks it on one ready item (pointer and keyboard
+    88	 * share the single highlight — last input wins).
+    89	 *
+    90	 * @param state - Current menu state.
+    91	 * @param ev - Menu event.
+    92	 * @returns Next state; the same reference when stale or a no-op.
+    93	 */
+    94	export const menuReduce: MenuReduce = (state, ev) => {
+    95	  switch (ev.type) {
+    96	    case 'hit': {
+    97	      if (ev.hit === null) return closed(state)
+    98	      return {
+    99	        open: true,
+   100	        hit: ev.hit,
+   101	        generation: state.generation + 1,
+   102	        // Items and highlight survive the refinement (stale-while-revalidate):
+   103	        // the previous query's candidates stay rendered with the highlight
+   104	        // parked where it was while the new fetch runs, and the settled
+   105	        // generation replaces the items and revalidates the highlight
+   106	        // wholesale. Pending status still fences picks off the stale rows.
+   107	        groups: state.groups.map(g => ({ ...g, status: 'pending' })),
+   108	        highlight: state.highlight,
+   109	      }
+   110	    }
+   111	    case 'source-settled': {
+   112	      if (!state.open || ev.generation !== state.generation) return state
+   113	      const idx = state.groups.findIndex(g => g.source === ev.source)
+   114	      if (idx < 0) return state
+   115	      const items: readonly InputTriggerCandidate[] = ev.items ?? []
+   116	      const groups = state.groups.map((g, i) =>
+   117	        i === idx ? { ...g, status: 'ready' as const, items } : g)
+   118	      if (allReadyEmpty(groups)) return closed(state)
+   119	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   120	      return { ...state, groups, highlight }
+   121	    }
+   122	    case 'source-failed': {
+   123	      if (!state.open || ev.generation !== state.generation) return state
+   124	      if (!state.groups.some(g => g.source === ev.source)) return state
+   125	      const groups = state.groups.filter(g => g.source !== ev.source)
+   126	      if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)
+   127	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   128	      return { ...state, groups, highlight }
+   129	    }
+   130	    case 'move': {
+   131	      if (!state.open) return state
+   132	      const pos = positions(state.groups)
+   133	      if (pos.length === 0) return state
+   134	      const hl = state.highlight
+   135	      const at = hl ? pos.findIndex(p => p.source === hl.source && p.index === hl.index) : -1
+--- command directory invalidation/retry
+    61	  /** Soft invalidation (commands-changed): background repull on every touched key; ready snapshots keep serving. */
+    62	  invalidateAll(): void {
+    63	    for (const key of this.entries.keys()) void this.refresh(key)
+    64	  }
+    65	
+    66	  /**
+    67	   * Drop one Session's obsolete composition-specific snapshot and prewarm its replacement.
+    68	   * @param sessionId - Session whose effective command composition changed.
+    69	   */
+    70	  resetSession(sessionId: SessionId): void {
+    71	    const entry = this.entry(sessionId)
+    72	    entry.state = 'cold'
+    73	    entry.commands = []
+    74	    entry.lastError = undefined
+    75	    void this.refresh(sessionId)
+    76	  }
+    77	
+    78	  /**
+    79	   * Hard reset on reconnect: every entry drops its snapshot (the agent world
+    80	   * may have changed shape across the generation) and prewarms.
+    81	   */
+    82	  resetConnected(): void {
+    83	    for (const [key, entry] of this.entries) {
+    84	      entry.state = 'cold'
+    85	      entry.commands = []
+    86	      void this.refresh(key)
+    87	    }
+    88	  }
+    89	
+    90	  /**
+    91	   * Fire-and-forget prewarm of one session (the command source's scope-birth
+    92	   * warm hook lands here).
+    93	   * @param sessionId - session key.
+    94	   */
+    95	  warm(sessionId: SessionId): void {
+    96	    const entry = this.entry(sessionId)
+    97	    if (entry.state === 'cold' || entry.state === 'failed') void this.refresh(sessionId)
+    98	  }
+    99	
+   100	  /**
+   101	   * Start one pull for one session. Publishes ready/failed only while it is
+   102	   * still the key's latest pull (epoch guard); a ready snapshot is not
+   103	   * demoted while the pull flies.
+   104	   * @param sessionId - session key.
+   105	   * @returns settled when this pull's outcome is published or discarded.
+   106	   */
+   107	  async refresh(sessionId: SessionId): Promise<void> {
+   108	    const entry = this.entry(sessionId)
+   109	    const epoch = ++entry.epoch
+   110	    if (entry.state !== 'ready') entry.state = 'pending'
+   111	    try {
+   112	      const commands = await this.fetchCommands(sessionId)
+   113	      if (epoch !== entry.epoch) return
+   114	      entry.commands = commands
+   115	      entry.state = 'ready'
+   116	      entry.lastError = undefined
+   117	    } catch (error) {
+   118	      if (epoch !== entry.epoch) return
+   119	      entry.commands = []
+   120	      entry.state = 'failed'
+   121	      entry.lastError = error
+   122	    } finally {
+   123	      if (epoch === entry.epoch) notifyWaiters(entry)
+   124	    }
+   125	  }
+   126	
+   127	  /**
+   128	   * Strong-wait until one session's catalog is servable (the enter-
+   129	   * adjudication "directory must be reached" rule): ready returns at once;
+   130	   * cold/failed launch a fresh pull; pending joins the flying one. Rejects
+   131	   * when the awaited pull fails or the signal aborts.
+   132	   * @param sessionId - session key.
+   133	   * @param signal - attempt-scoped abort (the SubmitAttempt signal).
+   134	   * @returns the hot command snapshot.
+   135	   */
+   136	  async ensureReady(sessionId: SessionId, signal: AbortSignal): Promise<readonly CommandDescriptor[]> {
+   137	    const entry = this.entry(sessionId)
+   138	    while (true) {
+   139	      if (entry.state === 'ready') return entry.commands
+   140	      if (entry.state !== 'pending') void this.refresh(sessionId)
+   141	      await settled(entry, signal)
+   142	      if (entry.state === 'failed') {
+   143	        throw new Error(`command directory warmup failed: ${entry.lastError instanceof Error ? entry.lastError.message : String(entry.lastError)}`)
+   144	      }
+   145	      // Still pending (the awaited pull was superseded) → wait for the winner.
+--- skill fetch failure eviction
+   118	    const abort = new AbortController()
+   119	    const promise = (async () => {
+   120	      if (sessions.binding(sessionId) === undefined) {
+   121	        throw new Error(`skill catalog requires a retained session "${sessionId}"`)
+   122	      }
+   123	      return sessions.using(sessionId, { source: 'skillCatalog', signal: abort.signal }, async (reference) => {
+   124	        abort.signal.throwIfAborted()
+   125	        const state = reference.binding.session.getSnapshot()
+   126	        if (state.openState !== 'open') {
+   127	          throw state.openError ?? new Error(`session "${sessionId}" is not open`)
+   128	        }
+   129	        const result = await skills.list({ sessionId }, abort.signal)
+   130	        abort.signal.throwIfAborted()
+   131	        if (!result.ok) throw new Error(`skills/list failed: ${result.error.code}: ${result.error.message}`)
+   132	        return result.value.skills
+   133	      })
+   134	    })()
+   135	    const entry: CatalogFetch = { promise, abort }
+   136	    fetches.set(sessionId, entry)
+   137	    promise.then(
+   138	      // Settled snapshot backs the synchronous lexicon reads.
+   139	      (skills) => {
+   140	        entry.settled = skills
+   141	        notifyLexicon(sessionId)
+   142	      },
+   143	      // A failed fetch must not poison the key: the next consumer retries.
+   144	      () => {
+   145	        if (fetches.get(sessionId) === entry) fetches.delete(sessionId)
+   146	      },
+   147	    )
+   148	    return entry
+   149	  }
+   150	
+   151	  const invalidate = (key: SessionId): void => {
+   152	    const entry = fetches.get(key)
+   153	    if (entry === undefined) return
+   154	    fetches.delete(key)
+   155	    entry.abort.abort()
+   156	    notifyLexicon(key)
+   157	  }
+   158	
+   159	  const clearAll = (): void => {
+   160	    for (const key of [...fetches.keys()]) invalidate(key)

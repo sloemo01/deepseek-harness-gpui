@@ -1,0 +1,209 @@
+{
+  "seedNames": [
+    "goal",
+    "plan",
+    "feedback",
+    "compact",
+    "permission",
+    "model",
+    "export",
+    "deploy",
+    "apply-patch",
+    "plugin-manager",
+    "context",
+    "project-plan",
+    "plain-text",
+    "approval",
+    "prompt-library",
+    "portfolio",
+    "xylophone",
+    "deepseek-flash",
+    "refactor-build",
+    "big-model",
+    "model-list",
+    "mxoxdxexl"
+  ],
+  "queries": [
+    "pl",
+    "cmpct",
+    "cpt",
+    "mdl",
+    "gol",
+    "fdbk",
+    "expt",
+    "pmssn",
+    "pml",
+    "apl",
+    "prt",
+    "model",
+    "paste composer",
+    "rbp",
+    "sflsh"
+  ],
+  "mismatches": [
+    {
+      "query": "mdl",
+      "oracle": [
+        "model",
+        "big-model",
+        "model-list",
+        "mxoxdxexl"
+      ],
+      "rust": [
+        "model-list",
+        "model",
+        "big-model",
+        "mxoxdxexl"
+      ]
+    },
+    {
+      "query": "aaq",
+      "oracle": [
+        "uka-gaaqaqs",
+        "aymasquc-iu",
+        "uuoew-ayqoqsae-qkwyqsso"
+      ],
+      "rust": [
+        "uka-gaaqaqs",
+        "uuoew-ayqoqsae-qkwyqsso",
+        "aymasquc-iu"
+      ],
+      "random": true,
+      "names": [
+        "aymasquc-iu",
+        "uuoew-ayqoqsae-qkwyqsso",
+        "uka-gaaqaqs"
+      ]
+    },
+    {
+      "query": "aci",
+      "oracle": [
+        "cmkmssk-mmwacia-as",
+        "mec-acqsiy",
+        "acgyg-oeoi",
+        "wawqsu-aegc-sium",
+        "aymasquc-iu"
+      ],
+      "rust": [
+        "cmkmssk-mmwacia-as",
+        "mec-acqsiy",
+        "acgyg-oeoi",
+        "aymasquc-iu",
+        "wawqsu-aegc-sium"
+      ],
+      "random": true,
+      "names": [
+        "aymasquc-iu",
+        "acgyg-oeoi",
+        "wawqsu-aegc-sium",
+        "cmkmssk-mmwacia-as",
+        "mec-acqsiy"
+      ]
+    },
+    {
+      "query": "acs",
+      "oracle": [
+        "mec-acqsiy",
+        "qsgy-accwme-wmscsg",
+        "wawqsu-aegc-sium"
+      ],
+      "rust": [
+        "qsgy-accwme-wmscsg",
+        "mec-acqsiy",
+        "wawqsu-aegc-sium"
+      ],
+      "random": true,
+      "names": [
+        "wawqsu-aegc-sium",
+        "qsgy-accwme-wmscsg",
+        "mec-acqsiy"
+      ]
+    },
+    {
+      "query": "acy",
+      "oracle": [
+        "acgyg-oeoi",
+        "oumuwemc-ak-wcy",
+        "mec-acqsiy",
+        "qgoys-suqs-aseuicy"
+      ],
+      "rust": [
+        "acgyg-oeoi",
+        "mec-acqsiy",
+        "oumuwemc-ak-wcy",
+        "qgoys-suqs-aseuicy"
+      ],
+      "random": true,
+      "names": [
+        "qgoys-suqs-aseuicy",
+        "acgyg-oeoi",
+        "oumuwemc-ak-wcy",
+        "mec-acqsiy"
+      ]
+    },
+    {
+      "query": "aei",
+      "oracle": [
+        "ugmw-amksqei",
+        "wawqsu-aegc-sium",
+        "gmkog-aeegm-qgi",
+        "qgoys-suqs-aseuicy",
+        "acgyg-oeoi"
+      ],
+      "rust": [
+        "wawqsu-aegc-sium",
+        "gmkog-aeegm-qgi",
+        "ugmw-amksqei",
+        "qgoys-suqs-aseuicy",
+        "acgyg-oeoi"
+      ],
+      "random": true,
+      "names": [
+        "qgoys-suqs-aseuicy",
+        "acgyg-oeoi",
+        "ugmw-amksqei",
+        "gmkog-aeegm-qgi",
+        "wawqsu-aegc-sium"
+      ]
+    },
+    {
+      "query": "aek",
+      "oracle": [
+        "wqcog-ameu-kwsyks",
+        "uuoew-ayqoqsae-qkwyqsso"
+      ],
+      "rust": [
+        "uuoew-ayqoqsae-qkwyqsso",
+        "wqcog-ameu-kwsyks"
+      ],
+      "random": true,
+      "names": [
+        "uuoew-ayqoqsae-qkwyqsso",
+        "wqcog-ameu-kwsyks"
+      ]
+    },
+    {
+      "query": "aes",
+      "oracle": [
+        "wawqsu-aegc-sium",
+        "wqcog-ameu-kwsyks",
+        "qsgy-accwme-wmscsg",
+        "uuoew-ayqoqsae-qkwyqsso"
+      ],
+      "rust": [
+        "wawqsu-aegc-sium",
+        "uuoew-ayqoqsae-qkwyqsso",
+        "wqcog-ameu-kwsyks",
+        "qsgy-accwme-wmscsg"
+      ],
+      "random": true,
+      "names": [
+        "uuoew-ayqoqsae-qkwyqsso",
+        "wawqsu-aegc-sium",
+        "wqcog-ameu-kwsyks",
+        "qsgy-accwme-wmscsg"
+      ]
+    }
+  ],
+  "mismatchCount": 50
+}

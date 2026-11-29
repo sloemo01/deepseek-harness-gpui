@@ -1,0 +1,19 @@
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs 725,742 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+   725	    fn emit_primary(&mut self, cx: &mut Context<Self>) {
+   726	        let decision = derive_input_bar(&self.props.facts);
+   727	        if decision.primary_disabled {
+   728	            return;
+   729	        }
+   730	        if decision.primary_stops {
+   731	            cx.emit(InputBarEvent::Stop);
+   732	        } else if decision.primary_retries {
+   733	            cx.emit(InputBarEvent::RetryContinuation);
+   734	        } else {
+   735	            let draft = self.editor.read(cx).draft().text().to_owned();
+   736	            cx.emit(InputBarEvent::Submit {
+   737	                draft,
+   738	                mode: decision.primary_submit_mode,
+   739	                source: SubmissionSource::Click,
+   740	            });
+   741	        }
+   742	    }

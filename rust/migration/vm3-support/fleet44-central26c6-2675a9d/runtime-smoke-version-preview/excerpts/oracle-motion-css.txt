@@ -1,0 +1,11 @@
+    10	  --dsw-font-family-brand: 'Montserrat', var(--dsh-font-family-text-default);
+    11	  --dsh-font-family-code-default: 'SF Mono', 'JetBrains Mono', 'Fira Code', Consolas,
+    12	    'Liberation Mono', Menlo, Courier, 'PingFang SC', 'Microsoft YaHei';
+    13	  --ds-font-family-code: var(--dsh-font-family-code-default);
+    14	  --ds-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+    15	  --ds-transition-duration: 0.2s;
+    16	  --ds-transition-duration-fast: 0.1s;
+    17	  --ds-transition-duration-slow: 0.3s;
+    18	  --dsw-radius-xs: 4px;
+    19	  --dsw-radius-sm: 8px;
+    20	  --dsw-radius-md: 12px;

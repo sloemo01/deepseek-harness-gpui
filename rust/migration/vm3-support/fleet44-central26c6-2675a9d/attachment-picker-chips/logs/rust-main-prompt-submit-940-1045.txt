@@ -1,0 +1,106 @@
+   940	impl Drop for RetainedRecentSession {
+   941	    fn drop(&mut self) {
+   942	        self.0.release();
+   943	    }
+   944	}
+   945	
+   946	/// Composer projections retained in typed scalar form. Copying only these
+   947	/// fixed-size wire views keeps projection residency independent of the rest of
+   948	/// the Session projection store (inbox, catalogs, and other variable-size keys).
+   949	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+   950	struct ComposerProjectionValues {
+   951	    session_stats: Option<SessionStatsWireProjection>,
+   952	    token_usage: Option<TokenUsageWireProjection>,
+   953	    context_pressure: Option<ContextPressureProjection>,
+   954	    context_breakdown: Option<ContextBreakdown>,
+   955	}
+   956	
+   957	fn composer_projection_values(session: &api::Session) -> ComposerProjectionValues {
+   958	    let projections = &session.projections;
+   959	    ComposerProjectionValues {
+   960	        session_stats: projections
+   961	            .get(SESSION_STATS_KEY)
+   962	            .and_then(|value| decode_session_stats(&value)),
+   963	        token_usage: projections
+   964	            .get(TOKEN_USAGE_KEY)
+   965	            .and_then(|value| decode_token_usage(&value)),
+   966	        context_pressure: projections
+   967	            .get(CONTEXT_PRESSURE_KEY)
+   968	            .and_then(|value| decode_context_pressure(&value)),
+   969	        context_breakdown: projections
+   970	            .get(CONTEXT_BREAKDOWN_KEY)
+   971	            .and_then(|value| decode_context_breakdown(&value)),
+   972	    }
+   973	}
+   974	
+   975	#[derive(Clone, Debug, PartialEq, Eq)]
+   976	struct WorkspaceSessionHint {
+   977	    session_id: api::SessionId,
+   978	    workspace_id: String,
+   979	    path: String,
+   980	}
+   981	
+   982	/// Oracle `displayTitleOf`: durable title, project directory basename, then
+   983	/// raw id. The workspace-selection hint is a local cwd bridge only while the
+   984	/// Host list projection is still converging.
+   985	fn oracle_session_display_title(
+   986	    title: Option<&str>,
+   987	    cwd: Option<&str>,
+   988	    workspace_hint_path: Option<&str>,
+   989	    id: &str,
+   990	) -> String {
+   991	    if let Some(title) = title {
+   992	        return title.to_owned();
+   993	    }
+   994	    for path in [cwd, workspace_hint_path].into_iter().flatten() {
+   995	        if path.is_empty() {
+   996	            continue;
+   997	        }
+   998	        let base = dsh_util_workspace_path::workspace_title_of(path);
+   999	        if !base.is_empty() {
+  1000	            return base;
+  1001	        }
+  1002	    }
+  1003	    id.to_owned()
+  1004	}
+  1005	
+  1006	/// Composer placeholder posture. `Hero` is only the new/blank-session home
+  1007	/// posture; any evidence that the active conversation already exists uses the
+  1008	/// ordinary session prompt even if transcript replay is still catching up.
+  1009	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+  1010	enum ComposerPlaceholderMode {
+  1011	    #[default]
+  1012	    Hero,
+  1013	    Session,
+  1014	}
+  1015	
+  1016	/// Oracle Conversation shell phase. `Hero` is the only state that may show
+  1017	/// home copy; `Settling` keeps the existing-session composer mounted but
+  1018	/// invisible while history replay makes blankness unknowable.
+  1019	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+  1020	enum ConversationShellPhase {
+  1021	    Hero,
+  1022	    Settling,
+  1023	    Active,
+  1024	}
+  1025	
+  1026	/// Port of `conversationPhase` plus the hero/settling decision in the
+  1027	/// TypeScript `ConversationMainPanel`. Catalog blank evidence stands in for
+  1028	/// the blank state the oracle's lazily materialized Session object already
+  1029	/// carries before its open round-trip settles.
+  1030	#[allow(clippy::too_many_arguments)]
+  1031	fn conversation_shell_phase(
+  1032	    session_present: bool,
+  1033	    live_session_blank: Option<bool>,
+  1034	    live_awaiting_first_turn: Option<bool>,
+  1035	    live_prompt_attempted: Option<bool>,
+  1036	    live_running: bool,
+  1037	    live_open_state: Option<api::OpenState>,
+  1038	    binding_pending: bool,
+  1039	    selected_session_blank: Option<bool>,
+  1040	    conversation_active: bool,
+  1041	) -> ConversationShellPhase {
+  1042	    if !session_present {
+  1043	        return ConversationShellPhase::Hero;
+  1044	    }
+  1045	    let blank = live_session_blank.or(selected_session_blank);

@@ -1,0 +1,533 @@
+--- u144b mod filtering/controller
+   225	        }
+   226	    }
+   227	    order
+   228	        .into_iter()
+   229	        .filter_map(|key| groups.remove(&key))
+   230	        .collect()
+   231	}
+   232	
+   233	/// Filter and rank rows within each group through the shared text-search
+   234	/// index: labels are fuzzy keys, details substring keys, a blank search keeps
+   235	/// every row in build order, and groups keep first-occurrence order.
+   236	pub fn filter_options(options: &[SelectOption], search: &str) -> Vec<SelectOption> {
+   237	    group_options(options)
+   238	        .into_iter()
+   239	        .flat_map(|group| {
+   240	            TextSearchIndex::new(group.rows, |option: &SelectOption| SearchKeys {
+   241	                fuzzy: vec![Some(option.label.clone())],
+   242	                substring: vec![option.detail.clone()],
+   243	            })
+   244	            .search(search)
+   245	            .into_iter()
+   246	            .cloned()
+   247	            .collect::<Vec<_>>()
+   248	        })
+   249	        .collect()
+   250	}
+   251	
+   252	fn current_index(options: &[SelectOption], search: &str) -> usize {
+   253	    filter_options(options, search)
+   254	        .iter()
+   255	        .position(|option| option.active)
+   256	        .unwrap_or(0)
+   257	}
+   258	
+   259	struct OpenBinding {
+   260	    generation: u64,
+   261	    behavior: Rc<dyn PopupSelectBehavior>,
+   262	    context: Rc<dyn Any>,
+   263	    segment: TokenSegment,
+   264	}
+   265	
+   266	/// Headless controller of one session's popup-select shell. Late settlements
+   267	/// lose write rights through generation identity.
+   268	pub struct PopupSelectController {
+   269	    state: PopupState,
+   270	    binding: Option<OpenBinding>,
+   271	    next_generation: u64,
+   272	    deps: PopupSelectDeps,
+   273	}
+   274	
+   275	impl PopupSelectController {
+   276	    /// Construct a controller with session wiring callbacks.
+   277	    pub fn new(deps: PopupSelectDeps) -> Self {
+   278	        Self {
+   279	            state: POPUP_CLOSED,
+   280	            binding: None,
+   281	            next_generation: 0,
+   282	            deps,
+   283	        }
+   284	    }
+   285	
+   286	    /// Current immutable snapshot.
+   287	    pub fn state(&self) -> &PopupState {
+   288	        &self.state
+   289	    }
+   290	
+   291	    /// Open the shell and publish its pending state. Call [`load_open`](Self::load_open)
+   292	    /// in the host's task executor to perform the single options fetch.
+   293	    pub fn open(
+   294	        &mut self,
+   295	        command: impl Into<String>,
+   296	        behavior: Rc<dyn PopupSelectBehavior>,
+   297	        context: Rc<dyn Any>,
+   298	        segment: TokenSegment,
+   299	    ) {
+   300	        self.next_generation += 1;
+   301	        let command = command.into();
+   302	        let search_labels = behavior.search_labels();
+   303	        self.binding = Some(OpenBinding {
+   304	            generation: self.next_generation,
+   305	            behavior,
+   306	            context,
+   307	            segment,
+   308	        });
+   309	        self.state = PopupState {
+   310	            open: true,
+   311	            command: Some(command),
+   312	            search_labels,
+   313	            ..POPUP_CLOSED
+   314	        };
+   315	    }
+   316	
+   317	    /// Run the one options fetch of the current binding.
+   318	    pub async fn load_open(&mut self) {
+   319	        let Some(binding) = self.binding.as_ref() else {
+   320	            return;
+   321	        };
+   322	        let generation = binding.generation;
+   323	        let behavior = binding.behavior.clone();
+   324	        let context = binding.context.clone();
+   325	        match behavior.options(&context).await {
+   326	            Ok(options) => {
+   327	                if self
+   328	                    .binding
+   329	                    .as_ref()
+   330	                    .is_none_or(|current| current.generation != generation)
+   331	                {
+   332	                    return;
+   333	                }
+   334	                let active = current_index(&options, &self.state.search);
+   335	                self.state.status = PopupStatus::Ready;
+   336	                self.state.options = options;
+   337	                self.state.active = active;
+   338	                self.state.error = None;
+   339	            }
+   340	            Err(error) => {
+   341	                if self
+   342	                    .binding
+   343	                    .as_ref()
+   344	                    .is_none_or(|current| current.generation != generation)
+   345	                {
+   346	                    return;
+   347	                }
+   348	                self.state.status = PopupStatus::Failed;
+   349	                self.state.options.clear();
+   350	                self.state.active = 0;
+   351	                self.state.error = Some(error);
+   352	            }
+   353	        }
+   354	    }
+   355	
+   356	    /// Re-run a failed options fetch. Search survives.
+   357	    pub async fn retry(&mut self) {
+   358	        if !self.state.open || self.state.status != PopupStatus::Failed {
+   359	            return;
+   360	        }
+--- u144b decision exports/catalog logic
+     1	//! Slash-command candidate synthesis and menu/Space/Enter decision tables.
+     2	//!
+     3	//! This is the platform-neutral half of `service.ts`: the shell supplies a
+     4	//! ready catalog and performs invocation/execution effects, while this module
+     5	//! preserves the oracle's exact routing, attachment refusal, alias, collision,
+     6	//! ordering, and token-consumption decisions.
+     7	
+     8	use std::collections::HashSet;
+     9	
+    10	use dsh_client_ui_input_trigger::units::u141b::{
+    11	    CandidateRequest, ClientSessionContext, CommandClaim, InputTriggerCandidate,
+    12	    InputTriggerCandidateIcon, InputTriggerPick, SubmitEnvelope, TriggerPosition,
+    13	};
+    14	use dsh_util_text_search::units::u078a::{SearchKeys, TextSearchIndex};
+    15	
+    16	use super::{CommandUiRegistry, CommandUiSpec, TokenSegment, section_rows};
+    17	
+    18	/// Metadata for a command's optional unstructured input.
+    19	#[derive(Clone, Debug, Eq, PartialEq)]
+    20	pub struct CommandInputDescriptorView {
+    21	    pub hint: String,
+    22	    pub attachments: bool,
+    23	}
+    24	
+    25	/// Handler-free immutable command view returned by the Host catalog.
+    26	#[derive(Clone, Debug, Eq, PartialEq)]
+    27	pub struct CommandDescriptorView {
+    28	    pub definition_id: Option<String>,
+    29	    pub name: String,
+    30	    pub description: String,
+    31	    pub input: Option<CommandInputDescriptorView>,
+    32	}
+    33	
+    34	impl super::Descriptor for CommandDescriptorView {
+    35	    fn name(&self) -> &str {
+    36	        &self.name
+    37	    }
+    38	
+    39	    fn definition_id(&self) -> Option<&str> {
+    40	        self.definition_id.as_deref()
+    41	    }
+    42	}
+    43	
+    44	/// First-party command capabilities recognized independent of scoped names.
+    45	#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+    46	pub enum BuiltinCommandName {
+    47	    Goal,
+    48	    Plan,
+    49	    Feedback,
+    50	    Compact,
+    51	    Permission,
+    52	    Export,
+    53	}
+    54	
+    55	impl BuiltinCommandName {
+    56	    pub fn definition_id(self) -> &'static str {
+    57	        match self {
+    58	            Self::Goal => "@deepseek-ai/dsh-command-goal",
+    59	            Self::Plan => "@deepseek-ai/dsh-plan-mode",
+    60	            Self::Feedback => "@deepseek-ai/dsh-command-feedback",
+    61	            Self::Compact => "@deepseek-ai/dsh-command-compact",
+    62	            Self::Permission => "@deepseek-ai/dsh-permission-presets",
+    63	            Self::Export => "@deepseek-ai/dsh-session-log-export",
+    64	        }
+    65	    }
+    66	
+    67	    /// English and Simplified Chinese spellings recognized by command input,
+    68	    /// exactly the oracle's locale-independent alias set.
+    69	    pub fn aliases(self) -> [&'static str; 2] {
+    70	        match self {
+    71	            Self::Goal => ["goal", "目标"],
+    72	            Self::Plan => ["plan", "计划"],
+    73	            Self::Feedback => ["feedback", "反馈"],
+    74	            Self::Compact => ["compact", "压缩"],
+    75	            Self::Permission => ["permission", "权限"],
+    76	            Self::Export => ["export", "导出"],
+    77	        }
+    78	    }
+    79	
+    80	    fn from_definition_id(definition_id: &str) -> Option<Self> {
+    81	        [
+    82	            Self::Goal,
+    83	            Self::Plan,
+    84	            Self::Feedback,
+    85	            Self::Compact,
+    86	            Self::Permission,
+    87	            Self::Export,
+    88	        ]
+    89	        .into_iter()
+    90	        .find(|name| name.definition_id() == definition_id)
+    91	    }
+    92	}
+    93	
+    94	/// Identify a first-party definition after scoped shadowing.
+    95	pub fn builtin_command_name(descriptor: &CommandDescriptorView) -> Option<BuiltinCommandName> {
+    96	    descriptor
+    97	        .definition_id
+    98	        .as_deref()
+    99	        .and_then(BuiltinCommandName::from_definition_id)
+   100	}
+   101	
+   102	/// Resolve typed spelling without overriding an exact scoped command name.
+   103	pub fn resolve_command<'a>(
+   104	    token: &str,
+   105	    descriptors: &'a [CommandDescriptorView],
+   106	) -> Option<&'a CommandDescriptorView> {
+   107	    if let Some(exact) = descriptors
+   108	        .iter()
+   109	        .find(|descriptor| descriptor.name == token)
+   110	    {
+   111	        return Some(exact);
+   112	    }
+   113	    let builtin = [
+   114	        BuiltinCommandName::Goal,
+   115	        BuiltinCommandName::Plan,
+   116	        BuiltinCommandName::Feedback,
+   117	        BuiltinCommandName::Compact,
+   118	        BuiltinCommandName::Permission,
+   119	        BuiltinCommandName::Export,
+   120	    ]
+   121	    .into_iter()
+   122	    .find(|name| name.aliases().contains(&token))?;
+   123	    descriptors
+   124	        .iter()
+   125	        .find(|descriptor| descriptor.definition_id.as_deref() == Some(builtin.definition_id()))
+   126	}
+   127	
+   128	/// Localized built-in row face supplied by the shell's command dictionary.
+   129	#[derive(Clone, Debug, Eq, PartialEq)]
+   130	pub struct CommandRowFace {
+   131	    pub label: String,
+   132	    pub description: String,
+   133	    pub icon: Option<InputTriggerCandidateIcon>,
+   134	}
+   135	
+   136	/// A host/contribution name collision discovered while synthesizing visible rows.
+   137	#[derive(Clone, Debug, Eq, PartialEq)]
+   138	pub struct CommandCandidateError(pub String);
+   139	
+   140	/// Menu candidates: host catalog + available contributions, built-in rows
+   141	/// localized by the caller, position filtering, usage-ordered sections for an
+   142	/// empty query, and the shared fuzzy index over name/label for a typed query.
+   143	/// Descriptions deliberately do not participate in typed-query matching.
+   144	pub fn command_candidates(
+   145	    descriptors: &[CommandDescriptorView],
+   146	    registry: &CommandUiRegistry,
+   147	    session: &ClientSessionContext,
+   148	    request: &CandidateRequest,
+   149	    mut row_face: impl FnMut(&CommandDescriptorView) -> Option<CommandRowFace>,
+   150	    add_label: &str,
+   151	    commands_label: &str,
+   152	) -> Result<Vec<InputTriggerCandidate>, CommandCandidateError> {
+   153	    let mut rows = Vec::new();
+   154	    let mut seen = HashSet::new();
+   155	    for descriptor in descriptors {
+   156	        seen.insert(descriptor.name.as_str());
+   157	        let mut row = InputTriggerCandidate::new(descriptor.name.clone());
+   158	        if let Some(face) = row_face(descriptor) {
+   159	            row.label = Some(face.label);
+   160	            row.description = Some(face.description);
+   161	            row.icon = face.icon;
+   162	        } else {
+   163	            row.description = Some(descriptor.description.clone());
+   164	        }
+   165	        if let Some(input) = &descriptor.input {
+   166	            row.hint = Some(input.hint.clone());
+   167	        }
+   168	        rows.push(row);
+   169	    }
+   170	    for contribution in registry.contributions(session) {
+   171	        if !(contribution.available)(session) {
+   172	            continue;
+   173	        }
+   174	        if seen.contains(contribution.name.as_str()) {
+   175	            return Err(CommandCandidateError(format!(
+   176	                "ui-commands: contribution /{} collides with a host command",
+   177	                contribution.name
+   178	            )));
+   179	        }
+   180	        rows.push(InputTriggerCandidate {
+--- text-search ranking
+     1	//! Multilingual fuzzy search over an in-memory list.
+     2	//!
+     3	//! Fuzzy keys match as substrings or word-start subsequences; substring keys
+     4	//! match only contiguously. Matching is case-, width-, and diacritic-insensitive,
+     5	//! and every whitespace-separated query term must match some key of the item.
+     6	
+     7	use dsh_util_package_manifest::units::u079b::LocalizedText;
+     8	use unicode_normalization::UnicodeNormalization;
+     9	
+    10	/// The text one item offers to a search; absent and empty values never match.
+    11	#[derive(Debug, Clone, Default, PartialEq, Eq)]
+    12	pub struct SearchKeys {
+    13	    /// Short identifying text matched as substrings or word-start fuzzy subsequences.
+    14	    pub fuzzy: Vec<Option<String>>,
+    15	    /// Longer text and opaque ids matched only as contiguous substrings.
+    16	    pub substring: Vec<Option<String>>,
+    17	}
+    18	
+    19	const FUZZY_PREFIX: f64 = 4.0;
+    20	const FUZZY_SUBSTRING: f64 = 3.0;
+    21	const FUZZY_SUBSEQUENCE: f64 = 2.0;
+    22	const SUBSTRING: f64 = 1.0;
+    23	
+    24	/// Every language of a localized value.
+    25	pub fn localized_values(text: Option<&LocalizedText>) -> Vec<String> {
+    26	    match text {
+    27	        None => Vec::new(),
+    28	        Some(LocalizedText::Literal(text)) => vec![text.clone()],
+    29	        Some(LocalizedText::Translations(map)) => map.values().cloned().collect(),
+    30	    }
+    31	}
+    32	
+    33	fn is_word_char(c: char) -> bool {
+    34	    c.is_alphanumeric()
+    35	}
+    36	
+    37	fn is_unspaced_script(c: char) -> bool {
+    38	    matches!(c,
+    39	        '\u{4e00}'..='\u{9fff}' | '\u{3400}'..='\u{4dbf}' | '\u{20000}'..='\u{2a6df}'
+    40	        | '\u{3040}'..='\u{309f}' | '\u{30a0}'..='\u{30ff}'
+    41	        | '\u{ac00}'..='\u{d7af}' | '\u{1100}'..='\u{11ff}'
+    42	    )
+    43	}
+    44	
+    45	fn stroked(c: char) -> char {
+    46	    match c {
+    47	        'ø' => 'o',
+    48	        'Ø' => 'O',
+    49	        'ł' => 'l',
+    50	        'Ł' => 'L',
+    51	        'đ' => 'd',
+    52	        'Đ' => 'D',
+    53	        'ð' => 'd',
+    54	        'Ð' => 'D',
+    55	        'ı' => 'i',
+    56	        'ħ' => 'h',
+    57	        'Ħ' => 'H',
+    58	        'ŧ' => 't',
+    59	        'Ŧ' => 'T',
+    60	        other => other,
+    61	    }
+    62	}
+    63	
+    64	/// Width- and diacritic-insensitive form that keeps case, so camel-case humps survive.
+    65	fn strip(value: &str) -> String {
+    66	    if value.is_ascii() && value.chars().all(|c| (' '..='~').contains(&c)) {
+    67	        return value.to_string();
+    68	    }
+    69	    value
+    70	        .nfkd()
+    71	        .filter(|c| !matches!(*c, '\u{0300}'..='\u{036f}'))
+    72	        .collect::<String>()
+    73	        .nfkc()
+    74	        .map(stroked)
+    75	        .collect()
+    76	}
+    77	
+    78	/// Case-, width-, and diacritic-insensitive form used for substring tests.
+    79	fn fold(value: &str) -> String {
+    80	    strip(value).to_lowercase()
+    81	}
+    82	
+    83	fn chars(text: &str) -> Vec<char> {
+    84	    text.chars().collect()
+    85	}
+    86	
+    87	fn word_start(chars: &[char], index: usize) -> bool {
+    88	    if index == 0 {
+    89	        return true;
+    90	    }
+    91	    let c = chars[index];
+    92	    let previous = chars[index - 1];
+    93	    !is_word_char(previous)
+    94	        || is_unspaced_script(c)
+    95	        || (c.is_uppercase() && previous.is_lowercase())
+    96	}
+    97	
+    98	/// Whether every character of `term` occurs in `text` in order.
+    99	fn in_order(term: &[char], text: &[char]) -> bool {
+   100	    let mut at = 0;
+   101	    for c in term {
+   102	        let Some(index) = text[at..]
+   103	            .iter()
+   104	            .position(|candidate| candidate == c)
+   105	            .map(|index| index + at)
+   106	        else {
+   107	            return false;
+   108	        };
+   109	        at = index + 1;
+   110	    }
+   111	    true
+   112	}
+   113	
+   114	#[derive(Debug, Clone)]
+   115	struct PreparedName {
+   116	    stripped: String,
+   117	    folded: String,
+   118	}
+   119	
+   120	impl PreparedName {
+   121	    fn starts(&self) -> Vec<usize> {
+   122	        let value = chars(&self.stripped);
+   123	        (0..value.len())
+   124	            .filter(|index| word_start(&value, *index))
+   125	            .collect()
+   126	    }
+   127	}
+   128	
+   129	#[derive(Debug, Clone, Default)]
+   130	struct PreparedKeys {
+   131	    fuzzy: Vec<PreparedName>,
+   132	    substring: Vec<String>,
+   133	}
+   134	
+   135	#[derive(Debug, Clone, Copy)]
+   136	struct Term<'a> {
+   137	    stripped: &'a str,
+   138	    folded: &'a str,
+   139	}
+   140	
+   141	/// Approximate the oracle fuzzysort ranking with sequence alignment. The exact
+   142	/// numeric score is implementation-private; externally meaningful behavior is
+   143	/// the tier ordering and relative preference for contiguous word-start hits.
+   144	fn alignment_score(term: &[char], target: &[char], target_stripped: &[char]) -> Option<f64> {
+   145	    // Dynamic programming over suffix positions. Matches prefer consecutive
+   146	    // alignment, target word starts, and early positions; skipped target chars
+   147	    // cost a small amount. No-match states remain `NEG`.
+   148	    const NEG: f64 = -1.0e100;
+   149	    let mut previous = vec![NEG; target.len() + 1];
+   150	    for (ti, tc) in target.iter().enumerate() {
+   151	        if *tc == term[0] {
+   152	            let mut score = 1.0;
+   153	            if word_start(target_stripped, ti) {
+   154	                score += 2.0;
+   155	            }
+   156	            previous[ti + 1] = score;
+   157	        }
+   158	    }
+   159	    for (term_index, qc) in term.iter().enumerate().skip(1) {
+   160	        let mut current = vec![NEG; target.len() + 1];
+   161	        let mut best_before = NEG;
+   162	        for (ti, tc) in target.iter().enumerate() {
+   163	            best_before = best_before.max(previous[ti]);
+   164	            if *tc != *qc || best_before <= NEG / 2.0 {
+   165	                continue;
+   166	            }
+   167	            let mut score = best_before + 1.0;
+   168	            if previous[ti] > NEG / 2.0 {
+   169	                // Consecutive target positions.
+   170	                score += 2.0;
+   171	            }
+   172	            if word_start(target_stripped, ti) {
+   173	                score += 1.5;
+   174	            }
+   175	            let gap = ti.saturating_sub(term_index);
+   176	            score -= gap as f64 * 0.025;
+   177	            current[ti + 1] = score;
+   178	        }
+   179	        previous = current;
+   180	    }
+--- input bar lock/machine_busy
+   157	pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+   158	    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+   159	    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+   160	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+   161	    let locked = disabled;
+   162	    let model_seat_locked = facts.removed || facts.inert || !live;
+   163	    let machine_busy = matches!(
+   164	        facts.phase,
+   165	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+   166	    );
+   167	    let sending = facts.phase == InputPhase::Sending;
+   168	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+   169	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+   170	    let editable = live && !locked && !machine_busy;
+   171	    let steering_available = !facts.subagent || facts.continuable_subagent;
+   172	    let can_steer_queue = !locked
+   173	        && !machine_busy
+   174	        && !facts.command_menu_open
+   175	        && empty
+   176	        && facts.running
+   888	                    .text_color(palette.alias_state_error_primary)
+   889	                    .child(icon("warning-outline").size(14.0))
+   890	                    .child(text.clone()),
+   891	            );
+   892	        }
+   893	
+   894	        let input_present = facts.live_input && facts.session_present;
+   895	        let overlay = if facts.session_present {
+   896	            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx)
+   897	        } else {
+   898	            None
+   899	        };
+   900	        let accessory = self

@@ -1,0 +1,301 @@
+   520	                            })
+   521	                            .size(16.),
+   522	                        ),
+   523	                );
+   524	            }
+   525	        } else {
+   526	            let state = match item.upload {
+   527	                Upload::Ready => FileCardState::Ready,
+   528	                Upload::Loading(_) => FileCardState::Uploading,
+   529	                Upload::Failed { .. } => FileCardState::Error,
+   530	            };
+   531	            let meta = if item.detail.is_empty() {
+   532	                file_card_meta(self.locale, name, item.bytes.unwrap_or(0.), state)
+   533	            } else {
+   534	                item.detail.clone()
+   535	            };
+   536	            frame = frame
+   537	                .child(
+   538	                    div()
+   539	                        .size(px(28.))
+   540	                        .flex_none()
+   541	                        .flex()
+   542	                        .items_center()
+   543	                        .justify_center()
+   544	                        .child(if state == FileCardState::Uploading {
+   545	                            div()
+   546	                                .flex()
+   547	                                .items_center()
+   548	                                .justify_center()
+   549	                                .child(file_card_spinner(
+   550	                                    ElementId::Name(format!("upload-spinner-{}", item.id).into()),
+   551	                                    Hsla::from(p.alias_label_primary),
+   552	                                ))
+   553	                        } else {
+   554	                            let kind = classify_file_type(name);
+   555	                            let color = match kind {
+   556	                                FileType::Code | FileType::Html | FileType::Markdown => {
+   557	                                    p.static_deepseek_500
+   558	                                }
+   559	                                FileType::Excel => p.static_green_500,
+   560	                                FileType::Image | FileType::Video => rgb(0x8b76f6),
+   561	                                FileType::Pdf => p.static_red_600,
+   562	                                FileType::Ppt => p.static_amber_500,
+   563	                                FileType::Word => p.static_deepseek_450,
+   564	                                FileType::Other => p.static_neutral_bluish_300,
+   565	                            };
+   566	                            let glyph = match kind {
+   567	                                FileType::Code => "code-outline",
+   568	                                FileType::Excel => "data-outline",
+   569	                                FileType::Html => "globe-outline",
+   570	                                FileType::Image => "browse-outline",
+   571	                                FileType::Markdown => "wrap-lines-outline",
+   572	                                FileType::Pdf | FileType::Word | FileType::Other => {
+   573	                                    "paperclip-outline"
+   574	                                }
+   575	                                FileType::Ppt => "apps-add-outline",
+   576	                                FileType::Video => "play-outline",
+   577	                            };
+   578	                            div()
+   579	                                .size(px(28.))
+   580	                                .flex()
+   581	                                .items_center()
+   582	                                .justify_center()
+   583	                                .child(
+   584	                                    div()
+   585	                                        .w(px(22.))
+   586	                                        .h(px(28.))
+   587	                                        .rounded(px(5.))
+   588	                                        .bg(color)
+   589	                                        .flex()
+   590	                                        .items_center()
+   591	                                        .justify_center()
+   592	                                        .text_color(p.static_neutral_00)
+   593	                                        .child(icon(glyph).size(13.)),
+   594	                                )
+   595	                        }),
+   596	                )
+   597	                .child(
+   598	                    div()
+   599	                        .flex_1()
+   600	                        .min_w_0()
+   601	                        .py(px(8.))
+   602	                        .child(
+   603	                            truncated(name.to_owned())
+   604	                                .text_size(px(14.))
+   605	                                .line_height(px(22.))
+   606	                                .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+   607	                                .text_color(p.alias_label_primary),
+   608	                        )
+   609	                        .child(
+   610	                            truncated(meta)
+   611	                                .text_size(px(12.))
+   612	                                .line_height(px(15.))
+   613	                                .text_color(if state == FileCardState::Error {
+   614	                                    p.alias_state_error_primary
+   615	                                } else {
+   616	                                    p.alias_label_tertiary
+   617	                                }),
+   618	                        ),
+   619	                );
+   620	        }
+   621	        if let Upload::Loading(progress) = item.upload {
+   622	            let horizontal = if item.image { 8. } else { 12. };
+   623	            let bottom = if item.image { 6. } else { 5. };
+   624	            // File cards are fixed at 240px and composer image tiles at 64px, so
+   625	            // the track width is a constant of the variant (CSS `left`/`right`).
+   626	            let track_width = if item.image {
+   627	                64. - 2. * 8.
+   628	            } else {
+   629	                240. - 2. * 12.
+   630	            };
+   631	            let bar_color = p.alias_brand_primary;
+   632	            let bar: AnyElement = match progress.filter(|value| value.is_finite()) {
+   633	                // `progressBar[style]` disables the animation; the bar grows from
+   634	                // the track's left edge clamped to [0, 100%].
+   635	                Some(value) => div()
+   636	                    .h_full()
+   637	                    .w(relative(value.clamp(0., 1.)))
+   638	                    .rounded(px(1.))
+   639	                    .bg(bar_color)
+   640	                    .into_any_element(),
+   641	                None => {
+   642	                    let id: ElementId =
+   643	                        ElementId::Name(format!("upload-progress-{}", item.id).into());
+   644	                    // FileCard has no reduced-motion rule for its progress bar;
+   645	                    // the composer image rule stills the animation (`animation: none`).
+   646	                    let animate = !item.image || !self.reduced_motion;
+   647	                    indeterminate_progress_bar(
+   648	                        id,
+   649	                        progress_bar_spec(track_width),
+   650	                        animate,
+   651	                        bar_color.into(),
+   652	                    )
+   653	                }
+   654	            };
+   655	            frame = frame.child(
+   656	                div()
+   657	                    .absolute()
+   658	                    .left(px(horizontal))
+   659	                    .right(px(horizontal))
+   660	                    .bottom(px(bottom))
+   661	                    .h(px(2.))
+   662	                    .relative()
+   663	                    .overflow_hidden()
+   664	                    .rounded(px(1.))
+   665	                    .bg(p.specific_file_upload_track)
+   666	                    .child(bar),
+   667	            );
+   668	        }
+   669	        if retry || open {
+   670	            let label = if retry {
+   671	                self.label("file.retry", name)
+   672	            } else {
+   673	                message(self.locale, "image.openOriginal").into()
+   674	            };
+   675	            let action_id = item.id.clone();
+   676	            frame =
+   677	                interactive(frame, label, cx).on_click(cx.listener(move |this, _, window, cx| {
+   678	                    if retry {
+   679	                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+   680	                    } else {
+   681	                        this.open(action_id.clone(), window, cx);
+   682	                    }
+   683	                }));
+   684	        } else if refused && composer {
+   685	            frame = interactive(
+   686	                frame,
+   687	                item.refusal
+   688	                    .clone()
+   689	                    .unwrap_or_else(|| message(self.locale, "file.uploadFailed").to_owned())
+   690	                    .into(),
+   691	                cx,
+   692	            )
+   693	            .cursor_default();
+   694	        }
+   695	        let mut container = div()
+   696	            .id(ElementId::Name(id))
+   697	            .group(group.clone())
+   698	            .relative()
+   699	            .flex_none()
+   700	            .h(px(64.))
+   701	            .child(frame);
+   702	        if composer {
+   703	            let remove_id = item.id.clone();
+   704	            let label = self.label(
+   705	                if item.image {
+   706	                    "image.remove"
+   707	                } else {
+   708	                    "file.remove"
+   709	                },
+   710	                name,
+   711	            );
+   712	            let remove_offset = if item.image { 4. } else { 6. };
+   713	            container = container.child(
+   714	                interactive(
+   715	                    div()
+   716	                        .id("remove-attachment")
+   717	                        .absolute()
+   718	                        .top(px(remove_offset))
+   719	                        .right(px(remove_offset))
+   720	                        .size(px(18.))
+   721	                        .flex()
+   722	                        .items_center()
+   723	                        .justify_center()
+   724	                        .rounded_full()
+   725	                        .bg(if failed {
+   726	                            p.alias_state_error_primary
+   727	                        } else {
+   728	                            p.alias_button_contrast_fill
+   729	                        })
+   730	                        .text_color(if failed {
+   731	                            p.alias_label_on_color
+   732	                        } else {
+   733	                            p.alias_label_primary_inverted
+   734	                        })
+   735	                        .opacity(if failed { 1. } else { 0. })
+   736	                        .group_hover(group, |button| button.opacity(1.))
+   737	                        .child(icon("close-fill").size(12.)),
+   738	                    label,
+   739	                    cx,
+   740	                )
+   741	                .on_click(cx.listener(move |_, _, _, cx| {
+   742	                    cx.emit(AttachmentEvent::Remove(remove_id.clone()))
+   743	                })),
+   744	            );
+   745	        }
+   746	        container
+   747	    }
+   748	
+   749	    fn overlay(&self, viewport_width: f32, cx: &App) -> Div {
+   750	        let p = cx.theme().palette;
+   751	        let description = self
+   752	            .limits
+   753	            .as_ref()
+   754	            .filter(|_| self.accepting)
+   755	            .map(|(count, size)| {
+   756	                message(self.locale, "attachment.dropDesc")
+   757	                    .replace("{count}", &count.to_string())
+   758	                    .replace("{size}", size)
+   759	            });
+   760	        let illustration = if self.accepting {
+   761	            UPLOAD_ILLUSTRATION
+   762	        } else {
+   763	            UPLOAD_DISABLED_ILLUSTRATION
+   764	        };
+   765	        let artwork = Arc::new(Image::from_bytes(
+   766	            ImageFormat::Svg,
+   767	            illustration.as_bytes().to_vec(),
+   768	        ));
+   769	        div()
+   770	            .absolute()
+   771	            .inset_0()
+   772	            .flex()
+   773	            .items_center()
+   774	            .justify_center()
+   775	            .bg(p.alias_bg_mask_drop)
+   776	            .child(
+   777	                div()
+   778	                    .flex()
+   779	                    .flex_col()
+   780	                    .items_center()
+   781	                    // `margin-top: -3%` resolves against the viewport width in CSS.
+   782	                    .mt(px(-0.03 * viewport_width))
+   783	                    .px(px(40.))
+   784	                    .gap(px(16.))
+   785	                    .text_color(p.alias_label_primary)
+   786	                    .child(
+   787	                        img(ImageSource::Image(artwork))
+   788	                            .w(px(115.))
+   789	                            .h(px(84.))
+   790	                            .object_fit(ObjectFit::Fill),
+   791	                    )
+   792	                    .child(
+   793	                        div()
+   794	                            .text_size(px(20.))
+   795	                            .line_height(px(28.))
+   796	                            .font_weight(gpui::FontWeight::MEDIUM)
+   797	                            .child(message(
+   798	                                self.locale,
+   799	                                if self.accepting {
+   800	                                    "attachment.dropTitle"
+   801	                                } else {
+   802	                                    "attachment.dropBlocked"
+   803	                                },
+   804	                            )),
+   805	                    )
+   806	                    .children(description.map(|text| {
+   807	                        div()
+   808	                            .text_size(px(14.))
+   809	                            .line_height(px(22.))
+   810	                            .text_color(p.alias_label_tertiary)
+   811	                            .child(text)
+   812	                    })),
+   813	            )
+   814	    }
+   815	}
+   816	
+   817	/// Native message-image gallery. It owns the React `MessageImage` effect state,
+   818	/// resolves durable URLs through the injected loader, and delegates exact gallery
+   819	/// geometry/preview presentation to [`AttachmentView`].
+   820	pub struct MessageImageGallery {

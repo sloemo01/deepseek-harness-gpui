@@ -1,0 +1,171 @@
+# oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 path packages/fs/tool-fs/src/edit.ts
+     1	/**
+     2	 * Model-facing literal edit, unique-match by default. It obtains an optional guard from the
+     3	 * single intent slot, calls `ctx.fs.editText` without a separate stat, then records the observed
+     4	 * version; no policy means an unconditional atomic edit.
+     5	 * @module @deepseek-ai/dsh-tool-fs/src/edit
+     6	 */
+     7	
+     8	import type { Context } from '@deepseek-ai/cordis'
+     9	import { ToolArgsError, defineTool } from '@deepseek-ai/dsh-tools'
+    10	import type { DiffCallView, DiffResultView, ToolResult } from '@deepseek-ai/dsh-tools'
+    11	import type {} from '@deepseek-ai/dsh-fs'
+    12	import { computeHunkDiffs, diffsFromMeta } from './diff.ts'
+    13	import { remediateFsError } from './error.ts'
+    14	import { mutationResult } from './mutation-result.ts'
+    15	import { sessionResolveOptions } from './session-cwd.ts'
+    16	import type { FsSandboxController } from './sandbox.ts'
+    17	
+    18	/** Validated `edit` arguments after defaulting. */
+    19	interface EditInput {
+    20	  filePath: string
+    21	  oldString: string
+    22	  newString: string
+    23	  replaceAll: boolean
+    24	}
+    25	
+    26	/**
+    27	 * The `edit` tool's validated arguments: the base parameters plus the two
+    28	 * escalation fields, advertised only under a confining `ctx.fs` (absent from
+    29	 * the schema otherwise, so the validator rejects them before `execute`).
+    30	 */
+    31	interface EditToolArgs {
+    32	  file_path: string
+    33	  old_string: string
+    34	  new_string: string
+    35	  replace_all?: boolean
+    36	  sandbox_permissions?: string
+    37	  justification?: string
+    38	}
+    39	
+    40	/**
+    41	 * Validate value constraints the schema DSL can't express: a non-blank
+    42	 * `file_path`, a non-empty `old_string`, and `old_string !== new_string`
+    43	 * (an equal pair would be a guaranteed no-op edit).
+    44	 * @param args - the schema-validated raw tool arguments.
+    45	 * @returns the camelCased input with `replace_all` defaulted to false.
+    46	 */
+    47	export function parseEditArgs(args: { file_path: string; old_string: string; new_string: string; replace_all?: boolean }): EditInput {
+    48	  if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path must be a non-empty string'])
+    49	  if (args.old_string.length === 0) throw new ToolArgsError(['old_string must be a non-empty string'])
+    50	  if (args.old_string === args.new_string) throw new ToolArgsError(['old_string and new_string must differ'])
+    51	  return {
+    52	    filePath: args.file_path,
+    53	    oldString: args.old_string,
+    54	    newString: args.new_string,
+    55	    replaceAll: args.replace_all ?? false,
+    56	  }
+    57	}
+    58	
+    59	/**
+    60	 * Format an edit success (single-match or replace-all) as a Claude-style model-facing message.
+    61	 * @param displayPath - the backend-resolved path shown to the model.
+    62	 * @param replaceAll - selects the all-occurrences wording over the single-replacement one.
+    63	 * @returns the confirmation sentence the model sees as the tool result.
+    64	 */
+    65	export function formatEditOutput(displayPath: string, replaceAll: boolean): string {
+    66	  return replaceAll
+    67	    ? `The file ${displayPath} has been updated. All occurrences were successfully replaced.`
+    68	    : `The file ${displayPath} has been updated successfully.`
+    69	}
+    70	
+    71	/**
+    72	 * Register the `edit` tool and its scope-aware system-prompt guidance.
+    73	 * @param ctx - the plugin context; registrations are effects scoped to it, and execution uses its `fs` service.
+    74	 * @param sandbox - the shared sandbox-escalation API (advertisement, mode stamping, denial mapping).
+    75	 */
+    76	export function applyEditTool(ctx: Context, sandbox: FsSandboxController): void {
+    77	  ctx.systemPrompt.section({
+    78	    name: 'tool:edit',
+    79	    order: ctx.systemPrompt.getSectionOrder('TOOL_EDIT'),
+    80	    text: ({ scope }) => ctx.tools.get('edit', scope) === undefined
+    81	      ? ''
+    82	      : 'Read a file before editing it unless you just created or edited it in this session.',
+    83	    retirement: 'The edit tool is no longer available. Its guidance no longer applies.',
+    84	  })
+    85	
+    86	  ctx.tools.register(defineTool({
+    87	    name: 'edit',
+    88	    description: 'Edit an existing UTF-8 text file by replacing literal text.',
+    89	    parameters: {
+    90	      file_path: {
+    91	        type: 'string', required: true,
+    92	        description: 'Path to edit, resolved by the filesystem backend. '
+    93	          + 'Provide `file_path` before `old_string` and `new_string` in the arguments.',
+    94	      },
+    95	      old_string: { type: 'string', required: true, description: 'Literal text to replace.' },
+    96	      new_string: { type: 'string', required: true, description: 'Literal replacement text. Use an empty string to delete the match.' },
+    97	      replace_all: { type: 'boolean', description: 'Replace all matches. Defaults to false; when false, old_string must appear exactly once.' },
+    98	      ...sandbox.escalationModes.length > 0 ? sandbox.schemaFields() : {},
+    99	    },
+   100	    output: {
+   101	      schema: {
+   102	        type: 'object',
+   103	        additionalProperties: false,
+   104	        properties: {
+   105	          path: { type: 'string', required: true, description: 'Canonical absolute path in the filesystem execution world.' },
+   106	          before: { type: 'string', required: true },
+   107	          after: { type: 'string', required: true },
+   108	        },
+   109	      },
+   110	      render: (args, value) => [{
+   111	        type: 'text',
+   112	        text: formatEditOutput(value.path, args.replace_all ?? false),
+   113	      }],
+   114	      presentationMeta: (_args, value) => ({
+   115	        path: value.path,
+   116	        diffs: computeHunkDiffs(value.path, value.before, value.after)
+   117	          .map(({ path, oldText, newText }) => ({ path, oldText, newText })),
+   118	      }),
+   119	    },
+   120	    async execute(args: EditToolArgs, exec) {
+   121	      const input = parseEditArgs(args)
+   122	      // Resolve the per-call sandbox policy (approved mode > session override
+   123	      // > backend default, plus the session cwd root) BEFORE anything executes.
+   124	      const sandboxPolicy = await sandbox.resolvePolicy('edit', args, exec)
+   125	      const target = await ctx.fs.resolve(input.filePath, await sessionResolveOptions(ctx, exec))
+   126	      // Single-slot decision: the policy plugin returns { version: vObserved } or
+   127	      // throws FS_NOT_OBSERVED; the bare default is undefined (unconditional edit).
+   128	      // No stat — the bare default never manufactures a version basis. The intent
+   129	      // slot itself can throw FS_NOT_OBSERVED for an unread target, so it sits
+   130	      // inside the try: both that refusal and the provider's guarded-mutation
+   131	      // failure get the model-facing remedy below.
+   132	      let outcome
+   133	      try {
+   134	        const intent = await ctx.waterfall('fs/edit-intent', target, exec, () => undefined)
+   135	        outcome = await ctx.fs.editText(
+   136	          target,
+   137	          { oldString: input.oldString, newString: input.newString, replaceAll: input.replaceAll },
+   138	          intent,
+   139	          exec.signal,
+   140	          sandboxPolicy,
+   141	        )
+   142	      } catch (error: unknown) {
+   143	        // A sandbox denial becomes the shared [sandbox: …] marker (the model
+   144	        // recognizes it from bash); guarded mutation failures receive their
+   145	        // stable model-facing diagnostic; anything else passes through.
+   146	        throw remediateFsError(sandbox.mapError(error, sandboxPolicy), target.displayPath)
+   147	      }
+   148	      return mutationResult(ctx, target, outcome, exec)
+   149	    },
+   150	    // Pure display: a diff card of the literal replacement (old_string → new_string), derived
+   151	    // from the call args. `oldText: old_string || null` matches claude-agent-acp's Edit arm;
+   152	    // new_string is a required arg here, so it maps straight to newText.
+   153	    presentCall(args): DiffCallView {
+   154	      return {
+   155	        card: 'diff',
+   156	        title: `Edit ${args.file_path}`,
+   157	        diffs: [{ path: args.file_path, oldText: args.old_string || null, newText: args.new_string }],
+   158	        locations: [{ path: args.file_path }],
+   159	      }
+   160	    },
+   161	    // Applied metadata replaces the call-time snippet; errors or malformed replay metadata use
+   162	    // the generic result rendering.
+   163	    presentResult(args, result: ToolResult): DiffResultView | undefined {
+   164	      if (result.isError) return undefined
+   165	      const diffs = diffsFromMeta(result.meta)
+   166	      if (diffs === undefined) return undefined
+   167	      return { card: 'diff', title: `Edit ${args.file_path}`, diffs }
+   168	    },
+   169	  }))
+   170	}

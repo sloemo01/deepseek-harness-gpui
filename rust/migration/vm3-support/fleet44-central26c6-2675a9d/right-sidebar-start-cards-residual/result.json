@@ -1,0 +1,161 @@
+{
+  "lane": "right-sidebar-start-cards-residual",
+  "status": "fail",
+  "generated_at": "2026-11-29T05:46:47Z",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "baseline_commit": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/right-sidebar-start-cards-residual",
+  "binary_built_at": "2026-11-29T05:19:43Z",
+  "binary_verification": {
+    "manifest": "/Users/devin/dsh-fleet44-runtime/build-manifest.json",
+    "dsh_sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "dsh_gpui_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "hashes_match_manifest": true,
+    "mtime_dsh": "2026-11-29T05:19:42Z",
+    "mtime_dsh_gpui": "2026-11-29T05:19:43Z"
+  },
+  "static_proof": {
+    "method": "git show <commit>:rust/apps/dsh-gpui/src/main.rs at baseline and candidate; region extraction + sha256; oracle read at deepseek-harness HEAD",
+    "baseline_candidate_diff": "baseline-candidate-diff.json",
+    "conclusion": "guide composition (432 lines), open_dock_page (33 lines), post-more tail (40 lines) byte-identical between fleet40 baseline and candidate; no wave26/central-26c6a216 change touched the surface"
+  },
+  "runtime": {
+    "binary": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+    "binary_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "passes": [
+      {
+        "pass": 1,
+        "launch_at": "2026-11-29T05:33:04Z",
+        "lock_wait_seconds": 189,
+        "note": "backend still reconnecting; session never created; superseded by pass 2",
+        "screenshots": [
+          "runtime/01-after-launch.png",
+          "runtime/02-start-guide.png",
+          "runtime/03-more-click-candidate.png"
+        ]
+      },
+      {
+        "pass": 2,
+        "launch_at": "2026-11-29T05:44-ish (see actions2.jsonl)",
+        "lock": "acquired after wait, released cleanly",
+        "dock_probe": "command-J changed right-dock region signature on attempt 1 (actions2.jsonl)",
+        "screenshot_at": "2026-11-29T05:45:35Z",
+        "screenshots": [
+          {
+            "path": "runtime/11-start-guide.png",
+            "sha256": "76b1fe2390feea4e40974a535b18c841e0a7e2a2feb70b3499a8f026583b935f"
+          },
+          {
+            "path": "runtime/11-start-guide-right-crop.png",
+            "sha256": "f9746e659dfea4a1ae9f020dbfa3fafb3b0d168a476901be502b9245ed5e8c5a"
+          }
+        ],
+        "findings": [
+          "Start tab open in right dock with compass hero and exactly three cards: Workspace files, New terminal, More tools - no Browser card (D1 runtime-confirmed)",
+          "Workspace files card visibly carries the \u2325\u2318P chip on macOS (D2 runtime-confirmed)",
+          "Preview Notice overlay dimmed but did not cover the right-dock card column; card count, order, and chip are unambiguous in runtime/11-start-guide-right-crop.png"
+        ]
+      }
+    ],
+    "window_metrics": {
+      "x": 160,
+      "y": 190,
+      "width": 1280,
+      "height": 820
+    }
+  },
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "D1-browser-card-missing",
+      "severity": "high",
+      "fleet40_overlap": "residual",
+      "summary": "Start guide omits the oracle Browser card. Rust renders Workspace files, New terminal, More tools; oracle desktop composes files(order 10), terminal(20), browser(30), then More tools. Guide composition byte-identical to fleet40 baseline.",
+      "oracle_references": [
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-173",
+        "packages/client/ui-sidebar-files/src/client/definition.tsx:31-38",
+        "packages/client/ui-sidebar-terminal/src/client/index.ts:74"
+      ],
+      "rust_references": [
+        "rust/apps/dsh-gpui/src/main.rs:16021-16452",
+        "rust/apps/dsh-gpui/src/main.rs:16239-16298"
+      ],
+      "geometry_impact": "missing described Browser card removes ~80px (66px card + 14px gap); centered chain shifts remaining cards ~40px vs oracle",
+      "reproduction": [
+        "Launch native GPUI desktop",
+        "create/select session",
+        "open right dock with command-J",
+        "Start shows no Browser card; More tools directly follows New terminal"
+      ],
+      "status": "confirmed_static_and_runtime"
+    },
+    {
+      "id": "D2-shortcut-chip-hardcoded-web-binding",
+      "severity": "medium",
+      "fleet40_overlap": "residual",
+      "summary": "Workspace files chip hardcoded \u2325\u2318P / Ctrl+Alt+P instead of live shortcut catalog; oracle desktop macOS default is \u2318P (primary), and the rust app's own ToggleFiles binding is secondary-shift-f \u2014 the chip matches neither.",
+      "oracle_references": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:133,156",
+        "packages/client/ui-sidebar-files/src/client/index.ts:133-139"
+      ],
+      "rust_references": [
+        "rust/apps/dsh-gpui/src/main.rs:16232-16236",
+        "rust/apps/dsh-gpui/src/main.rs:20972",
+        "rust/apps/dsh-gpui/src/main.rs:20993"
+      ],
+      "reproduction": [
+        "open Start guide on macOS",
+        "observe \u2325\u2318P chip on Workspace files"
+      ],
+      "status": "confirmed_static_and_runtime"
+    },
+    {
+      "id": "D3-unsafe-overflow-centering",
+      "severity": "medium",
+      "fleet40_overlap": "residual",
+      "summary": "Scrollable guide uses plain GPUI justify_center; oracle uses CSS justify-content: safe center so overflowing content falls back to start alignment and stays reachable.",
+      "oracle_references": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:16"
+      ],
+      "rust_references": [
+        "rust/apps/dsh-gpui/src/main.rs:16026"
+      ],
+      "reproduction": [
+        "open Start guide in a short right dock",
+        "top capsules clip unreachable when content overflows"
+      ],
+      "status": "confirmed_static_control_flow; runtime interaction not separately exercised (byte-identical to fleet40 runtime-confirmed baseline)"
+    },
+    {
+      "id": "D4-existing-files-page-leaves-guide-open",
+      "severity": "medium",
+      "fleet40_overlap": "residual",
+      "summary": "open_dock_page early-returns when a Files/Browser tab already exists, selecting it without closing the source guide; oracle always reveals the page then closes the guide.",
+      "oracle_references": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-141"
+      ],
+      "rust_references": [
+        "rust/apps/dsh-gpui/src/main.rs:13741-13773",
+        "rust/apps/dsh-gpui/src/main.rs:13749-13753"
+      ],
+      "reproduction": [
+        "open Files from guide",
+        "return to a guide tab",
+        "click Workspace files again with a Files tab still open: guide stays open"
+      ],
+      "status": "confirmed_static_control_flow; runtime interaction not separately exercised (byte-identical to fleet40 runtime-confirmed baseline)"
+    }
+  ],
+  "no_new_defects": true,
+  "pass_rows": [
+    "card geometry (380w/56min-h/20-14 padding/14 gap/radius-xl/0.5 border)",
+    "56px compass hero + 16px margin",
+    "column gap/padding/overflow-y scroll",
+    "trailing 10% collapsible lift",
+    "More-tools card + menu anchoring structure"
+  ],
+  "summary": "All 4 fleet40 start-card defects residual at candidate 2675a9d: Browser card missing (static+runtime confirmed), Workspace files chip hardcoded \u2325\u2318P (static+runtime), unsafe overflow justify_center, existing-page path leaves guide open (both static control-flow). Guide composition/open_dock_page/post-more regions byte-identical between baseline b94d86436 and candidate; wave26/central-26c6a216 did not touch the surface. No new defects; card geometry/hero/gap/trailing-lift rows pass."
+}

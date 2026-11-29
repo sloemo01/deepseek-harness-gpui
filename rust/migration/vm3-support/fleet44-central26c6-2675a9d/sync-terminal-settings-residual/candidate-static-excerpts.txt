@@ -1,0 +1,850 @@
+===== rust/apps/dsh-gpui/src/remote.rs:780-960 =====
+   780	                "payload": { "args": { "request": follow } },
+   781	            });
+   782	            writer
+   783	                .send(Message::Text(open.to_string().into()))
+   784	                .await
+   785	                .map_err(transport_error)?;
+   786	            while let Some(message) = reader.next().await {
+   787	                if *stop.borrow() {
+   788	                    break;
+   789	                }
+   790	                let message = message.map_err(transport_error)?;
+   791	                let Message::Text(text) = message else {
+   792	                    if matches!(message, Message::Close(_)) {
+   793	                        break;
+   794	                    }
+   795	                    continue;
+   796	                };
+   797	                let frame: Value = serde_json::from_str(&text).map_err(transport_error)?;
+   798	                match frame.get("type").and_then(Value::as_str) {
+   799	                    Some("item") => {
+   800	                        let value = frame.get("value").cloned().unwrap_or(Value::Null);
+   801	                        let follow_frame: SessionFollowFrame = serde_json::from_value(value)
+   802	                            .map_err(|error| {
+   803	                                failure("gateway/result-invalid", error.to_string())
+   804	                            })?;
+   805	                        match follow_frame {
+   806	                            SessionFollowFrame::Snapshot {
+   807	                                records,
+   808	                                has_more,
+   809	                                projections,
+   810	                                assistant_stream,
+   811	                                ..
+   812	                            } => {
+   813	                                let entries = records
+   814	                                    .into_iter()
+   815	                                    .map(|record| SessionEventLikeEntry::Event(record.event))
+   816	                                    .collect();
+   817	                                publish(SessionJournalChange::Replace {
+   818	                                    entries,
+   819	                                    has_more,
+   820	                                    projections: Some(projections),
+   821	                                    assistant_stream,
+   822	                                });
+   823	                                finish_ready!(Ok(()));
+   824	                            }
+   825	                            SessionFollowFrame::Event { event } => {
+   826	                                publish(SessionJournalChange::Append { entry: event });
+   827	                            }
+   828	                            SessionFollowFrame::AssistantStream { frame } => {
+   829	                                publish(SessionJournalChange::AssistantStream { frame });
+   830	                            }
+   831	                        }
+   832	                    }
+   833	                    Some("error") => {
+   834	                        let error = frame.get("error").cloned().unwrap_or(Value::Null);
+   835	                        let remote: RemoteFailure =
+   836	                            serde_json::from_value(error).unwrap_or_else(|_| {
+   837	                                failure("gateway/internal", "Remote stream failed")
+   838	                            });
+   839	                        finish_ready!(Err(remote.clone()));
+   840	                        return Err(remote);
+   841	                    }
+   842	                    Some("end") => {
+   843	                        let error = failure(
+   844	                            "gateway/internal",
+   845	                            "session/follow ended without a terminal result",
+   846	                        );
+   847	                        finish_ready!(Err(error.clone()));
+   848	                        return Err(error);
+   849	                    }
+   850	                    _ => {}
+   851	                }
+   852	            }
+   853	            let error = failure("gateway/internal", "session/follow carrier disconnected");
+   854	            finish_ready!(Err(error.clone()));
+   855	            Err(error)
+   856	        }
+   857	        .await;
+   858	        if let Err(error) = result {
+   859	            finish_ready!(Err(error));
+   860	        }
+   861	    }
+   862	}
+   863	
+   864	#[async_trait]
+   865	impl SessionEventStream for NativeSessionEventStream {
+   866	    async fn open(&self, options: SessionPageOptions) -> RemoteResult<()> {
+   867	        if let Ok(mut slot) = self.options.lock() {
+   868	            *slot = Some(options.clone());
+   869	        }
+   870	        let (ready, wait) = oneshot::channel();
+   871	        let task = tokio::spawn(Self::follow(
+   872	            self.client.clone(),
+   873	            self.address.clone(),
+   874	            options,
+   875	            self.publish.clone(),
+   876	            self.stop_receiver(),
+   877	            ready,
+   878	        ));
+   879	        if let Ok(mut slot) = self.task.lock() {
+   880	            *slot = Some(task);
+   881	        }
+   882	        wait.await
+   883	            .map_err(|_| failure("gateway/internal", "session/follow startup was dropped"))?
+   884	    }
+   885	
+   886	    async fn prepend(&self, options: SessionPrependOptions) -> RemoteResult<()> {
+   887	        self.read_page(options).await
+   888	    }
+   889	
+   890	    fn buffer_older(&self, _entries: Vec<SessionEventLikeEntry>, _first_seq: i64, _has_more: bool) {
+   891	        // The generic object layer can always reread pages through `prepend` in
+   892	        // this first native integration. Keeping no shadow buffer preserves the
+   893	        // wire source of truth rather than risking stale duplicated entries.
+   894	    }
+   895	
+   896	    fn restart(&self) {
+   897	        let options = self.options.lock().ok().and_then(|slot| slot.clone());
+   898	        let Some(options) = options else { return };
+   899	        if let Some(task) = self.task.lock().ok().and_then(|mut slot| slot.take()) {
+   900	            task.abort();
+   901	        }
+   902	        let receiver = {
+   903	            let mut current = self.stop.lock().expect("session event stop lock poisoned");
+   904	            current.send_replace(true);
+   905	            let (next, receiver) = watch::channel(false);
+   906	            *current = next;
+   907	            receiver
+   908	        };
+   909	        let (ready, wait) = oneshot::channel();
+   910	        let task = tokio::spawn(Self::follow(
+   911	            self.client.clone(),
+   912	            self.address.clone(),
+   913	            options,
+   914	            self.publish.clone(),
+   915	            receiver,
+   916	            ready,
+   917	        ));
+   918	        if let Ok(mut slot) = self.task.lock() {
+   919	            *slot = Some(task);
+   920	        }
+   921	        tokio::spawn(async move {
+   922	            if let Ok(Err(error)) = wait.await {
+   923	                let _ = error;
+   924	            }
+   925	        });
+   926	    }
+   927	
+   928	    async fn dispose(&self) {
+   929	        if let Ok(stop) = self.stop.lock() {
+   930	            stop.send_replace(true);
+   931	        }
+   932	        let task = self.task.lock().ok().and_then(|mut slot| slot.take());
+   933	        if let Some(task) = task {
+   934	            task.abort();
+   935	        }
+   936	    }
+   937	}
+   938	
+   939	pub struct NativeSessionEventStreamFactory {
+   940	    client: HostUnaryClient,
+   941	}
+   942	
+   943	impl NativeSessionEventStreamFactory {
+   944	    pub fn new(client: HostUnaryClient) -> Self {
+   945	        Self { client }
+   946	    }
+   947	}
+   948	
+   949	impl SessionEventStreamFactory for NativeSessionEventStreamFactory {
+   950	    fn create(
+   951	        &self,
+   952	        address: SessionAddress,
+   953	        publish: JournalListener,
+   954	        failed: StreamFailureListener,
+   955	    ) -> Arc<dyn SessionEventStream> {
+   956	        NativeSessionEventStream::new(self.client.clone(), address, publish, failed)
+   957	    }
+   958	}
+   959	
+   960	/// Authenticated native implementation of the generated terminal namespace.
+===== rust/apps/dsh-gpui/src/main.rs:2020-2410 =====
+  2020	                        unreachable!("encode_image always returns image content")
+  2021	                    };
+  2022	                    content.push(api::PromptContentPart::Image {
+  2023	                        media_type: media_type.as_str().to_owned(),
+  2024	                        data,
+  2025	                        name,
+  2026	                    });
+  2027	                }
+  2028	                echo_attachments.push(api::session::PendingSubmissionAttachment::Image(
+  2029	                    api::session::PendingSubmissionImage {
+  2030	                        preview_url: image.preview_url.clone(),
+  2031	                        name: (!image.file.name.is_empty()).then(|| image.file.name.clone()),
+  2032	                        width: image.width,
+  2033	                        height: image.height,
+  2034	                    },
+  2035	                ));
+  2036	            }
+  2037	        }
+  2038	    }
+  2039	    if !text.is_empty() {
+  2040	        content.push(api::PromptContentPart::Text {
+  2041	            text: text.to_owned(),
+  2042	        });
+  2043	    }
+  2044	    Ok((content, echo_attachments))
+  2045	}
+  2046	
+  2047	/// Admit one registered composer echo through the same Session object operation
+  2048	/// as the browser oracle: local echo first, Host prompt round-trip second.
+  2049	async fn submit_composer_prompt(
+  2050	    submission: &ComposerPromptSubmission,
+  2051	) -> api::RemoteResult<api::SessionPromptValue> {
+  2052	    submission
+  2053	        .session
+  2054	        .prompt(
+  2055	            submission.content.clone(),
+  2056	            submission.mode,
+  2057	            None,
+  2058	            Some(submission.request_id.clone()),
+  2059	        )
+  2060	        .await
+  2061	}
+  2062	
+  2063	fn retain_recent_session_view(
+  2064	    sessions: &Arc<ClientSessions>,
+  2065	    workspaces: Option<&Arc<ClientWorkspaceModel>>,
+  2066	    session_id: &api::SessionId,
+  2067	) -> Option<RetainedRecentSession> {
+  2068	    let listed_nonblank = sessions
+  2069	        .list_snapshot()
+  2070	        .by_id
+  2071	        .get(session_id)
+  2072	        .is_some_and(|summary| !summary.blank);
+  2073	    let archived = workspaces.is_some_and(|workspaces| {
+  2074	        workspaces
+  2075	            .snapshot()
+  2076	            .archived_session_ids
+  2077	            .iter()
+  2078	            .any(|archived| archived == session_id.as_str())
+  2079	    });
+  2080	    if !listed_nonblank || archived {
+  2081	        return None;
+  2082	    }
+  2083	    let target = sessions
+  2084	        .subagent_address(session_id)
+  2085	        .map(SessionTarget::Subagent)
+  2086	        .unwrap_or_else(|| SessionTarget::Session(session_id.clone()));
+  2087	    sessions
+  2088	        .retain(target, "recentViews", vec![], None, None)
+  2089	        .ok()
+  2090	        .map(RetainedRecentSession)
+  2091	}
+  2092	
+  2093	fn install_session_runtime(
+  2094	    runtime_entity: Entity<ChatRuntime>,
+  2095	    sessions: std::sync::Arc<ClientSessions>,
+  2096	    terminals: Arc<ClientTerminals>,
+  2097	    session_id: api::SessionId,
+  2098	    workspace_hint: Option<WorkspaceSessionHint>,
+  2099	    cx: &mut App,
+  2100	) {
+  2101	    let Ok(reference) = sessions.retain(
+  2102	        SessionTarget::Session(session_id.clone()),
+  2103	        "mainView",
+  2104	        vec!["conversation".into()],
+  2105	        Some(true),
+  2106	        None,
+  2107	    ) else {
+  2108	        let _ = runtime_entity.update(cx, |runtime, cx| {
+  2109	            runtime.error = Some("Unable to retain session".into());
+  2110	            cx.notify();
+  2111	        });
+  2112	        return;
+  2113	    };
+  2114	    let reference = Arc::new(reference);
+  2115	    let entity = runtime_entity.clone();
+  2116	    let generation = entity.update(cx, |runtime, cx| {
+  2117	        let generation = runtime.session_generation.wrapping_add(1);
+  2118	        runtime.session_generation = generation;
+  2119	        let previous_session = runtime.active_session_id.clone();
+  2120	        if previous_session.as_ref() != Some(&session_id) {
+  2121	            // One bounded native recent view: evict the prior holder (or drop
+  2122	            // the current target's helper reference because mainView owns it now).
+  2123	            runtime.recent_session_view = None;
+  2124	            runtime.recent_session_view = previous_session.and_then(|previous| {
+  2125	                retain_recent_session_view(&sessions, runtime.workspaces.as_ref(), &previous)
+  2126	                    .map(|reference| (previous, reference))
+  2127	            });
+  2128	        }
+  2129	        if let Some(previous) = runtime.session_runtime.take() {
+  2130	            drop(previous);
+  2131	        }
+  2132	        runtime.session_runtime =
+  2133	            Some(SessionRuntimeOwner::new(generation, Arc::clone(&reference)));
+  2134	        runtime.active_session_id = Some(session_id.clone());
+  2135	        runtime.active_session_blank = if workspace_hint.is_some() {
+  2136	            Some(true)
+  2137	        } else {
+  2138	            sessions
+  2139	                .list_snapshot()
+  2140	                .by_id
+  2141	                .get(&session_id)
+  2142	                .map(|summary| summary.blank)
+  2143	        };
+  2144	        runtime.session = None;
+  2145	        runtime.sessions = Some(sessions.clone());
+  2146	        runtime.terminals = Some(terminals.clone());
+  2147	        let replace_hint = workspace_hint.is_some()
+  2148	            || runtime
+  2149	                .active_workspace_hint
+  2150	                .as_ref()
+  2151	                .map(|hint| &hint.session_id)
+  2152	                != Some(&session_id);
+  2153	        if replace_hint {
+  2154	            runtime.active_workspace_hint = workspace_hint;
+  2155	        }
+  2156	        if let Some(selection) = &runtime.main_selection {
+  2157	            selection.set(MainSelection {
+  2158	                session_id: Some(session_id.clone()),
+  2159	                subagent_address: sessions.subagent_address(&session_id),
+  2160	            });
+  2161	        }
+  2162	        runtime.error = None;
+  2163	        runtime.running_turn_id = None;
+  2164	        runtime.running_turn_start_ms = None;
+  2165	        runtime.replace_window(Arc::new(Vec::new()), ComposerProjectionValues::default());
+  2166	        cx.notify();
+  2167	        generation
+  2168	    });
+  2169	
+  2170	    let weak = entity.downgrade();
+  2171	    let ready_reference = Arc::clone(&reference);
+  2172	    let task = cx.spawn(async move |cx| match ready_reference.ready().await {
+  2173	        Ok(binding) => {
+  2174	            let source = binding.event_source.clone();
+  2175	            let initial_window = source.snapshot();
+  2176	            let initial_revision = initial_window.revision;
+  2177	            let initial_entries = initial_window.entries;
+  2178	            let initial_projections = composer_projection_values(&binding.session);
+  2179	            let Some(entity) = weak.upgrade() else {
+  2180	                return;
+  2181	            };
+  2182	            let published = entity
+  2183	                .update(cx, |runtime, cx| {
+  2184	                    if !runtime.owns_session_generation(generation) {
+  2185	                        return false;
+  2186	                    }
+  2187	                    runtime.session = Some(binding.session.clone());
+  2188	                    runtime.sessions = Some(sessions.clone());
+  2189	                    runtime.terminals = Some(terminals.clone());
+  2190	                    runtime.replace_window(initial_entries, initial_projections);
+  2191	                    cx.notify();
+  2192	                    true
+  2193	                })
+  2194	                .unwrap_or(false);
+  2195	            if !published {
+  2196	                return;
+  2197	            }
+  2198	            drop(entity);
+  2199	
+  2200	            let session = binding.session.clone();
+  2201	            let watched_session_id = session_id.clone();
+  2202	            cx.spawn(async move |cx| {
+  2203	                // Coalesce synchronous event/projection publication into one
+  2204	                // bounded notification. The latest window is reread once per
+  2205	                // generation instead of cloning it on a fixed polling timer.
+  2206	                let (notice_tx, mut notice_rx) = tokio::sync::mpsc::channel::<()>(1);
+  2207	                let event_notice = notice_tx.clone();
+  2208	                let unsubscribe_events = source.subscribe(Arc::new(move || {
+  2209	                    let _ = event_notice.try_send(());
+  2210	                }));
+  2211	                let projection_notice = notice_tx.clone();
+  2212	                let unsubscribe_projections =
+  2213	                    session.projections.subscribe_any(Arc::new(move || {
+  2214	                        let _ = projection_notice.try_send(());
+  2215	                    }));
+  2216	                let _ = notice_tx.try_send(());
+  2217	                drop(notice_tx);
+  2218	                let mut revision = initial_revision;
+  2219	                let mut last_projections = Some(initial_projections);
+  2220	                loop {
+  2221	                    tokio::select! {
+  2222	                        notice = notice_rx.recv() => {
+  2223	                            if notice.is_none() {
+  2224	                                break;
+  2225	                            }
+  2226	                        }
+  2227	                        _ = gpui::Timer::after(std::time::Duration::from_secs(1)) => {}
+  2228	                    }
+  2229	                    while notice_rx.try_recv().is_ok() {}
+  2230	                    let Some(entity) = weak.upgrade() else {
+  2231	                        break;
+  2232	                    };
+  2233	                    let session_still_active = entity
+  2234	                        .update(cx, |runtime, _| runtime.owns_session_generation(generation))
+  2235	                        .unwrap_or(false);
+  2236	                    if !session_still_active {
+  2237	                        break;
+  2238	                    }
+  2239	                    let window = source.snapshot();
+  2240	                    let projections = composer_projection_values(&session);
+  2241	                    let events_changed = window.revision != revision;
+  2242	                    let projections_changed = last_projections != Some(projections);
+  2243	                    if !events_changed && !projections_changed {
+  2244	                        continue;
+  2245	                    }
+  2246	                    revision = window.revision;
+  2247	                    last_projections = Some(projections);
+  2248	                    let entries = window.entries;
+  2249	                    let keep_watching = entity
+  2250	                        .update(cx, |runtime, cx| {
+  2251	                            if !runtime.owns_session_generation(generation) {
+  2252	                                return false;
+  2253	                            }
+  2254	                            runtime.replace_window(entries, projections);
+  2255	                            cx.notify();
+  2256	                            true
+  2257	                        })
+  2258	                        .unwrap_or(false);
+  2259	                    if !keep_watching {
+  2260	                        break;
+  2261	                    }
+  2262	                }
+  2263	                unsubscribe_events();
+  2264	                unsubscribe_projections();
+  2265	            })
+  2266	            .detach();
+  2267	        }
+  2268	        Err(error) => {
+  2269	            let Some(entity) = weak.upgrade() else {
+  2270	                return;
+  2271	            };
+  2272	            let _ = entity.update(cx, |runtime, cx| {
+  2273	                if runtime.owns_session_generation(generation) {
+  2274	                    runtime.error = Some(error);
+  2275	                    cx.notify();
+  2276	                }
+  2277	            });
+  2278	        }
+  2279	    });
+  2280	    let _ = entity.update(cx, |runtime, _cx| {
+  2281	        if let Some(owner) = runtime.session_runtime.as_mut()
+  2282	            && owner.generation == generation
+  2283	        {
+  2284	            owner.task = Some(task);
+  2285	        }
+  2286	    });
+  2287	}
+  2288	
+  2289	/// Oracle `PluginArtworkTerminal`, converted as SVG bytes rather than redrawn with native shapes.
+  2290	const TERMINAL_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 11L16.606 17.606C16.6841 17.6841 16.6841 17.8107 16.606 17.8888L10 24.4948" stroke="#679EFE" stroke-width="3.5"/><path d="M20.1211 24.4946H26.8685" stroke="#679EFE" stroke-width="3.5"/></svg>"##;
+  2291	
+  2292	/// Oracle `CompassGlyph`, converted as SVG bytes rather than redrawn with native shapes.
+  2293	const GUIDE_COMPASS_SVG: &str = r#"<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 14C11.3137 14 14 11.3137 14 8C14 4.68629 11.3137 2 8 2C4.68629 2 2 4.68629 2 8C2 11.3137 4.68629 14 8 14Z" stroke="currentColor"/><path d="M10.6101 5.39014L8.99014 8.99014L5.39014 10.6101L7.01014 7.01014L10.6101 5.39014Z" fill="currentColor"/></svg>"#;
+  2294	
+  2295	/// Oracle `GuideArtworkFiles`, converted as SVG bytes rather than redrawn with native shapes.
+  2296	const GUIDE_FILES_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10.7603 27.922H24.6817C26.3441 27.922 27.1753 27.922 27.8102 27.5984C28.3687 27.3139 28.8228 26.8598 29.1074 26.3012C29.4309 25.6663 29.4309 24.8351 29.4309 23.1727V15.4936" stroke="#FFCD78" stroke-width="1.97886"/><path d="M13.1597 8.07812C13.4182 8.07818 13.6727 8.14336 13.8989 8.26855L16.7554 9.84961C16.9817 9.97485 17.2369 10.041 17.4956 10.041H26.106C26.9492 10.0412 27.6323 10.7251 27.6323 11.5684V24.5371C27.6323 25.3805 26.9483 26.0645 26.105 26.0645H8.09619C7.25281 26.0645 6.56884 25.3805 6.56885 24.5371V9.60449C6.56909 8.76133 7.25297 8.07812 8.09619 8.07812H13.1597ZM9.81592 14.5508V16.5293H24.3999V14.5508H9.81592Z" fill="#FFBC4D"/></svg>"##;
+  2297	
+  2298	/// Oracle `GuideArtworkBrowser`, converted as SVG bytes rather than redrawn with native shapes.
+  2299	const GUIDE_BROWSER_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.9995 28.1465C23.6034 28.1465 28.1461 23.6038 28.1461 18C28.1461 12.3963 23.6034 7.85352 17.9995 7.85352C12.3958 7.85352 7.85303 12.3963 7.85303 18C7.85303 23.6038 12.3958 28.1465 17.9995 28.1465Z" stroke="#539CFA" stroke-width="2"/><path d="M8.57764 18H27.4211" stroke="#539CFA" stroke-width="2" stroke-linecap="square"/><path d="M17.999 28.1467C20.0576 28.1467 21.6228 23.6039 21.6228 18C21.6228 12.3963 20.0576 7.85352 17.999 7.85352" stroke="#539CFA" stroke-width="2"/><path d="M17.9992 28.1467C15.9407 28.1467 14.3755 23.6039 14.3755 18C14.3755 12.3963 15.9407 7.85352 17.9992 7.85352" stroke="#539CFA" stroke-width="2"/></svg>"##;
+  2300	const GUIDE_MORE_ARTWORK_SVG: &str = r##"<svg width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="#A6B2C7" stroke-width="1.38181"><path d="M5.45873 5.04102H7.90157C8.57615 5.04102 9.123 5.58787 9.123 6.26244V8.70528C9.123 9.37986 8.57615 9.92671 7.90157 9.92671H5.45873C4.78415 9.92671 4.2373 9.37986 4.2373 8.70528V6.26244C4.2373 5.58787 4.78415 5.04102 5.45873 5.04102Z"/><path d="M5.45873 12.9805H7.90157C8.57615 12.9805 9.123 13.5273 9.123 14.2019V16.6447C9.123 17.3193 8.57615 17.8662 7.90157 17.8662H5.45873C4.78415 17.8662 4.2373 17.3193 4.2373 16.6447V14.2019C4.2373 13.5273 4.78415 12.9805 5.45873 12.9805Z"/><path d="M13.3992 12.9805H15.842C16.5166 12.9805 17.0634 13.5273 17.0634 14.2019V16.6447C17.0634 17.3193 16.5166 17.8662 15.842 17.8662H13.3992C12.7246 17.8662 12.1777 17.3193 12.1777 16.6447V14.2019C12.1777 13.5273 12.7246 12.9805 13.3992 12.9805Z"/><path d="M15.0692 3.86523V6.91879M15.0692 6.91879V9.97235M15.0692 6.91879H12.0156M15.0692 6.91879H18.1227"/></svg>"##;
+  2301	
+  2302	/// Shell choices are Host-provided wire data displayed in one transient menu.
+  2303	/// The count and complete retained text stay bounded even if a malformed Host
+  2304	/// returns an unreasonable discovery result.
+  2305	const MAX_TERMINAL_SHELLS: usize = 64;
+  2306	const MAX_TERMINAL_SHELL_TEXT_BYTES: usize = 64 * 1024;
+  2307	
+  2308	fn terminal_shell_bytes(shell: &HostTerminalShell) -> usize {
+  2309	    shell.path.len() + shell.name.len() + shell.args.iter().map(String::len).sum::<usize>()
+  2310	}
+  2311	
+  2312	fn bounded_terminal_shells(shells: Vec<HostTerminalShell>) -> Vec<HostTerminalShell> {
+  2313	    let mut bytes = 0usize;
+  2314	    shells
+  2315	        .into_iter()
+  2316	        .take(MAX_TERMINAL_SHELLS)
+  2317	        .filter(|shell| {
+  2318	            let next = bytes.saturating_add(terminal_shell_bytes(shell));
+  2319	            let allowed = next <= MAX_TERMINAL_SHELL_TEXT_BYTES;
+  2320	            if allowed {
+  2321	                bytes = next;
+  2322	            }
+  2323	            allowed
+  2324	        })
+  2325	        .collect()
+  2326	}
+  2327	
+  2328	fn inline_svg(svg: &'static str, size: f32) -> gpui::Img {
+  2329	    gpui::img(Arc::new(gpui::Image::from_bytes(
+  2330	        gpui::ImageFormat::Svg,
+  2331	        svg.as_bytes().to_vec(),
+  2332	    )))
+  2333	    .size(px(size))
+  2334	    .flex_none()
+  2335	}
+  2336	
+  2337	fn rgba_svg_hex(color: gpui::Rgba) -> String {
+  2338	    format!(
+  2339	        "#{:02X}{:02X}{:02X}",
+  2340	        (color.r.clamp(0.0, 1.0) * 255.0).round() as u8,
+  2341	        (color.g.clamp(0.0, 1.0) * 255.0).round() as u8,
+  2342	        (color.b.clamp(0.0, 1.0) * 255.0).round() as u8,
+  2343	    )
+  2344	}
+  2345	
+  2346	fn inline_svg_current_color(svg: &str, size: f32, color: gpui::Rgba) -> gpui::Img {
+  2347	    let recolored = svg.replace("currentColor", &rgba_svg_hex(color));
+  2348	    gpui::img(Arc::new(gpui::Image::from_bytes(
+  2349	        gpui::ImageFormat::Svg,
+  2350	        recolored.into_bytes(),
+  2351	    )))
+  2352	    .size(px(size))
+  2353	    .flex_none()
+  2354	}
+  2355	
+  2356	fn ui_session_list(
+  2357	    list: &api::SessionListState,
+  2358	    current_session: Option<&api::SessionId>,
+  2359	) -> ui_workspace_model::SessionListState {
+  2360	    let by_id = list
+  2361	        .by_id
+  2362	        .iter()
+  2363	        .map(|(id, summary)| {
+  2364	            let projection_values = summary
+  2365	                .projection_values
+  2366	                .as_ref()
+  2367	                .map(|values| {
+  2368	                    values
+  2369	                        .iter()
+  2370	                        .filter_map(|(key, value)| {
+  2371	                            value.as_str().map(|value| (key.clone(), value.to_owned()))
+  2372	                        })
+  2373	                        .collect()
+  2374	                })
+  2375	                .unwrap_or_default();
+  2376	            let mut retained_by = summary.retained_by.clone();
+  2377	            // The shell has one main selection even while controller retention
+  2378	            // publication is converging through a selection handoff. Rebuild
+  2379	            // that invariant deterministically: HashMap iteration must never
+  2380	            // choose a stale main row and hide the current blank Session.
+  2381	            retained_by.remove("mainView");
+  2382	            if current_session == Some(id) {
+  2383	                retained_by.insert("mainView".into(), 1);
+  2384	            }
+  2385	            (
+  2386	                id.as_str().to_owned(),
+  2387	                ui_workspace_model::SessionSummary {
+  2388	                    id: id.as_str().to_owned(),
+  2389	                    title: summary.title.clone(),
+  2390	                    blank: summary.blank,
+  2391	                    origin: summary
+  2392	                        .origin
+  2393	                        .map(|_| "subagent".to_owned())
+  2394	                        .unwrap_or_default(),
+  2395	                    running: summary.running,
+  2396	                    updated_at: summary.updated_at.max(0) as u64,
+  2397	                    cwd: summary.cwd.clone(),
+  2398	                    retained_by,
+  2399	                    projection_values,
+  2400	                },
+  2401	            )
+  2402	        })
+  2403	        .collect();
+  2404	    let projections_by_session = list
+  2405	        .projections_by_session
+  2406	        .iter()
+  2407	        .map(|(id, projection)| {
+  2408	            let catalog = projection
+  2409	                .values
+  2410	                .get("subagentCatalog")
+===== rust/apps/dsh-gpui/src/models_host.rs:240-340 =====
+   240	}
+   241	
+   242	fn is_model_invalidation(event: &str) -> bool {
+   243	    matches!(
+   244	        event,
+   245	        "settings/document-updated"
+   246	            | "credentials/record-updated"
+   247	            | "credentials/reference-updated"
+   248	            | "llm/adapters-updated"
+   249	    )
+   250	}
+   251	
+   252	async fn event_connection(
+   253	    backend: &Arc<dsh_host::supervisor::BackendController<dsh_host::supervisor::ProcessBackend>>,
+   254	    store: &Arc<ModelsSettingsStore>,
+   255	) -> Result<(), String> {
+   256	    let (base_url, cookie) = super::host_ready_metadata(backend)
+   257	        .await
+   258	        .map_err(|error| error.message)?;
+   259	    let request = crate::remote::mux_request(&base_url, &cookie)
+   260	        .map_err(|error| format!("remote events request failed: {error}"))?;
+   261	    let (socket, _) = tokio_tungstenite::connect_async(request)
+   262	        .await
+   263	        .map_err(|error| format!("remote events transport failed: {error}"))?;
+   264	    let (mut writer, mut reader) = socket.split();
+   265	    let stream_id = uuid::Uuid::new_v4().to_string();
+   266	    writer
+   267	        .send(Message::Text(
+   268	            json!({
+   269	                "type": "open",
+   270	                "streamId": stream_id,
+   271	                "endpoint": "$events",
+   272	                "payload": { "args": {} },
+   273	            })
+   274	            .to_string()
+   275	            .into(),
+   276	        ))
+   277	        .await
+   278	        .map_err(|error| format!("remote events open failed: {error}"))?;
+   279	    while let Some(message) = reader.next().await {
+   280	        let message = message.map_err(|error| format!("remote events receive failed: {error}"))?;
+   281	        let Message::Text(text) = message else {
+   282	            if matches!(message, Message::Close(_)) {
+   283	                break;
+   284	            }
+   285	            continue;
+   286	        };
+   287	        let frame: Value = serde_json::from_str(&text)
+   288	            .map_err(|error| format!("remote events frame is invalid: {error}"))?;
+   289	        match frame.get("type").and_then(Value::as_str) {
+   290	            Some("item") => {
+   291	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+   292	                match value.get("type").and_then(Value::as_str) {
+   293	                    Some("ready") => {
+   294	                        // A ready event is the native connection/reset boundary: the Host
+   295	                        // listener set is attached before this frame, so reloading now cannot
+   296	                        // miss an incremental invalidation.
+   297	                        refresh_loaded(store);
+   298	                    }
+   299	                    Some("emit") => {
+   300	                        if value
+   301	                            .get("event")
+   302	                            .and_then(Value::as_str)
+   303	                            .is_some_and(is_model_invalidation)
+   304	                        {
+   305	                            refresh_loaded(store);
+   306	                        }
+   307	                    }
+   308	                    _ => {}
+   309	                }
+   310	            }
+   311	            Some("error") => {
+   312	                return Err(frame
+   313	                    .get("error")
+   314	                    .and_then(|error| error.get("message"))
+   315	                    .and_then(Value::as_str)
+   316	                    .unwrap_or("remote events stream failed")
+   317	                    .to_owned());
+   318	            }
+   319	            Some("end") => return Err("remote events stream ended".into()),
+   320	            _ => {}
+   321	        }
+   322	    }
+   323	    Err("remote events carrier disconnected".into())
+   324	}
+   325	
+   326	async fn invalidation_loop(
+   327	    backend: Arc<dsh_host::supervisor::BackendController<dsh_host::supervisor::ProcessBackend>>,
+   328	    store: std::sync::Weak<ModelsSettingsStore>,
+   329	) {
+   330	    let store_weak = store.clone();
+   331	    let mut failures = 0u32;
+   332	    loop {
+   333	        let Some(store) = store.upgrade() else {
+   334	            break;
+   335	        };
+   336	        let result = event_connection(&backend, &store).await;
+   337	        drop(store);
+   338	        if store_weak.upgrade().is_none() {
+   339	            break;
+   340	        }
+===== rust/crates/api/terminal-controller/src/units/u004c/model.rs:680-770 =====
+   680	                }
+   681	                state.title = Some(title.trim().into());
+   682	                self.patch(state);
+   683	                Ok(())
+   684	            }
+   685	            Err(error) => {
+   686	                self.fail(&error);
+   687	                Err(error)
+   688	            }
+   689	        }
+   690	    }
+   691	
+   692	    /// Explicitly terminate this view's process independently of its UI lifetime.
+   693	    pub async fn close(&self) -> Result<(), String> {
+   694	        let _close_operation = self.close_lock.lock().await;
+   695	        if self.state.get_snapshot().phase == TerminalViewPhase::Closed {
+   696	            return Ok(());
+   697	        }
+   698	        self.patch(TerminalViewState {
+   699	            phase: TerminalViewPhase::Closing,
+   700	            writable: false,
+   701	            error: None,
+   702	            issue: None,
+   703	            ..self.state.get_snapshot()
+   704	        });
+   705	        self.detach();
+   706	        match self.remote.close(&self.session_id, &self.id).await {
+   707	            Ok(()) => {
+   708	                self.inventory.remove(&self.id);
+   709	                self.patch(TerminalViewState {
+   710	                    phase: TerminalViewPhase::Closed,
+   711	                    writable: false,
+   712	                    ..self.state.get_snapshot()
+   713	                });
+   714	                Ok(())
+   715	            }
+   716	            Err(error) => {
+   717	                self.fail(&error);
+   718	                Err(error)
+   719	            }
+   720	        }
+   721	    }
+   722	
+   723	    /// Stop Client work on plugin unload without closing Host terminals.
+   724	    pub async fn dispose(&self) {
+   725	        *self.mounted.lock().expect("terminal view mounted poisoned") = false;
+   726	        self.lifetime.abort("Terminal view disposed");
+   727	        self.detach();
+   728	    }
+   729	
+   730	    fn detach(&self) {
+   731	        if let Some(connection) = self
+   732	            .connection
+   733	            .lock()
+   734	            .expect("terminal view connection poisoned")
+   735	            .take()
+   736	        {
+   737	            connection.abort("Terminal attachment detached");
+   738	        }
+   739	        if let Some(task) = self
+   740	            .connector
+   741	            .lock()
+   742	            .expect("terminal view connector poisoned")
+   743	            .take()
+   744	        {
+   745	            task.abort();
+   746	        }
+   747	        if let Some(attachment) = self
+   748	            .attachment
+   749	            .lock()
+   750	            .expect("terminal view attachment poisoned")
+   751	            .take()
+   752	        {
+   753	            attachment
+   754	                .cancellation
+   755	                .abort("Terminal attachment detached");
+   756	        }
+   757	        self.pending_render
+   758	            .lock()
+   759	            .expect("terminal view render poisoned")
+   760	            .take();
+   761	        self.render_acknowledged.notify_waiters();
+   762	    }
+   763	
+   764	    async fn consume(
+   765	        self: Arc<Self>,
+   766	        mut receiver: dsh_prelude::tokio::sync::mpsc::Receiver<Result<TerminalFrame, String>>,
+   767	        attachment: Arc<ActiveAttachment>,
+   768	    ) -> AttachmentOutcome {
+   769	        let mut sequence = 0u64;
+   770	        let mut snapshot_seen = false;
+===== rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:770-850 =====
+   770	    /// Receive the baseline first, then ordered follower frames.
+   771	    pub async fn next(&self) -> Result<Option<TerminalFrame>, TerminalFollowerError> {
+   772	        if let Some(frame) = self
+   773	            .baseline
+   774	            .lock()
+   775	            .expect("terminal attachment baseline poisoned")
+   776	            .take()
+   777	        {
+   778	            return Ok(Some(frame));
+   779	        }
+   780	        self.follower.next(&self.cancellation).await
+   781	    }
+   782	
+   783	    /// Detach output and input without terminating the process, joining the in-flight input operation first.
+   784	    pub async fn detach(&self) {
+   785	        {
+   786	            let mut detached = self
+   787	                .detached
+   788	                .lock()
+   789	                .expect("terminal attachment state poisoned");
+   790	            if *detached {
+   791	                return;
+   792	            }
+   793	            *detached = true;
+   794	        }
+   795	        self.cancellation.abort("Terminal attachment detached");
+   796	        self.follower.close();
+   797	        {
+   798	            let mut state = self
+   799	                .terminal
+   800	                .state
+   801	                .lock()
+   802	                .expect("browser terminal state poisoned");
+   803	            state.followers.remove(&self.id);
+   804	            if state.controller == Some(self.id) {
+   805	                state.controller = None;
+   806	                drop(state);
+   807	                self.terminal.broadcast_state();
+   808	            }
+   809	        }
+   810	        let task = {
+   811	            let mut input_task = self
+   812	                .input_task
+   813	                .lock()
+   814	                .expect("terminal attachment input task poisoned");
+   815	            input_task.take()
+   816	        };
+   817	        if let Some(task) = task {
+   818	            let _ = task.await;
+   819	        }
+   820	    }
+   821	
+   822	    pub fn writable(&self) -> bool {
+   823	        self.terminal.writable(self.id)
+   824	    }
+   825	
+   826	    pub fn follower(&self) -> TerminalFollower {
+   827	        self.follower.clone()
+   828	    }
+   829	}
+   830	
+   831	impl Drop for TerminalAttachment {
+   832	    fn drop(&mut self) {
+   833	        self.cancellation.abort("Terminal attachment dropped");
+   834	        self.follower.close();
+   835	        let mut state = self
+   836	            .terminal
+   837	            .state
+   838	            .lock()
+   839	            .expect("browser terminal state poisoned");
+   840	        state.followers.remove(&self.id);
+   841	        if state.controller == Some(self.id) {
+   842	            state.controller = None;
+   843	        }
+   844	    }
+   845	}
+   846	
+   847	/// A live emulator marker tied to terminal screen-release validation.
+   848	pub struct TerminalScreenMark {
+   849	    terminal_state: Arc<Mutex<TerminalMutableState>>,
+   850	    mark: EmulatorMark,

@@ -1,0 +1,24 @@
+{
+  "status": "pass",
+  "binary_facts": {
+    "path": "/Users/devin/dsh-fleet44-runtime/dsh",
+    "manifest_path": "/Users/devin/dsh-fleet44-runtime/build-manifest.json",
+    "manifest_candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "manifest_validation_head": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "manifest_built_at": "2026-11-29T05:19:43.209565+00:00",
+    "manifest_dsh_sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "actual_sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "actual_size": 59587392,
+    "actual_mtime_epoch": 1795929582.9871986,
+    "verified_exact_manifest_match": true
+  },
+  "launch_at": "2026-11-29T05:33:34.132014Z",
+  "ready_at": "2026-11-29T05:33:41.017888Z",
+  "session_create_status": 200,
+  "commands_list_status": 200,
+  "commands_list_result_ok": true,
+  "exact_oracle_catalog_equal": true,
+  "session_id_redacted": true,
+  "shutdown_returncode": 0,
+  "finished_at": "2026-11-29T05:33:41.174293Z"
+}

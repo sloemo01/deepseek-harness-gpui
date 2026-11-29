@@ -1,0 +1,94 @@
+155:use dsh_client_ui_input_trigger::units::u141b::{GuardTier, TriggerGuard, detect_trigger};
+168:    self as permission_domain, Directory as PermissionDirectory, Mutation as PermissionMutation,
+169:    Picker as PermissionPicker, Preset as PermissionPreset, Surface as PermissionSurface,
+275:use dsh_client_ui_skill::units::u154c::locales::{SkillKey, message as skill_message};
+276:use dsh_client_ui_skill::units::u154c::row::{
+1207:fn skill_error_from_metadata(metadata: Option<&str>) -> Option<SkillToolError> {
+1216:/// Rebuild the exact keyed skill payload retained by the flat transcript row.
+1217:fn skill_call_from_tool_row(row: &Row) -> Option<SkillCall> {
+1231:    if name != "skill" {
+1255:                error: skill_error_from_metadata(metadata.as_deref()),
+1310:struct NativeCommandInputDescriptor {
+1317:struct NativeCommandDescriptor {
+1318:    #[serde(default, rename = "definitionId")]
+1319:    definition_id: Option<String>,
+1327:    match descriptor.definition_id.as_deref() {
+1357:/// Simplified Chinese first-party aliases then resolve through definitionId.
+1595:    skills: Vec<NativeSkillEntry>,
+3374:    let mut presets = |key: &str| -> Result<Vec<PermissionPreset>, String> {
+3401:                Ok(PermissionPreset {
+3436:fn permission_mutation_args(mutation: &PermissionMutation) -> Value {
+4331:    permission_directory: PermissionDirectory<String>,
+4333:    permission_picker: Entity<PermissionPicker>,
+4334:    permission_session_picker: Entity<PermissionPicker>,
+4426:    skill_catalog: BTreeMap<String, Vec<NativeSkillEntry>>,
+4427:    skill_catalog_loading: BTreeSet<String>,
+4514:    skill_rows: BTreeMap<String, Entity<SkillRow>>,
+5716:            PermissionPicker::new(
+5717:                PermissionSurface::Settings {
+5730:            PermissionPicker::new(
+5731:                PermissionSurface::Session {
+5855:            permission_directory: PermissionDirectory::default(),
+5957:            skill_catalog: BTreeMap::new(),
+5958:            skill_catalog_loading: BTreeSet::new(),
+6038:            skill_rows: BTreeMap::new(),
+6467:                PermissionSurface::Settings {
+6502:                PermissionSurface::Session {
+6518:        mutation: PermissionMutation,
+6551:    fn select_permission_preset(&mut self, mutation: PermissionMutation, cx: &mut Context<Self>) {
+11981:                    "commands/list",
+12005:    fn ensure_skill_catalog(&mut self, cx: &mut Context<Self>) {
+12014:        if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+12017:        self.skill_catalog_loading.insert(key.clone());
+12020:                .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+12023:                this.skill_catalog_loading.remove(&key);
+12024:                this.skill_catalog.insert(
+12026:                    result.map(|catalog| catalog.skills).unwrap_or_default(),
+12893:                    definition_id: None,
+12938:            let index = dsh_util_text_search::units::u078a::TextSearchIndex::new(
+13023:                "permission" => Some("shield-outline"),
+13030:                        "slash-command-{}",
+13398:                tier: GuardTier::Plain,
+17001:        // Shared settings row text (Language/Permission/Upload rows): 4px
+18632:        self.ensure_skill_catalog(cx);
+18653:                tier: GuardTier::Plain,
+18675:        let slash_trigger_open = !command_menu_dismissed
+18687:                        || self.skill_catalog_loading.contains(key)
+18693:                            .skill_catalog
+18695:                            .is_some_and(|skills| !skills.is_empty())
+18857:            blocked: false,
+18869:            command_menu_open: slash_trigger_open || reference_trigger_open,
+18870:            enter_claimed: (slash_trigger_open
+18931:                        || self.skill_catalog_loading.contains(key);
+18933:                    if let Some(skills) = self.skill_catalog.get(key) {
+18934:                        for skill in skills {
+18935:                            if commands.iter().any(|command| command.name == skill.name) {
+18938:                            let description = if skill.model_invocable {
+18939:                                skill.description.clone()
+18943:                                    skill_message(locale, SkillKey::UserOnly),
+18944:                                    skill.description
+18948:                                definition_id: None,
+18949:                                name: skill.name.clone(),
+18995:                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+19653:            let transcript_session_key_for_skills = compaction_session
+19657:            let mut active_skill_keys = BTreeSet::new();
+19658:            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+19668:                    if name == "skill" {
+19669:                        if let Some(call) = skill_call_from_tool_row(row) {
+19670:                            let key = format!("{transcript_session_key_for_skills}:{call_id}");
+19671:                            active_skill_keys.insert(key.clone());
+19672:                            let entity = if let Some(existing) = self.skill_rows.get(&key).cloned()
+19674:                                let _ = existing.update(cx, |skill_row, cx| {
+19675:                                    skill_row.update(&call, None, cx);
+19680:                                self.skill_rows.insert(key, entity.clone());
+19687:                skill_row_entities.push(item);
+19689:            self.skill_rows
+19690:                .retain(|key, _| active_skill_keys.contains(key));
+20011:                    if let Some((skill_entity, depth)) =
+20012:                        skill_row_entities.get(index).cloned().flatten()
+20016:                            .child(skill_entity)
+21420:        let args = permission_mutation_args(&PermissionMutation {
+22153:    struct UnusedCommands;
+22763:    fn command(definition_id: Option<&str>, name: &str) -> NativeCommandDescriptor {
+22765:            definition_id: definition_id.map(str::to_owned),
+22785:    fn localized_builtin_alias_resolves_through_definition_id() {

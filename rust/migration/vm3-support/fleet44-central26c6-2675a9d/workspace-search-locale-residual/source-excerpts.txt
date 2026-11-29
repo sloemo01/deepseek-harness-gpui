@@ -1,0 +1,1315 @@
+===== rust_view /tmp/dsh44-wsl-src/rust_crates_client_ui-sidebar-files_src_units_u162a_view.rs lines 218-229 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+  218	                                let mut value = this.controller.state().query.clone();
+  219	                                value.push_str(&item);
+  220	                                this.controller.set_query(&value);
+  221	                            }
+  222	                        }
+  223	                    }
+  224	                    _ if key.len() == 1 && !key.chars().next().is_some_and(|c| c.is_control()) => {
+  225	                        let mut value = this.controller.state().query.clone();
+  226	                        value.push_str(key);
+  227	                        this.controller.set_query(&value);
+  228	                    }
+  229	                    _ => {}
+===== rust_view /tmp/dsh44-wsl-src/rust_crates_client_ui-sidebar-files_src_units_u162a_view.rs lines 648-708 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+  648	        let searching = !self.controller.state().query.is_empty();
+  649	        if self.controller.state().search_visible || searching {
+  650	            root = root.child(self.search_row(cx));
+  651	        }
+  652	        let rows = self.controller.rows();
+  653	        if searching {
+  654	            let count = rows
+  655	                .iter()
+  656	                .filter(|row| row.kind == EntryKind::File)
+  657	                .count()
+  658	                .to_string();
+  659	            root = root.child(
+  660	                div()
+  661	                    .flex_none()
+  662	                    .min_h(px(18.0))
+  663	                    .px(px(18.0))
+  664	                    .pt(px(2.0))
+  665	                    .text_size(px(12.0))
+  666	                    .text_color(p.alias_label_tertiary)
+  667	                    .child(files_copy(cx, "search.results", &[("count", &count)])),
+  668	            );
+  669	        }
+  670	        let mut list = div()
+  671	            .id("files-body")
+  672	            .flex()
+  673	            .flex_col()
+  674	            .flex_1()
+  675	            .min_h_0()
+  676	            .overflow_y_scroll()
+  677	            .pt(px(8.0))
+  678	            .pb(px(8.0))
+  679	            .pl(px(8.0))
+  680	            .pr(px(2.0));
+  681	        if self.controller.state().root_loading {
+  682	            list = list.child(
+  683	                div()
+  684	                    .px(px(10.0))
+  685	                    .py(px(3.0))
+  686	                    .text_size(px(12.0))
+  687	                    .text_color(p.alias_label_tertiary)
+  688	                    .child(files_copy(cx, "loading", &[])),
+  689	            );
+  690	        } else if rows.is_empty() {
+  691	            list = list.child(
+  692	                div()
+  693	                    .px(px(10.0))
+  694	                    .py(px(3.0))
+  695	                    .text_size(px(12.0))
+  696	                    .text_color(p.alias_label_tertiary)
+  697	                    .child(files_copy(
+  698	                        cx,
+  699	                        if self.controller.state().query.is_empty() {
+  700	                            "empty"
+  701	                        } else {
+  702	                            "search.empty"
+  703	                        },
+  704	                        &[],
+  705	                    )),
+  706	            );
+  707	        } else {
+  708	            let row_count = rows.len();
+===== rust_view /tmp/dsh44-wsl-src/rust_crates_client_ui-sidebar-files_src_units_u162a_view.rs lines 709-822 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+  709	            for row in rows {
+  710	                let path = row.path.clone();
+  711	                let menu_path = row.path.clone();
+  712	                let menu_kind = row.kind;
+  713	                let selected = row.selected;
+  714	                let mut item = div()
+  715	                    .id(SharedString::from(format!("file-row-{path}")))
+  716	                    .flex()
+  717	                    .items_center()
+  718	                    .py(px(5.0))
+  719	                    .pr(px(10.0))
+  720	                    .gap(px(6.0))
+  721	                    .pl(px(10.0 + row.depth as f32 * 22.0))
+  722	                    .cursor_pointer()
+  723	                    .rounded(px(radius::MD))
+  724	                    .text_color(p.alias_label_primary)
+  725	                    .bg(if selected {
+  726	                        p.alias_interactive_bg_active
+  727	                    } else {
+  728	                        p.alias_bg_base
+  729	                    })
+  730	                    .hover(move |style| {
+  731	                        if selected {
+  732	                            style.bg(p.alias_interactive_bg_active)
+  733	                        } else {
+  734	                            style.bg(p.alias_interactive_bg_hover)
+  735	                        }
+  736	                    })
+  737	                    .on_mouse_down(
+  738	                        MouseButton::Left,
+  739	                        cx.listener(move |this, _, _, cx| {
+  740	                            match row.kind {
+  741	                                EntryKind::Directory => this.controller.toggle(&path),
+  742	                                EntryKind::File => this.controller.select(&path),
+  743	                            }
+  744	                            cx.notify();
+  745	                        }),
+  746	                    )
+  747	                    .on_mouse_down(
+  748	                        MouseButton::Right,
+  749	                        cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+  750	                            cx.emit(FilesNavigatorEvent::ContextMenu {
+  751	                                path: menu_path.clone(),
+  752	                                kind: menu_kind,
+  753	                                x: f32::from(event.position.x),
+  754	                                y: f32::from(event.position.y),
+  755	                            });
+  756	                            cx.stop_propagation();
+  757	                            cx.notify();
+  758	                        }),
+  759	                    );
+  760	                item = match row.kind {
+  761	                    EntryKind::Directory => item.child(
+  762	                        icon(if row.expanded {
+  763	                            "folder-open"
+  764	                        } else {
+  765	                            "folder-close"
+  766	                        })
+  767	                        .size(16.0)
+  768	                        .color(p.alias_label_tertiary),
+  769	                    ),
+  770	                    EntryKind::File => {
+  771	                        item.child(FileTypeIcon::path(row.name.clone()).size(16.0).render(cx))
+  772	                    }
+  773	                };
+  774	                let query = self.controller.state().query.clone();
+  775	                let ranges = if searching {
+  776	                    match_ranges(&row.name, &query)
+  777	                } else {
+  778	                    Vec::new()
+  779	                };
+  780	                let mut name = div()
+  781	                    .flex()
+  782	                    .flex_1()
+  783	                    .min_w_0()
+  784	                    .overflow_hidden()
+  785	                    .whitespace_nowrap();
+  786	                if ranges.is_empty() {
+  787	                    name = name.child(row.name.clone());
+  788	                } else {
+  789	                    let mut at = 0usize;
+  790	                    for range in ranges {
+  791	                        if range.start > at {
+  792	                            name = name.child(row.name[at..range.start].to_string());
+  793	                        }
+  794	                        let end = range.start + range.length;
+  795	                        name = name.child(
+  796	                            div()
+  797	                                .text_color(p.alias_state_business_primary)
+  798	                                .child(row.name[range.start..end].to_string()),
+  799	                        );
+  800	                        at = end;
+  801	                    }
+  802	                    if at < row.name.len() {
+  803	                        name = name.child(row.name[at..].to_string());
+  804	                    }
+  805	                }
+  806	                list = list.child(item.child(name));
+  807	            }
+  808	            if self.controller.state().truncated {
+  809	                let count = row_count.to_string();
+  810	                list = list.child(
+  811	                    div()
+  812	                        .px(px(10.0))
+  813	                        .py(px(3.0))
+  814	                        .text_size(px(12.0))
+  815	                        .text_color(p.alias_label_tertiary)
+  816	                        .child(if searching {
+  817	                            files_copy(cx, "search.truncated", &[("count", &count)])
+  818	                        } else {
+  819	                            files_copy(cx, "truncated", &[])
+  820	                        }),
+  821	                );
+  822	            }
+===== rust_locales /tmp/dsh44-wsl-src/rust_crates_client_ui-sidebar-files_src_units_u162a_locales.rs lines 945-988 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+  945	/// Exact fallback chain used by the TypeScript locale service: active language, English, then the zh key set.
+  946	
+  947	pub fn translate(locale: Locale, key: &str) -> Option<&'static str> {
+  948	    for candidate in [locale, Locale::En, Locale::Zh] {
+  949	        let table = table(candidate);
+  950	        if let Some((_, value)) = table
+  951	            .iter()
+  952	            .find(|(candidate_key, _)| *candidate_key == key)
+  953	        {
+  954	            return Some(value);
+  955	        }
+  956	    }
+  957	    None
+  958	}
+  959	
+  960	fn table(locale: Locale) -> &'static [(&'static str, &'static str)] {
+  961	    match locale {
+  962	        Locale::Zh => ZH,
+  963	        Locale::En => EN,
+  964	        Locale::Ja => JA,
+  965	        Locale::Es => ES,
+  966	        Locale::Fr => FR,
+  967	        Locale::De => DE,
+  968	        Locale::Ru => RU,
+  969	        Locale::Pt => PT,
+  970	    }
+  971	}
+  972	
+  973	/// Substitute `{name}` placeholders without treating replacement text as a template.
+  974	
+  975	pub fn interpolate(template: &str, args: &[(&str, &str)]) -> String {
+  976	    let mut result = template.to_owned();
+  977	    for (name, value) in args {
+  978	        result = result.replace(&format!("{{{name}}}"), value);
+  979	    }
+  980	    result
+  981	}
+  982	
+  983	/// Locale lookup plus interpolation, with an untranslated key as the visible fallback.
+  984	
+  985	pub fn copy(locale: Locale, key: &str, args: &[(&str, &str)]) -> String {
+  986	    let template = translate(locale, key).unwrap_or(key);
+  987	    interpolate(template, args)
+  988	}
+===== rust_workspace_files /tmp/dsh44-wsl-src/rust_apps_dsh-gpui_src_workspace_files.rs lines 28-38 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+   28	use dsh_fs_fs::{EntryKind as FsEntryKind, FileSystem, FsTarget, WriteIntent};
+   29	use dsh_fs_fs_local::LocalFileSystem;
+   30	use dsh_host_open_in_app::units::u007b::{
+   31	    OpenInAppInternals, OpenInAppLaunch, OpenInAppLaunchOutcome, OpenInAppResolvedLaunch,
+   32	    open_in_app_catalog, open_resolved_in_app, resolve_locator,
+   33	};
+   34	use dsh_workspace_workspace::units::u036b::fully_qualified_workspace_path_on_host;
+   35	
+   36	const SCAN_LISTING_CAP: usize = 4_096;
+   37	const SEARCH_LISTING_CAP: usize = 20_000;
+   38	const SEARCH_RESULT_CAP: usize = 500;
+===== rust_workspace_files /tmp/dsh44-wsl-src/rust_apps_dsh-gpui_src_workspace_files.rs lines 300-425 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+  300	            }
+  301	            match entry.kind {
+  302	                NavigatorEntryKind::File => files.push(entry.path),
+  303	                NavigatorEntryKind::Directory => {
+  304	                    self.recursively_collect(
+  305	                        &entry.path,
+  306	                        depth + 1,
+  307	                        files,
+  308	                        truncated,
+  309	                        excluded_paths,
+  310	                        include_hidden,
+  311	                    )?;
+  312	                }
+  313	            }
+  314	        }
+  315	        Ok(())
+  316	    }
+  317	
+  318	    /// Run the workspace-search API projection over a bounded recursive host
+  319	    /// listing and return entries in the navigator's shape.
+  320	    pub fn search_entries(&self, query: &str) -> Result<WorkspaceScan, String> {
+  321	        let excluded = default_exclude_paths()
+  322	            .iter()
+  323	            .map(|path| (*path).to_string())
+  324	            .collect::<Vec<_>>();
+  325	        self.search_entries_with_options(query, &excluded, false, true)
+  326	    }
+  327	
+  328	    /// Preference-aware variant of `search_entries`. Hidden-entry participation,
+  329	    /// literal exclusion rules, and root `.gitignore` literals are oracle inputs.
+  330	    /// Nested `.gitignore` files and negation/glob grammar remain backend work;
+  331	    /// literal root entries are applied before the recursive scan so ignored
+  332	    /// directories never contribute descendants to the bounded result.
+  333	    pub fn search_entries_with_options(
+  334	        &self,
+  335	        query: &str,
+  336	        excluded_paths: &[String],
+  337	        include_hidden: bool,
+  338	        respect_gitignore: bool,
+  339	    ) -> Result<WorkspaceScan, String> {
+  340	        let mut effective_excluded = excluded_paths.to_vec();
+  341	        if respect_gitignore && let Ok(text) = fs::read_to_string(self.root.join(".gitignore")) {
+  342	            for line in text.lines() {
+  343	                let rule = line.trim().trim_end_matches('/');
+  344	                if rule.is_empty()
+  345	                    || rule.starts_with('#')
+  346	                    || rule.starts_with('!')
+  347	                    || validate_search_rule(rule).is_err()
+  348	                {
+  349	                    continue;
+  350	                }
+  351	                effective_excluded.push(rule.trim_start_matches('/').to_string());
+  352	            }
+  353	        }
+  354	        effective_excluded.sort();
+  355	        effective_excluded.dedup();
+  356	        let mut files = Vec::new();
+  357	        let mut truncated = false;
+  358	        self.recursively_collect(
+  359	            "",
+  360	            0,
+  361	            &mut files,
+  362	            &mut truncated,
+  363	            &effective_excluded,
+  364	            include_hidden,
+  365	        )?;
+  366	        let excluded = effective_excluded;
+  367	        let result = search_listed_files(
+  368	            files,
+  369	            query,
+  370	            &excluded,
+  371	            SEARCH_RESULT_CAP,
+  372	            SEARCH_LISTING_CAP,
+  373	        );
+  374	        truncated |= result.truncated || result.incomplete;
+  375	        // `tree_rows` is hierarchy-driven: a nested match is invisible unless
+  376	        // every ancestor directory is also present. Search results therefore
+  377	        // synthesize those ancestor nodes while preserving the matched leaf.
+  378	        let mut entries = BTreeMap::new();
+  379	        for found in result.matches {
+  380	            let path = found.path;
+  381	            let mut ancestors = Vec::new();
+  382	            let mut current = path.as_str();
+  383	            while let Some((parent, _)) = current.rsplit_once('/') {
+  384	                if !parent.is_empty() {
+  385	                    ancestors.push(parent.to_string());
+  386	                }
+  387	                current = parent;
+  388	            }
+  389	            for directory in ancestors {
+  390	                entries
+  391	                    .entry(directory.clone())
+  392	                    .or_insert_with(|| WorkspaceEntry {
+  393	                        name: directory
+  394	                            .rsplit('/')
+  395	                            .next()
+  396	                            .unwrap_or(directory.as_str())
+  397	                            .to_string(),
+  398	                        kind: NavigatorEntryKind::Directory,
+  399	                        path: directory,
+  400	                    });
+  401	            }
+  402	            entries.insert(
+  403	                path.clone(),
+  404	                WorkspaceEntry {
+  405	                    name: path.rsplit('/').next().unwrap_or(path.as_str()).to_string(),
+  406	                    kind: match found.kind {
+  407	                        WorkspaceEntryType::File => NavigatorEntryKind::File,
+  408	                        WorkspaceEntryType::Directory | WorkspaceEntryType::Other => {
+  409	                            NavigatorEntryKind::Directory
+  410	                        }
+  411	                    },
+  412	                    path,
+  413	                },
+  414	            );
+  415	        }
+  416	        Ok(WorkspaceScan {
+  417	            entries: entries.into_values().collect(),
+  418	            truncated,
+  419	        })
+  420	    }
+  421	
+  422	    pub fn read_bytes(
+  423	        &self,
+  424	        workspace_path: &str,
+  425	        max_bytes: u64,
+===== rust_main /tmp/dsh44-wsl-src/rust_apps_dsh-gpui_src_main.rs lines 9426-9450 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+ 9426	    fn toggle_files(&mut self, _: &ToggleFiles, _: &mut Window, cx: &mut Context<Self>) {
+ 9427	        self.open_files_page();
+ 9428	        cx.notify();
+ 9429	    }
+ 9430	
+ 9431	    fn navigator_changed(&mut self, navigator: Entity<FilesNavigatorView>, cx: &mut Context<Self>) {
+ 9432	        let (selected, query, expanded, excluded_paths, include_hidden, respect_gitignore) = {
+ 9433	            let view = navigator.read(cx);
+ 9434	            (
+ 9435	                view.controller.state().selected.clone(),
+ 9436	                view.controller.state().query.clone(),
+ 9437	                view.controller.state().expanded.clone(),
+ 9438	                view.search_excluded_paths(),
+ 9439	                view.controller.state().show_hidden,
+ 9440	                view.respect_gitignore(),
+ 9441	            )
+ 9442	        };
+ 9443	        let search_preferences_changed = excluded_paths != self.files_search_excluded_paths
+ 9444	            || include_hidden != self.files_search_include_hidden
+ 9445	            || respect_gitignore != self.files_search_respect_gitignore;
+ 9446	        self.files_search_excluded_paths = excluded_paths;
+ 9447	        self.files_search_include_hidden = include_hidden;
+ 9448	        self.files_search_respect_gitignore = respect_gitignore;
+ 9449	        if expanded != self.loaded_dirs {
+ 9450	            self.loaded_dirs = expanded;
+===== rust_main /tmp/dsh44-wsl-src/rust_apps_dsh-gpui_src_main.rs lines 10145-10155 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+10145	        };
+10146	        let draft = operation.draft.trim().to_string();
+10147	        let path = match operation.kind {
+10148	            FileOperationKind::NewFile | FileOperationKind::NewFolder => {
+10149	                if draft.is_empty() {
+10150	                    self.workspace_error = Some("Enter a file name".into());
+10151	                    cx.notify();
+10152	                    return;
+10153	                }
+10154	                if operation.target.is_empty() {
+10155	                    draft.clone()
+===== rust_main /tmp/dsh44-wsl-src/rust_apps_dsh-gpui_src_main.rs lines 13755-13780 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+13755	        let guide_key = self
+13756	            .active_right_tab()
+13757	            .filter(|tab| tab.guide)
+13758	            .map(|tab| occurrence_key(&tab));
+13759	        let content = uuid::Uuid::new_v4().to_string();
+13760	        let key = self.terminal_sidebar.open_content(
+13761	            kind,
+13762	            Some(format!("sidebar://{kind}/{content}")),
+13763	            Some(content),
+13764	            Some(title),
+13765	        );
+13766	        if let Some(guide_key) = guide_key {
+13767	            self.terminal_sidebar.close(&guide_key);
+13768	            self.terminal_sidebar.layout.expanded = true;
+13769	            self.terminal_sidebar.hidden = false;
+13770	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+13771	        }
+13772	        key
+13773	    }
+13774	
+13775	    fn open_files_page(&mut self) -> String {
+13776	        self.files_open = true;
+13777	        self.open_dock_page("files", "Files".into())
+13778	    }
+13779	
+13780	    fn open_browser_page(&mut self) -> String {
+===== rust_main /tmp/dsh44-wsl-src/rust_apps_dsh-gpui_src_main.rs lines 15950-15968 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+15950	                .min_w_0()
+15951	                .overflow_hidden()
+15952	                .bg(p.alias_bg_base)
+15953	                .child(header);
+15954	            if let Some(error) = self.workspace_error.clone() {
+15955	                files_body = files_body.child(
+15956	                    div()
+15957	                        .px(px(12.0))
+15958	                        .py(px(5.0))
+15959	                        .bg(p.alias_bg_layer_2)
+15960	                        .text_color(p.alias_label_primary)
+15961	                        .child(error),
+15962	                );
+15963	            }
+15964	            body = body.child(
+15965	                files_body.child(
+15966	                    div()
+15967	                        .flex()
+15968	                        .flex_1()
+===== rust_main /tmp/dsh44-wsl-src/rust_apps_dsh-gpui_src_main.rs lines 18366-18478 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+18366	                        .min_w_0()
+18367	                        .text_size(px(12.0))
+18368	                        .text_color(p.alias_label_primary)
+18369	                        .child(if operation.draft.is_empty() {
+18370	                            SharedString::from("type name/path")
+18371	                        } else {
+18372	                            SharedString::from(operation.draft.clone())
+18373	                        }),
+18374	                )
+18375	        });
+18376	        let status = self
+18377	            .workspace_error
+18378	            .as_ref()
+18379	            .map(|message| (message.clone(), p.alias_state_warn_label))
+18380	            .or_else(|| {
+18381	                self.workspace_status
+18382	                    .as_ref()
+18383	                    .map(|message| (message.clone(), p.alias_label_secondary))
+18384	            })
+18385	            .map(|(message, color)| {
+18386	                div()
+18387	                    .px(px(8.0))
+18388	                    .pb(px(4.0))
+18389	                    .text_size(px(11.0))
+18390	                    .line_height(px(16.0))
+18391	                    .text_color(color)
+18392	                    .child(truncated(SharedString::from(message)))
+18393	            });
+18394	        let navigator = div()
+18395	            .flex_none()
+18396	            .h(px(250.0))
+18397	            .border_b_1()
+18398	            .border_color(p.alias_border_l2)
+18399	            .child(self.files_navigator.clone());
+18400	        let preview = div()
+18401	            .flex_1()
+18402	            .min_h_0()
+18403	            .child(self.document_preview.clone());
+18404	        let open_row = div()
+18405	            .flex_none()
+18406	            .px(px(8.0))
+18407	            .py(px(5.0))
+18408	            .border_b_1()
+18409	            .border_color(p.alias_border_l2)
+18410	            .child(self.open_target.clone());
+18411	        div()
+18412	            .flex()
+18413	            .flex_col()
+18414	            .w(px(width))
+18415	            .h_full()
+18416	            .border_l_1()
+18417	            .border_color(p.alias_border_l2)
+18418	            .bg(p.alias_bg_layer_1)
+18419	            .drag_over::<ExternalPaths>(move |style, _, _, _| {
+18420	                style.bg(p.alias_state_business_tertiary)
+18421	            })
+18422	            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+18423	                this.import_external_paths(paths.paths(), cx)
+18424	            }))
+18425	            .child(
+18426	                div()
+18427	                    .flex()
+18428	                    .items_center()
+18429	                    .justify_between()
+18430	                    .h(px(42.0))
+18431	                    .px(px(10.0))
+18432	                    .border_b_1()
+18433	                    .border_color(p.alias_border_l2)
+18434	                    .child(
+18435	                        div()
+18436	                            .text_size(px(13.0))
+18437	                            .font_weight(FontWeight::MEDIUM)
+18438	                            .text_color(p.alias_label_primary)
+18439	                            .child(self.workspace.as_ref().map_or_else(
+18440	                                || SharedString::from("Workspace files"),
+18441	                                |workspace| SharedString::from(workspace.root_title()),
+18442	                            )),
+18443	                    )
+18444	                    .child(
+18445	                        div()
+18446	                            .id("workspace-close")
+18447	                            .cursor_pointer()
+18448	                            .px(px(5.0))
+18449	                            .text_color(p.alias_label_secondary)
+18450	                            .child("×")
+18451	                            .on_click(cx.listener(|this, _, _, cx| {
+18452	                                this.files_open = false;
+18453	                                cx.notify();
+18454	                            })),
+18455	                    ),
+18456	            )
+18457	            .child(toolbar)
+18458	            .children(operation_editor)
+18459	            .children(status)
+18460	            .child(navigator)
+18461	            .child(open_row)
+18462	            .child(preview)
+18463	            .child(
+18464	                div()
+18465	                    .flex_none()
+18466	                    .px(px(8.0))
+18467	                    .py(px(4.0))
+18468	                    .text_size(px(10.0))
+18469	                    .text_color(p.alias_label_tertiary)
+18470	                    .child(if self.workspace_truncated {
+18471	                        "Listing/search truncated; narrow the query."
+18472	                    } else {
+18473	                        "Drop files here to import them."
+18474	                    }),
+18475	            )
+18476	    }
+18477	
+18478	    fn composer_attachment_slot(
+===== rust_main /tmp/dsh44-wsl-src/rust_apps_dsh-gpui_src_main.rs lines 20395-20415 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+20395	        let p = theme.palette;
+20396	        let background = theme.window_background();
+20397	        let mut root = div()
+20398	            .id("harness-shell")
+20399	            .relative()
+20400	            .flex()
+20401	            .size_full()
+20402	            .bg(background)
+20403	            .key_context("HarnessShell")
+20404	            .on_action(cx.listener(Self::toggle_sidebar))
+20405	            .on_action(cx.listener(Self::new_session))
+20406	            .on_action(cx.listener(Self::close_drawer))
+20407	            .on_action(cx.listener(Self::toggle_terminal))
+20408	            .on_action(cx.listener(Self::new_terminal))
+20409	            .on_action(cx.listener(Self::toggle_files))
+20410	            .on_action(cx.listener(Self::open_settings))
+20411	            .on_action(cx.listener(|_, _: &FocusNext, window, _| window.focus_next()))
+20412	            .on_action(cx.listener(|_, _: &FocusPrevious, window, _| window.focus_prev()))
+20413	            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+20414	                if InputModality::set(cx, InputModality::Keyboard) {
+20415	                    cx.notify();
+===== rust_tree /tmp/dsh44-wsl-src/rust_crates_client_ui-sidebar-files_src_units_u162c_workspace_tree.rs lines 97-108 (exact candidate 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1) =====
+   97	/// Say why a directory could not be listed, in terms of the directory.
+   98	pub fn failure_line(t: &dyn TranslateSidebarFiles, failure: &RemoteFailure) -> String {
+   99	    match failure.code.as_str() {
+  100	        "workspace-file/not-found" => t.translate("error.notFound", &[]),
+  101	        "workspace-file/outside-workspace" => t.translate("error.outsideWorkspace", &[]),
+  102	        "workspace-file/not-directory" => t.translate("error.notDirectory", &[]),
+  103	        // Carrier and unclassified host failures reach the reader as themselves.
+  104	        _ => t.translate(
+  105	            "error.unavailable",
+  106	            &[("message", failure.message.as_str())],
+  107	        ),
+  108	    }
+===== oracle_FileNavigator /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FileNavigator.tsx lines 81-160 (TypeScript oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96) =====
+   81	 * Why an empty result may still hide matches.
+   82	 * @param result - a settled search with no entries.
+   83	 * @returns the hint's key, or `undefined` when the search left nothing out.
+   84	 */
+   85	function emptyHint(result: SearchFilters): SidebarFilesKey | undefined {
+   86	  const { hiddenLeftOut: hidden, excluded, ignored } = result
+   87	  if (hidden && excluded) return ignored ? 'search.emptyHint.all' : 'search.emptyHint.both'
+   88	  if (hidden) return ignored ? 'search.emptyHint.hiddenIgnored' : 'search.emptyHint.hidden'
+   89	  if (excluded) return ignored ? 'search.emptyHint.excludedIgnored' : 'search.emptyHint.excluded'
+   90	  return ignored ? 'search.emptyHint.ignored' : undefined
+   91	}
+   92	
+   93	/**
+   94	 * Move keyboard focus one step along the search field and the drawn rows,
+   95	 * in document order: ↓ from the field enters the first row, and ↑ on the
+   96	 * first row returns to the field. A key that composes text in an input method,
+   97	 * or that something in the navigator already handled, stays where it is.
+   98	 * @param event - a key pressed in the navigator.
+   99	 */
+  100	function moveAlongRows(event: KeyboardEvent<HTMLElement>): void {
+  101	  if (event.defaultPrevented || event.nativeEvent.isComposing) return
+  102	  if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  103	  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-files-search], [data-files-body] [data-files-path] > div > button')]
+  104	  const at = stops.findIndex(stop => stop === event.target)
+  105	  const next = at === -1 ? undefined : stops[at + (event.key === 'ArrowDown' ? 1 : -1)]
+  106	  if (next === undefined) return
+  107	  event.preventDefault()
+  108	  next.focus()
+  109	}
+  110	
+  111	/** Which filters a search applied, and so which of them an empty result may owe its emptiness to. */
+  112	type SearchFilters = { readonly hiddenLeftOut: boolean; readonly excluded: boolean; readonly ignored: boolean }
+  113	
+  114	/**
+  115	 * What the results area shows below a search's result tree: that nothing
+  116	 * matched, with an information button whose tooltip names the filters that
+  117	 * left entries out, that only the first matches are drawn, and that the
+  118	 * result may be incomplete.
+  119	 */
+  120	function SearchNotes({ result, t }: { result: Extract<FilesSearchResult, { kind: 'found' }>; t: TranslateNS<'sidebarFiles'> }): ReactNode {
+  121	  const hint = result.count > 0 ? undefined : emptyHint(result)
+  122	  return (
+  123	    <>
+  124	      {result.count === 0 && (
+  125	        <p className={clsx(css.note, css.emptyNote)} data-files-row="search-empty">
+  126	          <span>{t('search.empty')}</span>
+  127	          {hint !== undefined && (
+  128	            <Tooltip label={t(hint)} side="bottom" delayMs={300} maxWidth={300} portal openOnClick>
+  129	              <Button variant="ghost" size="sm" className={css.infoButton} aria-label={t('search.emptyHint.label')} data-files-search-hint>
+  130	                <IconInfoOutlineRegular size={11} aria-hidden="true" />
+  131	              </Button>
+  132	            </Tooltip>
+  133	          )}
+  134	        </p>
+  135	      )}
+  136	      {result.truncated && (
+  137	        <p className={css.note} data-files-row="search-truncated">{t('search.truncated', { count: String(result.count) })}</p>
+  138	      )}
+  139	      {result.incomplete && <p className={css.note} data-files-row="search-incomplete">{t('search.incomplete')}</p>}
+  140	    </>
+  141	  )
+  142	}
+  143	
+  144	/**
+  145	 * What the results area shows for a search the Host could not run: why, and a control that runs it again.
+  146	 * @param props.failure - the failed search's Remote failure.
+  147	 * @param props.onRetry - runs the search again.
+  148	 * @param props.t - namespace-bound translate.
+  149	 * @returns the notice.
+  150	 */
+  151	function SearchFailure({ failure, onRetry, t }: {
+  152	  readonly failure: RemoteFailure
+  153	  readonly onRetry: () => void
+  154	  readonly t: TranslateNS<'sidebarFiles'>
+  155	}): ReactNode {
+  156	  return (
+  157	    <div className={css.searchFailure} data-files-row="search-failed">
+  158	      <p className={css.note} role="alert">{t('search.failed', { message: failureLine(t, failure) })}</p>
+  159	      <Button variant="outline" size="sm" className={css.searchRetry} data-files-search-retry onClick={onRetry}>{t('search.retry')}</Button>
+  160	    </div>
+===== oracle_FileNavigator /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FileNavigator.tsx lines 363-395 (TypeScript oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96) =====
+  363	          <input
+  364	            ref={inputRef}
+  365	            className={css.searchInput}
+  366	            type="search"
+  367	            value={query}
+  368	            placeholder={t('search.placeholder')}
+  369	            aria-label={t('search.placeholder')}
+  370	            autoComplete="off"
+  371	            spellCheck={false}
+  372	            data-files-search
+  373	            onChange={(event) => { setQuery(paneId, cwd, event.target.value) }}
+  374	          />
+  375	          <Tooltip label={t('search.showHidden')} side="bottom" portal>
+  376	            <button type="button" className={clsx(css.tool, css.searchTool)} aria-pressed={preferences.showHidden}
+  377	              aria-label={t('search.showHidden')} data-files-show-hidden
+  378	              onClick={() => { setSearchPreferences(cwd, { showHidden: !preferences.showHidden }) }}>
+  379	              {preferences.showHidden ? <IconEyeOutlineRegular /> : <IconEyeOffOutlineRegular />}
+  380	            </button>
+  381	          </Tooltip>
+  382	          {query !== '' && (
+  383	            <Tooltip label={t('search.clear')} side="bottom" portal>
+  384	              <button type="button" className={clsx(css.tool, css.searchTool)} aria-label={t('search.clear')} data-files-search-clear
+  385	                onClick={clear}>
+  386	                <IconCloseOutlineRegular />
+  387	              </button>
+  388	            </Tooltip>
+  389	          )}
+  390	        </div>
+  391	      </div>}
+  392	      {/* Always mounted, so a screen reader announces each new text; empty, it takes no room. */}
+  393	      <p className={clsx(css.searchStatus, search === undefined && css.searchStatusIdle)} aria-live="polite" data-files-search-status>
+  394	        {found !== undefined && <span className={css.searchStatusLine}>{t('search.results', { count: String(found.count) })}</span>}
+  395	        {pending && <StateDot state="ongoing" size={12} className={css.searchSpinner} />}
+===== oracle_FileNavigator /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FileNavigator.tsx lines 406-421 (TypeScript oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96) =====
+  406	        {view === undefined || entries === undefined || directories === undefined
+  407	          ? <p className={css.note} data-files-row="loading">{t('loading')}</p>
+  408	          : search !== undefined
+  409	            ? result?.kind === 'failed'
+  410	              ? <SearchFailure failure={result.failure} onRetry={() => { retrySearch(paneId) }} t={t} />
+  411	              : found !== undefined && (
+  412	                <>
+  413	                  {resultView !== undefined && resultEntries !== undefined && resultDirectories !== undefined
+  414	                    && renderFactorySlot('sidebar.files.tree', {
+  415	                      ...resultView, entries: resultEntries, directories: resultDirectories, highlight: found.query,
+  416	                      current: resultCurrent, currentRef,
+  417	                    })}
+  418	                  <SearchNotes result={found} t={t} />
+  419	                </>
+  420	              )
+  421	            : renderFactorySlot('sidebar.files.tree', { ...view, entries, directories, current: location?.current, currentRef })}
+===== oracle_FileTree /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FileTree.tsx lines 219-299 (TypeScript oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96) =====
+  219	/** One entry's row, and its children when it is an expanded directory. */
+  220	function Entry({ node, tree }: { node: TreeNode; tree: TreeContext }): ReactNode {
+  221	  const { input, Accessory } = tree
+  222	  const { entry, kind } = node
+  223	  const hidden = entry.meta?.hidden === true && css.hidden
+  224	  const label = <Name name={entry.name} highlight={input.highlight} />
+  225	  if (kind === 'directory') {
+  226	    const expanded = tree.expanded.has(entry.path)
+  227	    return (
+  228	      <li className={css.item} data-files-entry="directory" data-files-path={entry.path}>
+  229	        <div className={css.row}>
+  230	          <button type="button" className={clsx(css.action, hidden)} aria-expanded={expanded} onClick={() => { input.onToggle(entry, !expanded) }}
+  231	            {...input.rowTriggerProps?.(entry, 'directory')}>
+  232	            {expanded ? <IconFolderOpenRegular className={css.icon} /> : <IconFolderCloseRegular className={css.icon} />}
+  233	            {label}
+  234	          </button>
+  235	          <div className={css.accessory}><Accessory entry={entry} /></div>
+  236	        </div>
+  237	        {expanded && <ul className={css.level}><Level path={entry.path} tree={tree} /></ul>}
+  238	      </li>
+  239	    )
+  240	  }
+  241	  if (kind === 'file' && input.canOpen?.(entry) !== false) {
+  242	    const current = entry.path === input.current
+  243	    return (
+  244	      <li className={css.item} data-files-entry="file" data-files-path={entry.path}>
+  245	        <div className={clsx(css.row, current && css.current)}>
+  246	          <button type="button" className={clsx(css.action, hidden)} aria-current={current || undefined}
+  247	            ref={current ? input.currentRef : undefined}
+  248	            {...input.rowTriggerProps?.(entry, 'file')}
+  249	            onClick={() => { input.onOpen(entry) }}>
+  250	            <FileTypeIcon kind={classifyFileType(entry.name)} size={16} className={css.fileIcon} />
+  251	            {label}
+  252	          </button>
+  253	          <div className={css.accessory}><Accessory entry={entry} /></div>
+  254	        </div>
+  255	      </li>
+  256	    )
+  257	  }
+  258	  // A file the caller refuses is listed like anything else that does not open.
+  259	  const file = kind === 'file'
+  260	  return (
+  261	    <li className={css.item} data-files-entry={kind} data-files-path={entry.path}>
+  262	      <div className={clsx(css.row, css.inactive)}>
+  263	        <span className={clsx(css.action, hidden, css.other)} aria-disabled="true" title={tree.t(file ? 'entry.noViewer' : 'entry.other')}>
+  264	          {file && <FileTypeIcon kind={classifyFileType(entry.name)} size={16} className={css.fileIcon} />}
+  265	          {label}
+  266	        </span>
+  267	        <div className={css.accessory}><Accessory entry={entry} /></div>
+  268	      </div>
+  269	    </li>
+  270	  )
+  271	}
+  272	
+  273	/** No entries, shared so that an empty level orders nothing. */
+  274	const NO_ENTRIES: readonly never[] = []
+  275	
+  276	/** One directory's rows: a loading line until it is listed, then its entries and notes. */
+  277	function Level({ path, tree }: { path: string; tree: TreeContext }): ReactNode {
+  278	  const { t } = tree
+  279	  const state = tree.input.directories?.[path]
+  280	  const level = tree.levels.get(path) ?? NO_ENTRIES
+  281	  // The order reads only each child's name and whether it is a directory, so
+  282	  // it is kept while those are unchanged; the rows draw this render's entries.
+  283	  const sortKey = JSON.stringify(level.map(node => [node.kind === 'directory', node.entry.name]))
+  284	  const order = useMemo(() => orderOf(level), [sortKey])
+  285	  if (state?.loading === true) return <li className={css.note} data-files-row="loading">{t('loading')}</li>
+  286	  return (
+  287	    <>
+  288	      {state?.failure !== undefined && <li className={css.note} data-files-row="failed">{state.failure}</li>}
+  289	      {level.length === 0 && state?.failure === undefined && state?.omitted !== 'unmatched' && (
+  290	        state?.omitted === 'hidden'
+  291	          ? <li className={css.note} data-files-row="hidden-only">{t('emptyHidden')}</li>
+  292	          : <li className={css.note} data-files-row="empty">{t('empty')}</li>
+  293	      )}
+  294	      {order.map(index => level[index]).filter(node => node !== undefined)
+  295	        .map(node => <Entry key={node.entry.path} node={node} tree={tree} />)}
+  296	      {state?.truncated === true && <li className={css.note} data-files-row="truncated">{t('truncated')}</li>}
+  297	    </>
+  298	  )
+  299	}
+===== oracle_FileTree_css /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FileTree.module.css lines 1-119 (TypeScript oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96) =====
+    1	/* The tree's rows; the caller's container owns the font, colour, padding, and scrolling. */
+    2	.level {
+    3	  margin: 0;
+    4	  padding: 0;
+    5	  list-style: none;
+    6	}
+    7	
+    8	/* Every nested level indents by one step; the root level sits flush. */
+    9	.level .level {
+   10	  padding-left: calc(16px + 6px);
+   11	}
+   12	
+   13	.item {
+   14	  margin: 0;
+   15	  padding: 0;
+   16	}
+   17	
+   18	.row {
+   19	  display: flex;
+   20	  align-items: center;
+   21	  width: 100%;
+   22	  min-width: 0;
+   23	  border-radius: var(--dsw-radius-md);
+   24	}
+   25	
+   26	.action {
+   27	  display: flex;
+   28	  flex: 1;
+   29	  gap: 6px;
+   30	  align-items: center;
+   31	  min-width: 0;
+   32	  /* Rows abut, so the hover fill is the whole row; the tree's air is this
+   33	     inset, not a gap between rows. */
+   34	  padding: 5px 10px;
+   35	  color: inherit;
+   36	  font: inherit;
+   37	  text-align: left;
+   38	  background: transparent;
+   39	  border: 0;
+   40	  border-radius: var(--dsw-radius-md);
+   41	  cursor: pointer;
+   42	}
+   43	
+   44	/* Local Components can render nothing; empty wrappers must not take row space. */
+   45	.accessory:empty {
+   46	  display: none;
+   47	}
+   48	
+   49	.accessory {
+   50	  display: flex;
+   51	  flex: 0 0 auto;
+   52	  align-items: center;
+   53	  padding-right: 10px;
+   54	}
+   55	
+   56	@media (hover: hover) {
+   57	  .row:hover {
+   58	    background: var(--dsw-alias-interactive-bg-hover);
+   59	  }
+   60	
+   61	  .current:hover {
+   62	    background: var(--dsw-alias-interactive-bg-active);
+   63	  }
+   64	}
+   65	
+   66	/* The caller's current file; hovering keeps its fill. */
+   67	.current {
+   68	  background: var(--dsw-alias-interactive-bg-active);
+   69	}
+   70	
+   71	/* The folder glyph rides the tertiary ink, as the workspace tree's does (ui-workspace Rows `.slot`). */
+   72	.icon {
+   73	  flex: 0 0 auto;
+   74	  color: var(--dsw-alias-label-tertiary);
+   75	}
+   76	
+   77	/* The type's coloured sheet at the folder glyph's 16px; its colour is its own. */
+   78	.fileIcon {
+   79	  flex: 0 0 auto;
+   80	}
+   81	
+   82	.name {
+   83	  min-width: 0;
+   84	  overflow: hidden;
+   85	  white-space: nowrap;
+   86	  text-overflow: ellipsis;
+   87	}
+   88	
+   89	/* An entry the caller marks hidden: subdued, with the secondary ink that stays
+   90	   readable in both themes. */
+   91	.hidden {
+   92	  color: var(--dsw-alias-label-secondary);
+   93	}
+   94	
+   95	/* Neither an openable file nor a directory: shown so the directory is
+   96	   reported whole, greyed so nobody tries to open it. */
+   97	.other {
+   98	  color: var(--dsw-alias-label-tertiary);
+   99	  cursor: default;
+  100	}
+  101	
+  102	@media (hover: hover) {
+  103	  .inactive:hover {
+  104	    background: transparent;
+  105	  }
+  106	}
+  107	
+  108	.note {
+  109	  margin: 0;
+  110	  padding: 3px 10px;
+  111	  color: var(--dsw-alias-label-tertiary);
+  112	  font-size: 12px;
+  113	}
+  114	
+  115	/* The occurrences of the highlighted text in a name. */
+  116	.match {
+  117	  color: var(--dsw-alias-state-business-primary);
+  118	  background: transparent;
+  119	}
+===== oracle_FilesBody /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FilesBody.tsx lines 55-80 (TypeScript oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96) =====
+   55	  const cwd = useSessions(sessions => selectSessionDirectory(sessions, sessionId))
+   56	  // The setting belongs to a listed tree, so there is nothing to set before one.
+   57	  const autoRefresh = useStore((store) => {
+   58	    const tree = store.byPane[panel.id]?.tree
+   59	    return tree?.root === cwd ? tree?.autoRefresh : undefined
+   60	  })
+   61	  const searchBarOpen = useStore(store => store.byPane[panel.id]?.searchBarOpen) === true
+   62	  useEffect(() => cwd === undefined ? undefined : placeBeside(tab.id), [cwd, placeBeside, tab.id])
+   63	
+   64	  if (cwd === undefined) {
+   65	    return (
+   66	      <div className={css.status} data-files-state="no-workspace">
+   67	        <p className={css.statusLine}>{t('noWorkspace')}</p>
+   68	      </div>
+   69	    )
+   70	  }
+   71	  const automatic = autoRefresh ?? true
+   72	  const navigator = renderFactorySlot('sidebar.files.navigator', { useTabInfo, page: true, onOpen })
+   73	  return (
+   74	    <div className={css.page} data-files-page>
+   75	      <div className={css.header}>
+   76	        <PathLabel path={cwd} className={css.path} data-files-path
+   77	          {...getTriggerProps({ kind: 'directory', value: { sessionId, path: cwd } })} />
+   78	        <span hidden>
+   79	          <button type="button" className={css.tool} aria-label={t('autoRefresh')}
+   80	            aria-pressed={automatic} disabled={autoRefresh === undefined} data-files-auto-refresh
+===== oracle_face /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/face.ts lines 515-544 (TypeScript oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96) =====
+  515	    const runSearch = (paneId: PaneId, pane: PaneRecord, cwd: string): void => {
+  516	      pane.searching?.abort()
+  517	      const controller = new AbortController()
+  518	      pane.searching = controller
+  519	      const query = pane.searchQuery
+  520	      const { rules, showHidden, respectGitignore } = preferences.source(cwd).getSnapshot()
+  521	      const excludedPaths = enabledPaths(rules)
+  522	      actions.searching(paneId)
+  523	      const settle = (result: FilesSearchResult): void => {
+  524	        // A newer search, the end of the search, or the pane's end replaced this one.
+  525	        if (pane.searching !== controller) return
+  526	        pane.searching = undefined
+  527	        // New results start at their top; the tree drawn in their place keeps its offset.
+  528	        pane.searchScrollTop = 0
+  529	        if (pane.drawn !== undefined) pane.drawn.body.scrollTop = 0
+  530	        actions.searched(paneId, result)
+  531	      }
+  532	      search(sessionId, { query, excludedPaths, includeHidden: showHidden, respectGitignore }, controller.signal).then((answer) => {
+  533	        settle(answer.ok
+  534	          ? {
+  535	            kind: 'found', query, tree: buildSearchTree(cwd, answer.value.matches), count: answer.value.matches.length,
+  536	            truncated: answer.value.truncated, incomplete: answer.value.incomplete,
+  537	            hiddenLeftOut: !showHidden, excluded: excludedPaths.length > 0, ignored: respectGitignore,
+  538	          }
+  539	          : { kind: 'failed', query, failure: answer.error })
+  540	      }).catch((error: unknown) => {
+  541	        // A Remote call rejects only on an assembly fault, and drawing the answer
+  542	        // fails only on a defect; the pane reports either rather than wait forever.
+  543	        settle({ kind: 'failed', query, failure: new RemoteError('gateway/internal', error instanceof Error ? error.message : String(error), {}) })
+  544	      })
+===== oracle_locale_index /Users/devin/repos/deepseek-harness/packages/client/locale/src/client/index.ts lines 357-377 (TypeScript oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96) =====
+  357	  private fallbackChain(start: LocaleId): readonly LocaleId[] {
+  358	    const startKey = localeKey(start)
+  359	    const cached = this.fallbackChains.get(startKey)
+  360	    if (cached !== undefined) return cached
+  361	    const chain: LocaleId[] = []
+  362	    const seen = new Set<string>()
+  363	    let current = this.catalog.get(startKey)
+  364	    while (current !== undefined && !seen.has(localeKey(current.id))) {
+  365	      const key = localeKey(current.id)
+  366	      seen.add(key)
+  367	      chain.push(current.id)
+  368	      current = current.fallback === undefined
+  369	        ? undefined
+  370	        : this.catalog.get(localeKey(current.fallback))
+  371	    }
+  372	    if (!seen.has(localeKey(FALLBACK_LOCALE))) chain.push(FALLBACK_LOCALE)
+  373	    const resolved = Object.freeze(chain)
+  374	    this.fallbackChains.set(startKey, resolved)
+  375	    return resolved
+  376	  }
+  377	
+===== oracle_locale_index /Users/devin/repos/deepseek-harness/packages/client/locale/src/client/index.ts lines 470-487 (TypeScript oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96) =====
+  470	  private translate(ns: string, key: string, params?: Record<string, unknown>): string {
+  471	    const chain = this.fallbackChain(this.snapshot.active)
+  472	    const template = this.lookup(ns, key, chain)
+  473	      ?? (ns !== COMMON_NS ? this.lookup(COMMON_NS, key, chain) : undefined)
+  474	      ?? key
+  475	    if (!params) return template
+  476	    return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+  477	      name in params ? String(params[name]) : match)
+  478	  }
+  479	
+  480	  private lookup(ns: string, key: string, chain: readonly LocaleId[]): string | undefined {
+  481	    const locales = this.dicts.get(ns)
+  482	    for (const locale of chain) {
+  483	      const value = locales?.get(localeKey(locale))?.[key]
+  484	      if (value !== undefined) return value
+  485	    }
+  486	    return undefined
+  487	  }
+===== oracle_api_search /Users/devin/repos/deepseek-harness/packages/api/workspace-files/src/search.ts lines 35-120 (TypeScript oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96) =====
+   35	/** VCS metadata never contributes files or inferred directories. */
+   36	const VCS_NAMES = ['.git', '.svn', '.hg', '.bzr', '.jj', '.sl']
+   37	
+   38	/** Quote names as literal rg glob components, not patterns. */
+   39	function exclusion(path: string): string {
+   40	  const literal = path.replace(/[\\*?\[\]{}!]/g, '\\$&')
+   41	  return `--glob=!${path.includes('/') ? '/' : ''}${literal}`
+   42	}
+   43	
+   44	/**
+   45	 * Match names, or relative paths for queries containing `/`, without case.
+   46	 * Directories derive only from listed files; empty directories and links are
+   47	 * absent. Results sort by depth, then path, after scanning the bounded file set.
+   48	 * Native ignore handling and read failures belong to rg: exit 2 reports partial
+   49	 * results; launch and other execution failures reject with a RemoteError.
+   50	 * @param subprocess - the composed process spawner, co-located with the filesystem.
+   51	 * @param spec - validated root, query, filters and process budgets.
+   52	 * @param signal - cancellation; rejection preserves its exact reason.
+   53	 * @returns bounded shallow-first matches and independent truncation/incompleteness flags.
+   54	 */
+   55	export async function searchWorkspace(
+   56	  subprocess: Pick<SubprocessRuntime, 'spawn'>,
+   57	  spec: SearchSpec,
+   58	  signal: AbortSignal,
+   59	): Promise<WorkspaceFileSearchResult> {
+   60	  const timeout = new AbortController()
+   61	  const timer = setTimeout(() => {
+   62	    timeout.abort(new RemoteError('workspace-file/search-failed', 'Workspace file search timed out; narrow the workspace or increase search.timeoutMs', {}))
+   63	  }, spec.timeoutMs)
+   64	  const combined = AbortSignal.any([signal, timeout.signal])
+   65	  const needle = spec.query.toLowerCase()
+   66	  const byPath = spec.query.includes('/')
+   67	  const entries = new Map<string, WorkspaceFileSearchMatch>()
+   68	  const admit = (path: string, type: WorkspaceFileSearchMatch['type']): void => {
+   69	    const name = path.slice(path.lastIndexOf('/') + 1)
+   70	    if ((byPath ? path : name).toLowerCase().includes(needle)) entries.set(path, { path, type })
+   71	  }
+   72	  try {
+   73	    combined.throwIfAborted()
+   74	    let run: RipgrepLinesResult
+   75	    let stderr = ''
+   76	    try {
+   77	      const handle = await spawnRipgrep(subprocess, {
+   78	        argv: [
+   79	          '--files', '--sort=path', '--null', '--path-separator=/',
+   80	          ...spec.includeHidden ? ['--hidden'] : [],
+   81	          ...spec.respectGitignore ? [] : ['--no-ignore'],
+   82	          ...[...VCS_NAMES, ...spec.excludedPaths].map(exclusion),
+   83	        ],
+   84	        cwd: spec.cwd,
+   85	        stdio: { stdin: 'ignore', stdout: 'pipe', stderr: { maxBytes: spec.stderrMaxBytes } },
+   86	        graceMs: spec.graceMs,
+   87	        signal: combined,
+   88	      })
+   89	      let listed = 0
+   90	      run = await readRipgrepLines(handle, '\0', (path) => {
+   91	        if (listed === spec.maxEntries) return false
+   92	        admit(path, 'file')
+   93	        let end = path.lastIndexOf('/')
+   94	        while (end !== -1) {
+   95	          admit(path.slice(0, end), 'directory')
+   96	          end = path.lastIndexOf('/', end - 1)
+   97	        }
+   98	        listed += 1
+   99	        return true
+  100	      })
+  101	      stderr = handle.collected.stderr?.readFrom(0).text.trim() ?? ''
+  102	    } catch (cause: unknown) {
+  103	      signal.throwIfAborted()
+  104	      timeout.signal.throwIfAborted()
+  105	      throw new RemoteError('workspace-file/search-failed', 'Could not launch or read workspace file search; the subprocess provider must be able to execute the packaged ripgrep binary', {}, { cause })
+  106	    }
+  107	    const { outcome, stopped } = run
+  108	    combined.throwIfAborted()
+  109	    if (!stopped && (outcome.signal !== null || (outcome.exitCode !== 0 && outcome.exitCode !== 1 && outcome.exitCode !== 2))) {
+  110	      throw new RemoteError('workspace-file/search-failed', `Workspace file search exited with code ${outcome.exitCode} and signal ${outcome.signal}; check the subprocess provider${stderr.length > 0 ? `: ${stderr}` : ''}`, {})
+  111	    }
+  112	    const matches = [...entries.values()].sort((a, b) => {
+  113	      const depth = a.path.split('/').length - b.path.split('/').length
+  114	      return depth || (a.path < b.path ? -1 : 1)
+  115	    })
+  116	    return {
+  117	      matches: matches.slice(0, spec.maxResults),
+  118	      truncated: matches.length > spec.maxResults,
+  119	      incomplete: stopped || outcome.exitCode === 2,
+  120	    }
+===== oracle_api_index /Users/devin/repos/deepseek-harness/packages/api/workspace-files/src/index.ts lines 218-229 (TypeScript oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96) =====
+  218	  static Config: z<Config> = z.object({
+  219	    maxBytes: z.number().step(1).min(1).default(2 * 1024 * 1024),
+  220	    maxFileBytes: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER - 1).default(32 * 1024 * 1024),
+  221	    maxLines: z.number().step(1).min(1).default(5000),
+  222	    maxEntries: z.number().step(1).min(1).default(2000),
+  223	    search: z.object({
+  224	      maxResults: z.number().step(1).min(1).default(512),
+  225	      maxEntries: z.number().step(1).min(1).default(100000),
+  226	      graceMs: z.number().step(1).min(1).max(2147483647).default(3000),
+  227	      timeoutMs: z.number().step(1).min(1).max(2147483647).default(30000),
+  228	      stderrMaxBytes: z.number().step(1).min(1).default(65536),
+  229	    }),
+===== rust_model ordering lines 252-294 exact candidate =====
+   252	pub fn tree_rows(
+   253	    entries: &[WorkspaceEntry],
+   254	    expanded: &BTreeSet<String>,
+   255	    selected: Option<&str>,
+   256	) -> Vec<TreeRow> {
+   257	    let mut by_parent: BTreeMap<String, Vec<&WorkspaceEntry>> = BTreeMap::new();
+   258	    for entry in entries {
+   259	        let parent = entry
+   260	            .path
+   261	            .rsplit_once('/')
+   262	            .map_or("", |(parent, _)| parent)
+   263	            .to_owned();
+   264	        by_parent.entry(parent).or_default().push(entry);
+   265	    }
+   266	    for values in by_parent.values_mut() {
+   267	        values.sort_by(|a, b| {
+   268	            (a.kind == EntryKind::File)
+   269	                .cmp(&(b.kind == EntryKind::File))
+   270	                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+   271	                .then_with(|| a.name.cmp(&b.name))
+   272	        });
+   273	    }
+   274	    let roots: Vec<_> = entries
+   275	        .iter()
+   276	        .filter(|entry| {
+   277	            entry
+   278	                .path
+   279	                .rsplit_once('/')
+   280	                .is_none_or(|(parent, _)| parent.is_empty())
+   281	        })
+   282	        .collect();
+   283	    let mut out = Vec::new();
+   284	    fn visit(
+   285	        entry: &WorkspaceEntry,
+   286	        depth: usize,
+   287	        expanded: &BTreeSet<String>,
+   288	        selected: Option<&str>,
+   289	        by_parent: &BTreeMap<String, Vec<&WorkspaceEntry>>,
+   290	        out: &mut Vec<TreeRow>,
+   291	    ) {
+   292	        let is_expanded = expanded.contains(&entry.path);
+   293	        out.push(TreeRow {
+   294	            path: entry.path.clone(),
+===== oracle_FileTree natural ordering lines 140-192 =====
+   140	/** Natural, case-insensitive name order, so `file2` precedes `file10`. */
+   141	const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+   142	
+   143	/**
+   144	 * The key of the level an entry is listed in.
+   145	 * @param path - the entry's key.
+   146	 * @param root - the root's key.
+   147	 * @returns the part of `path` before its last `/`, or `root` when it has none.
+   148	 */
+   149	function parentOf(path: string, root: string): string {
+   150	  const slash = path.lastIndexOf('/')
+   151	  return slash < 0 ? root : path.slice(0, slash)
+   152	}
+   153	
+   154	/**
+   155	 * Group entries under their parent keys, adding the directories their paths imply.
+   156	 * @param entries - the caller's entries; a repeated `path` keeps its first entry.
+   157	 * @param root - the root's key.
+   158	 * @returns each parent key's children.
+   159	 */
+   160	function levelsOf(entries: readonly TreeEntry[], root: string): ReadonlyMap<string, readonly TreeNode[]> {
+   161	  const byPath = new Map<string, TreeEntry>()
+   162	  for (const entry of entries) if (entry.path !== root && !byPath.has(entry.path)) byPath.set(entry.path, entry)
+   163	  for (const entry of entries) {
+   164	    if (entry.path === root) continue
+   165	    for (let parent = parentOf(entry.path, root); parent !== root && parent !== '' && !byPath.has(parent); parent = parentOf(parent, root)) {
+   166	      byPath.set(parent, { path: parent, name: parent.slice(parent.lastIndexOf('/') + 1), meta: { kind: 'directory' } })
+   167	    }
+   168	  }
+   169	  const groups = new Map<string, TreeEntry[]>()
+   170	  for (const entry of byPath.values()) {
+   171	    const parent = parentOf(entry.path, root)
+   172	    const group = groups.get(parent)
+   173	    if (group === undefined) groups.set(parent, [entry])
+   174	    else group.push(entry)
+   175	  }
+   176	  const levels = new Map<string, readonly TreeNode[]>()
+   177	  for (const [parent, group] of groups) {
+   178	    levels.set(parent, group.map(entry => ({ entry, kind: entry.meta?.kind ?? (groups.has(entry.path) ? 'directory' : 'file') })))
+   179	  }
+   180	  return levels
+   181	}
+   182	
+   183	/**
+   184	 * One level's display order: directories first, then everything else, each by name.
+   185	 * @param level - one parent key's children.
+   186	 * @returns the children's indices in display order.
+   187	 */
+   188	function orderOf(level: readonly TreeNode[]): readonly number[] {
+   189	  return level.map((node, index) => ({ node, index })).sort(({ node: left }, { node: right }) => {
+   190	    const group = Number(right.kind === 'directory') - Number(left.kind === 'directory')
+   191	    return group !== 0 ? group : byName.compare(left.entry.name, right.entry.name)
+   192	  }).map(({ index }) => index)
+===== rust_api_workspace_files_search lines 323-397 exact candidate =====
+   323	/// Pure search projection over a bounded listed-file set. Directories are
+   324	/// inferred ancestors; matching uses lowercase names unless the query has `/`.
+   325	pub fn search_listed_files(
+   326	    files: impl IntoIterator<Item = String>,
+   327	    query: &str,
+   328	    excluded_paths: &[String],
+   329	    max_results: usize,
+   330	    max_entries: usize,
+   331	) -> WorkspaceFileSearchResult {
+   332	    let needle = query.trim().to_lowercase();
+   333	    let by_path = query.contains('/');
+   334	    let mut entries = BTreeMap::<String, WorkspaceEntryType>::new();
+   335	    let mut listed = 0usize;
+   336	    let mut incomplete = false;
+   337	    'files: for path in files {
+   338	        if listed == max_entries {
+   339	            incomplete = true;
+   340	            break;
+   341	        }
+   342	        listed += 1;
+   343	        let normalized = path.replace('\\', "/").trim_matches('/').to_string();
+   344	        if normalized.is_empty() {
+   345	            continue;
+   346	        }
+   347	        let mut parts: Vec<&str> = normalized.split('/').collect();
+   348	        if parts.iter().any(|part| VCS_NAMES.contains(part)) {
+   349	            continue;
+   350	        }
+   351	        for excluded in excluded_paths {
+   352	            if excluded.contains('/') {
+   353	                if normalized == *excluded || normalized.starts_with(&format!("{excluded}/")) {
+   354	                    continue 'files;
+   355	                }
+   356	            } else if parts.iter().any(|part| part == excluded) {
+   357	                continue 'files;
+   358	            }
+   359	        }
+   360	        let mut insert_match = |path: String, kind: WorkspaceEntryType| {
+   361	            let name = path.rsplit('/').next().unwrap_or(&path);
+   362	            if (if by_path {
+   363	                path.to_lowercase()
+   364	            } else {
+   365	                name.to_lowercase()
+   366	            })
+   367	            .contains(&needle)
+   368	            {
+   369	                entries.insert(path, kind);
+   370	            }
+   371	        };
+   372	        insert_match(normalized.clone(), WorkspaceEntryType::File);
+   373	        while parts.len() > 1 {
+   374	            parts.pop();
+   375	            insert_match(parts.join("/"), WorkspaceEntryType::Directory);
+   376	        }
+   377	    }
+   378	    let mut matches: Vec<_> = entries
+   379	        .into_iter()
+   380	        .map(|(path, kind)| WorkspaceFileSearchMatch { path, kind })
+   381	        .collect();
+   382	    matches.sort_by(|a, b| {
+   383	        let depth = a
+   384	            .path
+   385	            .matches('/')
+   386	            .count()
+   387	            .cmp(&b.path.matches('/').count());
+   388	        depth.then_with(|| a.path.cmp(&b.path))
+   389	    });
+   390	    let truncated = matches.len() > max_results;
+   391	    matches.truncate(max_results);
+   392	    WorkspaceFileSearchResult {
+   393	        matches,
+   394	        truncated,
+   395	        incomplete,
+   396	    }
+   397	}

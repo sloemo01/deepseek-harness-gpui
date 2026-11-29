@@ -1,0 +1,97 @@
+{
+  "lane": "usage-panel-dismiss-residual",
+  "status": "fail",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "integration_central_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "binary_sha256_verified": {
+    "dsh-gpui": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "matches_manifest": true,
+    "mtime_utc": "2026-11-29T05:19:43Z",
+    "manifest_candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+    "verified_at": "2026-11-29T05:21:58Z"
+  },
+  "analysis_window_utc": "2026-11-29T05:20-05:22Z",
+  "validation_mode": "static mechanical oracle/source comparison at exact candidate commit 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 (git show/git grep on immutable commit object), plus binary sha256/mtime freshness verification against /Users/devin/dsh-fleet44-runtime/build-manifest.json. GUI runtime smoke not performed: every open defect and every fixed classification is provable from source wiring (presence/absence of event handlers, state transitions, placement constraints); no runtime observation could contradict them. Same justification accepted in fleet40. Runtime lock /tmp/dsh44-runtime-lock never acquired or stolen because no GUI process was launched.",
+  "fleet40_baseline": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet40-b94d86436/usage-panel-dismiss/result.json",
+  "fleet40_overlap_classification": {
+    "D1_outside_pointer_dismissal": "fixed",
+    "D2_escape_dismissal": "fixed (with minor residual edge cases, see D7)",
+    "D3_sibling_exclusion": "partially fixed / residual-minor (mouse path fixed, keyboard-activation path still diverges)",
+    "D4_placement_clamping_flip_scroll": "residual (unchanged)",
+    "D5_legacy_u115a_dead_implementation": "residual (unchanged, still unwired dead code)"
+  },
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "D4",
+      "severity": "moderate",
+      "classification": "residual",
+      "title": "Panel placement lacks viewport clamping, flip fallbacks, and scroll",
+      "oracle": "packages/client/ui-chat/src/client/chat/stat-dialog.module.css: CSS anchor positioning with position-try fallbacks, viewport insets, max-height with overflow scroll",
+      "rust": "rust/crates/client/ui-chat/src/units/u116b/usage.rs:321-323 fixed absolute bottom 36px left 0 at candidate 2675a9d; no clamping, no flip, no max-height/scroll (grep for max_h/overflow in panel yields nothing)",
+      "repro": "Open usage panel on a turn near the viewport top or with many routes/long content. Rust: panel clips off-screen / overflows. Oracle: flips below trigger or clamps within insets with scrolling.",
+      "changed_since_fleet40": false
+    },
+    {
+      "id": "D3",
+      "severity": "minor",
+      "classification": "residual (downgraded from moderate; mouse path fixed)",
+      "title": "Keyboard activation of a sibling trigger leaves multiple usage panels open",
+      "oracle": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:49-58 document capture-phase click listener closes any open dialog even when a sibling trigger is activated by keyboard (click without pointerdown), so exactly one dialog is ever open",
+      "rust": "usage_open_turns remains a BTreeSet<u32> (main.rs:4503) and apply_turn_usage_gesture (usage.rs:148-174) never evicts siblings; mouse clicks close siblings through CloseOutside but keyboard enter/space activation of another turn's trigger emits no pointer event, so both panels stay open",
+      "repro": "Open usage panel on turn 1 with the mouse. Tab-focus the usage pill on turn 2 and press Enter. Rust: both panels visible. Oracle: turn 1's panel closes as turn 2 opens.",
+      "changed_since_fleet40": true
+    },
+    {
+      "id": "D6",
+      "severity": "minor",
+      "classification": "new (introduced by the D1 fix implementation)",
+      "title": "Trigger press closes the panel at mouse-down time, not click time; press-and-drag-away closes it with no click at all",
+      "oracle": "trigger is inside the root element, so useDismissOnOutsidePointer (useDismissOnOutsidePointer.ts:24-33) does not fire on trigger pointerdown; the panel toggles only on the click event. Pressing the trigger and releasing outside never closes the panel.",
+      "rust": "on_mouse_down_out is attached only to the deferred panel (usage.rs:325-332); the trigger is outside the panel, so a mouse-down on the trigger of an open panel fires CloseOutside immediately at press time. The position-keyed suppression then correctly prevents reopening on the subsequent click, so the net click outcome matches, but (a) the panel visually vanishes during the press rather than on release/click, and (b) press-drag-release-outside closes the panel where the oracle leaves it open.",
+      "repro": "Open usage panel. Press mouse down on its pill and hold: Rust panel disappears immediately (oracle: still open until click completes). Release outside the pill: Rust panel stays closed (oracle: still open).",
+      "changed_since_fleet40": true
+    },
+    {
+      "id": "D7",
+      "severity": "minor",
+      "classification": "residual edge cases of otherwise-fixed D2",
+      "title": "Escape dismissal is unreachable in filtered contexts where the oracle still closes",
+      "oracle": "stat-dialog.ts:44-48 document-level keydown listener closes the dialog on any Escape, regardless of modifiers or focus region",
+      "rust": "escape_key_down (main.rs:9159-9226) reaches close_stats_popover_on_escape only when the press is unmodified (plain), no shortcut modal is active, and shortcut_region is not Terminal: modifier-held Escape (shift/ctrl/alt/platform), composition, held repeat, an active shortcut modal, or terminal-region focus all filter out before the usage-close branch (main.rs:9192-9219)",
+      "repro": "Open usage panel, move focus into the terminal region without a pointerdown outside (keyboard navigation), press Escape: Rust panel stays open. Or press Shift+Escape with transcript focus: Rust panel stays open. Oracle closes in both cases.",
+      "changed_since_fleet40": true
+    }
+  ],
+  "fixed_since_fleet40": [
+    {
+      "id": "D1",
+      "title": "Outside-pointer dismissal now implemented",
+      "evidence": "rust/crates/client/ui-chat/src/units/u116b/usage.rs:325-332 on_mouse_down_out on the deferred panel emits TurnUsageGesture::CloseOutside with the pointer position; usage.rs:168-173 apply_turn_usage_gesture removes the turn from open_turns and records a position-keyed suppression; main.rs:19958-19987 wires the dispatch into shell state with cx.notify(); gpui::deferred(panel).with_priority(1) (usage.rs:334) matches the oracle portal semantics. Position-keyed suppression (usage.rs:126-166) reproduces the oracle's close-then-don't-reopen same-click-sequence behavior and is unit-tested in usage.rs (outside_close_suppresses_only_the_same_trigger_click_sequence, independent_turn_usage_popovers_keep_independent_suppressions)."
+    },
+    {
+      "id": "D2",
+      "title": "Escape dismissal now implemented",
+      "evidence": "main.rs:20447 .capture_key_down(cx.listener(Self::shortcut_key_down)) is a live registered listener (fleet40's dead-code concern resolved); shortcut_key_down routes Escape during capture (main.rs:8973-8975) into escape_key_down, whose branch at main.rs:9219-9224 closes usage panels whenever usage_open_turns is non-empty via close_stats_popover_on_escape (main.rs:7216-7232 clears usage_open_turns and usage_toggle_suppressions, cx.notify())."
+    }
+  ],
+  "passes_reconfirmed": [
+    "detail rows set/order/content exact parity (usage.rs:44-118 turn_usage_detail_rows, unit-tested)",
+    "click toggles open state; position-keyed suppression yields correct same-trigger net behavior",
+    "session switch / session clear paths still clear usage_open_turns (main.rs:10416-10417, 11597-11598)",
+    "trigger geometry, dialog skin, widths, elevation unchanged and still oracle-matching",
+    "MAX_RESIDENT_TURN_TAILS eviction retained (main.rs:19971-19979)"
+  ],
+  "oracle_references": [
+    "packages/client/ui-chat/src/client/chat/stat-dialog.ts:40-58 (useDismissOnOutsidePointer, Escape keydown, capture-phase click)",
+    "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-33 (pointerdown outside root OR portal closes; trigger inside root never counts as outside)",
+    "packages/client/ui-chat/src/client/chat/stat-dialog.module.css (anchor positioning, position-try fallbacks, insets, scroll)",
+    "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx"
+  ],
+  "runtime": {
+    "performed": false,
+    "lock_acquired": false,
+    "justification": "all classifications are source-provable presences/absences of handlers and constraints; GUI interaction could not contradict them"
+  }
+}

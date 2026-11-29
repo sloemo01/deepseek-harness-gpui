@@ -1,0 +1,172 @@
+{
+  "lane": "workspace-rows-icons-visual",
+  "status": "fail",
+  "summary": "Exact candidate static/mechanical revalidation at 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 found 9 remaining row-parity defects. Fleet40 workspace hover display, resting time/pending/pin, radius/right-padding/title-margin, and icon artwork issues are fixed or still passing, but folder active color, chevron geometry/rotation/motion, indentation/top spacing, session paint inset, oracle slot composition, session hover action visibility (display:none), search row geometry, oversized ellipsis glyphs, and drag-marker chevrons remain defective. Fresh manifest binaries were sha256-verified; runtime GUI launch was not performed because the shared runtime lock was continuously owned by other lanes.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/workspace-rows-icons-visual",
+  "defect_count": 9,
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_integration_commit": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "binary": {
+    "manifest": "/Users/devin/dsh-fleet44-runtime/build-manifest.json",
+    "manifest_candidate_commit_match": true,
+    "dsh_sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+    "dsh_gpui_sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+    "hash_verified_at": "2026-11-29T05:29:43Z",
+    "stale_binary_used_as_evidence": false
+  },
+  "runtime": {
+    "attempted": false,
+    "blocked_reason": "/tmp/dsh44-runtime-lock continuously held by other fleet lanes during validation; lock never stolen",
+    "launch_timestamp": "",
+    "screenshot_timestamps": [],
+    "lock_observations": "runtime-lock-observations.log",
+    "prepared_scripts": [
+      "run-runtime.sh",
+      "seed-host.py",
+      "capture-runtime.sh",
+      "mousemove.py"
+    ],
+    "static_failure_independent_of_runtime": true
+  },
+  "counts": {
+    "pass": 5,
+    "fail": 9,
+    "partial": 0
+  },
+  "pass_fail_matrix": [
+    {
+      "id": "icon-artwork-folder-chevron-actions",
+      "status": "pass",
+      "fleet40": "pass-unchanged",
+      "oracle": "packages/client/ui-primitives/src/icons/artwork.ts:28,35,42,85-86,108,117-119",
+      "rust": "rust-generated-icons.rs entries; icon-artwork-comparison.json",
+      "note": "All nine relevant row glyph SVGs and default artwork sizes are byte-identical for regular and medium weights after oracle stroke substitution."
+    },
+    {
+      "id": "folder-open-close-selection",
+      "status": "pass",
+      "fleet40": "pass-unchanged",
+      "oracle": "Rows.tsx:228-230",
+      "rust": "rust-u165c-view.rs:1991-1995",
+      "note": "Expanded workspace rows select folder-open; collapsed rows select folder-close."
+    },
+    {
+      "id": "row-height-leading-slot",
+      "status": "pass",
+      "fleet40": "pass-unchanged",
+      "oracle": "Rows.module.css:111-124,132-140",
+      "rust": "rust-u165c-view.rs:49-52,1319,1343-1355,1931,2001-2010",
+      "note": "32px rows and 16x20 leading slots match."
+    },
+    {
+      "id": "workspace-hover-folder-chevron-action-reveal",
+      "status": "pass",
+      "fleet40": "fixed",
+      "oracle": "Rows.module.css:156-162,266-270; Rows.tsx:231-257",
+      "rust": "rust-u165c-view.rs:1922-1977,2001-2034,2053-2135",
+      "note": "The fleet40 display:none chevron defect is fixed for workspace rows: the folder/chevron swap uses visibility only, and the workspace action strip is render-state-owned while hovered/menu-open. The separate glyph-size mismatch remains below."
+    },
+    {
+      "id": "session-resting-time-pending-pin",
+      "status": "pass",
+      "fleet40": "fixed-in-part",
+      "oracle": "Rows.tsx:650-662; Rows.module.css:219-235,287-297",
+      "rust": "rust-u165c-view.rs:1363-1397",
+      "note": "Compact pending label or relative time is now present, uses 10/16 type with -1px end compensation, and the resting pinned indicator is no longer duplicated by always-visible pin controls. Missing extension slots are counted separately."
+    },
+    {
+      "id": "folder-active-color-rule",
+      "status": "fail",
+      "fleet40": "residual",
+      "oracle": "Rows.tsx:204",
+      "rust": "rust-u165c-view.rs:1996-2000",
+      "note": "Rust still uses group.contains_current || contains_current_descendant. Oracle uses containsCurrentDescendant || (group.expanded && group.containsCurrent), so a collapsed workspace directly containing the current session is incorrectly active-blue in Rust."
+    },
+    {
+      "id": "workspace-action-glyph-geometry",
+      "status": "fail",
+      "fleet40": "changed-newly-visible",
+      "oracle": "Rows.module.css:438-458 requires 24x24 buttons, -4px margins, and direct SVGs at 14x14; Rows.tsx:237-257",
+      "rust": "rust-u165c-view.rs:2053-2135",
+      "note": "Workspace strip order, access gates, 24px boxes, -4px margins, gap 12, and new-chat 14px now match, but the context-menu ellipsis is rendered at 16px (lines 2100 and, for sessions, 1451) instead of the oracle's 14px direct SVG geometry."
+    },
+    {
+      "id": "expanded-chevron-size-color-rotation-motion",
+      "status": "fail",
+      "fleet40": "residual",
+      "oracle": "artwork.ts:42 default triangle-right-fill size 14; Rows.module.css:132-140 slot color tertiary and :164-171 rotate(90deg) with 150ms ease-in-out",
+      "rust": "rust-u165c-view.rs:2022-2031; gpui-api-semantics.txt",
+      "note": "Rust renders the SVG at 16px, colors it caption rather than tertiary, passes raw radians(90.0) (about 116.62 degrees, not 90 degrees), and has no 150ms transition."
+    },
+    {
+      "id": "tree-indentation-first-section-spacing",
+      "status": "fail",
+      "fleet40": "residual",
+      "oracle": "WorkspaceBrowser.tsx:520 depth*12px on the whole group section; WorkspaceBrowser.module.css:467-468 4px only between sibling group sections; :396-400 2px child spacing",
+      "rust": "rust-u165c-view.rs:1774-1780,1818-1835,1936-1938,1325-1327",
+      "note": "Every depth-0 section still gets margin-top 4 including the first, and sessions are rendered at depth+1 even though the oracle sessions inherit the same depth indent variable as their owning section."
+    },
+    {
+      "id": "session-row-base-paint-padding-geometry",
+      "status": "fail",
+      "fleet40": "residual-narrowed",
+      "oracle": "Rows.module.css:1-16 radius-md, transparent 3px inline border, background-clip padding-box, padding 0 8px and start calc(12px-3px+indent); ui-sidebar README/SidebarRoot variable evidence: row padding 12, paint inset 3",
+      "rust": "rust-u165c-view.rs:1323-1328,3140-3144",
+      "note": "Radius, right padding, zero root gap, and title margins were fixed, but Rust has no 3px painted inset/background clip and subtracts focus ring width 2 instead of paint inset 3. Oracle content begins at 12px+indent from the outer row edge (3px border + 9px padding); Rust content begins at 10px+indent and its fill reaches the row edge."
+    },
+    {
+      "id": "oracle-row-slot-composition",
+      "status": "fail",
+      "fleet40": "residual-changed",
+      "oracle": "Rows.tsx:625-628 leading seat when idle, :660 trailing seat, :668-675 contextMenu.button plus sidebar.workspaces.session.row.action slot",
+      "rust": "rust-u165c-view.rs:1340-1355,1363-1551",
+      "note": "Rust hardcodes only activity, archive, and pin. It has no leading or trailing slot seats and no extensible quick-action slot composition, so oracle/plugin-contributed row content cannot appear even if access-gated pin/archive happen to match."
+    },
+    {
+      "id": "session-hover-action-strip-display",
+      "status": "fail",
+      "fleet40": "residual-critical",
+      "oracle": "Rows.module.css:303-324 hover/menu/keyboard focus swaps resting content for actions; Rows.tsx:664-678",
+      "rust": "rust-u165c-view.rs:1402-1415; gpui-api-semantics.txt",
+      "note": "The strip base style is .hidden() (display:none) and hover only sets visibility=Visible. GPUI 0.2.2 .hidden() sets display:none and group_hover refinement cannot restore display, so the session action strip never appears on hover. Keyboard focus-within reveal is also absent."
+    },
+    {
+      "id": "search-result-row-geometry",
+      "status": "fail",
+      "fleet40": "residual",
+      "oracle": "Rows.module.css:32-48,60-109 column flex min-height 48 radius-lg(16), padding 4px 9px after paint inset, workspace+snippet metadata line; Rows.tsx:430-483",
+      "rust": "rust-u165c-view.rs:2856-2995",
+      "note": "Rust still uses an outer center-aligned row with radius-sm(8), px=12, py=6, workspace text beside the title rather than in the oracle metadata line, wrong meta typography/color, and an always-visible unarchive control without the oracle access gate/hover display rule."
+    },
+    {
+      "id": "drag-insert-marker-chevrons",
+      "status": "fail",
+      "fleet40": "residual",
+      "oracle": "Rows.module.css:354-394; browser-styles.client.spec.ts:100-119 two diagonal chevron strokes joined to a 2px rule in a 12px strip",
+      "rust": "rust-u165c-view.rs:1705-1720",
+      "note": "Rust still paints only a 2px bar; the source comment explicitly says the rule carries the marker on its own."
+    }
+  ],
+  "evidence_files": [
+    "evidence.md",
+    "static-matrix.json",
+    "icon-artwork-comparison.json",
+    "icon-artwork-comparison.txt",
+    "gpui-api-semantics.txt",
+    "binary-verification.txt",
+    "integration-evidence.txt",
+    "commands.log",
+    "runtime-lock-observations.log",
+    "rust-u165c-view.rs",
+    "rust-generated-icons.rs",
+    "oracle/",
+    "static_compare.py",
+    "static-auto-checks.json",
+    "static_compare_stdout.json",
+    "compare_icons.py",
+    "build-static-matrix.py"
+  ],
+  "generated_at": "2026-11-29T05:31:15Z"
+}

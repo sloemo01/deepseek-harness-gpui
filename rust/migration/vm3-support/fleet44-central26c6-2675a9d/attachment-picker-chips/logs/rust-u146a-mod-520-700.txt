@@ -1,0 +1,181 @@
+   520	    if mb < 1024. {
+   521	        return format!("{}MB", compact_unit(mb));
+   522	    }
+   523	    format!("{}GB", compact_unit(mb / 1024.))
+   524	}
+   525	
+   526	fn compact_unit(value: f64) -> String {
+   527	    if value < 10. {
+   528	        // JavaScript `toFixed(1)` rounds decimal ties away from zero for the
+   529	        // exactly representable cases used by byte sizes, unlike Rust formatting.
+   530	        let rounded = ((value + f64::EPSILON) * 10.).round() / 10.;
+   531	        format!("{rounded:.1}")
+   532	    } else {
+   533	        value.round().to_string()
+   534	    }
+   535	}
+   536	
+   537	fn trim_number(value: f64) -> String {
+   538	    if value.fract() == 0. {
+   539	        format!("{}", value as i64)
+   540	    } else {
+   541	        format!("{value:.1}")
+   542	    }
+   543	}
+   544	
+   545	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   546	pub enum FileCardState {
+   547	    Uploading,
+   548	    Ready,
+   549	    Error,
+   550	}
+   551	
+   552	/// The status/extension line rendered by a pending-file card.
+   553	pub fn file_card_meta(locale: Locale, name: &str, bytes: f64, state: FileCardState) -> String {
+   554	    match state {
+   555	        FileCardState::Uploading => message(locale, "file.uploading").to_owned(),
+   556	        FileCardState::Error => message(locale, "file.uploadFailed").to_owned(),
+   557	        FileCardState::Ready => {
+   558	            let extension = file_extension(name).to_uppercase();
+   559	            let extension = extension.chars().take(8).collect::<String>();
+   560	            let size = file_size_text(bytes);
+   561	            match (extension.is_empty(), size.is_empty()) {
+   562	                (false, false) => format!("{extension} {size}"),
+   563	                (false, true) => extension,
+   564	                (true, false) => size,
+   565	                (true, true) => String::new(),
+   566	            }
+   567	        }
+   568	    }
+   569	}
+   570	
+   571	/// Loads a Gateway-authorized durable image URL and may expose a cached URL synchronously.
+   572	///
+   573	/// This is the native form of the React `ImageLoader` function-plus-optional-peek
+   574	/// contract. Loading stays single-threaded/UI-local; callers decide which executor
+   575	/// drives the returned future and settle it into [`MessageImageModel`].
+   576	pub trait ImageLoader {
+   577	    fn peek(&self, _attachment: &ImageAttachmentRef) -> Option<String> {
+   578	        None
+   579	    }
+   580	
+   581	    fn load(
+   582	        &self,
+   583	        attachment: ImageAttachmentRef,
+   584	    ) -> LocalBoxFuture<'static, Result<String, anyhow::Error>>;
+   585	}
+   586	
+   587	/// Display box computed for a lone history image.
+   588	#[derive(Clone, Copy, Debug, PartialEq)]
+   589	pub struct SingleFit {
+   590	    pub width: u32,
+   591	    pub height: u32,
+   592	    pub object_position: ObjectPosition,
+   593	}
+   594	
+   595	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   596	pub enum ObjectPosition {
+   597	    CenterTop,
+   598	    LeftCenter,
+   599	    Center,
+   600	}
+   601	
+   602	/// DeepSeek Chat's lone-image rule: long edge 240px, aspect ratio clamped to
+   603	/// `[0.25, 4]`, and never upscaled past the natural dimensions.
+   604	pub fn single_fit(width: u32, height: u32) -> SingleFit {
+   605	    let width = width.max(1) as f32;
+   606	    let height = height.max(1) as f32;
+   607	    let natural = width / height;
+   608	    let ratio = natural.clamp(0.25, 4.);
+   609	    let (box_width, box_height) = if ratio >= 1. {
+   610	        (240., 240. / ratio)
+   611	    } else {
+   612	        (240. * ratio, 240.)
+   613	    };
+   614	    let scale = (width / box_width).min(height / box_height).min(1.);
+   615	    SingleFit {
+   616	        width: ((box_width * scale).round() as u32).max(1),
+   617	        height: ((box_height * scale).round() as u32).max(1),
+   618	        object_position: if natural < 0.25 {
+   619	            ObjectPosition::CenterTop
+   620	        } else if natural > 4. {
+   621	            ObjectPosition::LeftCenter
+   622	        } else {
+   623	            ObjectPosition::Center
+   624	        },
+   625	    }
+   626	}
+   627	
+   628	/// Durable image metadata carried by the attachment domain.
+   629	#[derive(Clone, Debug, PartialEq, Eq)]
+   630	pub struct ImageAttachmentRef {
+   631	    pub attachment_id: String,
+   632	    pub media_type: String,
+   633	    pub bytes: u64,
+   634	    pub width: u32,
+   635	    pub height: u32,
+   636	    pub name: Option<String>,
+   637	}
+   638	
+   639	#[derive(Clone, Debug, PartialEq, Eq)]
+   640	pub struct ImagePreview {
+   641	    pub url: String,
+   642	    pub name: Option<String>,
+   643	    pub width: Option<u32>,
+   644	    pub height: Option<u32>,
+   645	}
+   646	
+   647	/// One gallery entry: a durable admitted reference, or a submission echo's local preview.
+   648	#[derive(Clone, Debug, PartialEq, Eq)]
+   649	pub enum MessageImageSpec {
+   650	    Attachment {
+   651	        attachment: ImageAttachmentRef,
+   652	        label: Option<String>,
+   653	    },
+   654	    Preview(ImagePreview),
+   655	}
+   656	
+   657	/// Stable React key rule shared by native projection and gallery state reconciliation.
+   658	pub fn message_image_key(spec: &MessageImageSpec, index: usize) -> String {
+   659	    let key = match spec {
+   660	        MessageImageSpec::Attachment { attachment, .. } => attachment.attachment_id.as_str(),
+   661	        MessageImageSpec::Preview(preview) => preview.url.as_str(),
+   662	    };
+   663	    format!("{key}:{index}")
+   664	}
+   665	
+   666	impl MessageImageSpec {
+   667	    pub fn dimensions(&self) -> Option<(u32, u32)> {
+   668	        match self {
+   669	            Self::Attachment { attachment, .. } => Some((attachment.width, attachment.height)),
+   670	            Self::Preview(preview) => Some((preview.width?, preview.height?)),
+   671	        }
+   672	    }
+   673	
+   674	    pub fn label<'a>(&'a self, fallback: &'a str) -> &'a str {
+   675	        match self {
+   676	            Self::Attachment { attachment, label } => label
+   677	                .as_deref()
+   678	                .or(attachment.name.as_deref())
+   679	                .unwrap_or(fallback),
+   680	            Self::Preview(preview) => preview.name.as_deref().unwrap_or(fallback),
+   681	        }
+   682	    }
+   683	
+   684	    pub fn file_name<'a>(&'a self) -> Option<&'a str> {
+   685	        match self {
+   686	            Self::Attachment { attachment, .. } => attachment.name.as_deref(),
+   687	            Self::Preview(preview) => preview.name.as_deref(),
+   688	        }
+   689	    }
+   690	
+   691	    fn preview_url(&self) -> Option<&str> {
+   692	        match self {
+   693	            Self::Preview(preview) => Some(&preview.url),
+   694	            Self::Attachment { .. } => None,
+   695	        }
+   696	    }
+   697	
+   698	    fn durable_media_type(&self) -> Option<&str> {
+   699	        match self {
+   700	            Self::Attachment { attachment, .. } => Some(&attachment.media_type),

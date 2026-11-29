@@ -1,0 +1,14 @@
+   405	                    }),
+   406	                    _ => {}
+   407	                }
+   408	            }
+   409	        }
+   410	    }
+   411	    group.flush(&mut out, lang);
+   412	    if let Some(p) = &snapshot.streaming {
+   413	        push_blocks(&mut out, u64::MAX, &p.blocks, true, lang);
+   414	    }
+   415	    mark_user_action_visibility(&mut out);
+   416	    out
+   417	}
+   418	

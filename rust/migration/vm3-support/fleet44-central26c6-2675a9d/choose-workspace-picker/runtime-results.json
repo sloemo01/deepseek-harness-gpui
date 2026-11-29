@@ -1,0 +1,158 @@
+{
+  "binaries": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T05:19:42.987199+00:00",
+      "mtime_epoch": 1795929582.9871986,
+      "path": "/Users/devin/dsh-fleet44-runtime/dsh",
+      "sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+      "sha256_matches": true,
+      "size": 59587392
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T05:19:43.028807+00:00",
+      "mtime_epoch": 1795929583.028807,
+      "path": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+      "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+      "sha256_matches": true,
+      "size": 57649424
+    }
+  },
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "fatal": "gui ('metrics', <Popen: returncode: None args: ['/Users/devin/dsh-fleet44-runtime/dsh-gpui']>): Traceback (most recent call last):\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/choose-workspace-picker/macgui.py\", line 46, in <module>\n    if __name__=='__main__': main()\n                             ^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/choose-workspace-picker/macgui.py\", line 42, in main\n    elif cmd=='metrics': print(','.join(map(str,window_metrics(int(sys.argv[2])))))\n                                                               ^^^^^^^^^^^^^^^^\nValueError: invalid literal for int() with base 10: \"<Popen: returncode: None args: ['/Users/devin/dsh-fleet44-runtime/dsh-gpui']>\"",
+  "finalized_at": "2026-11-29T05:36:30.729774Z",
+  "finished_utc": "2026-11-29T05:32:24.323673Z",
+  "harness_attempts": [
+    {
+      "attempt": 1,
+      "driver_pid": 31380,
+      "failure": "harness driver passed the Popen object rather than pid to region metrics after the full screenshot; process tree killed and lock released at 2026-11-29T05:32:24.323561Z",
+      "first_screenshot": "01-initial-hero.png",
+      "first_screenshot_sha256": "1cda4839b9157b663387cd2b8711ffa98d24e38e04e4bb54d238a57d6e2e1119",
+      "first_screenshot_taken_at": "2026-11-29T05:32:23.444875Z",
+      "gpui_pid": 50980,
+      "launch_timestamp": "2026-11-29T05:32:12.371620Z",
+      "lock_acquired_at": "2026-11-29T05:32:12.021377Z",
+      "lock_owner": "lane=choose-workspace-picker pid=31380",
+      "note": "screenshot also showed Preview Notice because the initial harness seed copied settings only under HOME; backend settings were project-local in this launch arrangement",
+      "seed": "ok"
+    },
+    {
+      "attempt": 2,
+      "driver_pid": 51710,
+      "state": "killed while waiting before lock acquisition; harness updated to seed project/desktop-backend/settings.json"
+    },
+    {
+      "attempt": 3,
+      "driver_pid": 55656,
+      "lock_stolen": false,
+      "state": "killed while waiting before lock acquisition at approximately 2026-11-29T05:36Z; /tmp/dsh44-runtime-lock repeatedly owned by other fleet44 lanes, especially streaming-autoscroll-residual"
+    }
+  ],
+  "launch_timestamp": "2026-11-29T05:32:12.371620Z",
+  "manifest_candidate_matches": true,
+  "runtime_evidence_limitation": "exact fresh binary launched once and seed succeeded, but interaction stopped on a harness-driver metrics bug before picker interactions; the corrected driver never reacquired the shared lock before the lane cutoff. No picker runtime screenshot is used as proof or disproof of any defect.",
+  "runtime_final_state": "incomplete_lock_contended",
+  "screenshots": [],
+  "seed_events": [
+    {
+      "runId": "13ede5b6-4017-4a01-8e95-808a787ecfde",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:65351"
+    }
+  ],
+  "seed_rpc": {
+    "session/create blank": {
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "fleet44-picker-blank"
+        }
+      },
+      "rpcId": "seed-session-blank",
+      "type": "server-response"
+    },
+    "workspace/create alpha": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T05:32:12.131Z",
+            "path": "/private/tmp/dsh44-choose-workspace-picker-runtime/workspaces/alpha",
+            "sessionIds": [],
+            "title": "alpha",
+            "updatedAt": "2026-11-29T05:32:12.131Z",
+            "workspaceId": "89a40e04-2952-4193-b558-a73c64691996"
+          }
+        }
+      },
+      "rpcId": "seed-alpha",
+      "type": "server-response"
+    },
+    "workspace/create beta": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T05:32:12.141Z",
+            "path": "/private/tmp/dsh44-choose-workspace-picker-runtime/workspaces/beta",
+            "sessionIds": [],
+            "title": "beta",
+            "updatedAt": "2026-11-29T05:32:12.141Z",
+            "workspaceId": "db91e440-234f-4875-baf0-b082c2e550b5"
+          }
+        }
+      },
+      "rpcId": "seed-beta",
+      "type": "server-response"
+    },
+    "workspace/create one/Shared": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T05:32:12.148Z",
+            "path": "/private/tmp/dsh44-choose-workspace-picker-runtime/workspaces/one/Shared",
+            "sessionIds": [],
+            "title": "Shared",
+            "updatedAt": "2026-11-29T05:32:12.148Z",
+            "workspaceId": "6616f40a-e14e-455f-adfd-db3eaa28b379"
+          }
+        }
+      },
+      "rpcId": "seed-one-Shared",
+      "type": "server-response"
+    },
+    "workspace/create two/Shared": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T05:32:12.153Z",
+            "path": "/private/tmp/dsh44-choose-workspace-picker-runtime/workspaces/two/Shared",
+            "sessionIds": [],
+            "title": "Shared",
+            "updatedAt": "2026-11-29T05:32:12.153Z",
+            "workspaceId": "197544a6-128e-4c31-b0a7-6c02f71fd0c7"
+          }
+        }
+      },
+      "rpcId": "seed-two-Shared",
+      "type": "server-response"
+    }
+  },
+  "seed_status": "ok",
+  "seed_url": "http://127.0.0.1:65351",
+  "started_utc": "2026-11-29T05:25:04.943718Z",
+  "steps": {
+    "process_poll_after_10s": null
+  },
+  "temp_removed": true
+}

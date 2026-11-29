@@ -1,0 +1,46 @@
+   250	/**
+   251	 * Add the effective Desktop palette to a Platform authorization URL so the
+   252	 * login page opens in the application's theme. `system` resolves through
+   253	 * `nativeTheme.shouldUseDarkColors`, which follows the theme source the
+   254	 * application preload publishes.
+   255	 * @param authorizeUrl - validated Platform authorization URL.
+   256	 * @returns the authorization URL carrying `theme=light` or `theme=dark`.
+   257	 */
+   258	function platformLoginUrl(authorizeUrl: string): string {
+   259	  const url = new URL(authorizeUrl)
+   260	  url.searchParams.set('theme', nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
+   261	  return url.href
+   262	}
+   263	
+   264	function createWindow(preload: string, show = false, primary = false): BrowserWindow {
+   265	  const window = new BrowserWindow({
+   266	    width: 1280,
+   267	    height: 820,
+   268	    minWidth: 520,
+   269	    minHeight: 600,
+   270	    show,
+   271	    ...(process.platform === 'win32' && primary ? {
+   272	      backgroundColor: chromeFallbackFill(),
+   273	      titleBarStyle: 'hidden' as const,
+   274	      titleBarOverlay: { height: WINDOWS_TITLEBAR_HEIGHT, color: chromeFallbackFill(),
+   275	        symbolColor: nativeTheme.shouldUseDarkColors ? '#f9fafb' : '#0f1115' },
+   276	    } : {}),
+   277	    // hiddenInset places traffic lights inside the sidebar; sidebar vibrancy
+   278	    // needs a transparent window background to show through the page.
+   279	    ...(process.platform === 'darwin' ? {
+   280	      titleBarStyle: 'hiddenInset' as const,
+   281	      trafficLightPosition: { x: 16, y: 18 },
+   282	      vibrancy: 'sidebar' as const,
+   283	      // 'active' keeps the vibrancy material stable when the window blurs;
+   284	      // 'followWindow' washes the sidebar out behind an unfocused window.
+   285	      visualEffectState: 'active' as const,
+   286	      backgroundColor: '#00000000',
+   287	    } : {}),
+   288	    webPreferences: {
+   289	      preload,
+   290	      nodeIntegration: false,
+   291	      contextIsolation: true,
+   292	      sandbox: true,
+   293	      webSecurity: true,
+   294	      webviewTag: primary,
+   295	      devTools: true,

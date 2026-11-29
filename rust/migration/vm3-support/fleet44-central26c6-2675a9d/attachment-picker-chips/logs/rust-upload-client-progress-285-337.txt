@@ -1,0 +1,53 @@
+   285	            let name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
+   286	                .map_err(FileUploadClientError::transport)?;
+   287	            let value = reqwest::header::HeaderValue::from_str(value)
+   288	                .map_err(FileUploadClientError::transport)?;
+   289	            headers.insert(name, value);
+   290	        }
+   291	
+   292	        let (stream, total) = match request.body {
+   293	            FileUploadBody::Blob(bytes) => {
+   294	                let total = bytes.len() as u64;
+   295	                (byte_stream_from_bytes(bytes), Some(total))
+   296	            }
+   297	            FileUploadBody::Stream(stream) => (stream, None),
+   298	        };
+   299	        let stream = report_progress(stream, request.on_progress, total);
+   300	        let body = reqwest::Body::wrap_stream(stream.map(|item| {
+   301	            item.map_err(|error| -> Box<dyn std::error::Error + Send + Sync> { Box::new(error) })
+   302	        }));
+   303	        let send = self.client.post(url).headers(headers).body(body).send();
+   304	        let response = if let Some(signal) = request.signal {
+   305	            tokio::select! {
+   306	                response = send => response.map_err(FileUploadClientError::transport)?,
+   307	                () = signal.cancelled() => return Err(FileUploadClientError::abort()),
+   308	            }
+   309	        } else {
+   310	            send.await.map_err(FileUploadClientError::transport)?
+   311	        };
+   312	        let status = response.status().as_u16();
+   313	        let body = response
+   314	            .text()
+   315	            .await
+   316	            .map_err(FileUploadClientError::transport)?;
+   317	        Ok(FileUploadResponse { status, body })
+   318	    }
+   319	}
+   320	
+   321	fn report_progress(
+   322	    stream: ByteStream,
+   323	    on_progress: Option<ProgressCallback>,
+   324	    total: Option<u64>,
+   325	) -> ByteStream {
+   326	    let Some(on_progress) = on_progress else {
+   327	        return stream;
+   328	    };
+   329	    let mut loaded = 0_u64;
+   330	    Box::pin(stream.map(move |item| {
+   331	        item.map(|chunk| {
+   332	            loaded = loaded.saturating_add(chunk.len() as u64);
+   333	            on_progress(FileUploadProgress { loaded, total });
+   334	            chunk
+   335	        })
+   336	    }))
+   337	}

@@ -1,0 +1,1 @@
+python3 -c 'print("X"*64100)'; printf '\nMARKERS\nPWD='; pwd; printf '\nDSH_ENV_BEGIN\n'; env | grep '^DSH_' | sort; printf 'DSH_ENV_END\n'

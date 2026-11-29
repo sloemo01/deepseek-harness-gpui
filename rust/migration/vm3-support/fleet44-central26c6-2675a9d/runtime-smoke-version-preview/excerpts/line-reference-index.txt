@@ -1,0 +1,7 @@
+rust welcome_view.rs:214-240 Continue button; 241-294 card/scroll/content; 295-329 mask+overlay; 300-314 opacity animation; 150-190 key handling
+rust welcome.rs:139-178 acknowledge writes exact version and verifies recovered state
+rust main.rs:8221-8253 mounts u155c WelcomeNotice; 8381-8447 coordinates onboarding; 20711+ overlay render seat
+oracle WelcomeNotice.tsx:57-75 exact paragraphs/error/Continue; OnboardingModal.module.css:1-33 width/max-height/padding/scroll; ui-primitives Modal.module.css:24-56 mask/dialog 200ms opacity animation
+oracle cli bin.ts:27-29 runtime version passed; args.ts:146-155 commander .version; app-boot package.json:4 0.2.3-alpha.2
+rust apps/dsh/src/config.rs:71-103 parses only profile/patch/help and errors without profile; no -V/--version arm
+rust apps/dsh/Cargo.toml:1-10 binary dsh path src/main.rs; rust/apps/cli is library dsh-app-cli, so its parse_dsh_args implementation is not the shipped dsh binary entrypoint

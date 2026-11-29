@@ -1,0 +1,141 @@
+{
+  "lane": "stop-click-cancel-residual",
+  "status": "fail",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "central_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "typescript_oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T05:37:29.237662Z",
+  "binary_built_at": "2026-11-29T05:19:43.209565+00:00",
+  "binary_verification": {
+    "dsh": {
+      "manifest": {
+        "mtime": "2026-11-29T05:19:42.987199+00:00",
+        "sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+        "size": 59587392
+      },
+      "mtime_epoch": 1795929582.9871986,
+      "path": "/Users/devin/dsh-fleet44-runtime/dsh",
+      "sha256": "a37345d308c8de33e8280e50be7862c7449b991772f69f7cf17903777cf1ce53",
+      "sha256_matches": true,
+      "size": 59587392,
+      "size_matches": true
+    },
+    "dsh-gpui": {
+      "manifest": {
+        "mtime": "2026-11-29T05:19:43.028807+00:00",
+        "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+        "size": 57649424
+      },
+      "mtime_epoch": 1795929583.028807,
+      "path": "/Users/devin/dsh-fleet44-runtime/dsh-gpui",
+      "sha256": "da3cb785c40331299c8a8946dd4fb9fe34004e8a8d6d500fda4733c1130b88f8",
+      "sha256_matches": true,
+      "size": 57649424,
+      "size_matches": true
+    },
+    "exact_commit_matches": true,
+    "manifest_built_at": "2026-11-29T05:19:43.209565+00:00",
+    "manifest_candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1"
+  },
+  "defect_count": 1,
+  "defects": [
+    {
+      "id": "SCC-1",
+      "fleet40_overlap": "residual",
+      "severity": "user-visible failure-reporting defect",
+      "title": "Stop/cancel failures still bypass the InputBar promptError toast and are rendered as permanent transcript error rows",
+      "exact_candidate_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:625-631 writes object-state promptError on cancellation failure",
+        "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:54-75 ports the oracle promptError copy but rust/apps contains no prompt_error/promptError consumer",
+        "rust/apps/dsh-gpui/src/main.rs:13360-13369 stores cancellation failure in runtime.error",
+        "rust/apps/dsh-gpui/src/main.rs:18887-18888 hardcodes InputBarFacts notice/toast to None",
+        "rust/apps/dsh-gpui/src/main.rs:19779-19783 renders runtime.error as transcript Row::Error"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71 reads session.promptError",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:124-141 derives the toast copy",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:439-447 renders keyed Toast",
+        "packages/client/ui-conversation/src/client/apply.ts:262-266 swallows cancel rejection because promptError is the surface",
+        "packages/client/ui-conversation/src/client/service.ts:553-558 states cancel failures land in promptError"
+      ],
+      "reproduction": [
+        "Open a live ordinary session in GPUI and start a turn.",
+        "Make session cancel fail or be rejected (for example a writer-held/session-in-use backend failure or an injected host cancellation failure).",
+        "Click the composer square Stop control.",
+        "Oracle expectation: the composer shows the transient promptError toast, including special session-in-use copy when applicable; no durable transcript error row is synthesized by the shell.",
+        "Candidate actual by exact-source routing: the failure is assigned to runtime.error and rendered as Row::Error in the transcript; InputBarFacts.toast is always None, so the ported promptError surface cannot appear."
+      ],
+      "validation": "proven statically at exact candidate; runtime surface reproduction was inconclusive because fleet runtime lock interference prevented a clean measurement",
+      "status": "open"
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "check": "runtime binary manifest exactness and sha256/mtime freshness",
+      "result": "pass",
+      "evidence": "binary-verification.json; built_at 2026-11-29T05:19:43.209565+00:00"
+    },
+    {
+      "check": "Rust InputBar primary-stop derivation mechanically matches oracle shape",
+      "result": "pass-static",
+      "evidence": "rust input_bar.rs:179-197 vs oracle InputBar.tsx:376-384"
+    },
+    {
+      "check": "Rust primary click emits Stop when primary_stops",
+      "result": "pass-static",
+      "evidence": "rust input_bar.rs:725-742 vs oracle InputBar.tsx:395-398"
+    },
+    {
+      "check": "Cancel operation preserves queued inbox work",
+      "result": "pass-static",
+      "evidence": "session.rs:608-633, commands.rs:858-880, live.rs:297-301, agent/live.rs:980-1008 and preserving unit test live.rs:1549-1557; oracle session.ts:371-388 and commands.ts:523-541"
+    },
+    {
+      "check": "Cancellation failure uses composer promptError toast rather than transcript error row",
+      "result": "fail",
+      "defect": "SCC-1",
+      "evidence": "main.rs:13360-13369, 18887-18888, 19779-19783"
+    },
+    {
+      "check": "Live streaming Stop click cancellation",
+      "result": "inconclusive-runtime-blocked",
+      "evidence": "run1 invalid timing: first turn completed before queue insertion; run2 aborted after foreign runtime-lock acquisition during measurement"
+    },
+    {
+      "check": "Live queue preservation after Stop",
+      "result": "inconclusive-runtime-blocked",
+      "evidence": "session-analysis.json and runtime-interference.log"
+    },
+    {
+      "check": "Live UI reset after cancellation",
+      "result": "inconclusive-runtime-blocked",
+      "evidence": "invalid-* screenshots are audit artifacts only, not valid cancellation evidence"
+    }
+  ],
+  "runtime": {
+    "fresh_binaries_used": true,
+    "launch_attempts": [
+      {
+        "attempt": "run1",
+        "launched": true,
+        "valid_for_cancellation": false,
+        "reason": "Prompt finished in about 4.5 seconds because the model abbreviated despite the instruction; second prompt was inserted only after turn 1 completion. No cancellation occurred."
+      },
+      {
+        "attempt": "run2",
+        "launched": true,
+        "valid_for_cancellation": false,
+        "reason": "Another fleet lane acquired /tmp/dsh44-runtime-lock while this lane still owned the boot/measurement. The app tree was killed before relying on any GUI interaction."
+      }
+    ],
+    "interference": "runtime-interference.log",
+    "audit_screenshots": "invalid-01-initial.png through invalid-07-final-ui-reset.png are retained only as invalid/contaminated audit artifacts and are not pass/fail evidence"
+  },
+  "files": {
+    "commands": "commands.txt",
+    "static_extracts": "static/",
+    "session_analysis": "session-analysis.json",
+    "events_excerpt": "session-events-excerpt.txt",
+    "artifact_hashes": "artifact-hashes.json"
+  }
+}

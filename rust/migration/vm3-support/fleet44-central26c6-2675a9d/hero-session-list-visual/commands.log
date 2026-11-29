@@ -1,0 +1,12 @@
+# Exact command families used (validation/evidence only; no product edits, builds, tests, commits, pushes, or branch switches)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/hero-session-list-visual
+cat /Users/devin/dsh-fleet44-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet44-runtime/dsh /Users/devin/dsh-fleet44-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness-gpui show 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<path> | nl -ba | sed -n <exact ranges>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <patterns> 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- <paths>
+nl -ba /Users/devin/repos/deepseek-harness/<oracle-path> | sed -n <exact ranges>
+./extract-static.sh
+./compare-icons.py > logs/icon-comparison.json
+./run-runtime.sh  # exited 2 before any process launch because /tmp/dsh44-runtime-lock was owned by another lane

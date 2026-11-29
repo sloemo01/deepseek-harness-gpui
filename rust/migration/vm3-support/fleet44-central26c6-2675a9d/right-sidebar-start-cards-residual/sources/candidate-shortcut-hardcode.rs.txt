@@ -1,0 +1,11 @@
+16227:             let shortcut_modifier = if platform == Platform::MacOs {
+16228:                 "⌃"
+16229:             } else {
+16230:                 "Ctrl"
+16231:             };
+16232:             let files_shortcut_keys: Vec<&str> = if platform == Platform::MacOs {
+16233:                 vec!["⌥", "⌘", "P"]
+16234:             } else {
+16235:                 vec!["Ctrl", "Alt", "P"]
+16236:             };
+16237:             if !self

@@ -1,0 +1,108 @@
+--- rust/apps/dsh-gpui/src/main.rs:6493-6540 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+  6493	    fn project_permission_session_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+  6494	        let Some(current) = self.permission_session_current(cx) else {
+  6495	            return;
+  6496	        };
+  6497	        let catalog = self.permission_directory.value().cloned();
+  6498	        let locale = cx.global::<Catalog>().locale();
+  6499	        self.permission_session_picker.update(cx, |picker, cx| {
+  6500	            picker.project(
+  6501	                catalog,
+  6502	                PermissionSurface::Session {
+  6503	                    current,
+  6504	                    locked,
+  6505	                    compact: false,
+  6506	                },
+  6507	                locale,
+  6508	                cx,
+  6509	            );
+  6510	        });
+  6511	    }
+  6512	
+  6513	    /// Session picks use the oracle's existing `/permission <preset>` command
+  6514	    /// writer rather than the settings mutation path used by the general
+  6515	    /// settings row.
+  6516	    fn select_session_permission_preset(
+  6517	        &mut self,
+  6518	        mutation: PermissionMutation,
+  6519	        cx: &mut Context<Self>,
+  6520	    ) {
+  6521	        let Some(session) = self.runtime.read(cx).session.clone() else {
+  6522	            self.permission_session_picker.update(cx, |picker, cx| {
+  6523	                picker.settle(&mutation, cx);
+  6524	            });
+  6525	            return;
+  6526	        };
+  6527	        let picker_entity = self.permission_session_picker.clone();
+  6528	        let runtime_entity = self.runtime.clone();
+  6529	        cx.spawn(async move |_, cx| {
+  6530	            let result = session
+  6531	                .command(format!("/permission {}", mutation.preset))
+  6532	                .await;
+  6533	            let failure = match result {
+  6534	                Ok(true) => None,
+  6535	                Ok(false) => Some("the host offers no /permission command".to_owned()),
+  6536	                Err(error) => Some(format!("{}: {}", error.code, error.message)),
+  6537	            };
+  6538	            let _ = picker_entity.update(cx, |picker, cx| {
+  6539	                picker.settle(&mutation, cx);
+  6540	            });
+--- rust/apps/dsh-gpui/src/main.rs:17698-17755 @ 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+ 17698	        if self.settings_loading {
+ 17699	            col = col.child(
+ 17700	                div()
+ 17701	                    .py(px(8.0))
+ 17702	                    .text_size(px(13.0))
+ 17703	                    .text_color(p.alias_label_secondary)
+ 17704	                    .child(cx.t(ns::COMMON, "loading")),
+ 17705	            );
+ 17706	        }
+ 17707	        if self.settings_error.is_some() {
+ 17708	            col = col.child(
+ 17709	                div()
+ 17710	                    .py(px(8.0))
+ 17711	                    .text_size(px(13.0))
+ 17712	                    .text_color(p.alias_state_error_primary)
+ 17713	                    .child(cx.t(ns::COMMON, "load.failed")),
+ 17714	            );
+ 17715	        }
+ 17716	
+ 17717	        let permission_unavailable =
+ 17718	            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
+ 17719	        if !permission_unavailable {
+ 17720	            col = col.child(self.permission_picker.clone());
+ 17721	            let mut permission_error = self
+ 17722	                .permission_descriptor_error
+ 17723	                .clone()
+ 17724	                .or_else(|| self.permission_directory.failure().cloned())
+ 17725	                .or_else(|| self.permission_error.clone());
+ 17726	            if permission_error.is_none()
+ 17727	                && let Some(catalog) = self.permission_directory.value()
+ 17728	            {
+ 17729	                let configured = self
+ 17730	                    .setting("permission", "defaultPreset")
+ 17731	                    .and_then(Value::as_str);
+ 17732	                let revision = self
+ 17733	                    .settings_values
+ 17734	                    .get("permission")
+ 17735	                    .and_then(|namespace| namespace.get("revision"))
+ 17736	                    .and_then(Value::as_u64)
+ 17737	                    .unwrap_or(0);
+ 17738	                if catalog
+ 17739	                    .default_choices(configured, revision, self.settings_writable)
+ 17740	                    .is_err()
+ 17741	                {
+ 17742	                    permission_error =
+ 17743	                        Some("permission catalog does not advertise its current default".into());
+ 17744	                }
+ 17745	            }
+ 17746	            if let Some(error) = permission_error {
+ 17747	                col = col.child(
+ 17748	                    div()
+ 17749	                        .py(px(6.0))
+ 17750	                        .text_size(px(12.0))
+ 17751	                        .line_height(px(18.0))
+ 17752	                        .text_color(p.alias_label_tertiary)
+ 17753	                        .child(Self::bounded_text(&error, 240)),
+ 17754	                );
+ 17755	            }

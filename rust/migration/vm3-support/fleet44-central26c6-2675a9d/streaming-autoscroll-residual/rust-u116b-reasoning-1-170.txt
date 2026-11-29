@@ -1,0 +1,170 @@
+     1	//! Assistant reasoning disclosure from `ReasoningRow.tsx`.
+     2	
+     3	use dsh_ui_prelude::gpui::{
+     4	    AnyElement, App, ElementId, IntoElement, ParentElement, Styled, div, px,
+     5	};
+     6	use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+     7	
+     8	use crate::units::u115a::format::reasoning_text;
+     9	use crate::units::u115a::locale::t;
+    10	use crate::units::u115a::markdown_view::compact_markdown_document;
+    11	use crate::units::u116b::controls::{RowCallback, action_control};
+    12	use dsh_client_ui_primitives::units::u131b::text_shimmer;
+    13	
+    14	/// First physical line, without trimming.
+    15	pub fn first_line(text: &str) -> &str {
+    16	    match text.find('\n') {
+    17	        Some(newline) => &text[..newline],
+    18	        None => text,
+    19	    }
+    20	}
+    21	
+    22	fn blank_paragraph_separator(text: &str, from: usize) -> Option<(usize, usize)> {
+    23	    let bytes = text.as_bytes();
+    24	    let mut start = from;
+    25	    while start < bytes.len() {
+    26	        let first_end = if bytes[start] == b'\n' {
+    27	            start + 1
+    28	        } else if bytes[start] == b'\r' && bytes.get(start + 1) == Some(&b'\n') {
+    29	            start + 2
+    30	        } else {
+    31	            start += 1;
+    32	            continue;
+    33	        };
+    34	        let mut cursor = first_end;
+    35	        let mut repeats = 0usize;
+    36	        loop {
+    37	            let mut end = cursor;
+    38	            while matches!(bytes.get(end), Some(&byte) if byte == b'\t' || byte == b' ') {
+    39	                end += 1;
+    40	            }
+    41	            if bytes.get(end) == Some(&b'\n') {
+    42	                cursor = end + 1;
+    43	                repeats += 1;
+    44	            } else if bytes.get(end) == Some(&b'\r') && bytes.get(end + 1) == Some(&b'\n') {
+    45	                cursor = end + 2;
+    46	                repeats += 1;
+    47	            } else {
+    48	                break;
+    49	            }
+    50	        }
+    51	        if repeats > 0 {
+    52	            return Some((start, cursor));
+    53	        }
+    54	        start += 1;
+    55	    }
+    56	    None
+    57	}
+    58	
+    59	/// First line of the latest paragraph whose first line has completed.
+    60	///
+    61	/// This is the streaming preview rule in the TypeScript row. Paragraph
+    62	/// separators are two or more line breaks and may carry horizontal whitespace
+    63	/// on their blank lines. Only non-empty trimmed first lines advance the summary.
+    64	pub fn latest_completed_paragraph_first_line(text: &str) -> String {
+    65	    let mut summary = String::new();
+    66	    let mut paragraph_start = 0usize;
+    67	    let mut search_from = 0usize;
+    68	    loop {
+    69	        let next = blank_paragraph_separator(text, search_from);
+    70	        let paragraph_end = match next {
+    71	            Some((start, _end)) => {
+    72	                // The source regex asks for the first `\n` inside the matched
+    73	                // separator; for CRLF that index is one after the `\r`.
+    74	                start + usize::from(text.as_bytes().get(start) == Some(&b'\r'))
+    75	            }
+    76	            None => text.len(),
+    77	        };
+    78	        if let Some(relative_newline) = text[paragraph_start..].find('\n') {
+    79	            let newline = paragraph_start + relative_newline;
+    80	            if newline <= paragraph_end {
+    81	                let candidate = text[paragraph_start..newline].trim();
+    82	                if !candidate.is_empty() {
+    83	                    summary.clear();
+    84	                    summary.push_str(candidate);
+    85	                }
+    86	            }
+    87	        }
+    88	        let Some((_start, end)) = next else {
+    89	            return summary;
+    90	        };
+    91	        paragraph_start = end;
+    92	        search_from = end;
+    93	    }
+    94	}
+    95	
+    96	/// Prepared reasoning-row state independent of the widget toolkit.
+    97	#[derive(Clone, Debug, PartialEq, Eq)]
+    98	pub struct ReasoningRowModel {
+    99	    pub raw_text: String,
+   100	    pub text: String,
+   101	    pub running: bool,
+   102	    pub expanded: bool,
+   103	    pub hidden: bool,
+   104	    pub summary: String,
+   105	    pub preview: bool,
+   106	}
+   107	
+   108	/// Apply the exact preparation, hidden-signature, summary, and preview rules.
+   109	pub fn reasoning_row_model(
+   110	    raw_text: impl Into<String>,
+   111	    running: bool,
+   112	    expanded: bool,
+   113	    settled_reasoning_preview: bool,
+   114	) -> ReasoningRowModel {
+   115	    let raw_text = raw_text.into();
+   116	    let text = reasoning_text(&raw_text).to_owned();
+   117	    let hidden = text != raw_text && text.trim().is_empty();
+   118	    let summary_text = if running {
+   119	        latest_completed_paragraph_first_line(&text)
+   120	    } else {
+   121	        first_line(&text).to_owned()
+   122	    };
+   123	    let summary = summary_text.replace("**", "");
+   124	    let preview = !expanded && !summary.is_empty() && (running || settled_reasoning_preview);
+   125	    ReasoningRowModel {
+   126	        raw_text,
+   127	        text,
+   128	        running,
+   129	        expanded,
+   130	        hidden,
+   131	        summary,
+   132	        preview,
+   133	    }
+   134	}
+   135	
+   136	/// Render the reasoning disclosure. `expanded_body` is the already-composed
+   137	/// reasoning body slot; when absent and the row is expanded, the unit falls
+   138	/// back to the package's native Markdown projection of the prepared text.
+   139	pub fn render_reasoning_row(
+   140	    key: &str,
+   141	    model: &ReasoningRowModel,
+   142	    _text_interaction_source: bool,
+   143	    expanded_body: Option<AnyElement>,
+   144	    toggle: RowCallback,
+   145	    locale: Locale,
+   146	    cx: &App,
+   147	) -> AnyElement {
+   148	    if model.hidden {
+   149	        return div().into_any_element();
+   150	    }
+   151	    let palette = cx.theme().palette;
+   152	    // `DisclosureRow.module.css` keeps one tertiary row color in every state;
+   153	    // the running state reads through the shimmer rather than a hue change.
+   154	    let header_color = palette.alias_label_tertiary;
+   155	    // DisclosureRow chrome: 24px+delta row, secondary-tier title at 24px+delta
+   156	    // line height (`DisclosureRow.module.css` `.row`/`.title`).
+   157	    let delta = cx.theme().typography.delta();
+   158	    let mut header = div()
+   159	        .flex()
+   160	        .flex_row()
+   161	        .items_center()
+   162	        .gap(px(6.0))
+   163	        .h(px(24.0 + delta))
+   164	        .overflow_hidden()
+   165	        .text_size(px(cx.theme().typography.secondary_size()))
+   166	        .line_height(px(24.0 + delta))
+   167	        .text_color(header_color)
+   168	        .child(
+   169	            div().flex_none().child(
+   170	                icon(if model.expanded {

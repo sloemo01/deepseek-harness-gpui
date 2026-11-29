@@ -1,0 +1,156 @@
+{
+  "lane": "thinking-rows-residual",
+  "generated_at": "2026-11-29T05:27:12.894005+00:00",
+  "candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "summary": {
+    "defect_count": 9,
+    "pass_count": 4,
+    "fleet40_fixed": 0,
+    "fleet40_residual": 9,
+    "fleet40_stale": 0,
+    "new_defects": 0
+  },
+  "checks": [
+    {
+      "id": "FRESH",
+      "surface": "binary freshness",
+      "status": "pass",
+      "evidence": "binary-verification.json sha256/size match manifest for dsh and dsh-gpui"
+    },
+    {
+      "id": "P1",
+      "surface": "pure reasoning text/summary preparation",
+      "status": "pass",
+      "fleet40_overlap": "still passing",
+      "evidence": "mechanical-pure-helper-results.json: 5,911 paragraph cases plus signature corpus, zero mismatches",
+      "oracle": "ReasoningRow.tsx:12-33; reasoning-text.ts:8-24",
+      "rust": "u116b/reasoning.rs:14-94; ui-core format.rs reasoning_text"
+    },
+    {
+      "id": "P2",
+      "surface": "elapsed duration fragments and closed-turn label decision",
+      "status": "pass",
+      "fleet40_overlap": "still passing",
+      "evidence": "mechanical-pure-helper-results.json duration/footer checks",
+      "oracle": "message-chrome.ts:54-64; TurnProcessNodeView.tsx:18-30",
+      "rust": "u126a/turn_process_view.rs:119-174"
+    },
+    {
+      "id": "P3",
+      "surface": "running whale source asset bytes",
+      "status": "pass",
+      "fleet40_overlap": "still passing",
+      "evidence": "apng-asset-comparison.json byte_identical=true; integration defect D7 remains because GPUI decodes one PNG frame"
+    },
+    {
+      "id": "P4",
+      "surface": "closed Turn footer numeric fragment shaping",
+      "status": "pass",
+      "fleet40_overlap": "improved since fleet40",
+      "evidence": "candidate transcript.rs:917-964 uses code font with tnum for numeric duration fragments; this does not cover running elapsed (D5)"
+    },
+    {
+      "id": "D1",
+      "fleet40_overlap": "residual",
+      "severity": "major",
+      "surface": "streaming Think row state propagation",
+      "defect": "Streaming reasoning still cannot enter the oracle running state in the production flat GPUI transcript. The row type carries no running bit, browser projection drops BrowserAssistantRow.status for reasoning blocks, and the renderer hard-codes running=false.",
+      "reproduction": "Run a reasoning-capable turn. While assistant status is running and reasoning chunks arrive before prose, inspect the Think row: it is built with running=false, so data-state/running summary behavior and active shimmer cannot occur.",
+      "oracle": "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:49-67,86-102 (running prop, latestCompletedParagraphFirstLine, data-state=running); oracle-source-excerpts.txt",
+      "rust": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:92-96 (no running field), 555-560 (status omitted), 1629 (hard-coded false); candidate-source-excerpts.txt",
+      "evidence": "exact candidate source inspection; mechanical helper corpus passes but is not integrated"
+    },
+    {
+      "id": "D2",
+      "fleet40_overlap": "residual (partially changed)",
+      "severity": "major",
+      "surface": "Think row shimmer, disclosure chrome, streaming clipping, typography",
+      "defect": "The candidate now calls text_shimmer and uses chevron-up/delta metrics, but production running is never true; the shimmer primitive remains an opacity pulse rather than the oracle moving sweep; there is no collapsed hover chevron-down affordance; streaming summaries still ellipsis-clip instead of using fade/clip treatment; expanded body metrics remain fixed 13/20 with 22px indent rather than delta-aware oracle geometry.",
+      "reproduction": "Open or stream any reasoning row and compare collapsed/hover/expanded/running frames with the web oracle. Even after dismissing, the collapsed row lacks the oracle hover chevron; streaming previews cannot shimmer because D1; when forced active, the primitive flashes opacity rather than sweeping.",
+      "oracle": "packages/client/ui-primitives/src/DisclosureRow.tsx:74-84,114-117; TextShimmer.tsx:37-55; TextShimmer.module.css:34-77; packages/client/ui-chat/src/client/chat/ReasoningRow.module.css:6-9,59-70,73-76",
+      "rust": "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:151-235; rust/crates/client/ui-primitives/src/units/u131b/controls.rs:524-557",
+      "evidence": "candidate-source-excerpts.txt; oracle-source-excerpts.txt; fleet40-to-candidate-diff-excerpt.txt"
+    },
+    {
+      "id": "D3",
+      "fleet40_overlap": "residual",
+      "severity": "major",
+      "surface": "nested Think disclosure reset when a Turn folds",
+      "defect": "A manually expanded Think row still keeps reasoning:<seq> in process_open_rows while the parent turn is folded. Reopening the parent restores the nested row expanded; there is no disclosureReset generation equivalent.",
+      "reproduction": "Expand Think inside a completed process, collapse the parent Turn, then reopen it. Oracle resets Think to collapsed when hidden/collapsed; GPUI reopens it expanded because the manually toggled key survives.",
+      "oracle": "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:43-45; ChatNodeSeat.tsx:122-130",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:19597-19627 filters process rows without resetting nested keys; 19865-19906 stores/reuses reasoning:<seq> manually toggled state",
+      "evidence": "candidate-source-excerpts.txt"
+    },
+    {
+      "id": "D4",
+      "fleet40_overlap": "residual (partially changed)",
+      "severity": "major",
+      "surface": "stopped/failed Turn process always-open invariant",
+      "defect": "The footer chevron/click target is now suppressed for stopped/failed rows, but process content is still filtered by the ordinary latest/manual fold decision with no terminal-reason always-open exception. Older stopped/interrupted/failed turns can therefore lose their process rows with no control capable of reopening them. The new suppression is also derived by comparing localized label strings rather than typed end reason.",
+      "reproduction": "Create a session with two stopped or failed turns containing reasoning/tool rows. In the oracle both remain open and non-collapsible. In GPUI the older one is folded by default because latest_completed_turn_start names only the newest control, and its stopped/failed footer has no disclosure control.",
+      "oracle": "packages/client/ui-chat/src/client/contract/turn-process.ts:49-58; TurnProcessNodeView.tsx:14-20,45-59; ChatNodeSeat.tsx:61-71",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:19563-19627 (no reason exception); rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2036-2112 (label-string suppression and rendering)",
+      "evidence": "candidate-source-excerpts.txt; fleet40-to-candidate-diff-excerpt.txt"
+    },
+    {
+      "id": "D5",
+      "fleet40_overlap": "residual (partially changed)",
+      "severity": "major",
+      "surface": "running status shimmer, numeric stability, and divider visibility",
+      "defect": "The running label now uses text_shimmer, but the primitive is not the oracle sweep; elapsed numerals still lack tabular number treatment; the horizontal divider is still painted unconditionally instead of depending on the preceding visible row kind.",
+      "reproduction": "Start any turn. Compare the Deep diving row: oracle text sweeps with tabular numerals and divider opacity is conditional; GPUI uses the opacity-pulse overlay, proportional default text, and always draws the divider.",
+      "oracle": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx:41-45; ChatView.module.css:218-279",
+      "rust": "rust/crates/client/ui-chat/src/units/u126a/running.rs:72-102; rust/crates/client/ui-primitives/src/units/u131b/controls.rs:524-557",
+      "evidence": "candidate-source-excerpts.txt; oracle-running-css.txt"
+    },
+    {
+      "id": "D6",
+      "fleet40_overlap": "residual",
+      "severity": "major",
+      "surface": "running elapsed freeze while disconnected/paused",
+      "defect": "No paused input or connection-state propagation exists. The GPUI row continues to inject wall-clock Utc::now on every render/clock tick even when the client cannot observe the session.",
+      "reproduction": "Start a turn, disconnect the backend/network, and watch elapsed time. Oracle freezes at the last observable duration; GPUI keeps advancing.",
+      "oracle": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx:10-32; ChatFlow.tsx:32-46,94-98",
+      "rust": "rust/crates/client/ui-chat/src/units/u126a/running.rs:45-65 (no paused parameter); rust/apps/dsh-gpui/src/main.rs:19160-19186 and 19641-19646 (clock and Utc::now injection)",
+      "evidence": "candidate-source-excerpts.txt"
+    },
+    {
+      "id": "D7",
+      "fleet40_overlap": "residual",
+      "severity": "major",
+      "surface": "running whale animation",
+      "defect": "The whale asset is byte-identical APNG, but GPUI 0.2.2 decodes PNG through the generic single-frame path; only GIF/WebP receive multi-frame expansion. The candidate still passes the PNG directly to gpui::img, so the whale remains static.",
+      "reproduction": "Start any turn and observe the whale for one oracle animation cycle; it does not swim/tail-animate in GPUI.",
+      "oracle": "packages/client/ui-chat/src/client/chat/RunningWhaleTail.tsx:6-18; ChatView.module.css:281-317",
+      "rust": "rust/crates/client/ui-chat/src/units/u126a/running.rs:28-39; external gpui-0.2.2 src/elements/img.rs:634-689",
+      "evidence": "apng-asset-comparison.json; gpui-img-frames-excerpt.txt; candidate-source-excerpts.txt"
+    },
+    {
+      "id": "D8",
+      "fleet40_overlap": "residual",
+      "severity": "major",
+      "surface": "Turn collapse presentation policy and generation-aware open state",
+      "defect": "TranscriptView, collapseTiming, and foldedReplies are read only to update settings rows. The flat transcript pipeline does not consume verbose/no-fold, folded-reply, collapse timing, answerStep generation, interleaved-input, or group-part policy; folding remains a local latest/manual decision.",
+      "reproduction": "Set Work details to Verbose or change folded-replies/collapse timing, then reload a multi-step completed turn. Oracle follows the policy; GPUI transcript behavior is unchanged.",
+      "oracle": "packages/client/ui-chat/src/client/presentation-policy.ts:7-23,25-86; stores.ts:28-44; ChatNodeSeat.tsx:61-117",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:7119-7140 and 7244-7270 (settings row mirror), 19563-19647 and 19865-19906 (policy-free filtering/open state)",
+      "evidence": "candidate-source-excerpts.txt"
+    },
+    {
+      "id": "D9",
+      "fleet40_overlap": "residual",
+      "severity": "minor",
+      "surface": "completed Turn footer micro-transition and primitive shimmer implementation",
+      "defect": "Footer chevron rotation and hover color remain instantaneous with no 100ms transition equivalent. The shared text_shimmer primitive remains an opacity animation over a duplicate label, not opposed translated sweep/highlight masks in 48 steps.",
+      "reproduction": "Toggle a completed turn and compare chevron/color motion frame-by-frame; inspect any active shimmer surface. Oracle has 100ms chrome transition and a moving masked sweep; GPUI swaps state and pulses overlay opacity.",
+      "oracle": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.module.css:15-18,30-40,57-61 (referenced from oracle inspection); packages/client/ui-primitives/src/TextShimmer.module.css:34-77",
+      "rust": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2063-2110; rust/crates/client/ui-primitives/src/units/u131b/controls.rs:524-557",
+      "evidence": "candidate-source-excerpts.txt; oracle-source-excerpts.txt"
+    }
+  ],
+  "evidence_files": [
+    "static-structural-checks.json"
+  ]
+}

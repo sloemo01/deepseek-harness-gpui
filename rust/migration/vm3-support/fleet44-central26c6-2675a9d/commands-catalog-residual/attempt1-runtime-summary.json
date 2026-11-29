@@ -1,0 +1,5 @@
+{
+  "status": "error",
+  "error": "RuntimeError(\"host did not become ready: [{'type': 'control_closed_before_ready', 'at': '2026-11-29T05:32:41.516806Z', 'process_returncode': None}]\")",
+  "at": "2026-11-29T05:32:49.553359Z"
+}
