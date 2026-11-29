@@ -20,12 +20,14 @@ use crate::units::u132a::{
 
 use super::style;
 
-/// Plain callback used by the native toolbar controls.
-pub type UiAction = Rc<dyn Fn()>;
+/// Plain callback used by the native toolbar controls. The GPUI handle pair
+/// is supplied by the dispatching control so hosts can reduce the gesture
+/// into owning entities.
+pub type UiAction = Rc<dyn Fn(&mut Window, &mut App)>;
 /// Boolean toggle callback used by the native toolbar controls.
-pub type BoolAction = Rc<dyn Fn(bool)>;
+pub type BoolAction = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 /// Search-text callback used by the native toolbar controls.
-pub type TextAction = Rc<dyn Fn(String)>;
+pub type TextAction = Rc<dyn Fn(String, &mut Window, &mut App)>;
 
 fn metric_text(value: Option<f64>) -> String {
     match value {
@@ -337,10 +339,10 @@ impl TrajectoryToolbarView {
         cx.notify();
     }
 
-    fn edit_search(&mut self, next: String, cx: &mut Context<Self>) {
+    fn edit_search(&mut self, next: String, window: &mut Window, cx: &mut Context<Self>) {
         if next != self.props.search_query {
             self.props.search_query = next.clone();
-            (self.props.on_search_query_change)(next);
+            (self.props.on_search_query_change)(next, window, cx);
             cx.notify();
         }
     }
@@ -440,7 +442,7 @@ fn toolbar_button(spec: ToolbarButtonSpec, cx: &App) -> AnyElement {
     let action = spec.action;
     button
         .child(spec.label)
-        .on_click(move |_, _, _| action())
+        .on_click(move |_, window, cx| action(window, cx))
         .into_any_element()
 }
 
@@ -471,7 +473,9 @@ impl Render for TrajectoryToolbarView {
         let actual_duration = self.props.actual_duration;
         let duration_action = {
             let action = self.props.on_actual_duration_change.clone();
-            std::rc::Rc::new(move || action(!actual_duration)) as UiAction
+            std::rc::Rc::new(move |window: &mut Window, cx: &mut App| {
+                action(!actual_duration, window, cx)
+            }) as UiAction
         };
         let turn_glyph = if self.props.all_turns_collapsed {
             '⊞'
@@ -625,7 +629,7 @@ impl Render for TrajectoryToolbarView {
                 if key == "backspace" {
                     let mut text = view.props.search_query.clone();
                     text.pop();
-                    view.edit_search(text, cx);
+                    view.edit_search(text, window, cx);
                 } else if key == "escape" {
                     window.blur();
                 } else if key != "enter" && key != "delete" {
@@ -634,7 +638,7 @@ impl Render for TrajectoryToolbarView {
                         {
                             let mut text = view.props.search_query.clone();
                             text.push_str(chars);
-                            view.edit_search(text, cx);
+                            view.edit_search(text, window, cx);
                         }
                     }
                 }
