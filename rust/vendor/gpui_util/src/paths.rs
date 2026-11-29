@@ -59,6 +59,10 @@ pub trait PathExt {
             use std::os::unix::prelude::OsStrExt;
             Ok(Self::from(Path::new(OsStr::from_bytes(bytes))))
         }
+        #[cfg(target_arch = "wasm32")]
+        {
+            Ok(Self::from(Path::new(std::str::from_utf8(bytes)?)))
+        }
         #[cfg(windows)]
         {
             use tendril::fmt::{Format, WTF8};

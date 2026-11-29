@@ -1,6 +1,7 @@
+use crate::Instant;
 use std::{
     rc::Rc,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use crate::{

@@ -1,7 +1,11 @@
 use crate::{App, PlatformDispatcher};
 use async_task::Runnable;
 use futures::channel::mpsc;
+#[cfg(target_arch = "wasm32")]
+use futures_lite::prelude::*;
+#[cfg(not(target_arch = "wasm32"))]
 use smol::prelude::*;
+use crate::Instant;
 use std::mem::ManuallyDrop;
 use std::panic::Location;
 use std::thread::{self, ThreadId};
@@ -17,7 +21,7 @@ use std::{
         atomic::{AtomicUsize, Ordering::SeqCst},
     },
     task::{Context, Poll},
-    time::{Duration, Instant},
+    time::Duration,
 };
 use util::TryFutureExt;
 use waker_fn::waker_fn;
@@ -202,8 +206,6 @@ impl BackgroundExecutor {
         future: Fut,
         timeout: Option<Duration>,
     ) -> Result<Fut::Output, impl Future<Output = Fut::Output> + use<Fut>> {
-        use std::time::Instant;
-
         let mut future = Box::pin(future);
         if timeout == Some(Duration::ZERO) {
             return Err(future);

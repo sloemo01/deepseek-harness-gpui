@@ -32,6 +32,7 @@ use raw_window_handle::{HandleError, HasDisplayHandle, HasWindowHandle};
 use refineable::Refineable;
 use slotmap::SlotMap;
 use smallvec::SmallVec;
+use crate::Instant;
 use std::{
     any::{Any, TypeId},
     borrow::Cow,
@@ -47,7 +48,7 @@ use std::{
         Arc, Weak,
         atomic::{AtomicUsize, Ordering::SeqCst},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 use util::post_inc;
 use util::{ResultExt, measure};

@@ -36,20 +36,6 @@ doctest = true
 [dependencies.anyhow]
 version = "1.0.86"
 
-[dependencies.async-compression]
-version = "0.4"
-features = [
-    "gzip",
-    "futures-io",
-]
-
-[dependencies.async-fs]
-version = "2.1"
-
-[dependencies.async-tar]
-version = "0.5.0-zed"
-package = "zed-async-tar"
-
 [dependencies.bytes]
 version = "1.0"
 
@@ -103,18 +89,33 @@ features = [
     "raw_value",
 ]
 
-[dependencies.sha2]
-version = "0.10"
-
-[dependencies.tempfile]
-version = "3.20.0"
-
 [dependencies.url]
 version = "2.2"
 
 [dependencies.util]
 version = "0.2.2"
 package = "gpui_util"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.async-compression]
+version = "0.4"
+features = [
+    "gzip",
+    "futures-io",
+]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.async-fs]
+version = "2.1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.async-tar]
+version = "0.5.0-zed"
+default-features = false
+package = "zed-async-tar"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.sha2]
+version = "0.10"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.tempfile]
+version = "3.20.0"
 
 [lints.clippy]
 dbg_macro = "deny"

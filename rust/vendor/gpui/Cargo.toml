@@ -238,18 +238,6 @@ version = "4.7"
 version = "0.3"
 optional = true
 
-[dependencies.blade-graphics]
-version = "0.7.0"
-optional = true
-
-[dependencies.blade-macros]
-version = "0.3.0"
-optional = true
-
-[dependencies.blade-util]
-version = "0.3.0"
-optional = true
-
 [dependencies.bytemuck]
 version = "1"
 optional = true
@@ -371,9 +359,6 @@ version = "1.0.6"
 version = "1.6"
 features = ["union"]
 
-[dependencies.smol]
-version = "2.0"
-
 [dependencies.stacksafe]
 version = "0.1"
 
@@ -414,6 +399,21 @@ features = [
 
 [dependencies.waker-fn]
 version = "1.2.0"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.blade-graphics]
+version = "0.7.0"
+optional = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.blade-macros]
+version = "0.3.0"
+optional = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.blade-util]
+version = "0.3.0"
+optional = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.smol]
+version = "2.0"
 
 [dev-dependencies.backtrace]
 version = "0.3"
