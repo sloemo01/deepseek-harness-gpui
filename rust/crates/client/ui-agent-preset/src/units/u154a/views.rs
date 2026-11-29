@@ -13,7 +13,7 @@ use dsh_ui_prelude::gpui::{
     KeyDownEvent, ScrollHandle, SharedString, Window, div, px, relative,
 };
 use dsh_ui_prelude::metrics::{motion, radius};
-use dsh_ui_prelude::{ActiveTheme, Elevation, FocusRing, icon};
+use dsh_ui_prelude::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
 
 use super::copy::AgentPresetCopy;
 use super::model::{self, *};
@@ -46,6 +46,88 @@ impl Render for TextTooltip {
 fn tooltip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> gpui::AnyView {
     let text = text.into();
     move |_, cx| cx.new(|_| TextTooltip(text.clone())).into()
+}
+
+/// Browser-flowed description text and whether it needs a fifth visual line.
+/// Normal whitespace collapsing is part of the oracle rendering even though
+/// the untruncated source string remains available for the hover tooltip.
+fn clamp_description_text(text: &str, width: f32, window: &mut Window) -> (String, bool) {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() || width <= 0.0 {
+        return (text, false);
+    }
+    let font_size = px(style::section::DESC_FONT);
+    let text_system = window.text_system().clone();
+    let text_style = window.text_style().clone();
+    let run = text_style.to_run(text.len());
+    let Ok(lines) = text_system.shape_text(
+        SharedString::from(text.clone()),
+        font_size,
+        &[run],
+        Some(px(width)),
+        None,
+    ) else {
+        return (text, false);
+    };
+    let visual_lines = lines
+        .iter()
+        .map(|line| line.wrap_boundaries().len() + 1)
+        .sum::<usize>();
+    if visual_lines <= style::section::DESC_LINES {
+        return (text, false);
+    }
+    let Some(line) = lines.first() else {
+        return (text, false);
+    };
+    let Some(fourth_line_boundary) = line.wrap_boundaries().get(style::section::DESC_LINES - 2)
+    else {
+        return (text, false);
+    };
+    let Some(fourth_line_start) = line
+        .runs()
+        .get(fourth_line_boundary.run_ix)
+        .and_then(|run| run.glyphs.get(fourth_line_boundary.glyph_ix))
+        .map(|glyph| glyph.index)
+    else {
+        return (text, false);
+    };
+    let tail = &text[fourth_line_start..];
+    let mut byte_boundaries = tail
+        .char_indices()
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    byte_boundaries.push(tail.len());
+    let measure_width = |end: usize| {
+        let candidate = format!("{}…", &tail[..end].trim_end());
+        let run = text_style.to_run(candidate.len());
+        text_system
+            .shape_text(SharedString::from(candidate), font_size, &[run], None, None)
+            .ok()
+            .and_then(|lines| lines.first().map(|line| line.width()))
+            .unwrap_or(px(f32::MAX))
+    };
+    let mut low = 0;
+    let mut high = byte_boundaries.len() - 1;
+    let mut best = 0;
+    while low <= high {
+        let middle = (low + high) / 2;
+        if measure_width(byte_boundaries[middle]) <= px(width) {
+            best = byte_boundaries[middle];
+            low = middle + 1;
+        } else if middle == 0 {
+            break;
+        } else {
+            high = middle - 1;
+        }
+    }
+    (
+        format!(
+            "{}{}…",
+            &text[..fourth_line_start],
+            &tail[..best].trim_end()
+        ),
+        true,
+    )
 }
 
 /// Session-header label; `row_width` is the enclosing title row (container query).
@@ -613,7 +695,13 @@ impl AgentPresetSectionView {
         pair
     }
 
-    fn card(&mut self, row: &AgentPresetRow, built_in: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn card(
+        &mut self,
+        row: &AgentPresetRow,
+        built_in: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let p = cx.theme().palette;
         let code_family = cx.theme().typography.code_family.clone();
         let copy = self.copy;
@@ -624,6 +712,7 @@ impl AgentPresetSectionView {
             &copy,
         );
         let action = selection_action(row, &copy);
+        let hairline = style::section::hairline_width(window.scale_factor());
         let disabled = card_disabled(row, self.state.saving);
         let (body_focus, view_focus) = self.handles(&row.id, cx);
         let description = display
@@ -638,7 +727,8 @@ impl AgentPresetSectionView {
             "customGroup"
         });
         let tag = div()
-            .flex_none()
+            .flex()
+            .items_center()
             .px(px(8.0))
             .py(px(1.0))
             .rounded(px(radius::PILL))
@@ -650,16 +740,19 @@ impl AgentPresetSectionView {
                 if row.is_default {
                     el.bg(p.alias_label_primary).text_color(p.alias_bg_layer_3)
                 } else {
-                    el.border(px(0.5))
+                    el.border(px(hairline))
                         .border_color(p.alias_border_l4)
                         .text_color(p.alias_label_tertiary)
                 }
             })
             .child(group_tag);
-        let broken_badge = row.broken.clone().map(|reason| {
+        let broken_group = SharedString::from(format!("broken-group-{}", row.id));
+        let broken_badge = row.broken.is_some().then(|| {
             div()
                 .id(SharedString::from(format!("broken-{}", row.id)))
-                .flex_none()
+                .group(broken_group.clone())
+                .flex()
+                .items_center()
                 .px(px(8.0))
                 .py(px(1.0))
                 .rounded(px(radius::PILL))
@@ -668,9 +761,44 @@ impl AgentPresetSectionView {
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .bg(p.alias_state_error_primary)
                 .text_color(p.alias_bg_layer_3)
-                .tooltip(tooltip(reason))
                 .child(copy.t("brokenBadge"))
         });
+        let keyboard_modality = InputModality::current(cx) == InputModality::Keyboard;
+        let broken_tip = row.broken.clone().map(|reason| {
+            div()
+                .absolute()
+                .left_0()
+                .top(px(27.0))
+                .max_w(px(style::section::card_content_width(self.width, hairline)))
+                .px(px(8.0))
+                .py(px(6.0))
+                .rounded(px(radius::SM))
+                .bg(p.alias_label_primary)
+                .text_color(p.alias_bg_layer_3)
+                .text_size(px(11.0))
+                .line_height(px(16.5))
+                .font_weight(gpui::FontWeight::NORMAL)
+                .opacity(0.0)
+                .group_hover(broken_group.clone(), |style| style.opacity(1.0))
+                .map(|el| {
+                    if keyboard_modality {
+                        el.track_focus(&body_focus)
+                            .in_focus(|style| style.opacity(1.0))
+                    } else {
+                        el
+                    }
+                })
+                .child(reason)
+        });
+        let (visible_description, truncated) = if self.coarse_pointer {
+            (description.clone(), false)
+        } else {
+            clamp_description_text(
+                &description,
+                style::section::card_content_width(self.width, hairline),
+                window,
+            )
+        };
         let desc = div()
             .id(SharedString::from(format!("desc-{}", row.id)))
             .text_size(px(style::section::DESC_FONT))
@@ -678,13 +806,9 @@ impl AgentPresetSectionView {
             .text_color(p.alias_label_secondary)
             .when(!self.coarse_pointer, |el| {
                 el.line_clamp(style::section::DESC_LINES)
-                    .max_h(px(
-                        style::section::DESC_LINE * style::section::DESC_LINES as f32
-                    ))
-                    .overflow_hidden()
-                    .tooltip(tooltip(description.clone()))
+                    .when(truncated, |el| el.tooltip(tooltip(description.clone())))
             })
-            .child(description);
+            .child(visible_description);
         let id = row.id.clone();
         let broken = row.broken.is_some();
         let body = div()
@@ -712,6 +836,7 @@ impl AgentPresetSectionView {
             })
             .child(
                 div()
+                    .relative()
                     .flex()
                     .items_start()
                     .gap(px(12.0))
@@ -748,7 +873,8 @@ impl AgentPresetSectionView {
                             .whitespace_nowrap()
                             .text_ellipsis()
                             .child(row.id.clone()),
-                    ),
+                    )
+                    .children(broken_tip),
             )
             .child(desc)
             .when(self.coarse_pointer, |el| {
@@ -846,7 +972,7 @@ impl AgentPresetSectionView {
             .flex()
             .flex_col()
             .w(px(style::section::card_width(self.width)))
-            .border(px(0.5))
+            .border(px(hairline))
             .border_color(border)
             .rounded(px(radius::XL))
             .bg(if row.is_default {
@@ -867,7 +993,7 @@ impl AgentPresetSectionView {
                     .gap(px(2.0))
                     .px(px(10.0))
                     .py(px(6.0))
-                    .border_t(px(0.5))
+                    .border_t(px(hairline))
                     .border_color(p.alias_border_l2)
                     .children(foot_help)
                     .child(view_button),
@@ -996,7 +1122,7 @@ impl Render for AgentPresetSectionView {
             let cards: Vec<AnyElement> = group
                 .rows
                 .iter()
-                .map(|row| self.card(row, group.built_in, cx))
+                .map(|row| self.card(row, group.built_in, window, cx))
                 .collect();
             let mut grid = div()
                 .w_full()
@@ -1066,13 +1192,40 @@ impl Render for AgentPresetSectionView {
                     .children(entry),
             );
         }
-        let _ = window;
+        let width_entity = cx.weak_entity();
+        let width_probe = div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .h(px(1.0))
+            .opacity(0.0)
+            .on_children_prepainted(move |bounds, window, cx| {
+                let Some(bounds) = bounds.first().copied() else {
+                    return;
+                };
+                let width_entity = width_entity.clone();
+                window.defer(cx, move |_, cx| {
+                    let _ = width_entity.update(cx, |this, cx| {
+                        let width: f32 = bounds.size.width.into();
+                        let width = width.min(style::section::MAX_WIDTH);
+                        if width > 0.0 && (this.width - width).abs() > 0.01 {
+                            this.width = width;
+                            cx.notify();
+                        }
+                    });
+                });
+            })
+            .child(div().size_full());
         div()
+            .relative()
+            .w_full()
+            .min_w_0()
             .flex()
             .flex_col()
             .gap(px(style::section::GAP))
             .max_w(px(style::section::MAX_WIDTH))
             .text_color(p.alias_label_primary)
+            .child(width_probe)
             .child(
                 div()
                     .flex()
