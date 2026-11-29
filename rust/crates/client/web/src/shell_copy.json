@@ -4444,5 +4444,77 @@
       "ru": "Скачивание завершено",
       "pt": "Download concluído"
     }
+  },
+  "entryCustomization": {
+    "pinTooltip": {
+      "en": "Pin to left sidebar",
+      "zh": "固定到左侧栏",
+      "ja": "左サイドバーに固定",
+      "es": "Fijar a la barra lateral izquierda",
+      "fr": "Épingler sur la barre latérale gauche",
+      "de": "An die linke Seitenleiste anpinnen",
+      "ru": "Закрепить на левой боковой панели",
+      "pt": "Fixar na barra lateral esquerda"
+    },
+    "pin": {
+      "en": "Pin {name} to sidebar",
+      "zh": "将{name}固定到侧边栏",
+      "ja": "{name}をサイドバーに固定",
+      "es": "Fijar {name} en la barra lateral",
+      "fr": "Épingler {name} à la barre latérale",
+      "de": "{name} an der Seitenleiste anheften",
+      "ru": "Закрепить {name} на боковой панели",
+      "pt": "Fixar {name} na barra lateral"
+    },
+    "install": {
+      "en": "Browse other plugins",
+      "zh": "浏览更多插件",
+      "ja": "他のプラグインを探す",
+      "es": "Explorar otros complementos",
+      "fr": "Parcourir d'autres plugins",
+      "de": "Durchsuchen Sie andere Plugins",
+      "ru": "Просмотрите другие плагины",
+      "pt": "Procure outros plug-ins"
+    },
+    "create": {
+      "en": "Create your plugin",
+      "zh": "创建你的插件",
+      "ja": "プラグインを作成",
+      "es": "Crea tu complemento",
+      "fr": "Créez votre plugin",
+      "de": "Erstellen Sie Ihr Plugin",
+      "ru": "Создайте свой плагин",
+      "pt": "Crie seu plug-in"
+    },
+    "createPrompt.sidebar": {
+      "en": "Create a DSH plugin with a left sidebar entry.",
+      "zh": "创建一个带左侧栏入口的 DSH 插件。",
+      "ja": "左サイドバーにエントリを持つ DSH プラグインを作成します。",
+      "es": "Cree un complemento DSH con una entrada en la barra lateral izquierda.",
+      "fr": "Créez un plugin DSH avec une entrée dans la barre latérale gauche.",
+      "de": "Erstellen Sie ein DSH-Plugin mit einem Eintrag in der linken Seitenleiste.",
+      "ru": "Создайте плагин DSH с записью на левой боковой панели.",
+      "pt": "Crie um plug-in DSH com uma entrada na barra lateral esquerda."
+    },
+    "createPrompt.conversation": {
+      "en": "Create a DSH conversation view plugin.",
+      "zh": "创建一个 DSH 会话视图插件。",
+      "ja": "DSH 会話ビュープラグインを作成します。",
+      "es": "Cree un complemento de vista de conversación DSH.",
+      "fr": "Créez un plugin d'affichage de conversation DSH.",
+      "de": "Erstellen Sie ein DSH-Plugin für die Konversationsansicht.",
+      "ru": "Создайте плагин просмотра диалога DSH.",
+      "pt": "Crie um plug-in de visualização de conversa DSH."
+    },
+    "createPrompt.rightbar": {
+      "en": "Create a DSH plugin with a right sidebar entry.",
+      "zh": "创建一个带右侧栏入口的 DSH 插件。",
+      "ja": "右サイドバーにエントリを持つ DSH プラグインを作成します。",
+      "es": "Cree un complemento DSH con una entrada en la barra lateral derecha.",
+      "fr": "Créez un plugin DSH avec une entrée dans la barre latérale droite.",
+      "de": "Erstellen Sie ein DSH-Plugin mit einem Eintrag in der rechten Seitenleiste.",
+      "ru": "Создайте плагин DSH с записью на правой боковой панели.",
+      "pt": "Crie um plug-in DSH com uma entrada na barra lateral direita."
+    }
   }
 }
