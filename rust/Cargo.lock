@@ -2228,6 +2228,8 @@ dependencies = [
  "dsh-session-session-projection",
  "dsh-session-session-title",
  "dsh-session-session-title-first-prompt-llm",
+ "dsh-subprocess-subprocess",
+ "dsh-subprocess-subprocess-local",
  "dsh-ui-prelude",
  "dsh-util-native-command",
  "dsh-workspace-workspace",
