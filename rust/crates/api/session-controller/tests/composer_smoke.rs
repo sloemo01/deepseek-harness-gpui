@@ -1560,29 +1560,8 @@ mod fixture_tool_turn {
         }
     }
 
-    async fn wait_for_turn_end_count(agent: &dsh_core_agent::Agent, count: usize) {
-        for _ in 0..200 {
-            if agent
-                .events()
-                .iter()
-                .filter(|event| event.kind == "turn/end")
-                .count()
-                >= count
-            {
-                return;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        panic!(
-            "turn did not settle; events: {:?}",
-            agent
-                .events()
-                .iter()
-                .map(|event| event.kind.as_str())
-                .collect::<Vec<_>>()
-        );
-    }
-
+    // Use the shared wait_for_turn_end_count helper above; persistence resume
+    // assertions count exactly the same durable turn/end events.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn persisted_resume_replays_history_and_restored_inbox_in_the_next_turn() {
         let model = Arc::new(ReplayRecordingModel {
@@ -2008,4 +1987,122 @@ mod cancellation_during_model_stream {
         );
         assert_eq!(composer.last_error(), None);
     }
+}
+
+/// Real-provider validation for automatic first-prompt titles. The in-memory
+/// host composition is the same production path as the turn smoke; the test is
+/// ignored here because the migration sandbox intentionally has no NVIDIA key.
+/// Run explicitly with:
+/// `NVIDIA_NIM_API_KEY=... cargo test -p dsh-api-session-controller --test composer_smoke nvidia_nim_session_title_generation_smoke -- --ignored --nocapture`
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires a real NVIDIA_NIM_API_KEY and network access"]
+async fn nvidia_nim_session_title_generation_smoke() {
+    assert!(
+        std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+        "NVIDIA_NIM_API_KEY is required for this real-provider title smoke"
+    );
+    let session_id = "composer-nim-title-smoke";
+    let host = LiveAgentHost::new(
+        dsh_core_agent::LiveAgentRegistry::new(),
+        Arc::new(MaterializedSessionMap::new()),
+        Arc::new(StaticDefaultModel(model())),
+        None,
+    )
+    .with_turn_composition(TurnCompositionServices::nvidia_nim_smoke(Arc::new(
+        ToolRegistry::new(),
+    )));
+    AgentHostFacade::create_agent(
+        &host,
+        AgentCompositionRequest {
+            session_id: session_id.into(),
+            cwd: Some("/tmp".into()),
+            seed_events: None,
+            parent_source: None,
+            inherited_event_count: None,
+            agent_preset: None,
+            model: model(),
+            is_seeded: false,
+        },
+    )
+    .await
+    .expect("create composed live agent");
+    let command_agent = CommandAgentResolver::live_agent(&host, session_id)
+        .expect("created agent is exposed through the production command facade");
+    command_agent
+        .followup(
+            UserMessage::new_text("Write one concise sentence about a lighthouse.", "rpc")
+                .into_value(),
+        )
+        .expect("admit prompt through CommandAgentFacade");
+
+    let agent = host
+        .live_registry()
+        .get(&SessionId::from(session_id))
+        .expect("live agent object");
+    let deadline = Instant::now() + Duration::from_secs(110);
+    while Instant::now() < deadline {
+        let events = agent.events();
+        if events
+            .iter()
+            .any(|event| event.kind == "session/title-llm-request")
+            && events.iter().any(|event| {
+                event.kind == "session/title"
+                    && event.data.pointer("/source/kind").and_then(Value::as_str)
+                        == Some("provider")
+            })
+        {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(150)).await;
+    }
+
+    let events = agent.events();
+    let titles = events
+        .iter()
+        .filter(|event| event.kind == "session/title")
+        .collect::<Vec<_>>();
+    assert!(
+        titles.first().is_some_and(|event| event
+            .data
+            .pointer("/source/kind")
+            .and_then(Value::as_str)
+            == Some("fallback")),
+        "first automatic title must be the immediate oracle fallback: {titles:?}"
+    );
+    let provider = titles
+        .iter()
+        .find(|event| {
+            event.data.pointer("/source/kind").and_then(Value::as_str) == Some("provider")
+        })
+        .expect("provider-generated title did not commit within the live deadline");
+    let title = provider
+        .data
+        .get("title")
+        .and_then(Value::as_str)
+        .expect("provider title text");
+    assert!(!title.trim().is_empty(), "provider title is visible");
+    assert!(title.len() <= 80, "provider title exceeds maxTitleBytes");
+    assert_eq!(
+        provider.data.get("titleProvider").and_then(Value::as_str),
+        Some("session-title-first-prompt-llm")
+    );
+
+    let audit = events
+        .iter()
+        .find(|event| event.kind == "session/title-llm-request")
+        .expect("durable title LLM audit request");
+    assert_eq!(
+        audit.data.get("titleProvider").and_then(Value::as_str),
+        Some("session-title-first-prompt-llm")
+    );
+    assert!(audit.data.get("messageSeqs").is_some());
+    assert!(audit.data.get("system").and_then(Value::as_str).is_some());
+    assert!(
+        audit
+            .data
+            .get("messages")
+            .and_then(Value::as_array)
+            .is_some_and(|messages| messages.len() == 1)
+    );
+    println!("fallback and provider titles: {titles:?}");
 }

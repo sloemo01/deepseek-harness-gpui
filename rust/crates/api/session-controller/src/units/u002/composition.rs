@@ -30,7 +30,8 @@ use crate::units::u002::catalog::LlmRegistryFacade;
 use crate::units::u002::commands::{
     AgentDefaultModelFacade, AttachmentFacade, CommandAgentResolver, CommandLogger,
     CommandProjectionFacade, FileUploadFacade, ForkSeedFacade, ForkSessionQueryFacade,
-    LlmCommandFacade, SessionCommandController, SessionTitleFacade, WorkspaceRegistryFacade,
+    LlmCommandFacade, SessionCommandController, SessionTitleFacade, TitleFailure,
+    WorkspaceRegistryFacade,
 };
 use crate::units::u002::composer::TurnCompositionServices;
 use crate::units::u002::error::{RemoteError, RemoteResult};
@@ -203,6 +204,44 @@ impl CommandAgentResolver for ClaimingCommandResolver {
     }
 }
 
+/// Live-session implementation of the user title seam. The command controller
+/// resolves the session before dispatch; this facade owns only oracle
+/// normalization, validation, and the durable user-source append. It retains
+/// no title state beyond the host handle.
+struct LiveSessionTitleFacade {
+    host: LiveAgentHost,
+}
+
+impl SessionTitleFacade for LiveSessionTitleFacade {
+    fn rename(&self, session_id: &str, title: &str) -> Result<(String, i64), TitleFailure> {
+        let normalized =
+            dsh_session_session_title::units::u037c::normalize_session_title(title, 80);
+        if normalized.is_empty() {
+            return Err(TitleFailure::Invalid(
+                "session title must contain visible characters".to_owned(),
+            ));
+        }
+        let agent = self
+            .host
+            .live_registry()
+            .get(&dsh_core::ids::SessionId::from(session_id))
+            .ok_or_else(|| {
+                TitleFailure::Internal(format!("session \"{session_id}\" is not live"))
+            })?;
+        let event = agent
+            .append_event(
+                "session/title",
+                json!({
+                    "title": normalized.clone(),
+                    "messageSeqs": [],
+                    "source": { "kind": "user" },
+                }),
+            )
+            .map_err(|error| TitleFailure::Internal(error.to_string()))?;
+        Ok((normalized, event.seq.get() as i64))
+    }
+}
+
 /// Production services the composition root cannot own because neighboring
 /// migration lanes own their implementations. Every input is a real
 /// integration seam; this root assembles but never simulates them.
@@ -245,6 +284,8 @@ impl NativeSessionComposition {
     /// creates carries the production turn composer, so prompts admitted
     /// through the port drive real composed turns.
     pub fn compose(services: NativeSessionServices) -> Self {
+        let title_llm = services.llm.clone();
+        let turn_composition = services.turn_composition.with_title_llm_registry(title_llm);
         let host = if let Some(persistence) = services.persistence {
             LiveAgentHost::with_persistence_runtime(
                 persistence,
@@ -259,7 +300,7 @@ impl NativeSessionComposition {
                 services.fs,
             )
         }
-        .with_turn_composition(services.turn_composition);
+        .with_turn_composition(turn_composition);
         let agents = Arc::new(ApiSessionAgentController::new(
             Arc::new(host.clone()),
             services.presets,
@@ -267,6 +308,11 @@ impl NativeSessionComposition {
         let resolver = Arc::new(ClaimingCommandResolver {
             agents: agents.clone(),
             host: host.clone(),
+        });
+        let titles = services.titles.or_else(|| {
+            let facade: Arc<dyn SessionTitleFacade> =
+                Arc::new(LiveSessionTitleFacade { host: host.clone() });
+            Some(facade)
         });
         let commands = Arc::new(SessionCommandController::new(
             agents.clone(),
@@ -276,7 +322,7 @@ impl NativeSessionComposition {
             services.llm_commands,
             services.default_model,
             services.logger,
-            services.titles,
+            titles,
             services.attachments,
             services.file_uploads,
             services.projections,
@@ -578,6 +624,57 @@ mod tests {
         assert_eq!(
             retry,
             json!({ "kind": "retry", "rpcId": "rpc-2", "principal": "principal" })
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn host_port_rename_appends_user_pin_and_rejects_invisible_title() {
+        let composition = composition();
+        let port: Arc<dyn SessionCommandPort> = composition.command_port.clone();
+        let created = port
+            .create(u3::SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some("/tmp".into()),
+                session_id: Some("wired-rename".into()),
+                agent_preset: None,
+            })
+            .await
+            .expect("create through host port");
+
+        let renamed = port
+            .rename(u3::SessionRenameRequest {
+                session_id: created.session_id.clone(),
+                title: "  My   durable   title  ".into(),
+            })
+            .await
+            .expect("rename through production facade");
+        assert_eq!(renamed.title, "My durable title");
+        assert!(renamed.seq > 0);
+        let agent = composition
+            .host
+            .live_registry()
+            .get(&dsh_core::ids::SessionId::from(created.session_id.as_str()))
+            .expect("live agent");
+        let title = agent
+            .events()
+            .into_iter()
+            .find(|event| event.kind == "session/title")
+            .expect("user title event");
+        assert_eq!(title.data["title"], json!("My durable title"));
+        assert_eq!(title.data["messageSeqs"], json!([]));
+        assert_eq!(title.data["source"], json!({"kind":"user"}));
+
+        let invalid = port
+            .rename(u3::SessionRenameRequest {
+                session_id: created.session_id,
+                title: " \n\t ".into(),
+            })
+            .await
+            .expect_err("invisible title is rejected");
+        assert_eq!(invalid.code, "session/title-invalid");
+        assert_eq!(
+            invalid.message,
+            "session title must contain visible characters"
         );
     }
 

@@ -786,10 +786,13 @@ impl LiveAgentHost {
 
     /// Attach production turn-execution services to every facade this host creates.
     pub fn with_turn_composition(mut self, services: TurnCompositionServices) -> Self {
-        self.title_backend = Some(crate::units::u002::titles::SessionTitleBackend::install(
-            &self.registry,
-            services.model.clone(),
-        ));
+        self.title_backend = Some(
+            crate::units::u002::titles::SessionTitleBackend::install_with_llm_registry(
+                &self.registry,
+                services.model.clone(),
+                services.title_llm.clone(),
+            ),
+        );
         self.turn_composition = Some(services);
         self
     }

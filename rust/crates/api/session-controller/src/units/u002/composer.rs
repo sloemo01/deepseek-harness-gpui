@@ -2179,6 +2179,7 @@ pub struct TurnCompositionServices {
     pub model: Arc<dyn ModelAdapter>,
     pub tool_registry: Arc<ToolRegistry>,
     pub system_prompt: Arc<SystemPrompt>,
+    pub(crate) title_llm: Option<Arc<dyn crate::units::u002::catalog::LlmRegistryFacade>>,
     default_executor: Option<Arc<ToolExecutorRegistration>>,
     js_bridge: Option<Arc<dyn JsBridge>>,
 }
@@ -2193,9 +2194,22 @@ impl TurnCompositionServices {
             model,
             tool_registry,
             system_prompt: Arc::new(SystemPrompt::new()),
+            title_llm: None,
             default_executor,
             js_bridge: None,
         }
+    }
+
+    /// Supply exact model metadata to the session-title provider. The title
+    /// backend resolves the captured route once per generation and selects the
+    /// first supported reasoning effort, matching the oracle's least-effort
+    /// auxiliary-call policy without caching mutable catalog state.
+    pub fn with_title_llm_registry(
+        mut self,
+        llm: Arc<dyn crate::units::u002::catalog::LlmRegistryFacade>,
+    ) -> Self {
+        self.title_llm = Some(llm);
+        self
     }
 
     /// Attach the production JavaScript compatibility plane. Legacy oracle
