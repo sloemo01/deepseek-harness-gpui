@@ -23,6 +23,7 @@ use dsh_api_gateway::units::u001::types::{
 };
 use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
 use dsh_interaction_permission_presets::units::u006b::{
     ApprovalPolicy, LiveSessions, PermissionPresetService, PermissionPresetsConfig,
@@ -756,11 +757,21 @@ pub async fn install_desktop_remote(
     agent_presets: Option<Arc<AgentPresetRegistry>>,
     permission_presets: Option<PermissionPresetComposition>,
     plugin_manager: Option<Arc<PluginManager>>,
+    profile_tools: Option<Arc<ToolRegistry>>,
 ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+    let profile_tooling = profile_tools
+        .map(|tools| {
+            let presets = agent_presets.clone().ok_or_else(|| {
+                anyhow::anyhow!("booted desktop profile does not provide agentPresets")
+            })?;
+            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling { tools, presets })
+        })
+        .transpose()?;
     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
         state_root,
         dsh_app_web::backend::BrowserBackendOptions {
             compose_plugin_manager: false,
+            profile_tooling,
             ..dsh_app_web::backend::BrowserBackendOptions::default()
         },
     )
@@ -918,7 +929,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -1027,7 +1038,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -1155,7 +1166,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
@@ -1456,6 +1467,7 @@ mod tests {
                 approval_default_policy: Some("ask".into()),
             }),
             None,
+            None,
         )
         .await
         .expect("desktop remote composition installs");
@@ -1566,6 +1578,7 @@ mod tests {
             root.path(),
             Some(llm),
             default_model,
+            None,
             None,
             None,
             None,
@@ -1688,7 +1701,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -1814,7 +1827,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -2258,7 +2271,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let _state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -2286,10 +2299,18 @@ mod tests {
         // structurally through a fresh router installed the same way.
         let mut probe = RpcRouter::new(Arc::new(Admit));
         let probe_root = tempfile::tempdir().unwrap();
-        let probe_gateway =
-            install_desktop_remote(&mut probe, probe_root.path(), None, None, None, None, None)
-                .await
-                .expect("probe desktop remote composition installs");
+        let probe_gateway = install_desktop_remote(
+            &mut probe,
+            probe_root.path(),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("probe desktop remote composition installs");
         drop(probe_gateway);
         let missing: Vec<&String> = inventory
             .iter()
@@ -2381,7 +2402,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));

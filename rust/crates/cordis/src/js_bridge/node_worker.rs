@@ -5355,6 +5355,10 @@ async function handleActivate(params) {
     get(name) {
       const scoped = lookupScopedService(this, name);
       const value = scoped !== undefined || hasIsolationBoundary(this, name) ? scoped : lookup(name);
+      const invocation = invocationContext.getStore();
+      if (name === 'workingDirectory' && value !== undefined && invocation?.workingDirectory) {
+        return invocation.workingDirectory;
+      }
       return activation.commandScope === undefined ? value : tracePresetService(this, value);
     },
     set(name, value) {
@@ -6106,7 +6110,8 @@ async function handleInvoke(params) {
       }
     }
   };
-  return await invocationContext.run({ invocationId, exec: execShim }, invokeBody);
+  const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+  return await invocationContext.run({ invocationId, exec: execShim, workingDirectory }, invokeBody);
 }
 
 async function handleInvokeCommand(params) {

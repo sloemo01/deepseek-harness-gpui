@@ -1829,6 +1829,7 @@ pub struct BrowserBackendOptions {
     pub documents_lookup_timeout: Duration,
     pub directory_picker: DirectoryPickerBackendKind,
     pub legacy_tools: Option<LegacyToolingConfig>,
+    pub profile_tooling: Option<ProfileTooling>,
     /// Compose the standalone Web profile's persistent manager. Desktop Hosts
     /// set this false and inject the booted profile's manager instead.
     pub compose_plugin_manager: bool,
@@ -1843,10 +1844,16 @@ impl Default for BrowserBackendOptions {
             documents_lookup_timeout: Duration::from_secs(10),
             directory_picker: DirectoryPickerBackendKind::Browse,
             legacy_tools: None,
+            profile_tooling: None,
             compose_plugin_manager: true,
             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
         }
     }
+}
+
+pub struct ProfileTooling {
+    pub tools: Arc<ToolRegistry>,
+    pub presets: Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>,
 }
 
 /// Oracle legacy-tooling composition for the command plane.
@@ -2520,8 +2527,23 @@ impl BrowserBackend {
             credentials.provider.clone(),
         ));
         let attachments = crate::command_plane::open_attachment_store(state_root);
-        let tool_registry = Arc::new(ToolRegistry::new());
-        let bash_registration = register_native_bash_tool(&tool_registry)?;
+        let (tool_registry, live_presets, builtin_tool_registrations) =
+            match options.profile_tooling {
+                Some(profile) => {
+                    if options.legacy_tools.is_some() {
+                        return Err(
+                            "profile tooling and standalone legacy tooling are mutually exclusive"
+                                .into(),
+                        );
+                    }
+                    (profile.tools, Some(profile.presets), Vec::new())
+                }
+                None => {
+                    let registry = Arc::new(ToolRegistry::new());
+                    let bash = register_native_bash_tool(&registry)?;
+                    (registry, None, vec![bash])
+                }
+            };
         let legacy_runtime = match &options.legacy_tools {
             Some(tooling) => {
                 Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
@@ -2561,8 +2583,9 @@ impl BrowserBackend {
         runtime.install_projection_runtime(projections.clone());
         let model_registry = services.llm.clone();
         let composition =
-            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose_with_live_presets(
                 services,
+                live_presets,
             );
         // The fork-query and upload facades late-bind exactly this one host;
         // composition is fully assembled before any command can execute.
@@ -2612,7 +2635,7 @@ impl BrowserBackend {
             credentials,
             home,
             cwd,
-            _builtin_tool_registrations: vec![bash_registration],
+            _builtin_tool_registrations: builtin_tool_registrations,
             _legacy_runtime: legacy_runtime,
             _title_plane: title_plane,
         });

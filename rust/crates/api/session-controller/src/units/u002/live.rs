@@ -862,10 +862,14 @@ impl LiveAgentHost {
         let inserted = self.attach_session(&session)?;
         self.attach_projection_drive(&session);
         let scope_key = ScopeKey::new();
+        let tool_scopes = self
+            .turn_composition
+            .as_ref()
+            .map(|services| services.tool_registry.scope_graph());
         let preset_binding = match &self.presets {
             Some(presets) => Some(
                 presets
-                    .bind_unpublished_scope(agent_preset, scope_key.id())
+                    .bind_unpublished_scope(agent_preset, scope_key, tool_scopes.as_ref())
                     .await
                     .map_err(|error| {
                         self.detach_projection_drive(&session);
@@ -1669,7 +1673,7 @@ mod tests {
 
     struct PresetTestMounter;
 
-    struct PresetTestMount;
+    struct PresetTestMount(ScopeKey);
 
     #[async_trait]
     impl dsh_preset_agent_preset_registry::units::u103b::PresetMounter for PresetTestMounter {
@@ -1680,7 +1684,7 @@ mod tests {
         ) -> dsh_prelude::anyhow::Result<
             Arc<dyn dsh_preset_agent_preset_registry::units::u103b::MountedPreset>,
         > {
-            Ok(Arc::new(PresetTestMount))
+            Ok(Arc::new(PresetTestMount(ScopeKey::new())))
         }
     }
 
@@ -1692,6 +1696,10 @@ mod tests {
 
         fn bind(&self, _agent: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
             Ok(())
+        }
+
+        fn routing_key(&self) -> Option<u64> {
+            Some(self.0.id())
         }
 
         async fn dispose(&self) {}
@@ -1742,22 +1750,40 @@ mod tests {
         let (preset_facade, _) =
             crate::units::u002::presets::live_agent_preset_integration(presets.clone(), &agents);
         let sessions = Arc::new(MaterializedSessionMap::new());
+        let graph = dsh_core_scope::units::u041a::ScopeGraph::new();
         let host = LiveAgentHost::new(
             agents.clone(),
             sessions,
             Arc::new(StaticDefaultModel(model())),
             None,
         )
+        .with_turn_composition(TurnCompositionServices::nvidia_nim_smoke(Arc::new(
+            dsh_core_tools::units::u022a::ToolRegistry::with_scope_graph(graph.clone()),
+        )))
         .with_presets(preset_facade.clone());
         let mut request = composition("preset-session");
         request.agent_preset = Some("standard".into());
         let agent = host.create_agent(request).await.unwrap();
         let scope_key = agent.preset_scope_key().unwrap();
+        let scope = ScopeKey::from_routing_id(scope_key);
+        let first_parent = graph.scope_parent_of(scope).expect("bound preset parent");
+        assert_eq!(
+            Some(first_parent.id()),
+            presets.generation_key_for_scope(scope_key)
+        );
         assert_eq!(
             presets.composed_preset_for_scope(scope_key),
             Some("standard".into())
         );
         preset_facade.select(&agent, "other").await.unwrap();
+        let second_parent = graph
+            .scope_parent_of(scope)
+            .expect("selected preset parent");
+        assert_ne!(first_parent, second_parent);
+        assert_eq!(
+            Some(second_parent.id()),
+            presets.generation_key_for_scope(scope_key)
+        );
         assert_eq!(
             presets.composed_preset_for_scope(scope_key),
             Some("other".into())
@@ -1774,6 +1800,7 @@ mod tests {
             }
         }
         assert_eq!(presets.composed_preset_for_scope(scope_key), None);
+        assert_eq!(graph.scope_parent_of(scope), None);
         runtime.shutdown().await;
     }
 }

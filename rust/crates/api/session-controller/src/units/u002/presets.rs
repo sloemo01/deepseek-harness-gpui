@@ -22,6 +22,7 @@ use dsh_preset_agent_preset_registry::units::u103b::{
 
 use crate::units::u002::agent::{AgentFacade, AgentPresetRegistryFacade};
 use crate::units::u002::wire::SessionWireEvent;
+use dsh_core_scope::units::u041a::{DynamicScopeParentBinding, ScopeGraph, ScopeKey};
 
 #[derive(Default)]
 struct TurnBoundary {
@@ -72,7 +73,12 @@ fn remote_message(
 /// than by all historical Sessions.
 pub struct LiveAgentPresetRegistryFacade {
     presets: Arc<AgentPresetRegistry>,
-    scopes: Mutex<HashMap<String, ExternalPresetScope>>,
+    scopes: Mutex<HashMap<String, BoundPresetScope>>,
+}
+
+pub(crate) struct BoundPresetScope {
+    _owner: ExternalPresetScope,
+    _tool_parent: Option<DynamicScopeParentBinding>,
 }
 
 impl LiveAgentPresetRegistryFacade {
@@ -109,31 +115,56 @@ impl LiveAgentPresetRegistryFacade {
         let mut scopes = self.scopes.lock().expect("agent preset scope map poisoned");
         scopes
             .entry(agent.id())
-            .or_insert_with(|| self.presets.external_scope(scope_key));
+            .or_insert_with(|| BoundPresetScope {
+                _owner: self.presets.external_scope(scope_key),
+                _tool_parent: None,
+            });
         Ok(())
     }
 
     /// Bind one not-yet-published execution scope and return its lifetime
     /// owner. The host adopts the owner only after Agent registration commits;
     /// dropping it on failure unwinds the temporary binding.
-    pub async fn bind_unpublished_scope(
+    pub(crate) async fn bind_unpublished_scope(
         &self,
         requested: Option<&str>,
-        scope_key: u64,
-    ) -> Result<(String, ExternalPresetScope), String> {
-        let owner = self.presets.external_scope(scope_key);
+        scope_key: ScopeKey,
+        tools: Option<&ScopeGraph>,
+    ) -> Result<(String, BoundPresetScope), String> {
+        let owner = self.presets.external_scope(scope_key.id());
         let id = self
             .presets
-            .bind_external(requested, scope_key)
+            .bind_external(requested, scope_key.id())
             .await
             .map_err(|error| error.to_string())?;
-        Ok((id, owner))
+        let tool_parent = tools
+            .map(|graph| {
+                let presets = Arc::downgrade(&self.presets);
+                graph.bind_dynamic_scope_parent(
+                    scope_key,
+                    Arc::new(move || {
+                        presets
+                            .upgrade()?
+                            .generation_key_for_scope(scope_key.id())
+                            .map(ScopeKey::from_routing_id)
+                    }),
+                )
+            })
+            .transpose()
+            .map_err(|error| error.to_string())?;
+        Ok((
+            id,
+            BoundPresetScope {
+                _owner: owner,
+                _tool_parent: tool_parent,
+            },
+        ))
     }
 
     /// Retain a successfully published Agent's scope owner until its disposed
     /// lifecycle edge. Reusing an id replaces the stale owner, which then
     /// unwinds only that older scope.
-    pub fn adopt_scope(&self, session_id: &str, owner: ExternalPresetScope) {
+    pub(crate) fn adopt_scope(&self, session_id: &str, owner: BoundPresetScope) {
         let replaced = self
             .scopes
             .lock()
