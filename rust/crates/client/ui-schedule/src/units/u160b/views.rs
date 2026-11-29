@@ -655,7 +655,7 @@ pub fn task_manager_icon(size: f32, cx: &App) -> impl IntoElement {
 pub fn render_schedule_recommendations(
     on_use: TextCallback,
     t: &dyn Translate,
-    cx: &mut App,
+    cx: &App,
 ) -> AnyElement {
     render_schedule_recommendations_for_width(on_use, t, f32::INFINITY, cx)
 }
@@ -666,7 +666,7 @@ pub fn render_schedule_recommendations_for_width(
     on_use: TextCallback,
     t: &dyn Translate,
     width: f32,
-    cx: &mut App,
+    cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
     let mut grid = div()
