@@ -16,12 +16,13 @@ use std::sync::{Arc, Mutex};
 use base64::Engine as _;
 use dsh_cordis::js_bridge::{
     JsBridge, JsWebIndexTapCapture, JsWebRouteCapture, JsWebRouteMirror, JsWebRouteRequest,
-    JsWebUpgradeCapture, JsWebUpgradeRequest,
+    JsWebUpgradeCapture, JsWebUpgradeRequest, JsWebUpgradeSocketSink,
 };
+use dsh_prelude::async_trait;
 
 use super::server::{
     AsyncIndexTap, RegistrationGuard, WebAuthPolicy, WebAuthenticationRule, WebResourceRoute,
-    WebResponse, WebRouteKind, WebServer, WebUpgradeRoute, resource,
+    WebResponse, WebRouteKind, WebServer, WebUpgradeRoute, WebUpgradeSocket, resource,
 };
 
 /// Native mirror sink bound to one [`WebServer`].
@@ -69,6 +70,25 @@ fn auth_rule(capture: &JsWebRouteCapture) -> Result<WebAuthenticationRule, Strin
     auth_rule_projection(capture.auth.as_deref())
 }
 
+struct MirroredUpgradeSocketSink {
+    socket: Arc<WebUpgradeSocket>,
+}
+
+#[async_trait]
+impl JsWebUpgradeSocketSink for MirroredUpgradeSocketSink {
+    async fn write(&self, bytes: Vec<u8>) -> Result<(), String> {
+        self.socket.write(bytes).await
+    }
+
+    async fn end(&self) -> Result<(), String> {
+        self.socket.end().await
+    }
+
+    async fn destroy(&self) -> Result<(), String> {
+        self.socket.destroy().await
+    }
+}
+
 impl JsWebRouteMirror for WebServerRouteMirror {
     fn mirror_route(
         &self,
@@ -77,7 +97,7 @@ impl JsWebRouteMirror for WebServerRouteMirror {
     ) -> Result<(), String> {
         let auth = auth_rule(capture)?;
         let callback_id = capture.callback_id.clone();
-        let resource = resource(move |request, _peer| {
+        let resource = resource(move |request, peer| {
             let bridge = bridge.clone();
             let callback_id = callback_id.clone();
             async move {
@@ -91,6 +111,7 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                     url: request.url,
                     headers: request.headers,
                     body_base64,
+                    connection_admitted: peer.is_some(),
                 };
                 match bridge.invoke_web_route(&callback_id, wire).await {
                     Ok(response) => {
@@ -161,27 +182,84 @@ impl JsWebRouteMirror for WebServerRouteMirror {
     ) -> Result<(), String> {
         let auth = auth_rule_projection(capture.auth.as_deref())?;
         let callback_id = capture.callback_id.clone();
-        let handler = Arc::new(
-            move |request: super::server::WebAuthRequest, _peer: Option<super::server::WebPeer>| {
-                let bridge = bridge.clone();
-                let callback_id = callback_id.clone();
-                Box::pin(async move {
-                    let wire = JsWebUpgradeRequest {
-                        method: request.method.unwrap_or_else(|| "GET".to_owned()),
-                        url: request.url,
-                        headers: request.headers,
-                        head_base64: None,
-                    };
-                    // Oracle: upgrade dispatch owns the socket after admission;
-                    // a handler failure ends the exchange rather than leaking
-                    // into other routes, and the byte-stream transport error
-                    // surfaces inside the worker closure itself.
-                    if let Err(error) = bridge.invoke_web_upgrade(&callback_id, wire).await {
-                        dsh_prelude::tracing::warn!(%error, "mirrored web upgrade handler failed");
+        let handler = Arc::new(move |invocation: super::server::WebUpgradeInvocation| {
+            let bridge = bridge.clone();
+            let callback_id = callback_id.clone();
+            Box::pin(async move {
+                let socket = invocation.socket.clone();
+                let socket_id = socket.id().to_owned();
+                let sink = Arc::new(MirroredUpgradeSocketSink {
+                    socket: socket.clone(),
+                });
+                if let Err(error) = bridge.attach_web_upgrade_socket(&socket_id, sink) {
+                    dsh_prelude::tracing::warn!(%error, "mirrored web upgrade socket attach failed");
+                    let _ = socket.destroy().await;
+                    return;
+                }
+
+                // Forward transport bytes into the worker for the socket's
+                // whole lifetime. The socket read channel itself is bounded;
+                // when full, the transport read task waits and TCP receive
+                // backpressure — not process memory — absorbs the peer's rate.
+                let forward_bridge = bridge.clone();
+                let forward_socket = socket.clone();
+                let forward_id = socket_id.clone();
+                tokio::spawn(async move {
+                    loop {
+                        match forward_socket.read().await {
+                            Some(chunk) => {
+                                let encoded =
+                                    base64::engine::general_purpose::STANDARD.encode(chunk);
+                                if forward_bridge
+                                    .push_web_upgrade_socket_event(
+                                        &forward_id,
+                                        "data",
+                                        Some(encoded),
+                                    )
+                                    .await
+                                    .is_err()
+                                {
+                                    break;
+                                }
+                            }
+                            None => {
+                                let _ = forward_bridge
+                                    .push_web_upgrade_socket_event(&forward_id, "close", None)
+                                    .await;
+                                break;
+                            }
+                        }
                     }
-                }) as super::server::BoxedWebFuture<()>
-            },
-        );
+                    forward_bridge.detach_web_upgrade_socket(&forward_id);
+                    forward_socket.mark_destroyed();
+                });
+
+                let head_base64 = if invocation.head.is_empty() {
+                    None
+                } else {
+                    Some(base64::engine::general_purpose::STANDARD.encode(&invocation.head))
+                };
+                let wire = JsWebUpgradeRequest {
+                    method: invocation
+                        .request
+                        .method
+                        .unwrap_or_else(|| "GET".to_owned()),
+                    url: invocation.request.url,
+                    headers: invocation.request.headers,
+                    head_base64,
+                    socket_id: Some(socket_id.clone()),
+                    connection_admitted: invocation.peer.is_some(),
+                };
+                // Oracle: upgrade dispatch owns the socket after admission;
+                // a handler failure ends the exchange rather than leaking
+                // into other routes.
+                if let Err(error) = bridge.invoke_web_upgrade(&callback_id, wire).await {
+                    dsh_prelude::tracing::warn!(%error, "mirrored web upgrade handler failed");
+                    bridge.detach_web_upgrade_socket(&socket_id);
+                    let _ = socket.destroy().await;
+                }
+            }) as super::server::BoxedWebFuture<()>
+        });
         let guard = self
             .server
             .register_upgrade(WebUpgradeRoute {
@@ -583,7 +661,7 @@ export function apply(ctx) {
         // duplicate contract exactly as a second in-process registration would.
         let conflict = server.register_upgrade(WebUpgradeRoute {
             path: "/hub/ws".into(),
-            handler: Arc::new(|_request, _peer| Box::pin(async move {})),
+            handler: Arc::new(|_invocation| Box::pin(async move {})),
             auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
         });
         assert!(matches!(
