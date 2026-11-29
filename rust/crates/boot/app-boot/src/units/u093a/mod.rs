@@ -7,6 +7,7 @@
 //! compatibility, environment, patch composition, and metadata behavior are
 //! native Rust implementations of `packages/boot/app-boot`.
 
+pub mod agent_plane_bridge;
 pub mod compatibility;
 mod composition;
 mod environment;

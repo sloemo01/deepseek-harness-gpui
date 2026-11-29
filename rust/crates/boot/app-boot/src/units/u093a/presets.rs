@@ -1,4 +1,4 @@
-use super::{NativeFactory, Registry};
+use super::{NativeFactory, Registry, subagent_service::NativeSubagentService};
 use dsh_cordis::{
     Context, Plugin, Runtime,
     js_bridge::{EvalScope, JsBridge},
@@ -266,14 +266,18 @@ impl PresetMounter for LoaderPresetMounter {
         let routing_key = scope.id();
         let routing_provider = PresetRoutingScopeProvider(scope);
         let rows = prepare_preset_entries(&definition.id, &definition.plugins)?;
+        let mut scope = self.base_scope.clone().with_service(
+            PRESET_REGISTRATION_SCOPE_SERVICE,
+            Value::from(routing_key),
+        );
+        if let Some(service) = ctx.get::<NativeSubagentService>("subagents.runtime") {
+            scope = scope.with_service("subagentSnapshot", service.mirror_snapshot());
+        }
         let booted = dsh_vendor_loader::units::u101b::activate_scoped_with(
             rows,
             &self.registry,
             self.bridge.clone(),
-            self.base_scope.clone().with_service(
-                PRESET_REGISTRATION_SCOPE_SERVICE,
-                Value::from(routing_key),
-            ),
+            scope,
             &[],
             &[&routing_provider, &snapshot],
         )

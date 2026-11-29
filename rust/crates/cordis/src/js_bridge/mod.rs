@@ -1302,6 +1302,7 @@ pub struct JsPreStepInvocation {
     pub agent_id: String,
     pub session_cwd: Option<String>,
     pub parent_session_id: Option<String>,
+    pub delegation_depth: Option<u64>,
     pub next_step_inbox: Vec<Value>,
     pub turn: u64,
     pub step: u64,
