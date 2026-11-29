@@ -5834,6 +5834,7 @@ dependencies = [
  "dsh-session-query-session-query",
  "dsh-session-session-stats",
  "dsh-session-session-turn-outline",
+ "dsh-session-working-directory",
  "dsh-todo-tool-todo",
  "serde",
  "serde_json",
