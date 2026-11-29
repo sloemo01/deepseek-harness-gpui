@@ -9,6 +9,7 @@ publish = false
 dsh-prelude = { path = "../../crates/prelude" }
 dsh-ui-prelude = { path = "../../crates/ui-prelude" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
+dsh-api-remotes = { path = "../../crates/api/remotes" }
 dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-client-connection = { path = "../../crates/client/connection" }
 dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }

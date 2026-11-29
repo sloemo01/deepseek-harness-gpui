@@ -7,6 +7,7 @@
 
 pub mod admission;
 pub mod assets;
+pub mod remote_events;
 pub mod remote_mux;
 pub mod security;
 pub mod unary_api;
