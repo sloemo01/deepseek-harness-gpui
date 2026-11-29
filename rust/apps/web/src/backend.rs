@@ -4527,15 +4527,15 @@ pub fn compose_dispatcher_with_backend_and_llm(
                     let method = method.clone();
                     let parameters = parameters.clone();
                     Box::pin(async move {
+                        let picker = match &backend.directory_picker {
+                            ComposedDirectoryPicker::Native(_) => {
+                                crate::plugin_inventory::DirectoryPickerInventoryKind::Native
+                            }
+                            ComposedDirectoryPicker::Browse(_) => {
+                                crate::plugin_inventory::DirectoryPickerInventoryKind::Browse
+                            }
+                        };
                         if matches!(&*method, "listPlugins" | "listBundles") {
-                            let picker = match &backend.directory_picker {
-                                ComposedDirectoryPicker::Native(_) => {
-                                    crate::plugin_inventory::DirectoryPickerInventoryKind::Native
-                                }
-                                ComposedDirectoryPicker::Browse(_) => {
-                                    crate::plugin_inventory::DirectoryPickerInventoryKind::Browse
-                                }
-                            };
                             let profile = backend.state_root.join("profile");
                             return if method == "listPlugins" {
                                 crate::plugin_inventory::list_plugins(&profile, picker)
@@ -4557,7 +4557,9 @@ pub fn compose_dispatcher_with_backend_and_llm(
                                 object.insert(name.clone(), value.clone());
                             }
                         }
-                        management.invoke(&method, Value::Object(object)).await
+                        management
+                            .invoke(picker, &method, Value::Object(object))
+                            .await
                     })
                 })
             },
