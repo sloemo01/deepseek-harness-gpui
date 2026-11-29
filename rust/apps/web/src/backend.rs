@@ -4309,7 +4309,6 @@ impl BrowserBackend {
             .select_model(request)
             .await
             .map_err(serving_failure)?;
-        self.forward_live_session_events(&session_id);
         encode(value)
     }
 

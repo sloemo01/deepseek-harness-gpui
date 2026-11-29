@@ -1425,7 +1425,7 @@ fn workspace_default_locale() -> Locale {
         Locale::try_from_str("en").expect("static locale")
     }
     fn root_locale() -> Locale {
-        Locale::default()
+        Locale::try_from_str("und").expect("static root locale")
     }
     let raw = match std::env::var("LC_ALL") {
         Ok(value) => Some(value),
