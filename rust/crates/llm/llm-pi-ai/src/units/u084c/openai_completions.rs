@@ -1561,7 +1561,21 @@ impl PiAiRuntime for NativeOpenAiPiAiRuntime {
             };
             if !response.status().is_success() {
                 let status = response.status();
-                let body = bounded_error_body(response).await;
+                let body = if let Some(token) = cancellation.clone() {
+                    tokio::select! {
+                        body = bounded_error_body(response) => Some(body),
+                        _ = token.cancelled() => None,
+                    }
+                } else {
+                    Some(bounded_error_body(response).await)
+                };
+                let Some(body) = body else {
+                    match assembler.finish_error("Request was aborted", true) {
+                        Ok(chunks) => for chunk in chunks { yield chunk; },
+                        Err(error) => yield finish_error_chunk(error.failure.message, "ABORTED"),
+                    }
+                    return;
+                };
                 let message = format!("{status} {body}");
                 match assembler.finish_error(message, false) {
                     Ok(chunks) => for chunk in chunks { yield chunk; },
@@ -2060,6 +2074,87 @@ mod tests {
             },
             digest: None,
         }
+    }
+
+    #[tokio::test]
+    async fn caller_cancellation_interrupts_error_body_read_and_closes_socket() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (headers_tx, headers_rx) = tokio::sync::oneshot::channel();
+        let (closed_tx, closed_rx) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut received = Vec::new();
+            let mut buffer = [0_u8; 1024];
+            while !received.windows(4).any(|window| window == b"\r\n\r\n") {
+                let read = socket.read(&mut buffer).await.unwrap();
+                if read == 0 {
+                    return;
+                }
+                received.extend_from_slice(&buffer[..read]);
+            }
+            socket
+                .write_all(
+                    b"HTTP/1.1 500 Internal Server Error\r\ncontent-type: text/plain\r\n\r\n",
+                )
+                .await
+                .unwrap();
+            let _ = headers_tx.send(());
+            loop {
+                let read = socket.read(&mut buffer).await.unwrap();
+                if read == 0 {
+                    let _ = closed_tx.send(());
+                    return;
+                }
+            }
+        });
+
+        let token = CancellationToken::new();
+        let mut nim = model();
+        nim.base_url = Some(format!("http://{address}/v1"));
+        let options = PiAiStreamOptions {
+            api_key: Some("test-key".into()),
+            signal: Some(token.clone()),
+            ..PiAiStreamOptions::default()
+        };
+        let runtime = NativeOpenAiPiAiRuntime::default();
+        let mut stream = PiAiRuntime::stream_simple(&runtime, nim, live_context(), options)
+            .await
+            .expect("stream construction");
+        let next = tokio::spawn(async move {
+            while let Some(chunk) = stream.next().await {
+                if matches!(chunk, StreamChunk::Finish { .. }) {
+                    return Some(chunk);
+                }
+            }
+            None
+        });
+        tokio::time::timeout(std::time::Duration::from_secs(2), headers_rx)
+            .await
+            .expect("provider response headers arrived")
+            .expect("headers notification");
+        token.cancel();
+        let terminal = tokio::time::timeout(std::time::Duration::from_secs(2), next)
+            .await
+            .expect("cancellation settles the error-body read")
+            .expect("stream task joined")
+            .expect("stream emits a terminal chunk");
+        assert!(
+            matches!(
+                terminal,
+                StreamChunk::Finish {
+                    reason: FinishReason::Aborted { .. },
+                    ..
+                }
+            ),
+            "unexpected terminal: {terminal:?}"
+        );
+        tokio::time::timeout(std::time::Duration::from_secs(2), closed_rx)
+            .await
+            .expect("provider socket closed after cancellation")
+            .expect("close notification");
     }
 
     #[tokio::test]
