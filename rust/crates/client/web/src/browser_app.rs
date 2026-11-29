@@ -7817,6 +7817,16 @@ fn BrowserChatRowView(
             }.into_any()
         }
         BrowserChatRow::Surface(row) => match row.kind.as_str() {
+            "system" => view! {
+                <details class="tm-surfaceRow tm-systemPrompt" data-key=row.key data-event-kind=row.kind>
+                    <summary>
+                        {browse_variant_icon(14)}
+                        <span>{chat_t(locale, "message.systemPrompt")}</span>
+                        {chevron_right_icon(12)}
+                    </summary>
+                    <pre>{row.text}</pre>
+                </details>
+            }.into_any(),
             "turn-max-tokens" => view! {
                 <div class="tm-turnErrorRow" data-key=row.key data-event-kind=row.kind role="status">
                     <span class="tm-stateDot tm-stateWarning" aria-hidden="true"></span>
@@ -9679,7 +9689,7 @@ fn PluginsPage(state: ShellState) -> impl IntoView {
                 <SettingsSectionHeading title=copy("title") intro=copy("intro")/>
                 <div class="st-pluginActions">
                     <button type="button" class="st-outlineButton" disabled=move || busy.get() on:click=move |_| refresh.update(|value| *value += 1)>{move || copy("refresh")}</button>
-                    <button type="button" class="st-outlineButton" disabled=move || busy.get() on:click=move |_| start_install(None)>{move || copy("addPlugin")}</button>
+                    <button type="button" class="st-primaryButton" disabled=move || busy.get() on:click=move |_| start_install(None)>{move || copy("addPlugin")}</button>
                 </div>
             </header>
             <Show when=move || install_open.get()>

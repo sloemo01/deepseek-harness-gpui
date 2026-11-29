@@ -8168,6 +8168,11 @@ body[data-ds-dark-theme] .st-themeCube.st-selected { border-color: var(--dsw-sta
 .tm-column[data-transcript-view='compact'] .tp-row,
 .tm-column[data-transcript-view='compact'] .tm-surfaceRow,
 .tm-column[data-transcript-view='compact'] .tm-reasoning { display: none; }
+.tm-systemPrompt { color: var(--dsw-alias-label-secondary); font-size: 13px; }
+.tm-systemPrompt summary { display: flex; align-items: center; gap: 6px; width: fit-content; cursor: pointer; list-style: none; }
+.tm-systemPrompt summary::-webkit-details-marker { display: none; }
+.tm-systemPrompt[open] summary > svg:last-child { transform: rotate(90deg); }
+.tm-systemPrompt pre { max-height: 141px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Oracle Menu/PreferenceRow measurements for the settings selectors. */
 .st-prefRow { gap: 8px; }
 .st-shortcutOverlay { position:fixed; inset:0; z-index:1101; display:grid; place-items:center; padding:16px; }
