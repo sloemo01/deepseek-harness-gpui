@@ -46,15 +46,44 @@ pub enum ShortcutConfigError {
 }
 
 /// Save failures never replace effective preferences.
-#[derive(Clone, Debug, PartialEq)]
+///
+/// The serialized shape is the oracle preload contract: `issue` appears only
+/// when classified, and `conflicts` appears on conflict outcomes even when the
+/// rejection is an issue without another command row.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct ShortcutSaveResult {
     pub status: ShortcutSaveStatus,
     pub snapshot: ShortcutConfigSnapshot,
+    #[serde(default)]
     pub issue: Option<BindingIssue>,
+    #[serde(default)]
     pub conflicts: Vec<ShortcutCommandId>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+impl Serialize for ShortcutSaveResult {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let fields = 2
+            + usize::from(self.issue.is_some())
+            + usize::from(self.status == ShortcutSaveStatus::Conflict);
+        let mut state = serializer.serialize_struct("ShortcutSaveResult", fields)?;
+        state.serialize_field("status", &self.status)?;
+        state.serialize_field("snapshot", &self.snapshot)?;
+        if let Some(issue) = &self.issue {
+            state.serialize_field("issue", issue)?;
+        }
+        if self.status == ShortcutSaveStatus::Conflict {
+            state.serialize_field("conflicts", &self.conflicts)?;
+        }
+        state.end()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum ShortcutSaveStatus {
     Saved,
     Stale,
