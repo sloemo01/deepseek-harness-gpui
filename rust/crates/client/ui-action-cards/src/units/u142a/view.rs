@@ -1,15 +1,19 @@
-use std::{rc::Rc, time::Duration};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use dsh_ui_prelude::{
-    ActiveTheme, FocusRing, Locale,
+    ActiveTheme, FocusRing, InputModality, Locale,
     composer::{Draft, Motion},
     gpui::{
-        App, Context, Div, ElementId, EventEmitter, FocusHandle, FontWeight, IntoElement,
-        KeyDownEvent, Render, Stateful, Subscription as GpuiSubscription, Timer, Window, div,
-        prelude::*, px,
+        Animation, AnimationExt, AnyElement, App, Context, Div, ElementId, Entity, EventEmitter,
+        FocusHandle, FontWeight, IntoElement, KeyDownEvent, KeyUpEvent, Render, Stateful,
+        Subscription as GpuiSubscription, Timer, Window, div, prelude::*, px,
     },
     icon,
-    metrics::radius,
+    metrics::{motion, radius},
 };
 
 use super::{
@@ -50,7 +54,7 @@ const HAN: &[(u32, u32)] = &[
     (0x16ff2, 0x16ff3),
     (0x16ff4, 0x16ff6),
     (0x20000, 0x2a6df),
-    (0x2a700, 0x2b81e),
+    (0x2a700, 0x2b81d),
     (0x2b820, 0x2cead),
     (0x2ceb0, 0x2ebe0),
     (0x2ebf0, 0x2ee5d),
@@ -63,7 +67,6 @@ const HIRAGANA: &[(u32, u32)] = &[
     (0x309d, 0x309e),
     (0x309f, 0x309f),
     (0x1b001, 0x1b11f),
-    (0x1b123, 0x1b123),
     (0x1b132, 0x1b132),
     (0x1b150, 0x1b152),
     (0x1f200, 0x1f200),
@@ -82,9 +85,8 @@ const KATAKANA: &[(u32, u32)] = &[
     (0x1affd, 0x1affe),
     (0x1b000, 0x1b000),
     (0x1b120, 0x1b122),
-    (0x1b124, 0x1b128),
     (0x1b155, 0x1b155),
-    (0x1b164, 0x1b168),
+    (0x1b164, 0x1b167),
 ];
 const HANGUL: &[(u32, u32)] = &[
     (0x1100, 0x11ff),
@@ -186,8 +188,18 @@ pub fn folded_preview(text: &str) -> Option<String> {
     None
 }
 
-fn activation_key(event: &KeyDownEvent) -> bool {
-    !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space")
+fn space_key(key: &str) -> bool {
+    matches!(key, "space" | "Space" | " ")
+}
+
+/// Enter activates a native HTML button on every keydown, including browser key repeat.
+pub fn activation_key_down(key: &str) -> bool {
+    matches!(key, "enter" | "Enter")
+}
+
+/// Space activates a native HTML button on keyup after keydown prevents scrolling.
+pub fn activation_key_up(key: &str) -> bool {
+    space_key(key)
 }
 
 #[derive(Clone, Copy)]
@@ -246,6 +258,7 @@ pub struct ActionCard {
     session_id: String,
     expanded: bool,
     locale: Locale,
+    folded_slots: Rc<RefCell<Vec<Entity<FoldedText>>>>,
 }
 
 impl EventEmitter<Dismiss> for ActionCard {}
@@ -266,6 +279,7 @@ impl ActionCard {
             session_id: session_id.into(),
             expanded: false,
             locale,
+            folded_slots: Rc::new(RefCell::new(Vec::new())),
         }
     }
 
@@ -277,16 +291,6 @@ impl ActionCard {
         locale: Locale,
         cx: &mut Context<Self>,
     ) {
-        if self
-            .proposal
-            .as_ref()
-            .map(|proposal| (&proposal.card_id, &proposal.brief))
-            != proposal
-                .as_ref()
-                .map(|proposal| (&proposal.card_id, &proposal.brief))
-        {
-            self.expanded = false;
-        }
         self.fallback.project(
             proposal.as_ref().map(|proposal| &proposal.card_id),
             decision.is_some(),
@@ -309,7 +313,10 @@ impl ActionCard {
             let reply = (self.act)(&dismiss.card, Dismiss::VERB, None);
             cx.spawn(async move |card, cx| {
                 let result = reply.await;
-                let reply = fallback_reply(result.as_ref());
+                let reply = match result {
+                    Ok(result) => fallback_reply(result.as_ref()),
+                    Err(()) => Reply::TransportLost,
+                };
                 let _ = card.update(cx, |card, cx| card.settle(dismiss, reply, cx));
             })
             .detach();
@@ -356,23 +363,40 @@ impl ActionCard {
             )
             .when(preview.is_some(), |summary| {
                 summary.child(
-                    ghost_button("toggle-brief", ButtonGeometry::FoldToggle, false, cx)
-                        .mt(px(8.))
-                        .child(message(
-                            self.locale,
-                            if self.expanded {
-                                "collapseBrief"
-                            } else {
-                                "expandBrief"
-                            },
-                        ))
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_brief(cx)))
-                        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                            if activation_key(event) {
-                                cx.stop_propagation();
+                    ghost_button(
+                        ElementId::Name(
+                            format!("action-card-{}-toggle-brief", proposal.card_id).into(),
+                        ),
+                        ButtonGeometry::FoldToggle,
+                        false,
+                        cx,
+                    )
+                    .mt(px(8.))
+                    .child(message(
+                        self.locale,
+                        if self.expanded {
+                            "collapseBrief"
+                        } else {
+                            "expandBrief"
+                        },
+                    ))
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_brief(cx)))
+                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                        let key = event.keystroke.key.as_str();
+                        if space_key(key) {
+                            window.prevent_default();
+                        }
+                        if activation_key_down(key) {
+                            this.toggle_brief(cx);
+                        }
+                    }))
+                    .on_key_up(cx.listener(
+                        |this, event: &KeyUpEvent, _, cx| {
+                            if activation_key_up(event.keystroke.key.as_str()) {
                                 this.toggle_brief(cx);
                             }
-                        })),
+                        },
+                    )),
                 )
             })
     }
@@ -411,15 +435,27 @@ impl ActionCard {
             }))
             .when(self.decision.is_none(), |body| {
                 let enabled = self.fallback.can_dismiss();
-                let button =
-                    ghost_button("action-card-dismiss", ButtonGeometry::Small, !enabled, cx)
-                        .child(message(self.locale, "dismiss"));
+                let button = ghost_button(
+                    ElementId::Name(format!("action-card-{}-dismiss", proposal.card_id).into()),
+                    ButtonGeometry::Small,
+                    !enabled,
+                    cx,
+                )
+                .child(message(self.locale, "dismiss"));
                 let button = if enabled {
                     button
                         .on_click(cx.listener(|this, _, _, cx| this.begin_dismiss(cx)))
-                        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                            if activation_key(event) {
-                                cx.stop_propagation();
+                        .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                            let key = event.keystroke.key.as_str();
+                            if space_key(key) {
+                                window.prevent_default();
+                            }
+                            if activation_key_down(key) {
+                                this.begin_dismiss(cx);
+                            }
+                        }))
+                        .on_key_up(cx.listener(|this, event: &KeyUpEvent, _, cx| {
+                            if activation_key_up(event.keystroke.key.as_str()) {
                                 this.begin_dismiss(cx);
                             }
                         }))
@@ -442,6 +478,7 @@ impl ActionCard {
 impl Render for ActionCard {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(proposal) = &self.proposal else {
+            self.folded_slots.borrow_mut().clear();
             return div();
         };
         let p = cx.theme().palette;
@@ -452,8 +489,13 @@ impl Render for ActionCard {
             .bg(p.alias_bg_layer_1)
             .border(px(0.5))
             .border_color(p.alias_border_l2)
+            .font_family(cx.theme().typography.text_family.clone())
             .text_color(p.alias_label_primary);
+        let slot_store = self.folded_slots.clone();
         if let Some(registered) = self.bodies.registered(&proposal.action) {
+            let factory_slots = slot_store.clone();
+            let cursor = Rc::new(Cell::new(0));
+            let factory_cursor = cursor.clone();
             let frame = BodyFrame {
                 proposal,
                 decision: self.decision.clone(),
@@ -462,17 +504,37 @@ impl Render for ActionCard {
                 body_locale: registered.locale.as_str(),
                 summary: self.summary(proposal, cx).into_any_element(),
                 fallback: self.fallback_body(proposal, cx).into_any_element(),
-                folded: Rc::new(|props: FoldedTextProps, cx| {
-                    cx.new(|_| {
-                        FoldedText::new(props.text, props.expand_label, props.collapse_label)
-                    })
-                    .into_any_element()
+                folded: Rc::new(move |props: FoldedTextProps, cx| {
+                    let index = factory_cursor.get();
+                    factory_cursor.set(index + 1);
+                    let FoldedTextProps {
+                        text,
+                        expand_label,
+                        collapse_label,
+                    } = props;
+                    let mut slots = factory_slots.borrow_mut();
+                    let entity = if let Some(entity) = slots.get(index) {
+                        let entity = entity.clone();
+                        entity.update(cx, |folded, entity_cx| {
+                            folded.project(text, expand_label, collapse_label, entity_cx);
+                        });
+                        entity
+                    } else {
+                        let entity =
+                            cx.new(|_| FoldedText::new(text, expand_label, collapse_label));
+                        slots.push(entity.clone());
+                        entity
+                    };
+                    entity.into_any_element()
                 }),
                 act: self.bound_act(&proposal.card_id),
             };
-            return card.child((registered.render)(frame, cx));
+            let content = (registered.render)(frame, cx);
+            slot_store.borrow_mut().truncate(cursor.get());
+            return card.child(content);
         }
 
+        slot_store.borrow_mut().clear();
         card.child(self.fallback_body(proposal, cx))
     }
 }
@@ -542,22 +604,101 @@ impl Render for FoldedText {
             )
             .when(preview.is_some(), |text| {
                 text.child(
-                    ghost_button("folded-text-toggle", ButtonGeometry::FoldToggle, false, cx)
-                        .mt(px(8.))
-                        .child(if self.expanded {
-                            self.collapse_label.clone()
-                        } else {
-                            self.expand_label.clone()
-                        })
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle(cx)))
-                        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                            if activation_key(event) {
-                                cx.stop_propagation();
+                    ghost_button(
+                        ElementId::Name(format!("folded-text-toggle-{}", cx.entity_id()).into()),
+                        ButtonGeometry::FoldToggle,
+                        false,
+                        cx,
+                    )
+                    .mt(px(8.))
+                    .child(if self.expanded {
+                        self.collapse_label.clone()
+                    } else {
+                        self.expand_label.clone()
+                    })
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle(cx)))
+                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                        let key = event.keystroke.key.as_str();
+                        if space_key(key) {
+                            window.prevent_default();
+                        }
+                        if activation_key_down(key) {
+                            this.toggle(cx);
+                        }
+                    }))
+                    .on_key_up(cx.listener(
+                        |this, event: &KeyUpEvent, _, cx| {
+                            if activation_key_up(event.keystroke.key.as_str()) {
                                 this.toggle(cx);
                             }
-                        })),
+                        },
+                    )),
                 )
             })
+    }
+}
+
+/// Interaction state of the primitive open-on-click tooltip used by the settings row.
+/// It mirrors `Tooltip.tsx`: hover and focus are independent triggers, pointer leave
+/// withdraws an unpinned bubble immediately, and click either pins or withdraws it.
+#[derive(Default)]
+struct DetailsTooltip {
+    pinned: bool,
+    visible: bool,
+    hover_trigger: bool,
+    focus_trigger: bool,
+}
+
+impl DetailsTooltip {
+    fn show(&mut self) {
+        self.visible = true;
+    }
+
+    fn withdraw(&mut self) {
+        self.pinned = false;
+        self.visible = false;
+    }
+
+    fn hide(&mut self) {
+        if !self.hover_trigger && !self.focus_trigger && !self.pinned {
+            self.withdraw();
+        }
+    }
+
+    fn dismiss(&mut self) {
+        self.hover_trigger = false;
+        self.focus_trigger = false;
+        self.withdraw();
+    }
+
+    fn pointer_enter(&mut self) {
+        self.hover_trigger = true;
+    }
+
+    fn pointer_leave(&mut self) {
+        self.hover_trigger = false;
+        if !self.pinned {
+            self.withdraw();
+        }
+    }
+
+    fn click(&mut self) {
+        self.focus_trigger = false;
+        if !self.pinned {
+            self.pinned = true;
+            self.show();
+        } else {
+            self.withdraw();
+        }
+    }
+
+    fn focus(&mut self) {
+        self.focus_trigger = true;
+    }
+
+    fn blur(&mut self) {
+        self.focus_trigger = false;
+        self.hide();
     }
 }
 
@@ -567,11 +708,12 @@ pub struct SettingsRow {
     writer: SettingsWriter,
     locale: Locale,
     details_focus: FocusHandle,
-    details_pinned: bool,
-    details_hovering: bool,
-    details_focused: bool,
-    details_hover_visible: bool,
+    details: DetailsTooltip,
     details_generation: u64,
+    details_animation_generation: u64,
+    reduced_motion: bool,
+    has_projected: bool,
+    thumb_transition: Option<(Instant, f32)>,
     _details_focus_events: [GpuiSubscription; 2],
 }
 
@@ -598,11 +740,12 @@ impl SettingsRow {
             writer,
             locale,
             details_focus,
-            details_pinned: false,
-            details_hovering: false,
-            details_focused: false,
-            details_hover_visible: false,
+            details: DetailsTooltip::default(),
             details_generation: 0,
+            details_animation_generation: 0,
+            reduced_motion: false,
+            has_projected: false,
+            thumb_transition: None,
             _details_focus_events: focus_events,
         }
     }
@@ -617,9 +760,33 @@ impl SettingsRow {
         locale: Locale,
         cx: &mut Context<Self>,
     ) {
+        let next_enabled = enabled == Some(true);
+        if self.has_projected && self.form.enabled() != next_enabled {
+            self.thumb_transition = Some((Instant::now(), self.thumb_offset()));
+        }
+        self.has_projected = true;
         self.form.project(enabled, status, writable);
         self.locale = locale;
         cx.notify();
+    }
+
+    /// Mirror `prefers-reduced-motion` for the tooltip's entrance opacity.
+    pub fn set_reduced_motion(&mut self, reduced_motion: bool, cx: &mut Context<Self>) {
+        if self.reduced_motion != reduced_motion {
+            self.reduced_motion = reduced_motion;
+            cx.notify();
+        }
+    }
+
+    fn thumb_offset(&self) -> f32 {
+        let target = if self.form.enabled() { 16. } else { 0. };
+        match self.thumb_transition {
+            Some((start, prior)) => {
+                let progress = start.elapsed().as_secs_f32() / 0.12;
+                prior + (target - prior) * motion::cubic_bezier((0.25, 0.1, 0.25, 1.0), progress)
+            }
+            None => target,
+        }
     }
 
     pub fn settle(&mut self, write: SettingsWrite, reply: SettingsReply, cx: &mut Context<Self>) {
@@ -647,70 +814,73 @@ impl SettingsRow {
         }
     }
 
-    fn details_visible(&self) -> bool {
-        self.details_pinned || self.details_hover_visible
+    /// Whether the open-on-click explanation is currently visible. The composition
+    /// adapter uses this with global Escape/Tab and outside-pointer routing.
+    pub fn details_visible(&self) -> bool {
+        self.details.visible
+    }
+
+    fn note_details_opened(&mut self, was_visible: bool) {
+        if !was_visible && self.details.visible {
+            self.details_animation_generation += 1;
+        }
     }
 
     fn focus_details(&mut self, cx: &mut Context<Self>) {
+        if InputModality::current(cx) == InputModality::Pointer {
+            return;
+        }
         self.details_generation += 1;
-        self.details_focused = true;
-        self.details_hover_visible = true;
+        let was_visible = self.details.visible;
+        self.details.focus();
+        self.details.show();
+        self.note_details_opened(was_visible);
         cx.notify();
     }
 
     fn blur_details(&mut self, cx: &mut Context<Self>) {
-        self.details_focused = false;
-        if !self.details_hovering && !self.details_pinned && self.details_hover_visible {
-            self.details_hover_visible = false;
-        }
+        self.details_generation += 1;
+        self.details.blur();
         cx.notify();
     }
 
     fn click_details(&mut self, cx: &mut Context<Self>) {
         self.details_generation += 1;
-        self.details_focused = false;
-        if self.details_pinned {
-            self.details_pinned = false;
-            self.details_hover_visible = false;
-        } else {
-            self.details_pinned = true;
-            self.details_hover_visible = true;
-        }
+        let was_visible = self.details.visible;
+        self.details.click();
+        self.note_details_opened(was_visible);
         cx.notify();
     }
 
-    fn dismiss_details(&mut self, cx: &mut Context<Self>) {
+    /// Dismiss the pinned or transient explanation. Global Escape/Tab and outside
+    /// pointer presses belong to the composition adapter, which delegates here.
+    pub fn dismiss_details(&mut self, cx: &mut Context<Self>) {
         if !self.details_visible() {
             return;
         }
         self.details_generation += 1;
-        self.details_pinned = false;
-        self.details_hovering = false;
-        self.details_focused = false;
-        self.details_hover_visible = false;
+        self.details.dismiss();
         cx.notify();
     }
 
     fn hover_details(&mut self, over: bool, cx: &mut Context<Self>) {
         self.details_generation += 1;
         if !over {
-            self.details_hovering = false;
-            if !self.details_focused && !self.details_pinned && self.details_hover_visible {
-                self.details_hover_visible = false;
-                cx.notify();
-            }
+            self.details.pointer_leave();
+            cx.notify();
             return;
         }
-        self.details_hovering = true;
+        self.details.pointer_enter();
         let generation = self.details_generation;
         cx.spawn(async move |row, cx| {
             Timer::after(TOOLTIP_DELAY).await;
             let _ = row.update(cx, |row, cx| {
                 if row.details_generation == generation
-                    && row.details_hovering
-                    && !row.details_hover_visible
+                    && row.details.hover_trigger
+                    && !row.details.visible
                 {
-                    row.details_hover_visible = true;
+                    row.details.show();
+                    row.note_details_opened(false);
                     cx.notify();
                 }
             });
@@ -731,13 +901,24 @@ impl SettingsRow {
             this.hover_details(*over, cx);
         }))
         .on_click(cx.listener(|this, _, _, cx| this.click_details(cx)))
-        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-            if activation_key(event) {
-                cx.stop_propagation();
+        .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            let key = event.keystroke.key.as_str();
+            if space_key(key) {
+                window.prevent_default();
+            }
+            if activation_key_down(key) {
                 this.click_details(cx);
-            } else if !event.is_held && matches!(event.keystroke.key.as_str(), "escape" | "tab") {
-                cx.stop_propagation();
+            } else if !event.is_held && matches!(key, "escape" | "Escape" | "tab" | "Tab") {
+                if matches!(key, "escape" | "Escape") {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                }
                 this.dismiss_details(cx);
+            }
+        }))
+        .on_key_up(cx.listener(|this, event: &KeyUpEvent, _, cx| {
+            if activation_key_up(event.keystroke.key.as_str()) {
+                this.click_details(cx);
             }
         }))
     }
@@ -760,12 +941,11 @@ impl SettingsRow {
             } else {
                 p.alias_border_l3
             })
-            .when(checked, |control| control.justify_end())
-            .when(!checked, |control| control.justify_start())
             .child(
                 div()
                     .flex_none()
                     .size(px(16.))
+                    .ml(px(self.thumb_offset()))
                     .rounded_full()
                     .bg(if checked {
                         p.alias_label_primary_foreground
@@ -782,21 +962,38 @@ impl SettingsRow {
             .cursor_pointer()
             .focus_ring(cx)
             .on_click(cx.listener(|this, _, _, cx| this.begin_write(cx)))
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                if activation_key(event) {
-                    cx.stop_propagation();
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let key = event.keystroke.key.as_str();
+                if space_key(key) {
+                    window.prevent_default();
+                }
+                if activation_key_down(key) {
+                    this.begin_write(cx);
+                }
+            }))
+            .on_key_up(cx.listener(|this, event: &KeyUpEvent, _, cx| {
+                if activation_key_up(event.keystroke.key.as_str()) {
                     this.begin_write(cx);
                 }
             }))
     }
 
-    fn details_tooltip(&self, cx: &App) -> Div {
+    fn details_tooltip(&self, window: &Window, cx: &App, instance: u64) -> AnyElement {
         let p = cx.theme().palette;
-        div()
+        let bubble = div()
+            .id(ElementId::Name(
+                format!("action-card-settings-tooltip-{instance}").into(),
+            ))
             .absolute()
             .top(px(28.))
             .left(px(-140.))
-            .max_w(px(300.))
+            .max_w(px(300.0f32.min(
+                (f32::from(window.viewport_size().width) - 24.0).max(0.0),
+            )))
+            .max_h(px(
+                (f32::from(window.viewport_size().height) - 24.0).max(0.0)
+            ))
+            .overflow_y_scroll()
             .px(px(7.))
             .py(px(3.))
             .rounded(px(radius::SM))
@@ -804,12 +1001,34 @@ impl SettingsRow {
             .text_color(p.alias_tooltip_label)
             .text_size(px(13.))
             .line_height(px(20.))
-            .child(message(self.locale, "settings.details"))
+            .child(message(self.locale, "settings.details"));
+        if self.reduced_motion {
+            bubble.into_any_element()
+        } else {
+            bubble
+                .with_animation(
+                    (
+                        "action-card-settings-details",
+                        self.details_animation_generation as usize,
+                    ),
+                    Animation::new(Duration::from_millis(150)).with_easing(motion::ease_in_out),
+                    |bubble, progress| bubble.opacity(progress),
+                )
+                .into_any_element()
+        }
     }
 }
 
 impl Render for SettingsRow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self
+            .thumb_transition
+            .is_some_and(|(start, _)| start.elapsed() < Duration::from_millis(120))
+        {
+            window.request_animation_frame();
+        } else if self.thumb_transition.is_some() {
+            self.thumb_transition = None;
+        }
         let p = cx.theme().palette;
         let text = |key| message(self.locale, key);
         div()
@@ -846,7 +1065,7 @@ impl Render for SettingsRow {
                             .child(div().min_w_0().child(text("settings.description")))
                             .child(self.details_button(cx))
                             .when(self.details_visible(), |row| {
-                                row.child(self.details_tooltip(cx))
+                                row.child(self.details_tooltip(window, cx, cx.entity_id().as_u64()))
                             }),
                     )
                     .when(self.form.failed(), |row| {
@@ -886,5 +1105,58 @@ mod tests {
             folded_preview(&overflowing),
             Some(format!("{} b…", "a".repeat(258)))
         );
+        assert_eq!(folded_preview(&"\u{feff}".repeat(261)), None);
+    }
+
+    #[test]
+    fn wide_grapheme_ranges_match_the_oracle_regex_boundaries() {
+        let wide = [0x1b122, 0x1b164, 0x1b167, 0x2b81d];
+        let narrow = [0x1b123, 0x1b124, 0x1b128, 0x1b168, 0x2b81e];
+        for codepoint in wide {
+            let text = char::from_u32(codepoint).unwrap().to_string();
+            assert!(wide_grapheme(&text), "U+{codepoint:04X}");
+        }
+        for codepoint in narrow {
+            let text = char::from_u32(codepoint).unwrap().to_string();
+            assert!(!wide_grapheme(&text), "U+{codepoint:04X}");
+        }
+    }
+
+    #[test]
+    fn native_button_activation_matches_html_enter_and_space_timing() {
+        assert!(activation_key_down("enter"));
+        assert!(activation_key_down("Enter"));
+        assert!(!activation_key_down("space"));
+        assert!(activation_key_up("space"));
+        assert!(activation_key_up("Space"));
+        assert!(activation_key_up(" "));
+        assert!(!activation_key_up("enter"));
+    }
+
+    #[test]
+    fn details_tooltip_state_matches_the_primitive_open_on_click_model() {
+        let mut tooltip = DetailsTooltip::default();
+        tooltip.pointer_enter();
+        tooltip.focus();
+        tooltip.show();
+        assert!(tooltip.visible);
+        tooltip.pointer_leave();
+        assert!(!tooltip.visible);
+
+        tooltip.click();
+        assert!(tooltip.pinned);
+        assert!(tooltip.visible);
+        tooltip.pointer_leave();
+        assert!(tooltip.visible);
+        tooltip.click();
+        assert!(!tooltip.visible);
+
+        tooltip.pointer_enter();
+        tooltip.focus();
+        tooltip.show();
+        tooltip.blur();
+        assert!(tooltip.visible);
+        tooltip.pointer_leave();
+        assert!(!tooltip.visible);
     }
 }
