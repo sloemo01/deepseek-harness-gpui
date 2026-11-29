@@ -39,7 +39,8 @@ pub use trigger::{
 pub use types::{
     ContextMenuConfig, ContextMenuIcon, ContextMenuTarget, MenuAction, MenuActionView, MenuEntry,
     MenuPoint, MenuRun, MenuRunFuture, MenuShortcut, ShortcutCatalogEntry, apply_host,
-    encode_uri_component, menu_entries, menu_target_key, sync_fallible_run, sync_run,
+    encode_uri_component, menu_entries, menu_target_key, shortcut_catalog_renderer,
+    sync_fallible_run, sync_run,
 };
 pub mod overlay;
 
