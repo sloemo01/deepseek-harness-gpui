@@ -15034,8 +15034,25 @@ fn slash_menu_items(
         hint: None,
     })
     .collect::<Vec<_>>();
+    // The oracle catalog contains every built-in face. The native host is
+    // still landing a few command providers, so retain its answered rows and
+    // union the missing built-ins rather than letting one partial answer drop
+    // Goal, Plan, or Compact from the client menu.
+    let merged;
     let descriptors = match catalog {
-        Some(rows) if !rows.is_empty() => rows,
+        Some(rows) if !rows.is_empty() => {
+            merged = {
+                let mut rows = rows.to_vec();
+                for fallback in &static_fallback {
+                    if !rows.iter().any(|row| row.name == fallback.name) {
+                        rows.push(fallback.clone());
+                    }
+                }
+                rows.sort_by(|left, right| left.name.cmp(&right.name));
+                rows
+            };
+            merged.as_slice()
+        }
         _ => static_fallback.as_slice(),
     };
     let file_label = copy_value(locale, "conversation:input.file");
