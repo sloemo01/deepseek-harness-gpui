@@ -3122,6 +3122,8 @@ dependencies = [
 name = "dsh-client-ui-session-panel"
 version = "0.0.0"
 dependencies = [
+ "dsh-client-store",
+ "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",
 ]
@@ -3349,10 +3351,12 @@ name = "dsh-client-ui-trajectory"
 version = "0.0.0"
 dependencies = [
  "dsh-client-ui-core",
+ "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",
  "dsh-util-values",
  "indexmap",
+ "lyon",
  "pulldown-cmark",
  "serde",
  "thiserror 2.0.21",
