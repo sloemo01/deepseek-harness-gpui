@@ -2,20 +2,28 @@ use std::ops::Range;
 
 use gpui::prelude::*;
 use gpui::{
-    App, AvailableSpace, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId,
-    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
-    GlobalElementId, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, MouseButton,
-    MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString, Style, TextAlign, TextRun,
-    UTF16Selection, UnderlineStyle, Window, WrappedLine, div, fill, point, px, relative, size,
+    App, AvailableSpace, Bounds, ClipboardEntry, ClipboardItem, Context, CursorStyle, Element,
+    ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle,
+    Focusable, GlobalElementId, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId,
+    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString, Style,
+    TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, WrappedLine, div, fill, point, px,
+    relative, size,
 };
 
 use super::{Draft, EnterAction, EnterGesture, Motion};
 use crate::theme::Theme;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ComposerClipboardImage {
+    pub media_type: String,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ComposerInputEvent {
     DraftChanged,
     Submit { modified: bool },
+    PasteImages(Vec<ComposerClipboardImage>),
 }
 
 type DraftGate = Box<dyn FnMut(&Draft) -> bool>;
@@ -107,6 +115,7 @@ impl ComposerInput {
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
         let mods = event.keystroke.modifiers;
+        let mut overlay_claimed_enter = false;
         if key == "enter" {
             let mut gesture = EnterGesture {
                 shift: mods.shift,
@@ -119,6 +128,7 @@ impl ComposerInput {
             };
             if gesture.resolve() == EnterAction::Consume {
                 gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);
+                overlay_claimed_enter = gesture.claimed_by_overlay;
                 if !gesture.claimed_by_overlay && !gesture.repeat {
                     gesture.can_submit = (self.can_submit)(&self.draft);
                 }
@@ -222,8 +232,24 @@ impl ComposerInput {
                     false
                 }
                 "v" if shortcut && !mods.alt && !mods.shift => {
-                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                        changed = self.draft.insert(&text);
+                    if let Some(item) = cx.read_from_clipboard() {
+                        let images = item
+                            .entries()
+                            .iter()
+                            .filter_map(|entry| match entry {
+                                ClipboardEntry::Image(image) => Some(ComposerClipboardImage {
+                                    media_type: image.format.mime_type().to_owned(),
+                                    bytes: image.bytes.clone(),
+                                }),
+                                ClipboardEntry::String(_) => None,
+                            })
+                            .collect::<Vec<_>>();
+                        if !images.is_empty() {
+                            cx.emit(ComposerInputEvent::PasteImages(images));
+                        }
+                        if let Some(text) = item.text() {
+                            changed = self.draft.insert(&text);
+                        }
                     }
                     false
                 }
@@ -234,7 +260,12 @@ impl ComposerInput {
             }
         }
         window.prevent_default();
-        cx.stop_propagation();
+        // A completion menu owns this Enter, but the menu itself is rendered by
+        // the InputBar parent. Let that parent see the key instead of consuming
+        // it here; ordinary editing/submission keys still stop at the editor.
+        if !overlay_claimed_enter {
+            cx.stop_propagation();
+        }
     }
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {

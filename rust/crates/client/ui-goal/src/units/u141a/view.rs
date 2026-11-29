@@ -130,6 +130,7 @@ impl GoalStrip {
                                             this.perform(Gesture::Save, window, cx)
                                         }
                                     }
+                                    ComposerInputEvent::PasteImages(_) => {}
                                 }
                             });
                         window.focus(&input.read(cx).focus_handle(cx));

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
+use dsh_ui_prelude::composer::{ComposerClipboardImage, ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
     Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, ExternalPaths, Focusable,
     KeyDownEvent, Render, SharedString, Stateful, Subscription, Transformation, Window, div,
@@ -29,7 +29,7 @@ use crate::units::u117c::PopoverViewport;
 use crate::units::u117c::context_meter::{
     ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
 };
-use crate::units::u119a::{ComposerAttachment, DraftFileUpload, DraftFileUploads};
+use crate::units::u119a::{ComposerAttachment, DraftFile, DraftFileUpload, DraftFileUploads};
 
 /// Composer bar presentation variant.
 pub type InputBarVariant = ConversationPresentation;
@@ -527,6 +527,7 @@ pub type InputBarSlotRenderer =
 pub enum InputBarEvent {
     DraftChanged(String),
     ExternalFiles(Vec<PathBuf>),
+    PasteFiles(Vec<DraftFile>),
     Submit {
         draft: String,
         mode: InputSubmitMode,
@@ -565,6 +566,25 @@ pub struct InputBar {
 }
 
 type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
+
+fn paste_image_files(images: &[ComposerClipboardImage]) -> Vec<DraftFile> {
+    images
+        .iter()
+        .map(|image| {
+            let extension = match image.media_type.as_str() {
+                "image/jpeg" => "jpg",
+                "image/webp" => "webp",
+                "image/gif" => "gif",
+                _ => "png",
+            };
+            DraftFile::new(
+                format!("pasted-image.{extension}"),
+                image.media_type.clone(),
+                image.bytes.clone(),
+            )
+        })
+        .collect()
+}
 
 impl EventEmitter<InputBarEvent> for InputBar {}
 
@@ -608,6 +628,9 @@ impl InputBar {
                             });
                         }
                     }
+                }
+                ComposerInputEvent::PasteImages(images) => {
+                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
                 }
             });
         let applied_draft_rev = props.facts.draft_rev;
@@ -855,6 +878,7 @@ impl Render for InputBar {
 
         let mut card = div()
             .id("composer-card")
+            .debug_selector(|| "composer-card".into())
             .w_full()
             .max_w(px(axis.composer_card_max_width))
             .mx_auto()
@@ -1381,6 +1405,26 @@ mod tests {
             Some(DraftFileUpload::Error { reason, .. })
                 if reason.as_deref() == Some("IMAGE_TOO_MANY_PIXELS")
         ));
+    }
+
+    #[test]
+    fn pasted_clipboard_images_become_draft_files_without_losing_bytes() {
+        let files = paste_image_files(&[
+            ComposerClipboardImage {
+                media_type: "image/png".into(),
+                bytes: vec![1, 2, 3],
+            },
+            ComposerClipboardImage {
+                media_type: "image/jpeg".into(),
+                bytes: vec![4, 5],
+            },
+        ]);
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[0].name, "pasted-image.png");
+        assert_eq!(files[0].media_type, "image/png");
+        assert_eq!(files[0].bytes, vec![1, 2, 3]);
+        assert_eq!(files[1].name, "pasted-image.jpg");
+        assert_eq!(files[1].bytes, vec![4, 5]);
     }
 
     #[test]
