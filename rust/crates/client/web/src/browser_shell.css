@@ -10713,3 +10713,7 @@ body[data-ds-dark-theme] .atm-emptyAction,body[data-ds-dark-theme] .atm-saveFoot
 .mk-emptyArtwork { height:48px; overflow:visible; font-size:0; line-height:0; }
 .mk-emptyArtwork svg { display:block; }
 .mk-emptyDescription { line-height:20px; }
+
+/* Oracle slot-seat semantics: the seat generates no box, exactly like the
+   oracle renderSlot wrapper (inline styles are CSP-blocked in this shell). */
+.dsh-contents { display: contents; }
