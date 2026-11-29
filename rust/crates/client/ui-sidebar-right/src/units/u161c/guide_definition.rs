@@ -5,7 +5,7 @@ use std::sync::Arc;
 use dsh_ui_prelude::ActiveTheme;
 use dsh_ui_prelude::gpui::{SharedString, div, prelude::*, px};
 
-use super::guide_icons::glyph_frame;
+use super::guide_icons::compass_glyph;
 use crate::units::u161b::contract::GUIDE_KIND;
 use crate::units::u161b::registry::{SidebarRightTabDefinition, SidebarRightTabPriority};
 
@@ -40,7 +40,7 @@ pub fn guide_title(title: SharedString, cx: &dsh_ui_prelude::gpui::App) -> impl 
             div()
                 .flex_none()
                 .text_color(p.alias_label_tertiary)
-                .child(glyph_frame(15.0)),
+                .child(compass_glyph(15.0)),
         )
         .child(title)
 }
