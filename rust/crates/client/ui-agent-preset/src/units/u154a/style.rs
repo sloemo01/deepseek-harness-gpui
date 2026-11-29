@@ -54,6 +54,7 @@ pub mod section {
     pub const GROUP_EXTRA: f32 = 8.0;
     pub const CARD_MIN: f32 = 268.0;
     pub const CARD_GAP: f32 = 12.0;
+    pub const CARD_BORDER: f32 = 0.5;
     pub const CARD_PAD: (f32, f32, f32) = (14.0, 16.0, 12.0);
     pub const DESC_LINES: usize = 4;
     pub const DESC_FONT: f32 = 13.0;
@@ -77,6 +78,16 @@ pub mod section {
     pub fn card_width(width: f32) -> f32 {
         let columns = columns(width) as f32;
         ((width - CARD_GAP * (columns - 1.0)) / columns).max(CARD_MIN)
+    }
+
+    /// Used width of a half-point border after snapping to whole device pixels.
+    pub fn hairline_width(device_pixel_ratio: f32) -> f32 {
+        (CARD_BORDER * device_pixel_ratio).floor().max(1.0) / device_pixel_ratio
+    }
+
+    /// Content-box width inside one card's border and horizontal body padding.
+    pub fn card_content_width(width: f32, border: f32) -> f32 {
+        (card_width(width) - border * 2.0 - CARD_PAD.1 * 2.0).max(0.0)
     }
 }
 
@@ -105,8 +116,23 @@ mod tests {
     fn grid_card_width_matches_css_auto_fill_tracks() {
         assert_eq!(super::section::card_width(720.0), 354.0);
         assert_eq!(super::section::card_width(552.0), 270.0);
+        assert_eq!(super::section::card_width(564.0), 276.0);
         assert_eq!(super::section::card_width(500.0), 500.0);
         assert_eq!(super::section::card_width(200.0), 268.0);
+    }
+
+    #[test]
+    fn hairline_width_snaps_to_whole_device_pixels() {
+        assert_eq!(super::section::hairline_width(1.0), 1.0);
+        assert_eq!(super::section::hairline_width(1.5), 1.0 / 1.5);
+        assert_eq!(super::section::hairline_width(2.0), 0.5);
+    }
+
+    #[test]
+    fn card_content_width_subtracts_used_border_and_padding() {
+        assert_eq!(super::section::card_content_width(564.0, 1.0), 242.0);
+        assert_eq!(super::section::card_content_width(564.0, 0.5), 243.0);
+        assert_eq!(super::section::card_content_width(720.0, 0.5), 321.0);
     }
 
     #[test]
