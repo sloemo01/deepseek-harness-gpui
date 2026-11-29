@@ -16,11 +16,12 @@ use std::sync::{Arc, Mutex};
 use base64::Engine as _;
 use dsh_cordis::js_bridge::{
     JsBridge, JsWebIndexTapCapture, JsWebRouteCapture, JsWebRouteMirror, JsWebRouteRequest,
+    JsWebUpgradeCapture, JsWebUpgradeRequest,
 };
 
 use super::server::{
     AsyncIndexTap, RegistrationGuard, WebAuthPolicy, WebAuthenticationRule, WebResourceRoute,
-    WebResponse, WebRouteKind, WebServer, resource,
+    WebResponse, WebRouteKind, WebServer, WebUpgradeRoute, resource,
 };
 
 /// Native mirror sink bound to one [`WebServer`].
@@ -52,8 +53,8 @@ impl WebServerRouteMirror {
     }
 }
 
-fn auth_rule(capture: &JsWebRouteCapture) -> Result<WebAuthenticationRule, String> {
-    match capture.auth.as_deref() {
+fn auth_rule_projection(auth: Option<&str>) -> Result<WebAuthenticationRule, String> {
+    match auth {
         Some("anonymous") => Ok(WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous)),
         Some("deny") => Ok(WebAuthenticationRule::Fixed(WebAuthPolicy::Deny)),
         // Oracle authPolicy: an omitted rule is 'required'.
@@ -62,6 +63,10 @@ fn auth_rule(capture: &JsWebRouteCapture) -> Result<WebAuthenticationRule, Strin
             "unsupported web route auth policy projection {other:?}"
         )),
     }
+}
+
+fn auth_rule(capture: &JsWebRouteCapture) -> Result<WebAuthenticationRule, String> {
+    auth_rule_projection(capture.auth.as_deref())
 }
 
 impl JsWebRouteMirror for WebServerRouteMirror {
@@ -149,6 +154,49 @@ impl JsWebRouteMirror for WebServerRouteMirror {
         Ok(())
     }
 
+    fn mirror_upgrade(
+        &self,
+        capture: &JsWebUpgradeCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String> {
+        let auth = auth_rule_projection(capture.auth.as_deref())?;
+        let callback_id = capture.callback_id.clone();
+        let handler = Arc::new(
+            move |request: super::server::WebAuthRequest, _peer: Option<super::server::WebPeer>| {
+                let bridge = bridge.clone();
+                let callback_id = callback_id.clone();
+                Box::pin(async move {
+                    let wire = JsWebUpgradeRequest {
+                        method: request.method.unwrap_or_else(|| "GET".to_owned()),
+                        url: request.url,
+                        headers: request.headers,
+                        head_base64: None,
+                    };
+                    // Oracle: upgrade dispatch owns the socket after admission;
+                    // a handler failure ends the exchange rather than leaking
+                    // into other routes, and the byte-stream transport error
+                    // surfaces inside the worker closure itself.
+                    if let Err(error) = bridge.invoke_web_upgrade(&callback_id, wire).await {
+                        dsh_prelude::tracing::warn!(%error, "mirrored web upgrade handler failed");
+                    }
+                }) as super::server::BoxedWebFuture<()>
+            },
+        );
+        let guard = self
+            .server
+            .register_upgrade(WebUpgradeRoute {
+                path: capture.path.clone(),
+                handler,
+                auth,
+            })
+            .map_err(|error| error.to_string())?;
+        self.registrations
+            .lock()
+            .expect("web route mirror poisoned")
+            .push(guard);
+        Ok(())
+    }
+
     fn mirror_index_tap(
         &self,
         capture: &JsWebIndexTapCapture,
@@ -179,6 +227,7 @@ mod tests {
     use super::*;
     use crate::units::u007c::server::{
         WebAuthRequest, WebCompression, WebPeer, WebResourceRequest, WebServerConfig,
+        WebServerError,
     };
     use dsh_cordis::js_bridge::{
         JS_WEB_ROUTE_MIRROR_SERVICE_KEY, JsBridgePlugin, JsBridgeProvider, JsPluginSpec,
@@ -458,6 +507,97 @@ export function apply(ctx) {
             .await;
         assert_eq!(response.status, 200);
         assert_eq!(response.body, b"fallback:/anything/else");
+
+        runtime.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn captured_js_upgrade_routes_mirror_into_native_upgrade_table() {
+        let dir = temp_dir("upgrade");
+        std::fs::write(
+            dir.join("upgrade-fixture.mjs"),
+            r#"
+export const name = 'upgrade-fixture';
+export const inject = ['webServer'];
+export function apply(ctx) {
+  ctx.effect(() => {
+    const disposers = [];
+    disposers.push(ctx.webServer.registerUpgrade({
+      path: '/hub/ws',
+      auth: 'anonymous',
+      handler: (req, socket, head) => {
+        socket.destroy();
+      },
+    }));
+    return () => {
+      for (const dispose of disposers) dispose();
+    };
+  });
+}
+"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("upgrade-duplicate.mjs"),
+            r#"
+export const name = 'upgrade-duplicate-fixture';
+export const inject = ['webServer'];
+export function apply(ctx) {
+  ctx.webServer.registerUpgrade({
+    path: '/hub/ws',
+    auth: 'anonymous',
+    handler: (req, socket) => {
+      socket.destroy();
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        let mirror = WebServerRouteMirror::new(server.clone());
+
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                server: server.clone(),
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+
+        let spec = JsPluginSpec::new("upgrade-fixture", "./upgrade-fixture.mjs")
+            .with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+
+        assert_eq!(mirror.mirrored_count(), 1);
+
+        // The mirrored registration occupies the canonical native upgrade
+        // table: a native registration for the same path hits the oracle's
+        // duplicate contract exactly as a second in-process registration would.
+        let conflict = server.register_upgrade(WebUpgradeRoute {
+            path: "/hub/ws".into(),
+            handler: Arc::new(|_request, _peer| Box::pin(async move {})),
+            auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+        });
+        assert!(matches!(
+            conflict,
+            Err(WebServerError::DuplicateUpgradeRoute(ref path)) if path == "/hub/ws"
+        ));
+
+        // A second JS plugin registering the same exact path fails activation
+        // through the mirror, mirroring the oracle's duplicate-throws contract
+        // where the second registration throws inside `apply` itself.
+        let duplicate = JsPluginSpec::new("upgrade-duplicate-fixture", "./upgrade-duplicate.mjs")
+            .with_base_url(dir.to_string_lossy().into_owned());
+        let outcome = runtime.mount(&JsBridgePlugin::new(duplicate)).await;
+        assert!(outcome.is_err());
 
         runtime.shutdown().await;
     }
