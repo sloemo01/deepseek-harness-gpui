@@ -1,6 +1,7 @@
 //! Shared package.json, plugin display metadata, and client module artifact types.
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
@@ -195,6 +196,97 @@ pub struct DshClientModuleManifest {
     pub chunk: Option<String>,
 }
 
+fn join_slash_path(base: &Path, slash_path: &str) -> PathBuf {
+    let mut out = base.to_path_buf();
+    for segment in slash_path.split('/') {
+        out.push(segment);
+    }
+    out
+}
+
+fn valid_slash_path(path: &str) -> bool {
+    !path.is_empty()
+        && !Path::new(path).is_absolute()
+        && path
+            .split('/')
+            .all(|segment| !segment.is_empty() && segment != "." && segment != "..")
+}
+
+/// Path of an installed npm package below one module-resolution anchor.
+pub fn package_install_path(anchor: &Path, package_name: &str) -> PathBuf {
+    join_slash_path(&anchor.join("node_modules"), package_name)
+}
+
+/// Runtime anchors searched nearest-first: the current executable's directory
+/// ancestry, then the current directory's ancestry. The vector is transient and
+/// bounded by filesystem depth plus two seeds; no cross-process cache is kept.
+pub fn runtime_resolution_anchors() -> Vec<PathBuf> {
+    let mut anchors = Vec::new();
+    let mut push_ancestors = |seed: PathBuf| {
+        for ancestor in seed.ancestors() {
+            let ancestor = ancestor.to_path_buf();
+            if !anchors.contains(&ancestor) {
+                anchors.push(ancestor);
+            }
+        }
+    };
+    if let Ok(executable) = std::env::current_exe()
+        && let Some(directory) = executable.parent()
+    {
+        push_ancestors(directory.to_path_buf());
+    }
+    if let Ok(directory) = std::env::current_dir() {
+        push_ancestors(directory);
+    }
+    if anchors.is_empty() {
+        anchors.push(PathBuf::from("."));
+    }
+    anchors
+}
+
+/// Preferred runtime anchor for diagnostics and invalid-installation paths.
+pub fn runtime_primary_anchor() -> PathBuf {
+    runtime_resolution_anchors()
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// Resolve an npm package root within explicit anchors. `source_relative` is
+/// the oracle package's slash-separated workspace path used for source-tree
+/// launches; installed `node_modules` resolution wins at the same anchor.
+pub fn resolve_package_root_in_anchors(
+    anchors: &[PathBuf],
+    package_name: &str,
+    source_relative: Option<&str>,
+) -> Option<PathBuf> {
+    if !valid_slash_path(package_name) {
+        return None;
+    }
+    let source_relative = source_relative.filter(|path| valid_slash_path(path));
+    for anchor in anchors {
+        let installed = package_install_path(anchor, package_name);
+        if installed.join("package.json").is_file() {
+            return Some(installed);
+        }
+        if let Some(source_relative) = source_relative {
+            let source = join_slash_path(anchor, source_relative);
+            if source.join("package.json").is_file() {
+                return Some(source);
+            }
+        }
+    }
+    None
+}
+
+/// Resolve an npm package root using the process runtime anchors.
+pub fn resolve_runtime_package_root(
+    package_name: &str,
+    source_relative: Option<&str>,
+) -> Option<PathBuf> {
+    resolve_package_root_in_anchors(&runtime_resolution_anchors(), package_name, source_relative)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,5 +308,51 @@ mod tests {
     fn localized_text_uses_english_fallback() {
         let text = LocalizedText::Translations(HashMap::from([("en".into(), "Title".into())]));
         assert_eq!(text.resolve("zh"), Some("Title"));
+    }
+
+    #[test]
+    fn package_resolution_prefers_installed_packages_and_accepts_source_layouts() {
+        let root = std::env::temp_dir().join(format!(
+            "dsh-package-resolution-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let installed = root
+            .join("node_modules")
+            .join("@deepseek-ai")
+            .join("dsh-fixture");
+        let source = root.join("packages").join("fixture");
+        std::fs::create_dir_all(&installed).unwrap();
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(installed.join("package.json"), "{}").unwrap();
+        std::fs::write(source.join("package.json"), "{}").unwrap();
+        assert_eq!(
+            resolve_package_root_in_anchors(
+                &[root.clone()],
+                "@deepseek-ai/dsh-fixture",
+                Some("packages/fixture"),
+            ),
+            Some(installed)
+        );
+        std::fs::remove_file(
+            root.join("node_modules")
+                .join("@deepseek-ai")
+                .join("dsh-fixture")
+                .join("package.json"),
+        )
+        .unwrap();
+        assert_eq!(
+            resolve_package_root_in_anchors(
+                &[root.clone()],
+                "@deepseek-ai/dsh-fixture",
+                Some("packages/fixture"),
+            ),
+            Some(source)
+        );
+        assert_eq!(
+            resolve_package_root_in_anchors(&[root.clone()], "../escape", None),
+            None
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

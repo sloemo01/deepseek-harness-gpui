@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
+dsh-util-package-manifest = { path = "../../util/package-manifest" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.10"

@@ -39,6 +39,7 @@ dsh-vendor-include = { path = "../../crates/vendor/include" }
 dsh-settings-settings = { path = "../../crates/settings/settings" }
 dsh-subprocess-subprocess = { path = "../../crates/subprocess/subprocess" }
 dsh-util-atomic-write = { path = "../../crates/util/atomic-write" }
+dsh-util-package-manifest = { path = "../../crates/util/package-manifest" }
 serde_json = { workspace = true }
 dsh-prelude = { path = "../../crates/prelude" }
 tokio = { workspace = true }

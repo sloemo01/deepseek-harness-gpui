@@ -12,6 +12,9 @@ use std::{
 };
 
 use dsh_prelude::{async_trait, serde::Serialize, tokio};
+use dsh_util_package_manifest::{
+    package_install_path, resolve_runtime_package_root, runtime_primary_anchor,
+};
 
 /// Provider name reported on candidates and definitions.
 pub const PROVIDER_NAME: &str = "dsh-badge";
@@ -249,7 +252,10 @@ fn normalize_path(path: &Path) -> PathBuf {
 }
 
 fn package_assets_path() -> PathBuf {
-    normalize_path(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/units/u076a/pkg/assets"))
+    let root =
+        resolve_runtime_package_root(PACKAGE_NAME, Some("packages/experimental/skill-badge"))
+            .unwrap_or_else(|| package_install_path(&runtime_primary_anchor(), PACKAGE_NAME));
+    normalize_path(&root.join("assets"))
 }
 
 /// Absolute directory containing the packaged skill resources, expressed in
@@ -476,11 +482,7 @@ mod tests {
         assert!(directory.ends_with(std::path::MAIN_SEPARATOR));
         assert!(!directory.contains(".."));
         assert!(directory.ends_with(&format!(
-            "skill-badge{}src{}units{}u076a{}pkg{}assets{}",
-            std::path::MAIN_SEPARATOR,
-            std::path::MAIN_SEPARATOR,
-            std::path::MAIN_SEPARATOR,
-            std::path::MAIN_SEPARATOR,
+            "skill-badge{}assets{}",
             std::path::MAIN_SEPARATOR,
             std::path::MAIN_SEPARATOR,
         )));
@@ -489,7 +491,7 @@ mod tests {
         assert!(body.is_absolute());
         assert_eq!(body.extension().and_then(|ext| ext.to_str()), Some("md"));
         assert!(skill_body_url().starts_with("file:///"));
-        assert!(skill_body_url().ends_with("/skill-badge/src/units/u076a/pkg/assets/dsh-badge.md"));
+        assert!(skill_body_url().ends_with("/skill-badge/assets/dsh-badge.md"));
     }
 
     #[test]
