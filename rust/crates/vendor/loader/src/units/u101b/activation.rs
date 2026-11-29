@@ -2,22 +2,36 @@
 
 use dsh_cordis::{
     Context, Plugin, Runtime,
-    js_bridge::{EvalScope, JsBridge, JsBridgePlugin, JsBridgeProvider, JsPluginSpec},
+    js_bridge::{
+        EvalScope, JsBridge, JsBridgePlugin, JsBridgeProvider, JsCompatFacade, JsPluginSpec,
+    },
 };
 use dsh_prelude::{
     anyhow::{Result, anyhow, bail, ensure},
     async_trait,
     serde_json::{Value, json},
+    tokio::sync::Mutex,
 };
 use std::{
-    collections::{HashMap, HashSet},
-    sync::{Arc, OnceLock, RwLock},
+    collections::{BTreeMap, HashMap, HashSet},
+    sync::{
+        Arc, OnceLock, RwLock,
+        atomic::{AtomicU64, Ordering},
+    },
 };
+
+static NEXT_REALM_NAMESPACE: AtomicU64 = AtomicU64::new(1);
 
 pub trait NativeFactory: Send + Sync {
     fn required_services(&self) -> &[String];
     /// Declarative containers can defer interpolation to their child activations.
     fn defers_config_interpolation(&self) -> bool {
+        false
+    }
+    fn requires_settled_host(&self) -> bool {
+        false
+    }
+    fn supports_live_config(&self) -> bool {
         false
     }
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>>;
@@ -104,7 +118,10 @@ impl std::error::Error for StartupError {}
 pub enum ActivationKind {
     Native,
     Group,
-    Legacy { specifier: String },
+    Legacy {
+        specifier: String,
+        base_url: Option<String>,
+    },
 }
 
 /// One successfully mounted composition row. The vec is bounded by the
@@ -148,12 +165,14 @@ pub struct LoaderEntrySnapshot {
 #[derive(Clone, Default)]
 pub struct LoaderService {
     entries: Arc<RwLock<Vec<LoaderEntrySnapshot>>>,
+    live_native: Arc<RwLock<BTreeMap<String, Arc<LiveNativeEntry>>>>,
 }
 
 impl LoaderService {
     fn install(entries: Vec<LoaderEntrySnapshot>) -> Self {
         Self {
             entries: Arc::new(RwLock::new(entries)),
+            ..Self::default()
         }
     }
 
@@ -162,6 +181,14 @@ impl LoaderService {
             .read()
             .expect("loader entries poisoned")
             .clone()
+    }
+
+    pub fn live_native_entry(&self, id: &str) -> Option<Arc<LiveNativeEntry>> {
+        self.live_native
+            .read()
+            .expect("live loader entries poisoned")
+            .get(id)
+            .cloned()
     }
 
     fn update(&self, id: &str, update: impl FnOnce(&mut LoaderEntrySnapshot)) {
@@ -182,6 +209,138 @@ impl LoaderService {
 
     pub fn mark_disabled(&self, id: &str) {
         self.update(id, |entry| entry.disabled = true);
+    }
+}
+
+#[derive(Clone)]
+pub struct LiveNativeConfig {
+    pub revision: u64,
+    pub raw: Value,
+    pub effective: Value,
+}
+
+pub struct LiveNativeEntry {
+    name: String,
+    factory: Arc<dyn NativeFactory>,
+    facade: Arc<JsCompatFacade>,
+    scope: EvalScope,
+    activation: Mutex<Option<(Context, Runtime)>>,
+    config: RwLock<Option<LiveNativeConfig>>,
+}
+
+impl LiveNativeEntry {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn config(&self) -> Option<LiveNativeConfig> {
+        self.config.read().expect("live config poisoned").clone()
+    }
+
+    async fn prepare(&self, raw: &Value) -> Result<(Value, Arc<dyn Plugin>)> {
+        let effective = if self.factory.defers_config_interpolation() {
+            raw.clone()
+        } else {
+            self.facade.interpolate_value(raw, &self.scope).await?
+        };
+        let plugin = self.factory.create(effective.clone())?;
+        Ok((effective, plugin))
+    }
+
+    pub async fn validate(&self, revision: u64, raw: &Value) -> Result<()> {
+        let _activation = self.activation.lock().await;
+        ensure!(
+            self.config()
+                .is_some_and(|config| config.revision == revision),
+            "configuration entry changed"
+        );
+        self.prepare(raw).await?;
+        Ok(())
+    }
+
+    pub async fn replace(&self, raw: Value) -> Result<()> {
+        let mut activation = self.activation.lock().await;
+        let current = self
+            .config()
+            .ok_or_else(|| anyhow!("configuration entry is inactive"))?;
+        if current.raw == raw {
+            return Ok(());
+        }
+        let (effective, next_plugin) = self.prepare(&raw).await?;
+        let previous_plugin = self.factory.create(current.effective.clone())?;
+        let (parent, runtime) = activation
+            .take()
+            .ok_or_else(|| anyhow!("configuration entry is inactive"))?;
+        runtime.shutdown().await;
+        let mut next = parent.child_runtime();
+        if let Err(error) = next.mount(next_plugin.as_ref()).await {
+            return match next.mount(previous_plugin.as_ref()).await {
+                Ok(()) => {
+                    *activation = Some((parent, next));
+                    Err(error)
+                }
+                Err(rollback) => {
+                    *self.config.write().expect("live config poisoned") = None;
+                    Err(anyhow!(
+                        "replacement failed: {error:#}; rollback failed: {rollback:#}"
+                    ))
+                }
+            };
+        }
+        *activation = Some((parent, next));
+        *self.config.write().expect("live config poisoned") = Some(LiveNativeConfig {
+            revision: current.revision + 1,
+            raw,
+            effective,
+        });
+        Ok(())
+    }
+}
+
+struct LiveNativeMount {
+    id: String,
+    entry: Arc<LiveNativeEntry>,
+    raw: Value,
+    loader: LoaderService,
+}
+
+#[async_trait]
+impl Plugin for LiveNativeMount {
+    fn name(&self) -> &'static str {
+        "live-native-entry"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let (effective, plugin) = self.entry.prepare(&self.raw).await?;
+        let mut runtime = ctx.child_runtime();
+        runtime.mount(plugin.as_ref()).await?;
+        *self.entry.activation.lock().await = Some((ctx.clone(), runtime));
+        *self.entry.config.write().expect("live config poisoned") = Some(LiveNativeConfig {
+            revision: 1,
+            raw: self.raw.clone(),
+            effective,
+        });
+        let loader = self.loader.clone();
+        let id = self.id.clone();
+        let entry = self.entry.clone();
+        ctx.effect(move || async move {
+            loader
+                .live_native
+                .write()
+                .expect("live loader entries poisoned")
+                .remove(&id);
+            let mut activation = entry.activation.lock().await;
+            *entry.config.write().expect("live config poisoned") = None;
+            if let Some((_, runtime)) = activation.take() {
+                runtime.shutdown().await;
+            }
+        })?;
+        self.loader
+            .live_native
+            .write()
+            .expect("live loader entries poisoned")
+            .insert(self.id.clone(), self.entry.clone());
+        Ok(())
     }
 }
 
@@ -247,11 +406,12 @@ struct Row {
     disabled: Option<Value>,
     config: Value,
     inject: Vec<String>,
+    realms: BTreeMap<String, String>,
     children: Option<Vec<Row>>,
 }
 
 impl Row {
-    fn parse(value: Value) -> Result<Self> {
+    fn parse(value: Value, namespace: u64, inherited: &BTreeMap<String, String>) -> Result<Self> {
         let issues = dsh_cordis::js_bridge::validate_entry_options(&value, false);
         if let Some(issue) = issues.first() {
             bail!(
@@ -267,19 +427,24 @@ impl Row {
             .ok_or_else(|| anyhow!("loader entry requires id after composition"))?
             .to_owned();
         let name = value["name"].as_str().expect("validated name").to_owned();
+        let mut realms = inherited.clone();
+        for realm in super::resolve_isolate_realms(&id, value.get("isolate")) {
+            let label = if realm.suffix.starts_with('#') {
+                format!("{namespace}{}", realm.suffix)
+            } else {
+                realm.suffix
+            };
+            realms.insert(realm.service, label);
+        }
         let inject = match &value["inject"] {
             Value::Array(names) => names
                 .iter()
                 .filter_map(Value::as_str)
                 .map(str::to_owned)
                 .collect(),
-            Value::Object(names) => names
-                .iter()
-                .filter(|(_, declaration)| {
-                    declaration.as_bool() == Some(true) || declaration["required"] == true
-                })
-                .map(|(name, _)| name.to_owned())
-                .collect(),
+            // Oracle `Inject.resolve` treats every object key as a required
+            // service; the value is intercept metadata, not enablement.
+            Value::Object(names) => names.keys().map(|name| name.to_owned()).collect(),
             _ => Vec::new(),
         };
         let children = if value["group"] == true {
@@ -287,7 +452,7 @@ impl Row {
             Some(
                 rows.iter()
                     .cloned()
-                    .map(Self::parse)
+                    .map(|row| Self::parse(row, namespace, &realms))
                     .collect::<Result<_>>()?,
             )
         } else {
@@ -299,6 +464,7 @@ impl Row {
             disabled: value.get("disabled").cloned(),
             config: value.get("config").cloned().unwrap_or_else(|| json!({})),
             inject,
+            realms,
             children,
         })
     }
@@ -345,6 +511,9 @@ impl Resolved {
 struct Pending {
     row: Row,
     resolved: Option<Resolved>,
+    /// The entry's creation-time disabled decision. Cordis evaluates this
+    /// while creating the entry, not reactively whenever a service changes.
+    disabled: Option<bool>,
 }
 
 impl From<Row> for Pending {
@@ -352,6 +521,7 @@ impl From<Row> for Pending {
         Self {
             row,
             resolved: None,
+            disabled: None,
         }
     }
 }
@@ -449,7 +619,11 @@ async fn activate_with_bridge_provider(
     providers: &[&dyn Plugin],
     bridge_lifetime: BridgeProviderLifetime,
 ) -> Result<Booted> {
-    let rows: Vec<Row> = entries.into_iter().map(Row::parse).collect::<Result<_>>()?;
+    let namespace = NEXT_REALM_NAMESPACE.fetch_add(1, Ordering::Relaxed);
+    let rows: Vec<Row> = entries
+        .into_iter()
+        .map(|value| Row::parse(value, namespace, &base_scope.isolation_realms))
+        .collect::<Result<_>>()?;
     let mut ids = HashSet::new();
     for row in &rows {
         row.validate_ids(&mut ids)?;
@@ -491,19 +665,26 @@ async fn activate_with_bridge_provider(
     // or disabled do not affect startup; only an enabled listed entry that
     // failed to activate rejects boot.
     let mut seen_ids: HashSet<String> = HashSet::new();
+    let mut deferred = Vec::new();
+    let mut host_settled = false;
     loop {
         let mut progress = false;
         let mut waiting = Vec::new();
-        let mut inactive = Vec::new();
-        for Pending { mut row, resolved } in pending {
+        for Pending {
+            mut row,
+            resolved,
+            mut disabled,
+        } in pending
+        {
             // Oracle `!!js` enablement expressions observe the entry list as it
             // existed before the row being evaluated. Keep that order snapshot
-            // before recording this row; retries still see previously inserted
-            // rows, just as re-evaluation against the loader tree does.
+            // before recording this row; the decision is then frozen even when
+            // dependency waiting retries construct a later activation scope.
             let visible_patch_ids = seen_ids.clone();
             seen_ids.insert(row.id.clone());
             let mut scope = base_scope.clone();
             scope.merge_context(context);
+            scope.isolation_realms.clone_from(&row.realms);
             // `loader` is a native service object, so the generic bridge scope
             // records only its presence. The oracle evaluates `!!js` against the
             // live loader entry tree; project the serializable entry facts here
@@ -523,18 +704,19 @@ async fn activate_with_bridge_provider(
                         })).collect::<Vec<_>>(),
                 }),
             );
-            match facade.resolve_disabled(row.disabled.as_ref(), &scope).await {
-                Ok(true) => {
-                    loader_service.mark_disabled(&row.id);
-                    disabled_ids.insert(row.id.clone());
-                    inactive.push(Pending { row, resolved });
-                    continue;
+            if disabled.is_none() {
+                match facade.resolve_disabled(row.disabled.as_ref(), &scope).await {
+                    Ok(value) => disabled = Some(value),
+                    Err(error) => {
+                        warnings.push(row.diagnostic(error.to_string()));
+                        continue;
+                    }
                 }
-                Ok(false) => {}
-                Err(error) => {
-                    warnings.push(row.diagnostic(error.to_string()));
-                    continue;
-                }
+            }
+            if disabled == Some(true) {
+                loader_service.mark_disabled(&row.id);
+                disabled_ids.insert(row.id.clone());
+                continue;
             }
             let resolved = match resolved {
                 Some(resolved) => resolved,
@@ -546,15 +728,26 @@ async fn activate_with_bridge_provider(
                     }
                 },
             };
+            if !host_settled
+                && matches!(&resolved, Resolved::Native(factory) if factory.requires_settled_host())
+            {
+                deferred.push(Pending {
+                    row,
+                    resolved: Some(resolved),
+                    disabled,
+                });
+                continue;
+            }
             if row
                 .inject
                 .iter()
                 .chain(resolved.services())
-                .any(|service| !runtime.has(service))
+                .any(|service| !context.has(&scope.service_key(service)))
             {
                 waiting.push(Pending {
                     row,
                     resolved: Some(resolved),
+                    disabled,
                 });
                 continue;
             }
@@ -568,6 +761,22 @@ async fn activate_with_bridge_provider(
                             .map(Pending::from),
                     );
                     (Ok(()), ActivationKind::Group)
+                }
+                Resolved::Native(factory) if factory.supports_live_config() => {
+                    let mount = LiveNativeMount {
+                        id: row.id.clone(),
+                        entry: Arc::new(LiveNativeEntry {
+                            name: row.name.clone(),
+                            factory,
+                            facade: facade.clone(),
+                            scope,
+                            activation: Mutex::new(None),
+                            config: RwLock::new(None),
+                        }),
+                        raw: row.config.clone(),
+                        loader: loader_service.clone(),
+                    };
+                    (runtime.mount(&mount).await, ActivationKind::Native)
                 }
                 Resolved::Native(factory) => {
                     let config = if factory.defers_config_interpolation() {
@@ -586,6 +795,7 @@ async fn activate_with_bridge_provider(
                 }
                 Resolved::Legacy(module, _) => {
                     let specifier = module.specifier.clone();
+                    let base_url = module.base_url.clone();
                     let mut spec = JsPluginSpec::new(&row.id, module.specifier)
                         .with_config(row.config.clone())
                         .with_inject(row.inject.clone());
@@ -594,7 +804,10 @@ async fn activate_with_bridge_provider(
                         runtime
                             .mount(&JsBridgePlugin::new(spec).with_scope(scope))
                             .await,
-                        ActivationKind::Legacy { specifier },
+                        ActivationKind::Legacy {
+                            specifier,
+                            base_url,
+                        },
                     )
                 }
             };
@@ -613,13 +826,23 @@ async fn activate_with_bridge_provider(
             }
         }
         if !progress {
+            if !deferred.is_empty() {
+                host_settled = true;
+                deferred.append(&mut waiting);
+                pending = std::mem::take(&mut deferred);
+                continue;
+            }
             for item in waiting {
-                let Row { inject, .. } = &item.row;
+                let Row { inject, realms, .. } = &item.row;
                 let resolved = item.resolved.expect("waiting entry resolved");
+                let scope = EvalScope {
+                    isolation_realms: realms.clone(),
+                    ..EvalScope::default()
+                };
                 let missing: Vec<_> = inject
                     .iter()
                     .chain(resolved.services())
-                    .filter(|key| !runtime.has(key))
+                    .filter(|key| !context.has(&scope.service_key(key)))
                     .map(String::as_str)
                     .collect();
                 warnings.push(
@@ -629,7 +852,6 @@ async fn activate_with_bridge_provider(
             }
             break;
         }
-        waiting.extend(inactive);
         pending = waiting;
     }
 
@@ -690,6 +912,97 @@ mod tests {
         }
     }
 
+    struct Consumer;
+
+    struct Configured(u64);
+
+    #[async_trait]
+    impl Plugin for Configured {
+        fn name(&self) -> &'static str {
+            "configured"
+        }
+
+        async fn apply(&self, ctx: &Context) -> Result<()> {
+            ctx.provide("configured", Arc::new(self.0))?;
+            ensure!(self.0 != 2, "mount rejected after registering service");
+            Ok(())
+        }
+    }
+
+    impl NativeFactory for Configured {
+        fn required_services(&self) -> &[String] {
+            &[]
+        }
+
+        fn supports_live_config(&self) -> bool {
+            true
+        }
+
+        fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+            let value = config["value"]
+                .as_u64()
+                .ok_or_else(|| anyhow!("not a number"))?;
+            Ok(Arc::new(Self(value)))
+        }
+    }
+
+    #[tokio::test]
+    async fn live_entry_rejects_invalid_and_restores_old_activation_on_failed_replace() {
+        let mut registry = Registry::default();
+        registry
+            .register("configured", Arc::new(Configured(0)))
+            .unwrap();
+        let boot = activate(
+            vec![json!({"id":"configured", "name":"configured", "config":{"value":1}})],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &["configured".into()],
+        )
+        .await
+        .unwrap();
+        let loader = boot.runtime.get::<LoaderService>("loader").unwrap();
+        let entry = loader.live_native_entry("configured").unwrap();
+        let revision = entry.config().unwrap().revision;
+        assert!(
+            entry
+                .validate(revision, &json!({"value":"bad"}))
+                .await
+                .is_err()
+        );
+        assert_eq!(*boot.runtime.get::<u64>("configured").unwrap(), 1);
+        assert!(entry.replace(json!({"value":2})).await.is_err());
+        assert_eq!(*boot.runtime.get::<u64>("configured").unwrap(), 1);
+        assert_eq!(entry.config().unwrap().revision, revision);
+        entry.replace(json!({"value":3})).await.unwrap();
+        assert_eq!(*boot.runtime.get::<u64>("configured").unwrap(), 3);
+        assert!(entry.validate(revision, &json!({"value":4})).await.is_err());
+        boot.runtime.shutdown().await;
+        assert!(entry.config().is_none());
+        assert!(loader.live_native_entry("configured").is_none());
+    }
+
+    #[async_trait]
+    impl Plugin for Consumer {
+        fn name(&self) -> &'static str {
+            "consumer"
+        }
+        async fn apply(&self, _: &Context) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    struct ConsumerFactory;
+
+    impl NativeFactory for ConsumerFactory {
+        fn required_services(&self) -> &[String] {
+            &[]
+        }
+        fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+            Ok(Arc::new(Consumer))
+        }
+    }
+
     #[tokio::test]
     async fn absent_required_entries_are_ignored() {
         let boot = activate(
@@ -740,6 +1053,54 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn object_inject_keys_are_dependencies_even_when_intercept_config_is_false() {
+        let mut registry = Registry::default();
+        registry.register("provide", Arc::new(Factory)).unwrap();
+        registry.register("use", Arc::new(ConsumerFactory)).unwrap();
+        let boot = activate(
+            vec![
+                json!({"id":"use", "name":"use", "inject":{"data":false}}),
+                json!({"id":"provide", "name":"provide"}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert_eq!(boot.active, ["provide", "use"]);
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn disabled_expression_is_not_reevaluated_while_waiting_for_inject() {
+        let mut registry = Registry::default();
+        registry.register("provide", Arc::new(Factory)).unwrap();
+        registry.register("use", Arc::new(ConsumerFactory)).unwrap();
+        let bridge = Arc::new(dsh_cordis::js_bridge::NodeJsBridge::default());
+        let boot = activate(
+            vec![
+                json!({
+                    "id":"use",
+                    "name":"use",
+                    "disabled": dsh_cordis::js_bridge::js_expr_node("ctx.get('data')"),
+                    "inject":["data"],
+                }),
+                json!({"id":"provide", "name":"provide"}),
+            ],
+            &registry,
+            bridge,
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert_eq!(boot.active, ["provide", "use"]);
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn an_earlier_entry_waits_for_a_group_provider() {
         let mut registry = Registry::default();
         registry.register("provide", Arc::new(Factory)).unwrap();
@@ -762,6 +1123,134 @@ mod tests {
         assert_eq!(boot.activations[1].kind, ActivationKind::Group);
         assert_eq!(boot.warnings[0].id, "optional");
         boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn host_settled_factory_sees_services_from_later_groups() {
+        struct SnapshotFactory;
+        struct Snapshot;
+
+        impl NativeFactory for SnapshotFactory {
+            fn required_services(&self) -> &[String] {
+                &[]
+            }
+
+            fn requires_settled_host(&self) -> bool {
+                true
+            }
+
+            fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+                Ok(Arc::new(Snapshot))
+            }
+        }
+
+        #[async_trait]
+        impl Plugin for Snapshot {
+            fn name(&self) -> &'static str {
+                "snapshot"
+            }
+
+            async fn apply(&self, ctx: &Context) -> Result<()> {
+                ctx.provide(
+                    "captured",
+                    ctx.get::<u32>("data").expect("settled provider"),
+                )?;
+                Ok(())
+            }
+        }
+
+        let mut registry = Registry::default();
+        registry
+            .register("snapshot", Arc::new(SnapshotFactory))
+            .unwrap();
+        registry.register("provider", Arc::new(Factory)).unwrap();
+        let boot = activate(
+            vec![
+                json!({"id": "snapshot", "name": "snapshot"}),
+                json!({"id": "group", "name": "cordis:group", "group": true, "config": [
+                    {"id": "provider", "name": "provider"}
+                ]}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert_eq!(*boot.runtime.get::<u32>("captured").unwrap(), 21);
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn legacy_groups_share_services_only_within_their_loader_realm() {
+        use dsh_cordis::js_bridge::{JsServiceValue, NodeJsBridge};
+
+        struct Resolver(String);
+
+        impl LegacyResolver for Resolver {
+            fn resolve(&self, _: &str, name: &str) -> Result<Option<LegacyModule>> {
+                Ok(Some(LegacyModule {
+                    specifier: name.to_owned(),
+                    base_url: Some(self.0.clone()),
+                }))
+            }
+        }
+
+        let dir =
+            std::env::temp_dir().join(format!("dsh-loader-group-realms-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("provider.mjs"),
+            "export function apply(ctx, config) { ctx.provide('value', { get: () => config.value }); }",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("consumer.mjs"),
+            "export const inject = ['value']; export function apply(ctx) { ctx.provide('observed', ctx.value.get()); }",
+        )
+        .unwrap();
+        let mut registry = Registry::default();
+        registry.set_legacy_resolver(Arc::new(Resolver(dir.to_string_lossy().into_owned())));
+        let bridge = Arc::new(NodeJsBridge::default());
+        let boot =
+            async |value: u32| {
+                activate_scoped_with(
+                vec![json!({
+                    "id": "group",
+                    "name": "cordis:group",
+                    "group": true,
+                    "isolate": {"value": true, "observed": true},
+                    "config": [
+                        {"id": "consumer", "name": "./consumer.mjs"},
+                        {"id": "provider", "name": "./provider.mjs", "config": {"value": value}},
+                    ],
+                })],
+                &registry,
+                bridge.clone(),
+                EvalScope::default(),
+                &[],
+                &[],
+            ).await.unwrap()
+            };
+        let first = boot(1).await;
+        let second = boot(2).await;
+        for (boot, value) in [(first, 1), (second, 2)] {
+            assert!(boot.warnings.is_empty(), "{:?}", boot.warnings);
+            assert!(!boot.runtime.has("value"));
+            let observed = boot
+                .runtime
+                .service_names()
+                .into_iter()
+                .find(|name| name.ends_with(":observed"))
+                .unwrap();
+            assert_eq!(
+                boot.runtime.get_str::<JsServiceValue>(&observed).unwrap().0,
+                json!(value)
+            );
+            boot.runtime.shutdown().await;
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[tokio::test]

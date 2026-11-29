@@ -60,12 +60,35 @@ pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
 /// depends on none of the tool wire types, so the registry side implements
 /// this object-safe seam.
 pub trait JsToolMirror: Send + Sync {
-    /// Mirror one captured registration into the native registry. The
-    /// implementation retains the registration ownership for exactly the
-    /// native runtime lifetime and dispatches execution back through `bridge`.
-    fn mirror_tool(&self, capture: &JsToolCapture, bridge: Arc<dyn JsBridge>)
-    -> Result<(), String>;
+    /// Mirror one capture and return the activating fiber's removal effect.
+    fn mirror_tool(
+        &self,
+        capture: &JsToolCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<Box<dyn FnOnce() + Send>, String>;
 }
+
+/// Native mirror sink for captured JS human-command registrations.
+///
+/// Implemented by the canonical commands runtime owner; the cordis crate keeps
+/// the object-safe seam dependency-free exactly like [`JsToolMirror`].
+pub trait JsCommandMirror: Send + Sync {
+    /// Mirror one captured registration into the native command registry. The
+    /// returned disposer owns the registration for the activating fiber.
+    fn mirror_command(
+        &self,
+        capture: &JsCommandCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<Box<dyn FnOnce() + Send>, String>;
+}
+
+/// Sized service wrapper publishing one [`JsCommandMirror`] on a native
+/// [`crate::Context`] (trait objects cannot be provided directly).
+pub struct JsCommandMirrorService(pub Arc<dyn JsCommandMirror>);
+
+/// Canonical Cordis service key under which the native commands composition
+/// mounts its [`JsCommandMirror`].
+pub const JS_COMMAND_MIRROR_SERVICE_KEY: &str = "cordis.jsCommandMirror";
 
 /// One approval question projected back out of the isolated JavaScript worker.
 ///
@@ -260,6 +283,8 @@ pub struct EvalScope {
     pub dsh_home: Option<PathBuf>,
     pub services: BTreeMap<String, Value>,
     pub service_names: Vec<String>,
+    #[serde(default)]
+    pub isolation_realms: BTreeMap<String, String>,
 }
 
 impl EvalScope {
@@ -314,6 +339,13 @@ impl EvalScope {
         }
         self.services.insert(name, value);
         self
+    }
+
+    pub fn service_key<'a>(&self, name: &'a str) -> Cow<'a, str> {
+        match self.isolation_realms.get(name) {
+            Some(realm) => Cow::Owned(format!("cordis-js-isolate:{realm}:{name}")),
+            None => Cow::Borrowed(name),
+        }
     }
 }
 
@@ -395,6 +427,8 @@ pub struct JsLogRecord {
 #[serde(rename_all = "camelCase")]
 pub struct JsToolCapture {
     pub callback_id: String,
+    #[serde(default)]
+    pub routing_key: Option<u64>,
     pub name: String,
     pub description: String,
     pub parameters: Map<String, Value>,
@@ -405,6 +439,47 @@ pub struct JsToolCapture {
     pub defer_loading: Option<bool>,
     #[serde(default)]
     pub has_render: bool,
+    #[serde(default)]
+    pub has_presentation_meta: bool,
+}
+
+/// One human-command registration captured from a JS plugin's
+/// `ctx.commands.register` call.
+///
+/// The handler closure stays live inside the bridge backend under
+/// `callback_id`; the metadata crossing here is the exact immutable discovery
+/// projection the oracle registry validates before committing the registration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsCommandCapture {
+    pub callback_id: String,
+    #[serde(default)]
+    pub routing_key: Option<u64>,
+    #[serde(default)]
+    pub definition_id: Option<String>,
+    pub name: String,
+    pub description: String,
+    #[serde(default)]
+    pub input: Option<Value>,
+    #[serde(default)]
+    pub record_input: Option<bool>,
+}
+
+/// Serializable invocation facts passed to one captured command handler.
+///
+/// The oracle invocation carries the exact live Agent, its admitted attachment
+/// blocks, and an AbortSignal. Live session authority remains native; the
+/// worker receives the identity/header projection plugins read, while the
+/// signal crosses as the invocation correlation id used by `abort_invocation`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsCommandInvocationFacts {
+    pub command_id: String,
+    pub raw_input: String,
+    #[serde(default)]
+    pub attachments: Value,
+    #[serde(default)]
+    pub agent: Value,
 }
 
 /// One system-prompt section captured from a JS plugin's
@@ -450,13 +525,18 @@ pub struct JsToolExecFacts {
     pub session_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
+    #[serde(default)]
+    pub capture_file_intents: bool,
 }
 
 /// Outcome of invoking one JS tool `execute` callback.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JsToolInvokeOutcome {
+    #[serde(default)]
     pub value: Value,
+    #[serde(default)]
+    pub sandbox_rejection: Option<String>,
     #[serde(default)]
     pub deferred_contexts: Vec<Value>,
     #[serde(default)]
@@ -520,6 +600,10 @@ pub struct JsWebRouteRequest {
     pub body_base64: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub peer: Option<JsWebPeer>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_addr: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_addr: Option<String>,
 }
 
 /// One HTTP response produced by a captured route inside the bridge backend.
@@ -658,13 +742,16 @@ pub struct JsWebUpgradeRequest {
 /// Native write-side owner of one upgraded byte stream.
 ///
 /// The worker calls these operations through service frames when the oracle
-/// handler writes, ends, or destroys its Duplex. Implementations are the live
-/// transport facade; all queueing bounds are owned there, not in the bridge.
+/// handler writes, ends, destroys, pauses, or resumes its Duplex.
+/// Implementations are the live transport facade; all queueing bounds are
+/// owned there, not in the bridge.
 #[async_trait]
 pub trait JsWebUpgradeSocketSink: Send + Sync {
     async fn write(&self, bytes: Vec<u8>) -> Result<(), String>;
     async fn end(&self) -> Result<(), String>;
     async fn destroy(&self) -> Result<(), String>;
+    async fn pause(&self) -> Result<(), String>;
+    async fn resume(&self) -> Result<(), String>;
 }
 
 /// Native mirror sink for captured JS web route registrations.
@@ -734,6 +821,8 @@ pub struct JsActivation {
     #[serde(default)]
     pub tool_captures: Vec<JsToolCapture>,
     #[serde(default)]
+    pub command_captures: Vec<JsCommandCapture>,
+    #[serde(default)]
     pub prompt_section_captures: Vec<JsPromptSectionCapture>,
     #[serde(default)]
     pub web_route_captures: Vec<JsWebRouteCapture>,
@@ -774,6 +863,21 @@ pub trait JsBridge: Send + Sync {
         scope: &EvalScope,
     ) -> Result<EvalValue, JsBridgeError>;
 
+    async fn invoke_cordis_inspect(
+        &self,
+        invocation_id: &str,
+        request: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (invocation_id, request);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_cordis_inspect",
+            reason: format!(
+                "{} backend does not host Cordis inspection",
+                self.backend_name()
+            ),
+        })
+    }
+
     /// Resolve and inspect a JS plugin module without running `apply`.
     async fn inspect_plugin(
         &self,
@@ -793,6 +897,45 @@ pub trait JsBridge: Send + Sync {
 
     /// Dispose an active JS plugin, running its JS-side `ctx.effect` disposers LIFO.
     async fn dispose_plugin(&self, activation_id: &str) -> Result<JsDisposeReport, JsBridgeError>;
+
+    /// Resolve the tools hidden by route predicates for this agent's next step.
+    async fn unavailable_agent_tools(
+        &self,
+        _agent_id: &str,
+        _routing_key: Option<u64>,
+        _model_selection: Value,
+    ) -> Result<Vec<String>, JsBridgeError> {
+        Ok(Vec::new())
+    }
+
+    /// Invoke the `agent/pre-step` waterfall listeners captured inside the
+    /// bridge backend. Backends without an event bridge fail loud rather than
+    /// silently dropping oracle context injections.
+    async fn invoke_agent_pre_step(
+        &self,
+        invocation: JsPreStepInvocation,
+        host: Arc<dyn JsToolInvocationHost>,
+    ) -> Result<JsPreStepOutcome, JsBridgeError> {
+        let _ = (invocation, host);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_agent_pre_step",
+            reason: format!(
+                "{} backend does not capture agent pre-step listeners",
+                self.backend_name()
+            ),
+        })
+    }
+
+    async fn set_web_app_url(&self, url: &str) -> Result<(), JsBridgeError> {
+        let _ = url;
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "set_web_app_url",
+            reason: format!(
+                "{} backend does not project Web startup",
+                self.backend_name()
+            ),
+        })
+    }
 
     /// Invoke one captured tool's `execute` callback inside the bridge backend.
     ///
@@ -817,7 +960,28 @@ pub trait JsBridge: Send + Sync {
         })
     }
 
-    /// Cooperatively abort one in-flight tool invocation.
+    /// Invoke one captured command handler inside the bridge backend.
+    ///
+    /// The native commands runtime owns parsing, attachment admission, and
+    /// lifecycle logging. This operation is only the oracle handler callback;
+    /// its return value is the oracle `CommandResult` JSON object.
+    async fn invoke_command(
+        &self,
+        callback_id: &str,
+        invocation_id: &str,
+        facts: JsCommandInvocationFacts,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (callback_id, invocation_id, facts);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_command",
+            reason: format!(
+                "{} backend does not capture command callbacks",
+                self.backend_name()
+            ),
+        })
+    }
+
+    /// Cooperatively abort one in-flight tool or command invocation.
     async fn abort_invocation(
         &self,
         invocation_id: &str,
@@ -895,16 +1059,17 @@ pub trait JsBridge: Send + Sync {
     }
 
     /// Push one transport-originated socket event into the worker. `event` is
-    /// `data` or `close`; data is base64 when present. Backends without a live
-    /// worker treat this as a no-op because socket close racing worker shutdown
-    /// must never resurrect the process.
+    /// `data` (base64 payload), `end` (peer EOF half-close), or `error`
+    /// (terminal diagnostic payload). Backends without a live worker treat
+    /// this as a no-op because socket close racing worker shutdown must never
+    /// resurrect the process.
     async fn push_web_upgrade_socket_event(
         &self,
         socket_id: &str,
         event: &str,
-        data_base64: Option<String>,
+        payload: Option<String>,
     ) -> Result<(), JsBridgeError> {
-        let _ = (socket_id, event, data_base64);
+        let _ = (socket_id, event, payload);
         Ok(())
     }
 
@@ -938,6 +1103,23 @@ pub trait JsBridge: Send + Sync {
         let _ = (callback_id, args, value);
         Err(JsBridgeError::BridgeUnavailable {
             operation: "render_tool",
+            reason: format!(
+                "{} backend does not capture tool callbacks",
+                self.backend_name()
+            ),
+        })
+    }
+
+    /// Invoke the pure metadata projection for a captured tool result.
+    async fn project_tool_meta(
+        &self,
+        callback_id: &str,
+        args: Value,
+        value: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (callback_id, args, value);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "project_tool_meta",
             reason: format!(
                 "{} backend does not capture tool callbacks",
                 self.backend_name()
@@ -1146,6 +1328,59 @@ impl JsCompatFacade {
     }
 }
 
+/// Serializable request facts for one native `agent/pre-step` waterfall.
+///
+/// The oracle listeners run inside the JavaScript compatibility worker. The
+/// native loop remains the waterfall owner: it supplies the claimed batch,
+/// the already-computed downstream fallback (including runtime context), and
+/// a suffix of committed session events needed by session projections. No
+/// worker-side cache is authoritative; the suffix is reconciled by sequence
+/// and retained only as the mirror of the durable Session log.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsPreStepInvocation {
+    pub agent_id: String,
+    pub scope_key: String,
+    pub session_cwd: Option<String>,
+    pub parent_session_id: Option<String>,
+    pub delegation_depth: Option<u64>,
+    pub next_step_inbox: Vec<Value>,
+    pub turn: u64,
+    pub step: u64,
+    pub model_selection: Value,
+    /// Claimed input carried by the original waterfall payload.
+    pub messages: Vec<Value>,
+    /// Native downstream fallback input messages. The worker fallback returns
+    /// exactly these messages in an `enter` decision.
+    pub fallback_messages: Vec<Value>,
+    /// Committed session-event suffix not yet mirrored by this composer.
+    pub session_events: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inherited_event_count: Option<u64>,
+    /// Exact agent-preset generation key when the activation realm carries one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub routing_key: Option<u64>,
+}
+
+/// The serializable decision returned by the worker-mediated pre-step waterfall.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsPreStepOutcome {
+    pub decision: Value,
+    #[serde(default)]
+    pub inbox_edits: Vec<JsPreStepInboxEdit>,
+    #[serde(default)]
+    pub prompt_sections: Vec<Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum JsPreStepInboxEdit {
+    Prepend { message: Value },
+    Replace { id: String, message: Value },
+    Remove { id: String },
+}
+
 /// Native Cordis plugin that mounts a [`JsCompatFacade`] service onto a [`crate::Runtime`].
 ///
 /// The owning provider shuts down its backend during runtime teardown (after
@@ -1267,7 +1502,7 @@ impl Plugin for JsBridgePlugin {
 
         // 2. Enforce entry-declared injections against the native Rust Context.
         for dep in &self.spec.inject {
-            if !ctx.has(dep) {
+            if !ctx.has(&scope.service_key(dep)) {
                 return Err(JsBridgeError::MissingDependency {
                     plugin_id: self.spec.id.clone(),
                     dependency: dep.clone(),
@@ -1282,7 +1517,7 @@ impl Plugin for JsBridgePlugin {
             .inspect_plugin(&self.spec.specifier, self.spec.base_url.as_deref())
             .await?;
         for dep in &metadata.declared_inject {
-            if !ctx.has(dep) {
+            if !ctx.has(&scope.service_key(dep)) {
                 return Err(JsBridgeError::MissingDependency {
                     plugin_id: self.spec.id.clone(),
                     dependency: dep.clone(),
@@ -1322,10 +1557,23 @@ impl Plugin for JsBridgePlugin {
             && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
         {
             for capture in &activation.tool_captures {
-                mirror
+                let dispose = mirror
                     .0
                     .mirror_tool(capture, facade.bridge().clone())
                     .map_err(anyhow::Error::msg)?;
+                ctx.effect(move || async move { dispose() })?;
+            }
+        }
+        if !activation.command_captures.is_empty()
+            && let Some(mirror) =
+                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+        {
+            for capture in &activation.command_captures {
+                let dispose = mirror
+                    .0
+                    .mirror_command(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+                ctx.effect(move || async move { dispose() })?;
             }
         }
         if let Some(mirror) =
@@ -1378,7 +1626,10 @@ impl Plugin for JsBridgePlugin {
 
         // 8. Publish JS-provided services onto the native Rust Context (rolls back on collision).
         for (service_key, value) in activation.provided_services {
-            ctx.provide_dynamic(service_key, Arc::new(JsServiceValue(value)))?;
+            ctx.provide_dynamic(
+                scope.service_key(&service_key).into_owned(),
+                Arc::new(JsServiceValue(value)),
+            )?;
         }
 
         Ok(())
@@ -1389,6 +1640,7 @@ impl Plugin for JsBridgePlugin {
 mod tests {
     use super::*;
     use crate::Runtime;
+    use base64::Engine as _;
     use serde_json::json;
     use std::fs;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1587,6 +1839,280 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn js_inject_waits_for_worker_service_instead_of_native_name_placeholder() {
+        let dir = temp_dir("late-inject");
+        let marker = dir.join("late-service-ran");
+        let marker_text = serde_json::to_string(&marker.to_string_lossy()).unwrap();
+        fs::write(
+            dir.join("consumer.mjs"),
+            r#"
+export const name = 'late-inject-consumer';
+export function apply(ctx) {
+  ctx.inject(['lateService'], (injected) => {
+    const service = injected.get('lateService');
+    if (typeof service?.mark !== 'function') {
+      throw new Error('lateService placeholder fired before publication');
+    }
+    service.mark();
+  });
+}
+"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.join("provider.mjs"),
+            format!(
+                r#"
+import {{ writeFileSync }} from 'node:fs';
+export const name = 'late-inject-provider';
+export function apply(ctx) {{
+  ctx.provide('lateService', {{
+    mark() {{ writeFileSync({marker_text}, 'late'); }},
+  }});
+}}
+"#
+            ),
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        let mut scope = EvalScope::new();
+        // Native non-serializable services are visible to `!!js` topology
+        // probes through this name list, but no live object exists in the
+        // worker. Injection must remain pending until a legacy worker plugin
+        // or explicit projection publishes the real service object.
+        scope.service_names.push("lateService".into());
+        let base_url = dir.to_string_lossy().into_owned();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("consumer", "./consumer.mjs").with_base_url(base_url.clone()),
+                &scope,
+            )
+            .await
+            .unwrap();
+        assert!(!marker.exists());
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("provider", "./provider.mjs").with_base_url(base_url),
+                &scope,
+            )
+            .await
+            .unwrap();
+        for _ in 0..100 {
+            if marker.exists() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        assert_eq!(fs::read_to_string(&marker).unwrap(), "late");
+        bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn js_plugin_logger_surface_exporters_levels_metadata_and_class_warn() {
+        let dir = temp_dir("logger-depth");
+        let out = dir.join("logger-report.json");
+        let deep_plugin = r#"
+import { writeFileSync } from 'node:fs';
+export const name = 'deepLoggerProbe';
+export function apply(ctx, config) {
+  const leveled = [];
+  const unlevelled = [];
+  const removeLeveled = ctx.logger.exporter({
+    levels: { 'deep-manual': 3, default: 2 },
+    export(message) {
+      leveled.push({
+        sn: message.sn,
+        tsType: typeof message.ts,
+        name: message.name,
+        type: message.type,
+        level: message.level,
+        args: message.args.map(String),
+        fiber: Boolean(message.fiber),
+        trace: message.trace,
+      });
+    },
+  });
+  ctx.logger.exporter({
+    export(message) {
+      unlevelled.push({ name: message.name, type: message.type, level: message.level });
+    },
+  });
+  const named = ctx.logger('deep-manual');
+  named.meta.trace = 'trace-1';
+  const facts = {
+    serviceType: typeof ctx.logger,
+    exporterType: typeof ctx.logger.exporter,
+    disposerType: typeof removeLeveled,
+    bufferIsArray: Array.isArray(ctx.logger.buffer),
+    namedName: named.name,
+    metaType: typeof named.meta,
+    metaHasFiber: Boolean(named.meta?.fiber),
+    hasLevel: Object.prototype.hasOwnProperty.call(named, 'level'),
+  };
+
+  named.debug('manual-debug');
+  ctx.logger('other').debug('hidden-debug');
+  ctx.logger.warn('direct %s', 'warning');
+  ctx.logger.warn(new AggregateError([new Error('aggregate-one'), new Error('aggregate-two')], 'aggregate-outer'));
+  ctx.logger.warn(new Error('caused-outer', { cause: new Error('cause-inner') }));
+
+  const gated = ctx.logger('gated');
+  gated.debug('gate-hidden');
+  gated.level = 3;
+  gated.debug('gate-visible');
+
+  removeLeveled();
+  ctx.logger.warn('after-remove');
+  ctx.logger.bufferSize = 1;
+  ctx.logger.warn('buffer-one');
+  ctx.logger.warn('buffer-two');
+  const bufferArgs = ctx.logger.buffer.map((message) => message.args[0]);
+  writeFileSync(config.out, JSON.stringify({ facts, bufferArgs, leveled, unlevelled }));
+}
+"#;
+        fs::write(dir.join("logger-deep.mjs"), deep_plugin).unwrap();
+
+        let class_plugin = r#"
+export default class LoggerClassProbe {
+  static name = 'loggerClassProbe';
+  constructor(ctx) {
+    ctx.logger.warn('class constructor warning');
+    ctx.provide('classLoggerSurface', [typeof ctx.logger, typeof ctx.logger.warn, typeof ctx.logger.exporter]);
+  }
+}
+"#;
+        fs::write(dir.join("logger-class.mjs"), class_plugin).unwrap();
+
+        let bridge = NodeJsBridge::default();
+        let base_url = dir.to_string_lossy().into_owned();
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("logger-deep", "./logger-deep.mjs")
+                    .with_base_url(base_url.clone())
+                    .with_config(json!({ "out": out.to_string_lossy().into_owned() })),
+                &EvalScope::new(),
+            )
+            .await
+            .unwrap();
+
+        let report: Value = serde_json::from_slice(&fs::read(&out).unwrap()).unwrap();
+        assert_eq!(
+            report["facts"],
+            json!({
+              "serviceType": "function",
+              "exporterType": "function",
+              "disposerType": "function",
+              "bufferIsArray": true,
+              "namedName": "deep-manual",
+              "metaType": "object",
+              "metaHasFiber": true,
+              "hasLevel": true,
+            })
+        );
+        let leveled = report["leveled"].as_array().unwrap();
+        assert!(leveled.iter().any(|entry| entry["name"] == "deep-manual"
+            && entry["type"] == "debug"
+            && entry["level"] == 3
+            && entry["fiber"] == true
+            && entry["trace"] == "trace-1"
+            && entry["tsType"] == "number"
+            && entry["sn"].is_number()));
+        assert!(
+            !leveled
+                .iter()
+                .any(|entry| entry["name"] == "other" && entry["type"] == "debug")
+        );
+        assert!(
+            leveled
+                .iter()
+                .any(|entry| entry["name"] == "deep-logger-probe"
+                    && entry["type"] == "warn"
+                    && entry["args"] == json!(["direct %s", "warning"]))
+        );
+        assert!(
+            !leveled
+                .iter()
+                .any(|entry| entry["args"] == json!(["after-remove"]))
+        );
+        assert!(
+            leveled
+                .iter()
+                .any(|entry| entry["args"] == json!(["Error: aggregate-one"]))
+        );
+        assert!(
+            leveled
+                .iter()
+                .any(|entry| entry["args"] == json!(["Error: aggregate-two"]))
+        );
+        assert!(
+            !leveled
+                .iter()
+                .any(|entry| entry["args"].as_array().is_some_and(|args| args
+                    .iter()
+                    .any(|arg| arg
+                        .as_str()
+                        .is_some_and(|text| text.contains("aggregate-outer")))))
+        );
+        let cause_inner = leveled
+            .iter()
+            .position(|entry| entry["args"] == json!(["Error: cause-inner"]))
+            .expect("cause inner log");
+        let caused_outer = leveled
+            .iter()
+            .position(|entry| entry["args"] == json!(["Error: caused-outer"]))
+            .expect("caused outer log");
+        assert!(cause_inner < caused_outer);
+
+        assert_eq!(report["bufferArgs"], json!(["buffer-two"]));
+        let unlevelled = report["unlevelled"].as_array().unwrap();
+        assert!(
+            unlevelled
+                .iter()
+                .filter(|entry| entry["name"] == "gated" && entry["type"] == "debug")
+                .count()
+                == 1
+        );
+
+        assert!(
+            activation
+                .logs
+                .iter()
+                .any(|entry| entry.level == JsLogLevel::Warn
+                    && entry.message == "deep-logger-probe: direct warning")
+        );
+        assert!(
+            activation
+                .logs
+                .iter()
+                .any(|entry| entry.level == JsLogLevel::Warn
+                    && entry.message == "deep-logger-probe: after-remove")
+        );
+
+        let class_activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("logger-class", "./logger-class.mjs").with_base_url(base_url),
+                &EvalScope::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            class_activation.provided_services["classLoggerSurface"],
+            json!(["function", "function", "function"])
+        );
+        assert!(
+            class_activation
+                .logs
+                .iter()
+                .any(|entry| entry.level == JsLogLevel::Warn
+                    && entry.message == "logger-class-probe: class constructor warning")
+        );
+
+        bridge.shutdown().await.unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
     async fn js_plugin_mounts_on_native_runtime_and_rolls_back_lifo_on_failure_and_shutdown() {
         let dir = temp_dir("lifecycle");
         let log_file = dir.join("events.log");
@@ -1720,6 +2246,123 @@ export function apply(ctx) {{
             vec!["rollback-failing", "rollback-collision", "second", "first"]
         );
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn js_web_route_raw_handler_accepts_node_streams_events_and_pipe() {
+        let dir = temp_dir("web-node-streams");
+        fs::write(
+            dir.join("stream-probe.mjs"),
+            r#"
+import { Readable } from 'node:stream';
+export const name = 'stream-probe';
+export function apply(ctx) {
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/stream-probe',
+    auth: 'none',
+    handler(req, res) {
+      res.statusCode = 206;
+      res.setHeader('content-type', 'application/octet-stream');
+      const input = Readable.from([Buffer.from('stream-'), Buffer.from('bytes')]);
+      res.once('finish', () => input.destroy());
+      input.pipe(res);
+    },
+  });
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/echo',
+    auth: 'none',
+    handler: async (req, res) => {
+      const raw = await new Promise((resolve, reject) => {
+        const chunks = [];
+        req.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+        req.once('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+        req.once('error', reject);
+      });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ raw }));
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let bridge = Arc::new(NodeJsBridge::default());
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("stream-probe", "./stream-probe.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+                &EvalScope::new().with_service("webServer", json!({})),
+            )
+            .await
+            .unwrap();
+        assert_eq!(activation.web_route_captures.len(), 2);
+        let stream_capture = activation
+            .web_route_captures
+            .iter()
+            .find(|capture| capture.path == "/stream-probe")
+            .expect("stream route capture");
+        assert!(!stream_capture.resource_style);
+        let stream_response = bridge
+            .invoke_web_route(
+                &stream_capture.callback_id,
+                JsWebRouteRequest {
+                    method: "GET".to_owned(),
+                    url: "http://127.0.0.1/stream-probe".to_owned(),
+                    headers: Vec::new(),
+                    body_base64: None,
+                    peer: None,
+                    remote_addr: None,
+                    local_addr: None,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(stream_response.status, 206);
+        assert_eq!(
+            stream_response.body_base64.as_deref(),
+            Some("c3RyZWFtLWJ5dGVz")
+        );
+        assert!(
+            stream_response
+                .headers
+                .iter()
+                .any(|(name, value)| name == "content-type" && value == "application/octet-stream")
+        );
+
+        let echo_capture = activation
+            .web_route_captures
+            .iter()
+            .find(|capture| capture.path == "/echo")
+            .expect("echo route capture");
+        let echo_response = bridge
+            .invoke_web_route(
+                &echo_capture.callback_id,
+                JsWebRouteRequest {
+                    method: "POST".to_owned(),
+                    url: "http://127.0.0.1/echo".to_owned(),
+                    headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+                    body_base64: Some("eyJvayI6dHJ1ZX0=".to_owned()),
+                    peer: None,
+                    remote_addr: None,
+                    local_addr: None,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(echo_response.status, 200);
+        let echo_body = base64::engine::general_purpose::STANDARD
+            .decode(echo_response.body_base64.expect("echo body"))
+            .unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&echo_body).unwrap(),
+            json!({ "raw": "{\"ok\":true}" })
+        );
+
+        bridge.shutdown().await.unwrap();
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1861,6 +2504,113 @@ export default class DemoService {
     }
 
     #[tokio::test]
+    async fn js_plugin_context_exposes_scoping_reflection_registry_and_internal_hooks() {
+        let dir = temp_dir("ctx-api-surface");
+        fs::write(
+            dir.join("ctx-audit.mjs"),
+            r#"
+async function auditPlugin(ctx) {
+  const out = {};
+  out.surface = ['extend', 'isolate', 'intercept', 'set', 'accessor', 'mixin'].map((key) => typeof ctx[key]).join(',');
+  out.eventsSurface = ['parallel', 'emit', 'serial', 'bail', 'waterfall', 'on', 'once'].map((key) => typeof ctx.events[key]).join(',');
+  const extended = ctx.extend({ marker: 'owned' });
+  out.extendOwn = extended.marker;
+  out.extendInherited = typeof extended.provide;
+  out.parentMarker = ctx.marker ?? null;
+
+  ctx.provide('isolatedService', 'parent');
+  const isolateMap = ctx[Symbol.for('cordis.isolate')];
+  const isolated = ctx.isolate('isolatedService');
+  const label = isolated[Symbol.for('cordis.isolate')].isolatedService;
+  const sibling = ctx.isolate('isolatedService', label);
+  isolated.provide('isolatedService', 'child');
+  out.isolatedChild = isolated.get('isolatedService');
+  out.isolatedSibling = sibling.get('isolatedService');
+  out.isolatedParent = ctx.get('isolatedService');
+  out.isolateMapStable = isolateMap === ctx[Symbol.for('cordis.isolate')];
+
+  const intercepted = ctx.intercept('isolatedService', { role: 'nested' });
+  out.interceptValue = intercepted[Symbol.for('cordis.intercept')].isolatedService.role;
+  out.parentIntercept = ctx[Symbol.for('cordis.intercept')].isolatedService ?? null;
+
+  let accessorValue = 'initial';
+  ctx.reflect.accessor('auditedAccessor', {
+    get() { return accessorValue; },
+    set(value) { accessorValue = value; return true; },
+  });
+  ctx.auditedAccessor = 'changed';
+  out.accessor = ctx.auditedAccessor;
+  ctx.reflect.mixin({ echo() { return 'mixed'; }, field: 'value' }, ['echo', 'field']);
+  out.mixin = `${ctx.echo()}:${ctx.field}`;
+  out.reflectSurface = ['get', 'set', 'provide', 'accessor', 'mixin', 'notify', 'trace', 'bind']
+    .map((key) => typeof ctx.reflect[key]).join(',');
+
+  out.registrySurface = ['resolve', 'get', 'has', 'delete', 'keys', 'values', 'entries', 'forEach', 'inject', 'plugin']
+    .map((key) => typeof ctx.registry[key]).join(',');
+  out.registryHasSelf = ctx.registry.has(auditPlugin);
+  out.registrySize = ctx.registry.size;
+
+  let internalGets = 0;
+  ctx.on('internal/get', (eventCtx, name, error, next) => {
+    if (name === 'isolatedService') internalGets += 1;
+    return next();
+  }, { global: true });
+  void ctx.isolatedService;
+  out.internalGets = internalGets;
+  out.runtimeVisible = ctx.runtime === ctx.fiber.runtime;
+  let effectCleanups = 0;
+  const disposeEffect = ctx.effect(() => () => { effectCleanups += 1; }, 'audit-effect');
+  out.effectMeta = disposeEffect[Symbol.for('cordis.effect')].label;
+  await disposeEffect();
+  await disposeEffect();
+  out.effectCleanups = effectCleanups;
+  ctx.provide('ctxAudit', out);
+}
+export default auditPlugin;
+"#,
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("ctx-audit", "./ctx-audit.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+                &EvalScope::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            activation.provided_services.get("ctxAudit"),
+            Some(&json!({
+                "surface": "function,function,function,function,function,function",
+                "eventsSurface": "function,function,function,function,function,function,function",
+                "extendOwn": "owned",
+                "extendInherited": "function",
+                "parentMarker": null,
+                "isolatedChild": "child",
+                "isolatedSibling": "child",
+                "isolatedParent": "parent",
+                "isolateMapStable": true,
+                "interceptValue": "nested",
+                "parentIntercept": null,
+                "accessor": "changed",
+                "mixin": "mixed:value",
+                "reflectSurface": "function,function,function,function,function,function,function,function",
+                "registrySurface": "function,function,function,function,function,function,function,function,function,function",
+                "registryHasSelf": true,
+                "registrySize": 1,
+                "internalGets": 1,
+                "runtimeVisible": true,
+                "effectMeta": "audit-effect",
+                "effectCleanups": 1,
+            }))
+        );
+        bridge.shutdown().await.unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
     async fn js_plugin_loader_import_resolves_profile_packages_and_builtins() {
         let dir = temp_dir("loader-import");
         let package = dir.join("node_modules/imported-pkg");
@@ -1886,6 +2636,8 @@ export async function apply(ctx) {
   const builtin = await loader.import('cordis:probeBuiltin');
   ctx.provide('loaderImportResult', {
     importType: typeof loader.import,
+    entriesType: typeof loader.entries,
+    entriesValue: [...loader.entries()].map((entry) => entry.id),
     packageValue: loader.unwrapExports(imported)?.value,
     builtinValue: builtin?.value,
     located: loader.locate(ctx.fiber),
@@ -1914,6 +2666,8 @@ export async function apply(ctx) {
                 .0,
             json!({
                 "importType": "function",
+                "entriesType": "function",
+                "entriesValue": ["uses-loader"],
                 "packageValue": "imported-profile-package",
                 "builtinValue": "builtin-value",
                 "located": "uses-loader",
@@ -1921,6 +2675,140 @@ export async function apply(ctx) {
         );
 
         runtime.shutdown().await;
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn captured_raw_web_route_receives_node_request_body_events() {
+        let dir = temp_dir("raw-web-body");
+        fs::write(
+            dir.join("raw-body.mjs"),
+            r#"
+export const name = 'raw-body';
+export function apply(ctx) {
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/echo',
+    handler: async (req, res) => {
+      const raw = await new Promise((resolve, reject) => {
+        const chunks = [];
+        req.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+        req.once('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+        req.once('error', reject);
+      });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ raw }));
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let bridge = Arc::new(NodeJsBridge::default());
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("raw-body", "./raw-body.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+                &EvalScope::new().with_service("webServer", json!({})),
+            )
+            .await
+            .unwrap();
+        let capture = activation
+            .web_route_captures
+            .first()
+            .expect("raw route capture");
+        let response = bridge
+            .invoke_web_route(
+                &capture.callback_id,
+                JsWebRouteRequest {
+                    method: "POST".to_owned(),
+                    url: "/echo".to_owned(),
+                    headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+                    body_base64: Some("eyJvayI6dHJ1ZX0=".to_owned()),
+                    peer: None,
+                    remote_addr: None,
+                    local_addr: None,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status, 200);
+        let body_base64 = response.body_base64.expect("response body");
+        let body = base64::engine::general_purpose::STANDARD
+            .decode(body_base64)
+            .unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&body).unwrap(),
+            json!({ "raw": "{\"ok\":true}" })
+        );
+
+        bridge.shutdown().await.unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn internal_service_listener_registers_in_owning_activation_scope() {
+        let dir = temp_dir("service-event-owner");
+        let marker = dir.join("listener-ran");
+        fs::write(
+            dir.join("lazy-web.mjs"),
+            format!(
+                r#"
+import {{ writeFileSync }} from 'node:fs';
+export const name = 'lazy-web';
+export function apply(ctx) {{
+  ctx.on('internal/service', (name) => {{
+    if (name !== 'workspaceRegistry') return;
+    writeFileSync({}, 'ran');
+    ctx.effect(() => ctx.webServer.register({{
+      kind: 'exact',
+      path: '/lazy',
+      handler: (req, res) => res.end('ok'),
+    }}));
+  }});
+}}
+"#,
+                serde_json::to_string(&marker.to_string_lossy()).unwrap()
+            ),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("provider.mjs"),
+            r#"
+export const name = 'provider';
+export function apply(ctx) {
+  ctx.provide('workspaceRegistry', { list: () => [] });
+}
+"#,
+        )
+        .unwrap();
+
+        let bridge = Arc::new(NodeJsBridge::default());
+        let scope = EvalScope::new().with_service("webServer", json!({}));
+        let base_url = dir.to_string_lossy().into_owned();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("lazy-web", "./lazy-web.mjs").with_base_url(base_url.clone()),
+                &scope,
+            )
+            .await
+            .unwrap();
+        let provider = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("provider", "./provider.mjs").with_base_url(base_url),
+                &scope,
+            )
+            .await
+            .unwrap();
+
+        assert!(marker.exists(), "internal/service listener did not run");
+        assert!(
+            provider.web_route_captures.is_empty(),
+            "listener registration was misattributed to the provider activation"
+        );
+
+        bridge.shutdown().await.unwrap();
         let _ = fs::remove_dir_all(&dir);
     }
 

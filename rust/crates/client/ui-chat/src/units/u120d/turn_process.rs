@@ -326,6 +326,11 @@ pub fn update_process_state(
     event: &ConversationEvent,
 ) -> TurnProcessState {
     let mut current = state.clone();
+    apply_process_event(&mut current, event);
+    current
+}
+
+pub(crate) fn apply_process_event(current: &mut TurnProcessState, event: &ConversationEvent) {
     if event.event_type == "assistant/message" && event.surface_op.as_deref() == Some("append") {
         let content = event
             .data
@@ -354,26 +359,24 @@ pub fn update_process_state(
         }
     }
     let Some(evidence) = process_evidence(event) else {
-        return current;
+        return;
     };
     match evidence {
         ProcessEvidence::Other { seq } => {
             if current.other_start_seq.is_some() {
-                return current;
+                return;
             }
             current.other_start_seq = Some(seq);
             current.control_anchor_seq =
                 Some(current.control_anchor_seq.unwrap_or(f64::INFINITY).min(seq));
-            current
         }
         ProcessEvidence::Assistant { seq, step } => {
             if current.assistant_start_by_step.contains_key(&step) {
-                return current;
+                return;
             }
             current.assistant_start_by_step.insert(step, seq);
             current.control_anchor_seq =
                 Some(current.control_anchor_seq.unwrap_or(f64::INFINITY).min(seq));
-            current
         }
     }
 }
@@ -417,10 +420,11 @@ pub fn update(
     context: &ConversationNodeContext<TurnProcessState>,
     conversation_match: &ConversationMatch,
 ) -> TurnProcessState {
-    let state = context.state.clone().unwrap_or_else(|| {
+    let mut state = context.state.clone().unwrap_or_else(|| {
         initial_turn_process_state(conversation_match.event.turn().unwrap_or(0))
     });
-    update_process_state(&state, &conversation_match.event)
+    apply_process_event(&mut state, &conversation_match.event);
+    state
 }
 
 pub fn publication(conversation_match: &ConversationMatch) -> ConversationPublication {

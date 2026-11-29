@@ -276,68 +276,8 @@ fn fold_time_state(events: &[EventEnvelope]) -> TimeContextState {
 
 struct SessionContentPreStepListener {
     agent: Arc<Agent>,
-    skill_store: crate::skills::SharedSkillStore,
     cwd_by_scope: SessionCwdByScope,
     fallback_cwd: String,
-}
-
-impl SessionContentPreStepListener {
-    /// Oracle catalog decision of `dsh-tool-skill`'s pre-step listener: live
-    /// per-cwd discovery, digest comparison against the visible durable
-    /// catalog, initial publication or replacement update.
-    fn catalog_messages(&self) -> Vec<Message> {
-        let cwd = cwd_for_scope(
-            &self.cwd_by_scope,
-            Some(self.agent.scope_key()),
-            &self.fallback_cwd,
-        );
-        let skills: Vec<crate::skills::SkillEntry> = self
-            .skill_store
-            .list(std::path::Path::new(&cwd))
-            .into_iter()
-            .filter(|entry| entry.model_invocable)
-            .collect();
-        let entries = crate::skills::catalog_entries(&skills);
-        let digest = crate::skills::digest_catalog_entries(&entries);
-        let history = crate::skills::catalog_history(&self.agent);
-        if history.visible_digest.as_deref() == Some(digest.as_str()) {
-            return Vec::new();
-        }
-        if !history.published && entries.is_empty() {
-            return Vec::new();
-        }
-        if history.published {
-            vec![crate::skills::render_catalog_update(&entries)]
-        } else {
-            vec![crate::skills::render_catalog_message(&entries)]
-        }
-    }
-
-    /// Oracle user-explicit `/name` invocation: claimed user messages naming a
-    /// user-invocable skill inject its rendered body dead last.
-    fn invocation_messages(&self, input: &PreStepHookInput) -> Vec<Message> {
-        let names = crate::skills::invoked_skill_names(&input.messages);
-        if names.is_empty() {
-            return Vec::new();
-        }
-        let cwd = cwd_for_scope(
-            &self.cwd_by_scope,
-            Some(self.agent.scope_key()),
-            &self.fallback_cwd,
-        );
-        let skills = self.skill_store.list(std::path::Path::new(&cwd));
-        let mut injections = Vec::new();
-        for name in names {
-            let Some(entry) = skills.iter().find(|entry| entry.name == name) else {
-                continue;
-            };
-            if !entry.user_invocable {
-                continue;
-            }
-            injections.push(crate::skills::skill_invocation_message(entry));
-        }
-        injections
-    }
 }
 
 impl SessionContentPreStepListener {
@@ -409,14 +349,8 @@ impl PreStepListener for SessionContentPreStepListener {
             return Ok(decision);
         };
 
-        for catalog in self.catalog_messages() {
-            messages.push(catalog);
-        }
         if let Some(time) = self.time_message(&input)? {
             messages.push(time);
-        }
-        for injection in self.invocation_messages(&input) {
-            messages.push(injection);
         }
         Ok(PreStepDecision::Enter {
             messages,
@@ -431,20 +365,14 @@ pub struct SessionContentHooks {
     registrations: SyncMutex<HashMap<String, HookRegistration>>,
     cwd_by_scope: SessionCwdByScope,
     web_url: SessionWebUrl,
-    skill_store: crate::skills::SharedSkillStore,
 }
 
 impl SessionContentHooks {
-    pub fn new(
-        cwd_by_scope: SessionCwdByScope,
-        web_url: SessionWebUrl,
-        skill_store: crate::skills::SharedSkillStore,
-    ) -> Self {
+    pub fn new(cwd_by_scope: SessionCwdByScope, web_url: SessionWebUrl) -> Self {
         Self {
             registrations: SyncMutex::new(HashMap::new()),
             cwd_by_scope,
             web_url,
-            skill_store,
         }
     }
 
@@ -489,7 +417,6 @@ impl SessionContentHooks {
             None,
             Arc::new(SessionContentPreStepListener {
                 agent,
-                skill_store: self.skill_store.clone(),
                 cwd_by_scope: self.cwd_by_scope.clone(),
                 fallback_cwd: std::env::current_dir()
                     .map(|path| path.display().to_string())

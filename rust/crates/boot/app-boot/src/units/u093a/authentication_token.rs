@@ -369,7 +369,7 @@ impl Plugin for AuthenticationTokenPlugin {
                         Ok(IndexRouteAction::Handled) => Some(captured_to_web(captured)),
                         Ok(IndexRouteAction::Halt) => Some(WebResponse::empty(499)),
                         Ok(IndexRouteAction::Delegate) => None,
-                        Err(error) => Some(WebResponse::new(500, error.to_string().into_bytes())),
+                        Err(_) => Some(WebResponse::empty(500)),
                     }
                 })
             }));

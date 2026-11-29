@@ -125,6 +125,162 @@ async fn nvidia_nim_openai_completions_turn_smoke() {
     assert_eq!(composer.last_error(), None);
 }
 
+/// Real-provider validation for the oracle live-turn queue invariant: messages
+/// admitted while the first response is streaming stay pending until that turn
+/// commits, then drain FIFO as independent turns without an intermediate idle
+/// status. Ignored because the sandbox intentionally lacks NVIDIA_NIM_API_KEY;
+/// the parent validation lane runs it with the secret bound.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires a real NVIDIA_NIM_API_KEY and network access"]
+async fn nvidia_nim_live_turn_queued_messages_drain_in_oracle_order() {
+    use dsh_core_agent::units::u031b::AgentRuntimeStatus;
+    use std::sync::Mutex;
+
+    assert!(
+        std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+        "NVIDIA_NIM_API_KEY is required for this real-provider live-queue validation"
+    );
+    let host = LiveAgentHost::new(
+        dsh_core_agent::LiveAgentRegistry::new(),
+        Arc::new(MaterializedSessionMap::new()),
+        Arc::new(StaticDefaultModel(model())),
+        None,
+    )
+    .with_turn_composition(TurnCompositionServices::nvidia_nim_smoke(Arc::new(
+        ToolRegistry::new(),
+    )));
+    AgentHostFacade::create_agent(
+        &host,
+        AgentCompositionRequest {
+            session_id: "composer-nim-live-queue".into(),
+            cwd: Some("/tmp".into()),
+            seed_events: None,
+            parent_source: None,
+            inherited_event_count: None,
+            agent_preset: None,
+            model: model(),
+            is_seeded: false,
+        },
+    )
+    .await
+    .expect("create composed live agent");
+    let command_agent = CommandAgentResolver::live_agent(&host, "composer-nim-live-queue")
+        .expect("created agent is exposed through the production command facade");
+    let agent = host
+        .live_registry()
+        .get(&SessionId::from("composer-nim-live-queue"))
+        .expect("live agent object");
+    let statuses = Arc::new(Mutex::new(Vec::new()));
+    let observed = statuses.clone();
+    agent.observe_status(move |status| {
+        observed
+            .lock()
+            .expect("status recording lock poisoned")
+            .push(status);
+    });
+
+    command_agent
+        .followup(
+            UserMessage::new_text(
+                "Count from 1 to 80, one number per line, with no other text.",
+                "rpc",
+            )
+            .into_value(),
+        )
+        .expect("admit initial prompt");
+    for _ in 0..100 {
+        if agent
+            .events()
+            .iter()
+            .any(|event| event.kind == "turn/start")
+        {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(agent.status(), AgentRuntimeStatus::Running);
+    command_agent
+        .followup(UserMessage::new_text("Reply with the word first.", "rpc").into_value())
+        .expect("admit first queued composer message");
+    command_agent
+        .followup(UserMessage::new_text("Reply with the word second.", "rpc").into_value())
+        .expect("admit second queued composer message");
+
+    let facade = host.facade_for(agent.clone());
+    let composer = facade.turn_composer().expect("turn composer installed");
+    let deadline = Instant::now() + Duration::from_secs(180);
+    while Instant::now() < deadline {
+        if agent
+            .events()
+            .iter()
+            .filter(|event| event.kind == "turn/end")
+            .count()
+            >= 3
+        {
+            break;
+        }
+        if let Some(error) = composer.last_error() {
+            panic!("live queued-turn composition failed: {error}");
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let events = agent.events();
+    assert!(
+        events
+            .iter()
+            .filter(|event| event.kind == "turn/end")
+            .count()
+            >= 3,
+        "queued turns did not settle; events: {:?}",
+        events
+            .iter()
+            .map(|event| event.kind.as_str())
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        statuses
+            .lock()
+            .expect("status recording lock poisoned")
+            .as_slice(),
+        &[AgentRuntimeStatus::Running, AgentRuntimeStatus::Idle]
+    );
+    let mut user_turns: Vec<Vec<String>> = Vec::new();
+    for event in &events {
+        if event.kind == "turn/start" {
+            user_turns.push(Vec::new());
+        } else if event.kind == "user/message"
+            && event
+                .data
+                .get("source")
+                .and_then(|source| source.get("kind"))
+                .and_then(Value::as_str)
+                == Some("rpc")
+        {
+            let text = event.data["content"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|block| block["type"].as_str() == Some("text"))
+                .filter_map(|block| block["text"].as_str())
+                .collect::<String>();
+            user_turns
+                .last_mut()
+                .expect("rpc input occurs inside a turn")
+                .push(text);
+        }
+    }
+    assert_eq!(
+        user_turns,
+        vec![
+            vec!["Count from 1 to 80, one number per line, with no other text.".to_owned()],
+            vec!["Reply with the word first.".to_owned()],
+            vec!["Reply with the word second.".to_owned()],
+        ],
+        "events: {events:?}"
+    );
+    assert_eq!(composer.last_error(), None);
+}
+
 mod fixture_tool_turn {
     use std::sync::Arc;
     use std::sync::Mutex;
@@ -148,7 +304,7 @@ mod fixture_tool_turn {
         ContentBlock, HarnessError, ToolDefinition, ToolOutputDefinition,
     };
     use dsh_prelude::async_trait;
-    use dsh_prelude::futures::{FutureExt, stream};
+    use dsh_prelude::futures::{FutureExt, StreamExt, stream};
     use dsh_prelude::serde_json::{Map, Value, json};
     use dsh_prelude::tokio::sync::Notify;
     use dsh_prelude::uuid::Uuid;
@@ -184,6 +340,10 @@ mod fixture_tool_turn {
     impl PreparedModel for FixturePrepared {
         fn route(&self) -> &ModelRoute {
             &self.route
+        }
+
+        fn context_window(&self) -> Option<u64> {
+            Some(128_000)
         }
 
         fn stream(
@@ -289,6 +449,77 @@ mod fixture_tool_turn {
             is_concurrency_safe: None,
             present_call: None,
             present_result: None,
+        }
+    }
+
+    struct GatedTextModel {
+        started: Arc<Notify>,
+        release: Arc<Notify>,
+        calls: Arc<AtomicUsize>,
+    }
+
+    #[async_trait]
+    impl ModelAdapter for GatedTextModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(GatedTextPrepared {
+                route: route.clone(),
+                started: self.started.clone(),
+                release: self.release.clone(),
+                calls: self.calls.clone(),
+            }))
+        }
+    }
+
+    struct GatedTextPrepared {
+        route: ModelRoute,
+        started: Arc<Notify>,
+        release: Arc<Notify>,
+        calls: Arc<AtomicUsize>,
+    }
+
+    impl PreparedModel for GatedTextPrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.route
+        }
+
+        fn stream(
+            self: Box<Self>,
+            _request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            let call = self.calls.fetch_add(1, Ordering::SeqCst);
+            self.started.notify_one();
+            let release = self.release.clone();
+            let first = stream::once(async move {
+                if call == 0 {
+                    release.notified().await;
+                }
+                Ok::<StreamChunk, Failure>(StreamChunk::TextDelta {
+                    index: 0,
+                    text: "ok".into(),
+                })
+            });
+            let rest = stream::iter(vec![
+                Ok(StreamChunk::Usage {
+                    usage: TokenUsage {
+                        input_tokens: 1,
+                        output_tokens: 1,
+                        total_tokens: Some(2),
+                        cache_read_tokens: None,
+                        cache_write_tokens: None,
+                        reasoning_tokens: None,
+                    },
+                }),
+                Ok(StreamChunk::Finish {
+                    reason: FinishReason::Stop,
+                    replay_state: None,
+                }),
+            ]);
+            Ok(Box::pin(first.chain(rest)))
         }
     }
 
@@ -631,8 +862,18 @@ mod fixture_tool_turn {
     }
 
     async fn wait_for_turn_end(agent: &Agent) {
+        wait_for_turn_end_count(agent, 1).await;
+    }
+
+    async fn wait_for_turn_end_count(agent: &Agent, count: usize) {
         for _ in 0..200 {
-            if agent.events().iter().any(|event| event.kind == "turn/end") {
+            if agent
+                .events()
+                .iter()
+                .filter(|event| event.kind == "turn/end")
+                .count()
+                >= count
+            {
                 return;
             }
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
@@ -643,6 +884,101 @@ mod fixture_tool_turn {
             .map(|event| event.kind)
             .collect::<Vec<_>>();
         panic!("turn did not settle; events: {kinds:?}");
+    }
+
+    /// Oracle `properties.spec.ts` scheduling invariant, at the production
+    /// composer seam: input admitted while a turn is live keeps FIFO order,
+    /// forms one independent turn per message, and does not publish an idle
+    /// gap while the same driver drains its queue.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn live_turn_queued_followups_drain_in_fifo_turns_without_idle_gap() {
+        use dsh_core_agent::units::u031b::AgentRuntimeStatus;
+
+        let agent = fixture_agent("composer-live-queue-order");
+        let started = Arc::new(Notify::new());
+        let release = Arc::new(Notify::new());
+        let services = TurnCompositionServices::new(
+            Arc::new(GatedTextModel {
+                started: started.clone(),
+                release: release.clone(),
+                calls: Arc::new(AtomicUsize::new(0)),
+            }),
+            Arc::new(ToolRegistry::new()),
+        );
+        let composer = AgentTurnComposer::install(agent.clone(), services);
+        let statuses = Arc::new(Mutex::new(Vec::new()));
+        let observed = statuses.clone();
+        agent.observe_status(move |status| {
+            observed
+                .lock()
+                .expect("status recording lock poisoned")
+                .push(status);
+        });
+
+        agent
+            .followup(UserMessage::new_text("initial", "test"))
+            .unwrap();
+        started.notified().await;
+        assert_eq!(agent.status(), AgentRuntimeStatus::Running);
+        agent
+            .followup(UserMessage::new_text("queued-one", "test"))
+            .unwrap();
+        agent
+            .followup(UserMessage::new_text("queued-two", "test"))
+            .unwrap();
+        assert_eq!(agent.inbox_state().next_turn.len(), 2);
+        release.notify_one();
+
+        wait_for_turn_end_count(&agent, 3).await;
+        assert_eq!(
+            statuses
+                .lock()
+                .expect("status recording lock poisoned")
+                .as_slice(),
+            &[AgentRuntimeStatus::Running, AgentRuntimeStatus::Idle]
+        );
+        let events = agent.events();
+        let starts = events
+            .iter()
+            .filter(|event| event.kind == "turn/start")
+            .map(|event| event.data["turn"].as_u64().unwrap())
+            .collect::<Vec<_>>();
+        let ends = events
+            .iter()
+            .filter(|event| event.kind == "turn/end")
+            .map(|event| event.data["turn"].as_u64().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(starts, vec![1, 2, 3], "events: {events:?}");
+        assert_eq!(ends, vec![1, 2, 3], "events: {events:?}");
+
+        let mut user_turns: Vec<Vec<String>> = Vec::new();
+        for event in &events {
+            if event.kind == "turn/start" {
+                user_turns.push(Vec::new());
+            } else if event.kind == "user/message" {
+                let text = event.data["content"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|block| block["type"].as_str() == Some("text"))
+                    .filter_map(|block| block["text"].as_str())
+                    .collect::<String>();
+                user_turns
+                    .last_mut()
+                    .expect("user input occurs inside a turn")
+                    .push(text);
+            }
+        }
+        assert_eq!(
+            user_turns,
+            vec![
+                vec!["initial".to_owned()],
+                vec!["queued-one".to_owned()],
+                vec!["queued-two".to_owned()],
+            ],
+            "events: {events:?}"
+        );
+        assert_eq!(composer.last_error(), None);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -690,6 +1026,16 @@ mod fixture_tool_turn {
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
         let events = agent.events();
+        let context_records = events
+            .iter()
+            .filter(|event| event.kind == "request/context")
+            .collect::<Vec<_>>();
+        assert_eq!(context_records.len(), 1);
+        assert_eq!(
+            context_records[0].data,
+            json!({"provider": "fixture", "model": "fixture-model", "contextWindow": 128000})
+        );
+        assert!(context_records[0].surface_op.is_none());
         let turn_start = events.iter().position(|event| event.kind == "turn/start");
         let first_claim = events.iter().position(|event| {
             event.kind == "agent/inbox/spliced"
@@ -950,16 +1296,16 @@ mod fixture_tool_turn {
         let active = Arc::new(AtomicUsize::new(0));
         let max_active = Arc::new(AtomicUsize::new(0));
         let tools = Arc::new(ToolRegistry::new());
-        let _one = tools
+        let _two = tools
             .register(Arc::new(parallel_tool(
-                "parallel_one",
+                "parallel_two",
                 active.clone(),
                 max_active.clone(),
             )))
             .unwrap();
-        let _two = tools
+        let _one = tools
             .register(Arc::new(parallel_tool(
-                "parallel_two",
+                "parallel_one",
                 active.clone(),
                 max_active.clone(),
             )))
@@ -982,6 +1328,17 @@ mod fixture_tool_turn {
         }
         assert_eq!(max_active.load(Ordering::SeqCst), 2);
         let events = agent.events();
+        let header = events
+            .iter()
+            .find(|event| event.kind == "request/header")
+            .unwrap();
+        let names: Vec<_> = header.data["header"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["parallel_one", "parallel_two"]);
         let results = events
             .iter()
             .filter(|event| event.kind == "tool/result")
@@ -1226,29 +1583,6 @@ mod fixture_tool_turn {
         fn materialized_session(&self, session_id: &SessionId) -> Option<LiveSession> {
             self.0.materialized_session(session_id)
         }
-    }
-
-    async fn wait_for_turn_end_count(agent: &dsh_core_agent::Agent, count: usize) {
-        for _ in 0..200 {
-            if agent
-                .events()
-                .iter()
-                .filter(|event| event.kind == "turn/end")
-                .count()
-                >= count
-            {
-                return;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        panic!(
-            "turn did not settle; events: {:?}",
-            agent
-                .events()
-                .iter()
-                .map(|event| event.kind.as_str())
-                .collect::<Vec<_>>()
-        );
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -1874,6 +1874,17 @@ mod tests {
             unreachable!("command forwarding test never creates")
         }
 
+        async fn model_catalog(&self) -> RemoteResult<ModelCatalog> {
+            unreachable!("command forwarding test never reads the model catalog")
+        }
+
+        async fn select_model(
+            &self,
+            _request: SessionSelectModelRequest,
+        ) -> RemoteResult<SessionSelectModelValue> {
+            unreachable!("command forwarding test never selects a model")
+        }
+
         async fn fork(&self, _request: SessionForkRequest) -> RemoteResult<SessionForkValue> {
             unreachable!("command forwarding test never forks")
         }

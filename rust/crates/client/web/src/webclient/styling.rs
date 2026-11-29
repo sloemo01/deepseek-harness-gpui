@@ -105,6 +105,12 @@ pub const BROWSER_SHELL_STYLESHEET: StylesheetAsset = stylesheet!(
     "dsh-client-web"
 );
 
+pub const AGENT_PRESET_STYLESHEET: StylesheetAsset = stylesheet!(
+    "crates/client/ui-agent-preset/src/browser.css",
+    "crates/client/ui-agent-preset/src/browser.css",
+    "dsh-client-ui-agent-preset"
+);
+
 /// Exact oracle trajectory swimlane/toolbar/ledger geometry ported by the
 /// trajectory crate's browser rendering layer. The oracle cascade reaches
 /// these rules through the plugin's CSS modules, which the renderer installs
@@ -134,6 +140,7 @@ pub const REQUIRED_STYLESHEETS: &[StylesheetAsset] = &[
     LEPTOS_SHELL_STYLESHEET,
     LEPTOS_GEOMETRY_STYLESHEET,
     TRAJECTORY_STYLESHEET,
+    AGENT_PRESET_STYLESHEET,
     BROWSER_SHELL_STYLESHEET,
 ];
 

@@ -146,6 +146,12 @@ pub fn update_chunk(
     seq: f64,
     time: f64,
 ) -> AssistantState {
+    let mut state = state.clone();
+    apply_chunk(&mut state, chunk, seq, time);
+    state
+}
+
+pub(crate) fn apply_chunk(state: &mut AssistantState, chunk: &StreamChunk, seq: f64, time: f64) {
     if let StreamChunk::ToolCallDelta { index, name, .. } = chunk {
         let previous = state.blocks.get(*index).and_then(Option::as_ref);
         if let Some(AssistantBlock::ToolCall {
@@ -157,11 +163,11 @@ pub fn update_chunk(
             && (name.is_none() || name.as_ref() == Some(previous_name))
             && (state.first_token_time.is_some() || !is_token_delta(chunk))
         {
-            return state.clone();
+            return;
         }
     }
 
-    let mut blocks = state.blocks.clone();
+    let blocks = &mut state.blocks;
     let mut changed_index = usize::MAX;
     let mut previous_visible = false;
     let mut next_visible = false;
@@ -169,47 +175,46 @@ pub fn update_chunk(
     match chunk {
         StreamChunk::BlockStart { index, block_type } => {
             changed_index = *index;
-            ensure_block_slot(&mut blocks, *index);
+            ensure_block_slot(blocks, *index);
             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
             blocks[*index] = Some(empty_assistant_block(block_type));
             next_visible = block_is_visible(blocks[*index].as_ref());
         }
         StreamChunk::TextDelta { index, text } => {
             changed_index = *index;
-            ensure_block_slot(&mut blocks, *index);
+            ensure_block_slot(blocks, *index);
             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
-            let previous_block = blocks.get(*index).and_then(Option::as_ref);
-            let previous_is_text = matches!(previous_block, Some(AssistantBlock::Text { .. }));
-            let prior = match previous_block {
-                Some(AssistantBlock::Text { text }) => text.clone(),
-                _ => String::new(),
-            };
-            blocks[*index] = Some(AssistantBlock::Text {
-                text: format!("{prior}{text}"),
-            });
-            next_visible = (previous_is_text && previous_visible) || !text.trim().is_empty();
+            next_visible = match &mut blocks[*index] {
+                Some(AssistantBlock::Text { text: accumulated }) => {
+                    accumulated.push_str(text);
+                    previous_visible
+                }
+                slot => {
+                    *slot = Some(AssistantBlock::Text { text: text.clone() });
+                    false
+                }
+            } || !text.trim().is_empty();
         }
         StreamChunk::ReasoningDelta { index, text } => {
             changed_index = *index;
-            ensure_block_slot(&mut blocks, *index);
+            ensure_block_slot(blocks, *index);
             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
-            let previous_block = blocks.get(*index).and_then(Option::as_ref);
-            let previous_is_reasoning =
-                matches!(previous_block, Some(AssistantBlock::Reasoning { .. }));
-            let prior = match previous_block {
-                Some(AssistantBlock::Reasoning { text }) => text.clone(),
-                _ => String::new(),
-            };
-            blocks[*index] = Some(AssistantBlock::Reasoning {
-                text: format!("{prior}{text}"),
-            });
-            next_visible = (previous_is_reasoning && previous_visible) || !text.trim().is_empty();
+            next_visible = match &mut blocks[*index] {
+                Some(AssistantBlock::Reasoning { text: accumulated }) => {
+                    accumulated.push_str(text);
+                    previous_visible
+                }
+                slot => {
+                    *slot = Some(AssistantBlock::Reasoning { text: text.clone() });
+                    false
+                }
+            } || !text.trim().is_empty();
         }
         StreamChunk::ToolCallDelta {
             index, id, name, ..
         } => {
             changed_index = *index;
-            ensure_block_slot(&mut blocks, *index);
+            ensure_block_slot(blocks, *index);
             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
             let previous = blocks.get(*index).and_then(Option::as_ref);
             let (previous_call, previous_name, previous_args) = match previous {
@@ -234,42 +239,33 @@ pub fn update_chunk(
         }
         StreamChunk::BlockEnd { index, block } => {
             changed_index = *index;
-            ensure_block_slot(&mut blocks, *index);
+            ensure_block_slot(blocks, *index);
             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
             let projected = super::events::to_assistant_block(block);
             next_visible = block_is_visible(Some(&projected));
             blocks[*index] = Some(projected);
         }
         StreamChunk::Usage { usage } => {
-            let mut next = state.clone();
-            next.usage = Some(usage.clone());
-            return next;
+            state.usage = Some(usage.clone());
+            return;
         }
-        _ => return state.clone(),
+        _ => return,
     }
 
-    let visible_blocks =
+    state.visible_blocks =
         state.visible_blocks - u32::from(previous_visible) + u32::from(next_visible);
-    let mut visible_by_index = state.visible_by_index.clone();
     if previous_visible != next_visible && changed_index != usize::MAX {
-        ensure_visibility_slot(&mut visible_by_index, changed_index);
-        visible_by_index[changed_index] = next_visible;
+        ensure_visibility_slot(&mut state.visible_by_index, changed_index);
+        state.visible_by_index[changed_index] = next_visible;
     }
     let first_token = is_token_delta(chunk);
-    let mut next = AssistantState {
-        blocks,
-        visible_by_index,
-        visible_blocks,
-        ..state.clone()
-    };
-    if visible_blocks > 0 && state.first_visible_seq.is_none() {
-        next.first_visible_seq = Some(seq);
-        next.first_visible_time = Some(time);
+    if state.visible_blocks > 0 && state.first_visible_seq.is_none() {
+        state.first_visible_seq = Some(seq);
+        state.first_visible_time = Some(time);
     }
     if first_token && state.first_token_time.is_none() {
-        next.first_token_time = Some(time);
+        state.first_token_time = Some(time);
     }
-    next
 }
 
 fn event_content_blocks(event: &ConversationEvent) -> Vec<AssistantBlock> {

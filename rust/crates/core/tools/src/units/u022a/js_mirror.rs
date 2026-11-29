@@ -12,11 +12,16 @@
 //! validation, execution, and rendering behavior byte-for-byte because the
 //! same JavaScript closures perform them.
 
-use std::sync::{Arc, Mutex};
+use std::future::Future;
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 
 use dsh_cordis::js_bridge::{
-    JsBridge, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
+    JsBridge, JsBridgeError, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
 };
+use dsh_core_agent::Agent;
 use dsh_prelude::{
     serde_json::{self, Value},
     tokio,
@@ -28,21 +33,26 @@ use dsh_session_working_directory::units::u030c::{
     WorkingDirectoryService,
 };
 
-use super::{ToolRegistration, ToolRegistry};
-use crate::units::u022b::{HarnessError, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition};
+use super::ToolRegistry;
+use crate::units::u022b::{
+    BoxFuture, HarnessError, PresentationMetaFn, TOOL_ABORTED, ToolDefinition,
+    ToolOutputDefinition, ToolSignal,
+};
+use dsh_core_scope::units::u041a::ScopeKey;
+
+pub type ToolEventHandler = Arc<
+    dyn Fn(Arc<Agent>, ToolSignal, String, Value) -> BoxFuture<'static, Result<Value, String>>
+        + Send
+        + Sync,
+>;
+
+pub type FileIntentHandler =
+    Arc<dyn Fn(Arc<Agent>, String) -> BoxFuture<'static, ()> + Send + Sync>;
 
 /// Native mirror sink bound to one [`ToolRegistry`].
-///
-/// Registrations are retained for exactly the registry composition lifetime:
-/// the oracle disposes tool registrations with the owning plugin fiber, but
-/// the native runtime's shutdown already disposes every fiber before the
-/// registry is dropped, so mirrored registrations never outlive the runtime
-/// that serves them. Per-capture removal on plugin disposal remains a
-/// documented interop gap; a disposed callback fails loud on invocation
-/// instead of serving stale behavior.
 pub struct ToolRegistryMirror {
     registry: ToolRegistry,
-    registrations: Mutex<Vec<ToolRegistration>>,
+    registrations: Arc<AtomicUsize>,
     working_directory: Arc<WorkingDirectoryService>,
 }
 
@@ -64,20 +74,24 @@ impl ToolRegistryMirror {
         .expect("absolute launch directory constructs the working-directory service");
         Arc::new(Self {
             registry,
-            registrations: Mutex::new(Vec::new()),
+            registrations: Arc::new(AtomicUsize::new(0)),
             working_directory,
         })
     }
 
     /// Number of live mirrored registrations, exposed for interop diagnostics.
     pub fn mirrored_count(&self) -> usize {
-        self.registrations.lock().expect("mirror poisoned").len()
+        self.registrations.load(Ordering::Relaxed)
     }
 }
 
 struct MirrorToolInvocationHost {
     working_directory: Arc<WorkingDirectoryService>,
     agent: Arc<dyn AgentFacade>,
+    live_agent: Arc<Agent>,
+    signal: ToolSignal,
+    events: Option<ToolEventHandler>,
+    file_intent: Option<FileIntentHandler>,
 }
 
 #[async_trait]
@@ -88,6 +102,26 @@ impl JsToolInvocationHost for MirrorToolInvocationHost {
         method: &str,
         args: Value,
     ) -> Result<Value, String> {
+        if service == "filesystem" && method == "captureIntent" {
+            if let (Some(handler), Some(path)) = (&self.file_intent, args.as_str()) {
+                handler(self.live_agent.clone(), path.to_owned()).await;
+            }
+            return Ok(Value::Null);
+        }
+        if service == "waterfall" {
+            return match &self.events {
+                Some(handler) => {
+                    handler(
+                        self.live_agent.clone(),
+                        self.signal.clone(),
+                        method.to_owned(),
+                        args,
+                    )
+                    .await
+                }
+                None => Ok(Value::Null),
+            };
+        }
         if service != "workingDirectory" {
             return Err(format!("unsupported native service projection {service}"));
         }
@@ -119,20 +153,59 @@ fn execute_error(message: String) -> HarnessError {
     HarnessError::named("HarnessError", message, "JS_TOOL_INVOCATION_FAILED")
 }
 
+fn dispatch_projection(
+    invoke: impl Future<Output = Result<Value, JsBridgeError>> + Send + 'static,
+) -> Result<Value, HarnessError> {
+    let invoke = async move {
+        invoke
+            .await
+            .map_err(|error| execute_error(error.to_string()))
+    };
+    match tokio::runtime::Handle::try_current() {
+        Ok(handle)
+            if matches!(
+                handle.runtime_flavor(),
+                tokio::runtime::RuntimeFlavor::MultiThread
+            ) =>
+        {
+            tokio::task::block_in_place(|| handle.block_on(invoke))
+        }
+        _ => std::thread::spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|error| execute_error(format!("render runtime failed: {error}")))?;
+            runtime.block_on(invoke)
+        })
+        .join()
+        .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))?,
+    }
+}
+
 impl JsToolMirror for ToolRegistryMirror {
     fn mirror_tool(
         &self,
         capture: &JsToolCapture,
         bridge: Arc<dyn JsBridge>,
-    ) -> Result<(), String> {
+    ) -> Result<Box<dyn FnOnce() + Send>, String> {
         let callback_id = capture.callback_id.clone();
         let execute_bridge = bridge.clone();
         let execute_callback = callback_id.clone();
         let mirror_working_directory = self.working_directory.clone();
+        let event_handler = self.registry.mirrored_event_handler.clone();
+        let intent_handler = self.registry.mirrored_file_intent.clone();
         let execute = move |args: Value, exec: crate::units::u022b::ToolRunContext| {
             let bridge = execute_bridge.clone();
             let callback_id = execute_callback.clone();
             let mirror_working_directory = mirror_working_directory.clone();
+            let events = event_handler
+                .read()
+                .expect("tool event handler lock poisoned")
+                .clone();
+            let file_intent = intent_handler
+                .read()
+                .expect("file intent handler lock poisoned")
+                .clone();
             Box::pin(async move {
                 if exec.signal().aborted() {
                     return Err(HarnessError::abort(
@@ -141,6 +214,7 @@ impl JsToolMirror for ToolRegistryMirror {
                     ));
                 }
                 let invocation_id = uuid::Uuid::new_v4().to_string();
+                let capture_file_intents = file_intent.is_some() && exec.agent.is_some();
                 let mut invocation_host: Option<Arc<dyn JsToolInvocationHost>> = None;
                 let (agent, session_id, cwd) = if let Some(agent) = exec.agent.as_ref() {
                     let session = agent.session();
@@ -152,13 +226,19 @@ impl JsToolMirror for ToolRegistryMirror {
                     invocation_host = Some(Arc::new(MirrorToolInvocationHost {
                         working_directory: mirror_working_directory.clone(),
                         agent: facade_agent,
+                        live_agent: agent.clone(),
+                        signal: exec.signal().clone(),
+                        events,
+                        file_intent,
                     }));
                     (
                         Some(serde_json::json!({
                             "id": agent.id().as_str(),
+                            "scopeKey": agent.scope_key().id().to_string(),
                             "session": {
                                 "id": session_id,
                                 "workingDirectory": projected_cwd,
+                                "requestContext": session.request_context().ok().flatten(),
                                 "header": {
                                     "id": session_id,
                                     "cwd": header.cwd,
@@ -185,6 +265,7 @@ impl JsToolMirror for ToolRegistryMirror {
                     agent,
                     session_id,
                     cwd,
+                    capture_file_intents,
                 };
                 crate::trace::tool_chain_trace(
                     "mirror_invoke_start",
@@ -211,7 +292,12 @@ impl JsToolMirror for ToolRegistryMirror {
                                 "error": outcome.as_ref().err().map(|error| error.message.clone()),
                             }),
                         );
-                        Ok(outcome?.value)
+                        let outcome = outcome?;
+                        if let Some(message) = outcome.sandbox_rejection {
+                            Err(HarnessError::named("SandboxEscalationError", message, "SANDBOX_ESCALATION_REJECTED"))
+                        } else {
+                            Ok(outcome.value)
+                        }
                     }
                     _ = signal.wait() => {
                         let abort_bridge = bridge.clone();
@@ -233,42 +319,28 @@ impl JsToolMirror for ToolRegistryMirror {
             // use block_in_place and the owning runtime when available: the worker's
             // stdout reader must remain scheduled while this thread waits. The thread
             // fallback only serves render calls made outside a runtime.
-            let invoke = {
-                let args = args.clone();
-                let value = value.clone();
-                let bridge = render_bridge.clone();
-                let callback_id = render_callback.clone();
-                async move {
-                    bridge
-                        .render_tool(&callback_id, args, value)
-                        .await
-                        .map_err(|error| execute_error(error.to_string()))
-                }
-            };
-            let content = match tokio::runtime::Handle::try_current() {
-                Ok(handle)
-                    if matches!(
-                        handle.runtime_flavor(),
-                        tokio::runtime::RuntimeFlavor::MultiThread
-                    ) =>
-                {
-                    tokio::task::block_in_place(|| handle.block_on(invoke))?
-                }
-                _ => std::thread::spawn(move || {
-                    let runtime = tokio::runtime::Builder::new_current_thread()
-                        .enable_all()
-                        .build()
-                        .map_err(|error| {
-                            execute_error(format!("render runtime failed: {error}"))
-                        })?;
-                    runtime.block_on(invoke)
-                })
-                .join()
-                .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))??,
-            };
+            let (args, value) = (args.clone(), value.clone());
+            let bridge = render_bridge.clone();
+            let callback_id = render_callback.clone();
+            let content =
+                dispatch_projection(
+                    async move { bridge.render_tool(&callback_id, args, value).await },
+                )?;
             serde_json::from_value(content)
                 .map_err(|error| execute_error(format!("malformed render content: {error}")))
         };
+        let presentation_meta = capture.has_presentation_meta.then(|| {
+            let bridge = bridge.clone();
+            let callback_id = callback_id.clone();
+            Arc::new(move |args: &Value, value: &Value| {
+                let (args, value) = (args.clone(), value.clone());
+                let bridge = bridge.clone();
+                let callback_id = callback_id.clone();
+                dispatch_projection(async move {
+                    bridge.project_tool_meta(&callback_id, args, value).await
+                })
+            }) as Arc<PresentationMetaFn>
+        });
 
         let definition = ToolDefinition {
             name: capture.name.clone(),
@@ -279,7 +351,7 @@ impl JsToolMirror for ToolRegistryMirror {
             output: ToolOutputDefinition {
                 schema: capture.output_schema.clone(),
                 render: Arc::new(render),
-                presentation_meta: None,
+                presentation_meta,
             },
             execute: Arc::new(execute),
             project_content: None,
@@ -288,15 +360,20 @@ impl JsToolMirror for ToolRegistryMirror {
             present_call: None,
             present_result: None,
         };
-        let registration = self
-            .registry
-            .register(Arc::new(definition))
-            .map_err(|error| error.message)?;
-        self.registrations
-            .lock()
-            .expect("mirror poisoned")
-            .push(registration);
-        Ok(())
+        let definition = Arc::new(definition);
+        let registration = match capture.routing_key {
+            Some(id) => self
+                .registry
+                .register_scoped(ScopeKey::from_routing_id(id), definition),
+            None => self.registry.register(definition),
+        }
+        .map_err(|error| error.message)?;
+        let count = self.registrations.clone();
+        count.fetch_add(1, Ordering::Relaxed);
+        Ok(Box::new(move || {
+            drop(registration);
+            count.fetch_sub(1, Ordering::Relaxed);
+        }))
     }
 }
 
@@ -399,6 +476,85 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn preset_tool_registrations_and_executor_selections_are_isolated() {
+        use dsh_cordis::js_bridge::EvalScope;
+
+        let dir = temp_dir("preset-tool");
+        std::fs::write(
+            dir.join("preset-tool.mjs"),
+            r#"
+export const inject = ['tools'];
+export async function apply(ctx, config) {
+  const dispose = ctx.tools.setExecutor({ execute: async () => config.label });
+  ctx.tools.register({
+    name: 'echo',
+    description: config.label,
+    parameters: { type: 'object' },
+    output: { schema: {} },
+    execute: () => config.label,
+  });
+  if (await ctx.tools.execute({}) !== config.label) throw new Error('wrong executor');
+  try {
+    ctx.tools.setExecutor({ execute: async () => 'duplicate' });
+    throw new Error('accepted duplicate executor');
+  } catch (error) {
+    if (!error.message.startsWith('Only one tool executor')) throw error;
+  }
+  if (config.retire) {
+    dispose();
+    try {
+      await ctx.tools.execute({});
+      throw new Error('retired executor fell back to root');
+    } catch (error) {
+      if (error.message !== 'Tool executor is unavailable') throw error;
+    }
+  }
+}
+"#,
+        )
+        .unwrap();
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        runtime.mount(&NativeToolsPresence).await.unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        let first = ScopeKey::new();
+        let second = ScopeKey::new();
+        for (name, scope, retire) in [
+            ("root", None, false),
+            ("first", Some(first), false),
+            ("second", Some(second), true),
+        ] {
+            let mut eval = EvalScope::default();
+            if let Some(scope) = scope {
+                eval = eval.with_service("agentPresetRoutingScope", json!(scope.id()));
+            }
+            let spec = JsPluginSpec::new(name, "./preset-tool.mjs")
+                .with_base_url(dir.to_string_lossy().into_owned())
+                .with_config(json!({"label": name, "retire": retire}));
+            runtime
+                .mount(&JsBridgePlugin::new(spec).with_scope(eval))
+                .await
+                .unwrap();
+            assert_eq!(registry.get("echo", scope).unwrap().description, name);
+        }
+        assert_eq!(mirror.mirrored_count(), 3);
+        runtime.shutdown().await;
+        assert_eq!(mirror.mirrored_count(), 0);
+        assert!(registry.get("echo", Some(first)).is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn captured_js_tool_invokes_through_native_registry() {
         let dir = temp_dir("invoke");
         std::fs::write(
@@ -420,9 +576,17 @@ export function apply(ctx) {
       render(args, value) {
         return [{ type: 'text', text: `rendered:${value.echo}` }];
       },
+      presentationMeta(args, value) {
+        return { input: args.text, output: value.echo };
+      },
     },
     async execute(args, exec) {
       if (args.text === 'boom') throw new Error('oracle failure');
+      if (args.text === 'reject') {
+        throw Object.assign(new Error('Sandbox escalation declined.'), {
+          name: 'SandboxEscalationError', code: 'SANDBOX_ESCALATION_REJECTED',
+        });
+      }
       return { echo: args.text, callId: exec.callId ?? null };
     },
   });
@@ -485,6 +649,48 @@ export function apply(ctx) {
             _ => panic!("expected text content"),
         };
         assert_eq!(text, "rendered:rv");
+        let meta = (definition
+            .output
+            .presentation_meta
+            .as_ref()
+            .expect("metadata projection"))(
+            &json!({ "text": "hello-interop" }), &value
+        )
+        .expect("metadata projects");
+        assert_eq!(
+            meta,
+            json!({ "input": "hello-interop", "output": "hello-interop" })
+        );
+
+        for (input_text, code, message) in [
+            (
+                "reject",
+                "SANDBOX_ESCALATION_REJECTED",
+                "Sandbox escalation declined.",
+            ),
+            (
+                "boom",
+                "JS_TOOL_INVOCATION_FAILED",
+                "JS bridge transport error: tool invocation failed: oracle failure",
+            ),
+        ] {
+            let args = json!({ "text": input_text });
+            let input = crate::units::u022b::ToolExecutionInput::root(
+                "test-failure",
+                "oracle_echo",
+                args.clone(),
+                crate::units::u022b::ToolSignal::new(),
+            );
+            let exec = crate::units::u022b::ToolRunContext::from_input(
+                &input,
+                crate::units::u022b::contracts::create_execution_token(),
+            );
+            let error = (definition.execute)(args, exec)
+                .await
+                .expect_err("tool fails");
+            assert_eq!(error.code.as_deref(), Some(code));
+            assert_eq!(error.message, message);
+        }
 
         runtime.shutdown().await;
         // After disposal the callback is gone; the registry entry fails loud
@@ -518,6 +724,10 @@ import nodePath from 'node:path';
 export const name = 'surface-tool';
 export const inject = ['tools', 'workingDirectory'];
 export function apply(ctx) {
+  const legacy = ctx.isolate('workingDirectory');
+  legacy.provide('workingDirectory', {
+    ensure(agent) { agent.ctx.fiber.assertActive(); },
+  });
   ctx.tools.register({
     name: 'surface_write',
     description: 'Write-like tool proving the oracle execution surface.',
@@ -534,6 +744,8 @@ export function apply(ctx) {
     },
     async execute(args, exec) {
       const ensured = await ctx.workingDirectory.ensure(exec.agent, exec.signal);
+      const throughLegacy = await legacy.workingDirectory.ensure(exec.agent, exec.signal);
+      if (throughLegacy !== ensured) throw new Error('legacy directory bypassed native agent');
       const target = nodePath.resolve(ensured, args.filePath);
       await nodeFs.writeFile(target, args.content, 'utf8');
       ctx.emit('fs/observed', { targetKey: target, displayPath: target }, { kind: 'present', version: 'v1' }, exec);
@@ -911,10 +1123,22 @@ export function apply(ctx) {
             .iter()
             .map(|definition| definition.name.clone())
             .collect::<Vec<_>>();
-        assert!(
-            names.contains(&"advanced_search".to_owned()),
-            "advanced_search mirrored: {names:?}"
-        );
+        for expected in [
+            "free_search_test",
+            "platform_search",
+            "video_search",
+            "weather",
+            "advanced_search",
+            "multi_search",
+            "research",
+            "cache_search",
+            "domain_search",
+        ] {
+            assert!(
+                names.contains(&expected.to_owned()),
+                "{expected} mirrored: {names:?}"
+            );
+        }
         let tool = registry
             .get("advanced_search", None)
             .expect("advanced_search tool");
@@ -960,6 +1184,7 @@ export function apply(ctx) {
         });
         let capture = JsToolCapture {
             callback_id: "tool-cb-1".into(),
+            routing_key: None,
             name: "write".into(),
             description: "Create or fully replace a UTF-8 text file.".into(),
             parameters: compiled.as_object().expect("object schema").clone(),
@@ -967,12 +1192,13 @@ export function apply(ctx) {
             timeout_ms: None,
             defer_loading: None,
             has_render: true,
+            has_presentation_meta: false,
         };
         let registry = ToolRegistry::new();
         let mirror = ToolRegistryMirror::new(registry.clone());
         let bridge: Arc<dyn JsBridge> = Arc::new(dsh_cordis::js_bridge::DisabledJsBridge::new());
 
-        mirror
+        let _dispose = mirror
             .mirror_tool(&capture, bridge)
             .expect("mirror registers");
 

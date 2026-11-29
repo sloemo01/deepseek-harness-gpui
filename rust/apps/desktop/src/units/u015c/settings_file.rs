@@ -246,6 +246,10 @@ impl DesktopSettingsFile {
         let operation_name = request.operation_name();
         let mut effect = "unchanged";
         if let Some(parent) = self.path.parent() {
+            // The oracle's `mkdir { recursive: true, mode: 0o700 }` stamps the
+            // mode only on directories it creates; a pre-existing parent
+            // keeps its mode.
+            let parent_exists = tokio::fs::symlink_metadata(parent).await.is_ok();
             tokio::fs::create_dir_all(parent).await.map_err(|error| {
                 DesktopSettingsFileError::new(
                     DesktopSettingsProblem::Write {
@@ -257,11 +261,13 @@ impl DesktopSettingsFile {
                 )
             })?;
             #[cfg(unix)]
-            {
+            if !parent_exists {
                 use std::os::unix::fs::PermissionsExt;
                 let _ = tokio::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
                     .await;
             }
+            #[cfg(not(unix))]
+            let _ = parent_exists;
         }
         enum OperationFailure {
             Settings(DesktopSettingsFileError),
@@ -476,6 +482,130 @@ mod tests {
         assert_eq!(raw["unknown"], json!(1));
         assert_eq!(raw["updates"]["custom"], json!(2));
         assert_eq!(raw["updates"]["channel"], json!("stable"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn malformed_truncated_and_mistyped_documents_are_never_replaced() {
+        let (root, settings) = file();
+        std::fs::create_dir_all(settings.path.parent().unwrap()).unwrap();
+        // Mirrors the oracle classification table: malformed JSON, scalar or
+        // array roots, and non-object `updates` sections are structural
+        // failures an initialize or save must never replace.
+        for (raw, structural) in [
+            ("{truncated-write", false),
+            ("null", true),
+            ("[]", true),
+            (r#"{"updates":null}"#, true),
+            (r#"{"updates":[]}"#, true),
+            (r#"{"updates":true}"#, true),
+        ] {
+            std::fs::write(&settings.path, raw).unwrap();
+            let initialized = settings.initialize().await;
+            let DesktopSettingsRead::Error(error) = initialized else {
+                panic!("expected error for {raw}")
+            };
+            if structural {
+                assert!(matches!(
+                    error.problem,
+                    DesktopSettingsProblem::InvalidStructure
+                ));
+            } else {
+                assert!(matches!(error.problem, DesktopSettingsProblem::InvalidJson));
+            }
+            let save = settings
+                .save_updates(PartialDesktopUpdatePreferences {
+                    allow_test_auth_popup_window: None,
+                    channel: Some(DesktopUpdateChannel::Stable),
+                })
+                .await
+                .unwrap_err();
+            assert!(matches!(
+                save.problem,
+                DesktopSettingsProblem::InvalidJson | DesktopSettingsProblem::InvalidStructure
+            ));
+            assert_eq!(std::fs::read_to_string(&settings.path).unwrap(), raw);
+            // Diagnostics never carry document contents.
+            assert!(!format!("{error:?}").contains("truncated-write"));
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn explicit_null_fields_are_invalid_never_absent() {
+        let (root, settings) = file();
+        std::fs::create_dir_all(settings.path.parent().unwrap()).unwrap();
+        std::fs::write(
+            &settings.path,
+            r#"{"updates":{"channel":null,"allowTestAuthPopupWindow":null}}"#,
+        )
+        .unwrap();
+        let DesktopSettingsRead::Ready { fields, .. } = settings.read().await else {
+            panic!("expected ready")
+        };
+        assert!(matches!(fields.channel, DesktopSettingsField::Invalid(_)));
+        assert!(matches!(
+            fields.allow_test_auth_popup_window,
+            DesktopSettingsField::Invalid(_)
+        ));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn reads_have_no_side_effects_and_initialize_preserves_external_writes() {
+        let (root, settings) = file();
+        assert!(matches!(
+            settings.read().await,
+            DesktopSettingsRead::Missing
+        ));
+        // Reads never create the file.
+        assert!(!settings.path.exists());
+        // A file an external writer created first is preserved and re-read.
+        std::fs::create_dir_all(settings.path.parent().unwrap()).unwrap();
+        let external = r#"{"updates":{"channel":"nightly"},"external":true}"#;
+        std::fs::write(&settings.path, external).unwrap();
+        let initialized = settings.initialize().await;
+        let DesktopSettingsRead::Ready { fields, .. } = initialized else {
+            panic!("expected ready")
+        };
+        assert!(matches!(
+            fields.channel,
+            DesktopSettingsField::Valid(DesktopUpdateChannel::Nightly)
+        ));
+        assert_eq!(std::fs::read_to_string(&settings.path).unwrap(), external);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn serialized_writers_reread_under_the_lock_without_losing_fields() {
+        let (root, settings) = file();
+        std::fs::create_dir_all(settings.path.parent().unwrap()).unwrap();
+        std::fs::write(&settings.path, r#"{"updates":{"channel":"nightly"}}"#).unwrap();
+        let first = DesktopSettingsFile {
+            path: settings.path.clone(),
+        };
+        let second = DesktopSettingsFile {
+            path: settings.path.clone(),
+        };
+        let (a, b) = tokio::join!(
+            first.save_updates(PartialDesktopUpdatePreferences {
+                allow_test_auth_popup_window: None,
+                channel: Some(DesktopUpdateChannel::Stable),
+            }),
+            second.save_updates(PartialDesktopUpdatePreferences {
+                allow_test_auth_popup_window: Some(true),
+                channel: None,
+            }),
+        );
+        a.unwrap();
+        b.unwrap();
+        let raw: Value =
+            dsh_prelude::serde_json::from_str(&std::fs::read_to_string(&settings.path).unwrap())
+                .unwrap();
+        assert_eq!(raw["updates"]["channel"], json!("stable"));
+        assert_eq!(raw["updates"]["allowTestAuthPopupWindow"], json!(true));
+        // The lock never leaks.
+        assert!(!std::path::Path::new(&format!("{}.lock", settings.path.display())).exists());
         let _ = std::fs::remove_dir_all(root);
     }
 

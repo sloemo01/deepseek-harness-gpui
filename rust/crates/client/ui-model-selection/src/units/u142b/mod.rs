@@ -2148,7 +2148,7 @@ pub struct ModelTriggerView {
     pub disabled: bool,
     /// Open state for `aria-expanded` and the 180° chevron rotation.
     pub open: bool,
-    /// Trigger artwork key.
+    /// Trigger glyph name for the regular-weight icon.
     pub icon: &'static str,
 }
 
@@ -2211,7 +2211,7 @@ pub fn trigger_view(
         busy,
         disabled: locked,
         open,
-        icon: model_select_icons::DATA_OUTLINE,
+        icon: MODEL_COMMAND_ICON_GLYPH,
     }
 }
 
@@ -3381,6 +3381,7 @@ mod tests {
             ..ModelDirectoryState::default()
         };
         let trigger = trigger_view(&state, Some(&choice), false, true, MODEL_LOCALE_EN);
+        assert_eq!(trigger.icon, "data-outline");
         assert_eq!(trigger.model_label, "Nemotron");
         assert_eq!(trigger.effort_label.as_deref(), Some("High"));
         assert_eq!(trigger.title, "Nemotron · High");

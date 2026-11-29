@@ -235,8 +235,16 @@ impl BrowserTerminal {
         let baseline = {
             let _operation = self.operations.lock().await;
             cancellation.throw_if_aborted()?;
+            {
+                let mut state = self.state.lock().expect("browser terminal state poisoned");
+                state.controller = Some(id);
+            }
+            // Oracle ordering matters for replay: existing followers learn about the control
+            // transfer before the opening screen is captured, while the new follower is added
+            // only after that capture. Consequently every byte is either inside its baseline or
+            // in exactly one later output frame—never both, never neither.
+            self.broadcast_state();
             let mut state = self.state.lock().expect("browser terminal state poisoned");
-            state.controller = Some(id);
             let writable = writable_locked(&state, id);
             let snapshot = TerminalFrame::Snapshot {
                 sequence: self.sequence.load(Ordering::SeqCst),
@@ -244,12 +252,10 @@ impl BrowserTerminal {
                 info: state.info.clone(),
                 writable,
                 encoded_screen: None,
-                styled_screen: None,
+                styled_screen: Some(state.screen.styled_screen()),
                 input_window,
             };
             state.followers.insert(id, follower.clone());
-            drop(state);
-            self.broadcast_state();
             snapshot
         };
         let input_task =
@@ -656,7 +662,6 @@ impl BrowserTerminal {
         let followers = {
             let mut state = self.state.lock().expect("browser terminal state poisoned");
             state.closed = true;
-            state.screen_disposed = true;
             state
                 .followers
                 .drain()
@@ -666,6 +671,9 @@ impl BrowserTerminal {
         for follower in followers {
             follower.finish();
         }
+        let mut state = self.state.lock().expect("browser terminal state poisoned");
+        state.screen_disposed = true;
+        state.screen.dispose();
         Ok(())
     }
 
@@ -848,7 +856,7 @@ pub struct TerminalScreenMark {
 
 impl TerminalScreenMark {
     pub fn lines(&mut self) -> Result<TerminalScreenMarkLines, AgentTerminalError> {
-        let mut state = self
+        let state = self
             .terminal_state
             .lock()
             .expect("browser terminal state poisoned");
@@ -909,5 +917,252 @@ impl Utf8StreamDecoder {
             }
         }
         output
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u004b::types::TerminalShell;
+    use dsh_prelude::tokio::sync::{Mutex as TokioMutex, mpsc, watch};
+    use std::sync::atomic::AtomicBool;
+    use std::time::Duration;
+
+    struct ScriptedProcess {
+        output_tx: mpsc::UnboundedSender<Vec<u8>>,
+        output_rx: TokioMutex<mpsc::UnboundedReceiver<Vec<u8>>>,
+        outcome_tx: watch::Sender<Option<SubprocessOutcome>>,
+        terminated: AtomicBool,
+    }
+
+    impl ScriptedProcess {
+        fn new() -> Self {
+            let (output_tx, output_rx) = mpsc::unbounded_channel();
+            let (outcome_tx, _) = watch::channel(None);
+            Self {
+                output_tx,
+                output_rx: TokioMutex::new(output_rx),
+                outcome_tx,
+                terminated: AtomicBool::new(false),
+            }
+        }
+
+        fn emit(&self, data: &str) {
+            self.output_tx
+                .send(data.as_bytes().to_vec())
+                .expect("scripted output receiver");
+        }
+    }
+
+    #[dsh_prelude::async_trait]
+    impl BrowserTerminalProcess for ScriptedProcess {
+        fn pid(&self) -> u32 {
+            1
+        }
+
+        async fn read_output(&self) -> Result<Option<Vec<u8>>, String> {
+            if self.terminated.load(Ordering::SeqCst) {
+                return Ok(None);
+            }
+            let mut receiver = self.output_rx.lock().await;
+            let chunk = receiver.recv().await;
+            if self.terminated.load(Ordering::SeqCst) {
+                return Ok(None);
+            }
+            Ok(chunk)
+        }
+
+        async fn wait_done(&self) -> Result<SubprocessOutcome, String> {
+            let mut outcome = self.outcome_tx.subscribe();
+            loop {
+                if let Some(value) = *outcome.borrow() {
+                    return Ok(value);
+                }
+                outcome
+                    .changed()
+                    .await
+                    .map_err(|_| "scripted outcome sender closed".to_owned())?;
+            }
+        }
+
+        async fn write(&self, _data: &str) -> Result<(), String> {
+            Ok(())
+        }
+
+        async fn resize(&self, _cols: usize, _rows: usize) -> Result<(), String> {
+            Ok(())
+        }
+
+        async fn inspect_activity(&self) -> Result<SubprocessTerminalActivity, String> {
+            Ok(SubprocessTerminalActivity {
+                state: SubprocessTerminalActivityState::Unknown,
+                revision: 0,
+            })
+        }
+
+        async fn inspect_foreground(&self) -> Result<Option<SubprocessTerminalForeground>, String> {
+            Ok(None)
+        }
+
+        async fn signal_foreground(
+            &self,
+            _signal: SubprocessTerminalSignal,
+        ) -> Result<u32, String> {
+            Ok(1)
+        }
+
+        async fn terminate(&self) -> Result<(), String> {
+            if !self.terminated.swap(true, Ordering::SeqCst) {
+                let _ = self.outcome_tx.send(Some(SubprocessOutcome {
+                    exit_code: Some(0),
+                    signal: None,
+                }));
+                // Wake a blocked output read; the terminated check above turns it into EOF.
+                let _ = self.output_tx.send(Vec::new());
+            }
+            Ok(())
+        }
+    }
+
+    fn info() -> WebTerminalInfo {
+        WebTerminalInfo {
+            id: "terminal-test".into(),
+            title: "bash".into(),
+            shell: TerminalShell {
+                path: "/bin/bash".into(),
+                args: vec!["-i".into()],
+                name: "bash".into(),
+            },
+            cwd: "/workspace".into(),
+            cols: 80,
+            rows: 24,
+            state: TerminalProcessState::Running,
+            exit_code: None,
+            error: None,
+            origin: TerminalParty::User,
+            control: TerminalParty::User,
+            sandbox_mode: None,
+        }
+    }
+
+    fn limits() -> TerminalInputLimits {
+        TerminalInputLimits {
+            max_input_bytes: 1000,
+            max_cols: 200,
+            max_rows: 100,
+        }
+    }
+
+    fn styled_text(screen: &super::super::types::TerminalStyledScreen) -> String {
+        screen
+            .rows
+            .iter()
+            .map(|row| {
+                row.cells
+                    .iter()
+                    .filter(|cell| !cell.continuation)
+                    .map(|cell| cell.text.as_str())
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[tokio::test]
+    async fn reattach_recovers_exact_screen_without_duplicate_output() {
+        let process = Arc::new(ScriptedProcess::new());
+        let terminal = BrowserTerminal::start(process.clone(), info(), 100, 100_000, None);
+        let cancellation = CancelToken::new();
+
+        let (_first_input, first_receiver) = mpsc::channel(1);
+        let first = terminal
+            .attach(first_receiver, limits(), CancelToken::new(), None)
+            .await
+            .expect("first attachment");
+        let first_baseline = first
+            .next()
+            .await
+            .expect("first baseline read")
+            .expect("first baseline");
+        assert!(matches!(
+            first_baseline,
+            TerminalFrame::Snapshot { sequence: 0, .. }
+        ));
+
+        let before = terminal.revision();
+        process.emit("hello\r\n");
+        dsh_prelude::tokio::time::timeout(
+            Duration::from_secs(1),
+            terminal.changed(before, &cancellation),
+        )
+        .await
+        .expect("hello output timed out")
+        .expect("hello output revision");
+        assert!(matches!(
+            first.next().await.expect("hello frame").expect("open first stream"),
+            TerminalFrame::Output {
+                sequence: 1,
+                ref data,
+            } if data.as_str() == "hello\r\n"
+        ));
+        first.detach().await;
+
+        let before = terminal.revision();
+        process.emit("world");
+        dsh_prelude::tokio::time::timeout(
+            Duration::from_secs(1),
+            terminal.changed(before, &cancellation),
+        )
+        .await
+        .expect("world output timed out")
+        .expect("world output revision");
+
+        let (_second_input, second_receiver) = mpsc::channel(1);
+        let second = terminal
+            .attach(second_receiver, limits(), CancelToken::new(), None)
+            .await
+            .expect("second attachment");
+        let baseline = second
+            .next()
+            .await
+            .expect("second baseline read")
+            .expect("second baseline");
+        let TerminalFrame::Snapshot {
+            sequence,
+            screen,
+            styled_screen,
+            ..
+        } = baseline
+        else {
+            panic!("second attachment did not open with a snapshot");
+        };
+        assert_eq!(sequence, 2);
+        assert!(
+            screen.contains("hello"),
+            "baseline lost earlier output: {screen}"
+        );
+        assert!(
+            screen.contains("world"),
+            "baseline lost detached output: {screen}"
+        );
+        let styled = styled_screen.expect("native recovery projection");
+        let styled_text = styled_text(&styled);
+        assert!(
+            styled_text.contains("hello"),
+            "styled baseline lost hello: {styled_text}"
+        );
+        assert!(
+            styled_text.contains("world"),
+            "styled baseline lost world: {styled_text}"
+        );
+
+        assert!(
+            dsh_prelude::tokio::time::timeout(Duration::from_millis(75), second.next())
+                .await
+                .is_err(),
+            "reattachment replayed output already present in its baseline"
+        );
+        second.detach().await;
+        terminal.close().await.expect("close terminal");
     }
 }

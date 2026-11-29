@@ -299,7 +299,7 @@ use dsh_cordis::{Context, Plugin};
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::SessionId;
 use dsh_core::session_header::{SessionHeader, SessionOrigin};
-use dsh_core_agent::units::u031b::AgentOptions;
+use dsh_core_agent::units::u031b::{AgentOptions, ModelSelectionProjectionState};
 use dsh_core_agent::{LiveAgentRegistry, UserMessage};
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_agent_loop::{Cancellation, Failure, ModelAdapter, ModelRoute, PreparedModel};
@@ -485,6 +485,7 @@ struct RunServices {
     permission_presets: Option<Arc<PermissionPresetService>>,
     sandbox_policy: Option<Arc<SandboxPolicyService>>,
     tree_work: Option<Arc<HeadlessTreeWorkService>>,
+    js_bridge: Option<Arc<dyn dsh_cordis::js_bridge::JsBridge>>,
 }
 
 /// Consumer seam of the optional `subagents` service for exactly one oracle
@@ -652,10 +653,26 @@ fn record_resume_model_selection(
     {
         effort = previous.reasoning_effort;
     }
+    let configured = dsh_core_agent::units::u031b::ModelSelection {
+        provider: selection.provider.clone(),
+        model: selection.model.clone(),
+        reasoning_effort: effort,
+    };
+    // `AgentModel.select` is a no-op when the RECORDED choice already matches;
+    // an options-only fallback never suppresses the durable record. Use the
+    // same projection rather than `model_current`, whose fallback would make
+    // every first resume look already selected.
+    let mut projection = ModelSelectionProjectionState::default();
+    for event in agent.events() {
+        projection.apply(&event);
+    }
+    if !projection.selection_record_needed(&configured) {
+        return Ok(());
+    }
     let mut data = Map::new();
-    data.insert("provider".into(), selection.provider.clone().into());
-    data.insert("model".into(), selection.model.clone().into());
-    if let Some(effort) = effort {
+    data.insert("provider".into(), configured.provider.into());
+    data.insert("model".into(), configured.model.into());
+    if let Some(effort) = configured.reasoning_effort {
         data.insert("reasoningEffort".into(), effort.into());
     }
     agent
@@ -821,11 +838,14 @@ async fn run_headless_with_model(
             set_approval_policy(&session, policy).map_err(|error| anyhow!(error))?;
         }
     }
-    let composer = AgentTurnComposer::install(
-        agent.clone(),
-        TurnCompositionServices::new(model, services.tools.clone())
-            .with_system_prompt(services.system_prompt.clone()),
-    );
+    let composer = AgentTurnComposer::install(agent.clone(), {
+        let composition = TurnCompositionServices::new(model, services.tools.clone())
+            .with_system_prompt(services.system_prompt.clone());
+        match &services.js_bridge {
+            Some(bridge) => composition.with_js_bridge(bridge.clone()),
+            None => composition,
+        }
+    });
     let json_mode = json_mode(&config, startup.as_ref());
     let first_seq = agent.session().len();
     let projection = json_mode.then(|| {
@@ -1010,6 +1030,11 @@ impl Plugin for HeadlessRunnerPlugin {
             permission_presets: ctx.get::<PermissionPresetService>("permissionPresets"),
             sandbox_policy: ctx.get::<SandboxPolicyService>("sandboxPolicy"),
             tree_work: ctx.get::<HeadlessTreeWorkService>("subagents"),
+            js_bridge: ctx
+                .get::<dsh_cordis::js_bridge::JsCompatFacade>(
+                    dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
+                )
+                .map(|facade| facade.bridge().clone()),
         };
         let startup = ctx
             .get::<dsh_cordis::js_bridge::JsServiceValue>(
@@ -1086,6 +1111,7 @@ mod production_path_tests {
             permission_presets: None,
             sandbox_policy: None,
             tree_work: None,
+            js_bridge: None,
         }
     }
 
@@ -1486,6 +1512,226 @@ mod production_path_tests {
         );
     }
 
+    struct ProviderErrorModel;
+    #[async_trait]
+    impl ModelAdapter for ProviderErrorModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(ProviderErrorPrepared {
+                route: route.clone(),
+            }))
+        }
+    }
+    struct ProviderErrorPrepared {
+        route: ModelRoute,
+    }
+    impl PreparedModel for ProviderErrorPrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.route
+        }
+        fn stream(
+            self: Box<Self>,
+            _request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            Ok(Box::pin(stream::iter(vec![Err::<StreamChunk, Failure>(
+                Failure::new("SERVER", "provider unavailable"),
+            )])))
+        }
+    }
+
+    /// Oracle error-path rule: a provider failure reported at the live boundary
+    /// is superseded when the driver commits the terminal `turn/end`. The
+    /// runner must surface that durable reason and exit 1, not reject the whole
+    /// run as an infrastructure failure before summarizing it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn provider_error_uses_durable_terminal_reason() {
+        let services = test_services();
+        let code = run_headless_with_model(
+            inline_task_config(),
+            None,
+            &services,
+            Arc::new(ProviderErrorModel),
+        )
+        .await
+        .expect("a committed terminal error is still a completed runner operation");
+        assert_eq!(code, 1);
+        let agent = services.agents.list()[0].clone();
+        let terminal = agent
+            .events()
+            .iter()
+            .rev()
+            .find(|event| event.kind.as_str() == "turn/end")
+            .expect("durable terminal");
+        assert_eq!(
+            terminal
+                .data
+                .pointer("/reason/kind")
+                .and_then(Value::as_str),
+            Some("error")
+        );
+        assert_eq!(
+            terminal
+                .data
+                .pointer("/reason/error/code")
+                .and_then(Value::as_str),
+            Some("SERVER")
+        );
+    }
+
+    fn model_selection() -> dsh_core_agent_default_model::units::u041a::ModelSelection {
+        dsh_core_agent_default_model::units::u041a::ModelSelection {
+            provider: "nvidia-nim".into(),
+            model: "nvidia/nemotron-3.5-bolt-e4b".into(),
+            reasoning_effort: None,
+        }
+    }
+
+    fn bare_agent(id: &str) -> Arc<dsh_core_agent::Agent> {
+        let mut header = SessionHeader::new(SessionId::from(id), 1);
+        header.cwd = Some("/repo".into());
+        let session = LiveSession::new(header, Vec::new()).expect("empty live session");
+        dsh_core_agent::Agent::compose(session, AgentOptions::default()).expect("agent")
+    }
+
+    /// Multi-turn resume fidelity: an unchanged recorded route is not appended
+    /// again, while an options-only fallback is not mistaken for a recorded
+    /// selection. This is the exact `AgentModel.select` distinction.
+    #[test]
+    fn resume_model_selection_follows_recorded_selection_noop_rule() {
+        let selection = model_selection();
+        let fresh = bare_agent("resume-fresh");
+        record_resume_model_selection(&fresh, &selection).expect("record first selection");
+        assert_eq!(
+            fresh
+                .events()
+                .iter()
+                .filter(|event| event.kind.as_str() == "model/selection")
+                .count(),
+            1,
+            "an options-only fallback must not suppress the first durable selection"
+        );
+
+        let continuing = bare_agent("resume-continuing");
+        continuing
+            .append_event(
+                "request/header",
+                json!({"header":{"config":{"provider":selection.provider.clone(),"model":selection.model.clone()}},"reason":"initial"}),
+            )
+            .expect("seed request header");
+        record_resume_model_selection(&continuing, &selection)
+            .expect("unchanged recorded selection");
+        assert!(
+            continuing
+                .events()
+                .iter()
+                .all(|event| event.kind.as_str() != "model/selection"),
+            "an equal recorded selection is a no-op on every later resume"
+        );
+    }
+
+    struct HangingModel;
+    #[async_trait]
+    impl ModelAdapter for HangingModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(HangingPrepared {
+                route: route.clone(),
+            }))
+        }
+    }
+    struct HangingPrepared {
+        route: ModelRoute,
+    }
+    impl PreparedModel for HangingPrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.route
+        }
+        fn stream(
+            self: Box<Self>,
+            _request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            Ok(Box::pin(stream::pending::<
+                std::result::Result<StreamChunk, Failure>,
+            >()))
+        }
+    }
+
+    /// Cancelling the runner future drops the composer, whose drop cancels the
+    /// active driver. The turn must settle as a durable abort rather than leak
+    /// a running driver after the owner disappears.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn cancelling_runner_aborts_owned_turn() {
+        let services = test_services();
+        let agents = services.agents.clone();
+        let run = tokio::spawn(async move {
+            run_headless_with_model(
+                inline_task_config(),
+                None,
+                &services,
+                Arc::new(HangingModel),
+            )
+            .await
+        });
+        dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                if agents.list().first().is_some_and(|agent| {
+                    agent
+                        .events()
+                        .iter()
+                        .any(|event| event.kind.as_str() == "turn/start")
+                }) {
+                    break;
+                }
+                dsh_prelude::tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("hanging turn starts");
+        run.abort();
+        let joined = dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(2), run)
+            .await
+            .expect("aborted runner joins promptly");
+        assert!(joined.expect_err("aborted task").is_cancelled());
+        dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                if agents.list().first().is_some_and(|agent| {
+                    agent
+                        .events()
+                        .iter()
+                        .any(|event| event.kind.as_str() == "turn/end")
+                }) {
+                    break;
+                }
+                dsh_prelude::tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("cancelled turn settles durably");
+        let terminal = agents.list()[0]
+            .events()
+            .into_iter()
+            .rev()
+            .find(|event| event.kind.as_str() == "turn/end")
+            .expect("terminal abort");
+        assert_eq!(
+            terminal
+                .data
+                .pointer("/reason/kind")
+                .and_then(Value::as_str),
+            Some("aborted"),
+            "terminal payload: {}",
+            terminal.data
+        );
+    }
+
     /// Live NVIDIA NIM validation of the complete production runner path with
     /// the real `HeadlessModelAdapter` route table. Run explicitly with:
     /// `NVIDIA_NIM_API_KEY=... cargo test -p dsh-bundle-headless live_nim -- --ignored --nocapture`
@@ -1527,6 +1773,131 @@ mod production_path_tests {
             Some("completed"),
             "terminal reason must be completed: {}",
             terminal.data
+        );
+    }
+
+    /// Parent-run live validation for the oracle context-injection lane. This
+    /// uses the real NIM adapter and production runner turn composition while a
+    /// worker-resident listener supplies catalog/time rows through the same
+    /// oracle `agent/pre-step` bridge plane used by the legacy plugins. Run:
+    /// `NVIDIA_NIM_API_KEY=... cargo test -p dsh-bundle-headless live_nim_context_injection_rows -- --ignored --nocapture`
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "live NVIDIA NIM validation; requires NVIDIA_NIM_API_KEY, Node.js, and network access"]
+    async fn live_nim_context_injection_rows_commit_in_oracle_order() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required for this live validation"
+        );
+        let dir = std::env::temp_dir().join(format!(
+            "dsh-live-context-injection-{}",
+            dsh_prelude::uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).expect("fixture directory");
+        let plugin_path = dir.join("context-fixture.mjs");
+        std::fs::write(
+            &plugin_path,
+            r#"
+export const name = 'live-context-injection-fixture';
+export function apply(ctx) {
+  ctx.systemPrompt.context({ name: 'fixture-runtime', order: 0, text: 'fixture runtime context' });
+  ctx.on('agent/pre-step', async ({ turn, step }, next) => {
+    const decision = await next();
+    if (decision.kind !== 'enter') return decision;
+    const row = (kind, form, extra = {}) => ({
+      id: `${kind}-${turn}-${step}`, role: 'user',
+      content: [{ type: 'text', text: `${kind} fixture` }],
+      source: { kind, form, ...extra },
+    });
+    decision.messages.push(row('skill-catalog', 'catalog', { entries: [{ name: 'fixture-skill', description: 'fixture' }] }));
+    decision.messages.push(row('time-context', 'snapshot', { sections: [{ name: 'time-context', text: 'time fixture' }] }));
+    return decision;
+  });
+}
+"#,
+        )
+        .expect("write fixture plugin");
+        let bridge: Arc<dyn dsh_cordis::js_bridge::JsBridge> =
+            Arc::new(dsh_cordis::js_bridge::NodeJsBridge::default());
+        bridge
+            .activate_plugin(
+                &dsh_cordis::js_bridge::JsPluginSpec::new(
+                    "live-context-fixture",
+                    plugin_path.to_string_lossy().to_string(),
+                ),
+                &dsh_cordis::js_bridge::EvalScope {
+                    service_names: vec!["systemPrompt".into()],
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("activate fixture");
+        let mut services = test_services();
+        services.js_bridge = Some(bridge.clone());
+        let code = run_headless_inner(inline_task_config(), None, &services)
+            .await
+            .expect("headless run completes without runtime failure");
+        assert_eq!(code, 0, "completed NIM turn must exit 0");
+        let rows = services.agents.list()[0]
+            .events()
+            .iter()
+            .filter(|event| event.kind == "user/message")
+            .filter_map(|event| {
+                event
+                    .data
+                    .pointer("/source/kind")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            rows.windows(4).any(|window| {
+                window.iter().map(String::as_str).eq([
+                    "user",
+                    "runtime-context",
+                    "skill-catalog",
+                    "time-context",
+                ])
+            }),
+            "oracle rows missing or out of order: {rows:?}"
+        );
+        bridge.shutdown().await.expect("bridge shutdown");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Parent-run live negative path: NIM rejects an impossible deployment and
+    /// the runner must still finish normally with exit 1 and a durable error
+    /// terminal. This catches regressions that treat product model failure as
+    /// an infrastructure failure. Run with the same environment as the smoke.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "live NVIDIA NIM validation; requires NVIDIA_NIM_API_KEY and network access"]
+    async fn live_nim_headless_runner_error_path_exits_one() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required for this live validation"
+        );
+        let services = test_services();
+        let mut config = inline_task_config();
+        config.default_model = Some(dsh_core_agent_default_model::units::u041a::ModelSelection {
+            provider: "nvidia-nim".into(),
+            model: "definitely/not-a-real-nim-deployment".into(),
+            reasoning_effort: None,
+        });
+        let code = run_headless_inner(config, None, &services)
+            .await
+            .expect("provider failure reaches a durable terminal");
+        assert_eq!(code, 1, "model failure is a product-visible failed run");
+        let terminal = services.agents.list()[0]
+            .events()
+            .into_iter()
+            .rev()
+            .find(|event| event.kind.as_str() == "turn/end")
+            .expect("durable turn/end");
+        assert_eq!(
+            terminal
+                .data
+                .pointer("/reason/kind")
+                .and_then(Value::as_str),
+            Some("error")
         );
     }
 }

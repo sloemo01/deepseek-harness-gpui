@@ -1,4 +1,3 @@
-use super::presets::{PRESET_ROUTING_SCOPE_SERVICE, PresetRoutingScope};
 use super::{NativeFactory, Registry};
 use dsh_cordis::{Context, Plugin, WeakServices};
 use dsh_core::ids::SessionId as CoreSessionId;
@@ -7,6 +6,7 @@ use dsh_core_agent::live::{
 };
 use dsh_core_session::units::u023a::SessionEventPublication;
 use dsh_core_system_prompt::units::u042a::{PromptSection, SystemPrompt};
+use dsh_core_tools::units::u022a::TOOL_REGISTRATION_SCOPE_SERVICE;
 use dsh_core_tools::units::u022b::{ContentBlock, HarnessError, ToolDefinition, tool_args_error};
 use dsh_jobs_jobs_local::units::u039c::{
     self as jobs_local, Config as JobsConfig, JobEvent as LocalEvent, JobEventFilter, JobHooks,
@@ -475,9 +475,11 @@ impl Plugin for ToolJobsPlugin {
             .get::<SystemPrompt>("systemPrompt")
             .ok_or_else(|| anyhow!("systemPrompt service is unavailable"))?;
 
-        let routing_scope = ctx
-            .get::<PresetRoutingScope>(PRESET_ROUTING_SCOPE_SERVICE)
-            .map(|scope| ScopeKey::from_raw(scope.key()));
+        let tool_scope = ctx
+            .get::<dsh_core_scope::units::u041a::ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE)
+            .as_deref()
+            .copied();
+        let routing_scope = tool_scope.map(|scope| ScopeKey::from_raw(scope.id()));
         let controller_registration = jobs
             .registry
             .attach_controller(routing_scope, tj::CONTROLLER_NAME);
@@ -494,7 +496,7 @@ impl Plugin for ToolJobsPlugin {
         );
         section.retirement = Some(tj::SYSTEM_PROMPT_RETIREMENT.into());
         prompts
-            .section(ctx, None, section)
+            .section(ctx, tool_scope, section)
             .map_err(|error| anyhow!(error.to_string()))?;
 
         let shared: tj::SharedController = Arc::new(Mutex::new(ToolJobsController::new(self.0)));
@@ -566,17 +568,16 @@ impl Plugin for ToolJobsPlugin {
         let facade = ComposedJobsFacade(jobs.clone());
         let registrations = [
             tools
-                .register(Arc::new(job_output_tool(
-                    facade.clone(),
-                    shared.clone(),
-                    self.0,
-                )?))
+                .register_in_context(
+                    ctx,
+                    Arc::new(job_output_tool(facade.clone(), shared.clone(), self.0)?),
+                )
                 .map_err(|error| anyhow!(error.message))?,
             tools
-                .register(Arc::new(job_list_tool(facade.clone())?))
+                .register_in_context(ctx, Arc::new(job_list_tool(facade.clone())?))
                 .map_err(|error| anyhow!(error.message))?,
             tools
-                .register(Arc::new(job_kill_tool(facade, shared)?))
+                .register_in_context(ctx, Arc::new(job_kill_tool(facade, shared)?))
                 .map_err(|error| anyhow!(error.message))?,
         ];
         ctx.effect(move || async move {

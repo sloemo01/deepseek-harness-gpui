@@ -443,9 +443,9 @@ impl SessionTitleService {
         }
         let normalized = normalize_session_title(title, self.config.max_title_bytes);
         if normalized.is_empty() {
-            return Err(SessionTitleError(format!(
-                "session title must contain visible characters: {title}"
-            )));
+            return Err(SessionTitleError(
+                "session title must contain visible characters".to_string(),
+            ));
         }
         self.supersede(&session.id());
         session.append_title(SessionTitleEventData {
@@ -1086,6 +1086,23 @@ mod tests {
             .expect("title");
         assert_eq!(refreshed.source, SessionTitleSource::Fallback);
         assert_eq!(refreshed.title, "fix the flaky test");
+    }
+
+    #[tokio::test]
+    async fn rename_rejects_invisible_only_title_with_oracle_message() {
+        let service = service();
+        let session: Arc<dyn TitleSession> = TestSession::new("s-invalid");
+        let error = service
+            .rename(&session, " \u{200b} ")
+            .expect_err("invisible-only title is invalid");
+        assert_eq!(
+            error.to_string(),
+            "session title must contain visible characters"
+        );
+        assert!(
+            session.events().is_empty(),
+            "invalid rename does not append"
+        );
     }
 
     #[tokio::test]

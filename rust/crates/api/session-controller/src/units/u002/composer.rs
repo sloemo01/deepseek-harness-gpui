@@ -10,9 +10,12 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
+use dsh_cordis::js_bridge::{
+    JsBridge, JsPreStepInboxEdit, JsPreStepInvocation, JsToolInvocationHost,
+};
 use dsh_core::events::MessageRole;
 use dsh_core::{SessionSeq, events::Message as LoopMessage};
-use dsh_core_agent::{Agent, CancelCause, InboxTarget, UserMessage};
+use dsh_core_agent::{Agent, CancelCause, Cancellation, InboxTarget, UserMessage};
 use dsh_core_agent_loop::units::u029a::{
     ContextSnapshotSection as RuntimeSnapshotSection, RuntimeContextProjection,
 };
@@ -24,10 +27,12 @@ use dsh_core_agent_loop::{
     TurnEvent, TurnHooks, TurnInput, TurnSession, TurnStoppingHookInput,
 };
 use dsh_core_scope::units::u041a::{ScopeGraph, ScopeKey};
+use dsh_core_session::units::u023a::SessionEventInput;
+use dsh_core_session::units::u023b::RequestContext;
 use dsh_core_system_prompt::units::u042a::{
-    PromptAssembly, RenderedSection, SectionAdmissions, SystemAdmission, SystemMessageDraft,
-    SystemPrompt, SystemPromptSectionState, assemble_system_admission, fold_section_admissions,
-    interpolate_prompt_text, render_context_sections,
+    AssembledSection, PromptAssembly, RenderedSection, SectionAdmissions, SystemAdmission,
+    SystemMessageDraft, SystemPrompt, SystemPromptSectionState, assemble_system_admission,
+    fold_section_admissions, interpolate_prompt_text, render_context_sections, sort_sections,
 };
 use dsh_core_tools::units::u022a::{ToolExecutorRegistration, ToolRegistry};
 use dsh_core_tools::units::u022b::{
@@ -35,10 +40,12 @@ use dsh_core_tools::units::u022b::{
     ToolBatchLog, ToolBatchResult, ToolCallBlock, ToolExecutionInput, ToolExecutionResult,
     ToolSignal,
 };
+use dsh_deliverables_workspace_changes::units::u040a::WorkspaceChangesRegistry;
 use dsh_llm_llm::chat_completions::{
     ChatApiKey, ChatCompletions, ChatConfig, ChatEvent, FinishReason as ChatFinishReason,
     ProviderError, ProviderErrorKind, RetryPolicy,
 };
+use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_prelude::async_trait;
 use dsh_prelude::futures::channel::mpsc;
 use dsh_prelude::futures::{SinkExt, StreamExt, stream};
@@ -46,6 +53,8 @@ use dsh_prelude::serde_json::{Map, Value, json};
 use dsh_prelude::tokio;
 use dsh_prelude::uuid::Uuid;
 use tokio_util::sync::CancellationToken;
+
+mod profile_model;
 
 fn failure(code: impl Into<String>, message: impl Into<String>) -> Failure {
     Failure::new(code, message)
@@ -819,12 +828,201 @@ impl TurnHooks for AgentHookDispatcher {
     }
 }
 
+/// Native waterfall adapter for oracle `agent/pre-step` listeners captured in
+/// the JavaScript compatibility worker. The worker is a listener host only:
+/// durable writes, fallback construction, and final decision validation stay
+/// in the native loop. The mirrored event suffix is reconciled by sequence;
+/// per-composer state is one cursor, not an unbounded duplicate cache.
+struct JsPreStepBridgeListener {
+    bridge: Arc<dyn JsBridge>,
+    agent: Arc<Agent>,
+    session: Arc<LiveAgentTurnSession>,
+    preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+    mirrored_len: Mutex<usize>,
+}
+
+#[async_trait]
+impl PreStepListener for JsPreStepBridgeListener {
+    async fn call(
+        &self,
+        input: PreStepHookInput,
+        next: PreStepNext,
+    ) -> Result<PreStepDecision, Failure> {
+        let downstream = next.run().await?;
+        let PreStepDecision::Enter {
+            messages: fallback_messages,
+            starts_request_series,
+        } = downstream
+        else {
+            return Ok(PreStepDecision::Reject);
+        };
+        let events = self.agent.events();
+        let mirrored = *self
+            .mirrored_len
+            .lock()
+            .expect("js pre-step cursor poisoned");
+        let start = mirrored.min(events.len());
+        let session_events = events[start..]
+            .iter()
+            .map(dsh_prelude::serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| {
+                failure(
+                    "JS_PRE_STEP_SERIALIZATION_FAILED",
+                    format!("failed to serialize session event mirror suffix: {error}"),
+                )
+            })?;
+        let header = self.agent.header();
+        let invocation = JsPreStepInvocation {
+            agent_id: self.agent.id().as_str().to_owned(),
+            scope_key: self.agent.scope_key().id().to_string(),
+            session_cwd: header.cwd,
+            parent_session_id: header.parent_session.map(|id| id.to_string()),
+            delegation_depth: header.delegation_depth,
+            next_step_inbox: self
+                .agent
+                .inbox_state()
+                .next_step
+                .into_iter()
+                .map(UserMessage::into_value)
+                .collect(),
+            turn: input.position.turn,
+            step: input.position.step,
+            model_selection: dsh_prelude::serde_json::to_value(&input.model_selection).map_err(
+                |error| {
+                    failure(
+                        "JS_PRE_STEP_SERIALIZATION_FAILED",
+                        format!("failed to serialize model selection: {error}"),
+                    )
+                },
+            )?,
+            messages: input.messages.iter().map(canonical_loop_message).collect(),
+            fallback_messages: fallback_messages
+                .iter()
+                .map(canonical_loop_message)
+                .collect(),
+            session_events,
+            inherited_event_count: Some(self.agent.inherited_event_count().get()),
+            routing_key: self.preset_registry.as_ref().and_then(|registry| {
+                registry.generation_key_for_scope(self.agent.scope_key().id())
+            }),
+        };
+        let outcome = self
+            .bridge
+            .invoke_agent_pre_step(invocation, Arc::new(PreStepSessionHost(self.agent.clone())))
+            .await
+            .map_err(|error| failure("JS_PRE_STEP_FAILED", error.to_string()))?;
+        for edit in outcome.inbox_edits {
+            match edit {
+                JsPreStepInboxEdit::Prepend { message } => self
+                    .agent
+                    .inbox_prepend(
+                        InboxTarget::NextStep,
+                        UserMessage::from_value(message).map_err(session_failure)?,
+                    )
+                    .map_err(session_failure)?,
+                JsPreStepInboxEdit::Replace { id, message } => {
+                    self.agent
+                        .replace_inbox_message(
+                            &id,
+                            UserMessage::from_value(message).map_err(session_failure)?,
+                        )
+                        .map_err(session_failure)?;
+                }
+                JsPreStepInboxEdit::Remove { id } => {
+                    self.agent
+                        .remove_inbox_message(&id)
+                        .map_err(session_failure)?;
+                }
+            }
+        }
+        *self
+            .mirrored_len
+            .lock()
+            .expect("js pre-step cursor poisoned") = events.len();
+        let decision = outcome.decision;
+        match decision.get("kind").and_then(Value::as_str) {
+            Some("reject") => Ok(PreStepDecision::Reject),
+            Some("enter") => {
+                let messages = decision
+                    .get("messages")
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| {
+                        failure(
+                            "JS_PRE_STEP_INVALID_DECISION",
+                            "enter decision has no messages array",
+                        )
+                    })?
+                    .iter()
+                    .map(loop_message_from_user)
+                    .collect::<Result<Vec<_>, _>>()?;
+                self.session.merge_worker_prompt(outcome.prompt_sections)?;
+                Ok(PreStepDecision::Enter {
+                    messages,
+                    starts_request_series: decision
+                        .get("startsRequestSeries")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(starts_request_series),
+                })
+            }
+            other => Err(failure(
+                "JS_PRE_STEP_INVALID_DECISION",
+                format!("agent pre-step waterfall returned invalid kind {other:?}"),
+            )),
+        }
+    }
+}
+
+struct PreStepSessionHost(Arc<Agent>);
+
+#[async_trait]
+impl JsToolInvocationHost for PreStepSessionHost {
+    async fn invoke_service(
+        &self,
+        service: &str,
+        method: &str,
+        args: Value,
+    ) -> Result<Value, String> {
+        let kind = args.get("kind").and_then(Value::as_str);
+        if (service, method, kind) != ("session", "append", Some("workspace-root/change")) {
+            return Err("unsupported mirrored pre-step session operation".into());
+        }
+        let from = args
+            .get("from")
+            .and_then(Value::as_u64)
+            .and_then(|seq| usize::try_from(seq).ok())
+            .ok_or("missing mirrored session sequence")?;
+        let data = args
+            .get("data")
+            .filter(|data| data.get("cwd").and_then(Value::as_str).is_some())
+            .ok_or("missing working directory")?;
+        let session = self.0.session();
+        if from > session.len() {
+            return Err("mirrored sequence is ahead of the native session".into());
+        }
+        let committed = session
+            .append(SessionEventInput {
+                kind: "workspace-root/change".into(),
+                data: data.clone(),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .map_err(|error| error.to_string())?;
+        let events = session.events_from(from, committed.seq.get() as usize + 1 - from);
+        dsh_prelude::serde_json::to_value(events).map_err(|error| error.to_string())
+    }
+}
+
 /// Production commit/projection boundary over the exact live Agent session log.
 pub struct LiveAgentTurnSession {
     agent: Arc<Agent>,
     frames: Arc<AssistantFrameHub>,
     system_prompt: Arc<SystemPrompt>,
+    js_runtime_context: bool,
     prompt_capture: Mutex<Option<PromptCapture>>,
+    workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
 }
 
 struct PromptCapture {
@@ -845,8 +1043,74 @@ impl LiveAgentTurnSession {
             agent,
             frames,
             system_prompt,
+            js_runtime_context: false,
             prompt_capture: Mutex::new(None),
+            workspace_changes: None,
         }
+    }
+
+    fn native_runtime_sections(
+        &self,
+        assembly: &PromptAssembly,
+    ) -> Result<Option<Vec<RuntimeSnapshotSection>>, Failure> {
+        let sections = runtime_sections(assembly)?;
+        Ok((!self.js_runtime_context || !sections.is_empty()).then_some(sections))
+    }
+
+    fn merge_worker_prompt(&self, sections: Vec<Value>) -> Result<(), Failure> {
+        if sections.is_empty() {
+            return Ok(());
+        }
+        let mut capture = self
+            .prompt_capture
+            .lock()
+            .expect("prompt capture lock poisoned");
+        let Some(capture) = capture.as_mut() else {
+            return Err(failure(
+                "SYSTEM_PROMPT_ASSEMBLY_FAILED",
+                "missing native prompt capture",
+            ));
+        };
+        if capture.sections.iter().any(RenderedSection::is_complete) {
+            return Ok(());
+        }
+        let assembly = PromptAssembly {
+            sections: sections
+                .into_iter()
+                .map(dsh_prelude::serde_json::from_value::<AssembledSection>)
+                .collect::<Result<_, _>>()
+                .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?,
+            contexts: Vec::new(),
+            variables: Default::default(),
+        };
+        let mut worker = rendered_sections(&assembly)?;
+        worker.retain(|section| {
+            !capture
+                .sections
+                .iter()
+                .any(|native| native.name() == section.name())
+        });
+        let complete = worker
+            .iter()
+            .filter(|section| section.is_complete())
+            .count();
+        match complete {
+            0 => capture.sections.extend(worker),
+            1 => {
+                capture.sections = worker
+                    .into_iter()
+                    .filter(RenderedSection::is_complete)
+                    .collect();
+            }
+            _ => {
+                return Err(failure(
+                    "SYSTEM_PROMPT_ASSEMBLY_FAILED",
+                    "multiple complete prompt sections",
+                ));
+            }
+        }
+        sort_sections(&mut capture.sections);
+        Ok(())
     }
 }
 
@@ -934,12 +1198,11 @@ fn restore_runtime_projection(agent: &Agent) -> Result<RuntimeContextProjection,
         if event.kind != "user/message" {
             return None;
         }
-        let source = event.data.get("source").or_else(|| {
-            event
-                .data
-                .get("message")
-                .and_then(|message| message.get("source"))
-        })?;
+        let source = event
+            .data
+            .get("message")
+            .unwrap_or(&event.data)
+            .get("source")?;
         if source.get("kind").and_then(Value::as_str) != Some("runtime-context") {
             return None;
         }
@@ -959,10 +1222,9 @@ fn restore_runtime_projection(agent: &Agent) -> Result<RuntimeContextProjection,
 
 fn projected_runtime_context(
     agent: &Agent,
-    assembly: &PromptAssembly,
+    sections: &[RuntimeSnapshotSection],
 ) -> Result<Option<dsh_core_agent_loop::units::u029a::ProjectedReminder>, Failure> {
-    let sections = runtime_sections(assembly)?;
-    Ok(restore_runtime_projection(agent)?.project(&sections))
+    Ok(restore_runtime_projection(agent)?.project(sections))
 }
 
 fn parse_system_draft(message: &Value) -> Option<SystemMessageDraft> {
@@ -1037,9 +1299,21 @@ fn system_draft_message(draft: &SystemMessageDraft) -> Value {
 
 impl LiveAgentTurnSession {
     fn assemble_prompt(&self) -> Result<PromptAssembly, Failure> {
-        self.system_prompt
+        let mut assembly = self
+            .system_prompt
             .assemble(Some(self.agent.scope_key()))
-            .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))
+            .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?;
+        if let Some(selection) = self.agent.model_current() {
+            assembly
+                .variables
+                .entry("provider".into())
+                .or_insert(Some(selection.provider));
+            assembly
+                .variables
+                .entry("model".into())
+                .or_insert(Some(selection.model));
+        }
+        Ok(assembly)
     }
 
     fn commit_system_draft(
@@ -1143,6 +1417,27 @@ impl LiveAgentTurnSession {
 
 #[async_trait]
 impl TurnSession for LiveAgentTurnSession {
+    async fn record_request_context(
+        &self,
+        route: &ModelRoute,
+        context_window: Option<u64>,
+    ) -> Result<(), Failure> {
+        let context = RequestContext {
+            provider: route.provider.clone(),
+            model: route.model.clone(),
+            context_window,
+            system_prompt_update: None,
+        };
+        let session = self.agent.session();
+        if session.request_context().map_err(session_failure)?.as_ref() == Some(&context) {
+            return Ok(());
+        }
+        self.agent
+            .append_event("request/context", json!(context))
+            .map_err(session_failure)?;
+        Ok(())
+    }
+
     async fn commit(&self, event: TurnEvent) -> Result<SessionSeq, Failure> {
         let next_seq = self
             .agent
@@ -1161,6 +1456,11 @@ impl TurnSession for LiveAgentTurnSession {
             self.agent.append_event(&kind, data)
         }
         .map_err(session_failure)?;
+        if matches!(event, TurnEvent::TurnStart { .. })
+            && let Some(changes) = &self.workspace_changes
+        {
+            changes.settle_session(self.agent.id().as_str()).await;
+        }
         Ok(committed.seq)
     }
 
@@ -1216,7 +1516,9 @@ impl TurnSession for LiveAgentTurnSession {
             .lock()
             .expect("prompt capture lock poisoned") = Some(PromptCapture { sections });
         let mut messages = claimed;
-        if let Some(projected) = projected_runtime_context(&self.agent, &assembly)? {
+        if let Some(sections) = self.native_runtime_sections(&assembly)?
+            && let Some(projected) = projected_runtime_context(&self.agent, &sections)?
+        {
             messages.push(runtime_context_message(&projected));
         }
         Ok(messages)
@@ -1240,7 +1542,7 @@ impl TurnSession for LiveAgentTurnSession {
         };
         self.admit_system_updates(position, &sections, !first_attempt)?;
 
-        let fresh = self.assemble_prompt()?;
+        let native_runtime = self.native_runtime_sections(&self.assemble_prompt()?)?;
         let mut admitted_runtime = false;
         if first_attempt {
             for message in messages {
@@ -1250,9 +1552,9 @@ impl TurnSession for LiveAgentTurnSession {
                     .and_then(|source| source.get("kind"))
                     .and_then(Value::as_str)
                     == Some("runtime-context");
-                if is_runtime {
+                if is_runtime && let Some(sections) = &native_runtime {
                     admitted_runtime = true;
-                    if let Some(projected) = projected_runtime_context(&self.agent, &fresh)? {
+                    if let Some(projected) = projected_runtime_context(&self.agent, sections)? {
                         self.commit(TurnEvent::Input {
                             position,
                             message: runtime_context_message(&projected),
@@ -1269,7 +1571,8 @@ impl TurnSession for LiveAgentTurnSession {
             }
         }
         if (!first_attempt || !admitted_runtime)
-            && let Some(projected) = projected_runtime_context(&self.agent, &fresh)?
+            && let Some(sections) = &native_runtime
+            && let Some(projected) = projected_runtime_context(&self.agent, sections)?
         {
             self.commit(TurnEvent::Input {
                 position,
@@ -1374,6 +1677,7 @@ pub struct OpenAiCompletionsModelAdapter {
     base_url: String,
     api_key_env: String,
     api_key_resolver: Option<Arc<dyn ModelApiKeyResolver>>,
+    model_catalog: Option<Arc<LlmRuntime>>,
     retry: RetryPolicy,
     read_timeout: std::time::Duration,
 }
@@ -1389,6 +1693,7 @@ impl OpenAiCompletionsModelAdapter {
             base_url: base_url.into(),
             api_key_env: api_key_env.into(),
             api_key_resolver: None,
+            model_catalog: None,
             retry: RetryPolicy {
                 max_retries: 0,
                 ..RetryPolicy::default()
@@ -1402,6 +1707,49 @@ impl OpenAiCompletionsModelAdapter {
     pub fn with_api_key_resolver(mut self, resolver: Arc<dyn ModelApiKeyResolver>) -> Self {
         self.api_key_resolver = Some(resolver);
         self
+    }
+
+    pub fn with_model_catalog(mut self, catalog: Arc<LlmRuntime>) -> Self {
+        self.model_catalog = Some(catalog);
+        self
+    }
+
+    async fn resolve_context_window(
+        &self,
+        route: &ModelRoute,
+        signal: &Cancellation,
+    ) -> Result<Option<u64>, Failure> {
+        let Some(catalog) = &self.model_catalog else {
+            return Ok(None);
+        };
+        let providers = catalog.list_providers();
+        let provider = if providers
+            .iter()
+            .any(|provider| provider.id == route.provider)
+        {
+            route.provider.as_str()
+        } else if route.provider == "nvidia-nim"
+            && providers.iter().any(|provider| provider.id == "nvidia")
+        {
+            "nvidia"
+        } else {
+            return Ok(None);
+        };
+        let cancel = CancellationToken::new();
+        let resolve = catalog.resolve_model_info(provider, &route.model, Some(cancel.clone()));
+        tokio::pin!(resolve);
+        let info = tokio::select! {
+            info = &mut resolve => info,
+            _ = signal.cancelled() => {
+                cancel.cancel();
+                let _ = resolve.await;
+                return Err(failure("ABORTED", "model preparation was cancelled"));
+            }
+        };
+        Ok(info
+            .ok()
+            .and_then(|info| info.context)
+            .map(|context| context.context_window as u64))
     }
 
     /// The validated NVIDIA NIM fast-model route used by the end-to-end smoke.
@@ -1474,6 +1822,7 @@ impl ModelAdapter for OpenAiCompletionsModelAdapter {
         Ok(Box::new(OpenAiPreparedModel {
             route: route.clone(),
             client: Arc::new(client),
+            context_window: self.resolve_context_window(route, signal).await?,
         }))
     }
 }
@@ -1481,6 +1830,7 @@ impl ModelAdapter for OpenAiCompletionsModelAdapter {
 struct OpenAiPreparedModel {
     route: ModelRoute,
     client: Arc<ChatCompletions>,
+    context_window: Option<u64>,
 }
 
 fn block_text(block: &Value) -> Option<String> {
@@ -1578,6 +1928,10 @@ impl PreparedModel for OpenAiPreparedModel {
         &self.route
     }
 
+    fn context_window(&self) -> Option<u64> {
+        self.context_window
+    }
+
     fn retry_policy(&self) -> Option<Value> {
         Some(json!({ "mode": "normal" }))
     }
@@ -1641,7 +1995,7 @@ impl PreparedModel for OpenAiPreparedModel {
         let (mut sender, receiver) = mpsc::channel::<Result<StreamChunk, Failure>>(64);
         let client = self.client.clone();
         let worker_token = token.clone();
-        tokio::spawn(async move {
+        let worker = tokio::spawn(async move {
             let mut tool_ids = BTreeMap::<u32, String>::new();
             let stream = client.stream(body, worker_token);
             tokio::pin!(stream);
@@ -1695,8 +2049,10 @@ impl PreparedModel for OpenAiPreparedModel {
                             input_tokens: usage.input_tokens,
                             output_tokens: usage.output_tokens,
                             total_tokens: usage.total_tokens,
-                            cache_read_tokens: None,
-                            cache_write_tokens: None,
+                            cache_read_tokens: (usage.cache_read_tokens > 0)
+                                .then_some(usage.cache_read_tokens),
+                            cache_write_tokens: (usage.cache_write_tokens > 0)
+                                .then_some(usage.cache_write_tokens),
                             reasoning_tokens: None,
                         },
                     })],
@@ -1764,6 +2120,7 @@ impl PreparedModel for OpenAiPreparedModel {
         let guard = CompletionGuard {
             token,
             bridge: Some(bridge),
+            worker: Some(worker),
         };
         Ok(Box::pin(stream::unfold(
             (receiver, guard),
@@ -1777,6 +2134,7 @@ impl PreparedModel for OpenAiPreparedModel {
 struct CompletionGuard {
     token: CancellationToken,
     bridge: Option<tokio::task::JoinHandle<()>>,
+    worker: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl Drop for CompletionGuard {
@@ -1785,6 +2143,9 @@ impl Drop for CompletionGuard {
         if let Some(bridge) = self.bridge.take() {
             bridge.abort();
         }
+        if let Some(worker) = self.worker.take() {
+            worker.abort();
+        }
     }
 }
 
@@ -1792,11 +2153,18 @@ impl Drop for CompletionGuard {
 pub struct CanonicalToolResolver {
     agent: Arc<Agent>,
     registry: Arc<ToolRegistry>,
+    bridge: Option<Arc<dyn JsBridge>>,
+    preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
 }
 
 impl CanonicalToolResolver {
     pub fn new(agent: Arc<Agent>, registry: Arc<ToolRegistry>) -> Self {
-        Self { agent, registry }
+        Self {
+            agent,
+            registry,
+            bridge: None,
+            preset_registry: None,
+        }
     }
 }
 
@@ -1805,16 +2173,28 @@ impl ToolResolver for CanonicalToolResolver {
     async fn resolve(
         &self,
         position: StepPosition,
-        _route: &ModelRoute,
+        route: &ModelRoute,
         signal: &dsh_core_agent_loop::Cancellation,
     ) -> Result<Box<dyn StepTools>, Failure> {
         if signal.cause().is_some() {
             return Err(failure("ABORTED", "tool admission was cancelled"));
         }
-        let tool_set = self.registry.resolve_for_agent(&self.agent);
-        let definitions = self
-            .registry
-            .definitions(Some(self.agent.scope_key()))
+        let scope = Some(self.agent.scope_key());
+        let mut visible = self.registry.definitions(scope);
+        if let Some(bridge) = &self.bridge {
+            let routing_key = self.preset_registry.as_ref().and_then(|registry| {
+                registry.generation_key_for_scope(self.agent.scope_key().id())
+            });
+            let selection = dsh_prelude::serde_json::to_value(route)
+                .map_err(|error| failure("TOOL_ROUTE_INVALID", error.to_string()))?;
+            let unavailable = bridge
+                .unavailable_agent_tools(self.agent.id().as_str(), routing_key, selection)
+                .await
+                .map_err(|error| failure("TOOL_ROUTE_READINESS_FAILED", error.to_string()))?;
+            visible.retain(|definition| !unavailable.contains(&definition.name));
+        }
+        let tool_set = ResolvedToolSet::for_owner(visible.iter().cloned(), scope);
+        let mut definitions: Vec<_> = visible
             .iter()
             .map(|definition| {
                 let schema = definition.schema();
@@ -1826,6 +2206,7 @@ impl ToolResolver for CanonicalToolResolver {
                 }
             })
             .collect();
+        definitions.sort_by(|left, right| left.name.encode_utf16().cmp(right.name.encode_utf16()));
         Ok(Box::new(CanonicalStepTools {
             agent: self.agent.clone(),
             registry: self.registry.clone(),
@@ -2072,9 +2453,44 @@ pub struct TurnCompositionServices {
     pub tool_registry: Arc<ToolRegistry>,
     pub system_prompt: Arc<SystemPrompt>,
     default_executor: Option<Arc<ToolExecutorRegistration>>,
+    js_bridge: Option<Arc<dyn JsBridge>>,
+    preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+    workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
+}
+
+struct WorkspaceTurnStopping {
+    changes: Arc<WorkspaceChangesRegistry>,
+    session_id: dsh_core::ids::SessionId,
+}
+
+#[async_trait]
+impl TurnStoppingListener for WorkspaceTurnStopping {
+    async fn call(&self, input: TurnStoppingHookInput) -> Result<(), Failure> {
+        self.changes
+            .turn_stopping(self.session_id.as_str(), input.turn)
+            .await;
+        Ok(())
+    }
 }
 
 impl TurnCompositionServices {
+    pub fn with_llm_runtime(
+        runtime: Arc<LlmRuntime>,
+        tool_registry: Arc<ToolRegistry>,
+        resolver: Arc<dyn ModelApiKeyResolver>,
+    ) -> Self {
+        let legacy_nim = OpenAiCompletionsModelAdapter::nvidia_nim()
+            .with_api_key_resolver(resolver)
+            .with_model_catalog(runtime.clone());
+        Self::new(
+            Arc::new(profile_model::ProfileModel {
+                runtime,
+                legacy_nim,
+            }),
+            tool_registry,
+        )
+    }
+
     pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
         let default_executor =
             dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
@@ -2085,7 +2501,32 @@ impl TurnCompositionServices {
             tool_registry,
             system_prompt: Arc::new(SystemPrompt::new()),
             default_executor,
+            js_bridge: None,
+            preset_registry: None,
+            workspace_changes: None,
         }
+    }
+
+    pub fn with_workspace_changes(mut self, changes: Arc<WorkspaceChangesRegistry>) -> Self {
+        self.workspace_changes = Some(changes);
+        self
+    }
+
+    /// Attach the production JavaScript compatibility plane. Legacy oracle
+    /// plugins own context-injection listeners until their native factories
+    /// are complete; this seam invokes those listeners without letting the
+    /// worker own turn control or durable writes.
+    pub fn with_js_bridge(mut self, bridge: Arc<dyn JsBridge>) -> Self {
+        self.js_bridge = Some(bridge);
+        self
+    }
+
+    pub fn with_preset_registry(
+        mut self,
+        registry: Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>,
+    ) -> Self {
+        self.preset_registry = Some(registry);
+        self
     }
 
     pub fn with_system_prompt(mut self, system_prompt: Arc<SystemPrompt>) -> Self {
@@ -2105,12 +2546,28 @@ impl TurnCompositionServices {
     pub fn nvidia_nim_with_api_key_resolver(
         tool_registry: Arc<ToolRegistry>,
         resolver: Arc<dyn ModelApiKeyResolver>,
+        catalog: Option<Arc<LlmRuntime>>,
     ) -> Self {
-        Self::new(
-            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
-            tool_registry,
-        )
+        let mut adapter =
+            OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver);
+        if let Some(catalog) = catalog {
+            adapter = adapter.with_model_catalog(catalog);
+        }
+        Self::new(Arc::new(adapter), tool_registry)
     }
+}
+
+/// Whether this exact turn reached its durable terminal record. The oracle
+/// reports a live `agent/error` before attempting the terminal append; a later
+/// committed `turn/end` therefore supersedes the live failure, while a missing
+/// terminal means the driver failure is still the authoritative outcome.
+fn has_durable_turn_end(agent: &Agent, turn: u64) -> bool {
+    // No secondary per-turn cache is retained for this rare error path; the
+    // temporary event snapshot is dropped before the composer returns.
+    agent.events().iter().rev().any(|event| {
+        event.kind.as_str() == "turn/end"
+            && event.data.get("turn").and_then(Value::as_u64) == Some(turn)
+    })
 }
 
 /// React-loop-equivalent turn composer attached to one live Agent. It consumes
@@ -2122,6 +2579,8 @@ pub struct AgentTurnComposer {
     session: Arc<LiveAgentTurnSession>,
     hooks: Arc<AgentHookDispatcher>,
     _retry_registration: HookRegistration,
+    _js_pre_step_registration: Option<HookRegistration>,
+    _workspace_stopping_registration: Option<HookRegistration>,
     _default_executor: Option<Arc<ToolExecutorRegistration>>,
     driving: AtomicBool,
     last_error: Mutex<Option<String>>,
@@ -2130,15 +2589,18 @@ pub struct AgentTurnComposer {
 impl AgentTurnComposer {
     pub fn install(agent: Arc<Agent>, services: TurnCompositionServices) -> Arc<Self> {
         let frames = Arc::new(AssistantFrameHub::default());
-        let session = Arc::new(LiveAgentTurnSession::with_system_prompt(
+        let mut session = LiveAgentTurnSession::with_system_prompt(
             agent.clone(),
             frames,
             services.system_prompt.clone(),
-        ));
-        let tools = Arc::new(CanonicalToolResolver::new(
-            agent.clone(),
-            services.tool_registry,
-        ));
+        );
+        session.js_runtime_context = services.js_bridge.is_some();
+        session.workspace_changes = services.workspace_changes.clone();
+        let session = Arc::new(session);
+        let mut tools = CanonicalToolResolver::new(agent.clone(), services.tool_registry);
+        tools.bridge = services.js_bridge.clone();
+        tools.preset_registry = services.preset_registry.clone();
+        let tools = Arc::new(tools);
         let hooks = Arc::new(AgentHookDispatcher::new(
             Some(agent.scope_key()),
             services.system_prompt.scope_graph(),
@@ -2149,7 +2611,28 @@ impl AgentTurnComposer {
                 executor: dsh_llm_llm_retry::LlmRetryExecutor::new(agent.clone()),
             }),
         );
+        let js_pre_step_registration = services.js_bridge.as_ref().map(|bridge| {
+            hooks.register_pre_step(
+                Some(agent.scope_key()),
+                Arc::new(JsPreStepBridgeListener {
+                    bridge: bridge.clone(),
+                    agent: agent.clone(),
+                    session: session.clone(),
+                    preset_registry: services.preset_registry.clone(),
+                    mirrored_len: Mutex::new(0),
+                }),
+            )
+        });
         let last_turn = agent.turn_boundary().last_turn;
+        let workspace_stopping_registration = services.workspace_changes.map(|changes| {
+            hooks.register_turn_stopping(
+                Some(agent.scope_key()),
+                Arc::new(WorkspaceTurnStopping {
+                    changes,
+                    session_id: agent.id(),
+                }),
+            )
+        });
         let driver = Arc::new(AgentLoop::new_with_hooks(
             agent.id(),
             last_turn,
@@ -2164,6 +2647,8 @@ impl AgentTurnComposer {
             session,
             hooks,
             _retry_registration: retry_registration,
+            _js_pre_step_registration: js_pre_step_registration,
+            _workspace_stopping_registration: workspace_stopping_registration,
             _default_executor: services.default_executor,
             driving: AtomicBool::new(false),
             last_error: Mutex::new(None),
@@ -2216,30 +2701,47 @@ impl AgentTurnComposer {
     }
 
     async fn drive(self: &Arc<Self>) {
-        loop {
-            if self.agent.is_disposed() {
-                return;
-            }
-            let boundary = self.agent.turn_boundary();
-            let turn = boundary.last_turn.saturating_add(1);
-            let signal = match self.agent.begin_driver_turn(turn) {
-                Ok(signal) => signal,
-                Err(error) => {
-                    *self
-                        .last_error
-                        .lock()
-                        .expect("composer error lock poisoned") = Some(error.to_string());
-                    return;
-                }
-            };
-            let Some(selection) = self.agent.model_current() else {
-                self.agent.end_driver_turn(boundary.last_turn);
+        if self.agent.is_disposed() {
+            return;
+        }
+        let boundary = self.agent.turn_boundary();
+        let turn = boundary.last_turn.saturating_add(1);
+        let signal = match self.agent.begin_driver_turn(turn) {
+            Ok(signal) => signal,
+            Err(error) => {
                 *self
                     .last_error
                     .lock()
-                    .expect("composer error lock poisoned") =
-                    Some("agent has no model selection for turn execution".into());
+                    .expect("composer error lock poisoned") = Some(error.to_string());
                 return;
+            }
+        };
+        let outcome = self.drive_continuous(signal).await;
+        let committed_turn = self.agent.turn_boundary().last_turn;
+        self.agent.end_driver_turn(committed_turn);
+        if let Err(error) = outcome {
+            *self
+                .last_error
+                .lock()
+                .expect("composer error lock poisoned") = Some(error);
+        }
+    }
+
+    /// Drain the queued tail inside the running phase admitted by `drive`.
+    /// Oracle `ReactLoopAgent.kick` replaces only the per-turn abort controller
+    /// between turns; it does not retire the driver or publish idle until the
+    /// inbox is empty. The composer copies no tail into a side cache: each turn
+    /// claims one durable inbox occurrence at a time, providing backpressure
+    /// through the existing inbox rather than an unbounded driver buffer.
+    /// Returning `Err` records an untracked driver failure; durable turn
+    /// terminals remain the product-visible outcome.
+    async fn drive_continuous(&self, first_signal: Cancellation) -> Result<(), String> {
+        let mut signal = first_signal;
+        loop {
+            let boundary = self.agent.turn_boundary();
+            let turn = boundary.last_turn.saturating_add(1);
+            let Some(selection) = self.agent.model_current() else {
+                return Err("agent has no model selection for turn execution".into());
             };
             let route = ModelRoute {
                 provider: selection.provider,
@@ -2254,37 +2756,50 @@ impl AgentTurnComposer {
                         route,
                         messages: Vec::new(),
                     },
-                    Some(signal),
+                    Some(signal.clone()),
                 )
                 .await;
-            let committed_turn = self.agent.turn_boundary().last_turn;
-            self.agent.end_driver_turn(committed_turn);
-            match result {
-                Ok(
-                    TurnEndReason::Completed | TurnEndReason::MaxTokens | TurnEndReason::Blocked,
-                ) => {}
-                Ok(TurnEndReason::Aborted {
-                    reason: CancelCause::User | CancelCause::Parent,
-                }) => {}
-                Ok(TurnEndReason::Aborted { .. }) => return,
-                Ok(TurnEndReason::Error { error }) => {
-                    *self
-                        .last_error
-                        .lock()
-                        .expect("composer error lock poisoned") = Some(error.to_string());
-                    return;
-                }
-                Err(error) => {
-                    *self
-                        .last_error
-                        .lock()
-                        .expect("composer error lock poisoned") = Some(error.to_string());
-                    return;
+            let completed_without_abort = matches!(
+                &result,
+                Ok(TurnEndReason::Completed | TurnEndReason::MaxTokens | TurnEndReason::Blocked)
+            );
+            let can_continue = completed_without_abort
+                || matches!(
+                    &result,
+                    Ok(TurnEndReason::Aborted {
+                        reason: CancelCause::User | CancelCause::Parent,
+                    })
+                );
+            if !can_continue {
+                match result {
+                    Ok(TurnEndReason::Aborted { .. }) => return Ok(()),
+                    Ok(TurnEndReason::Error { .. }) => {
+                        // A durable error terminal is the product-visible outcome,
+                        // not an untracked driver failure. The headless runner maps
+                        // that terminal exactly instead of rejecting the run.
+                        return Ok(());
+                    }
+                    Err(error) => {
+                        if has_durable_turn_end(&self.agent, turn) {
+                            return Ok(());
+                        }
+                        return Err(error.to_string());
+                    }
+                    Ok(
+                        TurnEndReason::Completed
+                        | TurnEndReason::MaxTokens
+                        | TurnEndReason::Blocked,
+                    ) => unreachable!("completed turns can continue"),
                 }
             }
             if !self.agent.inbox_state().has_pending() {
-                return;
+                return Ok(());
             }
+            let next_turn = self.agent.turn_boundary().last_turn.saturating_add(1);
+            signal = self
+                .agent
+                .renew_driver_turn(next_turn, completed_without_abort)
+                .map_err(|error| error.to_string())?;
         }
     }
 }

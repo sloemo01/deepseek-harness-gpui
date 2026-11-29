@@ -81,6 +81,15 @@ impl TypertGatewayRuntime {
             .dispatcher
             .invoke_binary_with_result_codec(request)
             .await?;
+        if codec.is_void_result() {
+            if !attachments.is_empty() {
+                return Err(RemoteFailure::new(
+                    "gateway/internal",
+                    "void Remote results cannot carry byte attachments",
+                ));
+            }
+            return Ok(CarrierUnaryResult::Absent);
+        }
         let encoded = codec
             .encode(value)
             .map_err(|message| RemoteFailure::new("gateway/internal", message))?;

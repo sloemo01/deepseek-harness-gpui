@@ -6,18 +6,38 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use dsh_api_gateway::TypertGateway;
 use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
+use dsh_app_cli::profile_resolution::{
+    ProfileResolution, install_anchor, prepare_profile_resolution,
+};
+use dsh_app_cli::units::u019a::{
+    BootOutcome, LaunchLocation, ProfileInvocation, ProfileRuntime, boot_profile,
+    launch_environment, prepare_profile,
+};
 use dsh_app_web::webhost::admission::AdmissionController;
 use dsh_app_web::webhost::{
     WebHostConfig, WebHostState, init_tracing, load_web_assets, serve_until,
     validate_index_asset_links, validate_shell_html,
 };
+use dsh_boot_app_boot::units::u093a::{
+    Platform, Registry, agent_plane_bridge::install_agent_plane_bridge, register_builtin_factories,
+    required_startup_entry_ids, resolve_home, subagent_service::NativeSubagentService,
+};
+use dsh_boot_app_boot::units::u093d::{PluginPackagesConfig, PluginPackagesPlugin};
+use dsh_boot_plugin_manager::units::u094b::manager::{
+    PluginManagerNativeFactory, PluginManagerProfileContext, PluginManagerProfileContextProvider,
+};
+use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory;
 use dsh_bundle_web_app::units::u099c::parse_public_url;
+use dsh_cordis::js_bridge::{EvalScope, JsCompatFacade};
 use dsh_host_authentication_token::units::u010c::{
     AuthenticationTokenRuntime, Config as AuthenticationConfig, CredentialProviderFacade,
     InMemoryCredentialProvider, ProcessOwner,
 };
 use dsh_host_webserver::units::u007c::TlsConfig as WebTlsConfig;
+use dsh_interaction_permission_presets::units::u006b::service::PermissionPresetsConfigFile;
+use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
 
 /// Bounded shell HTML input consumed once during launcher validation.
 const MAX_INDEX_HTML_BYTES: u64 = 1024 * 1024;
@@ -227,6 +247,18 @@ async fn wait_for_shutdown() {
     }
 }
 
+/// Join a server whose lifecycle can never become ready and preserve the
+/// listener/TLS failure in the user-facing launcher diagnostic.
+async fn pre_readiness_server_failure(
+    server: tokio::task::JoinHandle<std::io::Result<()>>,
+) -> String {
+    match server.await {
+        Ok(Err(error)) => format!("web host failed: {error}"),
+        Ok(Ok(())) => "web host stopped before publishing readiness".to_owned(),
+        Err(error) => format!("web host task failed to join: {error}"),
+    }
+}
+
 async fn run(options: LauncherOptions) -> Result<(), String> {
     init_tracing();
     let dist = options.dist.canonicalize().map_err(|error| {
@@ -290,6 +322,179 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
     };
     config.app.public_url = options.public_url.clone();
 
+    let (profile, permissions) = open_profile(&config).await?;
+    let result = serve_profile(config, options.public_url, &profile, permissions).await;
+    profile.shutdown().await;
+    result
+}
+
+async fn open_profile(
+    config: &WebHostConfig,
+) -> Result<(ProfileRuntime, Option<PermissionPresetsConfigFile>), String> {
+    let cwd = env::current_dir().map_err(|error| error.to_string())?;
+    let user_home = env::var_os("HOME")
+        .or_else(|| env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .unwrap_or_else(env::temp_dir);
+    let inherited = env::var("DSH_HOME").ok();
+    let home =
+        resolve_home(None, inherited.as_deref(), &user_home).map_err(|error| error.to_string())?;
+    let root = workspace_root();
+    let installation = env::var_os("DSH_RUNTIME_DIR")
+        .or_else(|| env::var_os("DSH_INSTALL_DIR"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.parent().unwrap_or(&root).to_path_buf());
+    let location = LaunchLocation {
+        home: &home,
+        cwd: &cwd,
+        install_directory: &installation,
+        platform: Platform::current(),
+        bundle_admission: None,
+    };
+    let invocation = ProfileInvocation {
+        profile: "web".into(),
+        from_default_profile: None,
+        patches: Vec::new(),
+        args: vec![
+            "--no-open".into(),
+            "--port".into(),
+            config.bind.port().to_string(),
+        ],
+        dump: None,
+    };
+    let profile = prepare_profile(&invocation, &location, |warning| {
+        tracing::warn!("{warning}")
+    })
+    .map_err(|error| error.to_string())?;
+    let environment = launch_environment(&location, &invocation.profile, env::vars(), |warning| {
+        tracing::warn!("{warning}");
+    })
+    .map_err(|error| error.to_string())?;
+    let mut registry = Registry::default();
+    register_builtin_factories(&mut registry);
+    registry.register_default(
+        "@deepseek-ai/dsh-workspace-changes",
+        Arc::new(dsh_app_web::workspace_changes::WorkspaceChangesFactory),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-plugin-manager",
+        Arc::new(PluginManagerNativeFactory::default()),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-plugin-manager/tools",
+        Arc::new(PluginManagerToolNativeFactory::default()),
+    );
+    let ProfileResolution {
+        profile: resolution_profile,
+        resolution,
+        bridge,
+    } = prepare_profile_resolution(&profile, &installation, &home, &mut registry)
+        .map_err(|error| error.to_string())?;
+    let permissions = if let Some(row) = profile.tree.entries.iter().rev().find(|row| {
+        row.get("name").and_then(serde_json::Value::as_str)
+            == Some("@deepseek-ai/dsh-permission-presets")
+            && row.get("disabled").and_then(serde_json::Value::as_bool) != Some(true)
+    }) {
+        let scope = EvalScope {
+            env: environment.values(),
+            cwd: Some(cwd.clone()),
+            dsh_home: Some(home.clone()),
+            ..EvalScope::default()
+        }
+        .with_service(
+            "profileContext",
+            serde_json::json!({"name": profile.name, "dir": profile.directory}),
+        );
+        let resolved = JsCompatFacade::new(bridge.clone())
+            .interpolate_value(row.get("config").unwrap_or(&serde_json::json!({})), &scope)
+            .await
+            .map_err(|error| error.to_string())?;
+        Some(serde_json::from_value(resolved).map_err(|error| error.to_string())?)
+    } else {
+        None
+    };
+    let plugin_packages = PluginPackagesPlugin::new(PluginPackagesConfig {
+        resolution: Some(resolution),
+    });
+    let profile_context = PluginManagerProfileContextProvider {
+        context: PluginManagerProfileContext {
+            name: profile.name.clone(),
+            dir: profile.directory.clone(),
+            patch_path: resolution_profile.patch_path,
+            install_anchor: install_anchor(&installation),
+            started_bundles: resolution_profile
+                .layers
+                .into_iter()
+                .map(|layer| layer.package_name)
+                .collect(),
+            cwd: cwd.clone(),
+            home: home.clone(),
+            overlay_paths: Vec::new(),
+            telemetry_disabled_env: env::var("DSH_TELEMETRY_DISABLED").ok(),
+        },
+    };
+    let models_source = dsh_app_web::profile_settings::ProfileModelsSource::new(
+        profile_context.context.clone(),
+        &profile,
+    );
+    let required = required_startup_entry_ids()
+        .into_iter()
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    match boot_profile(
+        profile,
+        invocation.args,
+        &location,
+        &environment,
+        &registry,
+        bridge.clone(),
+        &required,
+        &[&plugin_packages, &profile_context],
+    )
+    .await
+    .map_err(|error| error.to_string())?
+    {
+        BootOutcome::Running(mut profile) => {
+            if let Err(error) = models_source.mount(&mut profile.booted).await {
+                profile.shutdown().await;
+                return Err(format!("mount native profile settings: {error:#}"));
+            }
+            let runtime = &profile.booted.runtime;
+            if let (Some(agents), Some(subagents)) = (
+                runtime.get::<dsh_core_agent::LiveAgentRegistry>("agents"),
+                runtime.get::<NativeSubagentService>("subagents.runtime"),
+            ) {
+                if let Some(approval) = runtime.get::<ApprovalService>("approval") {
+                    bridge.set_approval_handler(Some(Arc::new(JsApprovalBridgeHandler::new(
+                        approval,
+                        (*agents).clone(),
+                    ))));
+                }
+                install_agent_plane_bridge(
+                    &bridge,
+                    (*agents).clone(),
+                    subagents,
+                    None,
+                    runtime.get("deepseekAuth"),
+                    runtime.get("sandboxPolicy"),
+                    runtime.get("approval"),
+                );
+            }
+            tracing::info!(services = ?profile.booted.runtime.service_names(), "web root services after profile boot");
+            Ok((profile, permissions))
+        }
+        BootOutcome::Exited(code) => Err(format!(
+            "web profile exited before the server started ({code})"
+        )),
+    }
+}
+
+async fn serve_profile(
+    config: WebHostConfig,
+    public_url: Option<String>,
+    profile: &ProfileRuntime,
+    permissions: Option<PermissionPresetsConfigFile>,
+) -> Result<(), String> {
     let credentials = InMemoryCredentialProvider::default();
     let authentication = AuthenticationTokenRuntime::create(
         &ProcessOwner::new(),
@@ -309,18 +514,32 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
         .ok_or_else(|| "authentication runtime did not produce a launch token".to_owned())?;
     let tls_enabled = config.tls.is_some();
     let admission = AdmissionController::from_runtime(&config, authentication);
-    let composed = dsh_app_web::backend::compose_dispatcher_for_host(
+    let (dispatcher, backend) = dsh_app_web::backend::compose_dispatcher_for_profile_host(
         &config.bind.ip().to_string(),
         config
             .trusted_hosts
             .iter()
             .any(|entry| dsh_client_connection::units::u139a::trust::is_remote_authority(entry)),
+        Some(&profile.booted.runtime),
+        permissions,
     )
     .await?;
-    let gateway = Arc::new(TypertGatewayRuntime::new(
-        composed.dispatcher,
-        composed.events.clone(),
+    let events = profile
+        .booted
+        .runtime
+        .get::<TypertGateway>("typertGateway")
+        .ok_or_else(|| "web profile has no Typert gateway".to_owned())?
+        .remote_event_broker();
+    backend.install_settings_event_broker(events.clone());
+    let event_plane = profile
+        .booted
+        .runtime
+        .get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY)
+        .ok_or_else(|| "web profile has no Cordis event plane".to_owned())?;
+    backend.install_host_event_bus(Arc::new(
+        dsh_app_web::backend::WebHostEventBus::forwarding_to_event_plane(event_plane),
     ));
+    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
     let state = WebHostState::with_admission(config, Some(gateway), Some(admission))
         .map_err(|error| error.to_string())?;
 
@@ -328,12 +547,11 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
     let server = tokio::spawn(serve_until(server_state, async move {
         wait_for_shutdown().await;
     }));
-    let address = state
-        .lifecycle()
-        .ready()
-        .await
-        .map_err(|_| "web host stopped before publishing readiness".to_owned())?;
-    let advertised = options.public_url.unwrap_or_else(|| {
+    let address = match state.lifecycle().ready().await {
+        Ok(address) => address,
+        Err(_) => return Err(pre_readiness_server_failure(server).await),
+    };
+    let advertised = public_url.unwrap_or_else(|| {
         let protocol = if tls_enabled { "https:" } else { "http:" };
         format!("{protocol}//{address}/")
     });
@@ -341,21 +559,60 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
     // owns: the advertised URL without its trailing slash, and the
     // token-bearing entry URL the settings panel copies.
     let deployment_url = advertised.trim_end_matches('/').to_owned();
-    composed
-        .backend
-        .publish_web_surface_url(deployment_url.clone());
-    composed.backend.remote_connection_state().publish(
+    backend.publish_web_surface_url(deployment_url.clone());
+    backend.remote_connection_state().publish(
         dsh_app_web::remote_connection::RemoteConnectionDeployment {
             entry_url: format!("{deployment_url}/?{query}"),
             url: deployment_url,
         },
     );
+    let bridge = profile
+        .booted
+        .runtime
+        .get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY);
+    let projection = match bridge {
+        Some(bridge) => bridge
+            .bridge()
+            .set_web_app_url(&advertised)
+            .await
+            .map_err(|error| error.to_string()),
+        None => Err("web profile has no JS compatibility bridge".to_owned()),
+    };
+    if let Err(error) = projection {
+        server.abort();
+        let _ = server.await;
+        return Err(error);
+    }
+    profile.ready.settle(true);
     println!("dsh web: {advertised}?{query}");
     println!("dsh web: press Ctrl+C to stop");
     match server.await {
         Ok(Ok(())) => Ok(()),
         Ok(Err(error)) => Err(format!("web host failed: {error}")),
         Err(error) => Err(format!("web host task failed to join: {error}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn pre_readiness_join_preserves_tls_material_error() {
+        let mut config = WebHostConfig::ephemeral();
+        config.tls = Some(WebTlsConfig {
+            cert_file: "/definitely/missing/dsh-web-launcher-cert.pem".to_owned(),
+            key_file: "/definitely/missing/dsh-web-launcher-key.pem".to_owned(),
+        });
+        let state = WebHostState::isolated(config).unwrap();
+        let server = tokio::spawn(serve_until(state, async {}));
+        let message = pre_readiness_server_failure(server).await;
+        assert!(
+            message.contains(
+                "webserver: cannot read tls.certFile /definitely/missing/dsh-web-launcher-cert.pem: "
+            ),
+            "{message}"
+        );
     }
 }
 

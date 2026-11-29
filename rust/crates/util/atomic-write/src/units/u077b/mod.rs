@@ -85,14 +85,19 @@ pub async fn write_file_atomic(
 ) -> io::Result<()> {
     let filename = filename.as_ref();
     if let Some(parent) = filename.parent() {
+        // The oracle's `mkdir { recursive, mode }` stamps `dir_mode` only on
+        // directories this call creates; a pre-existing parent keeps its mode.
+        let parent_exists = fs::symlink_metadata(parent).await.is_ok();
         fs::create_dir_all(parent).await?;
         #[cfg(unix)]
         if let Some(mode) = options.dir_mode {
             use std::os::unix::fs::PermissionsExt;
-            if parent.exists() {
+            if !parent_exists {
                 let _ = fs::set_permissions(parent, std::fs::Permissions::from_mode(mode)).await;
             }
         }
+        #[cfg(not(unix))]
+        let _ = parent_exists;
     }
     let temp = PathBuf::from(format!("{}.{}.tmp", filename.display(), random_suffix()));
     let result = async {
@@ -317,8 +322,15 @@ where
     }
 
     let result = operation().await.map_err(WithFileLockError::Operation);
-    let _ = fs::remove_file(&lock_path).await;
-    result
+    // The oracle releases the lock in a `finally` with `force: true`: an
+    // already-removed lock is not an error, but any other release failure
+    // supersedes the operation result so callers never mistake a committed
+    // write whose lock leaked for a clean completion.
+    match fs::remove_file(&lock_path).await {
+        Ok(()) => result,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => result,
+        Err(error) => Err(WithFileLockError::Io(error)),
+    }
 }
 
 /// Convenience wrapper for operations whose failure type is [`io::Error`].
@@ -402,6 +414,99 @@ mod tests {
             assert!(!path.with_extension("lock").exists());
             assert!(!PathBuf::from(format!("{}.lock", path.display())).exists());
             let _ = fs::remove_file(path).await;
+        });
+    }
+
+    #[test]
+    fn lock_release_failure_supersedes_the_operation_result() {
+        let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let path = temp_path("release-failure");
+            let lock = PathBuf::from(format!("{}.lock", path.display()));
+            // The oracle releases the lock in a `finally`, so a removal
+            // failure propagates even when the operation succeeded. Replacing
+            // the lock file with a directory makes the release fail.
+            let result = with_file_lock_io(
+                &path,
+                || async {
+                    fs::remove_file(&lock).await.unwrap();
+                    fs::create_dir(&lock).await.unwrap();
+                    Ok(())
+                },
+                FileLockOptions::default(),
+            )
+            .await;
+            assert!(matches!(result, Err(WithFileLockError::Io(_))));
+            let _ = fs::remove_dir(&lock).await;
+        });
+    }
+
+    #[test]
+    fn lock_release_tolerates_an_already_removed_lock() {
+        let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let path = temp_path("release-missing");
+            let lock = PathBuf::from(format!("{}.lock", path.display()));
+            // `force: true` in the oracle: an operation that removed the lock
+            // itself is not an error.
+            let result = with_file_lock_io(
+                &path,
+                || async {
+                    fs::remove_file(&lock).await.unwrap();
+                    Ok(11)
+                },
+                FileLockOptions::default(),
+            )
+            .await;
+            assert!(matches!(result, Ok(11)));
+        });
+    }
+
+    #[test]
+    fn write_file_atomic_preserves_preexisting_parent_permissions() {
+        let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let root = std::env::temp_dir().join(format!(
+                "dsh-atomic-write-{}-parent-mode",
+                std::process::id()
+            ));
+            let _ = fs::remove_dir_all(&root).await;
+            let parent = root.join("parent");
+            fs::create_dir_all(&parent).await.unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o755))
+                    .await
+                    .unwrap();
+                write_file_atomic(
+                    parent.join("settings.json"),
+                    b"{}",
+                    WriteFileAtomicOptions {
+                        mode: 0o600,
+                        dir_mode: Some(0o700),
+                    },
+                )
+                .await
+                .unwrap();
+                // The oracle's `mkdir recursive` mode applies only to
+                // directories the call creates; a pre-existing parent keeps
+                // its mode.
+                assert_eq!(
+                    fs::metadata(&parent).await.unwrap().permissions().mode() & 0o777,
+                    0o755
+                );
+            }
+            let _ = fs::remove_dir_all(&root).await;
         });
     }
 

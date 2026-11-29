@@ -18,16 +18,25 @@ use dsh_credentials_credentials::units::u007a::CredentialKey;
 use crate::runtime_boot::PermissionPresetComposition;
 use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRuntime};
 use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+use dsh_api_gateway::units::u001::protocol::REMOTE_EVENT_RESULT_ENDPOINT;
 use dsh_api_gateway::units::u001::types::{
     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
 };
-use dsh_boot_plugin_manager::units::u094b::manager::PluginManagerRemoteNamespace;
-use dsh_core_agent_default_model::units::u041a::ModelSelection;
+use dsh_api_remotes::units::u010b::events::{
+    AgentHandle, ForwardedWaterfallRequest, HostWaterfallError, WaterfallCall,
+};
+use dsh_boot_app_boot::units::u093a::RemoteConnectionService;
+use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
+use dsh_core_agent::LiveAgentRegistry;
+use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+use dsh_interaction_commands::units::u007c::CommandRuntime;
 use dsh_interaction_permission_presets::units::u006b::{
     ApprovalPolicy, LiveSessions, PermissionPresetService, PermissionPresetsConfig,
     PermissionPresetsConfigFile, PermissionSession, SandboxMode,
 };
+use dsh_interaction_user_approval::units::u009c::ApprovalService;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{Value, json};
@@ -38,7 +47,7 @@ struct GatewayEndpoint {
     gateway: Arc<TypertGatewayRuntime>,
 }
 
-fn positional_args(endpoint: &str, args: &[Value]) -> Value {
+fn positional_args(endpoint: &str, args: &[Value]) -> Result<Value, RemoteFailure> {
     let names: &[&str] = match endpoint {
         "settings/update" => &["ns", "patch", "expectedRevision"],
         "settings/replace" => &["ns", "section", "expectedRevision"],
@@ -47,15 +56,37 @@ fn positional_args(endpoint: &str, args: &[Value]) -> Value {
         "credentials/set" => &["ref", "value"],
         "credentials/unset" => &["ref"],
         "llm/discoverModels" => &["settingsNs", "request"],
+        "pluginManager/readBundleDetail" => &["name", "language", "options"],
+        "pluginManager/setVersionExemption" => {
+            &["packageVersion", "runtimeVersion", "enabled", "acceptRisk"]
+        }
+        "pluginManager/inspect" | "pluginManager/installBundle" => &["spec", "options"],
+        "pluginManager/listVersions" => &["name", "options"],
+        "pluginManager/updateBundle" => &["name", "version", "options"],
+        "pluginManager/setPluginEnabled" => &["id", "enabled"],
+        "pluginManager/setBundleEnabled" => &["name", "enabled"],
+        "pluginManager/waitForInstall" | "pluginManager/cancelInstall" => &["requestId"],
+        "pluginManager/removeBundle" => &["name"],
         _ => &[],
     };
+    if args.len() > names.len() {
+        return Err(RemoteFailure {
+            code: "gateway/arguments-invalid".into(),
+            message: format!(
+                "typert gateway: {endpoint}: positional call has {} arguments, expected at most {}",
+                args.len(),
+                names.len()
+            ),
+            details: Default::default(),
+        });
+    }
     let mut object = dsh_prelude::serde_json::Map::new();
     for (index, value) in args.iter().enumerate() {
         if let Some(name) = names.get(index) {
             object.insert((*name).to_owned(), value.clone());
         }
     }
-    Value::Object(object)
+    Ok(Value::Object(object))
 }
 
 #[async_trait]
@@ -67,12 +98,22 @@ impl RemoteEndpoint for GatewayEndpoint {
             details: Default::default(),
         })?;
         let payload = match payload.get("args") {
-            Some(Value::Array(args)) => json!({"args": positional_args(&self.endpoint, args)}),
+            Some(Value::Array(args)) => json!({"args": positional_args(&self.endpoint, args)?}),
             _ => payload,
         };
         let signal = CancelToken::new();
+        let peer_id = invocation.peer.as_str().to_owned();
+        // One bounded forwarding task per in-flight unary call is the RAII
+        // bridge between the Host invocation lifetime and the oracle Remote
+        // cancellation signal. It is always aborted when the call returns, so
+        // neither the task nor its token retains per-request state.
+        let cancellation = signal.clone();
+        let cancellation_task = tokio::spawn(async move {
+            invocation.cancelled().await;
+            cancellation.cancel("Host RPC invocation was cancelled");
+        });
         let peer = PeerScope::with_id(
-            invocation.peer.as_str().to_owned(),
+            peer_id,
             Principal {
                 kind: PrincipalKind::Owner,
                 id: None,
@@ -80,11 +121,12 @@ impl RemoteEndpoint for GatewayEndpoint {
             Interactions::Answer,
             CancelToken::new(),
         );
-        match self
+        let result = self
             .gateway
             .invoke_carrier(&self.endpoint, &payload, peer, signal)
-            .await
-        {
+            .await;
+        cancellation_task.abort();
+        match result {
             Ok(CarrierUnaryResult::Value { value, attachments }) if attachments.is_empty() => {
                 Ok(Some(value))
             }
@@ -147,6 +189,73 @@ pub fn install_plugin_manager_remote(
             Arc::new(PluginManagerEndpoint {
                 method,
                 namespace: namespace.clone(),
+            }),
+        )?;
+    }
+    Ok(())
+}
+
+enum RemoteConnectionMethod {
+    Status,
+    PairingRequests,
+}
+
+struct RemoteConnectionEndpoint {
+    service: Arc<RemoteConnectionService>,
+    method: RemoteConnectionMethod,
+}
+
+#[async_trait]
+impl RemoteEndpoint for RemoteConnectionEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        match self.method {
+            RemoteConnectionMethod::Status => {
+                let id = match payload
+                    .as_ref()
+                    .and_then(|payload| payload.pointer("/args/id"))
+                {
+                    None | Some(Value::Null) => None,
+                    Some(Value::String(id)) => Some(id.as_str()),
+                    Some(_) => {
+                        return Err(RemoteFailure {
+                            code: "gateway/invalid-arguments".into(),
+                            message: "remoteConnection/status expects id to be a string or null"
+                                .into(),
+                            details: Default::default(),
+                        });
+                    }
+                };
+                self.service
+                    .status(id)
+                    .map(Some)
+                    .map_err(|error| RemoteFailure {
+                        code: "remote-connection/deployment".into(),
+                        message: error.to_string(),
+                        details: Default::default(),
+                    })
+            }
+            RemoteConnectionMethod::PairingRequests => Ok(Some(self.service.pairing_requests())),
+        }
+    }
+}
+
+pub(crate) fn install_remote_connection(
+    router: &mut RpcRouter,
+    service: Arc<RemoteConnectionService>,
+) -> anyhow::Result<()> {
+    for (endpoint, method) in [
+        ("remoteConnection/status", RemoteConnectionMethod::Status),
+        (
+            "remoteConnection/pairingRequests",
+            RemoteConnectionMethod::PairingRequests,
+        ),
+    ] {
+        register(
+            router,
+            endpoint,
+            Arc::new(RemoteConnectionEndpoint {
+                service: service.clone(),
+                method,
             }),
         )?;
     }
@@ -603,11 +712,59 @@ impl RemoteEndpoint for AgentPresetListEndpoint {
     }
 }
 
-struct CatalogLiveSessions;
+struct AgentPresetReadEndpoint {
+    registry: Arc<AgentPresetRegistry>,
+}
 
-impl LiveSessions for CatalogLiveSessions {
-    fn get(&self, _id: &dsh_core::ids::SessionId) -> Option<Arc<dyn PermissionSession>> {
-        None
+#[async_trait]
+impl RemoteEndpoint for AgentPresetReadEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        let args = payload
+            .as_ref()
+            .and_then(|payload| payload.get("args"))
+            .and_then(Value::as_object);
+        let id = args
+            .and_then(|args| args.get("agentPreset"))
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty());
+        let Some(id) = id else {
+            return Err(RemoteFailure {
+                code: "gateway/input-invalid".into(),
+                message: "agentPresets/read requires an agentPreset string".into(),
+                details: Default::default(),
+            });
+        };
+        let exact_keys = args.is_some_and(|args| args.len() == 1);
+        if !exact_keys {
+            return Err(RemoteFailure {
+                code: "gateway/arguments-invalid".into(),
+                message: "agentPresets/read accepts exactly agentPreset".into(),
+                details: Default::default(),
+            });
+        }
+        let document = self
+            .registry
+            .remote_read_result(id)
+            .map_err(|error| RemoteFailure {
+                code: error.code.as_str().into(),
+                message: error.message,
+                details: error.details.as_object().cloned().unwrap_or_default(),
+            })?;
+        serde_json::to_value(document)
+            .map(Some)
+            .map_err(|error| RemoteFailure {
+                code: "agent-preset/invalid".into(),
+                message: error.to_string(),
+                details: Default::default(),
+            })
+    }
+}
+
+struct DesktopLiveSessions(std::sync::Weak<dsh_app_web::backend::BrowserBackend>);
+
+impl LiveSessions for DesktopLiveSessions {
+    fn get(&self, id: &dsh_core::ids::SessionId) -> Option<Arc<dyn PermissionSession>> {
+        self.0.upgrade()?.live_permission_session(id)
     }
 }
 
@@ -636,14 +793,17 @@ impl RemoteEndpoint for PermissionCatalogEndpoint {
 
 fn permission_service(
     composition: PermissionPresetComposition,
-    backend: Arc<dsh_app_web::backend::BrowserBackend>,
+    backend: &Arc<dsh_app_web::backend::BrowserBackend>,
 ) -> anyhow::Result<Arc<PermissionPresetService>> {
     let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
     let configured_default = file.default_preset.clone();
+    let live = Arc::downgrade(backend);
+    let defaults = live.clone();
     let config =
         PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
-            backend
-                .permission_default_preset()
+            defaults
+                .upgrade()
+                .and_then(|backend| backend.permission_default_preset())
                 .or_else(|| configured_default.clone())
         }));
     let sandbox = match composition.shell_sandbox_mode.as_deref() {
@@ -659,9 +819,23 @@ fn permission_service(
         Some(value) => anyhow::bail!("unknown composed approval policy: {value}"),
         None => None,
     };
-    PermissionPresetService::new(config, sandbox, approval, Arc::new(CatalogLiveSessions))
-        .map(Arc::new)
-        .map_err(|error| anyhow::anyhow!("{error}"))
+    PermissionPresetService::new(
+        config,
+        sandbox,
+        approval,
+        Arc::new(DesktopLiveSessions(live)),
+    )
+    .map(Arc::new)
+    .map_err(|error| anyhow::anyhow!("{error}"))
+}
+
+pub(crate) struct DesktopProfileRuntime {
+    pub tools: Arc<ToolRegistry>,
+    pub agents: LiveAgentRegistry,
+    pub commands: Arc<CommandRuntime>,
+    pub approval: Option<Arc<ApprovalService>>,
+    pub event_broker: Option<RemoteEventBroker>,
+    pub provider_settings: Option<dsh_api_settings_controller::units::u006b::SettingsFormsAdapter>,
 }
 
 /// Compose the native browser/desktop command plane and register its unary
@@ -671,20 +845,59 @@ pub async fn install_desktop_remote(
     router: &mut RpcRouter,
     state_root: &Path,
     llm_runtime: Option<Arc<LlmRuntime>>,
-    default_model: Option<ModelSelection>,
+    default_model: Option<Arc<AgentDefaultModelConfig>>,
     agent_presets: Option<Arc<AgentPresetRegistry>>,
     permission_presets: Option<PermissionPresetComposition>,
+    plugin_manager: Option<Arc<PluginManager>>,
+    profile: Option<DesktopProfileRuntime>,
 ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
-    let backend = dsh_app_web::backend::BrowserBackend::open(state_root)
-        .await
-        .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
-    let events = RemoteEventBroker::new(None);
+    let profile_tooling = profile
+        .as_ref()
+        .map(|profile| {
+            let presets = agent_presets.clone().ok_or_else(|| {
+                anyhow::anyhow!("booted desktop profile does not provide agentPresets")
+            })?;
+            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling {
+                tools: profile.tools.clone(),
+                presets,
+                agents: profile.agents.clone(),
+            })
+        })
+        .transpose()?;
+    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+        state_root,
+        dsh_app_web::backend::BrowserBackendOptions {
+            compose_plugin_manager: false,
+            profile_tooling,
+            profile_llm: llm_runtime,
+            profile_default_model: default_model,
+            command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+            profile_settings: profile
+                .as_ref()
+                .and_then(|profile| profile.provider_settings.clone())
+                .map(|forms| {
+                    (
+                        crate::settings_profile::PROVIDER_NAMESPACES,
+                        Arc::new(forms)
+                            as Arc<
+                                dyn dsh_api_settings_controller::units::u006b::SettingsFormsPort,
+                            >,
+                    )
+                }),
+            ..dsh_app_web::backend::BrowserBackendOptions::default()
+        },
+    )
+    .await
+    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+    if let Some(manager) = plugin_manager {
+        backend.install_plugin_manager(manager);
+    }
+    let events = profile
+        .as_ref()
+        .and_then(|profile| profile.event_broker.clone())
+        .unwrap_or_default();
     backend.install_settings_event_broker(events.clone());
-    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
-        backend.clone(),
-        llm_runtime,
-        default_model,
-    );
+    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend.clone());
     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
 
@@ -692,16 +905,40 @@ pub async fn install_desktop_remote(
         register(
             router,
             "agentPresets/list",
-            Arc::new(AgentPresetListEndpoint { registry }),
+            Arc::new(AgentPresetListEndpoint {
+                registry: registry.clone(),
+            }),
+        )?;
+        register(
+            router,
+            "agentPresets/read",
+            Arc::new(AgentPresetReadEndpoint { registry }),
         )?;
     }
     if let Some(composition) = permission_presets {
+        let service = permission_service(composition.clone(), &backend)?;
+        let approval = match profile {
+            Some(profile) => profile.approval.ok_or_else(|| {
+                anyhow::anyhow!("booted desktop permission presets require the approval service")
+            })?,
+            None => Arc::new(ApprovalService::new(
+                dsh_interaction_user_approval::units::u009c::ApprovalConfig {
+                    policy: match composition.approval_default_policy.as_deref() {
+                        Some("never") => {
+                            Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Never)
+                        }
+                        _ => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Ask),
+                    },
+                },
+            )),
+        };
+        backend
+            .install_session_permissions(service.clone(), approval)
+            .map_err(anyhow::Error::msg)?;
         register(
             router,
             "permissionPresets/catalog",
-            Arc::new(PermissionCatalogEndpoint {
-                service: permission_service(composition, backend)?,
-            }),
+            Arc::new(PermissionCatalogEndpoint { service }),
         )?;
     }
 
@@ -714,7 +951,10 @@ pub async fn install_desktop_remote(
     // left unregistered. The inventory is bounded by the dispatcher's
     // registered method set, and each registration is an Arc-owned endpoint
     // dropped with the router.
-    for endpoint in dispatcher_unary_endpoints {
+    for endpoint in dispatcher_unary_endpoints
+        .into_iter()
+        .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))
+    {
         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
             endpoint: endpoint.clone(),
             gateway: gateway.clone(),
@@ -723,6 +963,65 @@ pub async fn install_desktop_remote(
     }
 
     Ok(gateway)
+}
+
+struct ToolEventLifetime(CancelToken);
+
+impl Drop for ToolEventLifetime {
+    fn drop(&mut self) {
+        self.0.cancel("tool is no longer waiting for the Client");
+    }
+}
+
+pub(crate) fn install_desktop_tool_events(
+    tools: &ToolRegistry,
+    agents: LiveAgentRegistry,
+    plane: Arc<dsh_cordis::EventPlane>,
+) {
+    const QUESTION_EVENT: &str = "user-questions/request";
+    let waterfall = plane
+        .shared_waterfall::<WaterfallCall, Result<Option<Value>, HostWaterfallError>>(
+            QUESTION_EVENT,
+        );
+    tools.install_mirrored_event_handler(Arc::new(move |agent, signal, event, request| {
+        let waterfall = waterfall.clone();
+        let agents = agents.clone();
+        Box::pin(async move {
+            if event != QUESTION_EVENT {
+                return Ok(Value::Null);
+            }
+            if agent.is_subagent()
+                || agent.is_disposed()
+                || !agents
+                    .get(&agent.id())
+                    .is_some_and(|live| Arc::ptr_eq(&live, &agent))
+            {
+                return Err("user questions require the exact live root agent".into());
+            }
+            let Value::Object(fields) = request else {
+                return Err("invalid user question request".into());
+            };
+            let lifetime = ToolEventLifetime(CancelToken::new());
+            let subject = AgentHandle::new(agent.id().to_string(), lifetime.0.clone());
+            let call = WaterfallCall {
+                carrier_agent: Some(subject.clone()),
+                request: ForwardedWaterfallRequest {
+                    fields,
+                    agent: Some(subject),
+                    signal: None,
+                },
+            };
+            let dispatch = waterfall.dispatch(call, |_| Box::pin(async { Ok(None) }));
+            tokio::select! {
+                _ = signal.wait() => Err("question was cancelled".into()),
+                result = dispatch => Ok(match result {
+                    Ok(Some(value)) => json!({ "value": value }),
+                    Ok(None) => Value::Null,
+                    Err(error) => json!({ "error": error.to_rejection() }),
+                }),
+            }
+        })
+    }));
 }
 
 #[cfg(test)]
@@ -812,16 +1111,17 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap()
+        from_slice(&to_bytes(response.into_body(), 64 * 1024).await.unwrap()).unwrap()
     }
 
     #[tokio::test]
     async fn desktop_remote_observes_real_credential_lifecycle_through_controller() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
-            .await
-            .expect("desktop remote composition installs");
+        let gateway =
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                .await
+                .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
         let reference = "DSH_VM4REM_HOST_CONTROLLER_LANE_KEY";
         let secret = "sk-host-controller-lifecycle-proof";
@@ -841,10 +1141,26 @@ mod tests {
             json!({"configured":false,"writable":true})
         );
 
+        let surplus = unary(
+            state.clone(),
+            "credentials/set",
+            json!([reference, secret, "surplus-positional-argument"]),
+        )
+        .await;
+        assert_eq!(surplus["result"]["ok"], false);
+        assert_eq!(
+            surplus["result"]["error"]["code"], "gateway/arguments-invalid",
+            "oracle positional projection rejects arguments beyond the signature: {surplus}"
+        );
+
         let stored = unary(state.clone(), "credentials/set", json!([reference, secret])).await;
         assert_eq!(
             stored["result"]["ok"], true,
             "credentials/set failed: {stored}"
+        );
+        assert!(
+            stored["result"].get("value").is_none(),
+            "oracle void credentials/set omits the result value field: {stored}"
         );
         let stored_document = std::fs::read_to_string(root.path().join(".credentials.yaml"))
             .expect("credential set persists the local provider document");
@@ -868,6 +1184,10 @@ mod tests {
         assert_eq!(
             removed["result"]["ok"], true,
             "credentials/unset failed: {removed}"
+        );
+        assert!(
+            removed["result"].get("value").is_none(),
+            "oracle void credentials/unset omits the result value field: {removed}"
         );
         let removed_document = std::fs::read_to_string(root.path().join(".credentials.yaml"))
             .expect("credential unset persists the local provider document");
@@ -904,12 +1224,292 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn desktop_provider_settings_edit_replaces_live_model_catalog() {
+        use dsh_boot_app_boot::units::u093a::register_builtin_factories;
+        use dsh_cordis::{
+            EventPlane, EventPlaneProvider,
+            js_bridge::{DisabledJsBridge, EvalScope, JsCompatFacade},
+        };
+        use dsh_vendor_loader::units::u101b::activation::{Registry, activate_with};
+
+        let root = tempfile::tempdir().unwrap();
+        let document = root.path().join("profile").join("cordis.patch.yml");
+        std::fs::create_dir(document.parent().unwrap()).unwrap();
+        let provider_row = json!({
+            "id":"llm-pi-ai", "name":"@deepseek-ai/dsh-llm-pi-ai",
+            "config":{"providers":{"test-provider":{
+                "api":"openai-completions", "baseURL":"https://example.test/v1",
+                "models":[{"id":"m","name":"Before","contextWindow":1024,"maxTokens":128}]
+            }}}
+        });
+        let rows = vec![
+            json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+            json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+            json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
+            json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+            provider_row,
+        ];
+        let mut registry = Registry::default();
+        register_builtin_factories(&mut registry);
+        let bridge = Arc::new(DisabledJsBridge::default());
+        let scope = EvalScope::default();
+        let plane = Arc::new(EventPlane::new());
+        let profile_gateway = Arc::new(dsh_api_gateway::TypertGateway::new(
+            dsh_api_gateway::GatewayConfig::resolve(None).unwrap(),
+            Arc::new(dsh_api_gateway::admission::OwnerOnlyAccess),
+        ));
+        let plane_provider = EventPlaneProvider::new(plane);
+        let remotes =
+            dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(profile_gateway.clone());
+        let boot = activate_with(
+            rows.clone(),
+            &registry,
+            bridge.clone(),
+            scope.clone(),
+            &["llm-pi-ai".into()],
+            &[&plane_provider, &remotes],
+        )
+        .await
+        .unwrap();
+        let llm = boot.runtime.get::<LlmRuntime>("llm").unwrap();
+        let forms = crate::settings_profile::ProviderProfileSource {
+            document: document.clone(),
+            bundle_patches: vec![json!({"insert":rows})],
+            name: "desktop".into(),
+            home: root.path().into(),
+            overlays: Vec::new(),
+        }
+        .forms(&boot.runtime, &JsCompatFacade::new(bridge), &scope)
+        .await
+        .unwrap();
+        let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+            root.path(),
+            dsh_app_web::backend::BrowserBackendOptions {
+                profile_llm: Some(llm.clone()),
+                profile_settings: Some((
+                    crate::settings_profile::PROVIDER_NAMESPACES,
+                    Arc::new(forms),
+                )),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend);
+        let endpoints = dispatcher.unary_endpoints();
+        let gateway = Arc::new(TypertGatewayRuntime::new(
+            dispatcher,
+            profile_gateway.remote_event_broker(),
+        ));
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        for endpoint in endpoints {
+            register(
+                &mut router,
+                &endpoint,
+                Arc::new(GatewayEndpoint {
+                    endpoint: endpoint.clone(),
+                    gateway: gateway.clone(),
+                }),
+            )
+            .unwrap();
+        }
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+
+        let described = unary(state.clone(), "settings/describe", json!({})).await;
+        let namespaces = described["result"]["value"]["namespaces"]
+            .as_array()
+            .unwrap();
+        for ns in crate::settings_profile::PROVIDER_NAMESPACES {
+            assert!(
+                namespaces.iter().any(|row| row["ns"] == *ns),
+                "missing {ns}"
+            );
+        }
+        let deepseek_edit = unary(state.clone(), "settings/mutate", json!({
+            "ns":"llm-deepseek-api-key", "ops":[{"op":"set","path":["baseURL"],"value":"https://api.example.test"}]
+        })).await;
+        assert_eq!(deepseek_edit["result"]["ok"], true, "{deepseek_edit}");
+        assert_eq!(
+            llm.resolve_model_info("test-provider", "m", None)
+                .await
+                .unwrap()
+                .name,
+            "Before"
+        );
+        let changed = unary(state.clone(), "settings/mutate", json!({
+            "ns":"llm-pi-ai", "ops":[{"op":"set","path":["providers","test-provider","models","0","name"], "value":"After"}]
+        })).await;
+        assert_eq!(changed["result"]["ok"], true, "{changed}");
+        assert_eq!(
+            llm.resolve_model_info("test-provider", "m", None)
+                .await
+                .unwrap()
+                .name,
+            "After"
+        );
+        let saved = std::fs::read_to_string(&document).unwrap();
+        assert!(saved.contains("After"));
+        let rejected = unary(state, "settings/mutate", json!({
+            "ns":"llm-pi-ai", "ops":[{"op":"set","path":["providers","test-provider","api"], "value":"unsupported"}]
+        })).await;
+        assert_eq!(rejected["result"]["ok"], false, "{rejected}");
+        assert_eq!(std::fs::read_to_string(&document).unwrap(), saved);
+        boot.runtime.shutdown().await;
+        assert!(
+            llm.resolve_model_info("test-provider", "m", None)
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn desktop_remote_settings_writes_follow_oracle_namespace_and_path_semantics() {
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let gateway =
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                .await
+                .expect("desktop remote composition installs");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+
+        for method in ["settings/update", "settings/replace", "settings/mutate"] {
+            let args = match method {
+                "settings/update" => json!({"ns":"missing-route-audit","patch":{"value":1}}),
+                "settings/replace" => json!({"ns":"missing-route-audit","section":{"value":1}}),
+                _ => {
+                    json!({"ns":"missing-route-audit","ops":[{"op":"set","path":["value"],"value":1}]})
+                }
+            };
+            let rejected = unary(state.clone(), method, args).await;
+            assert_eq!(
+                rejected["result"]["ok"], false,
+                "{method} must reject an unknown namespace"
+            );
+            assert_eq!(rejected["result"]["error"]["code"], "settings/rejected");
+            assert_eq!(
+                rejected["result"]["error"]["message"],
+                "No configurable plugin entry \"missing-route-audit\""
+            );
+        }
+        let described = unary(state.clone(), "settings/describe", json!({})).await;
+        assert!(
+            !described.to_string().contains("missing-route-audit"),
+            "rejected writes must not auto-create namespaces: {described}"
+        );
+
+        let seed = unary(
+            state.clone(),
+            "settings/mutate",
+            json!({"ns":"ui-chat","ops":[{"op":"set","path":["list"],"value":["first","second"]}]}),
+        )
+        .await;
+        assert_eq!(
+            seed["result"]["ok"], true,
+            "seed array path write failed: {seed}"
+        );
+        let unset_index = unary(
+            state.clone(),
+            "settings/mutate",
+            json!({"ns":"ui-chat","ops":[{"op":"unset","path":["list","0"]}]}),
+        )
+        .await;
+        assert_eq!(
+            unset_index["result"]["ok"], true,
+            "oracle array-index unset must splice the element: {unset_index}"
+        );
+        assert_eq!(
+            unset_index["result"]["value"]["value"]["list"],
+            json!(["second"])
+        );
+
+        let rejected_batch = unary(
+            state.clone(),
+            "settings/mutate",
+            json!({"ns":"ui-chat","ops":[
+                {"op":"set","path":["atomicCommitProbe"],"value":true},
+                {"op":"unset","path":["list","1"]}
+            ]}),
+        )
+        .await;
+        assert_eq!(rejected_batch["result"]["ok"], false);
+        assert_eq!(
+            rejected_batch["result"]["error"]["message"],
+            "Config array index \"1\" is out of range"
+        );
+        let after_rejected_batch = unary(state.clone(), "settings/describe", json!({})).await;
+        assert!(
+            !after_rejected_batch
+                .to_string()
+                .contains("atomicCommitProbe"),
+            "oracle mutate batches commit atomically: {after_rejected_batch}"
+        );
+
+        let root_set = unary(
+            state.clone(),
+            "settings/mutate",
+            json!({"ns":"ui-chat","ops":[{"op":"set","path":[],"value":{"performanceUsage":"compact"}}]}),
+        )
+        .await;
+        assert_eq!(
+            root_set["result"]["ok"], true,
+            "oracle empty path addresses the section root: {root_set}"
+        );
+        assert_eq!(
+            root_set["result"]["value"]["value"],
+            json!({"performanceUsage":"compact"})
+        );
+
+        let reset_inherited = unary(
+            state.clone(),
+            "settings/mutate",
+            json!({"ns":"ui-chat","ops":[{"op":"unset","path":["performanceUsage"]}]}),
+        )
+        .await;
+        assert_eq!(
+            reset_inherited["result"]["value"]["value"]["performanceUsage"], "detailed",
+            "oracle object-field unset restores the inherited value: {reset_inherited}"
+        );
+
+        let replaced = unary(
+            state,
+            "settings/replace",
+            json!({"ns":"ui-chat","section":{"performanceUsage":"compact"}}),
+        )
+        .await;
+        assert_eq!(
+            replaced["result"]["ok"], true,
+            "settings/replace failed: {replaced}"
+        );
+        assert_eq!(
+            replaced["result"]["value"]["value"]["collapseTiming"], "completion",
+            "oracle replace preserves ordinary inherited config: {replaced}"
+        );
+        assert_eq!(
+            replaced["result"]["value"]["value"]["performanceUsage"],
+            "compact"
+        );
+    }
+
+    async fn create_terminal_test_session(state: Arc<HostState>, cwd: &Path) -> String {
+        let created = unary(state, "session/create", json!({"request":{"cwd":cwd}})).await;
+        assert_eq!(
+            created["result"]["ok"], true,
+            "session/create failed: {created}"
+        );
+        created["result"]["value"]["sessionId"]
+            .as_str()
+            .expect("created session ID")
+            .to_owned()
+    }
+
+    #[tokio::test]
     async fn desktop_remote_serves_settings_and_session_unary_endpoints() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
-            .await
-            .expect("desktop remote composition installs");
+        let gateway =
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                .await
+                .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
 
         let settings = unary(state.clone(), "settings/describe", json!({})).await;
@@ -954,6 +1554,26 @@ mod tests {
             event_stream.next().await.expect("ready frame")["type"],
             "ready"
         );
+
+        let credential_reference = "DSH_VM4_EVENT_PROJECTION_KEY";
+        let credential_write = unary(
+            state.clone(),
+            "credentials/set",
+            json!({"ref":credential_reference,"value":"sk-event-projection"}),
+        )
+        .await;
+        assert_eq!(
+            credential_write["result"]["ok"], true,
+            "credentials/set failed: {credential_write}"
+        );
+        let credential_event =
+            tokio::time::timeout(std::time::Duration::from_secs(2), event_stream.next())
+                .await
+                .expect("credential write publishes its reference-updated event")
+                .expect("event stream remains open");
+        assert_eq!(credential_event["type"], "emit");
+        assert_eq!(credential_event["event"], "credentials/reference-updated");
+        assert_eq!(credential_event["args"], json!([credential_reference]));
 
         let mutation = unary(
             state.clone(),
@@ -1063,7 +1683,7 @@ mod tests {
             .expect("terminal/shells returns a shell path")
             .to_owned();
 
-        let session_id = "desktop-terminal-unary-test";
+        let session_id = create_terminal_test_session(state.clone(), root.path()).await;
         let terminal_id = "desktop-terminal-unary-test";
         let created = unary(
             state.clone(),
@@ -1187,6 +1807,8 @@ mod tests {
                 shell_sandbox_mode: Some("workspace-write".into()),
                 approval_default_policy: Some("ask".into()),
             }),
+            None,
+            None,
         )
         .await
         .expect("desktop remote composition installs");
@@ -1215,7 +1837,19 @@ mod tests {
         );
         assert_eq!(agents["result"]["value"]["presets"], json!([]));
 
-        let catalog = unary(state, "permissionPresets/catalog", json!({})).await;
+        let read_missing = unary(
+            state.clone(),
+            "agentPresets/read",
+            json!({"agentPreset":"missing-preset"}),
+        )
+        .await;
+        assert_eq!(read_missing["result"]["ok"], false);
+        assert_eq!(
+            read_missing["result"]["error"]["code"], "agent-preset/not-found",
+            "agentPresets/read routes the registry's structured failure: {read_missing}"
+        );
+
+        let catalog = unary(state.clone(), "permissionPresets/catalog", json!({})).await;
         assert_eq!(
             catalog["result"]["ok"], true,
             "permissionPresets/catalog failed: {catalog}"
@@ -1235,10 +1869,50 @@ mod tests {
             catalog["result"]["value"]["defaultOptions"],
             catalog["result"]["value"]["options"]
         );
+
+        let created = unary(
+            state.clone(),
+            "session/create",
+            json!({"request":{"cwd":root.path()}}),
+        )
+        .await;
+        let id = created["result"]["value"]["sessionId"]
+            .as_str()
+            .unwrap_or_else(|| panic!("session/create failed: {created}"));
+        let request = json!({"request":{"sessionId":id}});
+        let initial = unary(state.clone(), "session/projections", request.clone()).await;
+        assert_eq!(
+            initial["result"]["value"]["values"]["permissions"]["currentValue"], "read-only",
+            "{initial}"
+        );
+        let commands = unary(state.clone(), "commands/list", json!({"agentId":id})).await;
+        assert!(
+            commands["result"]["value"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|command| command["name"] == "permission"),
+            "{commands}"
+        );
+        let switched = unary(
+            state.clone(),
+            "commands/execute",
+            json!({"agentId":id,"line":"/permission workspace-write","submittedAttachments":[]}),
+        )
+        .await;
+        assert_eq!(
+            switched["result"]["value"]["result"]["kind"], "success",
+            "{switched}"
+        );
+        let updated = unary(state, "session/projections", request).await;
+        assert_eq!(
+            updated["result"]["value"]["values"]["permissions"]["currentValue"], "workspace-write",
+            "{updated}"
+        );
     }
 
     #[tokio::test]
-    async fn desktop_remote_catalog_endpoints_expose_production_provider_models() {
+    async fn desktop_remote_catalog_endpoints_distinguish_configured_and_routable_models() {
         use dsh_boot_app_boot::units::u093a::register_core_factories;
         use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
         use dsh_vendor_loader::units::u101b::activate;
@@ -1249,9 +1923,9 @@ mod tests {
             vec![
                 json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
                 json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
-                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
+                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key","config":{"apiKeyEnv": "DSH_CATALOG_TEST_MISSING_DEEPSEEK_KEY"}}),
                 json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
-                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"NVIDIA_NIM_API_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
+                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"DSH_CATALOG_TEST_MISSING_NVIDIA_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
                 json!({"id":"agent-default-model","name":"@deepseek-ai/dsh-agent-default-model","config":{"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"}}),
             ],
             &registry,
@@ -1275,9 +1949,8 @@ mod tests {
         let default_model = boot
             .runtime
             .get::<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>(
-                "agentDefaultModel",
-            )
-            .map(|service| service.current_selection());
+            "agentDefaultModel",
+        );
 
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
@@ -1286,6 +1959,8 @@ mod tests {
             root.path(),
             Some(llm),
             default_model,
+            None,
+            None,
             None,
             None,
         )
@@ -1346,30 +2021,269 @@ mod tests {
             "NVIDIA discovery returned no catalog models: {discovered}"
         );
 
+        let discovery_rejected = unary(
+            state.clone(),
+            "llm/discoverModels",
+            json!({
+                "settingsNs":"llm-pi-ai",
+                "request":{"provider":"hand-declared-without-endpoint"}
+            }),
+        )
+        .await;
+        assert_eq!(discovery_rejected["result"]["ok"], false);
+        assert_eq!(
+            discovery_rejected["result"]["error"]["code"],
+            "llm/model-discovery-rejected"
+        );
+        assert_eq!(
+            discovery_rejected["result"]["error"]["details"],
+            json!({"settingsNs":"llm-pi-ai"}),
+            "oracle RemoteError details omit baseURL when the request omits it: {discovery_rejected}"
+        );
+
+        // DeepSeek provider adapters expose their catalogs through listModels;
+        // unlike pi-ai they do not offer draft-endpoint interrogation.
+        let deepseek_discovery = unary(
+            state.clone(),
+            "llm/discoverModels",
+            json!({
+                "settingsNs":"llm-deepseek",
+                "request":{"provider":"deepseek-official"}
+            }),
+        )
+        .await;
+        assert_eq!(deepseek_discovery["result"]["ok"], false);
+        assert!(
+            deepseek_discovery["result"]["error"]["message"]
+                .as_str()
+                .is_some_and(|message| message.contains("no model discovery is registered")),
+            "DeepSeek settings namespaces must not become pi-ai-style discovery offers: {deepseek_discovery}"
+        );
+
+        for (provider, model) in [
+            ("deepseek-official", "deepseek-flash"),
+            ("nvidia", "nvidia/nemotron-3.5-bolt-e4b"),
+        ] {
+            let configured = unary(
+                state.clone(),
+                "llm/listConfiguredModels",
+                json!({"provider": provider}),
+            )
+            .await;
+            assert_eq!(configured["result"]["ok"], true, "{configured}");
+            assert!(
+                configured["result"]["value"]
+                    .as_array()
+                    .is_some_and(|models| models.iter().any(|entry| entry["id"] == model)),
+                "configured model absent for {provider}: {configured}"
+            );
+        }
+
         let catalog = unary(state, "session/modelCatalog", json!({})).await;
         assert_eq!(
             catalog["result"]["ok"], true,
             "modelCatalog failed: {catalog}"
         );
-        let catalog_text = catalog["result"]["value"].to_string();
-        assert!(
-            catalog_text.contains("nvidia/nemotron-3.5-bolt-e4b"),
-            "configured NIM model absent: {catalog}"
+        let catalog = &catalog["result"]["value"];
+        assert_eq!(
+            catalog["default"],
+            json!({"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"})
         );
-        assert!(
-            catalog_text.contains("deepseek-flash"),
-            "production DeepSeek model absent: {catalog}"
-        );
+        assert_eq!(catalog["routableProviders"], json!([]));
+        assert_eq!(catalog["groups"], json!([]));
+        assert_eq!(catalog["failures"], json!([]));
         boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn desktop_mux_delivers_forwarded_user_questions() {
+        use std::time::Duration;
+
+        use dsh_api_remotes::units::u010b::host::ApiRemotesPlugin;
+        use dsh_cordis::{EventPlaneProvider, Runtime};
+        use futures::{SinkExt, StreamExt};
+        use tokio_tungstenite::tungstenite::Message;
+
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let plane = Arc::new(dsh_cordis::EventPlane::new());
+        let profile_gateway = Arc::new(dsh_api_gateway::TypertGateway::new(
+            dsh_api_gateway::GatewayConfig::resolve(None).unwrap(),
+            Arc::new(dsh_api_gateway::admission::OwnerOnlyAccess),
+        ));
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&EventPlaneProvider::new(plane.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&ApiRemotesPlugin::new(profile_gateway.clone()))
+            .await
+            .unwrap();
+        let gateway = install_desktop_remote(
+            &mut router,
+            root.path(),
+            None,
+            None,
+            Some(Arc::new(AgentPresetRegistry::new(
+                Arc::new(UnusedPresetMounter),
+                "standard".into(),
+                None,
+            ))),
+            None,
+            None,
+            Some(DesktopProfileRuntime {
+                tools: Arc::new(ToolRegistry::new()),
+                agents: LiveAgentRegistry::default(),
+                commands: Arc::new(CommandRuntime::new()),
+                approval: None,
+                event_broker: Some(profile_gateway.remote_event_broker()),
+                provider_settings: None,
+            }),
+        )
+        .await
+        .expect("desktop remote composition installs");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let server = tokio::spawn(dsh_host::serve_until(
+            dsh_host::HostOptions::desktop(),
+            state.clone(),
+            async move {
+                let _ = stopped.await;
+            },
+        ));
+        let deadline = Duration::from_secs(5);
+        let address = tokio::time::timeout(deadline, state.lifecycle().ready())
+            .await
+            .expect("host becomes ready")
+            .expect("host listens");
+        let (mut socket, _) = tokio::time::timeout(
+            deadline,
+            tokio_tungstenite::connect_async(format!("ws://{address}/api/remote.mux")),
+        )
+        .await
+        .expect("desktop mux upgrade completes")
+        .expect("desktop mux upgrade succeeds");
+        socket
+            .send(Message::Text(
+                json!({
+                    "type": "open",
+                    "streamId": "questions",
+                    "endpoint": "$events",
+                    "payload": {"args": {}},
+                })
+                .to_string()
+                .into(),
+            ))
+            .await
+            .unwrap();
+        let read_frame = async |socket: &mut tokio_tungstenite::WebSocketStream<
+            tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+        >| {
+            loop {
+                match socket.next().await.expect("mux remains open").unwrap() {
+                    Message::Text(text) => break serde_json::from_str::<Value>(&text).unwrap(),
+                    Message::Ping(_) | Message::Pong(_) => {}
+                    other => panic!("unexpected mux message: {other:?}"),
+                }
+            }
+        };
+        let ready = tokio::time::timeout(deadline, read_frame(&mut socket))
+            .await
+            .expect("event stream readiness");
+        assert_eq!(ready["type"], "item", "{ready}");
+        assert_eq!(ready["streamId"], "questions");
+        assert_eq!(ready["value"]["type"], "ready", "{ready}");
+        assert!(
+            gateway.has_live_client(),
+            "mux client can answer waterfalls"
+        );
+        assert!(
+            profile_gateway.has_live_client(),
+            "profile broker sees the desktop client"
+        );
+
+        let event = "user-questions/request";
+        let request = json!({
+            "callId": "question-call-1",
+            "questions": [{"question": "Which label?", "options": [{"label": "Alpha"}]}],
+        });
+        let agent = AgentHandle::new("question-agent-1", CancelToken::new());
+        let waterfall = plane
+            .shared_waterfall::<WaterfallCall, Result<Option<Value>, HostWaterfallError>>(event);
+        let dispatch = waterfall.dispatch(
+            WaterfallCall {
+                carrier_agent: Some(agent.clone()),
+                request: ForwardedWaterfallRequest {
+                    fields: request.as_object().unwrap().clone(),
+                    agent: Some(agent),
+                    signal: None,
+                },
+            },
+            |_| Box::pin(async { Ok(None) }),
+        );
+        tokio::pin!(dispatch);
+        let frame = tokio::time::timeout(deadline, async {
+            tokio::select! {
+                frame = read_frame(&mut socket) => frame,
+                result = &mut dispatch => panic!("waterfall settled before delivery: {result:?}"),
+            }
+        })
+        .await
+        .unwrap_or_else(|_| {
+            panic!(
+                "question did not reach mux: live_client={}, pending={:?}",
+                gateway.has_live_client(),
+                gateway.pending_remote_events()
+            )
+        });
+        assert_eq!(frame["type"], "item", "{frame}");
+        assert_eq!(frame["streamId"], "questions");
+        let question = &frame["value"];
+        assert_eq!(question["type"], "waterfall", "{frame}");
+        assert_eq!(question["event"], event);
+        assert_eq!(question["agentId"], "question-agent-1");
+        assert_eq!(question["request"], request);
+        let event_id = question["eventId"].as_str().expect("broker event id");
+        assert!(!event_id.is_empty());
+        let answer = json!({"answers": [{"selected": ["Alpha"]}]});
+        let result = unary(
+            state,
+            "$events/result",
+            json!({
+                "clientId": ready["value"]["clientId"],
+                "eventId": event_id,
+                "outcome": {"kind": "result", "value": answer},
+            }),
+        )
+        .await;
+        assert_eq!(result["result"]["ok"], true, "{result}");
+        assert_eq!(
+            tokio::time::timeout(deadline, dispatch)
+                .await
+                .unwrap()
+                .unwrap(),
+            Some(answer)
+        );
+        socket.close(None).await.unwrap();
+        drop(socket);
+        stop.send(()).unwrap();
+        tokio::time::timeout(deadline, server)
+            .await
+            .expect("host stops")
+            .unwrap()
+            .unwrap();
+        runtime.shutdown().await;
     }
 
     #[tokio::test]
     async fn desktop_remote_accepts_remote_mux_websocket_upgrade() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
-            .await
-            .expect("desktop remote composition installs");
+        let gateway =
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                .await
+                .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let server = tokio::spawn(dsh_host::serve_until(
@@ -1492,9 +2406,10 @@ mod tests {
     async fn desktop_remote_terminal_create_attach_input_and_close() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
-            .await
-            .expect("desktop remote composition installs");
+        let gateway =
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                .await
+                .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let server = tokio::spawn(dsh_host::serve_until(
@@ -1506,7 +2421,7 @@ mod tests {
         ));
         let address = state.lifecycle().ready().await.expect("host listens");
 
-        let session_id = "desktop-terminal-mux-test";
+        let session_id = create_terminal_test_session(state.clone(), root.path()).await;
         let terminal_id = "desktop-terminal-mux-test";
         let shells = unary(
             state.clone(),
@@ -1935,17 +2850,24 @@ mod tests {
     async fn desktop_remote_router_covers_every_dispatcher_unary_endpoint() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
-            .await
-            .expect("desktop remote composition installs");
+        let gateway =
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                .await
+                .expect("desktop remote composition installs");
         let _state = Arc::new(HostState::new(router.with_gateway(gateway)));
 
         // Recompose the inventory independently so this test detects drift in
         // either direction instead of trivially mirroring the install path.
         let inventory_root = tempfile::tempdir().unwrap();
-        let inventory_backend = dsh_app_web::backend::BrowserBackend::open(inventory_root.path())
-            .await
-            .expect("inventory backend opens");
+        let inventory_backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+            inventory_root.path(),
+            dsh_app_web::backend::BrowserBackendOptions {
+                compose_plugin_manager: false,
+                ..dsh_app_web::backend::BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .expect("inventory backend opens");
         let inventory = dsh_app_web::backend::compose_dispatcher_with_backend(inventory_backend)
             .unary_endpoints();
         assert!(
@@ -1957,10 +2879,18 @@ mod tests {
         // structurally through a fresh router installed the same way.
         let mut probe = RpcRouter::new(Arc::new(Admit));
         let probe_root = tempfile::tempdir().unwrap();
-        let probe_gateway =
-            install_desktop_remote(&mut probe, probe_root.path(), None, None, None, None)
-                .await
-                .expect("probe desktop remote composition installs");
+        let probe_gateway = install_desktop_remote(
+            &mut probe,
+            probe_root.path(),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("probe desktop remote composition installs");
         drop(probe_gateway);
         let missing: Vec<&String> = inventory
             .iter()
@@ -1969,6 +2899,10 @@ mod tests {
         assert!(
             missing.is_empty(),
             "desktop router is missing dispatcher-implemented unary routes: {missing:?}"
+        );
+        assert!(
+            !probe.has_endpoint("workspace/state"),
+            "workspace/state is not in the oracle workspace unary surface"
         );
 
         // Oracle anchor: the desktop client names these unary endpoints
@@ -1989,12 +2923,14 @@ mod tests {
             "session/search",
             "session/projections",
             "session/modelCatalog",
+            "session/selectModel",
             "session/updateQueue",
             "workspace/initializeDefault",
-            "workspace/state",
             "workspace/create",
             "workspace/rename",
             "workspace/delete",
+            "workspace/insertBefore",
+            "workspace/insertSessionBefore",
             "workspace/archiveSession",
             "workspace/unarchiveSession",
             "workspace/pinSession",
@@ -2045,9 +2981,10 @@ mod tests {
     async fn desktop_remote_commands_list_serves_the_session_command_catalog() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
-            .await
-            .expect("desktop remote composition installs");
+        let gateway =
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                .await
+                .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
 
         let project = root.path().join("project");

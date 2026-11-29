@@ -963,4 +963,142 @@ mod tests {
         set_approval_policy_untrusted(&session, "never").unwrap();
         assert_eq!(session.events_of_kind("approval/policy").len(), 1);
     }
+
+    /// Every closed outcome reaches the durable log with its exact wire
+    /// spelling, exactly once, paired to its ask by id, in ask-then-decide
+    /// commit order. This is the parity matrix for the oracle's
+    /// request/allow/reject/cancel/unavailable audit contract.
+    #[tokio::test]
+    async fn audit_matrix_records_exact_outcome_spellings_in_commit_order() {
+        // allowed-once: an answerer grants.
+        let service = ApprovalService::default();
+        let agent = TestAgent::new(true);
+        let dyn_agent = as_dyn(agent.clone());
+        let _keep = service.answerers().register(
+            None,
+            false,
+            immediate_answerer(ApprovalOutcome::AllowedOnce),
+        );
+        service
+            .request(ApprovalRequest::new(dyn_agent.clone(), "echo"))
+            .await
+            .unwrap();
+        assert_audit_pair(&agent.session, "allowed-once");
+
+        // rejected: the unbypassable never policy.
+        let rejecting = TestAgent::new(true);
+        set_approval_policy(rejecting.session.as_ref(), ApprovalPolicy::Never).unwrap();
+        service
+            .request(ApprovalRequest::new(as_dyn(rejecting.clone()), "echo"))
+            .await
+            .unwrap();
+        assert_audit_pair(&rejecting.session, "rejected");
+
+        // cancelled: an already-aborted signal.
+        let cancelled = TestAgent::new(true);
+        let token = CancellationToken::new();
+        token.cancel();
+        service
+            .request(ApprovalRequest::new(as_dyn(cancelled.clone()), "echo").with_signal(token))
+            .await
+            .unwrap();
+        assert_audit_pair(&cancelled.session, "cancelled");
+
+        // unavailable: no answerer on an isolated service.
+        let isolated = ApprovalService::default();
+        let lonely = TestAgent::new(true);
+        isolated
+            .request(ApprovalRequest::new(as_dyn(lonely.clone()), "echo"))
+            .await
+            .unwrap();
+        assert_audit_pair(&lonely.session, "unavailable");
+    }
+
+    fn assert_audit_pair(session: &MemoryApprovalSession, outcome: &str) {
+        let events = session.snapshot_events();
+        let audit_positions: Vec<(usize, &str)> = events
+            .iter()
+            .enumerate()
+            .filter_map(|(index, event)| {
+                event
+                    .kind
+                    .starts_with("approval/")
+                    .then_some((index, event.kind.as_str()))
+            })
+            .collect();
+        // The pair is committed in order and no other approval events exist;
+        // policy events are excluded by matching only the audit kinds.
+        let pair: Vec<(usize, &str)> = audit_positions
+            .into_iter()
+            .filter(|(_, kind)| *kind == "approval/asked" || *kind == "approval/decided")
+            .collect();
+        assert_eq!(pair.len(), 2);
+        assert_eq!(pair[0].1, "approval/asked");
+        assert_eq!(pair[1].1, "approval/decided");
+        assert!(pair[0].0 < pair[1].0);
+        let asked = &events[pair[0].0].data;
+        let decided = &events[pair[1].0].data;
+        assert_eq!(decided["id"], asked["id"]);
+        assert_eq!(decided["outcome"], serde_json::json!(outcome));
+        let mut decided_keys: Vec<_> = decided
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        decided_keys.sort();
+        assert_eq!(decided_keys, ["id", "outcome"]);
+    }
+
+    /// The oracle declares `displayReason` presentation-only: it must never
+    /// reach the durable audit events even when the asker supplies one.
+    #[tokio::test]
+    async fn display_reason_is_never_persisted_in_audit_events() {
+        let service = ApprovalService::default();
+        let agent = TestAgent::new(true);
+        service
+            .request(
+                ApprovalRequest::new(as_dyn(agent.clone()), "echo").with_display_reason(
+                    crate::units::u009c::types::DisplayReason::english("localized prompt text"),
+                ),
+            )
+            .await
+            .unwrap();
+        for event in agent.session.snapshot_events() {
+            if event.kind.starts_with("approval/") {
+                assert!(
+                    !event
+                        .data
+                        .as_object()
+                        .unwrap()
+                        .contains_key("displayReason"),
+                    "{} must not persist displayReason: {}",
+                    event.kind,
+                    event.data
+                );
+            }
+        }
+    }
+
+    /// The durable policy override wire shape: bare `{"policy":...}` for a
+    /// runtime switch, plus the exact `delegation` source marker spelling when
+    /// seeded into a child session.
+    #[test]
+    fn policy_event_wire_shape_with_and_without_delegation_source() {
+        let session = MemoryApprovalSession::new();
+        set_approval_policy(&session, ApprovalPolicy::Ask).unwrap();
+        set_approval_policy_with_source(
+            &session,
+            ApprovalPolicy::Never,
+            Some(crate::units::u009c::types::ApprovalPolicySource::Delegation),
+        )
+        .unwrap();
+        let events = session.events_of_kind("approval/policy");
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].data, serde_json::json!({"policy":"ask"}));
+        assert_eq!(
+            events[1].data,
+            serde_json::json!({"policy":"never","source":"delegation"})
+        );
+    }
 }

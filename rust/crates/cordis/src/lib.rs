@@ -8,7 +8,10 @@ use std::{
     future::Future,
     panic::AssertUnwindSafe,
     pin::Pin,
-    sync::{Arc, Mutex, Weak},
+    sync::{
+        Arc, Mutex, Weak,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 pub mod events;
@@ -95,6 +98,7 @@ pub struct Context {
     effects: OwnedEffects,
     cancellation: Cancellation,
     scope: u64,
+    next_scope: Arc<AtomicU64>,
 }
 
 /// A weak live-service lookup surface for plugin-owned operation closures.
@@ -126,6 +130,16 @@ impl WeakServices {
 }
 
 impl Context {
+    /// Create an independently disposable activation group in this service realm.
+    /// The caller must shut it down before its parent activation ends.
+    pub fn child_runtime(&self) -> Runtime {
+        Runtime {
+            services: self.services.clone(),
+            activations: Vec::new(),
+            next_scope: self.next_scope.clone(),
+        }
+    }
+
     /// Downgrade the live service view for late dynamic lookups. The result is
     /// cheap to clone and intentionally cannot keep the activation alive.
     pub fn weak_services(&self) -> WeakServices {
@@ -311,7 +325,7 @@ impl Activation {
 pub struct Runtime {
     services: Arc<Services>,
     activations: Vec<Activation>,
-    next_scope: u64,
+    next_scope: Arc<AtomicU64>,
 }
 
 impl Default for Runtime {
@@ -320,7 +334,7 @@ impl Default for Runtime {
             services: Arc::new(Mutex::new(HashMap::new())),
             activations: Vec::new(),
             // Zero is reserved for the host/root fiber in the TypeScript runtime.
-            next_scope: 1,
+            next_scope: Arc::new(AtomicU64::new(1)),
         }
     }
 }
@@ -379,16 +393,33 @@ impl Runtime {
     pub async fn mount<P: Plugin + ?Sized>(&mut self, plugin: &P) -> anyhow::Result<()> {
         let (cancel, cancellation) = watch::channel(false);
         let effects = Arc::new(Mutex::new(Some(EffectBag::default())));
-        let scope = self.next_scope;
-        self.next_scope += 1;
+        let scope = self.next_scope.fetch_add(1, Ordering::Relaxed);
         let ctx = Context {
             services: self.services.clone(),
             effects: effects.clone(),
             cancellation: Cancellation(cancellation),
             scope,
+            next_scope: self.next_scope.clone(),
         };
         self.activations.push(Activation { effects, cancel });
-        if let Err(error) = plugin.apply(&ctx).await {
+        // Cordis isolates a throwing/rejecting plugin body to that fiber. A
+        // Rust panic is the equivalent activation failure: unwind it here so
+        // one plugin cannot abort the host or prevent independent activations.
+        let outcome = AssertUnwindSafe(plugin.apply(&ctx)).catch_unwind().await;
+        let result = match outcome {
+            Ok(result) => result,
+            Err(payload) => {
+                let message = if let Some(message) = payload.downcast_ref::<&str>() {
+                    (*message).to_owned()
+                } else if let Some(message) = payload.downcast_ref::<String>() {
+                    message.clone()
+                } else {
+                    "unknown panic payload".to_owned()
+                };
+                Err(anyhow::anyhow!("plugin apply panicked: {message}"))
+            }
+        };
+        if let Err(error) = result {
             self.activations
                 .pop()
                 .expect("activation just installed")
@@ -452,6 +483,40 @@ mod tests {
             anyhow::ensure!(!self.fail, "activation rejected");
             Ok(())
         }
+    }
+
+    struct PanicAfterEffect {
+        log: Arc<Mutex<Vec<&'static str>>>,
+    }
+
+    #[async_trait]
+    impl Plugin for PanicAfterEffect {
+        fn name(&self) -> &'static str {
+            "panic-after-effect"
+        }
+        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+            let log = self.log.clone();
+            ctx.effect(move || async move {
+                log.lock().unwrap().push("rollback-panic");
+            })?;
+            panic!("activation boom");
+        }
+    }
+
+    #[tokio::test]
+    async fn panicking_activation_rolls_back_then_runtime_accepts_later_plugins() {
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let mut runtime = Runtime::new();
+        assert!(
+            runtime
+                .mount(&PanicAfterEffect { log: log.clone() })
+                .await
+                .is_err()
+        );
+        assert_eq!(*log.lock().unwrap(), ["rollback-panic"]);
+        runtime.mount(&Provider).await.unwrap();
+        assert_eq!(*runtime.get::<u32>("data").unwrap(), 7);
+        runtime.shutdown().await;
     }
 
     #[tokio::test]

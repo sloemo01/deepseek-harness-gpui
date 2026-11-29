@@ -6,7 +6,9 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-deliverables-workspace-changes = { path = "../../deliverables/workspace-changes" }
 dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
 dsh-api-gateway = { path = "../gateway" }
 dsh-core = { path = "../../core" }
 dsh-core-agent = { path = "../../core/agent" }
@@ -25,6 +27,8 @@ tokio-util = "0.7"
 dsh-fs-fs = { path = "../../fs/fs" }
 dsh-preset-agent-preset-registry = { path = "../../preset/agent-preset-registry" }
 dsh-session-session-projection = { path = "../../session/session-projection" }
+dsh-session-session-title = { path = "../../session/session-title" }
+dsh-session-session-title-first-prompt-llm = { path = "../../session/session-title-first-prompt-llm" }
 serde.workspace = true
 serde_json.workspace = true
 async-trait.workspace = true
@@ -35,5 +39,4 @@ chrono.workspace = true
 base64 = "0.22"
 rand = "0.9"
 [dev-dependencies]
-dsh-cordis = { path = "../../cordis" }
 dsh-session-session-persistence-jsonl = { path = "../../session/session-persistence-jsonl" }

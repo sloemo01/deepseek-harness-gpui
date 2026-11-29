@@ -250,6 +250,23 @@ pub fn result_reply(
         _ => return None,
     };
     let text = content_text_of_single_block(result)?;
+    let call_id = match event_type {
+        "tool/result" => string_field(result.get("source")?, "callId")?,
+        "tool/ptc-dispatch" => string_field(data, "subCallId")?,
+        _ => unreachable!(),
+    };
+    Some(QuestionReplyState {
+        seq: u64_field(event, "seq")?,
+        data: settled_reply_data(questions, text, call_id, u64_field(event, "time")?)?,
+    })
+}
+
+pub fn settled_reply_data(
+    questions: &[QuestionReplyQuestion],
+    text: &str,
+    call_id: &str,
+    time: u64,
+) -> Option<QuestionReplyData> {
     let value = json_record(text)?;
     if value.get("pending").and_then(Value::as_bool) == Some(true) {
         return None;
@@ -291,21 +308,13 @@ pub fn result_reply(
             custom: string_field(answer, "custom").map(str::to_owned),
         });
     }
-    let call_id = match event_type {
-        "tool/result" => string_field(data.get("message")?.get("source")?, "callId")?,
-        "tool/ptc-dispatch" => string_field(data, "subCallId")?,
-        _ => unreachable!(),
-    };
-    Some(QuestionReplyState {
-        seq: u64_field(event, "seq")?,
-        data: QuestionReplyData {
-            call_id: call_id.to_owned(),
-            outcome: "answered".to_owned(),
-            questions: questions.to_vec(),
-            answers,
-            text: text.to_owned(),
-            time: u64_field(event, "time")?,
-        },
+    Some(QuestionReplyData {
+        call_id: call_id.to_owned(),
+        outcome: "answered".to_owned(),
+        questions: questions.to_vec(),
+        answers,
+        text: text.to_owned(),
+        time,
     })
 }
 

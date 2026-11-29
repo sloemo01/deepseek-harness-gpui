@@ -1,7 +1,7 @@
 //! Persona overrides composed as scoped system prompt sections.
 
 use dsh_cordis::{Context, Plugin};
-use dsh_core_scope::units::u041a::ScopeKey;
+use dsh_core_scope::units::u041a::{PRESET_REGISTRATION_SCOPE_SERVICE, ScopeKey};
 use dsh_core_system_prompt::units::u042a::{ContributionText, PromptSection, SystemPrompt};
 use dsh_prelude::{
     anyhow::{Result, anyhow},
@@ -271,10 +271,13 @@ pub fn apply_with_registry(
 ///
 /// This is the Rust counterpart of the TypeScript function-plugin `apply`
 /// export: rows reach the production system-prompt service through
-/// [`SystemPromptRegistryAdapter`]. Scoped mounting uses [`apply_with_scope`]
-/// until the Rust fiber carries scope identity on the context.
+/// [`SystemPromptRegistryAdapter`].
 pub fn apply(ctx: &Context, config: &Config) -> Result<()> {
-    apply_with_scope(ctx, config, None)
+    let scope = ctx
+        .get::<ScopeKey>(PRESET_REGISTRATION_SCOPE_SERVICE)
+        .as_deref()
+        .copied();
+    apply_with_scope(ctx, config, scope)
 }
 
 /// [`apply`] with an explicit registration scope.
@@ -855,17 +858,35 @@ mod tests {
                 }
             }
             runtime.mount(&Deployment).await.unwrap();
+            struct RoutingScope(ScopeKey);
+            #[async_trait]
+            impl Plugin for RoutingScope {
+                fn name(&self) -> &'static str {
+                    "persona-test-routing-scope"
+                }
+                async fn apply(&self, ctx: &Context) -> Result<()> {
+                    ctx.provide(PRESET_REGISTRATION_SCOPE_SERVICE, Arc::new(self.0))?;
+                    Ok(())
+                }
+            }
             let scope = ScopeKey::new();
+            let agent = ScopeKey::new();
+            let _parent = service
+                .scope_graph()
+                .bind_scope_parent(agent, scope)
+                .unwrap();
+            runtime.mount(&RoutingScope(scope)).await.unwrap();
             runtime
-                .mount(&ProductionRow(
-                    persona_config("scoped persona", None),
-                    Some(scope),
-                ))
+                .mount(&Persona(persona_config("scoped persona", None)))
                 .await
                 .unwrap();
             use dsh_core_system_prompt::units::u042a::render_prompt;
             assert_eq!(
                 render_prompt(&service.assemble(Some(scope)).unwrap()).unwrap(),
+                "scoped persona"
+            );
+            assert_eq!(
+                render_prompt(&service.assemble(Some(agent)).unwrap()).unwrap(),
                 "scoped persona"
             );
             assert_eq!(

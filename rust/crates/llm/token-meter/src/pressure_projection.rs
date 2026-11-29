@@ -42,7 +42,21 @@ pub const CONTEXT_PRESSURE_PROJECTION_KEY: &str = "contextPressure";
 pub const CONTEXT_PRESSURE_STATE_VERSION: u32 = 6;
 
 fn nonneg_int(value: &Value) -> Option<u64> {
-    value.as_u64()
+    // Every JSON number is one JavaScript double in the oracle. Reading through
+    // f64 accepts integral spellings such as `100.0` and preserves the same
+    // rounding for integer spellings above 2^53 before this port's u64 storage.
+    let number = value.as_f64()?;
+    (number.is_finite() && number.fract() == 0.0 && number >= 0.0 && number <= u64::MAX as f64)
+        .then_some(number as u64)
+}
+
+fn int_i64(value: &Value) -> Option<i64> {
+    let number = value.as_f64()?;
+    (number.is_finite()
+        && number.fract() == 0.0
+        && number >= i64::MIN as f64
+        && number <= i64::MAX as f64)
+        .then_some(number as i64)
 }
 
 fn is_object_with_keys_within(value: &Value, allowed: &[&str]) -> bool {
@@ -65,13 +79,10 @@ impl PressureState {
     fn from_json(state: &Value) -> Self {
         let claim = state.get("claim").and_then(ShadowPriceClaim::from_json);
         Self {
-            context_window: state.get("contextWindow").and_then(Value::as_u64),
-            pressure_tokens: state.get("pressureTokens").and_then(Value::as_u64),
-            surface_tokens: state
-                .get("surfaceTokens")
-                .and_then(Value::as_i64)
-                .unwrap_or(0),
-            sampled_surface_tokens: state.get("sampledSurfaceTokens").and_then(Value::as_i64),
+            context_window: state.get("contextWindow").and_then(nonneg_int),
+            pressure_tokens: state.get("pressureTokens").and_then(nonneg_int),
+            surface_tokens: state.get("surfaceTokens").and_then(int_i64).unwrap_or(0),
+            sampled_surface_tokens: state.get("sampledSurfaceTokens").and_then(int_i64),
             claim,
         }
     }
@@ -139,14 +150,13 @@ impl ContextPressureProjectionUnit {
         let fold = fold_surface_projection(before.claim.as_ref(), event)?;
         let mut next = before;
         if event.kind == "request/context" {
-            let context_window = event.data.get("contextWindow").and_then(Value::as_u64);
+            let context_window = event.data.get("contextWindow").and_then(nonneg_int);
             if context_window != next.context_window {
                 next.context_window = context_window;
             }
         }
         if let Some(usage) = usage_of(event) {
-            let pressure_tokens =
-                usage.uncached_input_tokens + usage.cache_read_tokens + usage.cache_write_tokens;
+            let pressure_tokens = usage.prompt_side_tokens();
             let sampled_matches = next.sampled_surface_tokens == Some(next.surface_tokens);
             if next.pressure_tokens != Some(pressure_tokens) || !sampled_matches {
                 next.pressure_tokens = Some(pressure_tokens);
@@ -188,7 +198,7 @@ impl ContextPressureProjectionUnit {
             return false;
         }
         if let Some(context_window) = state.get("contextWindow") {
-            if context_window.as_u64().is_none_or(|value| value == 0) {
+            if nonneg_int(context_window).is_none_or(|value| value == 0) {
                 return false;
             }
         }
@@ -223,8 +233,14 @@ impl ContextPressureProjectionUnit {
         if let Some(pressure_tokens) = parsed.pressure_tokens {
             view.insert("pressureTokens".to_owned(), json!(pressure_tokens));
             if let Some(sampled) = parsed.sampled_surface_tokens {
-                let projected = pressure_tokens as i64 + parsed.surface_tokens - sampled;
-                view.insert("projectedTokens".to_owned(), json!(projected.max(0)));
+                let projected =
+                    pressure_tokens as f64 + parsed.surface_tokens as f64 - sampled as f64;
+                let projected = if projected.is_sign_negative() {
+                    0
+                } else {
+                    projected as u64
+                };
+                view.insert("projectedTokens".to_owned(), json!(projected));
             }
         }
         Some(Value::Object(view))
@@ -238,7 +254,7 @@ impl ContextPressureProjectionUnit {
             return false;
         }
         if let Some(context_window) = view.get("contextWindow") {
-            if context_window.as_u64().is_none_or(|value| value == 0) {
+            if nonneg_int(context_window).is_none_or(|value| value == 0) {
                 return false;
             }
         }
@@ -397,6 +413,43 @@ mod tests {
         assert_eq!(
             unit.wire_view(&state),
             Some(json!({ "pressureTokens": 125, "projectedTokens": 125 }))
+        );
+    }
+
+    #[test]
+    fn pressure_uses_oracle_number_spellings_and_double_rounding() {
+        let unit = ContextPressureProjectionUnit::new();
+        let decimal_capacity = event(
+            0,
+            "request/context",
+            json!({ "provider": "mock", "model": "small", "contextWindow": 64_000.0 }),
+            None,
+        );
+        let large_sample = event(
+            1,
+            "assistant/attempt",
+            json!({
+                "turn": 1,
+                "step": 1,
+                "stream": [{
+                    "type": "chunk",
+                    "chunk": { "type": "usage", "usage": {
+                        "inputTokens": 9007199254740993_u64,
+                        "outputTokens": 0,
+                        "cacheReadTokens": 1,
+                    } },
+                }],
+            }),
+            None,
+        );
+        let state = apply_all(&unit, &[decimal_capacity, large_sample]);
+        let view = unit.wire_view(&state).unwrap();
+        assert_eq!(view.get("contextWindow"), Some(&json!(64_000)));
+        // JSON.parse rounds 2^53 + 1 down to 2^53, and adding the one-token
+        // cache read rounds back to 2^53 in JavaScript double arithmetic.
+        assert_eq!(
+            view.get("pressureTokens"),
+            Some(&json!(9_007_199_254_740_992_u64))
         );
     }
 

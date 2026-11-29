@@ -8,7 +8,7 @@
 //! the consumer drops it, which is also the consumer-stopped-early cancellation
 //! path.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_stream::stream;
@@ -22,7 +22,9 @@ use dsh_llm_llm::units::u085a::{FinishReason, LlmError, LlmFailure, StreamChunk}
 use crate::units::u084a::adapter::{PiAiRuntime, PiAiStreamOptions};
 use crate::units::u084a::model::PiAiModel;
 use crate::units::u084c::auth::PiAiAuthResolver;
-use crate::units::u084c::pi::{PiAssistantContent, PiAssistantMessage, PiCost, PiMessage, PiUsage};
+use crate::units::u084c::pi::{
+    PiAssistantContent, PiAssistantMessage, PiContext, PiCost, PiMessage, PiUsage,
+};
 use crate::units::u084c::prefix_binding::PrefixBoundContext;
 use crate::units::u084c::stream::PiStreamTranslator;
 
@@ -134,6 +136,10 @@ struct OpenAiCompat {
     max_tokens_field: &'static str,
     requires_tool_result_name: bool,
     requires_reasoning_content_on_assistant_messages: bool,
+    thinking_format: String,
+    supports_strict_mode: bool,
+    supports_mid_convo_system_messages: bool,
+    supports_mid_convo_tool_additions: bool,
 }
 
 fn compat_bool(model: &PiAiModel, key: &str, default: bool) -> bool {
@@ -212,6 +218,23 @@ fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
             "requiresReasoningContentOnAssistantMessages",
             deepseek,
         ),
+        thinking_format: model
+            .compat()
+            .and_then(|compat| compat.get("thinkingFormat"))
+            .and_then(Value::as_str)
+            .unwrap_or(if deepseek { "deepseek" } else { "openai" })
+            .to_owned(),
+        supports_strict_mode: compat_bool(model, "supportsStrictMode", false),
+        supports_mid_convo_system_messages: compat_bool(
+            model,
+            "supportsMidConvoSystemMessages",
+            false,
+        ),
+        supports_mid_convo_tool_additions: compat_bool(
+            model,
+            "supportsMidConvoToolAdditions",
+            false,
+        ),
     }
 }
 
@@ -258,6 +281,7 @@ enum OpenBlock {
         name: String,
         partial_args: String,
         stream_index: Option<usize>,
+        thought_signature: Option<String>,
     },
 }
 
@@ -274,6 +298,12 @@ pub struct OpenAiCompletionsAssembler {
     finished: bool,
     cost: Option<Value>,
     translator: PiStreamTranslator,
+    caller_signal: Option<CancellationToken>,
+    /// Oracle tool-call correlation aliases. Entries are per response only and
+    /// are dropped with the assembler; no unbounded cross-stream cache exists.
+    tool_blocks_by_index: HashMap<usize, usize>,
+    tool_blocks_by_id: HashMap<String, usize>,
+    trailing_error: Option<LlmError>,
 }
 
 impl OpenAiCompletionsAssembler {
@@ -293,10 +323,14 @@ impl OpenAiCompletionsAssembler {
             cost: model.cost().cloned(),
             translator: PiStreamTranslator::new(
                 model.context_window.map(|window| window as u64),
-                caller_signal,
+                caller_signal.clone(),
                 requested_model,
                 prefix_digest,
             ),
+            caller_signal,
+            tool_blocks_by_index: HashMap::new(),
+            tool_blocks_by_id: HashMap::new(),
+            trailing_error: None,
         }
     }
 
@@ -306,6 +340,9 @@ impl OpenAiCompletionsAssembler {
 
     fn translate(&mut self, event: Value) -> Result<Vec<StreamChunk>, LlmError> {
         let translated = self.translator.process(&event)?;
+        if let Some(error) = translated.trailing_error {
+            self.trailing_error = Some(error);
+        }
         Ok(translated.chunks)
     }
 
@@ -372,24 +409,6 @@ impl OpenAiCompletionsAssembler {
             .and_then(Value::as_u64)
             .map(|index| index as usize);
         let id = call.get("id").and_then(Value::as_str).unwrap_or_default();
-        if let Some((index, _)) = self
-            .blocks
-            .iter()
-            .enumerate()
-            .find(|(_, block)| match block {
-                OpenBlock::Tool {
-                    stream_index: existing,
-                    id: existing_id,
-                    ..
-                } => {
-                    stream_index.is_some_and(|index| *existing == Some(index))
-                        || (!id.is_empty() && existing_id == id)
-                }
-                _ => false,
-            })
-        {
-            return Ok((index, Vec::new()));
-        }
         let name = call
             .get("function")
             .and_then(|function| function.get("name"))
@@ -397,13 +416,62 @@ impl OpenAiCompletionsAssembler {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned();
+        let thought_signature = call
+            .pointer("/extra_content/google/thought_signature")
+            .and_then(Value::as_str)
+            .filter(|signature| !signature.is_empty())
+            .map(str::to_owned);
+        let existing = stream_index
+            .and_then(|index| self.tool_blocks_by_index.get(&index).copied())
+            .or_else(|| {
+                (!id.is_empty())
+                    .then(|| self.tool_blocks_by_id.get(id).copied())
+                    .flatten()
+            });
+        if let Some(index) = existing {
+            let mut bind_stream_index = None;
+            if let Some(OpenBlock::Tool {
+                stream_index: block_stream_index,
+                name: block_name,
+                thought_signature: block_thought_signature,
+                ..
+            }) = self.blocks.get_mut(index)
+            {
+                if block_stream_index.is_none() {
+                    if let Some(stream_index) = stream_index {
+                        *block_stream_index = Some(stream_index);
+                        bind_stream_index = Some(stream_index);
+                    }
+                }
+                if block_name.is_empty() && !name.is_empty() {
+                    *block_name = name.clone();
+                }
+                if let Some(signature) = thought_signature {
+                    *block_thought_signature = Some(signature);
+                }
+            }
+            if let Some(stream_index) = bind_stream_index {
+                self.tool_blocks_by_index.insert(stream_index, index);
+            }
+            if !id.is_empty() {
+                self.tool_blocks_by_id.insert(id.to_owned(), index);
+            }
+            return Ok((index, Vec::new()));
+        }
         let index = self.blocks.len();
         self.blocks.push(OpenBlock::Tool {
             id: id.to_owned(),
             name: name.clone(),
             partial_args: String::new(),
             stream_index,
+            thought_signature,
         });
+        if let Some(stream_index) = stream_index {
+            self.tool_blocks_by_index.insert(stream_index, index);
+        }
+        if !id.is_empty() {
+            self.tool_blocks_by_id.insert(id.to_owned(), index);
+        }
         self.translate(Self::partial_tool_start_event(index, id, &name))
             .map(|chunks| (index, chunks))
     }
@@ -415,7 +483,11 @@ impl OpenAiCompletionsAssembler {
         }
         let mut out = Vec::new();
         if self.output.response_id.is_none() {
-            self.output.response_id = chunk.get("id").and_then(Value::as_str).map(str::to_owned);
+            self.output.response_id = chunk
+                .get("id")
+                .and_then(Value::as_str)
+                .filter(|id| !id.is_empty())
+                .map(str::to_owned);
         }
         if self.output.response_model.is_none()
             && let Some(response_model) =
@@ -478,10 +550,16 @@ impl OpenAiCompletionsAssembler {
             )?);
         }
         if let Some(details) = delta.get("reasoning_details").and_then(Value::as_array) {
-            let (_, start) = self.ensure_thinking(Some(String::new()))?;
-            out.extend(start);
-            for detail in details {
-                append_reasoning_detail(&mut self.reasoning_details, detail);
+            let valid = details
+                .iter()
+                .filter(|detail| is_openai_reasoning_detail(detail))
+                .collect::<Vec<_>>();
+            if !valid.is_empty() {
+                let (_, start) = self.ensure_thinking(Some(String::new()))?;
+                out.extend(start);
+                for detail in valid {
+                    append_reasoning_detail(&mut self.reasoning_details, detail);
+                }
             }
         }
         if let Some(text) = delta
@@ -507,6 +585,7 @@ impl OpenAiCompletionsAssembler {
                     name,
                     partial_args: _,
                     stream_index,
+                    ..
                 }) = self.blocks.get_mut(index)
                 {
                     if id.is_empty()
@@ -578,6 +657,7 @@ impl OpenAiCompletionsAssembler {
                     id,
                     name,
                     partial_args,
+                    thought_signature,
                     ..
                 } => {
                     let parsed = parse_tool_arguments(partial_args);
@@ -585,7 +665,7 @@ impl OpenAiCompletionsAssembler {
                         id: id.clone(),
                         name: name.clone(),
                         arguments: parsed.arguments,
-                        thought_signature: None,
+                        thought_signature: thought_signature.clone(),
                         namespace: None,
                     }
                 }
@@ -625,6 +705,20 @@ impl OpenAiCompletionsAssembler {
             }
         }
         self.sync_output_content();
+        if self
+            .caller_signal
+            .as_ref()
+            .is_some_and(CancellationToken::is_cancelled)
+            || self.output.stop_reason == "aborted"
+        {
+            self.output.stop_reason = "aborted".into();
+            self.output.error_message = Some("Request was aborted".into());
+            self.output.duration_ms = Some((now_ms() - self.output.timestamp).max(0.0));
+            out.extend(
+                self.translate(json!({"type":"error","reason":"aborted","error":self.output}))?,
+            );
+            return Ok(out);
+        }
         if !self.has_finish_reason && !self.supports_finish_reason {
             self.output.stop_reason = if self
                 .output
@@ -663,6 +757,15 @@ impl OpenAiCompletionsAssembler {
         out.extend(self.translate(
             json!({"type":"done","reason":self.output.stop_reason,"message":self.output}),
         )?);
+        // The production runtime's infallible chunk surface cannot throw after
+        // yielding usage. Preserve the oracle ordering and billed-usage visibility
+        // by appending the equivalent terminal error chunk after those chunks.
+        if let Some(error) = self.trailing_error.take() {
+            out.push(finish_error_chunk(
+                error.failure.message.clone(),
+                &error.failure.code,
+            ));
+        }
         Ok(out)
     }
 
@@ -799,19 +902,96 @@ fn parse_tool_arguments(raw: &str) -> ParsedToolArguments {
     }
 }
 
-fn append_reasoning_detail(details: &mut Vec<Value>, detail: &Value) {
-    let Some(kind) = detail.get("type").and_then(Value::as_str) else {
-        return;
+/// pi-ai's structural acceptance rule for OpenRouter `reasoning_details`.
+fn is_openai_reasoning_detail(detail: &Value) -> bool {
+    let Some(object) = detail.as_object() else {
+        return false;
     };
+    let id_valid = object
+        .get("id")
+        .is_none_or(|value| value.is_null() || value.is_string());
+    let format_valid = object.get("format").is_none_or(|value| value.is_string());
+    let index_valid = object.get("index").is_none_or(|value| value.is_number());
+    if !id_valid || !format_valid || !index_valid {
+        return false;
+    }
+    match object.get("type").and_then(Value::as_str) {
+        Some("reasoning.summary") => object.get("summary").is_some_and(Value::is_string),
+        Some("reasoning.encrypted") => object.get("data").is_some_and(Value::is_string),
+        Some("reasoning.text") => {
+            object.get("text").is_some_and(Value::is_string)
+                && object
+                    .get("signature")
+                    .is_none_or(|value| value.is_null() || value.is_string())
+        }
+        _ => false,
+    }
+}
+
+fn parse_openai_reasoning_details(signature: Option<&String>) -> Option<Vec<Value>> {
+    let parsed = serde_json::from_str::<Value>(signature?).ok()?;
+    let details = parsed.as_array()?;
+    (!details.is_empty() && details.iter().all(is_openai_reasoning_detail)).then(|| details.clone())
+}
+
+fn parse_legacy_encrypted_reasoning_detail(signature: Option<&String>) -> Option<Value> {
+    let parsed = serde_json::from_str::<Value>(signature?).ok()?;
+    if !is_openai_reasoning_detail(&parsed)
+        || parsed.get("type").and_then(Value::as_str) != Some("reasoning.encrypted")
+        || parsed
+            .get("id")
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+        || parsed
+            .get("data")
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+    {
+        return None;
+    }
+    Some(parsed)
+}
+
+fn fill_missing_reasoning_detail_fields(target: &mut Map<String, Value>, source: &Value) {
+    if target.get("id").is_none_or(Value::is_null)
+        && let Some(id) = source.get("id")
+    {
+        target.insert("id".into(), id.clone());
+    }
+    let format_empty = target
+        .get("format")
+        .is_none_or(|value| value.is_null() || value.as_str().is_some_and(str::is_empty));
+    if format_empty
+        && let Some(format) = source.get("format").and_then(Value::as_str)
+        && !format.is_empty()
+    {
+        target.insert("format".into(), Value::String(format.to_owned()));
+    }
+    if target.get("index").is_none_or(Value::is_null)
+        && let Some(index) = source.get("index")
+    {
+        target.insert("index".into(), index.clone());
+    }
+}
+
+fn append_reasoning_detail(details: &mut Vec<Value>, detail: &Value) {
+    if !is_openai_reasoning_detail(detail) {
+        return;
+    }
+    let kind = detail
+        .get("type")
+        .and_then(Value::as_str)
+        .expect("validated detail type");
     if matches!(kind, "reasoning.text" | "reasoning.summary") {
         let text_key = if kind == "reasoning.text" {
             "text"
         } else {
             "summary"
         };
-        let Some(text) = detail.get(text_key).and_then(Value::as_str) else {
-            return;
-        };
+        let text = detail
+            .get(text_key)
+            .and_then(Value::as_str)
+            .expect("validated detail text");
         if let Some(last) = details.last_mut()
             && last.get("type").and_then(Value::as_str) == Some(kind)
             && let Some(object) = last.as_object_mut()
@@ -822,16 +1002,19 @@ fn append_reasoning_detail(details: &mut Vec<Value>, detail: &Value) {
                 .unwrap_or_default()
                 .to_owned();
             object.insert(text_key.into(), Value::String(prior + text));
-            if object.get("signature").is_none()
-                && let Some(signature) = detail.get("signature").cloned()
+            let signature_empty = object
+                .get("signature")
+                .is_none_or(|value| value.is_null() || value.as_str().is_some_and(str::is_empty));
+            if kind == "reasoning.text"
+                && signature_empty
+                && let Some(signature) = detail.get("signature").and_then(Value::as_str)
+                && !signature.is_empty()
             {
-                object.insert("signature".into(), signature);
+                object.insert("signature".into(), Value::String(signature.to_owned()));
             }
+            fill_missing_reasoning_detail_fields(object, detail);
             return;
         }
-    } else if kind != "reasoning.encrypted" || detail.get("data").and_then(Value::as_str).is_none()
-    {
-        return;
     }
     details.push(detail.clone());
 }
@@ -949,26 +1132,246 @@ fn user_wire_content(content: &Value) -> Value {
     }
 }
 
-/// Convert pi-ai's context vocabulary to Chat Completions messages. The
-/// conversion preserves pi-ai's important wire distinctions: system prompt vs
-/// in-history updates, plain assistant text, reasoning fields named by the
-/// originating endpoint, tool calls, and tool-result messages.
-pub fn openai_messages(context: &PrefixBoundContext, model: &PiAiModel) -> Vec<Value> {
-    let compat = openai_compat(model);
+fn tool_name(tool: &Value) -> Option<&str> {
+    tool.get("name").and_then(Value::as_str)
+}
+
+fn initial_system_message(context: &PiContext) -> Option<PiMessage> {
+    let has_prompt = context
+        .system_prompt
+        .as_deref()
+        .is_some_and(|prompt| !prompt.is_empty());
+    let tools = context.tools.clone().unwrap_or_default();
+    if !has_prompt && tools.is_empty() {
+        return None;
+    }
+    Some(PiMessage::System {
+        content: Value::String(context.system_prompt.clone().unwrap_or_default()),
+        tools_added: (!tools.is_empty()).then_some(tools),
+        tools_removed: None,
+        timestamp: 0.0,
+    })
+}
+
+/// Fold the request-level prompt and declarations into pi-ai's leading system
+/// message. The clones stay request-local and are dropped with the prepared
+/// transcript; there is no cross-request tool-definition cache.
+fn normalize_context_messages(context: &PiContext) -> Vec<PiMessage> {
+    let mut messages = Vec::with_capacity(context.messages.len() + 1);
+    if let Some(initial) = initial_system_message(context) {
+        messages.push(initial);
+    }
+    messages.extend(context.messages.iter().cloned());
+    messages
+}
+
+fn current_tools(messages: &[PiMessage]) -> Vec<Value> {
+    let mut order = Vec::<String>::new();
+    let mut values = BTreeMap::<String, Value>::new();
+    for message in messages {
+        let PiMessage::System {
+            tools_added,
+            tools_removed,
+            ..
+        } = message
+        else {
+            continue;
+        };
+        for tool in tools_removed.iter().flatten() {
+            if let Some(name) = tool_name(tool) {
+                values.remove(name);
+                order.retain(|existing| existing != name);
+            }
+        }
+        for tool in tools_added.iter().flatten() {
+            let Some(name) = tool_name(tool) else {
+                continue;
+            };
+            if !values.contains_key(name) {
+                order.push(name.to_owned());
+            }
+            values.insert(name.to_owned(), tool.clone());
+        }
+    }
+    order
+        .into_iter()
+        .filter_map(|name| values.get(&name).cloned())
+        .collect()
+}
+
+fn collapse_system_messages(messages: &[PiMessage]) -> Vec<PiMessage> {
+    let mut prompt = Vec::new();
+    for message in messages {
+        if let PiMessage::System { content, .. } = message {
+            let text = text_of_content(content);
+            if !text.is_empty() {
+                prompt.push(text);
+            }
+        }
+    }
+    let tools = current_tools(messages);
+    let head = if prompt.is_empty() && tools.is_empty() {
+        None
+    } else {
+        Some(PiMessage::System {
+            content: Value::String(prompt.join("\n\n")),
+            tools_added: (!tools.is_empty()).then_some(tools),
+            tools_removed: None,
+            timestamp: 0.0,
+        })
+    };
+    let capacity = messages.len() + usize::from(head.is_some());
+    let mut collapsed = Vec::with_capacity(capacity);
+    if let Some(head) = head {
+        collapsed.push(head);
+    }
+    collapsed.extend(
+        messages
+            .iter()
+            .filter(|message| !matches!(message, PiMessage::System { .. }))
+            .cloned(),
+    );
+    collapsed
+}
+
+fn resolve_transcript_messages(context: &PiContext, supports_mid_convo: bool) -> Vec<PiMessage> {
+    let normalized = normalize_context_messages(context);
+    if supports_mid_convo {
+        normalized
+    } else {
+        collapse_system_messages(&normalized)
+    }
+}
+
+fn has_non_additive_tool_changes(messages: &[PiMessage]) -> bool {
+    let mut declared = HashSet::new();
+    for message in messages {
+        let PiMessage::System {
+            tools_added,
+            tools_removed,
+            ..
+        } = message
+        else {
+            continue;
+        };
+        if tools_removed
+            .as_ref()
+            .is_some_and(|tools| !tools.is_empty())
+        {
+            return true;
+        }
+        for tool in tools_added.iter().flatten() {
+            if let Some(name) = tool_name(tool)
+                && !declared.insert(name.to_owned())
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn initial_tools(messages: &[PiMessage]) -> Vec<Value> {
+    match messages.first() {
+        Some(PiMessage::System {
+            tools_added: Some(tools),
+            ..
+        }) => tools.clone(),
+        _ => Vec::new(),
+    }
+}
+
+struct PreparedOpenAiTranscript {
+    messages: Vec<PiMessage>,
+    request_tools: Vec<Value>,
+    anchors_additions: bool,
+}
+
+fn prepare_openai_transcript(
+    context: &PiContext,
+    compat: &OpenAiCompat,
+) -> PreparedOpenAiTranscript {
+    let messages = resolve_transcript_messages(context, compat.supports_mid_convo_system_messages);
+    let anchors_additions = compat.supports_mid_convo_system_messages
+        && compat.supports_mid_convo_tool_additions
+        && !has_non_additive_tool_changes(&messages);
+    let request_tools = if anchors_additions {
+        initial_tools(&messages)
+    } else {
+        current_tools(&messages)
+    };
+    PreparedOpenAiTranscript {
+        messages,
+        request_tools,
+        anchors_additions,
+    }
+}
+
+fn convert_tools(tools: &[Value], compat: &OpenAiCompat) -> Vec<Value> {
+    tools
+        .iter()
+        .map(|tool| {
+            let mut function = Map::new();
+            if let Some(name) = tool.get("name") {
+                function.insert("name".into(), name.clone());
+            }
+            if let Some(description) = tool.get("description") {
+                function.insert("description".into(), description.clone());
+            }
+            if let Some(parameters) = tool.get("parameters") {
+                function.insert("parameters".into(), parameters.clone());
+            }
+            if compat.supports_strict_mode {
+                function.insert("strict".into(), Value::Bool(false));
+            }
+            let mut wire = Map::new();
+            wire.insert("type".into(), Value::String("function".into()));
+            wire.insert("function".into(), Value::Object(function));
+            Value::Object(wire)
+        })
+        .collect()
+}
+
+fn has_tool_history(messages: &[PiMessage]) -> bool {
+    messages.iter().any(|message| match message {
+        PiMessage::ToolResult { .. } => true,
+        PiMessage::Assistant(assistant) => assistant
+            .content
+            .iter()
+            .any(|block| matches!(block, PiAssistantContent::ToolCall { .. })),
+        _ => false,
+    })
+}
+
+fn openai_messages_from_transcript(
+    transcript: &PreparedOpenAiTranscript,
+    model: &PiAiModel,
+    compat: &OpenAiCompat,
+) -> Vec<Value> {
     let instruction_role = if model.reasoning && compat.supports_developer_role {
         "developer"
     } else {
         "system"
     };
     let mut out = Vec::new();
-    if let Some(system) = &context.context.system_prompt
-        && !system.is_empty()
-    {
-        out.push(json!({"role":instruction_role,"content":system}));
-    }
-    for message in &context.context.messages {
+    for (index, message) in transcript.messages.iter().enumerate() {
         match message {
-            PiMessage::System { content, .. } => {
+            PiMessage::System {
+                content,
+                tools_added,
+                ..
+            } => {
+                let added_tools = if index > 0 && transcript.anchors_additions {
+                    tools_added.clone().unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
+                if !added_tools.is_empty() {
+                    out.push(json!({
+                        "role":"system",
+                        "tools": convert_tools(&added_tools, compat),
+                    }));
+                }
                 let text = text_of_content(content);
                 if !text.is_empty() {
                     out.push(json!({"role":instruction_role,"content":text}));
@@ -1007,23 +1410,74 @@ pub fn openai_messages(context: &PrefixBoundContext, model: &PiAiModel) -> Vec<V
                     })
                     .collect::<Vec<_>>()
                     .join("\n");
-                let reasoning_field = assistant.content.iter().find_map(|block| match block {
-                    PiAssistantContent::Thinking {
-                        thinking_signature: Some(signature),
-                        ..
-                    } if matches!(
-                        signature.as_str(),
+                let signed_reasoning_details =
+                    assistant.content.iter().find_map(|block| match block {
+                        PiAssistantContent::Thinking {
+                            thinking_signature, ..
+                        } => parse_openai_reasoning_details(thinking_signature.as_ref()),
+                        _ => None,
+                    });
+                let legacy_reasoning_details = assistant
+                    .content
+                    .iter()
+                    .filter_map(|block| match block {
+                        PiAssistantContent::ToolCall {
+                            thought_signature, ..
+                        } => parse_legacy_encrypted_reasoning_detail(thought_signature.as_ref()),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>();
+                let preserved_reasoning_details = signed_reasoning_details.or_else(|| {
+                    (!legacy_reasoning_details.is_empty()).then_some(legacy_reasoning_details)
+                });
+                let first_reasoning_signature = assistant
+                    .content
+                    .iter()
+                    .find_map(|block| match block {
+                        PiAssistantContent::Thinking {
+                            thinking,
+                            thinking_signature,
+                            ..
+                        } if !thinking.trim().is_empty() => {
+                            Some(thinking_signature.as_ref().cloned())
+                        }
+                        _ => None,
+                    })
+                    .flatten();
+                let reasoning_field = first_reasoning_signature.and_then(|stored| {
+                    let signature = if model.provider == "opencode-go" && stored == "reasoning" {
+                        "reasoning_content"
+                    } else {
+                        stored.as_str()
+                    };
+                    matches!(
+                        signature,
                         "reasoning" | "reasoning_content" | "reasoning_text"
-                    ) =>
-                    {
-                        Some(signature.clone())
-                    }
-                    _ => None,
+                    )
+                    .then(|| signature.to_owned())
                 });
                 let tool_calls = assistant.content.iter().filter_map(|block| match block {
-                    PiAssistantContent::ToolCall { id, name, arguments, .. } => Some(json!({
-                        "id":id,"type":"function","function":{"name":name,"arguments":serde_json::to_string(arguments).unwrap_or_else(|_| "{}".into())}
-                    })),
+                    PiAssistantContent::ToolCall {
+                        id,
+                        name,
+                        arguments,
+                        thought_signature,
+                        ..
+                    } => {
+                        let mut call = json!({
+                            "id":id,"type":"function","function":{"name":name,"arguments":serde_json::to_string(arguments).unwrap_or_else(|_| "{}".into())}
+                        });
+                        let gemini_signature = thought_signature
+                            .as_ref()
+                            .filter(|signature| !signature.is_empty())
+                            .filter(|signature| {
+                                parse_legacy_encrypted_reasoning_detail(Some(signature)).is_none()
+                            });
+                        if let Some(signature) = gemini_signature {
+                            call["extra_content"] = json!({"google":{"thought_signature":signature}});
+                        }
+                        Some(call)
+                    }
                     _ => None,
                 }).collect::<Vec<_>>();
                 if text.is_empty() && tool_calls.is_empty() {
@@ -1033,11 +1487,18 @@ pub fn openai_messages(context: &PrefixBoundContext, model: &PiAiModel) -> Vec<V
                 if !tool_calls.is_empty() {
                     wire["tool_calls"] = Value::Array(tool_calls);
                 }
-                if !reasoning_text.is_empty() {
-                    if let Some(field) = reasoning_field {
-                        wire[field] = Value::String(reasoning_text);
-                    }
-                } else if compat.requires_reasoning_content_on_assistant_messages && model.reasoning
+                if !reasoning_text.is_empty()
+                    && preserved_reasoning_details.is_none()
+                    && let Some(field) = reasoning_field
+                {
+                    wire[field] = Value::String(reasoning_text);
+                }
+                if let Some(details) = preserved_reasoning_details {
+                    wire["reasoning_details"] = Value::Array(details);
+                }
+                if compat.requires_reasoning_content_on_assistant_messages
+                    && model.reasoning
+                    && wire.get("reasoning_content").is_none()
                 {
                     wire["reasoning_content"] = Value::String(String::new());
                 }
@@ -1075,7 +1536,8 @@ pub fn openai_request_body(
     options: &PiAiStreamOptions,
 ) -> Value {
     let compat = openai_compat(model);
-    let messages = openai_messages(context, model);
+    let transcript = prepare_openai_transcript(&context.context, &compat);
+    let messages = openai_messages_from_transcript(&transcript, model, &compat);
     let mut body = json!({"model":model.id,"messages":messages,"stream":true});
     if compat.supports_usage_in_streaming {
         body["stream_options"] = json!({"include_usage":true});
@@ -1092,22 +1554,21 @@ pub fn openai_request_body(
     if let Some(temperature) = options.temperature.filter(|value| value.is_finite()) {
         body["temperature"] = json!(temperature);
     }
-    if let Some(tools) = &context.context.tools
-        && !tools.is_empty()
-    {
-        body["tools"] = Value::Array(
-            tools
-                .iter()
-                .map(|tool| {
-                    json!({
-                        "type":"function",
-                        "function":tool,
-                    })
-                })
-                .collect(),
-        );
+    if !transcript.request_tools.is_empty() {
+        body["tools"] = Value::Array(convert_tools(&transcript.request_tools, &compat));
+    } else if has_tool_history(&transcript.messages) {
+        body["tools"] = Value::Array(Vec::new());
     }
-    if model.reasoning
+    if model.reasoning && compat.thinking_format == "deepseek" {
+        if options.reasoning.is_some() {
+            body["thinking"] = json!({"type":"enabled"});
+        } else if !matches!(
+            model.thinking_level_map().and_then(|map| map.get("off")),
+            Some(off) if off.is_null()
+        ) {
+            body["thinking"] = json!({"type":"disabled"});
+        }
+    } else if model.reasoning
         && compat.supports_reasoning_effort
         && let Some(effort) = &options.reasoning
     {
@@ -1124,6 +1585,64 @@ pub fn openai_request_body(
         }
     }
     body
+}
+
+/// Compose the OpenAI SDK/pi-ai terminal error string for one non-2xx body.
+/// The oracle keeps the provider's structured body in the user-visible text,
+/// truncated at 4000 characters, rather than reqwest's canonical reason phrase.
+fn format_openai_http_error(status: u16, body: &str) -> String {
+    const MAX_PROVIDER_ERROR_BODY_CHARS: usize = 4000;
+    let raw = body.trim();
+    let parsed = serde_json::from_str::<Value>(raw).ok();
+    let error_value = parsed.as_ref().and_then(|value| {
+        if let Some(object) = value.as_object() {
+            match object.get("error") {
+                None => Some(Value::Object(object.clone())),
+                Some(error) if error.is_null() => Some(Value::Object(object.clone())),
+                Some(error) => Some(error.clone()),
+            }
+        } else {
+            None
+        }
+    });
+    let sdk_detail = error_value.as_ref().and_then(|error| {
+        if let Some(message) = error.get("message") {
+            if message.as_str().is_some_and(|message| !message.is_empty()) {
+                return message.as_str().map(str::to_owned);
+            }
+        }
+        (!error.is_null()).then(|| serde_json::to_string(error).unwrap_or_default())
+    });
+    let fallback = if parsed.is_some() {
+        None
+    } else {
+        (!raw.is_empty()).then(|| raw.to_owned())
+    };
+    let detail = sdk_detail.or(fallback);
+    let sdk_message = detail.map_or_else(
+        || format!("{status} status code (no body)"),
+        |detail| format!("{status} {detail}"),
+    );
+    let Some(error) = error_value
+        .as_ref()
+        .filter(|error| error.as_object().is_some_and(|object| !object.is_empty()))
+    else {
+        return sdk_message;
+    };
+    let mut serialized = serde_json::to_string(error).unwrap_or_default();
+    if serialized.chars().count() > MAX_PROVIDER_ERROR_BODY_CHARS {
+        let omitted = serialized.chars().count() - MAX_PROVIDER_ERROR_BODY_CHARS;
+        serialized = serialized
+            .chars()
+            .take(MAX_PROVIDER_ERROR_BODY_CHARS)
+            .collect();
+        serialized.push_str(&format!("... [truncated {omitted} chars]"));
+    }
+    if sdk_message.contains(&serialized) {
+        sdk_message
+    } else {
+        format!("{status}: {serialized}")
+    }
 }
 
 async fn bounded_error_body(response: reqwest::Response) -> String {
@@ -1334,8 +1853,22 @@ impl PiAiRuntime for NativeOpenAiPiAiRuntime {
             };
             if !response.status().is_success() {
                 let status = response.status();
-                let body = bounded_error_body(response).await;
-                let message = format!("{status} {body}");
+                let body = if let Some(token) = cancellation.clone() {
+                    tokio::select! {
+                        body = bounded_error_body(response) => Some(body),
+                        _ = token.cancelled() => None,
+                    }
+                } else {
+                    Some(bounded_error_body(response).await)
+                };
+                let Some(body) = body else {
+                    match assembler.finish_error("Request was aborted", true) {
+                        Ok(chunks) => for chunk in chunks { yield chunk; },
+                        Err(error) => yield finish_error_chunk(error.failure.message, "ABORTED"),
+                    }
+                    return;
+                };
+                let message = format_openai_http_error(status.as_u16(), &body);
                 match assembler.finish_error(message, false) {
                     Ok(chunks) => for chunk in chunks { yield chunk; },
                     Err(_) => yield finish_error_chunk(format!("pi-ai request failed with HTTP {status}"), error_status_code(status.as_u16())),
@@ -1682,6 +2215,686 @@ mod tests {
         assert!(chunks.iter().any(|chunk| matches!(chunk, StreamChunk::Finish { reason: FinishReason::Error { failure }, .. } if failure.code == "TRANSPORT")));
     }
 
+    fn schema_tool(name: &str, description: &str) -> Value {
+        json!({
+            "name": name,
+            "description": description,
+            "parameters": {"type":"object","properties":{}},
+        })
+    }
+
+    fn compat_model(provider: &str, id: &str, compat: Value) -> PiAiModel {
+        let mut model = model();
+        model.provider = provider.into();
+        model.id = id.into();
+        model.reasoning = false;
+        model.base_url = Some("https://example.test/v1".into());
+        model.extra.insert("compat".into(), compat);
+        model
+    }
+
+    fn request_context(
+        system_prompt: Option<&str>,
+        tools: Vec<Value>,
+        messages: Vec<PiMessage>,
+    ) -> PrefixBoundContext {
+        PrefixBoundContext {
+            context: crate::units::u084c::pi::PiContext {
+                system_prompt: system_prompt.map(str::to_owned),
+                messages,
+                tools: Some(tools),
+            },
+            digest: None,
+        }
+    }
+
+    #[test]
+    fn openai_tool_advertisement_matches_oracle_strict_wire_shape() {
+        let model = compat_model("openai", "gpt-4.1", json!({"supportsStrictMode":true}));
+        let context = request_context(
+            Some("be helpful"),
+            vec![schema_tool("read", "Read a file")],
+            Vec::new(),
+        );
+        let body = openai_request_body(&model, &context, &PiAiStreamOptions::default());
+        assert_eq!(
+            body["tools"],
+            json!([{
+                "type":"function",
+                "function":{
+                    "name":"read",
+                    "description":"Read a file",
+                    "parameters":{"type":"object","properties":{}},
+                    "strict":false,
+                },
+            }])
+        );
+    }
+
+    #[test]
+    fn kimi_tool_additions_anchor_in_system_messages_like_the_oracle() {
+        let model = compat_model(
+            "moonshotai",
+            "kimi-k3",
+            json!({
+                "supportsMidConvoSystemMessages":true,
+                "supportsMidConvoToolAdditions":true,
+            }),
+        );
+        let context = request_context(
+            None,
+            vec![schema_tool("read", "Read a file")],
+            vec![
+                PiMessage::User {
+                    content: json!("first"),
+                    timestamp: 0.0,
+                },
+                PiMessage::System {
+                    content: json!("Instruction one.\n\nInstruction two."),
+                    tools_added: Some(vec![schema_tool("search", "Search files")]),
+                    tools_removed: None,
+                    timestamp: 0.0,
+                },
+            ],
+        );
+        let body = openai_request_body(&model, &context, &PiAiStreamOptions::default());
+        assert_eq!(
+            body["tools"],
+            json!([{"type":"function","function":{
+                "name":"read","description":"Read a file","parameters":{"type":"object","properties":{}}
+            }}])
+        );
+        assert_eq!(
+            body["messages"],
+            json!([
+                {"role":"user","content":"first"},
+                {"role":"system","tools":[{"type":"function","function":{
+                    "name":"search","description":"Search files","parameters":{"type":"object","properties":{}}
+                }}]},
+                {"role":"system","content":"Instruction one.\n\nInstruction two."},
+            ])
+        );
+    }
+
+    #[test]
+    fn nonadditive_tool_history_rebases_the_current_openai_tool_set() {
+        let model = compat_model(
+            "moonshotai",
+            "kimi-k3",
+            json!({
+                "supportsMidConvoSystemMessages":true,
+                "supportsMidConvoToolAdditions":true,
+            }),
+        );
+        let context = request_context(
+            None,
+            vec![schema_tool("read", "Read a file")],
+            vec![
+                PiMessage::System {
+                    content: json!("add search"),
+                    tools_added: Some(vec![schema_tool("search", "Search files")]),
+                    tools_removed: None,
+                    timestamp: 0.0,
+                },
+                PiMessage::System {
+                    content: json!("remove read"),
+                    tools_added: None,
+                    tools_removed: Some(vec![json!({"name":"read"})]),
+                    timestamp: 0.0,
+                },
+            ],
+        );
+        let body = openai_request_body(&model, &context, &PiAiStreamOptions::default());
+        assert_eq!(
+            body["tools"],
+            json!([{"type":"function","function":{
+                "name":"search","description":"Search files","parameters":{"type":"object","properties":{}}
+            }}])
+        );
+        assert!(!body["messages"].to_string().contains("\"tools\""));
+    }
+
+    #[test]
+    fn oracle_wire_matrix_preserves_reasoning_tool_signatures_and_final_usage() {
+        let mut assembler = OpenAiCompletionsAssembler::new(&model(), None, Some("m".into()), None);
+        assembler.start().unwrap();
+        let first = assembler.push_chunk(&json!({
+            "id":"",
+            "choices":[{"index":0,"delta":{
+                "reasoning_content":"think-a",
+                "reasoning":"duplicate-field-ignored",
+                "reasoning_details":[
+                    {"type":"ignored","text":"noise"},
+                    {"type":"reasoning.text","text":"alpha","format":"openai"},
+                    {"type":"reasoning.text","text":"beta","id":"rs_1","index":2,"signature":"detail-sig"}
+                ],
+                "content":"answer",
+                "tool_calls":[
+                    {"index":0,"id":"call_a","type":"function","function":{"name":"lookup","arguments":"{\"a\":1"},"extra_content":{"google":{"thought_signature":"gemini-signature"}}},
+                    {"index":1,"id":"call_b","type":"function","function":{"name":"lookup","arguments":"{\"b\":"}}
+                ]
+            },"finish_reason":null}],
+            "usage":{"prompt_tokens":99,"completion_tokens":99}
+        })).unwrap();
+        let second = assembler
+            .push_chunk(&json!({
+                "id":"chatcmpl-real",
+                "choices":[{"index":0,"delta":{
+                    "tool_calls":[
+                        {"id":"call_a","function":{"arguments":"}"}},
+                        {"index":1,"function":{"arguments":"2}"}}
+                    ]
+                },"finish_reason":"tool_calls"}],
+                "usage":{
+                    "prompt_tokens":12,
+                    "completion_tokens":5,
+                    "prompt_cache_hit_tokens":4,
+                    "prompt_tokens_details":{"cache_write_tokens":1},
+                    "completion_tokens_details":{"reasoning_tokens":3}
+                }
+            }))
+            .unwrap();
+        let final_chunks = assembler.finish_success().unwrap();
+        let all = first
+            .iter()
+            .chain(second.iter())
+            .chain(final_chunks.iter())
+            .cloned()
+            .collect::<Vec<_>>();
+        assert!(all.iter().any(
+            |chunk| matches!(chunk, StreamChunk::ReasoningDelta { text, .. } if text == "think-a")
+        ));
+        assert!(!all.iter().any(|chunk| matches!(chunk, StreamChunk::ReasoningDelta { text, .. } if text.contains("duplicate"))));
+        assert_eq!(
+            all.iter()
+                .filter(|chunk| matches!(chunk, StreamChunk::ToolCallDelta { .. }))
+                .count(),
+            4
+        );
+        assert!(all.iter().any(|chunk| matches!(chunk, StreamChunk::Usage { usage } if usage.input_tokens == 7.0 && usage.output_tokens == 5.0 && usage.cache_read_tokens == Some(4.0) && usage.cache_write_tokens == Some(1.0) && usage.total_tokens == Some(17.0))));
+        assert!(all.iter().any(|chunk| matches!(
+            chunk,
+            StreamChunk::Finish {
+                reason: FinishReason::ToolCalls,
+                ..
+            }
+        )));
+        let finish = all
+            .iter()
+            .find_map(|chunk| match chunk {
+                StreamChunk::Finish {
+                    replay_state: Some(replay),
+                    ..
+                } => Some(replay),
+                _ => None,
+            })
+            .expect("finish replay");
+        assert_eq!(
+            finish.response.get("responseId").and_then(Value::as_str),
+            Some("chatcmpl-real")
+        );
+        let blocks = finish.blocks.as_ref().expect("replay blocks");
+        let reasoning_signature = blocks
+            .iter()
+            .find_map(|block| block.get("thinkingSignature").and_then(Value::as_str))
+            .expect("reasoning signature");
+        let details = serde_json::from_str::<Value>(reasoning_signature).unwrap();
+        assert_eq!(
+            details,
+            json!([{"type":"reasoning.text","text":"alphabeta","format":"openai","signature":"detail-sig","id":"rs_1","index":2}])
+        );
+        let signatures = blocks
+            .iter()
+            .filter(|block| block.get("type").and_then(Value::as_str) == Some("tool-call"))
+            .map(|block| block.get("thoughtSignature").and_then(Value::as_str))
+            .collect::<Vec<_>>();
+        assert_eq!(signatures, vec![Some("gemini-signature"), None]);
+    }
+
+    #[test]
+    fn reasoning_details_without_valid_entries_do_not_open_reasoning_block() {
+        let mut assembler = OpenAiCompletionsAssembler::new(&model(), None, None, None);
+        assembler.start().unwrap();
+        let chunks = assembler.push_chunk(&json!({
+            "choices":[{"index":0,"delta":{"reasoning_details":[{"type":"reasoning.text","text":1},{"type":"other"}],"content":"answer"},"finish_reason":"stop"}]
+        })).unwrap();
+        assert!(!chunks.iter().any(|chunk| match chunk {
+            StreamChunk::ReasoningDelta { .. } => true,
+            StreamChunk::BlockStart { block_type, .. } => block_type == "reasoning",
+            _ => false,
+        }));
+    }
+
+    #[test]
+    fn usage_cache_spellings_and_overflow_safe_subtraction_match_oracle() {
+        for (usage, cache_read) in [
+            (
+                json!({"prompt_tokens":10,"completion_tokens":2,"prompt_tokens_details":{"cached_tokens":3}}),
+                3,
+            ),
+            (
+                json!({"prompt_tokens":10,"completion_tokens":2,"prompt_cache_hit_tokens":4}),
+                4,
+            ),
+            (
+                json!({"prompt_tokens":10,"completion_tokens":2,"cached_tokens":5}),
+                5,
+            ),
+        ] {
+            let parsed = parse_chunk_usage(&usage, None);
+            assert_eq!(parsed.cache_read, cache_read);
+            assert_eq!(parsed.input, 10 - cache_read);
+            assert_eq!(parsed.total_tokens, 12);
+        }
+        let saturated = parse_chunk_usage(
+            &json!({"prompt_tokens":1,"completion_tokens":2,"cached_tokens":99,"prompt_tokens_details":{"cache_write_tokens":99}}),
+            None,
+        );
+        assert_eq!(saturated.input, 0);
+        assert_eq!(saturated.total_tokens, 200);
+    }
+
+    #[test]
+    fn assistant_wire_replay_preserves_reasoning_details_and_gemini_signatures() {
+        let detail = json!({"type":"reasoning.encrypted","id":"rs_1","data":"encrypted"});
+        let signed_details = serde_json::to_string(&json!([detail.clone()])).unwrap();
+        let legacy_detail = serde_json::to_string(&detail).unwrap();
+        let assistant = PiAssistantMessage {
+            role: "assistant".into(),
+            content: vec![
+                PiAssistantContent::Thinking {
+                    thinking: "think".into(),
+                    thinking_signature: Some(signed_details.clone()),
+                    redacted: None,
+                },
+                PiAssistantContent::Text {
+                    text: "answer".into(),
+                    text_signature: None,
+                },
+                PiAssistantContent::ToolCall {
+                    id: "gemini".into(),
+                    name: "lookup".into(),
+                    arguments: json!({}),
+                    thought_signature: Some("gemini-signature".into()),
+                    namespace: None,
+                },
+                PiAssistantContent::ToolCall {
+                    id: "legacy".into(),
+                    name: "lookup".into(),
+                    arguments: json!({}),
+                    thought_signature: Some(legacy_detail),
+                    namespace: None,
+                },
+            ],
+            api: "openai-completions".into(),
+            provider: "nvidia".into(),
+            model: "m".into(),
+            response_model: None,
+            response_id: None,
+            provider_thinking_level: None,
+            thinking_level: None,
+            usage: PiUsage::zero(),
+            stop_reason: "toolUse".into(),
+            error_message: None,
+            raw_stop_reason: None,
+            end_turn: None,
+            timestamp: 0.0,
+            duration_ms: None,
+            extra: Map::new(),
+        };
+        let context = PrefixBoundContext {
+            context: crate::units::u084c::pi::PiContext {
+                system_prompt: None,
+                messages: vec![PiMessage::Assistant(assistant)],
+                tools: None,
+            },
+            digest: None,
+        };
+        let body = openai_request_body(&model(), &context, &PiAiStreamOptions::default());
+        let messages = body["messages"].as_array().expect("request messages");
+        let wire = &messages[0];
+        assert_eq!(wire.get("reasoning_details"), Some(&json!([detail])));
+        assert!(wire.get("reasoning_content").is_none());
+        let calls = wire.get("tool_calls").and_then(Value::as_array).unwrap();
+        assert_eq!(
+            calls[0]
+                .pointer("/extra_content/google/thought_signature")
+                .and_then(Value::as_str),
+            Some("gemini-signature")
+        );
+        assert!(calls[1].get("extra_content").is_none());
+    }
+
+    #[test]
+    fn malformed_tool_terminal_preserves_usage_before_runtime_error_chunk() {
+        let mut assembler = OpenAiCompletionsAssembler::new(&model(), None, None, None);
+        assembler.start().unwrap();
+        assembler.push_chunk(&json!({
+            "choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"bad","function":{"name":"write","arguments":"not json"}}]},"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":4,"completion_tokens":2}
+        })).unwrap();
+        let chunks = assembler.finish_success().unwrap();
+        let usage_position = chunks
+            .iter()
+            .position(
+                |chunk| matches!(chunk, StreamChunk::Usage { usage } if usage.input_tokens == 4.0),
+            )
+            .expect("usage");
+        let error_position = chunks.iter().position(|chunk| matches!(chunk, StreamChunk::Finish { reason: FinishReason::Error { failure }, .. } if failure.code == "MALFORMED_RESPONSE")).expect("malformed finish");
+        assert!(usage_position < error_position);
+    }
+
+    #[test]
+    fn cancellation_after_final_wire_chunk_still_finishes_aborted_after_block_end() {
+        let token = CancellationToken::new();
+        let mut assembler =
+            OpenAiCompletionsAssembler::new(&model(), Some(token.clone()), None, None);
+        assembler.start().unwrap();
+        assembler
+            .push_chunk(&json!({
+                "choices":[{"index":0,"delta":{"content":"done"},"finish_reason":"stop"}],
+                "usage":{"prompt_tokens":3,"completion_tokens":1}
+            }))
+            .unwrap();
+        token.cancel();
+        let chunks = assembler.finish_success().unwrap();
+        assert!(chunks.iter().any(|chunk| matches!(
+            chunk,
+            StreamChunk::BlockEnd {
+                block: ContentBlock::Text { text, .. },
+                ..
+            } if text == "done"
+        )));
+        assert!(chunks.iter().any(|chunk| matches!(
+            chunk,
+            StreamChunk::Finish {
+                reason: FinishReason::Aborted { .. },
+                ..
+            }
+        )));
+    }
+
+    #[test]
+    fn nvidia_deepseek_reasoning_wire_uses_oracle_thinking_switch() {
+        let mut model = compat_model(
+            "nvidia",
+            "deepseek-ai/deepseek-v4.1-flash",
+            json!({
+                "thinkingFormat":"deepseek",
+                "requiresReasoningContentOnAssistantMessages":true,
+            }),
+        );
+        model.base_url = Some("https://integrate.api.nvidia.com/v1".into());
+        model.reasoning = true;
+        model.extra.insert(
+            "thinkingLevelMap".into(),
+            json!({"minimal":null,"low":null,"medium":null,"high":"high","max":"max"}),
+        );
+        let context = request_context(Some("be brief"), Vec::new(), Vec::new());
+        let mut options = PiAiStreamOptions {
+            max_tokens: Some(128.0),
+            ..PiAiStreamOptions::default()
+        };
+        let disabled = openai_request_body(&model, &context, &options);
+        assert_eq!(disabled["thinking"], json!({"type":"disabled"}));
+        assert_eq!(disabled["max_tokens"], json!(128));
+        assert!(disabled.get("max_completion_tokens").is_none());
+        assert!(disabled.get("store").is_none());
+        assert_eq!(disabled["messages"][0]["role"], json!("system"));
+        options.reasoning = Some("high".into());
+        let enabled = openai_request_body(&model, &context, &options);
+        assert_eq!(enabled["thinking"], json!({"type":"enabled"}));
+        assert!(enabled.get("reasoning_effort").is_none());
+    }
+
+    #[test]
+    fn openai_http_error_format_matches_oracle_structured_and_raw_bodies() {
+        assert_eq!(
+            format_openai_http_error(
+                401,
+                r#"{"error":{"message":"bad key","code":"invalid_api_key"}}"#,
+            ),
+            r#"401: {"message":"bad key","code":"invalid_api_key"}"#,
+        );
+        assert_eq!(
+            format_openai_http_error(500, "upstream socket reset"),
+            "500 upstream socket reset",
+        );
+        assert_eq!(
+            format_openai_http_error(503, ""),
+            "503 status code (no body)",
+        );
+    }
+
+    #[test]
+    fn oracle_wire_matrix_preserves_reasoning_tool_signatures_and_final_usage() {
+        let mut assembler = OpenAiCompletionsAssembler::new(&model(), None, Some("m".into()), None);
+        assembler.start().unwrap();
+        let first = assembler.push_chunk(&json!({
+            "id":"",
+            "choices":[{"index":0,"delta":{
+                "reasoning_content":"think-a",
+                "reasoning":"duplicate-field-ignored",
+                "reasoning_details":[
+                    {"type":"ignored","text":"noise"},
+                    {"type":"reasoning.text","text":"alpha","format":"openai"},
+                    {"type":"reasoning.text","text":"beta","id":"rs_1","index":2,"signature":"detail-sig"}
+                ],
+                "content":"answer",
+                "tool_calls":[
+                    {"index":0,"id":"call_a","type":"function","function":{"name":"lookup","arguments":"{\"a\":1"},"extra_content":{"google":{"thought_signature":"gemini-signature"}}},
+                    {"index":1,"id":"call_b","type":"function","function":{"name":"lookup","arguments":"{\"b\":"}}
+                ]
+            },"finish_reason":null}],
+            "usage":{"prompt_tokens":99,"completion_tokens":99}
+        })).unwrap();
+        let second = assembler
+            .push_chunk(&json!({
+                "id":"chatcmpl-real",
+                "choices":[{"index":0,"delta":{
+                    "tool_calls":[
+                        {"id":"call_a","function":{"arguments":"}"}},
+                        {"index":1,"function":{"arguments":"2}"}}
+                    ]
+                },"finish_reason":"tool_calls"}],
+                "usage":{
+                    "prompt_tokens":12,
+                    "completion_tokens":5,
+                    "prompt_cache_hit_tokens":4,
+                    "prompt_tokens_details":{"cache_write_tokens":1},
+                    "completion_tokens_details":{"reasoning_tokens":3}
+                }
+            }))
+            .unwrap();
+        let final_chunks = assembler.finish_success().unwrap();
+        let all = first
+            .iter()
+            .chain(second.iter())
+            .chain(final_chunks.iter())
+            .cloned()
+            .collect::<Vec<_>>();
+        assert!(all.iter().any(
+            |chunk| matches!(chunk, StreamChunk::ReasoningDelta { text, .. } if text == "think-a")
+        ));
+        assert!(!all.iter().any(|chunk| matches!(chunk, StreamChunk::ReasoningDelta { text, .. } if text.contains("duplicate"))));
+        assert_eq!(
+            all.iter()
+                .filter(|chunk| matches!(chunk, StreamChunk::ToolCallDelta { .. }))
+                .count(),
+            4
+        );
+        assert!(all.iter().any(|chunk| matches!(chunk, StreamChunk::Usage { usage } if usage.input_tokens == 7.0 && usage.output_tokens == 5.0 && usage.cache_read_tokens == Some(4.0) && usage.cache_write_tokens == Some(1.0) && usage.total_tokens == Some(17.0))));
+        assert!(all.iter().any(|chunk| matches!(
+            chunk,
+            StreamChunk::Finish {
+                reason: FinishReason::ToolCalls,
+                ..
+            }
+        )));
+        let finish = all
+            .iter()
+            .find_map(|chunk| match chunk {
+                StreamChunk::Finish {
+                    replay_state: Some(replay),
+                    ..
+                } => Some(replay),
+                _ => None,
+            })
+            .expect("finish replay");
+        assert_eq!(
+            finish.response.get("responseId").and_then(Value::as_str),
+            Some("chatcmpl-real")
+        );
+        let blocks = finish.blocks.as_ref().expect("replay blocks");
+        let reasoning_signature = blocks
+            .iter()
+            .find_map(|block| block.get("thinkingSignature").and_then(Value::as_str))
+            .expect("reasoning signature");
+        let details = serde_json::from_str::<Value>(reasoning_signature).unwrap();
+        assert_eq!(
+            details,
+            json!([{"type":"reasoning.text","text":"alphabeta","format":"openai","signature":"detail-sig","id":"rs_1","index":2}])
+        );
+        let signatures = blocks
+            .iter()
+            .filter(|block| block.get("type").and_then(Value::as_str) == Some("tool-call"))
+            .map(|block| block.get("thoughtSignature").and_then(Value::as_str))
+            .collect::<Vec<_>>();
+        assert_eq!(signatures, vec![Some("gemini-signature"), None]);
+    }
+
+    #[test]
+    fn reasoning_details_without_valid_entries_do_not_open_reasoning_block() {
+        let mut assembler = OpenAiCompletionsAssembler::new(&model(), None, None, None);
+        assembler.start().unwrap();
+        let chunks = assembler.push_chunk(&json!({
+            "choices":[{"index":0,"delta":{"reasoning_details":[{"type":"reasoning.text","text":1},{"type":"other"}],"content":"answer"},"finish_reason":"stop"}]
+        })).unwrap();
+        assert!(!chunks.iter().any(|chunk| match chunk {
+            StreamChunk::ReasoningDelta { .. } => true,
+            StreamChunk::BlockStart { block_type, .. } => block_type == "reasoning",
+            _ => false,
+        }));
+    }
+
+    #[test]
+    fn usage_cache_spellings_and_overflow_safe_subtraction_match_oracle() {
+        for (usage, cache_read) in [
+            (
+                json!({"prompt_tokens":10,"completion_tokens":2,"prompt_tokens_details":{"cached_tokens":3}}),
+                3,
+            ),
+            (
+                json!({"prompt_tokens":10,"completion_tokens":2,"prompt_cache_hit_tokens":4}),
+                4,
+            ),
+            (
+                json!({"prompt_tokens":10,"completion_tokens":2,"cached_tokens":5}),
+                5,
+            ),
+        ] {
+            let parsed = parse_chunk_usage(&usage, None);
+            assert_eq!(parsed.cache_read, cache_read);
+            assert_eq!(parsed.input, 10 - cache_read);
+            assert_eq!(parsed.total_tokens, 12);
+        }
+        let saturated = parse_chunk_usage(
+            &json!({"prompt_tokens":1,"completion_tokens":2,"cached_tokens":99,"prompt_tokens_details":{"cache_write_tokens":99}}),
+            None,
+        );
+        assert_eq!(saturated.input, 0);
+        assert_eq!(saturated.total_tokens, 200);
+    }
+
+    #[test]
+    fn assistant_wire_replay_preserves_reasoning_details_and_gemini_signatures() {
+        let detail = json!({"type":"reasoning.encrypted","id":"rs_1","data":"encrypted"});
+        let signed_details = serde_json::to_string(&json!([detail.clone()])).unwrap();
+        let legacy_detail = serde_json::to_string(&detail).unwrap();
+        let assistant = PiAssistantMessage {
+            role: "assistant".into(),
+            content: vec![
+                PiAssistantContent::Thinking {
+                    thinking: "think".into(),
+                    thinking_signature: Some(signed_details.clone()),
+                    redacted: None,
+                },
+                PiAssistantContent::Text {
+                    text: "answer".into(),
+                    text_signature: None,
+                },
+                PiAssistantContent::ToolCall {
+                    id: "gemini".into(),
+                    name: "lookup".into(),
+                    arguments: json!({}),
+                    thought_signature: Some("gemini-signature".into()),
+                    namespace: None,
+                },
+                PiAssistantContent::ToolCall {
+                    id: "legacy".into(),
+                    name: "lookup".into(),
+                    arguments: json!({}),
+                    thought_signature: Some(legacy_detail),
+                    namespace: None,
+                },
+            ],
+            api: "openai-completions".into(),
+            provider: "nvidia".into(),
+            model: "m".into(),
+            response_model: None,
+            response_id: None,
+            provider_thinking_level: None,
+            thinking_level: None,
+            usage: PiUsage::zero(),
+            stop_reason: "toolUse".into(),
+            error_message: None,
+            raw_stop_reason: None,
+            end_turn: None,
+            timestamp: 0.0,
+            duration_ms: None,
+            extra: Map::new(),
+        };
+        let context = PrefixBoundContext {
+            context: crate::units::u084c::pi::PiContext {
+                system_prompt: None,
+                messages: vec![PiMessage::Assistant(assistant)],
+                tools: None,
+            },
+            digest: None,
+        };
+        let messages = openai_messages(&context, &model());
+        let wire = &messages[0];
+        assert_eq!(wire.get("reasoning_details"), Some(&json!([detail])));
+        assert!(wire.get("reasoning_content").is_none());
+        let calls = wire.get("tool_calls").and_then(Value::as_array).unwrap();
+        assert_eq!(
+            calls[0]
+                .pointer("/extra_content/google/thought_signature")
+                .and_then(Value::as_str),
+            Some("gemini-signature")
+        );
+        assert!(calls[1].get("extra_content").is_none());
+    }
+
+    #[test]
+    fn malformed_tool_terminal_preserves_usage_before_runtime_error_chunk() {
+        let mut assembler = OpenAiCompletionsAssembler::new(&model(), None, None, None);
+        assembler.start().unwrap();
+        assembler.push_chunk(&json!({
+            "choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"bad","function":{"name":"write","arguments":"not json"}}]},"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":4,"completion_tokens":2}
+        })).unwrap();
+        let chunks = assembler.finish_success().unwrap();
+        let usage_position = chunks
+            .iter()
+            .position(
+                |chunk| matches!(chunk, StreamChunk::Usage { usage } if usage.input_tokens == 4.0),
+            )
+            .expect("usage");
+        let error_position = chunks.iter().position(|chunk| matches!(chunk, StreamChunk::Finish { reason: FinishReason::Error { failure }, .. } if failure.code == "MALFORMED_RESPONSE")).expect("malformed finish");
+        assert!(usage_position < error_position);
+    }
+
     fn live_context() -> PrefixBoundContext {
         PrefixBoundContext {
             context: crate::units::u084c::pi::PiContext {
@@ -1694,6 +2907,87 @@ mod tests {
             },
             digest: None,
         }
+    }
+
+    #[tokio::test]
+    async fn caller_cancellation_interrupts_error_body_read_and_closes_socket() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (headers_tx, headers_rx) = tokio::sync::oneshot::channel();
+        let (closed_tx, closed_rx) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut received = Vec::new();
+            let mut buffer = [0_u8; 1024];
+            while !received.windows(4).any(|window| window == b"\r\n\r\n") {
+                let read = socket.read(&mut buffer).await.unwrap();
+                if read == 0 {
+                    return;
+                }
+                received.extend_from_slice(&buffer[..read]);
+            }
+            socket
+                .write_all(
+                    b"HTTP/1.1 500 Internal Server Error\r\ncontent-type: text/plain\r\n\r\n",
+                )
+                .await
+                .unwrap();
+            let _ = headers_tx.send(());
+            loop {
+                let read = socket.read(&mut buffer).await.unwrap();
+                if read == 0 {
+                    let _ = closed_tx.send(());
+                    return;
+                }
+            }
+        });
+
+        let token = CancellationToken::new();
+        let mut nim = model();
+        nim.base_url = Some(format!("http://{address}/v1"));
+        let options = PiAiStreamOptions {
+            api_key: Some("test-key".into()),
+            signal: Some(token.clone()),
+            ..PiAiStreamOptions::default()
+        };
+        let runtime = NativeOpenAiPiAiRuntime::default();
+        let mut stream = PiAiRuntime::stream_simple(&runtime, nim, live_context(), options)
+            .await
+            .expect("stream construction");
+        let next = tokio::spawn(async move {
+            while let Some(chunk) = stream.next().await {
+                if matches!(chunk, StreamChunk::Finish { .. }) {
+                    return Some(chunk);
+                }
+            }
+            None
+        });
+        tokio::time::timeout(std::time::Duration::from_secs(2), headers_rx)
+            .await
+            .expect("provider response headers arrived")
+            .expect("headers notification");
+        token.cancel();
+        let terminal = tokio::time::timeout(std::time::Duration::from_secs(2), next)
+            .await
+            .expect("cancellation settles the error-body read")
+            .expect("stream task joined")
+            .expect("stream emits a terminal chunk");
+        assert!(
+            matches!(
+                terminal,
+                StreamChunk::Finish {
+                    reason: FinishReason::Aborted { .. },
+                    ..
+                }
+            ),
+            "unexpected terminal: {terminal:?}"
+        );
+        tokio::time::timeout(std::time::Duration::from_secs(2), closed_rx)
+            .await
+            .expect("provider socket closed after cancellation")
+            .expect("close notification");
     }
 
     #[tokio::test]
@@ -1779,6 +3073,44 @@ mod tests {
         assert!(
             matches!(cancelled_terminal, Some(FinishReason::Aborted { .. })),
             "unexpected cancellation terminal: {cancelled_terminal:?}"
+        );
+    }
+
+    #[tokio::test]
+    #[ignore = "live NVIDIA NIM error-mapping validation; requires network"]
+    async fn live_nvidia_invalid_key_maps_structured_error_to_auth() {
+        let runtime = NativeOpenAiPiAiRuntime::default();
+        let mut nim = model();
+        nim.id = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning".into();
+        let options = PiAiStreamOptions {
+            api_key: Some("invalid-live-validation-key".into()),
+            max_tokens: Some(8.0),
+            stream_idle_timeout_ms: 15_000.0,
+            ..PiAiStreamOptions::default()
+        };
+        let mut stream = PiAiRuntime::stream_simple(&runtime, nim, live_context(), options)
+            .await
+            .expect("NIM invalid-key stream construction");
+        let mut terminal = None;
+        while let Some(chunk) = stream.next().await {
+            if let StreamChunk::Finish { reason, .. } = chunk {
+                terminal = Some(reason);
+                break;
+            }
+        }
+        let Some(FinishReason::Error { failure }) = terminal else {
+            panic!("invalid-key live validation must finish with an error: {terminal:?}")
+        };
+        assert_eq!(failure.code, "AUTH");
+        assert!(
+            failure.message.starts_with("401") || failure.message.starts_with("403"),
+            "oracle-style HTTP status must lead the error text: {}",
+            failure.message
+        );
+        assert!(
+            !failure.message.contains("Unauthorized"),
+            "provider body, not reqwest's canonical reason, owns the oracle text: {}",
+            failure.message
         );
     }
 

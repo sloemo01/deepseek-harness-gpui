@@ -51,11 +51,14 @@ use dsh_client_file_upload::units::u167a::live_agent::LiveAgentRegistryFacade as
 use dsh_client_file_upload::units::u167a::types::{
     FileUploadReceiptId, SessionId as UploadSessionId, StagedAttachment,
 };
+use dsh_core::ids::SessionId;
+use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+use dsh_session_session_persistence::SessionPersistenceRuntime;
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
 use dsh_session_session_projection::units::u038a::{ProjectionEvent, SessionProjection};
-use dsh_workspace_workspace::units::u036b::{Workspace, WorkspaceRegistry};
+use dsh_workspace_workspace::units::u036b::{MemorySessionCatalog, Workspace, WorkspaceRegistry};
 
-use crate::backend::{BackendModelApiKeyResolver, SettingsBackend};
+use crate::backend::{BackendModelApiKeyResolver, SettingsBackend, workspace_header};
 
 /// Convert a value between two wire-shape serde types through their shared
 /// JSON representation. Both sides are field-for-field ports of the same
@@ -74,6 +77,8 @@ fn wire_convert<In: serde::Serialize, Out: serde::de::DeserializeOwned>(
 
 struct BackendWorkspace {
     workspace: Workspace,
+    catalog: Arc<MemorySessionCatalog>,
+    runtime: SessionPersistenceRuntime,
 }
 
 #[async_trait]
@@ -95,6 +100,10 @@ impl WorkspaceFacade for BackendWorkspace {
     }
 
     async fn attach_session(&self, session_id: &str) -> Result<(), String> {
+        let id = SessionId::from(session_id);
+        if let Some(session) = self.runtime.materialized_session(&id) {
+            self.catalog.add_live(workspace_header(&session.header()));
+        }
         self.workspace
             .attach_session(session_id.to_owned())
             .await
@@ -105,11 +114,29 @@ impl WorkspaceFacade for BackendWorkspace {
 /// Workspace registry facade over the backend's canonical `WorkspaceRegistry`.
 pub struct BackendWorkspaceRegistry {
     registry: WorkspaceRegistry,
+    catalog: Arc<MemorySessionCatalog>,
+    runtime: SessionPersistenceRuntime,
 }
 
 impl BackendWorkspaceRegistry {
-    pub fn new(registry: WorkspaceRegistry) -> Self {
-        Self { registry }
+    fn new(
+        registry: WorkspaceRegistry,
+        catalog: Arc<MemorySessionCatalog>,
+        runtime: SessionPersistenceRuntime,
+    ) -> Self {
+        Self {
+            registry,
+            catalog,
+            runtime,
+        }
+    }
+
+    fn workspace(&self, workspace: Workspace) -> Arc<dyn WorkspaceFacade> {
+        Arc::new(BackendWorkspace {
+            workspace,
+            catalog: self.catalog.clone(),
+            runtime: self.runtime.clone(),
+        })
     }
 }
 
@@ -119,14 +146,14 @@ impl WorkspaceRegistryFacade for BackendWorkspaceRegistry {
             .get(&dsh_workspace_workspace::units::u036b::WorkspaceId::new(
                 workspace_id,
             ))
-            .map(|workspace| Arc::new(BackendWorkspace { workspace }) as Arc<dyn WorkspaceFacade>)
+            .map(|workspace| self.workspace(workspace))
     }
 
     fn list(&self) -> Vec<Arc<dyn WorkspaceFacade>> {
         self.registry
             .list()
             .into_iter()
-            .map(|workspace| Arc::new(BackendWorkspace { workspace }) as Arc<dyn WorkspaceFacade>)
+            .map(|workspace| self.workspace(workspace))
             .collect()
     }
 
@@ -168,7 +195,11 @@ impl LlmRegistryFacade for ComposedLlmRegistry {
     fn list_providers(&self) -> Vec<LlmProviderInfo> {
         vec![LlmProviderInfo {
             id: self.route.provider.clone(),
-            name: self.route.provider.clone(),
+            name: match self.route.provider.as_str() {
+                "nvidia-nim" => "NVIDIA NIM",
+                provider => provider,
+            }
+            .to_owned(),
         }]
     }
 
@@ -180,7 +211,11 @@ impl LlmRegistryFacade for ComposedLlmRegistry {
         }
         Ok(vec![LlmModelListEntry {
             id: self.route.model.clone(),
-            name: self.route.model.clone(),
+            name: match self.route.model.as_str() {
+                "nvidia/nemotron-3.5-bolt-e4b" => "Nemotron 3.5 Bolt E4B",
+                model => model,
+            }
+            .to_owned(),
             description: None,
             badge: None,
         }])
@@ -251,11 +286,16 @@ impl LlmCommandFacade for ComposedLlmCommands {
 pub struct SettingsDefaultModel {
     settings: SettingsBackend,
     fallback: ModelSelection,
+    profile: Option<Arc<AgentDefaultModelConfig>>,
 }
 
 impl SettingsDefaultModel {
     pub fn new(settings: SettingsBackend, fallback: ModelSelection) -> Self {
-        Self { settings, fallback }
+        Self {
+            settings,
+            fallback,
+            profile: None,
+        }
     }
 
     pub fn current_model(&self) -> ModelSelection {
@@ -269,7 +309,17 @@ impl SettingsDefaultModel {
                 model: selection.model,
                 reasoning_effort: selection.reasoning_effort,
             },
-            None => self.fallback.clone(),
+            None => self.profile.as_ref().map_or_else(
+                || self.fallback.clone(),
+                |profile| {
+                    let selection = profile.current_selection();
+                    ModelSelection {
+                        provider: selection.provider,
+                        model: selection.model,
+                        reasoning_effort: selection.reasoning_effort,
+                    }
+                },
+            ),
         }
     }
 }
@@ -845,6 +895,10 @@ pub fn open_attachment_store(state_root: &std::path::Path) -> Arc<dyn Attachment
 /// late-bound host handle plus the composed model route.
 pub struct CommandPlaneShared {
     pub host: Arc<OnceLock<LiveAgentHost>>,
+    /// Settings-backed default-model authority shared with the command plane.
+    /// Keeping this one Arc lets catalog reads observe selections saved in the
+    /// background without caching a second model value.
+    pub default_model: Arc<SettingsDefaultModel>,
 }
 
 /// Assemble the production command plane services over the backend's real
@@ -853,26 +907,33 @@ pub struct CommandPlaneShared {
 /// fork-query and upload facades resolve through it at request time only.
 pub fn command_plane_services(
     workspace: WorkspaceRegistry,
+    catalog: Arc<MemorySessionCatalog>,
     projections: Arc<SessionProjectionRuntime>,
     settings: SettingsBackend,
     api_keys: Arc<BackendModelApiKeyResolver>,
     attachments: Arc<dyn AttachmentStore>,
-    runtime: dsh_session_session_persistence::SessionPersistenceRuntime,
+    runtime: SessionPersistenceRuntime,
     turn_composition: dsh_api_session_controller::units::u002::composer::TurnCompositionServices,
-    route: ComposedModelRoute,
+    fallback_selection: ModelSelection,
+    profile_default: Option<Arc<AgentDefaultModelConfig>>,
+    profile_llm: Option<(Arc<dyn LlmRegistryFacade>, Arc<dyn LlmCommandFacade>)>,
     default_cwd: String,
     titles: Option<Arc<dyn SessionTitleFacade>>,
 ) -> (NativeSessionServices, CommandPlaneShared) {
     let host = Arc::new(OnceLock::new());
-    let fallback_selection = ModelSelection {
-        provider: route.provider.clone(),
-        model: route.model.clone(),
-        reasoning_effort: None,
-    };
-    let default_model = Arc::new(SettingsDefaultModel::new(
-        settings,
-        fallback_selection.clone(),
-    ));
+    let (llm, llm_commands) = profile_llm.unwrap_or_else(|| {
+        let route = || ComposedModelRoute {
+            provider: fallback_selection.provider.clone(),
+            model: fallback_selection.model.clone(),
+        };
+        (
+            Arc::new(ComposedLlmRegistry::new(route())),
+            Arc::new(ComposedLlmCommands::new(route(), api_keys)),
+        )
+    });
+    let mut default_model = SettingsDefaultModel::new(settings, fallback_selection);
+    default_model.profile = profile_default;
+    let default_model = Arc::new(default_model);
     let current_model = default_model.clone();
     let uploads = Arc::new(FileUploads::new(
         Arc::new(UploadStoreAttachments {
@@ -882,24 +943,15 @@ pub fn command_plane_services(
     ));
     let services = NativeSessionServices {
         materialized: Arc::new(runtime.clone()),
-        persistence: Some(runtime),
+        persistence: Some(runtime.clone()),
         default_model_provider: Arc::new(move || current_model.current_model()),
         fs: None,
         turn_composition,
         presets: None,
-        workspaces: Arc::new(BackendWorkspaceRegistry::new(workspace)),
-        llm: Arc::new(ComposedLlmRegistry::new(ComposedModelRoute {
-            provider: route.provider.clone(),
-            model: route.model.clone(),
-        })),
-        llm_commands: Arc::new(ComposedLlmCommands::new(
-            ComposedModelRoute {
-                provider: route.provider.clone(),
-                model: route.model.clone(),
-            },
-            api_keys,
-        )),
-        default_model,
+        workspaces: Arc::new(BackendWorkspaceRegistry::new(workspace, catalog, runtime)),
+        llm,
+        llm_commands,
+        default_model: default_model.clone(),
         logger: Arc::new(TracingCommandLogger),
         titles,
         attachments: Arc::new(StoreAttachments::new(attachments)),
@@ -912,5 +964,11 @@ pub fn command_plane_services(
         fork_seed: Arc::new(CoreForkSeed),
         default_cwd,
     };
-    (services, CommandPlaneShared { host })
+    (
+        services,
+        CommandPlaneShared {
+            host,
+            default_model,
+        },
+    )
 }

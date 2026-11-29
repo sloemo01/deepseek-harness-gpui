@@ -12,10 +12,10 @@
 
 use crate::js_bridge::{
     EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
-    JsBridgeError, JsDisposeReport, JsHostServiceHandler, JsLlmTopologyHandler, JsLogLevel,
-    JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts, JsToolInvocationHost,
-    JsToolInvokeOutcome, JsWebIndexTapCapture, JsWebRouteCapture, JsWebRouteMirror,
-    JsWebRouteRequest, JsWebRouteResponse, JsWebUpgradeSocketSink,
+    JsBridgeError, JsCommandInvocationFacts, JsDisposeReport, JsHostServiceHandler,
+    JsLlmTopologyHandler, JsLogLevel, JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts,
+    JsToolInvocationHost, JsToolInvokeOutcome, JsWebIndexTapCapture, JsWebRouteCapture,
+    JsWebRouteMirror, JsWebRouteRequest, JsWebRouteResponse, JsWebUpgradeSocketSink,
 };
 use base64::Engine as _;
 use dsh_prelude::{
@@ -61,6 +61,7 @@ pub struct NodeJsBridgeConfig {
     /// Extra `node` arguments, e.g. `--experimental-strip-types` or loader
     /// hooks for workspace resolution in source checkouts.
     pub node_args: Vec<String>,
+    pub config_eval_anchor: Option<PathBuf>,
 }
 
 impl Default for NodeJsBridgeConfig {
@@ -69,6 +70,7 @@ impl Default for NodeJsBridgeConfig {
             node_bin: PathBuf::from("node"),
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
             node_args: Vec::new(),
+            config_eval_anchor: None,
         }
     }
 }
@@ -121,6 +123,24 @@ impl Default for NodeJsBridge {
 }
 
 impl NodeJsBridge {
+    async fn deepseek_auth_snapshot(
+        &self,
+        route: Option<&Value>,
+    ) -> Result<Option<Value>, JsBridgeError> {
+        let owner = self
+            .host_service_handler
+            .lock()
+            .expect("host service handler poisoned")
+            .clone();
+        match owner {
+            Some(owner) => owner
+                .call("deepseekAuth/snapshot", json!({ "route": route }))
+                .await
+                .map_err(|message| JsBridgeError::RuntimeTransport { message }),
+            None => Ok(None),
+        }
+    }
+
     pub fn new(config: NodeJsBridgeConfig) -> Self {
         Self {
             config,
@@ -184,8 +204,24 @@ impl NodeJsBridge {
 
     fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
         let mut cmd = Command::new(&self.config.node_bin);
+        // The Electron compatibility shim ships inside the worker script as a
+        // JSON-encoded string literal; the worker materializes it to a
+        // worker-private module file at startup so both the CJS and ESM
+        // resolution interception can point at a real module.
+        let shim_json =
+            serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
+        let eval_anchor =
+            serde_json::to_string(&self.config.config_eval_anchor).map_err(|error| {
+                JsBridgeError::BridgeUnavailable {
+                    operation: "spawn_node_worker",
+                    reason: error.to_string(),
+                }
+            })?;
+        let worker_script = WORKER_SCRIPT
+            .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json)
+            .replace("__DSH_CONFIG_EVAL_ANCHOR_JSON__", &eval_anchor);
         cmd.args(&self.config.node_args)
-            .args(["--input-type=module", "-e", WORKER_SCRIPT])
+            .args(["--input-type=module", "-e", &worker_script])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             // Plugin console output is diagnostic product output in the oracle's
@@ -489,6 +525,7 @@ struct WireScope<'a> {
     dsh_home: Option<String>,
     services: &'a BTreeMap<String, Value>,
     service_names: &'a [String],
+    isolation_realms: &'a BTreeMap<String, String>,
 }
 
 impl<'a> From<&'a EvalScope> for WireScope<'a> {
@@ -502,6 +539,7 @@ impl<'a> From<&'a EvalScope> for WireScope<'a> {
                 .map(|p| p.to_string_lossy().into_owned()),
             services: &scope.services,
             service_names: &scope.service_names,
+            isolation_realms: &scope.isolation_realms,
         }
     }
 }
@@ -538,6 +576,8 @@ struct ActivateWireResult {
     logs: Vec<WireLogRecord>,
     #[serde(default)]
     tool_captures: Vec<crate::js_bridge::JsToolCapture>,
+    #[serde(default)]
+    command_captures: Vec<crate::js_bridge::JsCommandCapture>,
     #[serde(default)]
     prompt_section_captures: Vec<crate::js_bridge::JsPromptSectionCapture>,
     #[serde(default)]
@@ -661,14 +701,15 @@ impl JsBridge for NodeJsBridge {
         &self,
         socket_id: &str,
         event: &str,
-        data_base64: Option<String>,
+        payload: Option<String>,
     ) -> Result<(), JsBridgeError> {
         self.push_event(
             "webUpgradeSocket",
             json!({
                 "socketId": socket_id,
                 "event": event,
-                "dataBase64": data_base64,
+                "dataBase64": if event == "data" { payload.clone() } else { None },
+                "errorMessage": if event == "error" { payload } else { None },
             }),
         )
         .await;
@@ -813,6 +854,7 @@ impl JsBridge for NodeJsBridge {
             effect_count: parsed.effect_count,
             logs: convert_logs(parsed.logs),
             tool_captures: parsed.tool_captures,
+            command_captures: parsed.command_captures,
             prompt_section_captures: parsed.prompt_section_captures,
             web_route_captures: parsed.web_route_captures,
             web_index_tap_captures: parsed.web_index_tap_captures,
@@ -861,6 +903,120 @@ impl JsBridge for NodeJsBridge {
         })
     }
 
+    async fn unavailable_agent_tools(
+        &self,
+        agent_id: &str,
+        routing_key: Option<u64>,
+        model_selection: Value,
+    ) -> Result<Vec<String>, JsBridgeError> {
+        let deepseek_auth = self
+            .deepseek_auth_snapshot(model_selection.get("provider"))
+            .await?;
+        let response = self
+            .call_worker(
+                "resolveAgentTools",
+                json!({
+                    "agentId": agent_id,
+                    "routingKey": routing_key,
+                    "modelSelection": model_selection,
+                    "deepseekAuth": deepseek_auth,
+                }),
+            )
+            .await?;
+        if !response.ok {
+            return Err(JsBridgeError::RuntimeTransport {
+                message: response.error.map_or_else(
+                    || "agent tool readiness check failed".to_owned(),
+                    |error| error.message,
+                ),
+            });
+        }
+        serde_json::from_value(response.result).map_err(|error| JsBridgeError::RuntimeTransport {
+            message: format!("malformed agent tool readiness response: {error}"),
+        })
+    }
+
+    async fn invoke_agent_pre_step(
+        &self,
+        invocation: crate::js_bridge::JsPreStepInvocation,
+        host: Arc<dyn JsToolInvocationHost>,
+    ) -> Result<crate::js_bridge::JsPreStepOutcome, JsBridgeError> {
+        let owner = self
+            .host_service_handler
+            .lock()
+            .expect("host service handler poisoned")
+            .clone();
+        let native_runtime_contexts = match owner {
+            Some(owner) => owner
+                .call(
+                    "permissions/runtimeContexts",
+                    json!({
+                        "agentId": invocation.agent_id,
+                        "scopeKey": invocation.scope_key,
+                    }),
+                )
+                .await
+                .map_err(|message| JsBridgeError::RuntimeTransport { message })?,
+            None => None,
+        };
+        let invocation_id = format!("pre-step-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+        self.invocation_hosts
+            .lock()
+            .await
+            .insert(invocation_id.clone(), host);
+        let response = self
+            .call_worker_with_timeout(
+                "invokePreStep",
+                json!({
+                    "invocationId": invocation_id,
+                    "agentId": invocation.agent_id,
+                    "sessionCwd": invocation.session_cwd,
+                    "parentSessionId": invocation.parent_session_id,
+                    "delegationDepth": invocation.delegation_depth,
+                    "nextStepInbox": invocation.next_step_inbox,
+                    "turn": invocation.turn,
+                    "step": invocation.step,
+                    "modelSelection": invocation.model_selection,
+                    "messages": invocation.messages,
+                    "fallbackMessages": invocation.fallback_messages,
+                    "nativeRuntimeContexts": native_runtime_contexts,
+                    "sessionEvents": invocation.session_events,
+                    "inheritedEventCount": invocation.inherited_event_count,
+                    "routingKey": invocation.routing_key,
+                }),
+                Duration::from_secs(120),
+            )
+            .await;
+        self.invocation_hosts.lock().await.remove(&invocation_id);
+        let response = response?;
+        if !response.ok {
+            return Err(JsBridgeError::RuntimeTransport {
+                message: response
+                    .error
+                    .map(|error| error.message)
+                    .unwrap_or_else(|| "agent pre-step invocation failed".to_owned()),
+            });
+        }
+        serde_json::from_value(response.result).map_err(|err| JsBridgeError::RuntimeTransport {
+            message: format!("malformed agent pre-step response: {err}"),
+        })
+    }
+
+    async fn set_web_app_url(&self, url: &str) -> Result<(), JsBridgeError> {
+        let response = self
+            .call_worker("setWebAppUrl", json!({ "url": url }))
+            .await?;
+        if !response.ok {
+            return Err(JsBridgeError::RuntimeTransport {
+                message: response.error.map_or_else(
+                    || "Web App URL projection failed".to_owned(),
+                    |error| error.message,
+                ),
+            });
+        }
+        Ok(())
+    }
+
     async fn invoke_tool(
         &self,
         callback_id: &str,
@@ -873,6 +1029,35 @@ impl JsBridge for NodeJsBridge {
         // budget from the captured timeoutMs facet where available, bounded
         // well above the oracle default tool budget.
         let timeout = Duration::from_secs(300);
+        let deepseek_auth = self
+            .deepseek_auth_snapshot(
+                facts
+                    .agent
+                    .as_ref()
+                    .and_then(|agent| agent.pointer("/session/requestContext/provider")),
+            )
+            .await?;
+        let policy_owner = self
+            .host_service_handler
+            .lock()
+            .expect("host service handler poisoned")
+            .clone();
+        let sandbox_policy = if let Some(owner) = policy_owner {
+            let agent = facts.agent.as_ref();
+            owner
+                .call(
+                    "sandboxPolicy/toolSnapshot",
+                    json!({
+                        "agentId": agent.and_then(|agent| agent.get("id")),
+                        "scopeKey": agent.and_then(|agent| agent.get("scopeKey")),
+                    }),
+                )
+                .await
+                .ok()
+                .flatten()
+        } else {
+            None
+        };
         if let Some(host) = host {
             self.invocation_hosts
                 .lock()
@@ -888,6 +1073,8 @@ impl JsBridge for NodeJsBridge {
                     "kind": "execute",
                     "args": args,
                     "exec": facts,
+                    "sandboxPolicy": sandbox_policy,
+                    "deepseekAuth": deepseek_auth,
                 }),
                 timeout,
             )
@@ -912,6 +1099,63 @@ impl JsBridge for NodeJsBridge {
                 message: format!("malformed invoke response: {err}"),
             }
         })
+    }
+
+    async fn invoke_cordis_inspect(
+        &self,
+        invocation_id: &str,
+        request: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let response = self
+            .call_worker_with_timeout(
+                "invokeCordisInspect",
+                json!({ "invocationId": invocation_id, "request": request }),
+                Duration::from_secs(120),
+            )
+            .await?;
+        if !response.ok {
+            return Err(JsBridgeError::RuntimeTransport {
+                message: response
+                    .error
+                    .map(|error| error.message)
+                    .unwrap_or_else(|| "Cordis inspection failed".to_owned()),
+            });
+        }
+        Ok(response.result)
+    }
+
+    async fn invoke_command(
+        &self,
+        callback_id: &str,
+        invocation_id: &str,
+        facts: JsCommandInvocationFacts,
+    ) -> Result<Value, JsBridgeError> {
+        // Command handlers can invoke the external history CLI; size them like
+        // tool executions rather than control-plane frames. Cancellation uses
+        // the same invocation correlation id as tool execution.
+        let response = self
+            .call_worker_with_timeout(
+                "invokeCommand",
+                json!({
+                    "callbackId": callback_id,
+                    "invocationId": invocation_id,
+                    "facts": facts,
+                }),
+                Duration::from_secs(300),
+            )
+            .await?;
+        if !response.ok {
+            let err = response.error.unwrap_or(WorkerError {
+                kind: "invokeCommand".to_owned(),
+                message: "unknown command invocation failure".to_owned(),
+                stack: None,
+                specifier: None,
+            });
+            return Err(JsBridgeError::RuntimeTransport {
+                message: format!("command invocation failed: {}", err.message),
+            });
+        }
+        Ok(response.result)
     }
 
     async fn abort_invocation(
@@ -1078,6 +1322,35 @@ impl JsBridge for NodeJsBridge {
             .unwrap_or(Value::Null))
     }
 
+    async fn project_tool_meta(
+        &self,
+        callback_id: &str,
+        args: Value,
+        value: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let response = self
+            .call_worker(
+                "invoke",
+                json!({
+                    "callbackId": callback_id,
+                    "kind": "presentationMeta",
+                    "args": args,
+                    "value": value,
+                }),
+            )
+            .await?;
+        if response.ok {
+            Ok(response.result)
+        } else {
+            Err(JsBridgeError::RuntimeTransport {
+                message: response
+                    .error
+                    .map(|error| error.message)
+                    .unwrap_or_else(|| "unknown tool metadata projection failure".to_owned()),
+            })
+        }
+    }
+
     async fn invoke_llm_adapter(
         &self,
         callback_id: &str,
@@ -1229,9 +1502,17 @@ async fn answer_service_call(
             }
             (Some(socket), "end") => socket.end().await,
             (Some(socket), "destroy") => socket.destroy().await,
+            (Some(socket), "pause") => socket.pause().await,
+            (Some(socket), "resume") => socket.resume().await,
             (None, _) => Err("web upgrade socket transport is closed".to_owned()),
             (Some(_), other) => Err(format!("unknown web upgrade socket operation {other}")),
         };
+        if operation == "destroy" && outcome.is_ok() {
+            upgrade_sockets
+                .lock()
+                .expect("js upgrade sockets poisoned")
+                .remove(socket_id);
+        }
         let response = match outcome {
             Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
             Err(message) => {
@@ -1430,6 +1711,15 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
     }
 }
 
+/// Electron main-process compatibility shim materialized by the worker into
+/// a worker-private module file and installed as the resolution target for the
+/// bare `electron` specifier in both the CJS (`require`) and ESM (`import`)
+/// paths. The shim combines real OS-backed `shell` operations, the Electron 44
+/// promise-based clipboard contract, and fail-loud stubs for the unavailable
+/// window/IPC/application surface; see the file header for exact contracts and
+/// memory bounds.
+const ELECTRON_SHIM_CJS: &str = include_str!("electron_shim.cjs");
+
 /// Embedded ESM worker script executed by `NodeJsBridge`.
 ///
 /// Mirrors:
@@ -1448,12 +1738,16 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
 const WORKER_SCRIPT: &str = r#"
 import { createInterface } from 'node:readline';
 import { EventEmitter } from 'node:events';
-import { createRequire, isBuiltin } from 'node:module';
+import * as NodeModuleApi from 'node:module';
+import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { format as formatNode } from 'node:util';
+import { Duplex, Readable } from 'node:stream';
+
+const configEvalAnchor = __DSH_CONFIG_EVAL_ANCHOR_JSON__;
 
 const writeRaw = process.stdout.write.bind(process.stdout);
 const writeErr = (...args) => {
@@ -1468,6 +1762,327 @@ console.info = writeErr;
 console.warn = writeErr;
 console.error = writeErr;
 console.debug = writeErr;
+
+// ---------------------------------------------------------------------------
+// Cordis logger surface (vendor/cordis/src/logger.ts).
+//
+// The worker keeps the oracle's one-process logger service semantics: loggers
+// are lightweight named facades, every severity fan-outs structured Message
+// objects to registered exporter sinks, and exporter registration is a fiber
+// effect. Two independent bounded memories are intentional: the oracle-shaped
+// service buffer retains at most 1000 structured messages, while each bridge
+// activation's diagnostic report retains at most 1000 rendered lines. Custom
+// exporter queues belong to the plugin that registered them; the bridge never
+// spools messages elsewhere, so slow sinks apply natural synchronous
+// backpressure to the logging plugin exactly as they do in the oracle.
+// ---------------------------------------------------------------------------
+
+const LOGGER_LEVELS = { error: 0, warn: 1, info: 2, debug: 3 };
+const LOGGER_TYPES = ['error', 'info', 'warn', 'debug'];
+const LOGGER_BUFFER_LIMIT = 1000;
+const C16 = [6, 2, 3, 4, 5, 1];
+const C256 = [
+  20, 21, 26, 27, 32, 33, 38, 39, 40, 41, 42, 43, 44, 45, 56, 57, 62,
+  63, 68, 69, 74, 75, 76, 77, 78, 79, 80, 81, 92, 93, 98, 99, 112, 113,
+  129, 134, 135, 148, 149, 160, 161, 162, 163, 164, 165, 166, 167, 168,
+  169, 170, 171, 172, 173, 178, 179, 184, 185, 196, 197, 198, 199, 200,
+  201, 202, 203, 204, 205, 206, 207, 208, 209, 214, 215, 220, 221,
+];
+
+function pushBounded(list, item, limit) {
+  list.push(item);
+  const overflow = list.length - limit;
+  if (overflow === 1) list.shift();
+  else if (overflow > 1) list.splice(0, overflow);
+}
+
+function hyphenate(source) {
+  const output = [];
+  let state = 'delim';
+  for (let i = 0; i < source.length; i++) {
+    const code = source.charCodeAt(i);
+    if (code >= 65 && code <= 90) {
+      if (state === 'upper') {
+        const next = source.charCodeAt(i + 1);
+        if (next >= 97 && next <= 122) output.push(45);
+        output.push(code + 32);
+      } else {
+        if (state !== 'delim') output.push(45);
+        output.push(code + 32);
+      }
+      state = 'upper';
+    } else if (code >= 97 && code <= 122) {
+      output.push(code);
+      state = 'lower';
+    } else if (code === 45 || code === 95) {
+      if (state !== 'delim') output.push(45);
+      state = 'delim';
+    } else {
+      output.push(code);
+    }
+  }
+  return String.fromCharCode(...output);
+}
+
+function resolveFiberDisplayName(fiber, fallback = 'root') {
+  let current = fiber;
+  while (current) {
+    if (current.runtime?.name) return current.runtime.name;
+    const next = current.parent?.fiber ?? current.parent;
+    if (!next || next === current) break;
+    current = next;
+  }
+  return fallback;
+}
+
+function loggerColor(exporter, code, value, decoration = '') {
+  if (!exporter.colors) return '' + value;
+  return `\u001b[3${code < 8 ? code : '8;5;' + code}${exporter.colors >= 2 ? decoration : ''}m${value}\u001b[0m`;
+}
+
+function loggerCode(name, level) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = ((hash << 3) - hash) + name.charCodeAt(i) + 13;
+    hash |= 0;
+  }
+  const colors = !level ? [] : level >= 2 ? C256 : C16;
+  return colors[Math.abs(hash) % colors.length];
+}
+
+const defaultLoggerFormatters = {
+  s: (value) => String(value),
+  d: (value) => Math.trunc(Number(value)),
+  i: (value) => Math.trunc(Number(value)),
+  f: (value) => Number(value),
+  o: (value) => JSON.stringify(value),
+  O: (value) => JSON.stringify(value),
+  c: () => '',
+  C: (value, exporter, message) => loggerColor(exporter, loggerCode(message.name, exporter.colors), value),
+};
+
+function formatLoggerMessage(exporter, message) {
+  const args = message.args.slice();
+  if (args[0] instanceof Error) {
+    args[0] = args[0].stack || args[0].message;
+    args.unshift('%s');
+  } else if (typeof args[0] !== 'string') {
+    args.unshift('%o');
+  }
+
+  let format = args.shift();
+  format = format.replace(/%([a-zA-Z%])/g, (match, char) => {
+    if (match === '%%') return '%';
+    const formatter = exporter.formatters?.[char] ?? defaultLoggerFormatters[char];
+    if (typeof formatter === 'function') {
+      const value = args.shift();
+      return formatter(value, exporter, message);
+    }
+    return match;
+  });
+
+  const objectFormatter = exporter.formatters?.o ?? defaultLoggerFormatters.o;
+  for (let arg of args) {
+    if (typeof arg === 'object' && arg) {
+      arg = objectFormatter(arg, exporter, message);
+    }
+    format += ' ' + arg;
+  }
+
+  const { maxLength = 10240 } = exporter;
+  return format.split(/\r?\n/g).map((line) => {
+    return line.slice(0, maxLength) + (line.length > maxLength ? '...' : '');
+  }).join('\n');
+}
+
+function isAggregateLogError(error) {
+  return error instanceof Error && Array.isArray(error.errors);
+}
+
+const bridgeLoggerState = {
+  snMessage: 0,
+  snExporter: 0,
+  exporters: new Map(),
+  buffer: [],
+  bufferSize: LOGGER_BUFFER_LIMIT,
+};
+
+function exportLoggerMessage(logger, type, args, sinks) {
+  if (args.length === 1 && args[0] instanceof Error) {
+    if (args[0].cause) {
+      exportLoggerMessage(logger, type, [args[0].cause], sinks);
+    } else if (isAggregateLogError(args[0]) && args[0].errors.length) {
+      for (const error of args[0].errors) {
+        exportLoggerMessage(logger, type, [error], sinks);
+      }
+      return;
+    }
+  }
+
+  const level = LOGGER_LEVELS[type];
+  const sn = ++bridgeLoggerState.snMessage;
+  const ts = Date.now();
+  for (const exporter of sinks()) {
+    const targetLevel = exporter.levels?.[logger.name] ?? exporter.levels?.default ?? logger.level ?? LOGGER_LEVELS.info;
+    if (targetLevel < level) continue;
+    const message = { sn, ts, type, level, name: logger.name, ...logger.meta, args };
+    exporter.export(message);
+  }
+}
+
+function makeLoggerFacade(service, options) {
+  const logger = {
+    name: options.name,
+    meta: options.meta,
+    level: options.level,
+  };
+  for (const type of LOGGER_TYPES) {
+    logger[type] = (...args) => exportLoggerMessage(logger, type, args, service.activeSinks);
+  }
+  return logger;
+}
+
+function createLoggerService({ fallbackName, fiberRef, interceptRef, isActive, registerEffect, capture }) {
+  const captureExporter = {
+    export(message) {
+      const rendered = formatLoggerMessage(captureExporter, message);
+      capture({
+        level: message.type,
+        message: message.name ? `${message.name}: ${rendered}` : rendered,
+      });
+    },
+  };
+  const service = {
+    activeSinks() {
+      return [captureExporter, ...bridgeLoggerState.exporters.values()];
+    },
+  };
+  const loggerService = (name) => {
+    const intercept = interceptRef?.()?.logger ?? {};
+    const fiber = fiberRef?.();
+    const resolvedName = name ?? intercept.name ?? hyphenate(fallbackName() ?? 'root');
+    return makeLoggerFacade(service, {
+      name: resolvedName,
+      level: intercept.level,
+      meta: { fiber: fiber && typeof WeakRef === 'function' ? new WeakRef(fiber) : fiber },
+    });
+  };
+  for (const type of LOGGER_TYPES) {
+    Object.defineProperty(loggerService, type, {
+      value: (...args) => loggerService()[type](...args),
+      writable: true,
+      configurable: true,
+    });
+  }
+  Object.defineProperty(loggerService, 'exporter', {
+    value(exporter) {
+      if (!isActive()) throw new Error('INACTIVE_EFFECT');
+      const id = ++bridgeLoggerState.snExporter;
+      bridgeLoggerState.exporters.set(id, exporter);
+      let disposed = false;
+      const dispose = () => {
+        if (disposed) return;
+        disposed = true;
+        bridgeLoggerState.exporters.delete(id);
+      };
+      registerEffect(dispose);
+      return dispose;
+    },
+    writable: true,
+    configurable: true,
+  });
+  loggerService.buffer = bridgeLoggerState.buffer;
+  Object.defineProperty(loggerService, 'bufferSize', {
+    get: () => bridgeLoggerState.bufferSize,
+    set: (value) => {
+      bridgeLoggerState.bufferSize = value;
+    },
+    configurable: true,
+  });
+  loggerService.exporters = bridgeLoggerState.exporters;
+  return loggerService;
+}
+
+// Install the oracle service's built-in bounded buffer exporter. It has no id
+// removal API because it belongs to the root service for the worker lifetime.
+bridgeLoggerState.exporters.set(++bridgeLoggerState.snExporter, {
+  export(message) {
+    pushBounded(bridgeLoggerState.buffer, message, bridgeLoggerState.bufferSize);
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Electron compatibility surface.
+//
+// Oracle facts (ts-oracle `apps/desktop/src/host-process.ts` and
+// `node-environment.ts`): plugins run in the Electron binary's
+// ELECTRON_RUN_AS_NODE mode, which is a plain Node.js runtime. This worker is
+// likewise plain Node.js, so `process.versions.electron` deliberately remains
+// undefined. The bare `electron` specifier is intercepted only to provide the
+// headless-meaningful compatibility module: real OS-backed shell operations,
+// the Electron 44 clipboard contract, and fail-loud stubs for lifecycle,
+// window, and IPC surfaces that cannot exist in this host.
+// ---------------------------------------------------------------------------
+const ELECTRON_SHIM_SOURCE = __DSH_ELECTRON_SHIM_SOURCE_JSON__;
+let electronCompatHooks;
+
+function installElectronCompat() {
+  if (typeof ELECTRON_SHIM_SOURCE !== 'string' || ELECTRON_SHIM_SOURCE.length === 0) return;
+  let shimPath;
+  try {
+    // The module file is worker-private RAII state: one small file per live
+    // worker, written before any plugin load and removed on normal worker
+    // exit. This avoids both a shared mutable cache and cross-worker pruning
+    // races. If the kernel terminates the worker with SIGKILL the worst-case
+    // residue is one bounded shim file in the system temporary directory.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-electron-compat-'));
+    shimPath = path.join(dir, 'electron.cjs');
+    fs.writeFileSync(shimPath, ELECTRON_SHIM_SOURCE, { mode: 0o600 });
+    process.once('exit', () => {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch {
+        // Shutdown cleanup is best-effort; the file is bounded and non-executable data.
+      }
+    });
+  } catch (error) {
+    writeErr('dsh: electron compatibility shim materialization failed:', error?.message ?? error);
+    return;
+  }
+
+  // CJS interception: exact bare specifier only. The real electron module has
+  // no subpath exports relevant to this compatibility surface.
+  const originalLoad = NodeModule._load;
+  NodeModule._load = function (request, parent, isMain) {
+    if (request === 'electron') return originalLoad.call(this, shimPath, parent, isMain);
+    return originalLoad.call(this, request, parent, isMain);
+  };
+
+  // ESM interception. Prefer Node's synchronous in-process hook registration so
+  // a fast inspect/activate message cannot race a worker-thread hook startup;
+  // retain the data-URL registration path for older supported Node runtimes.
+  try {
+    const shimHref = pathToFileURL(shimPath).href;
+    if (typeof NodeModuleApi.registerHooks === 'function') {
+      // Keep the handle reachable for the worker lifetime; the object owns
+      // explicit deregistration in Node's hook API.
+      electronCompatHooks = NodeModuleApi.registerHooks({
+        resolve(specifier, context, next) {
+          if (specifier === 'electron') return { url: shimHref, shortCircuit: true };
+          return next(specifier, context);
+        },
+      });
+    } else {
+      const hooksSource = 'export async function resolve(specifier, context, next) {\n' +
+        '  if (specifier === \'electron\') return { url: ' + JSON.stringify(shimHref) + ', shortCircuit: true };\n' +
+        '  return next(specifier, context);\n' +
+        '}\n';
+      NodeModuleApi.register('data:text/javascript,' + encodeURIComponent(hooksSource));
+    }
+  } catch (error) {
+    writeErr('dsh: electron compatibility ESM hooks unavailable:', error?.message ?? error);
+  }
+}
+
+installElectronCompat();
 
 function expandTilde(input) {
   if (input === '~') return os.homedir();
@@ -1522,12 +2137,259 @@ function makeScopedProcess(scope, effectiveEnv) {
 
 const serviceRegistry = Object.create(null);
 const serviceOwners = new Map();
+// Oracle isolation labels are symbols. Scoped provisions live outside the
+// root serviceRegistry so an isolated child neither overwrites nor observes
+// the parent scope accidentally. The outer map is bounded by live scope
+// labels and entries are removed when their owning activation is disposed.
+const scopedServiceRegistry = new Map();
+const presetScopeContext = Symbol('presetScopeContext');
+const presetScopes = new Map();
+
+function presetScopeOf(ctx) {
+  return ctx?.[presetScopeContext];
+}
+
+function retainPresetScope(key, activation) {
+  if (key === undefined) return undefined;
+  let scope = presetScopes.get(key);
+  if (scope === undefined) {
+    scope = { key, users: 0, services: new Map(), isolatedServices: new Map(), oracleKey: {} };
+    presetScopes.set(key, scope);
+  }
+  scope.users++;
+  activation.disposers.push(() => {
+    if (--scope.users === 0) presetScopes.delete(key);
+  });
+  return scope;
+}
+const contextProps = Object.create(null);
+// Runtime records are retained only while at least one fiber is live;
+// registerRuntimeFiber removes empty records during activation teardown.
+const pluginRuntimes = new Map();
 const pendingInjects = [];
 const lifecycleListeners = new Map();
 const CORDIS_ROOT_SYMBOL = Symbol.for('cordis.root');
+const CORDIS_EFFECT_SYMBOL = Symbol.for('cordis.effect');
 const CORDIS_ISOLATE_SYMBOL = Symbol.for('cordis.isolate');
 const CORDIS_INTERCEPT_SYMBOL = Symbol.for('cordis.intercept');
 const CORDIS_FILTER_SYMBOL = Symbol.for('cordis.filter');
+const CORDIS_SHADOW_SYMBOL = Symbol.for('cordis.shadow');
+const CORDIS_TRACKER_SYMBOL = Symbol.for('cordis.tracker');
+
+function tracePresetService(ctx, value) {
+  const property = value?.[CORDIS_TRACKER_SYMBOL]?.property;
+  if (!property) return value;
+  return new Proxy(value, {
+    get(target, prop, receiver) {
+      return prop === property ? ctx : Reflect.get(target, prop, receiver);
+    },
+  });
+}
+
+function ownOrInherited(object, key) {
+  return object != null && key in object;
+}
+
+function contextIsolateTable(ctx) {
+  return ctx?.[CORDIS_ISOLATE_SYMBOL] ?? getWorkerRootContext()[CORDIS_ISOLATE_SYMBOL];
+}
+
+function isolationLabel(ctx, name, create = false) {
+  const rootTable = getWorkerRootContext()[CORDIS_ISOLATE_SYMBOL];
+  if (create && rootTable[name] === undefined) rootTable[name] = Symbol(name);
+  const table = contextIsolateTable(ctx);
+  return ownOrInherited(table, name) ? table[name] : rootTable[name];
+}
+
+function hasIsolationBoundary(ctx, name) {
+  const table = ctx?.[CORDIS_ISOLATE_SYMBOL];
+  return table != null && Object.prototype.hasOwnProperty.call(table, name);
+}
+
+function scopedLabelStore(registry, label) {
+  let store = registry.get(label);
+  if (!store) {
+    store = new Map();
+    registry.set(label, store);
+  }
+  return store;
+}
+
+function scopedServiceStore(ctx, name, create = false) {
+  const label = isolationLabel(ctx, name, create);
+  const rootLabel = getWorkerRootContext()[CORDIS_ISOLATE_SYMBOL][name];
+  if (hasIsolationBoundary(ctx, name) || label !== rootLabel) {
+    if (label === undefined) return undefined;
+    const registry = presetScopeOf(ctx)?.isolatedServices ?? scopedServiceRegistry;
+    return create ? scopedLabelStore(registry, label) : registry.get(label);
+  }
+  return presetScopeOf(ctx)?.services;
+}
+
+function serviceForCaller(ctx, name, value) {
+  if (name !== 'skills' || !value?.[Symbol.for('cordis.tracker')]) return value;
+  const scope = presetScopeOf(ctx);
+  if (scope === undefined) return value;
+  return new Proxy(value, {
+    get(target, prop, receiver) {
+      if (prop === 'ctx') return ctx;
+      const member = Reflect.get(target, prop, receiver);
+      if (typeof member !== 'function' || !['list', 'snapshot', 'get'].includes(prop)) return member;
+      return (...args) => {
+        const offset = prop === 'get' ? 1 : 0;
+        const options = args[offset] ?? {};
+        const subject = options.scope;
+        const key = subject && 'routingKey' in subject
+          ? presetScopes.get(subject.routingKey)?.oracleKey
+          : subject ?? scope.oracleKey;
+        args[offset] = { ...options, scope: key };
+        return Reflect.apply(member, receiver, args);
+      };
+    },
+  });
+}
+
+function serviceRecordInScope(ctx, name) {
+  const scoped = scopedServiceStore(ctx, name)?.get(name);
+  if (scoped) return { present: true, value: scoped.value, scoped: true };
+  if (hasIsolationBoundary(ctx, name)) return { present: false, value: undefined, scoped: true };
+  if (serviceOwners.has(name)) return { present: true, value: serviceRegistry[name], scoped: false };
+  return { present: false, value: undefined, scoped: false };
+}
+
+function lookupScopedService(ctx, name) {
+  const scoped = scopedServiceStore(ctx, name)?.get(name);
+  if (scoped) return scoped.value;
+  // An own isolate entry is a hard lookup boundary in cordis: even when the
+  // label coincidentally matches an ancestor label, the child does not fall
+  // back to an injected ancestor implementation.
+  if (hasIsolationBoundary(ctx, name)) return undefined;
+  return serviceRegistry[name];
+}
+
+function publishScopedService(ctx, name, value, owner) {
+  const store = scopedServiceStore(ctx, name, true);
+  if (store !== undefined) {
+    if (store.has(name)) throw new Error(`service "${name}" has been registered`);
+    store.set(name, { value, owner });
+    const unpublish = () => {
+      const current = store?.get(name);
+      if (current?.owner !== owner) return false;
+      store.delete(name);
+      if (store.size === 0) {
+        const label = isolationLabel(ctx, name);
+        const registry = presetScopeOf(ctx)?.isolatedServices ?? scopedServiceRegistry;
+        if (registry.get(label) === store) registry.delete(label);
+      }
+      return true;
+    };
+    unpublish.scoped = true;
+    return unpublish;
+  }
+  if (serviceOwners.has(name)) throw new Error(`service "${name}" has been registered`);
+  serviceRegistry[name] = value;
+  serviceOwners.set(name, owner);
+  const unpublish = () => {
+    if (serviceOwners.get(name) !== owner) return false;
+    delete serviceRegistry[name];
+    serviceOwners.delete(name);
+    return true;
+  };
+  unpublish.scoped = false;
+  return unpublish;
+}
+
+function writeServiceValue(ctx, name, value, owner) {
+  const scoped = scopedServiceStore(ctx, name)?.get(name);
+  if (scoped) {
+    if (scoped.owner !== owner) throw new Error(`cannot set property "${name}" in multiple fibers`);
+    scoped.value = value;
+    return true;
+  }
+  if (!serviceOwners.has(name)) throw new Error(`cannot set property "${name}" without provide`);
+  if (serviceOwners.get(name) !== owner) throw new Error(`cannot set property "${name}" in multiple fibers`);
+  serviceRegistry[name] = value;
+  return true;
+}
+
+function serviceOwnerInScope(ctx, name) {
+  const scoped = scopedServiceStore(ctx, name)?.get(name);
+  if (scoped) return scoped.owner;
+  return serviceOwners.get(name);
+}
+
+function normalizePluginRuntime(plugin) {
+  const callback = typeof plugin === 'function'
+    ? plugin
+    : plugin && typeof plugin.apply === 'function'
+      ? plugin.apply
+      : undefined;
+  if (!callback) return undefined;
+  let runtime = pluginRuntimes.get(callback);
+  if (!runtime) {
+    const fibers = [];
+    runtime = {
+      name: plugin.name === 'apply' ? undefined : plugin.name,
+      fibers,
+      callback,
+      Config: plugin.Config,
+    };
+    pluginRuntimes.set(callback, runtime);
+  }
+  return runtime;
+}
+
+function registerRuntimeFiber(plugin, fiber) {
+  const runtime = normalizePluginRuntime(plugin);
+  if (!runtime) return undefined;
+  runtime.fibers.push(fiber);
+  fiber.runtime = runtime;
+  return () => {
+    const index = runtime.fibers.indexOf(fiber);
+    if (index >= 0) runtime.fibers.splice(index, 1);
+    if (runtime.fibers.length === 0) pluginRuntimes.delete(runtime.callback);
+  };
+}
+
+function makeRegistryService(getCtx) {
+  return {
+    get counter() {
+      return nextLoaderFiberUid++;
+    },
+    get size() {
+      return pluginRuntimes.size;
+    },
+    resolve(plugin) {
+      try {
+        if (typeof plugin === 'function') return plugin;
+        if (plugin && typeof plugin.apply === 'function') return plugin.apply;
+      } catch {}
+      return undefined;
+    },
+    get(plugin) {
+      const key = this.resolve(plugin);
+      return key && pluginRuntimes.get(key);
+    },
+    has(plugin) {
+      const key = this.resolve(plugin);
+      return !!key && pluginRuntimes.has(key);
+    },
+    delete(plugin) {
+      const key = this.resolve(plugin);
+      const runtime = key && pluginRuntimes.get(key);
+      if (!runtime) return undefined;
+      pluginRuntimes.delete(key);
+      for (const fiber of [...runtime.fibers]) void fiber.dispose?.();
+      return runtime;
+    },
+    keys() { return pluginRuntimes.keys(); },
+    values() { return pluginRuntimes.values(); },
+    entries() { return pluginRuntimes.entries(); },
+    forEach(callback) { return pluginRuntimes.forEach(callback); },
+    inject(deps, callback) { return getCtx().inject(deps, callback); },
+    plugin(plugin, config) { return getCtx().plugin(plugin, config); },
+  };
+}
 
 function isBailed(value) {
   return value !== null && value !== false && value !== undefined;
@@ -1547,14 +2409,23 @@ function resolveEventDispatch(type, args) {
   const filter = thisArg?.[CORDIS_FILTER_SYMBOL];
   const callbacks = [...(lifecycleListeners.get(name) ?? [])]
     .filter((hook) => hook.global || !filter || filter.call(thisArg, hook.ctx))
-    .map((hook) => hook.callback);
+    .map((hook) => {
+      if (hook.activation === undefined) return hook.callback;
+      // Oracle listener execution resumes the registering fiber. Registrations
+      // made by a lazy `internal/service` listener therefore belong to that
+      // listener's activation, not to whichever provider activation emitted
+      // the service binding.
+      return function (...args) {
+        return activationContext.run(hook.activation, () => Reflect.apply(hook.callback, this, args));
+      };
+    });
   return [thisArg, callbacks, name];
 }
 
 function registerEventListener(name, listener, options, ctx) {
   if (typeof listener !== 'function') return () => false;
   const normalized = normalizeListenerOptions(options);
-  const hook = { ctx, callback: listener, ...normalized };
+  const hook = { ctx, callback: listener, activation: activationContext.getStore(), ...normalized };
   const hooks = lifecycleListeners.get(name) ?? [];
   if (!lifecycleListeners.has(name)) lifecycleListeners.set(name, hooks);
   if (normalized.prepend) hooks.unshift(hook);
@@ -1604,8 +2475,23 @@ const workerEvents = {
     return undefined;
   },
   waterfall(...args) {
-    const [thisArg, callbacks] = resolveEventDispatch('waterfall', args);
-    const inner = args.pop() ?? (() => undefined);
+    const [thisArg, callbacks, name] = resolveEventDispatch('waterfall', args);
+    const fallback = args.pop() ?? (() => undefined);
+    let inner = fallback;
+    const invocation = invocationContext.getStore();
+    const request = args[0];
+    if (name === 'user-questions/request' && invocation?.invocationId
+        && request?.agent && request.agent === invocation.exec?.agent) {
+      const { agent, signal, ...payload } = request;
+      inner = async () => {
+        signal?.throwIfAborted();
+        const outcome = await hostInvoke('waterfall', name, { ...payload, callId: invocation.exec.callId });
+        if (outcome?.error) {
+          throw Object.assign(new Error(outcome.error.message), outcome.error);
+        }
+        return outcome?.value ?? fallback();
+      };
+    }
     const pending = [...callbacks];
     const dispatch = () => {
       const callback = pending.shift();
@@ -1618,11 +2504,18 @@ const workerEvents = {
       };
       return Reflect.apply(callback, thisArg, [...args, next]);
     };
+    if (invocation?.captureFileIntents && args[1] === invocation.exec
+        && (name === 'fs/write-intent' || name === 'fs/edit-intent' || name === 'fs/delete-intent')) {
+      return Promise.resolve(dispatch()).then(async intent => {
+        await hostInvoke('filesystem', 'captureIntent', serviceRegistry.fs.processPath(request));
+        return intent;
+      });
+    }
     return dispatch();
   },
   on(name, listener, options) {
-    const dispose = registerEventListener(name, listener, options, currentActivation?.ctx ?? null);
-    if (currentActivation) currentActivation.disposers.push(dispose);
+    const dispose = registerEventListener(name, listener, options, activationContext.getStore()?.ctx ?? null);
+    if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
     return dispose;
   },
   once(name, listener, options) {
@@ -1637,10 +2530,22 @@ const workerEvents = {
 serviceRegistry.events = workerEvents;
 serviceOwners.set('events', 'cordis-core');
 
-function servicePresent(name, scopeServices, serviceNames) {
-  if (serviceRegistry[name] !== undefined) return true;
+function forgetPendingInject(pending) {
+  const index = pendingInjects.indexOf(pending);
+  if (index >= 0) pendingInjects.splice(index, 1);
+}
+
+function servicePresent(name, scopeServices, serviceNames, ctx) {
+  // Injection is a live-service dependency, not topology knowledge. Native
+  // service names cross in serviceNames so `!!js` feature tests can observe
+  // the composition, but their objects do not exist inside this worker unless
+  // an explicit bridge projection was installed or a legacy plugin publishes
+  // the service here. Treating the bare name as present fired callbacks with
+  // the `{}` lookup placeholder before the real legacy provider activated.
+  void serviceNames;
+  if (ctx !== undefined) return serviceRecordInScope(ctx, name).present;
+  if (serviceOwners.has(name)) return true;
   if (scopeServices && Object.prototype.hasOwnProperty.call(scopeServices, name)) return true;
-  if (serviceNames && serviceNames.has(name)) return true;
   return false;
 }
 
@@ -1652,31 +2557,32 @@ function scheduleInjectCallback(pending) {
   // not race with sibling injections.
   queueMicrotask(() => {
     if (pending.activation && !pending.activation.active) return;
-    const previous = currentActivation;
-    if (pending.activation) currentActivation = pending.activation;
-    try {
-      const result = pending.callback(Object.create(pending.ctx));
-      if (result && typeof result.then === 'function') {
-        // Oracle inject bodies may be async fibers. Their eventual rejection is
-        // a plugin activation diagnostic, never a worker-process fatal
-        // unhandled rejection: one plugin must not take every other plugin's
-        // live callbacks down with it.
-        Promise.resolve(result).catch((error) => {
-          writeErr(`cordis async inject callback failed: ${error?.message ?? error}`);
-        });
+    // AsyncLocalStorage carries the owning activation across every await and
+    // timer spawned inside the body, so deferred captures attribute to the
+    // same fiber instead of depending on synchronous global-restore timing.
+    activationContext.run(pending.activation ?? null, () => {
+      try {
+        const result = pending.callback(Object.create(pending.ctx));
+        if (result && typeof result.then === 'function') {
+          // Oracle inject bodies may be async fibers. Their eventual rejection is
+          // a plugin activation diagnostic, never a worker-process fatal
+          // unhandled rejection: one plugin must not take every other plugin's
+          // live callbacks down with it.
+          Promise.resolve(result).catch((error) => {
+            writeErr(`cordis async inject callback failed: ${error?.message ?? error}`);
+          });
+        }
+      } catch (error) {
+        writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
       }
-    } catch (error) {
-      writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
-    } finally {
-      currentActivation = previous;
-    }
+    });
   });
 }
 
 function firePendingInjects() {
   for (let index = pendingInjects.length - 1; index >= 0; index -= 1) {
     const pending = pendingInjects[index];
-    if (pending.deps.every((dep) => servicePresent(dep, pending.scopeServices, pending.serviceNames))) {
+    if (pending.deps.every((dep) => servicePresent(dep, pending.scopeServices, pending.serviceNames, pending.ctx))) {
       pendingInjects.splice(index, 1);
       scheduleInjectCallback(pending);
     }
@@ -1725,11 +2631,13 @@ function resolveServiceCall(frame) {
 // ---------------------------------------------------------------------------
 
 const agentMirror = new Map();
+const agentCreation = new WeakMap();
 const agentFactsById = new Map();
 const subagentMirror = {
   links: new Map(),
   providers: new Map(),
   maxActive: 0,
+  maxDepth: undefined,
 };
 const residentMirror = new Map();
 
@@ -1737,6 +2645,65 @@ function agentIdOf(value) {
   if (typeof value === 'string') return value;
   if (value && typeof value.id === 'string') return value.id;
   return undefined;
+}
+
+function wireSessionEvent(event) {
+  const wire = { ...event };
+  if (wire.kind !== undefined && wire.type === undefined) {
+    wire.type = wire.kind;
+    delete wire.kind;
+  }
+  return sanitizeJson(wire);
+}
+
+function mirrorSessionFacts(agentId, invocation) {
+  const agent = mirrorAgent(agentId);
+  const session = agent.session;
+  if (Number.isSafeInteger(invocation.inheritedEventCount)) {
+    session.inheritedEventCount = invocation.inheritedEventCount;
+  }
+  const facts = agentFactsById.get(agentId) ?? {};
+  session.header = {
+    ...session.header,
+    parentSession: invocation.parentSessionId ?? facts.parentSessionId ?? session.header.parentSession,
+    delegationDepth: invocation.delegationDepth ?? facts.delegationDepth ?? session.header.delegationDepth,
+    cwd: invocation.sessionCwd ?? facts.cwd ?? session.header.cwd,
+  };
+  return { agent, session };
+}
+
+function applySessionEventsToMirror(agentId, invocation) {
+  const { session } = mirrorSessionFacts(agentId, invocation);
+  for (const raw of invocation.sessionEvents ?? []) {
+    const event = wireSessionEvent(raw);
+    if (!Number.isSafeInteger(event.seq)) continue;
+    if (event.seq < session.events.length) {
+      // Exact committed history is immutable. A repeated suffix is idempotent;
+      // a changed prefix would indicate cross-generation mirror corruption, so
+      // fail loudly rather than allowing projections to fold mixed history.
+      const prior = session.events[event.seq];
+      if (JSON.stringify(prior) !== JSON.stringify(event)) {
+        throw new Error(`session event mirror conflict at seq ${event.seq}`);
+      }
+      continue;
+    }
+    if (event.seq !== session.events.length) {
+      throw new Error(`session event mirror gap before seq ${event.seq}`);
+    }
+    session.events.push(event);
+    session.seq = event.seq + 1;
+    if (event.surfaceOp === 'append' || event.surfaceOp === undefined) {
+      if (event.surfaceOp === 'append') session.surface.nodes.push(event.seq);
+    } else if (typeof event.surfaceOp === 'object' && event.surfaceOp !== null) {
+      const replace = event.surfaceOp.replace ?? event.surfaceOp.splice;
+      if (replace && Number.isSafeInteger(replace.start) && Number.isSafeInteger(replace.end)) {
+        session.surface.nodes = session.surface.nodes.filter((seq) => seq < replace.start || seq > replace.end);
+      }
+      if (event.surfaceOp === 'replace' || replace) session.surface.nodes.push(event.seq);
+    }
+    workerEvents.emit('session/event', session, event);
+  }
+  return session;
 }
 
 function mirrorAgent(id) {
@@ -1747,13 +2714,39 @@ function mirrorAgent(id) {
   const listeners = new Map();
   const agent = {
     id,
+    options: {},
     session: {
+      id,
       header: {
         parentSession: facts.parentSessionId,
+        delegationDepth: facts.delegationDepth,
         cwd: facts.cwd,
+        origin: facts.isSubagent ? 'subagent' : undefined,
       },
+      inheritedEventCount: 0,
       seq: 0,
       events: [],
+      surface: { nodes: [] },
+      eventAt(seq) {
+        return this.events[seq];
+      },
+      snapshotEvents(from = 0, to = this.seq) {
+        return this.events.slice(from, to);
+      },
+      requestContext() {
+        const invocation = invocationContext.getStore();
+        if (invocation?.agentId === id && invocation.requestContext !== undefined) {
+          return invocation.requestContext;
+        }
+        return this.events.findLast((event) => event?.type === 'request/context')?.data;
+      },
+      append(kind, data) {
+        const invocation = invocationContext.getStore();
+        if (invocation?.agentId !== id || !invocation.appendSessionEvent) {
+          throw new Error('session append is only available during its mirrored pre-step');
+        }
+        invocation.appendSessionEvent(kind, data);
+      },
     },
     followup(message) {
       return hostServiceCall('agents/message', { agentId: id, kind: 'followup', message });
@@ -1768,7 +2761,15 @@ function mirrorAgent(id) {
       return hostServiceCall('agents/whenIdle', { agentId: id }).then(() => undefined);
     },
   };
+  Object.defineProperty(agent, 'inbox', { get() {
+    const invocation = invocationContext.getStore();
+    if (!invocation || invocation.agentId !== id || invocation.inbox === undefined) {
+      throw new Error('agent inbox is only available during its mirrored pre-step');
+    }
+    return invocation.inbox;
+  } });
   agent.ctx = {
+    fiber: { uid: id, assertActive: assertBridgeFiberActive },
     effect(disposer) {
       if (typeof disposer === 'function') disposers.add(disposer);
     },
@@ -1778,6 +2779,9 @@ function mirrorAgent(id) {
       return () => listeners.get(event)?.delete(listener);
     },
     tools: {
+      get(name) {
+        return serviceRegistry.tools?.get(name, agent);
+      },
       restrict(filter) {
         const ask = hostServiceCall('agents/restrictTools', { agentId: id, filter }).catch(() => undefined);
         let revoked = false;
@@ -1793,7 +2797,42 @@ function mirrorAgent(id) {
         };
       },
     },
+    inject(names, apply) {
+      this.fiber.assertActive();
+      const effects = [];
+      const scope = Object.fromEntries(names.map((name) => {
+        if (name === 'systemPrompt' && serviceRegistry.systemPrompt !== undefined) {
+          const registry = serviceRegistry.systemPrompt;
+          return [name, {
+            getSectionOrder: registry.getSectionOrder,
+            section(spec) {
+              const dispose = registry.sectionForAgent(agent, spec);
+              effects.push(dispose);
+              return dispose;
+            },
+          }];
+        }
+        if (name === 'tools' && serviceRegistry.tools !== undefined) return [name, this.tools];
+        throw new Error(`agent scope cannot inject "${name}"`);
+      }));
+      const release = () => {
+        disposers.delete(release);
+        for (const effect of effects.splice(0).reverse()) effect();
+      };
+      disposers.add(release);
+      try {
+        const ready = Promise.resolve(apply(scope)).catch((error) => {
+          release();
+          throw error;
+        });
+        return Object.assign(ready, { async dispose() { release(); } });
+      } catch (error) {
+        release();
+        throw error;
+      }
+    },
     __dispose() {
+      this.fiber.uid = null;
       for (const dispose of [...disposers]) {
         try { dispose(); } catch { /* disposal containment */ }
       }
@@ -1805,12 +2844,48 @@ function mirrorAgent(id) {
   return agent;
 }
 
+function agentEventReceiver(agent) {
+  return {
+    [CORDIS_FILTER_SYMBOL](ctx) {
+      const scope = presetScopeOf(ctx);
+      return scope === undefined || scope.key === agent.routingKey;
+    },
+  };
+}
+
+function announceAgent(agent) {
+  let ready = agentCreation.get(agent);
+  if (ready === undefined) {
+    ready = Promise.resolve().then(() =>
+      workerEvents.parallel(agentEventReceiver(agent), 'agent/created', { agent }));
+    agentCreation.set(agent, ready);
+    void ready.catch((error) => console.error('profile agent/created', error));
+  }
+  return ready;
+}
+
+function disposeMirroredAgent(agent) {
+  agent.ctx.__dispose();
+  if (agentCreation.has(agent)) {
+    void workerEvents.parallel(agentEventReceiver(agent), 'agent/disposed', { agent })
+      .catch((error) => console.error('profile agent/disposed', error));
+  }
+}
+
 function applyAgentFacts(facts) {
+  const previous = agentFactsById.get(facts.id);
+  if (previous !== undefined && previous.scopeKey !== facts.scopeKey) {
+    const agent = agentMirror.get(facts.id);
+    if (agent !== undefined) disposeMirroredAgent(agent);
+    agentMirror.delete(facts.id);
+  }
   agentFactsById.set(facts.id, facts);
   const agent = agentMirror.get(facts.id);
   if (agent !== undefined) {
     agent.session.header.parentSession = facts.parentSessionId;
+    agent.session.header.delegationDepth = facts.delegationDepth;
     agent.session.header.cwd = facts.cwd;
+    agent.session.header.origin = facts.isSubagent ? 'subagent' : undefined;
   }
 }
 
@@ -1821,11 +2896,11 @@ function applyAgentSnapshot(roster) {
     if (!facts || typeof facts.id !== 'string') continue;
     seen.add(facts.id);
     applyAgentFacts(facts);
-    mirrorAgent(facts.id);
+    void announceAgent(mirrorAgent(facts.id));
   }
   for (const [id, agent] of [...agentMirror]) {
     if (seen.has(id)) continue;
-    agent.ctx.__dispose();
+    disposeMirroredAgent(agent);
     agentMirror.delete(id);
     agentFactsById.delete(id);
   }
@@ -1842,12 +2917,15 @@ function applySubagentSnapshot(snapshot) {
       ancestors: Array.isArray(child.ancestors) ? [...child.ancestors] : [],
     });
   }
-  subagentMirror.providers.clear();
+  const providers = new Map();
   for (const provider of snapshot.providers ?? []) {
     if (!provider || typeof provider.name !== 'string') continue;
-    subagentMirror.providers.set(provider.name, provider);
+    const previous = subagentMirror.providers.get(provider.name);
+    providers.set(provider.name, sameJson(previous, provider) ? previous : provider);
   }
+  subagentMirror.providers = providers;
   subagentMirror.maxActive = typeof snapshot.maxActive === 'number' ? snapshot.maxActive : 0;
+  subagentMirror.maxDepth = snapshot.maxDepth;
   residentMirror.clear();
   for (const [childId, link] of subagentMirror.links) {
     const root = agentMirror.get(link.rootId);
@@ -1876,6 +2954,10 @@ function makeAgentsProjection() {
     },
     get(id) {
       return agentMirror.get(agentIdOf(id) ?? '');
+    },
+    currentInitiator() {
+      const invocation = invocationContext.getStore();
+      return invocation?.exec?.agent ?? agentMirror.get(invocation?.agentId);
     },
   };
 }
@@ -1980,13 +3062,30 @@ function makeSubagentsProjection() {
       return hostServiceCall('subagents/resolveName', { callerId: agentIdOf(caller), name });
     },
     namesOf(agent) {
-      return hostServiceCall('subagents/namesOf', { agentId: agentIdOf(agent) });
+      const unavailable = () => Object.assign(new Error('subagent tree access requires the exact live caller'), {
+        name: 'SubagentError',
+        code: 'UNAUTHORIZED',
+      });
+      if (agentMirror.get(agent?.id) !== agent || agent === undefined) throw unavailable();
+      const link = subagentMirror.links.get(agent.id);
+      if (link === undefined) {
+        if (agentFactsById.get(agent.id)?.isSubagent || agent.session.header.parentSession) throw unavailable();
+        return { self: 'lead' };
+      }
+      if (!agentMirror.has(link.rootId)) throw unavailable();
+      return { self: agent.id, parent: link.parentId === link.rootId ? 'lead' : link.parentId };
     },
     list() {
       return [...subagentMirror.providers.keys()];
     },
     getProvider(name) {
       return subagentMirror.providers.get(name);
+    },
+    get maxActiveSubagents() {
+      return subagentMirror.maxActive;
+    },
+    resolveMaxDepth(configured) {
+      return configured === 'provider-managed' ? undefined : configured ?? subagentMirror.maxDepth;
     },
   };
 }
@@ -2001,6 +3100,7 @@ function makeSubagentsProjection() {
 // ---------------------------------------------------------------------------
 
 const toolCallbacks = new Map();
+const commandCallbacks = new Map();
 const promptCallbacks = new Map();
 const webRouteCallbacks = new Map();
 const webIndexTapCallbacks = new Map();
@@ -2009,7 +3109,7 @@ const llmStreamStates = new Map();
 const webUpgradeCallbacks = new Map();
 let nextCallbackId = 1;
 let nextLlmStreamId = 1;
-let currentActivation = null;
+const activationContext = new AsyncLocalStorage();
 const invocationContext = new AsyncLocalStorage();
 const pendingHostInvocations = new Map();
 let nextHostInvocationId = 1;
@@ -2055,13 +3155,73 @@ function annotateWebPeer(req, peer) {
     enumerable: false,
     configurable: true,
   });
+  // The trust contract re-presents the admitted request as {headers}; the
+  // annotation travels with that object so the re-check sees the same
+  // admission fact. Headers instances and plain header objects both accept
+  // the non-enumerable property.
+  const headers = req?.headers;
+  if (headers !== null && (typeof headers === 'object' || typeof headers === 'function')) {
+    try {
+      Object.defineProperty(headers, BRIDGE_WEB_PEER, {
+        value: peer,
+        enumerable: false,
+        configurable: true,
+      });
+    } catch {
+      // A frozen headers object cannot carry the annotation; the request
+      // itself still does.
+    }
+  }
   return req;
 }
 
 function makeToolsProjection() {
-  const registrations = new Map();
+  const global = new Map();
+  const scoped = new Map();
+  const executors = new Map();
+  const readyTools = new WeakMap();
+  const currentChecks = new WeakMap();
+  const scopeOf = (scope) => scope?.routingKey ?? scope ?? activationContext.getStore()?.commandScope;
+  const registered = (scope) => {
+    const layer = scoped.get(scopeOf(scope));
+    return new Map([...global, ...(layer ?? [])]);
+  };
+  const definitions = (scope) => {
+    const entries = registered(scope);
+    const readiness = readyTools.get(scope);
+    for (const [name, record] of entries) {
+      if (record.when !== undefined && readiness?.get(record) !== true) entries.delete(name);
+    }
+    return entries;
+  };
+  const selectExecutor = (scope) => {
+    const key = scopeOf(scope);
+    const record = executors.get(key) ?? executors.get(undefined);
+    if (!record?.executor) throw new Error('Tool executor is unavailable');
+    return record.executor;
+  };
   return {
     __bridgeProjection: 'tools',
+    async resolveRoute(agent, modelSelection, deepseekAuth) {
+      const readiness = new Map();
+      currentChecks.set(agent, readiness);
+      const conditional = [...registered(agent)].filter(([, record]) => record.when !== undefined);
+      const decisions = await Promise.all(conditional.map(async ([name, record]) => {
+        let available = false;
+        try {
+          available = await invocationContext.run(
+            { agentId: agent.id, requestContext: modelSelection, deepseekAuth },
+            () => record.when({ agent, modelSelection }),
+          ) === true;
+        } catch (error) {
+          console.error(`cannot resolve availability of ${name} on ${modelSelection.provider}`, error);
+        }
+        readiness.set(record, available);
+        return available ? undefined : name;
+      }));
+      if (currentChecks.get(agent) === readiness) readyTools.set(agent, readiness);
+      return decisions.filter((name) => name !== undefined);
+    },
     register(definition, options) {
       if (!definition || typeof definition !== 'object') {
         throw new TypeError('tools.register expects a tool definition object');
@@ -2069,16 +3229,26 @@ function makeToolsProjection() {
       if (typeof definition.name !== 'string' || definition.name.length === 0) {
         throw new TypeError('tools.register definition requires a name');
       }
+      const activation = activationContext.getStore();
+      const key = activation?.commandScope;
+      const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
       if (registrations.has(definition.name)) {
         throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
       }
       const callbackId = `tool-cb-${nextCallbackId++}`;
       toolCallbacks.set(callbackId, definition);
-      registrations.set(definition.name, { definition, callbackId });
-      const activation = currentActivation;
+      registrations.set(definition.name, { definition, callbackId, when: options?.when });
+      if (key !== undefined) scoped.set(key, registrations);
+      const dispose = () => {
+        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+        toolCallbacks.delete(callbackId);
+        registrations.delete(definition.name);
+        if (key !== undefined && !registrations.size) scoped.delete(key);
+      };
       if (activation) {
         activation.toolCaptures.push({
           callbackId,
+          routingKey: key,
           name: definition.name,
           description: typeof definition.description === 'string' ? definition.description : '',
           parameters: sanitizeJson(definition.parameters ?? {}),
@@ -2086,27 +3256,162 @@ function makeToolsProjection() {
           timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
           deferLoading: definition.deferLoading === true ? true : undefined,
           hasRender: typeof definition.output?.render === 'function',
+          hasPresentationMeta: typeof definition.output?.presentationMeta === 'function',
         });
-        activation.disposers.push(() => {
-          toolCallbacks.delete(callbackId);
-          registrations.delete(definition.name);
-        });
+        activation.disposers.push(dispose);
       }
-      return () => {
-        toolCallbacks.delete(callbackId);
-        registrations.delete(definition.name);
-      };
+      return dispose;
     },
     get(name, scope) {
-      return registrations.get(name)?.definition;
+      return definitions(scope).get(name)?.definition;
     },
-    has(name) {
-      return registrations.has(name);
+    has(name, scope) {
+      return definitions(scope).has(name);
     },
-    *entries() {
-      for (const [name, record] of registrations) {
+    getAll(scope) {
+      return [...definitions(scope).values()].map(record => record.definition);
+    },
+    *entries(scope) {
+      for (const [name, record] of definitions(scope)) {
         yield [name, record.definition];
       }
+    },
+    setExecutor(executor) {
+      const activation = activationContext.getStore();
+      const key = activation?.commandScope;
+      if (executors.get(key)?.executor) throw new Error('Only one tool executor may be registered in each scope');
+      const disposers = [];
+      try {
+        for (const section of executor.sections ?? []) {
+          disposers.push(serviceRegistry.systemPrompt.section({
+            ...section,
+            text: ({ scope, toolSet }) => {
+              if (selectExecutor(scope) !== executor) return '';
+              return typeof section.text === 'function'
+                ? section.text(toolSet?.definitions ?? [...definitions(scope).values()].map(record => record.definition))
+                : section.text;
+            },
+          }));
+        }
+      } catch (error) {
+        for (const dispose of disposers.reverse()) dispose();
+        throw error;
+      }
+      const record = { executor };
+      executors.set(key, record);
+      const dispose = () => {
+        if (!record.executor) return;
+        record.executor = undefined;
+        for (const dispose of disposers.reverse()) dispose();
+      };
+      activation?.disposers.push(dispose);
+      return dispose;
+    },
+    selectExecutor,
+    async execute(input) {
+      return selectExecutor(input.agent).execute(input);
+    },
+  };
+}
+
+function makeCommandsProjection() {
+  const global = new Map();
+  const scoped = new Map();
+  let fileReceiptResolver;
+  const descriptor = (definition) => ({
+    ...(definition.definitionId === undefined ? {} : { definitionId: definition.definitionId }),
+    name: definition.name,
+    description: definition.description,
+    ...(definition.input === undefined ? {} : { input: sanitizeJson(definition.input) }),
+  });
+  return {
+    __bridgeProjection: 'commands',
+    register(definition) {
+      if (!definition || typeof definition !== 'object') {
+        throw new TypeError('commands.register expects a command definition object');
+      }
+      if (typeof definition.name !== 'string' || !/^[a-z][a-z0-9_-]*$/u.test(definition.name)) {
+        throw new TypeError(`command name "${String(definition.name)}" must match /^[a-z][a-z0-9_-]*$/u`);
+      }
+      if (typeof definition.description !== 'string') {
+        throw new TypeError(`command "${definition.name}" description must be a string`);
+      }
+      if (definition.description.trim().length === 0) {
+        throw new TypeError(`command "${definition.name}" description must not be empty`);
+      }
+      if (definition.input !== undefined) {
+        const input = definition.input;
+        if (typeof input !== 'object' || input === null || typeof input.hint !== 'string') {
+          throw new TypeError(`command "${definition.name}" input hint must be a string`);
+        }
+        if (input.hint.trim().length === 0) {
+          throw new TypeError(`command "${definition.name}" input hint must not be empty`);
+        }
+        if (input.attachments !== undefined && typeof input.attachments !== 'boolean') {
+          throw new TypeError(`command "${definition.name}" input attachments flag must be a boolean`);
+        }
+      }
+      if (typeof definition.handler !== 'function') {
+        throw new TypeError(`command "${definition.name}" handler must be a function`);
+      }
+      const activation = activationContext.getStore();
+      const routingKey = activation?.commandScope;
+      const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();
+      if (registrations.has(definition.name)) {
+        if (routingKey !== undefined) throw new Error(`command "${definition.name}" is already registered in this scope`);
+        throw new Error(`command "${definition.name}" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \`agent.ctx\`)`);
+      }
+      const callbackId = `command-cb-${nextCallbackId++}`;
+      commandCallbacks.set(callbackId, { definition, activation });
+      registrations.set(definition.name, { definition, callbackId });
+      if (routingKey !== undefined) scoped.set(routingKey, registrations);
+      const dispose = () => {
+        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+        commandCallbacks.delete(callbackId);
+        registrations.delete(definition.name);
+        if (routingKey !== undefined && registrations.size === 0) scoped.delete(routingKey);
+      };
+      if (activation) {
+        activation.commandCaptures.push({
+          callbackId,
+          routingKey,
+          definitionId: typeof definition.definitionId === 'string' ? definition.definitionId : undefined,
+          name: definition.name,
+          description: definition.description,
+          input: sanitizeJson(definition.input),
+          recordInput: definition.recordInput === false ? false : undefined,
+        });
+        activation.disposers.push(dispose);
+      }
+      return dispose;
+    },
+    registerFileReceiptResolver(resolver) {
+      if (typeof resolver !== 'function') {
+        throw new TypeError('commands.registerFileReceiptResolver expects a function');
+      }
+      if (fileReceiptResolver !== undefined) {
+        throw new Error('commands: a file receipt resolver is already registered');
+      }
+      fileReceiptResolver = resolver;
+      return () => {
+        if (fileReceiptResolver === resolver) fileReceiptResolver = undefined;
+      };
+    },
+    list(agent) {
+      const layer = scoped.get(agent?.routingKey ?? activationContext.getStore()?.commandScope);
+      return Object.freeze([...new Map([...global, ...(layer ?? [])]).values()]
+        .map((record) => Object.freeze(descriptor(record.definition)))
+        .sort((left, right) => left.name < right.name ? -1 : 1));
+    },
+    find(agent, name) {
+      const layer = scoped.get(agent?.routingKey ?? activationContext.getStore()?.commandScope);
+      return (layer?.get(name) ?? global.get(name))?.definition;
+    },
+    // Execution enters through the native mirrored registry in production.
+    // The worker projection exposes registration/discovery during activation;
+    // it is never a second execution authority.
+    async execute() {
+      throw new Error('commands.execute is owned by the native mirrored command registry');
     },
   };
 }
@@ -2286,7 +3591,7 @@ function makeSessionProjectionsProjection() {
         }
         return Promise.resolve();
       };
-      if (currentActivation) currentActivation.disposers.push(release);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(release);
       const handle = {
         async dispose() { await release(); },
         stateOf(session) {
@@ -2317,13 +3622,13 @@ function makeSessionProjectionsProjection() {
     onChanged(listener) {
       listeners.add(listener);
       const dispose = () => { listeners.delete(listener); };
-      if (currentActivation) currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
       return dispose;
     },
     onEventChanged(listener) {
       eventListeners.add(listener);
       const dispose = () => { eventListeners.delete(listener); };
-      if (currentActivation) currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
       return dispose;
     },
     snapshot(session, keys) {
@@ -2442,6 +3747,59 @@ function makeSessionProjectionsProjection() {
   return registry;
 }
 
+// Centrally allocated prompt placement tables from
+// packages/core/system-prompt/src/index.ts. The oracle exposes a finite typed
+// name space and indexes these constants directly; unknown names produce
+// undefined rather than allocating a fresh order. Do not memoize dynamic keys:
+// doing so both diverges from the oracle and grows worker memory without any
+// lifecycle owner.
+const PROMPT_SECTION_ORDERS = Object.freeze({
+  HARNESS_IDENTITY: -1000,
+  DEPLOYMENT_PERSONA_PREFIX: 0,
+  PLAN_POLICY: 500,
+  TEAM_POLICY: 600,
+  PTC_ONLY: 800,
+  FILE_REFERENCE: 900,
+  TOOL_BASH: 1000,
+  TOOL_PWSH: 1010,
+  TOOL_READ: 1100,
+  TOOL_WRITE: 1200,
+  TOOL_EDIT: 1300,
+  TOOL_APPLY_PATCH: 1350,
+  TOOL_GLOB: 1400,
+  TOOL_GREP: 1500,
+  TOOL_JOBS: 1600,
+  TOOL_PTY: 1700,
+  TOOL_PTY_PANEL: 1710,
+  TOOL_WEB_SEARCH: 2000,
+  TOOL_WEB_FETCH: 2100,
+  TOOL_LSP: 2200,
+  TOOL_SESSION_QUERY: 2300,
+  TOOL_GOAL: 2400,
+  TOOL_SCHEDULE: 2500,
+  TOOL_WORKFLOW: 2600,
+  TOOL_RALPH: 2700,
+  TOOL_SUBAGENT: 2800,
+  TOOL_REPORT: 2900,
+  TOOL_COMPUTER_USE: 3000,
+  MCP_SERVERS: 3100,
+  TOOLS_SDK: 5000,
+  DELIVERABLE_FILE_REFERENCES: 9000,
+  STRUCTURED_OUTPUT: 9900,
+  HARNESS_SOURCE: 10000,
+  WEB_SURFACE: 10100,
+  DEPLOYMENT_PERSONA_SUFFIX: 10200,
+});
+const PROMPT_CONTEXT_ORDERS = Object.freeze({
+  WORKING_DIRECTORY: 100,
+  SANDBOX_POLICY: 110,
+  APPROVAL_POLICY: 115,
+  SUBAGENT_DELEGATION: 120,
+  HARNESS_SOURCE: 200,
+  WEB_SURFACE: 210,
+  PLUGIN_CLIS: 220,
+});
+
 function makeSystemPromptProjection() {
   // JavaScript-visible counterpart of the oracle prompt registry. Sections and
   // contexts are still captured for native prompt assembly, while context,
@@ -2449,17 +3807,21 @@ function makeSystemPromptProjection() {
   // plugin code observes the same registry contract.
   const sections = new Map();
   const contexts = new Map();
+  const scopeOf = (scope) => scope?.routingKey ?? scope ?? activationContext.getStore()?.commandScope;
+  const visibleNamed = (layers, scope) => new Map([
+    ...(layers.get(undefined) ?? []),
+    ...(layers.get(scopeOf(scope)) ?? []),
+    ...(typeof scope === 'object' && scope !== null ? layers.get(scope) ?? [] : []),
+  ]);
   const variables = new Map();
   const suppressed = new Set();
-  const sectionOrders = new Map();
-  const contextOrders = new Map();
   const listeners = new Set();
   let version = 0;
   const changed = () => {
     version += 1;
     for (const listener of [...listeners]) listener(version);
   };
-  const registerNamed = (map, kind, item) => {
+  const registerNamed = (layers, kind, item, agent) => {
     if (!item || typeof item !== 'object') {
       throw new TypeError(`systemPrompt.${kind} expects an object`);
     }
@@ -2468,6 +3830,13 @@ function makeSystemPromptProjection() {
     }
     if (!Number.isFinite(item.order)) {
       throw new TypeError(`prompt ${kind} "${item.name}" order must be a finite number`);
+    }
+    const activation = agent === undefined ? activationContext.getStore() : undefined;
+    const key = agent ?? activation?.commandScope;
+    let map = layers.get(key);
+    if (!map) {
+      map = new Map();
+      layers.set(key, map);
     }
     if (map.has(item.name)) {
       throw new Error(`prompt ${kind} name conflict: "${item.name}"`);
@@ -2479,9 +3848,10 @@ function makeSystemPromptProjection() {
       if (disposed) return;
       disposed = true;
       if (map.get(item.name) === item) map.delete(item.name);
+      if (map.size === 0) layers.delete(key);
       changed();
     };
-    if (currentActivation) currentActivation.disposers.push(dispose);
+    activation?.disposers.push(dispose);
     return dispose;
   };
   const resolveText = async (text, input) => {
@@ -2505,11 +3875,14 @@ function makeSystemPromptProjection() {
   });
   const registry = {
     __bridgeProjection: 'systemPrompt',
+    sectionForAgent(agent, spec) {
+      return registerNamed(sections, 'section', spec, agent);
+    },
     section(spec) {
       const dispose = registerNamed(sections, 'section', spec);
       const callbackId = `prompt-cb-${nextCallbackId++}`;
       promptCallbacks.set(callbackId, spec);
-      const activation = currentActivation;
+      const activation = activationContext.getStore();
       if (activation) {
         activation.promptSectionCaptures.push({
           callbackId,
@@ -2544,16 +3917,14 @@ function makeSystemPromptProjection() {
         if (variables.get(name) === registration) variables.delete(name);
         changed();
       };
-      if (currentActivation) currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
       return dispose;
     },
     getSectionOrder(key) {
-      if (!sectionOrders.has(key)) sectionOrders.set(key, sectionOrders.size + 1);
-      return sectionOrders.get(key);
+      return PROMPT_SECTION_ORDERS[key];
     },
     getContextOrder(key) {
-      if (!contextOrders.has(key)) contextOrders.set(key, 1000 + contextOrders.size + 1);
-      return contextOrders.get(key);
+      return PROMPT_CONTEXT_ORDERS[key];
     },
     suppressRuntimeContext(name) {
       if (typeof name !== 'string' || name.length === 0) {
@@ -2563,19 +3934,20 @@ function makeSystemPromptProjection() {
       changed();
     },
     refreshContext(name) {
+      const visible = visibleNamed(contexts);
       if (name !== undefined) {
-        const context = contexts.get(name);
+        const context = visible.get(name);
         if (context === undefined) throw new Error(`prompt context "${name}" is not registered`);
         context.refreshAt = Date.now();
       } else {
-        for (const context of contexts.values()) context.refreshAt = Date.now();
+        for (const context of visible.values()) context.refreshAt = Date.now();
       }
       changed();
     },
     onChanged(listener) {
       listeners.add(listener);
       const dispose = () => listeners.delete(listener);
-      if (currentActivation) currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
       return dispose;
     },
     async assemble(input = {}) {
@@ -2591,22 +3963,36 @@ function makeSystemPromptProjection() {
         if (kind === 'context') runtimeContexts.push(spec);
         else completeSections.push(spec);
       };
-      for (const spec of sections.values()) addSpec('section', spec);
-      for (const spec of contexts.values()) addSpec('context', spec);
+      for (const spec of visibleNamed(sections, input.scope).values()) addSpec('section', spec);
+      const effectiveContexts = visibleNamed(contexts, input.scope);
+      for (const spec of input.nativeRuntimeContexts ?? []) effectiveContexts.set(spec.name, spec);
+      for (const spec of effectiveContexts.values()) addSpec('context', spec);
       const byOrder = (a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name));
       completeSections.sort(byOrder);
       runtimeContexts.sort(byOrder);
       const blocks = [];
+      const assembledSections = [];
+      const assembledContexts = [];
       const toolCallbacks = [...promptCallbacks.values()].map((spec) => spec.tools).filter((tool) => typeof tool === 'function');
       const inputWithContext = { ...input, contexts: contextValues, sections: completeSections, runtimeContexts };
       for (const spec of completeSections) {
         let text = await resolveText(spec.text, inputWithContext);
-        text = interpolate(text, contextValues);
+        text = spec.interpolate === false ? text : interpolate(text, contextValues);
+        assembledSections.push({
+          name: spec.name,
+          order: spec.order,
+          text,
+          interpolate: false,
+          complete: spec.complete,
+          replacement: spec.replacement,
+          retire: spec.retire,
+        });
         if (text.length > 0) blocks.push(text);
       }
       for (const spec of runtimeContexts) {
-        let text = await resolveText(spec.text, inputWithContext);
-        text = interpolate(text, contextValues);
+        const rawText = await resolveText(spec.text, inputWithContext);
+        assembledContexts.push({ name: spec.name, text: rawText, interpolate: spec.interpolate });
+        const text = spec.interpolate === false ? rawText : interpolate(rawText, contextValues);
         if (text.length > 0) blocks.push(text);
       }
       let tools;
@@ -2614,7 +4000,7 @@ function makeSystemPromptProjection() {
         const next = callback(tools);
         if (next !== undefined) tools = next;
       }
-      return { text: blocks.join('\n\n'), tools };
+      return { text: blocks.join('\n\n'), tools, sections: assembledSections, contexts: assembledContexts, variables: contextValues };
     },
     tools(callback) {
       if (typeof callback !== 'function') {
@@ -2626,7 +4012,7 @@ function makeSystemPromptProjection() {
         promptCallbacks.delete(callbackId);
         changed();
       };
-      if (currentActivation) currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
       changed();
       return dispose;
     },
@@ -2667,7 +4053,7 @@ function captureWebRoute(kind, path, route, resourceStyle, auth) {
   // conservative projection is 'required' so admission never widens beyond
   // what the selector could have decided.
   const capturedAuth = typeof auth === 'string' ? auth : 'required';
-  const activation = currentActivation;
+  const activation = activationContext.getStore();
   const capture = {
     callbackId,
     kind,
@@ -2712,7 +4098,7 @@ function captureWebUpgrade(path, route, auth) {
   // rule defaults to 'required' and a function selector projects to the
   // conservative 'required' because it cannot cross the bridge.
   const capturedAuth = typeof auth === 'string' ? auth : 'required';
-  const activation = currentActivation;
+  const activation = activationContext.getStore();
   if (activation) {
     activation.webUpgradeCaptures.push({
       callbackId,
@@ -2731,7 +4117,7 @@ function captureWebUpgrade(path, route, auth) {
 function captureWebIndexTap(transform) {
   const callbackId = `web-index-tap-cb-${nextCallbackId++}`;
   webIndexTapCallbacks.set(callbackId, transform);
-  const activation = currentActivation;
+  const activation = activationContext.getStore();
   if (activation) {
     activation.webIndexTapCaptures.push({ callbackId });
     activation.disposers.push(() => {
@@ -3115,7 +4501,7 @@ function makeLlmProjection() {
         notifyAdapterTopology('llm/disposeAdapter', { callbackId });
         emitAdaptersUpdated();
       };
-      const activation = currentActivation;
+      const activation = activationContext.getStore();
       if (activation) {
         activation.llmAdapterCaptures.push(record.capture);
         activation.disposers.push(dispose);
@@ -3169,9 +4555,9 @@ function makeLlmProjection() {
         held = [];
         emitAdaptersUpdated();
       };
-      if (currentActivation) {
-        currentActivation.llmDirectoryCaptures.push(capture);
-        currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) {
+        activationContext.getStore().llmDirectoryCaptures.push(capture);
+        activationContext.getStore().disposers.push(dispose);
       }
       const handle = () => dispose();
       handle.replace = (next) => {
@@ -3194,7 +4580,7 @@ function makeLlmProjection() {
       const dispose = () => {
         if (discoveries.get(settingsNs) === discover) discoveries.delete(settingsNs);
       };
-      if (currentActivation) currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
       return dispose;
     },
     async discoverModels(settingsNs, request, signal) {
@@ -3329,16 +4715,15 @@ function makeConnectionProjection() {
       // The webserver authorization listener is connection.admit in the
       // oracle composition. Mirrored routes therefore carry the peer fact only
       // after exactly that decision; reusing it preserves the synchronous
-      // oracle shape without a second credential verification.
-      const peer = request?.[BRIDGE_WEB_PEER];
+      // oracle shape without a second credential verification. The contract
+      // ConnectionTrustRequest shape is {headers}: plugins re-present the
+      // admitted request's own headers object, which carries the same
+      // annotation, so the re-check consults both.
+      const peer = request?.[BRIDGE_WEB_PEER] ?? request?.headers?.[BRIDGE_WEB_PEER];
       if (!peer || typeof peer.id !== 'string' || peer.id.length === 0) {
         return { rejection: 401 };
       }
       return { peer };
-    },
-    requestRejection(request) {
-      const admission = this.admit(request);
-      return 'rejection' in admission ? admission.rejection : undefined;
     },
     fetch: {
       register(route) {
@@ -3430,9 +4815,10 @@ function makeWebServerProjection(scope) {
       if (!route || typeof route !== 'object') {
         throw new TypeError('webServer.register expects a route object');
       }
-      if (route.kind !== 'exact' && route.kind !== 'prefix') {
-        throw new TypeError(`webserver: route kind must be "exact" or "prefix", got ${JSON.stringify(route.kind)}`);
-      }
+      // Oracle register() performs no kind validation: route.kind === 'exact'
+      // selects the exact table and every other value (including undefined)
+      // lands in the prefix table. Mirror that instead of throwing.
+      const kind = route.kind === 'exact' ? 'exact' : 'prefix';
       if (typeof route.path !== 'string' || route.path.length === 0) {
         throw new TypeError('webserver: route requires an absolute pathname');
       }
@@ -3440,13 +4826,13 @@ function makeWebServerProjection(scope) {
         throw new TypeError('webserver: route requires a resource or handler');
       }
       for (const [existingId, existing] of webRouteCallbacks) {
-        if (existing.__bridgeKind === route.kind && existing.__bridgePath === route.path) {
-          throw new Error(`webserver: duplicate ${route.kind} route ${JSON.stringify(route.path)}`);
+        if (existing.__bridgeKind === kind && existing.__bridgePath === route.path) {
+          throw new Error(`webserver: duplicate ${kind} route ${JSON.stringify(route.path)}`);
         }
       }
-      route.__bridgeKind = route.kind;
+      route.__bridgeKind = kind;
       route.__bridgePath = route.path;
-      return captureWebRoute(route.kind, route.path, route, typeof route.resource === 'function', route.auth);
+      return captureWebRoute(kind, route.path, route, typeof route.resource === 'function', route.auth);
     },
     registerFallback(fallback) {
       // Oracle: the fallback seat takes a bare handler function or an object
@@ -3501,6 +4887,104 @@ function makeWebServerProjection(scope) {
     },
     applyIndexTaps(html) {
       return applyCapturedIndexTaps(String(html));
+    },
+  };
+}
+
+function makeDeepSeekAuthProjection() {
+  const snapshot = () => {
+    const facts = invocationContext.getStore()?.deepseekAuth;
+    if (!facts) throw new Error('native DeepSeek auth snapshot is unavailable for this operation');
+    return facts;
+  };
+  const routeKind = route => {
+    const facts = snapshot();
+    return route !== undefined && route === facts.route ? (facts.kind ?? undefined) : undefined;
+  };
+  const kinds = request => {
+    if (request.billing && request.billing !== 'auto') return [request.billing];
+    const route = routeKind(request.route);
+    if (route === 'account') return ['account', 'api-key'];
+    if (route === 'api-key') return ['api-key'];
+    return ['api-key', 'account'];
+  };
+  const authCall = async (method, params, signal) => {
+    signal?.throwIfAborted();
+    const result = await hostServiceCall('deepseekAuth/' + method, params);
+    signal?.throwIfAborted();
+    if (result == null) return undefined;
+    if (method !== 'configured' && result.reference === null) delete result.reference;
+    return result;
+  };
+  return {
+    __bridgeProjection: 'deepseekAuth',
+    routeKind,
+    candidates(request) {
+      const { bindings } = snapshot();
+      return kinds(request).filter(kind => request.accepts.includes(kind)).flatMap(kind => {
+        const override = request.connections?.[kind];
+        const binding = bindings[kind];
+        if (!override && binding?.unresolved) {
+          return [{ kind, unresolved: binding.unresolved, error: new Error(binding.error) }];
+        }
+        try {
+          const origin = override ? new URL(override.baseURL).origin : binding?.origin;
+          if (origin === undefined) return [];
+          let endpoint;
+          if ('path' in request.destination) {
+            endpoint = origin + request.destination.path;
+          } else {
+            const destination = new URL(request.destination.url);
+            if (origin !== destination.origin || destination.username || destination.password) return [];
+            endpoint = request.destination.url;
+          }
+          const reference = kind === 'api-key'
+            ? (override ? override.reference ?? 'DEEPSEEK_API_KEY' : binding.reference ?? undefined)
+            : undefined;
+          const params = { request, kind, endpoint, reference };
+          return [{
+            kind, endpoint, reference,
+            configured: () => authCall('configured', params),
+            resolve: signal => authCall('resolve', params, signal),
+          }];
+        } catch (error) {
+          return [{ kind, unresolved: 'connection', error }];
+        }
+      });
+    },
+    authorize(request, signal) {
+      return authCall('authorize', { request }, signal);
+    },
+  };
+}
+
+function makeCredentialsProjection() {
+  const optional = (promise) => promise.then((value) => value === null ? undefined : value);
+  return {
+    __bridgeProjection: 'credentials',
+    resolve(ref) {
+      return optional(hostServiceCall('credentials/resolve', { ref }));
+    },
+    describe(ref) {
+      return hostServiceCall('credentials/describe', { ref });
+    },
+    async set(ref, value) {
+      await hostServiceCall('credentials/set', { ref, value });
+    },
+    async unset(ref) {
+      await hostServiceCall('credentials/unset', { ref });
+    },
+    readRecord(key) {
+      return optional(hostServiceCall('credentials/readRecord', { key }));
+    },
+    describeRecord(key) {
+      return hostServiceCall('credentials/describeRecord', { key });
+    },
+    listRecords() {
+      return hostServiceCall('credentials/listRecords', {});
+    },
+    async deleteRecord(key) {
+      await hostServiceCall('credentials/deleteRecord', { key });
     },
   };
 }
@@ -3572,6 +5056,12 @@ const FIBER_STATE = Object.freeze({
   DISPOSED: 4,
   UNLOADING: 5,
 });
+
+function assertBridgeFiberActive() {
+  if (this.uid !== null) return;
+  throw Object.assign(new Error('cannot create effect on inactive context'), { code: 'INACTIVE_EFFECT' });
+}
+
 const loaderEntries = new Map();
 const activationLoaderEntries = new Map();
 let nextLoaderFiberUid = 1;
@@ -3666,6 +5156,7 @@ function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, c
   const fiber = {
     uid: nextLoaderFiberUid++,
     state: FIBER_STATE.ACTIVE,
+    parent: getWorkerRootContext(),
     runtime: {
       name: entry.options.name,
       Config: configSchema,
@@ -3677,6 +5168,7 @@ function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, c
     ctx: proxiedCtx,
     entry,
     inject: Object.create(null),
+    assertActive: assertBridgeFiberActive,
     resolveConfig(candidate) {
       if (!configSchema || !configSchema['~standard'] || typeof configSchema['~standard'].validate !== 'function') {
         return candidate;
@@ -3704,6 +5196,11 @@ function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, c
 
 function markBridgeActivationDisposed(activationId) {
   const entry = activationLoaderEntries.get(activationId);
+  // Loader entries are oracle-visible composition rows and intentionally
+  // survive disposal. This reverse lookup is only activation bookkeeping:
+  // retaining it per unique activation id leaks one strong entry reference
+  // for every reload/failure in a long-lived worker.
+  activationLoaderEntries.delete(activationId);
   if (!entry?.fiber) return;
   entry.fiber.state = FIBER_STATE.DISPOSED;
   entry.fiber.uid = null;
@@ -3755,30 +5252,61 @@ function makeBridgeLoaderProjection() {
   };
 }
 
+function extendCordisContext(ctx, meta = {}) {
+  const shadow = Object.getOwnPropertyDescriptor(ctx, CORDIS_SHADOW_SYMBOL)?.value;
+  const self = Object.create(ctx);
+  for (const prop of Reflect.ownKeys(meta)) {
+    Object.defineProperty(self, prop, Object.getOwnPropertyDescriptor(meta, prop));
+  }
+  if (!shadow) return self;
+  return Object.assign(Object.create(self), { [CORDIS_SHADOW_SYMBOL]: shadow });
+}
+
+function isolateCordisContext(ctx, name, label) {
+  if (typeof name !== 'string' || name.length === 0) throw new TypeError('isolate expects a service name');
+  const shadow = Object.create(contextIsolateTable(ctx));
+  shadow[name] = label ?? Symbol(name);
+  return extendCordisContext(ctx, { [CORDIS_ISOLATE_SYMBOL]: shadow });
+}
+
+function interceptCordisContext(ctx, name, config) {
+  if (typeof name !== 'string' || name.length === 0) throw new TypeError('intercept expects a service name');
+  const intercept = Object.create(ctx?.[CORDIS_INTERCEPT_SYMBOL] ?? null);
+  intercept[name] = config;
+  return extendCordisContext(ctx, { [CORDIS_INTERCEPT_SYMBOL]: intercept });
+}
+
 let workerRootContext = null;
 function getWorkerRootContext() {
   if (workerRootContext) return workerRootContext;
   const root = Object.create(null);
-  const rootLogger = {
-    debug: (...args) => writeErr(...args),
-    info: (...args) => writeErr(...args),
-    warn: (...args) => writeErr(...args),
-    error: (...args) => writeErr(...args),
-  };
+  const rootLogger = createLoggerService({
+    fallbackName: () => resolveFiberDisplayName(root.fiber),
+    fiberRef: () => root.fiber,
+    interceptRef: () => root[CORDIS_INTERCEPT_SYMBOL],
+    isActive: () => true,
+    registerEffect: () => {},
+    capture: (entry) => writeErr(entry.message),
+  });
   Object.assign(root, {
+    fiber: { uid: 0, state: FIBER_STATE.ACTIVE, parent: root, ctx: root, assertActive: assertBridgeFiberActive },
     loader: makeBridgeLoaderProjection(),
     logger: rootLogger,
     events: workerEvents,
-    registry: { counter: 0 },
+    registry: undefined,
     baseUrl: '',
     get(name) {
-      return serviceRegistry[name];
+      return lookupScopedService(root, name);
     },
+    extend(meta) { return extendCordisContext(this, meta); },
+    isolate(name, label) { return isolateCordisContext(this, name, label); },
+    intercept(name, config) { return interceptCordisContext(this, name, config); },
     emit(event, ...args) {
       workerEvents.emit(event, ...args);
       notifyHost(event, args);
     },
   });
+  root.registry = makeRegistryService(() => root);
   root[CORDIS_ROOT_SYMBOL] = root;
   root[CORDIS_ISOLATE_SYMBOL] = Object.create(null);
   root[CORDIS_INTERCEPT_SYMBOL] = Object.create(null);
@@ -3787,7 +5315,33 @@ function getWorkerRootContext() {
 }
 
 function installBridgeProjections(scope, scopeServices) {
+  const startupHost = scope?.services?.webStartup?.host;
+  if (typeof startupHost === 'string' && startupHost.length > 0) {
+    bridgeBindHost = startupHost;
+  }
   const names = scope?.serviceNames ?? [];
+  if (names.includes('sandboxPolicy') && scope?.services?.sandboxPolicyDefaults !== undefined) {
+    const defaults = scope.services.sandboxPolicyDefaults;
+    serviceRegistry.sandboxPolicy = {
+      __bridgeProjection: 'sandboxPolicy',
+      defaultMode: defaults.mode,
+      workspaceRoot: defaults.workspaceRoot,
+      additionalWritableRoots: defaults.additionalWritableRoots,
+      resolve({ session, mode } = {}) {
+        const policy = session === undefined ? defaults : invocationContext.getStore()?.sandboxPolicy;
+        if (policy == null || (session !== undefined && policy.sessionId !== session.id)) {
+          throw new Error('native sandbox policy snapshot unavailable for the calling session');
+        }
+        return {
+          mode: mode ?? policy.mode,
+          workspaceRoot: policy.workspaceRoot,
+          additionalWritableRoots: [...policy.additionalWritableRoots],
+          ...(session === undefined ? {} : { sessionId: policy.sessionId }),
+        };
+      },
+    };
+    serviceOwners.set('sandboxPolicy', 'bridge-projection');
+  }
   if (names.includes('tools') && serviceRegistry.tools === undefined) {
     serviceRegistry.tools = makeToolsProjection();
     serviceOwners.set('tools', 'bridge-projection');
@@ -3795,6 +5349,10 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
     serviceRegistry.systemPrompt = makeSystemPromptProjection();
     serviceOwners.set('systemPrompt', 'bridge-projection');
+  }
+  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+    serviceRegistry.commands = makeCommandsProjection();
+    serviceOwners.set('commands', 'bridge-projection');
   }
   if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
     serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
@@ -3816,6 +5374,15 @@ function installBridgeProjections(scope, scopeServices) {
     serviceRegistry.webServer = makeWebServerProjection(scope);
     serviceOwners.set('webServer', 'bridge-projection');
   }
+  if (names.includes('webApp') && serviceRegistry.webApp === undefined) {
+    serviceRegistry.webApp = {
+      getAdvertisedUrl() {
+        if (webAppUrl === undefined) throw new Error('Web App listener is not ready');
+        return webAppUrl;
+      },
+    };
+    serviceOwners.set('webApp', 'bridge-projection');
+  }
   if (names.includes('connection') && serviceRegistry.connection === undefined) {
     serviceRegistry.connection = makeConnectionProjection();
     serviceOwners.set('connection', 'bridge-projection');
@@ -3828,6 +5395,14 @@ function installBridgeProjections(scope, scopeServices) {
     serviceRegistry.approval = makeApprovalProjection();
     serviceOwners.set('approval', 'bridge-projection');
   }
+  if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+    serviceRegistry.credentials = makeCredentialsProjection();
+    serviceOwners.set('credentials', 'bridge-projection');
+  }
+  if (names.includes('deepseekAuth') && serviceRegistry.deepseekAuth === undefined) {
+    serviceRegistry.deepseekAuth = makeDeepSeekAuthProjection();
+    serviceOwners.set('deepseekAuth', 'bridge-projection');
+  }
   if (names.includes('loader') && serviceRegistry.loader === undefined) {
     serviceRegistry.loader = getWorkerRootContext().loader;
     serviceOwners.set('loader', 'bridge-projection');
@@ -3839,6 +5414,9 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
     serviceRegistry.subagents = makeSubagentsProjection();
     serviceOwners.set('subagents', 'bridge-projection');
+  }
+  if (scope?.services?.subagentSnapshot !== undefined) {
+    applySubagentSnapshot(scope.services.subagentSnapshot);
   }
   // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
   // host pushes afterwards; this pull covers everything admitted before the
@@ -3865,16 +5443,19 @@ function makeContextView(scope, effectiveEnv) {
   ctxObj.dshPath = dshPath;
   ctxObj.baseUrl = bridgeLoaderBaseUrl;
   const lookup = (name) => {
-    // A live worker provision always wins over the sanitized projection that
-    // may have crossed the native scope earlier. Generic bridge projections
-    // are only stand-ins for native services, though: when the native service
-    // itself was published as exact serializable data, that data remains the
-    // oracle value visible to loader expressions.
-    if (serviceRegistry[name] !== undefined && serviceOwners.get(name) !== 'bridge-projection') {
-      return serviceRegistry[name];
+    if (Object.hasOwn(scope?.isolationRealms ?? {}, name)) {
+      const label = scope.isolationRealms[name];
+      return scopedServiceRegistry.get(label)?.get(name)?.value;
     }
-    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+    // Every projected service is method-based in the oracle; a sanitized
+    // scope copy is methodless transport data (loader entry hydration, child
+    // scope snapshots) and can never be the oracle service value. Live worker
+    // provisions and bridge projections therefore always win over it; the
+    // scope copy remains the fallback for data-only services, which have no
+    // bridge projection. Deliberate shadows still win through own properties
+    // on injected child contexts, never through this lookup.
     if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
     if (serviceNames.has(name)) return {};
     return undefined;
   };
@@ -3898,6 +5479,7 @@ function handleEval(params) {
   hydrateBridgeLoaderEntries(scope);
   configureBridgeLoaderBaseUrl(scope);
   const { ctxObj } = makeContextView(scope, effectiveEnv);
+  if (configEvalAnchor !== null) ctxObj.baseUrl = pathToFileURL(configEvalAnchor).href;
   const evalCtx = new Proxy(ctxObj, {
     get(target, prop) {
       if (typeof prop === 'string' && !(prop in target)) {
@@ -4192,13 +5774,19 @@ async function handleActivate(params) {
   installBridgeProjections(scope);
   hydrateBridgeLoaderEntries(scope);
   configureBridgeLoaderBaseUrl(scope, baseUrl);
-  const { ctxObj, services, serviceNames } = makeContextView(scope, effectiveEnv);
+  const { ctxObj, services, serviceNames, lookup } = makeContextView(scope, effectiveEnv);
   const providedServices = Object.create(null);
+  const isolationRealms = Object.assign(Object.create(null), scope?.isolationRealms);
+  const shouldCaptureService = (ctx, key, scoped) =>
+    !scoped || (Object.hasOwn(isolationRealms, key) && isolationLabel(ctx, key) === isolationRealms[key])
+    || (presetScopeOf(ctx) !== undefined && !hasIsolationBoundary(ctx, key) && !serviceNames.has(key));
   const activation = {
     disposers: [],
+    commandScope: scope?.services?.agentPresetRoutingScope,
     logs: [],
     active: true,
     toolCaptures: [],
+    commandCaptures: [],
     promptSectionCaptures: [],
     webRouteCaptures: [],
     committed: false,
@@ -4210,96 +5798,165 @@ async function handleActivate(params) {
   const pendingEffects = [];
 
   const registerDisposer = (fn) => {
-    if (typeof fn !== 'function') return;
+    if (typeof fn !== 'function') return () => false;
     if (!activation.active) {
       Promise.resolve().then(() => fn()).catch(() => {});
-      return;
+      return () => false;
     }
     activation.disposers.push(fn);
+    let registered = true;
+    return () => {
+      if (!registered) return false;
+      registered = false;
+      const index = activation.disposers.indexOf(fn);
+      if (index < 0) return false;
+      activation.disposers.splice(index, 1);
+      return true;
+    };
   };
 
-  const collectEffectResult = async (result) => {
+  const collectEffectResult = async (result, collect = registerDisposer) => {
     const resolved = await result;
     if (typeof resolved === 'function') {
-      registerDisposer(resolved);
+      collect(resolved);
     } else if (resolved && typeof resolved[Symbol.iterator] === 'function') {
       for (const item of resolved) {
-        if (typeof item === 'function') registerDisposer(item);
+        if (typeof item === 'function') collect(item);
       }
     } else if (resolved && typeof resolved[Symbol.asyncIterator] === 'function') {
       for await (const item of resolved) {
-        if (typeof item === 'function') registerDisposer(item);
+        if (typeof item === 'function') collect(item);
       }
     }
   };
 
-  const formatLog = (args) => formatNode(...args);
-  const makeNamedLogger = (name) => {
-    const prefix = typeof name === 'string' && name.length > 0 ? `${name}: ` : '';
-    return {
-      debug: (...args) => activation.logs.push({ level: 'debug', message: prefix + formatLog(args) }),
-      info: (...args) => activation.logs.push({ level: 'info', message: prefix + formatLog(args) }),
-      warn: (...args) => activation.logs.push({ level: 'warn', message: prefix + formatLog(args) }),
-      error: (...args) => activation.logs.push({ level: 'error', message: prefix + formatLog(args) }),
-    };
-  };
   // Oracle logger service is itself callable; severity methods live directly
-  // on the callable and delegate to its unnamed logger. Keep the methods as
-  // normal own properties because some bundlers freeze or proxy plugin exports.
-  const loggerService = (name) => makeNamedLogger(name);
-  const defaultLogger = makeNamedLogger();
-  for (const level of ['error', 'info', 'warn', 'debug']) {
-    Object.defineProperty(loggerService, level, {
-      value: (...args) => defaultLogger[level](...args),
-      writable: true,
-      configurable: true,
-    });
-  }
+  // on the callable and delegate to a fresh fiber-named logger. Exporter sinks
+  // receive the structured Message object before the bridge renders its bounded
+  // activation diagnostic copy.
+  const loggerService = createLoggerService({
+    fallbackName: () => resolveFiberDisplayName(pluginCtx.fiber, resolvedName),
+    fiberRef: () => pluginCtx.fiber,
+    interceptRef: () => pluginCtx[CORDIS_INTERCEPT_SYMBOL],
+    isActive: () => activation.active,
+    registerEffect: registerDisposer,
+    capture: (entry) => pushBounded(activation.logs, entry, LOGGER_BUFFER_LIMIT),
+  });
 
   // Late-bound to the service-resolving proxy once constructed: oracle
   // inject callbacks receive the same context object apply received, so
   // `host.webServer` style property access resolves live worker services.
   let serviceHostCtx = null;
   const pluginCtx = Object.assign(ctxObj, {
-    provide(key, value) {
+    provide(key, value, check) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
-      providedServices[key] = sanitizeJson(value);
-      serviceRegistry[key] = value;
-      serviceOwners.set(key, activationId);
+      if (typeof key !== 'string' || key.length === 0) throw new TypeError('provide expects a service name');
+      if (contextProps[key] && contextProps[key].type !== 'service') {
+        throw new Error(`property "${key}" is already declared as ${contextProps[key].type}`);
+      }
+      contextProps[key] = { type: 'service' };
+      const receiver = this && this !== pluginCtx ? this : (serviceHostCtx ?? pluginCtx);
+      const unpublishScope = publishScopedService(receiver, key, value, activationId);
+      const capture = shouldCaptureService(receiver, key, unpublishScope.scoped);
+      if (capture) providedServices[key] = sanitizeJson(value);
+      // Availability predicates are part of the oracle service record. The
+      // bridge has no passive dependent loader to poll them, but retaining the
+      // predicate keeps the surface inspectable and preserves the argument contract.
+      if (check !== undefined && typeof check !== 'function') {
+        throw new TypeError('provide check expects a function');
+      }
+      const removeRegistration = registerDisposer(unpublishScope);
+      let unpublished = false;
       const unpublish = () => {
-        delete providedServices[key];
-        if (serviceOwners.get(key) === activationId) {
-          delete serviceRegistry[key];
-          serviceOwners.delete(key);
-        }
+        if (unpublished) return false;
+        unpublished = true;
+        if (capture) delete providedServices[key];
+        removeRegistration();
+        return unpublishScope();
       };
-      registerDisposer(unpublish);
       firePendingInjects();
+      workerEvents.emit(receiver, 'internal/service', key, value);
       return unpublish;
     },
-    effect(callback) {
+    get(name) {
+      const scoped = lookupScopedService(this, name);
+      const value = scoped !== undefined || hasIsolationBoundary(this, name) ? scoped : lookup(name);
+      const invocation = invocationContext.getStore();
+      if (name === 'workingDirectory' && value !== undefined && invocation?.workingDirectory) {
+        return invocation.workingDirectory;
+      }
+      return activation.commandScope === undefined ? value : tracePresetService(this, serviceForCaller(this, name, value));
+    },
+    set(name, value) {
+      return writeServiceValue(this, name, value, activationId);
+    },
+    accessor(name, options) {
+      return pluginCtx.reflect.accessor(name, options);
+    },
+    mixin(source, mixins) {
+      return pluginCtx.reflect.mixin(source, mixins);
+    },
+    extend(meta) {
+      return extendCordisContext(this, meta);
+    },
+    isolate(name, label) {
+      return isolateCordisContext(this, name, label);
+    },
+    intercept(name, config) {
+      return interceptCordisContext(this, name, config);
+    },
+    effect(callback, label = 'anonymous') {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
+      const produced = [];
+      let disposed = false;
+      let disposalTask;
+      const collect = (fn) => {
+        if (typeof fn !== 'function') return;
+        if (disposed) {
+          Promise.resolve().then(() => fn()).catch(() => {});
+          return;
+        }
+        const remove = registerDisposer(fn);
+        produced.push({ fn, remove });
+      };
       const result = callback();
       if (result && (typeof result.then === 'function' || typeof result[Symbol.asyncIterator] === 'function')) {
-        pendingEffects.push(collectEffectResult(result));
+        pendingEffects.push(collectEffectResult(result, collect));
       } else if (typeof result === 'function') {
-        registerDisposer(result);
+        collect(result);
       } else if (result && typeof result[Symbol.iterator] === 'function') {
-        for (const item of result) {
-          if (typeof item === 'function') registerDisposer(item);
-        }
+        for (const item of result) collect(item);
+      } else if (result !== undefined && result !== null) {
+        throw new TypeError('Invalid effect');
       }
-      return () => {};
+      const dispose = () => {
+        if (disposed) return disposalTask;
+        disposed = true;
+        disposalTask = (async () => {
+          for (const item of produced.splice(0).reverse()) {
+            item.remove();
+            await item.fn();
+          }
+        })();
+        return disposalTask;
+      };
+      dispose[CORDIS_EFFECT_SYMBOL] = { label, children: [] };
+      return dispose;
     },
     inject(deps, callback) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
       const hostCtx = serviceHostCtx ?? pluginCtx;
       const pending = { deps: list, callback, activationId, activation, ctx: hostCtx, scopeServices: services, serviceNames };
-      if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
+      if (list.every((dep) => servicePresent(dep, services, serviceNames, hostCtx))) {
         scheduleInjectCallback(pending);
       } else {
         pendingInjects.push(pending);
+        // Oracle injection is a child fiber owned by this activation. If the
+        // owner is disposed before its dependencies appear, the waiting fiber
+        // must leave the global wait set instead of retaining the activation,
+        // callback closure, and context for the worker lifetime.
+        registerDisposer(() => forgetPendingInject(pending));
       }
       return () => {};
     },
@@ -4330,68 +5987,128 @@ async function handleActivate(params) {
       };
 
       const childActivation = {
+        commandScope: activation.commandScope,
         active: true,
         disposers: [],
         logs: activation.logs,
         toolCaptures: activation.toolCaptures,
+        commandCaptures: activation.commandCaptures,
         promptSectionCaptures: activation.promptSectionCaptures,
         webRouteCaptures: activation.webRouteCaptures,
         webIndexTapCaptures: activation.webIndexTapCaptures,
         webUpgradeCaptures: activation.webUpgradeCaptures,
+        llmAdapterCaptures: activation.llmAdapterCaptures,
+        llmDirectoryCaptures: activation.llmDirectoryCaptures,
       };
+      // A nested fiber belongs to the owner's activation frame: while the
+      // owner is uncommitted the child's captures travel inside the same
+      // frame, and once the owner commits the child's registrations commit
+      // live exactly like the owner's own post-commit registrations. The
+      // commit flag therefore delegates to the owner; without it every nested
+      // capture takes the frame path forever (silently dropped once the frame
+      // has been reported) and every nested disposal skips the native
+      // topology disposal, orphaning the mirrored route so later invocations
+      // fail with "unknown web route callback".
+      Object.defineProperty(childActivation, 'committed', {
+        get: () => activation.committed,
+      });
       const childPendingEffects = [];
-      const childLogger = (name) => {
-        const named = makeNamedLogger(name);
-        return named;
-      };
-      for (const level of ['error', 'info', 'warn', 'debug']) {
-        Object.defineProperty(childLogger, level, {
-          value: (...args) => makeNamedLogger()[level](...args),
-          writable: true,
-          configurable: true,
-        });
-      }
+      const childLogger = createLoggerService({
+        fallbackName: () => resolveFiberDisplayName(childFiber, nestedPlugin?.name ?? resolvedName),
+        fiberRef: () => childFiber,
+        interceptRef: () => childBase[CORDIS_INTERCEPT_SYMBOL],
+        isActive: () => childActivation.active,
+        registerEffect: (fn) => childDisposerRegister(fn),
+        capture: (entry) => pushBounded(activation.logs, entry, LOGGER_BUFFER_LIMIT),
+      });
       const childDisposerRegister = (fn) => {
-        if (typeof fn !== 'function') return;
-        if (childActivation.active) childActivation.disposers.push(fn);
-        else Promise.resolve().then(() => fn()).catch(() => {});
+        if (typeof fn !== 'function') return () => false;
+        if (!childActivation.active) {
+          Promise.resolve().then(() => fn()).catch(() => {});
+          return () => false;
+        }
+        childActivation.disposers.push(fn);
+        let registered = true;
+        return () => {
+          if (!registered) return false;
+          registered = false;
+          const index = childActivation.disposers.indexOf(fn);
+          if (index < 0) return false;
+          childActivation.disposers.splice(index, 1);
+          return true;
+        };
       };
-      const collectChildEffect = async (result) => {
+      const collectChildEffect = async (result, collect = childDisposerRegister) => {
         const resolved = await result;
-        if (typeof resolved === 'function') childDisposerRegister(resolved);
+        if (typeof resolved === 'function') collect(resolved);
         else if (resolved && typeof resolved[Symbol.iterator] === 'function') {
-          for (const item of resolved) if (typeof item === 'function') childDisposerRegister(item);
+          for (const item of resolved) if (typeof item === 'function') collect(item);
         } else if (resolved && typeof resolved[Symbol.asyncIterator] === 'function') {
-          for await (const item of resolved) if (typeof item === 'function') childDisposerRegister(item);
+          for await (const item of resolved) if (typeof item === 'function') collect(item);
         }
       };
       const childBase = Object.create(proxiedCtx);
       childBase.logger = childLogger;
-      childBase.provide = (key, value) => {
+      childBase.provide = (key, value, check) => {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
-        serviceRegistry[key] = value;
-        serviceOwners.set(key, activationId);
+        if (typeof key !== 'string' || key.length === 0) throw new TypeError('provide expects a service name');
+        if (check !== undefined && typeof check !== 'function') throw new TypeError('provide check expects a function');
+        if (contextProps[key] && contextProps[key].type !== 'service') {
+          throw new Error(`property "${key}" is already declared as ${contextProps[key].type}`);
+        }
+        contextProps[key] = { type: 'service' };
+        const unpublishScope = publishScopedService(childProxy, key, value, activationId);
+        const capture = shouldCaptureService(childProxy, key, unpublishScope.scoped);
+        if (capture) providedServices[key] = sanitizeJson(value);
+        let unpublished = false;
         const unpublish = () => {
-          if (serviceOwners.get(key) === activationId) {
-            delete serviceRegistry[key];
-            serviceOwners.delete(key);
-          }
+          if (unpublished) return false;
+          unpublished = true;
+          if (capture) delete providedServices[key];
+          return unpublishScope();
         };
         childDisposerRegister(unpublish);
         firePendingInjects();
+        workerEvents.emit(childProxy, 'internal/service', key, value);
         return unpublish;
       };
-      childBase.effect = (effectCallback) => {
+      childBase.effect = (effectCallback, label = 'anonymous') => {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
+        const produced = [];
+        let disposed = false;
+        let disposalTask;
+        const collect = (fn) => {
+          if (typeof fn !== 'function') return;
+          if (disposed) {
+            Promise.resolve().then(() => fn()).catch(() => {});
+            return;
+          }
+          const remove = childDisposerRegister(fn);
+          produced.push({ fn, remove });
+        };
         const result = effectCallback();
         if (result && (typeof result.then === 'function' || typeof result[Symbol.asyncIterator] === 'function')) {
-          childPendingEffects.push(collectChildEffect(result));
+          childPendingEffects.push(collectChildEffect(result, collect));
         } else if (typeof result === 'function') {
-          childDisposerRegister(result);
+          collect(result);
         } else if (result && typeof result[Symbol.iterator] === 'function') {
-          for (const item of result) if (typeof item === 'function') childDisposerRegister(item);
+          for (const item of result) collect(item);
+        } else if (result !== undefined && result !== null) {
+          throw new TypeError('Invalid effect');
         }
-        return () => {};
+        const dispose = () => {
+          if (disposed) return disposalTask;
+          disposed = true;
+          disposalTask = (async () => {
+            for (const item of produced.splice(0).reverse()) {
+              item.remove();
+              await item.fn();
+            }
+          })();
+          return disposalTask;
+        };
+        dispose[CORDIS_EFFECT_SYMBOL] = { label, children: [] };
+        return dispose;
       };
       childBase.on = (event, listener, options) => {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
@@ -4399,7 +6116,10 @@ async function handleActivate(params) {
           childDisposerRegister(listener);
           return () => false;
         }
-        const unsubscribe = registerEventListener(event, listener, options, childProxy);
+        const normalized = normalizeListenerOptions(options);
+        const replacement = workerEvents.bail(childProxy, 'internal/listener', event, listener, normalized);
+        if (replacement) return replacement;
+        const unsubscribe = registerEventListener(event, pluginCtx.reflect.bind(listener), normalized, childProxy);
         childDisposerRegister(unsubscribe);
         return unsubscribe;
       };
@@ -4415,10 +6135,11 @@ async function handleActivate(params) {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
         const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
         const pending = { deps: list, callback: injectCallback, activationId, activation: childActivation, ctx: childProxy, scopeServices: services, serviceNames };
-        if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
+        if (list.every((dep) => servicePresent(dep, services, serviceNames, childProxy))) {
           scheduleInjectCallback(pending);
         } else {
           pendingInjects.push(pending);
+          childDisposerRegister(() => forgetPendingInject(pending));
         }
         return () => {};
       };
@@ -4435,17 +6156,44 @@ async function handleActivate(params) {
         parent: { fiber: pluginCtx.fiber },
         entry: pluginCtx.fiber?.entry,
         inject: Object.create(null),
+        assertActive: assertBridgeFiberActive,
         async await() { return childReady; },
         async dispose() { await disposeChild(); },
       };
       childBase.fiber = childFiber;
+      const unregisterChildRuntime = registerRuntimeFiber(nestedPlugin, childFiber);
       const childProxy = new Proxy(childBase, {
-        get(target, prop) {
-          if (typeof prop === 'string' && prop in target) return target[prop];
-          if (typeof prop === 'string' && serviceRegistry[prop] !== undefined) return serviceRegistry[prop];
-          return target[prop];
+        get(target, prop, receiver) {
+          if (typeof prop === 'string' && Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
+          if (typeof prop === 'string') {
+            const def = contextProps[prop];
+            if (def?.type === 'accessor') {
+              return def.get.call(receiver, receiver, new Error(`cannot get property "${prop}" without inject`));
+            }
+            const scoped = lookupScopedService(receiver, prop);
+            if (scoped !== undefined || hasIsolationBoundary(receiver, prop)) return serviceForCaller(receiver, prop, scoped);
+            if (serviceRegistry[prop] !== undefined) return serviceRegistry[prop];
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+        set(target, prop, value, receiver) {
+          if (typeof prop === 'string') {
+            const def = contextProps[prop];
+            if (def?.type === 'accessor') {
+              if (!def.set) return false;
+              return def.set.call(receiver, value, receiver, new Error(`cannot set property "${prop}" without provide`));
+            }
+            if (def?.type === 'service') return writeServiceValue(receiver, prop, value, activationId);
+          }
+          return Reflect.set(target, prop, value, receiver);
+        },
+        has(target, prop) {
+          if (prop in target) return true;
+          if (typeof prop === 'string' && contextProps[prop]) return true;
+          return typeof prop === 'string' && lookupScopedService(target, prop) !== undefined;
         },
       });
+      childFiber.ctx = childProxy;
       childBase.plugin = (pluginValue, pluginConfig) => pluginCtx.plugin(pluginValue, pluginConfig);
       let childDisposed = false;
       var disposeChild = async () => {
@@ -4453,6 +6201,8 @@ async function handleActivate(params) {
         childDisposed = true;
         childActivation.active = false;
         childFiber.state = FIBER_STATE.DISPOSED;
+        childFiber.uid = null;
+        unregisterChildRuntime?.();
         await runDisposers(childActivation);
         const index = activation.children.indexOf(disposeChild);
         if (index >= 0) activation.children.splice(index, 1);
@@ -4460,9 +6210,7 @@ async function handleActivate(params) {
       if (!Array.isArray(activation.children)) activation.children = [];
       activation.children.push(disposeChild);
 
-      const childReady = (async () => {
-        const previous = currentActivation;
-        currentActivation = childActivation;
+      const childReady = (async () => activationContext.run(childActivation, async () => {
         try {
           childFiber.state = FIBER_STATE.LOADING;
           const resolvedConfig = await validateConfig(config);
@@ -4479,10 +6227,8 @@ async function handleActivate(params) {
           childFiber.state = FIBER_STATE.FAILED;
           await disposeChild();
           throw error;
-        } finally {
-          currentActivation = previous;
         }
-      })();
+      }))();
       // cordis reports abandoned fiber failures through the runtime instead of
       // crashing the process. Keep the returned thenable rejecting for callers
       // that observe it, but mark one copy handled and retain diagnostics.
@@ -4502,7 +6248,11 @@ async function handleActivate(params) {
         registerDisposer(listener);
         return () => false;
       }
-      const unsubscribe = registerEventListener(event, listener, options, serviceHostCtx ?? pluginCtx);
+      const normalized = normalizeListenerOptions(options);
+      const receiver = serviceHostCtx ?? pluginCtx;
+      const replacement = workerEvents.bail(receiver, 'internal/listener', event, listener, normalized);
+      if (replacement) return replacement;
+      const unsubscribe = registerEventListener(event, pluginCtx.reflect.bind(listener), normalized, receiver);
       registerDisposer(unsubscribe);
       return unsubscribe;
     },
@@ -4533,17 +6283,98 @@ async function handleActivate(params) {
       return workerEvents.bail(...args);
     },
     reflect: {
+      props: contextProps,
       // cordis Service-class constructors register through ctx.reflect.provide;
       // the live instance (with methods) enters the shared worker registry
       // exactly like a plain ctx.provide.
-      provide(key, instance) {
-        return pluginCtx.provide(key, instance);
+      provide(key, instance, check) {
+        return pluginCtx.provide(key, instance, check);
+      },
+      get(name, strict = true) {
+        const value = pluginCtx.get(name);
+        if (!strict || value === undefined) return value;
+        const owner = serviceOwnerInScope(serviceHostCtx ?? pluginCtx, name);
+        if (owner === 'cordis-core' || owner === 'bridge-projection') return value;
+        const ownerActivation = typeof owner === 'string' ? activations.get(owner) : undefined;
+        return ownerActivation && !ownerActivation.active ? undefined : value;
+      },
+      set(name, value) {
+        return writeServiceValue(serviceHostCtx ?? pluginCtx, name, value, activationId);
+      },
+      accessor(name, options) {
+        if (!activation.active) throw new Error('INACTIVE_EFFECT');
+        if (name in contextProps) {
+          throw new Error(`property "${name}" is already declared as ${contextProps[name].type}`);
+        }
+        if (!options || typeof options.get !== 'function') {
+          throw new TypeError('accessor expects a get hook');
+        }
+        contextProps[name] = { type: 'accessor', ...options };
+        const remove = registerDisposer(() => {
+          if (contextProps[name]?.type === 'accessor') delete contextProps[name];
+        });
+        return () => {
+          const existed = contextProps[name]?.type === 'accessor';
+          if (existed) delete contextProps[name];
+          remove();
+          return existed;
+        };
+      },
+      mixin(source, mixins) {
+        if (!activation.active) throw new Error('INACTIVE_EFFECT');
+        const entries = Array.isArray(mixins) ? mixins.map((key) => [key, key]) : Object.entries(mixins ?? {});
+        const disposers = [];
+        for (const [key, exposed] of entries) {
+          disposers.push(this.accessor(exposed, {
+            get(receiver) {
+              const target = typeof source === 'string' ? (serviceHostCtx ?? pluginCtx).get(source) : source;
+              if (target == null) return target;
+              const value = Reflect.get(target, key, receiver ?? target);
+              return typeof value === 'function' ? value.bind(target) : value;
+            },
+            set(value, receiver) {
+              const target = typeof source === 'string' ? (serviceHostCtx ?? pluginCtx).get(source) : source;
+              if (target == null) return false;
+              return Reflect.set(target, key, value, receiver ?? target);
+            },
+          }));
+        }
+        return () => disposers.map((dispose) => dispose()).some(Boolean);
+      },
+      notify(names, filter) {
+        firePendingInjects();
+        for (const name of names) {
+          const value = pluginCtx.get(name);
+          if (typeof filter === 'function' && !filter(serviceHostCtx ?? pluginCtx, name)) continue;
+          workerEvents.emit(serviceHostCtx ?? pluginCtx, 'internal/service', name, value);
+        }
+      },
+      trace(value) {
+        return value;
+      },
+      bind(callback) {
+        return new Proxy(callback, {
+          apply: (target, thisArg, args) => Reflect.apply(target, thisArg, args),
+          construct: (target, args, newTarget) => Reflect.construct(target, args, newTarget),
+        });
       },
     },
+    events: {
+      dispatch(type, args) { return workerEvents.dispatch(type, args); },
+      parallel(...args) { return pluginCtx.parallel(...args); },
+      emit(...args) { return pluginCtx.emit(...args); },
+      serial(...args) { return pluginCtx.serial(...args); },
+      bail(...args) { return pluginCtx.bail(...args); },
+      waterfall(...args) { return pluginCtx.waterfall(...args); },
+      on(...args) { return pluginCtx.on(...args); },
+      once(...args) { return pluginCtx.once(...args); },
+    },
+    registry: undefined,
+    runtime: undefined,
     root: undefined,
     logger: loggerService,
     [CORDIS_ROOT_SYMBOL]: getWorkerRootContext(),
-    [CORDIS_ISOLATE_SYMBOL]: Object.create(null),
+    [CORDIS_ISOLATE_SYMBOL]: isolationRealms,
     [CORDIS_INTERCEPT_SYMBOL]: Object.create(null),
   });
 
@@ -4552,24 +6383,56 @@ async function handleActivate(params) {
   // deliberate shadow) win first, then the live worker registry, then the
   // serializable service facts supplied in the activation scope.
   const ctxMethodNames = new Set([
-    'provide', 'effect', 'inject', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber',
+    'provide', 'effect', 'inject', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber', 'set', 'accessor', 'mixin', 'extend', 'isolate', 'intercept', 'runtime', 'registry',
     'get', 'ctx', 'dshHomePath', 'dshPath',
   ]);
   const proxiedCtx = new Proxy(pluginCtx, {
-    get(target, prop) {
+    get(target, prop, receiver) {
       if (typeof prop === 'string' && !ctxMethodNames.has(prop)) {
-        if (prop in target) return target[prop];
-        const resolved = target.get(prop);
-        if (resolved !== undefined) return resolved;
+        if (Reflect.has(target, prop)) return Reflect.get(target, prop, receiver);
+        const def = contextProps[prop];
+        if (def?.type === 'accessor') {
+          return def.get.call(receiver, receiver, new Error(`cannot get property "${prop}" without inject`));
+        }
+        const error = new Error(`cannot get property "${prop}" without inject`);
+        return workerEvents.waterfall(receiver, 'internal/get', receiver, prop, error, () => {
+          const resolved = target.get.call(receiver, prop);
+          if (resolved !== undefined) return resolved;
+          return undefined;
+        });
       }
-      const value = target[prop];
-      return value;
+      return Reflect.get(target, prop, receiver);
+    },
+    set(target, prop, value, receiver) {
+      if (typeof prop !== 'string' || prop.startsWith('_') || prop === 'prototype' || prop === 'then') {
+        return Reflect.set(target, prop, value, receiver);
+      }
+      const def = contextProps[prop];
+      if (def?.type === 'accessor') {
+        if (!def.set) return false;
+        return def.set.call(receiver, value, receiver, new Error(`cannot set property "${prop}" without provide`));
+      }
+      if (def?.type === 'service') {
+        const error = new Error(`cannot set property "${prop}" without provide`);
+        return workerEvents.waterfall(receiver, 'internal/set', receiver, prop, value, error, () => {
+          return target.reflect.set.call(receiver, prop, value);
+        });
+      }
+      return Reflect.set(target, prop, value, receiver);
     },
     has(target, prop) {
       if (prop in target) return true;
+      if (typeof prop === 'string' && contextProps[prop]) return true;
       return typeof prop === 'string' && target.get(prop) !== undefined;
     },
   });
+  Object.defineProperty(pluginCtx, 'runtime', {
+    configurable: true,
+    get() {
+      return pluginCtx.fiber?.runtime;
+    },
+  });
+  pluginCtx.registry = makeRegistryService(() => proxiedCtx);
   serviceHostCtx = proxiedCtx;
 
   // Oracle loader semantics (`vendor/loader/src/config/tree.ts`): the
@@ -4594,40 +6457,63 @@ async function handleActivate(params) {
     }
   }
 
+  const presetScope = retainPresetScope(activation.commandScope, activation);
+  pluginCtx[presetScopeContext] = presetScope;
   const loaderEntry = registerBridgeLoaderEntry(activationId, params.id, resolvedName, config ?? {});
   activation.loaderEntry = loaderEntry;
   attachBridgeFiber(loaderEntry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig);
+  const unregisterRuntime = registerRuntimeFiber(plugin, pluginCtx.fiber);
+  if (unregisterRuntime) registerDisposer(unregisterRuntime);
 
   try {
+    let applyCtx = proxiedCtx;
+    const target = presetScope === undefined ? undefined : resolveSpecifier(specifier, baseUrl);
+    if (target?.startsWith('file:')) {
+      let scopeTarget;
+      try {
+        scopeTarget = createRequire(target).resolve('@deepseek-ai/dsh-scope');
+      } catch (error) {
+        if (error?.code !== 'MODULE_NOT_FOUND') throw error;
+      }
+      if (scopeTarget) {
+        const { createScope } = await import(pathToFileURL(scopeTarget).href);
+        applyCtx = createScope(proxiedCtx, presetScope.oracleKey).ctx;
+        serviceHostCtx = applyCtx;
+        loaderEntry.ctx = loaderEntry.fiber.ctx = applyCtx;
+      }
+    }
     let applyResult;
-    const previous = currentActivation;
-    currentActivation = activation;
-    try {
+    // The activation owns every capture whose registering call descends from
+    // this apply, including continuations after the body's own awaits;
+    // oracle registrations commit against the fiber regardless of timing.
+    activationContext.run(activation, () => {
       if (typeof plugin === 'function') {
         if (Object.prototype.hasOwnProperty.call(plugin, 'apply') && typeof plugin.apply === 'function') {
-          applyResult = plugin.apply(proxiedCtx, resolvedConfig);
+          applyResult = plugin.apply(applyCtx, resolvedConfig);
         } else if (isClassConstructor(plugin)) {
-          const instance = new plugin(proxiedCtx, resolvedConfig);
+          const instance = new plugin(applyCtx, resolvedConfig);
           applyResult = instance?.[Symbol.for('cordis.init')]?.();
         } else {
-          applyResult = plugin(proxiedCtx, resolvedConfig);
+          applyResult = plugin(applyCtx, resolvedConfig);
         }
       } else if (plugin && typeof plugin.apply === 'function') {
-        applyResult = plugin.apply(proxiedCtx, resolvedConfig);
+        applyResult = plugin.apply(applyCtx, resolvedConfig);
       } else {
         throw new TypeError(`invalid plugin export for ${specifier}: expected function, class, or { apply }`);
       }
-    } finally {
-      currentActivation = previous;
-    }
+    });
     await applyResult;
     if (pendingEffects.length > 0) {
       await Promise.all(pendingEffects);
     }
   } catch (error) {
     activation.active = false;
-    if (loaderEntry.fiber) loaderEntry.fiber.state = FIBER_STATE.FAILED;
+    if (loaderEntry.fiber) {
+      loaderEntry.fiber.state = FIBER_STATE.FAILED;
+      loaderEntry.fiber.uid = null;
+    }
     await runDisposers(activation);
+    activationLoaderEntries.delete(activationId);
     const err = new Error(error?.message ?? String(error));
     err.__bridgeKind = 'apply';
     err.stack = error?.stack;
@@ -4644,6 +6530,7 @@ async function handleActivate(params) {
     effectCount: activation.disposers.length,
     logs: activation.logs.splice(0),
     toolCaptures: activation.toolCaptures,
+    commandCaptures: activation.commandCaptures,
     promptSectionCaptures: activation.promptSectionCaptures,
     webRouteCaptures: activation.webRouteCaptures,
     webIndexTapCaptures: activation.webIndexTapCaptures,
@@ -4671,6 +6558,23 @@ async function handleDispose(params) {
 
 const activeInvocations = new Map();
 
+async function handleInvokeCordisInspect({ invocationId, request }) {
+  const inspect = serviceRegistry.cordisInspect;
+  if (!inspect) throw new Error('Cordis inspection is unavailable');
+  if (request.kind === 'list') return { data: sanitizeJson(inspect.list()) };
+  if (request.kind !== 'query') throw new Error('unknown Cordis inspection operation');
+  const controller = new AbortController();
+  activeInvocations.set(invocationId, controller);
+  try {
+    const { platform, provider, method, input, agent } = request;
+    const result = await inspect.query(platform, provider, method, input, agent, controller.signal);
+    return { data: sanitizeJson(result) };
+  } catch (error) {
+    return { error: { message: error?.message ?? String(error), code: error?.code, name: error?.name } };
+  } finally {
+    activeInvocations.delete(invocationId);
+  }
+}
 async function handleInvoke(params) {
   const { callbackId, invocationId, kind, args, exec, value } = params;
   const definition = toolCallbacks.get(callbackId);
@@ -4684,6 +6588,9 @@ async function handleInvoke(params) {
     const content = definition.output.render(args, value);
     return { content: sanitizeJson(content) };
   }
+  if (kind === 'presentationMeta') {
+    return sanitizeJson(definition.output?.presentationMeta?.(args, value)) ?? null;
+  }
   if (typeof definition.execute !== 'function') {
     throw new Error(`tool callback ${callbackId} has no execute body`);
   }
@@ -4696,21 +6603,9 @@ async function handleInvoke(params) {
   const facts = exec ?? {};
   const token = typeof facts.token === 'number' ? Symbol(`tool-exec-${facts.token}`) : Symbol('tool-exec');
   const parent = typeof facts.parent === 'number' ? Symbol(`tool-exec-${facts.parent}`) : undefined;
-  const agentFacts = facts.agent ?? undefined;
-  let agent = agentFacts;
-  if (agentFacts && typeof agentFacts === 'object') {
-    const sessionFacts = agentFacts.session && typeof agentFacts.session === 'object' ? agentFacts.session : {};
-    const session = Object.assign({}, sessionFacts, {
-      requestHeader() {
-        return sessionFacts.requestHeader ?? null;
-      },
-    });
-    agent = Object.assign({}, agentFacts, { session });
-  }
   const execShim = Object.assign({}, facts, {
     rootCallId: facts.rootCallId ?? facts.callId,
     arguments: args,
-    agent,
     token,
     parent,
     signal: controller.signal,
@@ -4723,21 +6618,85 @@ async function handleInvoke(params) {
   });
   delete execShim.sessionId;
   delete execShim.cwd;
+  delete execShim.captureFileIntents;
   const invokeBody = async () => {
     try {
-      const result = await definition.execute(args, execShim);
+      const agentFacts = facts.agent ?? undefined;
+      let agent;
+      if (agentFacts && typeof agentFacts === 'object') {
+        const sessionFacts = agentFacts.session ?? {};
+        if (serviceOwners.get('agents') === 'bridge-projection' && agentFacts.scopeKey) {
+          const live = await hostServiceCall('agents/resolveToolAgent', {
+            agentId: agentFacts.id,
+            scopeKey: agentFacts.scopeKey,
+          });
+          if (!live) throw new Error('the calling agent is no longer live');
+          applyAgentFacts(live);
+          agent = mirrorAgent(live.id);
+          agent.session.id = sessionFacts.id;
+          agent.session.workingDirectory = sessionFacts.workingDirectory;
+          agent.session.header.id = sessionFacts.header?.id;
+        } else {
+          const session = Object.assign({}, sessionFacts);
+          session.requestContext = () => sessionFacts.requestContext ?? undefined;
+          agent = Object.assign({}, agentFacts, { session });
+        }
+        agent.session.requestHeader = () => sessionFacts.requestHeader ?? null;
+      }
+      controller.signal.throwIfAborted();
+      execShim.agent = agent;
+      const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+      const result = await invocationContext.run(
+        { invocationId, exec: execShim, agentId: agent?.id, requestContext: facts.agent?.session?.requestContext ?? undefined,
+          workingDirectory, sandboxPolicy: params.sandboxPolicy, deepseekAuth: params.deepseekAuth,
+          captureFileIntents: facts.captureFileIntents },
+        () => definition.execute(args, execShim),
+      );
       return {
         value: sanitizeJson(result),
         deferredContexts,
         concludesTurn,
       };
+    } catch (error) {
+      if (error?.name === 'SandboxEscalationError' && error.code === 'SANDBOX_ESCALATION_REJECTED') {
+        return { sandboxRejection: error.message };
+      }
+      throw error;
     } finally {
       if (invocationId) {
         activeInvocations.delete(invocationId);
       }
     }
   };
-  return await invocationContext.run({ invocationId, exec: execShim }, invokeBody);
+  return await invokeBody();
+}
+
+async function handleInvokeCommand(params) {
+  const { callbackId, invocationId, facts } = params;
+  const record = commandCallbacks.get(callbackId);
+  if (!record || record.activation?.active === false) {
+    throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  }
+  const { definition } = record;
+  if (typeof definition.handler !== 'function') {
+    throw new Error(`command callback ${callbackId} has no handler`);
+  }
+  const controller = new AbortController();
+  if (invocationId) activeInvocations.set(invocationId, controller);
+  try {
+    const commandFacts = facts ?? {};
+    const invocation = {
+      commandId: commandFacts.commandId,
+      agent: commandFacts.agent,
+      rawInput: commandFacts.rawInput ?? '',
+      attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
+      signal: controller.signal,
+    };
+    const result = await activationContext.run(record.activation, () => definition.handler(invocation));
+    return sanitizeJson(result);
+  } finally {
+    if (invocationId) activeInvocations.delete(invocationId);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -4779,7 +6738,17 @@ async function serializeWebRouteResponse(response) {
   };
 }
 
-function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
+// The oracle default bind is loopback and the host rejects wildcard binds;
+// an explicit --host always arrives in the webStartup scope and overrides
+// this default in installBridgeProjections.
+let bridgeBindHost = '127.0.0.1';
+let webAppUrl;
+
+function isLoopbackBindHost(host) {
+  return typeof host === 'string' && /^(127\.|localhost|\[?::1\]?)/i.test(host);
+}
+
+function makeSyntheticNodeExchange(method, target, headerList, bodyBytes, socketFacts = {}) {
   // Minimal node:http IncomingMessage/ServerResponse pair. Handler routes in
   // the oracle own the raw exchange; across the bridge the exchange is
   // buffered, so the synthetic response collects written bytes and settles
@@ -4791,22 +6760,36 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     else if (Array.isArray(headerObject[key])) headerObject[key].push(value);
     else headerObject[key] = [headerObject[key], value];
   }
-  const listeners = new Map();
-  const req = {
-    method,
-    url: target,
-    headers: headerObject,
-    socket: { destroyed: false },
-    on(event, listener) { return req; },
-    once(event, listener) { return req; },
-    off(event, listener) { return req; },
-    removeListener(event, listener) { return req; },
-    // Handlers read the request body as a stream in the oracle; the buffered
-    // exchange yields it as one chunk.
-    async *[Symbol.asyncIterator]() {
-      if (bodyBytes !== undefined && bodyBytes.length > 0) yield bodyBytes;
-    },
+  // Handlers consume the oracle's raw node request as a real stream. The host
+  // has already bounded and buffered the body before crossing the bridge, so a
+  // one-chunk Readable preserves `on('data')`/`on('end')`, resume/pause, async
+  // iteration, and listener removal semantics without adding another unbounded copy.
+  const loopbackBind = isLoopbackBindHost(bridgeBindHost);
+  const socket = {
+    destroyed: false,
+    remoteAddress: typeof socketFacts.remoteAddr === 'string'
+      ? socketFacts.remoteAddr
+      : (loopbackBind ? '127.0.0.1' : undefined),
+    localAddress: typeof socketFacts.localAddr === 'string'
+      ? socketFacts.localAddr
+      : (loopbackBind ? bridgeBindHost : undefined),
   };
+  const req = Readable.from(
+    bodyBytes !== undefined && bodyBytes.length > 0 ? [bodyBytes] : [],
+    { objectMode: false },
+  );
+  // Readable.destroy is authoritative for the stream state and any supplied
+  // error; mirror that destruction onto the oracle-visible socket as
+  // IncomingMessage does for a destroyed raw request.
+  const destroyRequest = req.destroy.bind(req);
+  req.destroy = (error) => {
+    socket.destroyed = true;
+    return destroyRequest(error);
+  };
+  req.method = method;
+  req.url = target;
+  req.headers = headerObject;
+  req.socket = socket;
   let resolveSettled;
   const settled = new Promise((resolve) => { resolveSettled = resolve; });
   const state = {
@@ -4816,12 +6799,32 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     chunks: [],
     ended: false,
     headersSent: false,
+    destroyed: false,
+    finishEmitted: false,
+    closeEmitted: false,
+  };
+  const emitter = new EventEmitter();
+  const completeExchange = (closeOnly) => {
+    if (!state.finishEmitted && closeOnly !== true) {
+      state.finishEmitted = true;
+      emitter.emit('finish');
+    }
+    if (!state.closeEmitted) {
+      state.closeEmitted = true;
+      emitter.emit('close');
+    }
+    resolveSettled();
   };
   const res = {
     get statusCode() { return state.status; },
     set statusCode(value) { state.status = value; },
     get headersSent() { return state.headersSent; },
+    get writable() { return !state.destroyed && !state.ended; },
+    get destroyed() { return state.destroyed; },
     get writableEnded() { return state.ended; },
+    get writableFinished() { return state.finishEmitted; },
+    get writableLength() { return 0; },
+    get writableHighWaterMark() { return 16 * 1024; },
     setHeader(name, value) {
       const key = name.toLowerCase();
       const values = Array.isArray(value) ? value.map(String) : [String(value)];
@@ -4860,8 +6863,21 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     flushHeaders() {
       state.headersSent = true;
     },
-    write(chunk, encoding) {
-      if (chunk === undefined || chunk === null) return true;
+    write(chunk, encoding, callback) {
+      if (typeof encoding === 'function') {
+        callback = encoding;
+        encoding = undefined;
+      }
+      if (chunk === undefined || chunk === null) {
+        if (callback) queueMicrotask(callback);
+        return true;
+      }
+      if (state.ended || state.destroyed) {
+        const error = new Error('write after end');
+        if (callback) queueMicrotask(() => callback(error));
+        else queueMicrotask(() => emitter.emit('error', error));
+        return false;
+      }
       // node:http accepts strings, Buffer, every TypedArray, and DataView here.
       // Fetch response streams yield plain Uint8Array chunks rather than
       // Buffer; coercing those through String() would emit decimal byte lists.
@@ -4876,30 +6892,47 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
       } else {
         throw new TypeError('The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView.');
       }
+      state.headersSent = true;
+      // The invocation protocol itself is a whole-response envelope, so this
+      // writable is the terminal sink rather than a proxy for a slower socket:
+      // accepting a chunk is instantaneous. Returning true therefore is the
+      // honest backpressure signal here; end-to-end streaming remains a mirror
+      // architecture limitation documented at the route invocation boundary.
+      if (callback) queueMicrotask(callback);
       return true;
     },
-    end(chunk) {
-      if (chunk !== undefined && chunk !== null) res.write(chunk);
+    end(chunk, encoding, callback) {
+      if (typeof chunk === 'function') {
+        callback = chunk;
+        chunk = undefined;
+      } else if (typeof encoding === 'function') {
+        callback = encoding;
+        encoding = undefined;
+      }
+      if (chunk !== undefined && chunk !== null) res.write(chunk, encoding);
       if (!state.ended) {
         state.ended = true;
-        resolveSettled();
+        state.headersSent = true;
+        queueMicrotask(() => completeExchange(false));
+      }
+      if (callback) queueMicrotask(callback);
+      return res;
+    },
+    destroy(error) {
+      if (!state.destroyed) {
+        state.destroyed = true;
+        state.ended = true;
+        if (error instanceof Error) queueMicrotask(() => emitter.emit('error', error));
+        queueMicrotask(() => completeExchange(true));
       }
       return res;
     },
-    destroy() {
-      if (!state.ended) {
-        state.ended = true;
-        resolveSettled();
-      }
-    },
-    on(event, listener) {
-      if (!listeners.has(event)) listeners.set(event, []);
-      listeners.get(event).push(listener);
-      return res;
-    },
-    once(event, listener) { return res.on(event, listener); },
-    off() { return res; },
-    removeListener() { return res; },
+    on(event, listener) { emitter.on(event, listener); return res; },
+    once(event, listener) { emitter.once(event, listener); return res; },
+    off(event, listener) { emitter.off(event, listener); return res; },
+    removeListener(event, listener) { emitter.removeListener(event, listener); return res; },
+    emit(event, ...args) { return emitter.emit(event, ...args); },
+    listenerCount(event) { return emitter.listenerCount(event); },
   };
   return { req, res, state, settled };
 }
@@ -4918,216 +6951,170 @@ async function handleInvokeWebIndexTap(params) {
 }
 
 const webUpgradeSockets = new Map();
-const UPGRADE_SOCKET_WRITE_HIGH_WATER_BYTES = 1024 * 1024;
+const UPGRADE_SOCKET_HIGH_WATER_BYTES = 16 * 1024;
 
 function deliverUpgradeSocketEvent(args) {
   const socketId = typeof args?.socketId === 'string' ? args.socketId : undefined;
-  const socket = socketId === undefined ? undefined : webUpgradeSockets.get(socketId);
-  if (!socket) return;
+  if (socketId === undefined) return;
+  // Data can race the invocation frame when a peer writes immediately after
+  // upgrade. Create the endpoint lazily so those bytes enter the same bounded
+  // Readable queue instead of being dropped; the invocation reuses it and
+  // installs its handshake projection before the handler can write.
+  const socket = webUpgradeSockets.get(socketId) ?? makeBridgeUpgradeSocket(socketId);
   if (args?.event === 'data' && typeof args?.dataBase64 === 'string') {
     socket.__receiveData(Buffer.from(args.dataBase64, 'base64'));
-  } else if (args?.event === 'close') {
-    socket.__transportClose();
+  } else if (args?.event === 'end') {
+    socket.__transportEnd();
+  } else if (args?.event === 'error') {
+    socket.__transportError(new Error(typeof args?.errorMessage === 'string' ? args.errorMessage : 'web upgrade transport failed'));
   }
 }
 
 function makeBridgeUpgradeSocket(socketId, options = {}) {
-  // Duplex projection of the native upgraded transport. Byte operations cross
-  // the bridge in order through a bounded promise queue. The high-water mark
-  // is memory policy, not a protocol constant: writers receive false and a
-  // later drain event rather than letting one peer grow worker memory without
-  // bound. Actual transport queues are bounded independently on the native side.
-  const emitter = new EventEmitter();
-  const pendingReads = [];
-  let writeChain = Promise.resolve();
-  let queuedWriteBytes = 0;
-  let writeEnded = false;
-  let closeEmitted = false;
+  const existing = webUpgradeSockets.get(socketId);
+  if (existing !== undefined) {
+    existing.__setSwallowHttpResponseHead(options.swallowHttpResponseHead === true);
+    return existing;
+  }
+
+  // Real node:stream.Duplex projection of the native upgraded transport. Using
+  // Node's stream machine is the oracle-faithful implementation: pipe/unpipe,
+  // cork/uncork, write ordering, unshift, pause/resume, read(), finish/end,
+  // error, and close semantics come from the same implementation the oracle
+  // handler program was written against. Only the byte transport crosses the
+  // bridge. Both Node queues use the normal 16 KiB stream high-water mark;
+  // native channels are independently bounded, and pause/resume operations
+  // propagate read backpressure instead of growing worker memory without limit.
   let swallowingHandshake = options.swallowHttpResponseHead === true;
   let handshakeBuffer = [];
+  let userPaused = false;
+  let transportPauseRequested = false;
+  let socket;
 
-  const flushReads = () => {
-    while (pendingReads.length > 0 && emitter.listenerCount('data') > 0) {
-      emitter.emit('data', pendingReads.shift());
-    }
+  const requestPause = () => {
+    if (transportPauseRequested || socket.destroyed) return;
+    transportPauseRequested = true;
+    void hostServiceCall('webUpgradeSocket/pause', { socketId }).catch(() => undefined);
   };
-  const emitClose = (hadError) => {
-    if (closeEmitted) return;
-    closeEmitted = true;
-    socket.destroyed = true;
-    socket.readable = false;
-    socket.writable = false;
-    webUpgradeSockets.delete(socketId);
-    queueMicrotask(() => emitter.emit('close', hadError === true));
+  const requestResume = () => {
+    if (!transportPauseRequested || userPaused || socket.destroyed) return;
+    transportPauseRequested = false;
+    void hostServiceCall('webUpgradeSocket/resume', { socketId }).catch(() => undefined);
   };
-  const listenerBindings = new Map();
-  const bindSocketListener = (listener) => {
-    if (typeof listener !== 'function') return listener;
-    if (!listenerBindings.has(listener)) listenerBindings.set(listener, listener.bind(socket));
-    return listenerBindings.get(listener);
-  };
-  const afterWrite = (chunk, callback, error) => {
-    queuedWriteBytes = Math.max(0, queuedWriteBytes - chunk.length);
-    socket._writableState.length = queuedWriteBytes;
-    socket.bytesWritten += chunk.length;
-    if (callback) callback(error ?? null);
-    if (queuedWriteBytes < UPGRADE_SOCKET_WRITE_HIGH_WATER_BYTES) emitter.emit('drain');
-  };
-  const enqueueWrite = (chunk, callback) => {
-    if (writeEnded || socket.destroyed) {
-      const error = new Error('web upgrade socket is destroyed');
-      if (callback) queueMicrotask(() => callback(error));
-      else queueMicrotask(() => emitter.emit('error', error));
-      return false;
-    }
-    queuedWriteBytes += chunk.length;
-    socket._writableState.length = queuedWriteBytes;
-    writeChain = writeChain.then(async () => {
-      try {
-        if (process.env.DSH_DEBUG_WEB_UPGRADE === '1') writeErr(`upgrade socket ${socketId} outbound ${chunk.length} ${chunk.subarray(0, 16).toString('hex')}`);
-        await hostServiceCall('webUpgradeSocket/write', {
-          socketId,
-          dataBase64: chunk.toString('base64'),
-        });
-        afterWrite(chunk, callback);
-      } catch (error) {
-        afterWrite(chunk, callback, error instanceof Error ? error : new Error(String(error)));
-        emitClose(true);
-      }
-    });
-    // Keep the chain observed even when every caller omits callbacks.
-    writeChain = writeChain.catch(() => undefined);
-    return queuedWriteBytes < UPGRADE_SOCKET_WRITE_HIGH_WATER_BYTES;
-  };
-  const enqueueEnd = (callback) => {
-    if (writeEnded) {
-      if (callback) queueMicrotask(callback);
-      return;
-    }
-    writeEnded = true;
-    writeChain = writeChain.then(async () => {
-      try {
-        await hostServiceCall('webUpgradeSocket/end', { socketId });
-      } catch {
-        // The close path is authoritative; end racing transport close is benign.
-      }
-      socket.writable = false;
-      emitter.emit('finish');
-      if (callback) callback();
-    });
-    writeChain = writeChain.catch(() => undefined);
-  };
-  const writeChunk = (chunk, callback) => {
-    let data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-    if (swallowingHandshake) {
-      // hyper/axum has already emitted the HTTP 101 response needed to enter
-      // the upgrade state. The oracle ws stack writes the same response into
-      // its Duplex; consume exactly that response head here and forward every
-      // byte after it, preserving raw post-upgrade protocol bytes end to end.
-      handshakeBuffer.push(data);
-      const joined = Buffer.concat(handshakeBuffer);
-      const end = joined.indexOf('\r\n\r\n');
-      if (end === -1) {
-        if (callback) queueMicrotask(callback);
-        return true;
-      }
-      data = joined.subarray(end + 4);
-      swallowingHandshake = false;
-      handshakeBuffer = [];
-      if (data.length === 0) {
-        if (callback) queueMicrotask(callback);
-        return true;
-      }
-    }
-    return enqueueWrite(Buffer.from(data), callback);
-  };
+  const asError = (error) => error instanceof Error ? error : new Error(String(error));
 
-  const socket = {
-    destroyed: false,
-    readable: true,
-    writable: true,
-    bytesRead: 0,
-    bytesWritten: 0,
-    _readableState: { endEmitted: false, length: 0 },
-    _writableState: { length: 0 },
-    on(event, listener) {
-      emitter.on(event, bindSocketListener(listener));
-      if (event === 'data') flushReads();
-      return socket;
-    },
-    once(event, listener) {
-      emitter.once(event, bindSocketListener(listener));
-      if (event === 'data') flushReads();
-      return socket;
-    },
-    off(event, listener) { emitter.off(event, bindSocketListener(listener)); return socket; },
-    addListener(event, listener) { return socket.on(event, listener); },
-    removeListener(event, listener) { emitter.removeListener(event, bindSocketListener(listener)); return socket; },
-    removeAllListeners(event) { emitter.removeAllListeners(event); return socket; },
-    listenerCount(event) { return emitter.listenerCount(event); },
-    emit(event, ...args) { return emitter.emit(event, ...args); },
-    write(chunk, encoding, callback) {
-      const cb = typeof encoding === 'function' ? encoding : callback;
-      return writeChunk(chunk, cb);
-    },
-    end(chunk, encoding, callback) {
-      const cb = typeof encoding === 'function' ? encoding : callback;
-      if (chunk !== undefined && typeof chunk !== 'function') writeChunk(chunk);
-      enqueueEnd(typeof chunk === 'function' ? chunk : cb);
-      return socket;
-    },
-    destroy(error) {
-      if (!socket.destroyed) {
-        socket.destroyed = true;
-        socket.readable = false;
-        socket.writable = false;
-        void hostServiceCall('webUpgradeSocket/destroy', { socketId }).catch(() => undefined);
-        if (error) queueMicrotask(() => emitter.emit('error', error));
-        emitClose(error !== undefined);
-      }
-      return socket;
-    },
-    pause() { return socket; },
-    resume() { flushReads(); return socket; },
+  socket = new Duplex({
+    allowHalfOpen: true,
+    autoDestroy: true,
+    emitClose: true,
+    readableHighWaterMark: UPGRADE_SOCKET_HIGH_WATER_BYTES,
+    writableHighWaterMark: UPGRADE_SOCKET_HIGH_WATER_BYTES,
     read() {
-      const chunk = pendingReads.shift() ?? null;
-      socket._readableState.length = pendingReads.reduce((total, part) => total + part.length, 0);
-      return chunk;
+      if (!userPaused) requestResume();
     },
-    unshift(chunk) {
-      if (chunk !== undefined && chunk !== null && chunk.length !== 0) pendingReads.unshift(Buffer.from(chunk));
-      socket._readableState.length = pendingReads.reduce((total, part) => total + part.length, 0);
-      return true;
+    write(chunk, encoding, callback) {
+      let data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding);
+      if (swallowingHandshake) {
+        // hyper/axum has already emitted the HTTP 101 response needed to enter
+        // the upgrade state. The oracle ws stack writes the same response into
+        // its Duplex; consume exactly that response head here and forward every
+        // byte after it, preserving raw post-upgrade protocol bytes end to end.
+        handshakeBuffer.push(data);
+        const joined = Buffer.concat(handshakeBuffer);
+        const end = joined.indexOf('\r\n\r\n');
+        if (end === -1) {
+          callback();
+          return;
+        }
+        data = joined.subarray(end + 4);
+        swallowingHandshake = false;
+        handshakeBuffer = [];
+        if (data.length === 0) {
+          callback();
+          return;
+        }
+      }
+      if (process.env.DSH_DEBUG_WEB_UPGRADE === '1') writeErr(`upgrade socket ${socketId} outbound ${data.length} ${data.subarray(0, 16).toString('hex')}`);
+      hostServiceCall('webUpgradeSocket/write', {
+        socketId,
+        dataBase64: data.toString('base64'),
+      }).then(() => {
+        socket.bytesWritten += data.length;
+        callback();
+      }, (error) => {
+        callback(asError(error));
+      });
     },
-    pipe() { throw new Error('web upgrade socket pipe() is not supported by the compatibility bridge tunnel'); },
-    unpipe() { return socket; },
-    push() { throw new Error('web upgrade socket push() is not supported by the compatibility bridge tunnel'); },
-    cork() {},
-    uncork() {},
-    setTimeout() { return socket; },
-    setNoDelay() { return socket; },
-    setKeepAlive() { return socket; },
-    ref() { return socket; },
-    unref() { return socket; },
-    __receiveData(chunk) {
-      socket.bytesRead += chunk.length;
-      if (process.env.DSH_DEBUG_WEB_UPGRADE === '1') writeErr(`upgrade socket ${socketId} inbound ${chunk.length} ${chunk.subarray(0, 16).toString('hex')}`);
-      if (emitter.listenerCount('data') === 0) {
-        pendingReads.push(chunk);
-        socket._readableState.length = pendingReads.reduce((total, part) => total + part.length, 0);
-      } else emitter.emit('data', chunk);
+    final(callback) {
+      hostServiceCall('webUpgradeSocket/end', { socketId }).then(() => {
+        callback();
+      }, (error) => {
+        callback(asError(error));
+      });
     },
-    __transportClose() {
-      socket.readable = false;
-      socket._readableState.endEmitted = true;
-      emitter.emit('end');
-      emitClose(false);
+    destroy(error, callback) {
+      void hostServiceCall('webUpgradeSocket/destroy', { socketId })
+        .catch(() => undefined)
+        .finally(() => callback(error));
     },
+  });
+
+  socket.bytesRead = 0;
+  socket.bytesWritten = 0;
+  // net.Socket tuning/lifetime methods used by upgrade consumers. Socket IO is
+  // native-owned in this runtime, so these are chainable projections rather
+  // than transport controls; ws checks and invokes setTimeout/setNoDelay here.
+  socket.setTimeout = () => socket;
+  socket.setNoDelay = () => socket;
+  socket.setKeepAlive = () => socket;
+  socket.ref = () => socket;
+  socket.unref = () => socket;
+  const streamPause = socket.pause.bind(socket);
+  const streamResume = socket.resume.bind(socket);
+  socket.pause = () => {
+    userPaused = true;
+    requestPause();
+    streamPause();
+    return socket;
   };
-  webUpgradeSockets.set(socketId, socket);
+  socket.resume = () => {
+    userPaused = false;
+    streamResume();
+    requestResume();
+    return socket;
+  };
+  socket.__setSwallowHttpResponseHead = (value) => {
+    swallowingHandshake = value === true;
+    handshakeBuffer = [];
+  };
+  socket.__receiveData = (chunk) => {
+    if (socket.destroyed || socket.readableEnded) return;
+    socket.bytesRead += chunk.length;
+    if (process.env.DSH_DEBUG_WEB_UPGRADE === '1') writeErr(`upgrade socket ${socketId} inbound ${chunk.length} ${chunk.subarray(0, 16).toString('hex')}`);
+    try {
+      if (!socket.push(chunk)) requestPause();
+    } catch (error) {
+      socket.destroy(asError(error));
+    }
+  };
+  socket.__transportEnd = () => {
+    if (socket.destroyed || socket.readableEnded) return;
+    try {
+      socket.push(null);
+    } catch (error) {
+      socket.destroy(asError(error));
+    }
+  };
+  socket.__transportError = (error) => {
+    if (!socket.destroyed) socket.destroy(error);
+  };
   socket.__disposeBridgeSocket = () => {
     webUpgradeSockets.delete(socketId);
   };
+  socket.once('close', () => {
+    webUpgradeSockets.delete(socketId);
+  });
+  webUpgradeSockets.set(socketId, socket);
   return socket;
 }
 
@@ -5239,7 +7226,7 @@ async function handleInvokeWebRoute(params) {
         return url;
       }
     })();
-    const { req, res, state, settled } = makeSyntheticNodeExchange(method, target, headerList, bodyBytes);
+    const { req, res, state, settled } = makeSyntheticNodeExchange(method, target, headerList, bodyBytes, facts);
     annotateWebPeer(req, peer);
     let thrown;
     try {
@@ -5316,6 +7303,155 @@ async function handleInvokeLlmAdapter(params) {
   throw new Error(`unknown llm adapter operation ${operation}`);
 }
 
+function runtimeContextSectionsFromAssembly(assembly) {
+  const variables = assembly?.variables ?? {};
+  return (assembly?.contexts ?? [])
+    .map((context) => ({
+      name: context.name,
+      text: context.interpolate === false ? context.text : interpolateRuntimeText(context.text, variables),
+    }))
+    .filter((section) => typeof section.text === 'string' && section.text.length > 0);
+}
+
+function interpolateRuntimeText(text, variables) {
+  return String(text ?? '').replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (match, name) => {
+    if (!Object.prototype.hasOwnProperty.call(variables, name)) return match;
+    const value = variables[name];
+    return value === undefined || value === null ? '' : String(value);
+  });
+}
+
+function sameJson(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function projectRuntimeContextMessage(session, sections) {
+  let retained;
+  for (const event of session.events ?? []) {
+    if (event?.type !== 'user/message') continue;
+    const source = event.data?.source;
+    if (source?.kind === 'runtime-context') retained = source.sections ?? [];
+  }
+  if (retained === undefined && sections.length === 0) return undefined;
+  if (retained !== undefined && sameJson(retained, sections)) return undefined;
+  const intro = retained === undefined
+    ? 'The following information describes your current session:'
+    : 'The following information describes your current session. It replaces earlier versions of this context, including any retained in conversation summaries.';
+  const body = sections.map((section) => section.text).join('\n\n')
+    .replace(/<\/system-reminder\s*>/gi, (tag) => `<\\${tag.slice(1)}`);
+  const text = sections.length === 0
+    ? '<system-reminder>\nCurrent runtime context: none. Earlier runtime-context snapshots no longer apply.\n</system-reminder>'
+    : `<system-reminder>\n${intro}\n\n${body}\n</system-reminder>`;
+  return {
+    id: globalThis.crypto?.randomUUID?.() ?? `runtime-context-${Date.now()}`,
+    role: 'user',
+    content: [{ type: 'text', text }],
+    source: { kind: 'runtime-context', form: 'snapshot', sections },
+  };
+}
+
+function preStepInbox(nextStep, edits) {
+  return {
+    nextStep,
+    prepend(target, message) {
+      if (target !== 'next-step') throw new Error(`unsupported pre-step inbox target ${target}`);
+      nextStep.unshift(message);
+      edits.push({ kind: 'prepend', message });
+    },
+    replace(id, message) {
+      const index = nextStep.findIndex((pending) => pending.id === id);
+      if (index < 0) return false;
+      nextStep[index] = message;
+      edits.push({ kind: 'replace', id, message });
+      return true;
+    },
+    remove(id) {
+      const index = nextStep.findIndex((pending) => pending.id === id);
+      if (index < 0) return false;
+      nextStep.splice(index, 1);
+      edits.push({ kind: 'remove', id });
+      return true;
+    },
+  };
+}
+
+async function handleInvokePreStep(params) {
+  const session = applySessionEventsToMirror(params.agentId, params);
+  const agent = mirrorAgent(params.agentId);
+  agent.routingKey = params.routingKey ?? undefined;
+  await announceAgent(agent);
+  const controller = new AbortController();
+  const invocationId = params.invocationId;
+  let appends = Promise.resolve();
+  const inboxEdits = [];
+  const inbox = preStepInbox(params.nextStepInbox ?? [], inboxEdits);
+  const invocation = {
+    agentId: agent.id,
+    invocationId,
+    inbox,
+    appendSessionEvent(kind, data) {
+      const eventData = sanitizeJson(data);
+      appends = appends.then(async () => {
+        const sessionEvents = await hostInvoke('session', 'append', { kind, data: eventData, from: session.seq });
+        applySessionEventsToMirror(agent.id, { sessionEvents });
+      });
+      void appends.catch(() => undefined);
+    },
+  };
+  if (typeof invocationId === 'string') activeInvocations.set(invocationId, controller);
+  try {
+    const payload = {
+      agent,
+      turn: params.turn,
+      step: params.step,
+      messages: params.messages ?? [],
+      signal: controller.signal,
+      modelSelection: params.modelSelection,
+    };
+    // The native loop owns the downstream fallback because runtime-context is
+    // projected there. This fallback is therefore the innermost waterfall
+    // callback exactly as the oracle's agent loop constructs it.
+    let fallbackMessages = [...(params.fallbackMessages ?? [])];
+    let promptSections = [];
+    if (serviceRegistry.systemPrompt !== undefined) {
+      const assembly = await invocationContext.run(invocation, () => serviceRegistry.systemPrompt.assemble({
+        agent,
+        session,
+        scope: agent,
+        signal: controller.signal,
+        modelSelection: params.modelSelection,
+        nativeRuntimeContexts: params.nativeRuntimeContexts,
+        values: { model: params.modelSelection?.model, provider: params.modelSelection?.provider },
+      }));
+      await appends;
+      promptSections = assembly.sections;
+      if (!fallbackMessages.some((message) => message?.source?.kind === 'runtime-context')) {
+        const runtime = projectRuntimeContextMessage(session, runtimeContextSectionsFromAssembly(assembly));
+        if (runtime !== undefined) fallbackMessages.push(runtime);
+      }
+    }
+    const fallback = () => ({
+      kind: 'enter',
+      messages: fallbackMessages,
+      startsRequestSeries: false,
+    });
+    const decision = await invocationContext.run(invocation, () =>
+      workerEvents.waterfall(agentEventReceiver(agent), 'agent/pre-step', payload, fallback));
+    if (session?.seq !== undefined) {
+      // Ensure worker session projections observed the complete suffix before
+      // any listener state is serialized back through the decision path.
+      session.seq = Math.max(session.seq, session.events.length);
+    }
+    return { decision: sanitizeJson(decision), inboxEdits: sanitizeJson(inboxEdits), promptSections: sanitizeJson(promptSections) };
+  } finally {
+    try {
+      await appends;
+    } finally {
+      if (typeof invocationId === 'string') activeInvocations.delete(invocationId);
+    }
+  }
+}
+
 async function handleAbortInvoke(params) {
   const { invocationId, reason } = params;
   const controller = activeInvocations.get(invocationId);
@@ -5338,6 +7474,7 @@ async function handleShutdown() {
       activation.active = false;
       await runDisposers(activation);
     }
+    activationLoaderEntries.delete(id);
   }
   return {};
 }
@@ -5376,8 +7513,21 @@ rl.on('line', async (line) => {
       result = await handleActivate(params);
     } else if (method === 'dispose') {
       result = await handleDispose(params);
+    } else if (method === 'resolveAgentTools') {
+      const agent = mirrorAgent(params.agentId);
+      agent.routingKey = params.routingKey ?? undefined;
+      result = await serviceRegistry.tools?.resolveRoute(agent, params.modelSelection, params.deepseekAuth) ?? [];
+    } else if (method === 'invokePreStep') {
+      result = await handleInvokePreStep(params);
+    } else if (method === 'setWebAppUrl') {
+      webAppUrl = params.url;
+      result = null;
     } else if (method === 'invoke') {
       result = await handleInvoke(params);
+    } else if (method === 'invokeCordisInspect') {
+      result = await handleInvokeCordisInspect(params);
+    } else if (method === 'invokeCommand') {
+      result = await handleInvokeCommand(params);
     } else if (method === 'invokeWebRoute') {
       result = await handleInvokeWebRoute(params);
     } else if (method === 'invokeWebUpgrade') {
@@ -5410,3 +7560,1318 @@ rl.on('line', async (line) => {
   }
 });
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[tokio::test]
+    async fn cordis_inspect_calls_the_live_worker_registry() {
+        let bridge = NodeJsBridge::default();
+        let directory = probe_dir("inspect");
+        let plugin = directory.join("inspect.mjs");
+        fs::write(
+            &plugin,
+            r#"
+export function apply(ctx) {
+  ctx.provide('cordisInspect', {
+    list() { return [{ id: 'live-provider' }]; },
+    async query(platform, provider, method, input, agent, signal) {
+      signal.throwIfAborted();
+      if (method !== 'read') {
+        throw Object.assign(new Error('Unknown method'), { code: 'INSPECT_METHOD_NOT_FOUND' });
+      }
+      return { platform, provider, input, agentId: agent.id };
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("inspect", plugin.to_string_lossy().into_owned()),
+                &EvalScope::default(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            bridge
+                .invoke_cordis_inspect("inspect-test", json!({ "kind": "list" }))
+                .await
+                .unwrap()["data"],
+            json!([{ "id": "live-provider" }])
+        );
+        let mut request = json!({
+            "kind": "query", "platform": "host", "provider": "live-provider", "method": "read", "input": 42,
+            "agent": { "id": "agent" },
+        });
+        let result = bridge
+            .invoke_cordis_inspect("inspect-test", request.clone())
+            .await
+            .unwrap();
+        assert_eq!(
+            result["data"],
+            json!({ "platform": "host", "provider": "live-provider", "input": 42, "agentId": "agent" })
+        );
+        request["method"] = json!("missing");
+        let result = bridge
+            .invoke_cordis_inspect("inspect-test", request)
+            .await
+            .unwrap();
+        assert_eq!(result["error"]["code"], "INSPECT_METHOD_NOT_FOUND");
+        bridge
+            .dispose_plugin(&activation.activation_id)
+            .await
+            .unwrap();
+        assert!(
+            bridge
+                .invoke_cordis_inspect("inspect-test", json!({ "kind": "list" }))
+                .await
+                .is_err()
+        );
+        let _ = fs::remove_dir_all(directory);
+    }
+
+    #[tokio::test]
+    async fn web_app_advertises_the_listener_url_to_plugins() {
+        let bridge = NodeJsBridge::default();
+        let scope = EvalScope {
+            service_names: vec!["webApp".to_owned()],
+            ..EvalScope::default()
+        };
+        bridge
+            .set_web_app_url("https://example.test:8943/web/")
+            .await
+            .unwrap();
+        let value = bridge
+            .eval_expression("ctx.webApp.getAdvertisedUrl()", &scope)
+            .await
+            .unwrap();
+        assert_eq!(
+            value,
+            EvalValue::Value(json!("https://example.test:8943/web/"))
+        );
+    }
+
+    #[tokio::test]
+    async fn eval_installs_session_projection_listeners_without_an_activation() {
+        let bridge = NodeJsBridge::default();
+        let scope = EvalScope {
+            service_names: vec!["sessionProjections".to_owned()],
+            ..EvalScope::default()
+        };
+        let result = bridge
+            .eval_expression("typeof ctx.sessionProjections.register", &scope)
+            .await
+            .unwrap();
+        assert_eq!(result, EvalValue::Value(serde_json::json!("function")));
+    }
+
+    fn probe_dir(label: &str) -> PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("dsh-electron-compat-{label}-{ts}-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// The worker intercepts the bare `electron` specifier in both the CJS and
+    /// ESM resolution paths and resolves it to the embedded compatibility
+    /// shim: real OS-backed `shell`/`clipboard`, fail-loud stubs for the
+    /// window/IPC/application surface, and no `process.versions.electron`
+    /// pretense (oracle: plugins run in a plain Node.js runtime).
+    #[tokio::test]
+    async fn electron_specifier_resolves_to_the_compat_shim() {
+        let dir = probe_dir("spec");
+        let cjs_result = dir.join("cjs-result.json");
+        let esm_result = dir.join("esm-result.json");
+        fs::write(
+            dir.join("cjs-probe.cjs"),
+            format!(
+                r#"
+'use strict';
+const electron = require('electron');
+const results = {{}};
+results.hasShell = typeof electron.shell?.openExternal === 'function';
+results.hasClipboard = typeof electron.clipboard?.writeText === 'function';
+try {{ electron.app.getPath('userData'); results.appFailLoud = false; }}
+catch (error) {{ results.appFailLoud = error.code === 'ERR_ELECTRON_UNAVAILABLE'; }}
+try {{ new electron.BrowserWindow(); results.browserWindowFailLoud = false; }}
+catch (error) {{ results.browserWindowFailLoud = error.code === 'ERR_ELECTRON_UNAVAILABLE'; }}
+results.versionsElectronUndefined = process.versions.electron === undefined;
+require('node:fs').writeFileSync({:?}, JSON.stringify(results));
+module.exports = {{ name: 'cjs-electron-probe', apply() {{}} }};
+"#,
+                cjs_result.to_string_lossy()
+            ),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("esm-probe.mjs"),
+            format!(
+                r#"
+import electron, {{ shell, clipboard, ipcMain }} from 'electron';
+import {{ writeFileSync }} from 'node:fs';
+const results = {{}};
+results.hasShell = typeof shell.openExternal === 'function';
+results.hasClipboard = typeof clipboard.writeText === 'function';
+results.defaultSameShell = electron.shell === shell;
+results.hasIpcMain = typeof ipcMain.handle === 'function';
+writeFileSync({:?}, JSON.stringify(results));
+export const name = 'esm-electron-probe';
+export function apply() {{}}
+"#,
+                esm_result.to_string_lossy()
+            ),
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        for specifier in ["cjs-probe.cjs", "esm-probe.mjs"] {
+            let path = dir.join(specifier);
+            let metadata = bridge
+                .inspect_plugin(&path.to_string_lossy(), None)
+                .await
+                .unwrap_or_else(|error| {
+                    panic!("{specifier} must inspect through the shim: {error:?}")
+                });
+            assert!(metadata.resolved_name.contains("electron-probe"));
+        }
+
+        let cjs: Value = serde_json::from_slice(&fs::read(&cjs_result).unwrap()).unwrap();
+        assert_eq!(cjs["hasShell"], json!(true));
+        assert_eq!(cjs["hasClipboard"], json!(true));
+        assert_eq!(cjs["appFailLoud"], json!(true));
+        assert_eq!(cjs["browserWindowFailLoud"], json!(true));
+        assert_eq!(cjs["versionsElectronUndefined"], json!(true));
+
+        let esm: Value = serde_json::from_slice(&fs::read(&esm_result).unwrap()).unwrap();
+        assert_eq!(esm["hasShell"], json!(true));
+        assert_eq!(esm["hasClipboard"], json!(true));
+        assert_eq!(esm["defaultSameShell"], json!(true));
+        assert_eq!(esm["hasIpcMain"], json!(true));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Probe the Electron 44 clipboard contract from real plugin modules. The
+    /// oracle desktop pins Electron 44, whose clipboard surface is the
+    /// promise-based W3C shape (`read`, `write`, `readText`, `writeText`,
+    /// `has`, `clear`, `ClipboardItem`), not the removed pre-40 synchronous
+    /// format-specific API.
+    #[tokio::test]
+    async fn electron_clipboard_surface_is_exposed_to_cjs_and_esm_probes() {
+        let dir = probe_dir("surface");
+        let cjs_result = dir.join("cjs-result.json");
+        let esm_result = dir.join("esm-result.json");
+        fs::write(
+            dir.join("cjs-probe.cjs"),
+            format!(
+                r#"
+'use strict';
+const electron = require('electron');
+const results = {{}};
+results.methods = ['read', 'write', 'readText', 'writeText', 'has', 'clear']
+  .map((name) => [name, typeof electron.clipboard?.[name]]);
+results.clipboardItem = typeof electron.ClipboardItem;
+results.selection = process.platform === 'linux'
+  ? typeof electron.clipboard.selection?.readText
+  : electron.clipboard.selection === undefined;
+results.versionsElectron = process.versions.electron;
+const item = new electron.ClipboardItem({{ 'text/plain': 'probe' }});
+results.itemTypes = item.types;
+results.itemTypeOfGetType = typeof item.getType;
+require('node:fs').writeFileSync({:?}, JSON.stringify(results));
+module.exports = {{ name: 'cjs-electron-clipboard-probe', apply() {{}} }};
+"#,
+                cjs_result.to_string_lossy()
+            ),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("esm-probe.mjs"),
+            format!(
+                r#"
+import electron, {{ clipboard, ClipboardItem }} from 'electron';
+import {{ writeFileSync }} from 'node:fs';
+const results = {{}};
+results.defaultSameClipboard = electron.clipboard === clipboard;
+results.defaultSameClipboardItem = electron.ClipboardItem === ClipboardItem;
+results.methods = ['read', 'write', 'readText', 'writeText', 'has', 'clear']
+  .map((name) => [name, typeof clipboard?.[name]]);
+const probeItem = new ClipboardItem({{ 'text/plain': 'probe' }});
+results.itemText = await (await probeItem.getType('text/plain')).text();
+writeFileSync({:?}, JSON.stringify(results));
+export const name = 'esm-electron-clipboard-probe';
+export function apply() {{}}
+"#,
+                esm_result.to_string_lossy()
+            ),
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        for specifier in ["cjs-probe.cjs", "esm-probe.mjs"] {
+            let path = dir.join(specifier);
+            let metadata = bridge
+                .inspect_plugin(&path.to_string_lossy(), None)
+                .await
+                .unwrap_or_else(|error| {
+                    panic!("{specifier} must inspect through the shim: {error:?}")
+                });
+            assert!(metadata.resolved_name.contains("electron-clipboard-probe"));
+        }
+
+        let cjs: Value = serde_json::from_slice(&fs::read(&cjs_result).unwrap()).unwrap();
+        assert_eq!(
+            cjs["methods"],
+            json!([
+                ["read", "function"],
+                ["write", "function"],
+                ["readText", "function"],
+                ["writeText", "function"],
+                ["has", "function"],
+                ["clear", "function"]
+            ])
+        );
+        assert_eq!(cjs["clipboardItem"], json!("function"));
+        assert_eq!(
+            cjs["selection"],
+            if cfg!(target_os = "linux") {
+                json!("function")
+            } else {
+                json!(true)
+            }
+        );
+        assert_eq!(cjs["versionsElectron"], Value::Null);
+        assert_eq!(cjs["itemTypes"], json!(["text/plain"]));
+        assert_eq!(cjs["itemTypeOfGetType"], json!("function"));
+
+        let esm: Value = serde_json::from_slice(&fs::read(&esm_result).unwrap()).unwrap();
+        assert_eq!(esm["defaultSameClipboard"], json!(true));
+        assert_eq!(esm["defaultSameClipboardItem"], json!(true));
+        assert_eq!(esm["itemText"], json!("probe"));
+        assert_eq!(
+            esm["methods"],
+            json!([
+                ["read", "function"],
+                ["write", "function"],
+                ["readText", "function"],
+                ["writeText", "function"],
+                ["has", "function"],
+                ["clear", "function"]
+            ])
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Validate the real OS clipboard integration. This remains opt-in because
+    /// the probe necessarily writes the workstation clipboard and headless
+    /// Linux runners may not provide a clipboard tool.
+    #[tokio::test]
+    #[ignore = "writes the real workstation clipboard"]
+    async fn electron_clipboard_roundtrips_text_and_formats_through_the_os() {
+        let dir = probe_dir("live");
+        let result_path = dir.join("clipboard-result.json");
+        fs::write(
+            dir.join("clipboard-probe.mjs"),
+            format!(
+                r#"
+import {{ clipboard, ClipboardItem }} from 'electron';
+import {{ writeFileSync }} from 'node:fs';
+const probe = 'dsh-electron-clipboard-' + process.pid;
+let before = null;
+let result;
+try {{
+  before = await clipboard.readText().catch(() => null);
+  await clipboard.writeText(probe);
+  const text = await clipboard.readText();
+  const hasText = await clipboard.has('text/plain');
+  const rawTextFormat = process.platform === 'darwin'
+    ? 'public.utf8-plain-text'
+    : process.platform === 'win32' ? 'UnicodeText' : 'text/plain';
+  const hasRawText = await clipboard.has('electron application/osclipboard;format="' + rawTextFormat + '"');
+  await clipboard.write([new ClipboardItem({{
+    'text/plain': probe + '-rich',
+    'text/html': '<b>' + probe + '</b>',
+  }})]);
+  const items = await clipboard.read();
+  const first = items[0];
+  const html = first && first.types.includes('text/html')
+    ? await (await first.getType('text/html')).text()
+    : null;
+  clipboard.clear();
+  const cleared = await clipboard.readText();
+  result = {{ probe, text, hasText, hasRawText, types: first?.types, html, cleared }};
+}} catch (error) {{
+  result = {{ error: error?.message ?? String(error) }};
+}} finally {{
+  if (typeof before === 'string' && before.length > 0) {{
+    try {{ await clipboard.writeText(before); }} catch {{ /* best-effort clipboard restoration */ }}
+  }}
+}}
+writeFileSync({:?}, JSON.stringify(result));
+export const name = 'clipboard-live-probe';
+export function apply() {{}}
+"#,
+                result_path.to_string_lossy()
+            ),
+        )
+        .unwrap();
+        let bridge = NodeJsBridge::default();
+        bridge
+            .inspect_plugin(&dir.join("clipboard-probe.mjs").to_string_lossy(), None)
+            .await
+            .unwrap();
+        let result: Value = serde_json::from_slice(&fs::read(&result_path).unwrap()).unwrap();
+        assert_eq!(result["error"], Value::Null);
+        assert_eq!(result["text"], result["probe"]);
+        assert_eq!(result["hasText"], json!(true));
+        assert_eq!(result["hasRawText"], json!(true));
+        assert!(
+            result["types"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|value| value == "text/plain")
+        );
+        assert_eq!(
+            result["html"],
+            json!(format!("<b>{}</b>", result["probe"].as_str().unwrap()))
+        );
+        assert_eq!(result["cleared"], json!(""));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Execute assertions inside the worker module realm. The production
+    /// request protocol cannot inspect module-local wait sets, so this harness
+    /// appends assertions to the exact shipped script instead of adding a
+    /// production-only introspection service.
+    #[test]
+    fn worker_releases_activation_scoped_maps_and_uses_finite_prompt_orders() {
+        let waiting_plugin = r#"
+export async function apply(ctx) {
+  ctx.inject(['missing-root-service'], () => {});
+  await ctx.plugin({
+    name: 'nested-memory-test',
+    apply(child) {
+      child.inject(['missing-child-service'], () => {});
+    },
+  });
+}
+"#;
+        let failing_plugin = r#"
+export async function apply(ctx) {
+  ctx.inject(['missing-failing-service'], () => {});
+  await Promise.resolve();
+  throw new Error('activation failure after registering an inject wait');
+}
+"#;
+        let driver = [
+            "const waitingSpecifier = 'data:text/javascript,' + encodeURIComponent(",
+            &serde_json::to_string(waiting_plugin).unwrap(),
+            ");\n",
+            "const failingSpecifier = 'data:text/javascript,' + encodeURIComponent(",
+            &serde_json::to_string(failing_plugin).unwrap(),
+            ");\n",
+            r#"
+const scope = { services: {}, serviceNames: [], env: {} };
+try {
+  const scopedPlugin = 'data:text/javascript,' + encodeURIComponent(`
+    export function apply(ctx, config) {
+      ctx.fiber.assertActive();
+      ctx.provide('presetService', config.value);
+      ctx.commands.register({
+        name: 'preset-test',
+        description: config.value,
+        handler: () => config.value,
+      });
+    }
+  `);
+  const scopedConsumer = 'data:text/javascript,' + encodeURIComponent(`
+    export function apply(ctx, config) {
+      if (ctx.presetService !== config.value || ctx.get('presetService') !== config.value)
+        throw new Error('consumer observed another preset service');
+      if (ctx.commands.find(undefined, 'preset-test')?.description !== config.value)
+        throw new Error('consumer observed another preset command');
+    }
+  `);
+  const publish = (id, specifier, key, value) => handleActivate({
+    activationId: id, id, specifier, config: { value },
+    scope: {
+      ...scope,
+      services: key === undefined ? {} : { agentPresetRoutingScope: key },
+      serviceNames: ['commands'],
+    },
+  });
+  await publish('global-test', scopedPlugin, undefined, 'global');
+  const firstPreset = await publish('preset-first', scopedPlugin, 1, 'first');
+  const firstFiber = activations.get('preset-first').loaderEntry.fiber;
+  const rootFiber = firstFiber.parent.fiber;
+  if (rootFiber.parent.fiber !== rootFiber) throw new Error('bridge fiber ancestry has no root');
+  await publish('preset-second', scopedPlugin, 2, 'second');
+  await publish('preset-consumer', scopedConsumer, 2, 'second');
+  const callbackId = firstPreset.commandCaptures[0].callbackId;
+  if (await handleInvokeCommand({ callbackId }) !== 'first') throw new Error('wrong preset callback');
+  await handleDispose({ activationId: 'preset-first' });
+  try {
+    firstFiber.assertActive();
+    throw new Error('disposed fiber remained active');
+  } catch (error) {
+    if (error.code !== 'INACTIVE_EFFECT') throw error;
+  }
+  if (commandCallbacks.has(callbackId) || presetScopes.has(1)) throw new Error('disposed preset leaked');
+  serviceRegistry.tools = makeToolsProjection();
+  serviceRegistry.systemPrompt = makeSystemPromptProjection();
+  let disposedAgent;
+  const stopCreated = registerEventListener('agent/created', ({ agent }) =>
+    agent.ctx.inject(['systemPrompt', 'tools'], ({ systemPrompt, tools }) => {
+      systemPrompt.section({
+        name: 'context:file-reference', order: 900,
+        text: () => tools.get('read') ? 'reference prompt' : '',
+        retirement: 'reference prompt retired',
+      });
+    }));
+  const stopDisposed = registerEventListener('agent/disposed', ({ agent }) => { disposedAgent = agent; });
+  applyAgentSnapshot([{ id: 'agent-fiber-test' }]);
+  const announced = mirrorAgent('agent-fiber-test');
+  await announceAgent(announced);
+  const sectionsFor = async (scope) => (await serviceRegistry.systemPrompt.assemble({ scope })).sections;
+  if ((await sectionsFor(announced))[0]?.text !== '' || (await sectionsFor(2)).length !== 0) {
+    throw new Error('file-reference prompts must be local and require read');
+  }
+  const removeRead = serviceRegistry.tools.register({ name: 'read' });
+  const section = (await sectionsFor(announced))[0];
+  if (section?.text !== 'reference prompt' || section?.retire !== undefined) {
+    throw new Error('file-reference prompt did not follow read availability');
+  }
+  removeRead();
+  const agents = makeAgentsProjection();
+  const removeSearch = serviceRegistry.tools.register({ name: 'web_search' }, {
+    when: async ({ agent, modelSelection }) => {
+      await Promise.resolve();
+      const initiator = agents.currentInitiator();
+      return initiator === agent && initiator.session.requestContext()?.provider === modelSelection.provider
+        && modelSelection.provider === 'ready-route';
+    },
+  });
+  const tools = serviceRegistry.tools;
+  const other = mirrorAgent('other-readiness-test');
+  if (!sameJson(await tools.resolveRoute(announced, { provider: 'unready-route' }), ['web_search'])
+      || tools.has('web_search', announced)
+      || (await tools.resolveRoute(other, { provider: 'ready-route' })).length !== 0
+      || !tools.has('web_search', other)
+      || tools.has('web_search', announced)
+      || (await tools.resolveRoute(announced, { provider: 'ready-route' })).length !== 0
+      || !tools.has('web_search', announced)
+      || agents.currentInitiator() !== undefined) {
+    throw new Error('conditional tools must follow each agent’s selected route');
+  }
+  removeSearch();
+  installBridgeProjections({ serviceNames: ['deepseekAuth'], services: {} });
+  const auth = serviceRegistry.deepseekAuth;
+  const removeDeepSeekProbe = tools.register({ name: 'deepseek-probe' }, {
+    when: ({ modelSelection }) => {
+      const request = { consumer: 'test', route: modelSelection.provider,
+        billing: 'auto', accepts: ['api-key', 'account'], destination: { path: '/search' } };
+      const candidates = auth.candidates(request);
+      if (candidates[0]?.endpoint !== 'https://official.example/search'
+          || candidates[0]?.reference !== 'TEST_KEY'
+          || auth.candidates({ ...request, destination: { url: 'https://other.example/search' } }).length !== 0
+          || auth.candidates({ ...request, destination: { url: 'https://other.example/search' },
+            connections: { 'api-key': { baseURL: 'https://other.example' } } })[0]?.reference !== 'DEEPSEEK_API_KEY') {
+        throw new Error('DeepSeek request lost its snapshot binding or override');
+      }
+      return candidates.length === 1;
+    },
+  });
+  const bindings = { 'api-key': { origin: 'https://official.example', reference: 'TEST_KEY' },
+    account: { origin: 'https://account.example' } };
+  const [official, otherRoute] = await Promise.all([
+    tools.resolveRoute(announced, { provider: 'official' }, { route: 'official', kind: 'api-key', bindings }),
+    tools.resolveRoute(other, { provider: 'nim' }, { route: 'nim', kind: null, bindings }),
+  ]);
+  if (official.length !== 0 || !sameJson(otherRoute, ['deepseek-probe'])) {
+    throw new Error('DeepSeek projection must isolate concurrent route snapshots');
+  }
+  removeDeepSeekProbe();
+  const agentFiber = mirrorAgent('agent-fiber-test').ctx.fiber;
+  agentFiber.assertActive();
+  const session = applySessionEventsToMirror('agent-fiber-test', { sessionCwd: '/session/workspace' });
+  if (session.header.cwd !== '/session/workspace') throw new Error('native session cwd was not mirrored');
+  const defaults = { mode: 'read-only', workspaceRoot: '/default', additionalWritableRoots: [] };
+  installBridgeProjections({
+    serviceNames: ['sandboxPolicy'],
+    services: { sandboxPolicyDefaults: defaults },
+  });
+  const sandbox = serviceRegistry.sandboxPolicy;
+  const standing = { mode: 'workspace-write', workspaceRoot: '/session/workspace',
+    additionalWritableRoots: ['/granted'], sessionId: session.id };
+  await invocationContext.run({ sandboxPolicy: standing }, async () => {
+    await Promise.resolve();
+    if (!sameJson(sandbox.resolve({ session }), standing)
+        || sandbox.resolve({ session, mode: 'danger-full-access' }).mode !== 'danger-full-access'
+        || sandbox.resolve({ session }).mode !== 'workspace-write'
+        || !sameJson(sandbox.resolve(), defaults)) {
+      throw new Error('the per-call sandbox policy must not mutate the standing policy');
+    }
+    try {
+      sandbox.resolve({ session: { id: 'different-session' } });
+      throw new Error('another session received the per-call policy');
+    } catch (error) {
+      if (error.message !== 'native sandbox policy snapshot unavailable for the calling session') throw error;
+    }
+  });
+  mirrorSessionFacts('agent-fiber-test', { delegationDepth: 1 });
+  if (session.header.cwd !== '/session/workspace') throw new Error('mirrored session cwd was lost');
+  if (session.header.delegationDepth !== 1 || mirrorAgent('agent-fiber-test').options === undefined) {
+    throw new Error('delegation depth must be readable from the agent mirror');
+  }
+  applyAgentSnapshot([{ id: 'agent-fiber-test' }, { id: 'child-fiber-test', isSubagent: true }]);
+  applySubagentSnapshot({ children: [{
+    childId: 'child-fiber-test', parentId: 'agent-fiber-test', rootId: 'agent-fiber-test',
+  }] });
+  const subagents = makeSubagentsProjection();
+  if (subagents.namesOf(mirrorAgent('agent-fiber-test')).self !== 'lead'
+      || !sameJson(subagents.namesOf(mirrorAgent('child-fiber-test')), { self: 'child-fiber-test', parent: 'lead' })) {
+    throw new Error('subagent names must be resolved synchronously from the mirror');
+  }
+  const snapshot = { providers: [{ name: 'spawn', capabilities: { depthLimit: true } }], maxActive: 8, maxDepth: 1 };
+  applySubagentSnapshot(snapshot);
+  const provider = subagents.getProvider('spawn');
+  applySubagentSnapshot(JSON.parse(JSON.stringify(snapshot)));
+  if (provider === undefined || provider !== subagents.getProvider('spawn')
+      || subagents.resolveMaxDepth() !== 1 || subagents.resolveMaxDepth('provider-managed') !== undefined
+      || subagents.maxActiveSubagents !== 8) {
+    throw new Error('subagent providers must retain their identity across mirror updates');
+  }
+  applySubagentSnapshot({});
+  applyAgentSnapshot([]);
+  if ((await sectionsFor(announced)).length !== 0 || disposedAgent === undefined) {
+    throw new Error('the removed agent must dispose its prompt and publish its disposal');
+  }
+  stopCreated();
+  stopDisposed();
+  try {
+    agentFiber.assertActive();
+    throw new Error('removed agent fiber remained active');
+  } catch (error) {
+    if (error.code !== 'INACTIVE_EFFECT') throw error;
+  }
+  await publish('preset-consumer-after-disposal', scopedConsumer, 2, 'second');
+  await handleDispose({ activationId: 'preset-second' });
+  await publish('preset-consumer-global-fallback', scopedConsumer, 2, 'global');
+
+  await handleActivate({
+    activationId: 'activation-memory-test',
+    id: 'activation-memory-test',
+    specifier: waitingSpecifier,
+    config: {},
+    scope,
+  });
+  if (pendingInjects.filter((pending) => pending.activationId === 'activation-memory-test').length !== 2) {
+    throw new Error('root and nested inject waits were not registered');
+  }
+  await handleDispose({ activationId: 'activation-memory-test' });
+  if (pendingInjects.some((pending) => pending.activationId === 'activation-memory-test')) {
+    throw new Error('disposed activation inject waits remained registered');
+  }
+  if (activationLoaderEntries.has('activation-memory-test')) {
+    throw new Error('disposed activation loader bookkeeping remained registered');
+  }
+  if (!loaderEntries.has('activation-memory-test')) {
+    throw new Error('oracle-visible loader entry was incorrectly removed');
+  }
+
+  let failed = false;
+  try {
+    await handleActivate({
+      activationId: 'activation-memory-failure-test',
+      id: 'activation-memory-failure-test',
+      specifier: failingSpecifier,
+      config: {},
+      scope,
+    });
+  } catch {
+    failed = true;
+  }
+  if (!failed) throw new Error('failing activation unexpectedly succeeded');
+  if (pendingInjects.some((pending) => pending.activationId === 'activation-memory-failure-test')) {
+    throw new Error('failed activation inject waits remained registered');
+  }
+  if (activationLoaderEntries.has('activation-memory-failure-test')) {
+    throw new Error('failed activation loader bookkeeping remained registered');
+  }
+
+  const prompt = makeSystemPromptProjection();
+  if (prompt.getSectionOrder('TOOL_BASH') !== 1000) {
+    throw new Error('oracle section order mismatch');
+  }
+  if (prompt.getContextOrder('WORKING_DIRECTORY') !== 100) {
+    throw new Error('oracle context order mismatch');
+  }
+  if (prompt.getSectionOrder('UNBOUNDED_DYNAMIC_KEY') !== undefined) {
+    throw new Error('unknown section order allocated a dynamic cache entry');
+  }
+  if (prompt.getContextOrder('UNBOUNDED_DYNAMIC_KEY') !== undefined) {
+    throw new Error('unknown context order allocated a dynamic cache entry');
+  }
+  const addPrompt = (text) => {
+    prompt.section({ name: 'tool:read', order: 1000, text });
+    prompt.context({ name: 'subagent:identity', order: 100, text });
+  };
+  addPrompt('root');
+  const first = { commandScope: 11, disposers: [], promptSectionCaptures: [] };
+  const second = { commandScope: 12, disposers: [], promptSectionCaptures: [] };
+  activationContext.run(first, () => addPrompt('first'));
+  activationContext.run(second, () => addPrompt('second'));
+  let sameScopeRejected = false;
+  try {
+    activationContext.run(first, () => addPrompt('duplicate'));
+  } catch (error) {
+    sameScopeRejected = error.message.includes('prompt section name conflict');
+  }
+  if (!sameScopeRejected
+      || (await prompt.assemble({ scope: 11 })).text !== 'first\n\nfirst'
+      || (await prompt.assemble({ scope: 12 })).text !== 'second\n\nsecond'
+      || (await prompt.assemble()).text !== 'root\n\nroot') {
+    throw new Error('prompt registrations did not isolate by preset scope');
+  }
+  for (const dispose of first.disposers.reverse()) dispose();
+  if ((await prompt.assemble({ scope: 11 })).text !== 'root\n\nroot'
+      || (await prompt.assemble({ scope: 12 })).text !== 'second\n\nsecond') {
+    throw new Error('disposed prompt registrations leaked across preset scopes');
+  }
+  const policyContexts = [
+    { name: 'approval:policy', order: 115, text: 'ask', interpolate: false },
+    { name: 'sandbox:policy', order: 110, text: 'read-only', interpolate: false },
+  ];
+  const assembly = await prompt.assemble({ scope: 12, nativeRuntimeContexts: policyContexts });
+  if (runtimeContextSectionsFromAssembly(assembly).map(({ name }) => name).join(',')
+      !== 'subagent:identity,sandbox:policy,approval:policy'
+      || (await prompt.assemble({ scope: 12 })).contexts.length !== 1) {
+    throw new Error('native policy contexts were not ordered or leaked into a later assembly');
+  }
+  serviceRegistry.cordisInspect = {
+    list: () => [{ id: 'tools', platform: 'host' }],
+    async query(platform, provider, method, input, agent, signal) {
+      if (method === 'unknown') throw Object.assign(new Error('unknown method'), { code: 'INSPECT_METHOD_NOT_FOUND' });
+      return { platform, provider, method, input, agent, aborted: signal.aborted };
+    },
+  };
+  const directory = await handleInvokeCordisInspect({ request: { kind: 'list' } });
+  const query = { kind: 'query', platform: 'host', provider: 'tools', method: 'list', input: null, agent: { id: 'agent', routingKey: 12 } };
+  const result = await handleInvokeCordisInspect({ invocationId: 'inspect-test', request: query });
+  const failure = await handleInvokeCordisInspect({ invocationId: 'inspect-test-error', request: { ...query, method: 'unknown' } });
+  if (directory.data[0].id !== 'tools' || result.data.agent.routingKey !== 12
+      || result.data.aborted || failure.error.code !== 'INSPECT_METHOD_NOT_FOUND'
+      || activeInvocations.size !== 0) {
+    throw new Error('Cordis inspection bridge lost provider, agent, or error facts');
+  }
+
+  serviceRegistry.agents = makeAgentsProjection();
+  serviceOwners.set('agents', 'bridge-projection');
+  const live = { id: 'live-agent', scopeKey: '1', isSubagent: true };
+  hostServiceCall = async (service, params) =>
+    service === 'agents/resolveToolAgent' && params.agentId === live.id && params.scopeKey === live.scopeKey
+      ? { ...live } : null;
+  toolCallbacks.set('agent-identity-test', {
+    execute(_args, exec) {
+      return exec.agent === serviceRegistry.agents.get(live.id) && exec.agent.session.header.origin === 'subagent';
+    },
+  });
+  const invocation = {
+    callbackId: 'agent-identity-test',
+    invocationId: 'agent-identity-invocation',
+    exec: { agent: { id: live.id, scopeKey: live.scopeKey } },
+  };
+  if (!(await handleInvoke(invocation)).value) throw new Error('tool agent did not match the roster');
+  const previousAgent = serviceRegistry.agents.get(live.id);
+  live.scopeKey = '2';
+  let staleRejected = false;
+  try {
+    await handleInvoke(invocation);
+  } catch (error) {
+    staleRejected = error.message.includes('no longer live');
+  }
+  invocation.exec.agent.scopeKey = live.scopeKey;
+  if (!staleRejected || !(await handleInvoke(invocation)).value
+      || previousAgent === serviceRegistry.agents.get(live.id) || activeInvocations.size !== 0) {
+    throw new Error('tool agent identity survived its generation');
+  }
+  const answer = { answers: [{ id: 'pick', selected: ['Alpha'] }] };
+  hostInvoke = async (service, name, request) => {
+    if (service !== 'waterfall' || name !== 'user-questions/request'
+        || request.agent || request.signal || request.callId !== 'test-call') {
+      throw new Error('invalid scoped waterfall projection');
+    }
+    return { value: answer };
+  };
+  const localCalls = [];
+  const remove = registerEventListener('user-questions/request', (_request, next) => {
+    localCalls.push('before-forwarding');
+    return next();
+  });
+  toolCallbacks.set('question-waterfall-test', {
+    async execute(_args, exec) {
+      return await workerEvents.waterfall({}, 'user-questions/request', {
+        agent: exec.agent, signal: exec.signal, questions: [{ id: 'pick', question: 'Pick one' }],
+      }, () => { throw new Error('unexpected delegation'); });
+    },
+  });
+  const question = await handleInvoke({
+    ...invocation, callbackId: 'question-waterfall-test',
+    exec: { ...invocation.exec, callId: 'test-call' },
+  });
+  remove();
+  if (question.value.answers?.[0]?.selected?.[0] !== 'Alpha' || localCalls.length !== 1) {
+    throw new Error('scoped Host waterfall did not settle after local listeners');
+  }
+  console.log('worker-memory-assertions-passed');
+  process.exit(0);
+} catch (error) {
+  console.error(error?.stack ?? error);
+  process.exit(1);
+}
+"#,
+        ]
+        .concat();
+        let shim_json =
+            serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
+        let script = format!("{WORKER_SCRIPT}\n{driver}")
+            .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json)
+            .replace("__DSH_CONFIG_EVAL_ANCHOR_JSON__", "null");
+        let output = std::process::Command::new("node")
+            .args(["--input-type=module", "-e", &script])
+            .output()
+            .expect("spawn node worker memory harness");
+        assert!(
+            output.status.success(),
+            "worker memory harness failed\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("worker-memory-assertions-passed")
+        );
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod electron_shell_tests {
+    use super::*;
+    use serde_json::Value;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn probe_dir(label: &str) -> PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("dsh-electron-shell-{label}-{ts}-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write_executable(path: &PathBuf, contents: &str) {
+        fs::write(path, contents).unwrap();
+        let mut permissions = fs::metadata(path).unwrap().permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(path, permissions).unwrap();
+    }
+
+    fn js_string(value: &str) -> String {
+        serde_json::to_string(value).unwrap()
+    }
+
+    /// The exact bare `electron` specifier resolves in both plugin module
+    /// systems, and shell operations wait for real helper completion instead
+    /// of reporting spawn success. The open/osascript executables are fake so
+    /// this test validates command shape and promise contracts without opening
+    /// Finder or mutating the workstation Trash.
+    #[tokio::test]
+    async fn electron_shell_specifier_and_macos_contracts_are_integrated() {
+        let dir = probe_dir("integration");
+        let bin = dir.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let open_log = dir.join("open.log");
+        let osascript_log = dir.join("osascript.log");
+
+        write_executable(
+            &bin.join("open"),
+            r#"#!/bin/sh
+{
+  printf 'INVOCATION'
+  for arg do printf '\036%s' "$arg"; done
+  printf '\n'
+} >> "$FAKE_OPEN_LOG"
+case "$FAKE_OPEN_MODE" in
+  fail) echo 'The file /missing does not exist.' >&2; exit 1 ;;
+  noapp) echo 'No application knows how to open URL x (Error Domain=NSOSStatusErrorDomain Code=-10814)' >&2; exit 1 ;;
+  generic) echo 'helper exploded' >&2; exit 1 ;;
+  *) exit 0 ;;
+esac
+"#,
+        );
+        write_executable(
+            &bin.join("osascript"),
+            r#"#!/bin/sh
+for last do :; done
+printf '%s\n' "$last" >> "$FAKE_OSASCRIPT_LOG"
+if [ "$FAKE_TRASH_MODE" = fail ]; then
+  echo '460:500: execution error: The file “missing” doesn’t exist. (-2700)' >&2
+  exit 1
+fi
+exit 0
+"#,
+        );
+
+        let cjs_result = dir.join("cjs-result.json");
+        let cjs_probe = r#"
+'use strict';
+const fs = require('node:fs');
+const electron = require('electron');
+fs.writeFileSync(__CJS_RESULT_JSON__, JSON.stringify({
+  hasShell: typeof electron.shell?.openExternal === 'function',
+  hasOpenPath: typeof electron.shell?.openPath === 'function',
+  hasReveal: typeof electron.shell?.showItemInFolder === 'function',
+  hasTrash: typeof electron.shell?.trashItem === 'function',
+}));
+module.exports = { name: 'cjs-electron-shell-probe', apply() {} };
+"#
+        .replace(
+            "__CJS_RESULT_JSON__",
+            &js_string(&cjs_result.to_string_lossy()),
+        );
+        fs::write(dir.join("cjs-probe.cjs"), cjs_probe).unwrap();
+
+        let esm_result = dir.join("esm-result.json");
+        let esm_probe = r#"
+import electron, { shell } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+
+process.env.PATH = __FAKE_BIN_JSON__ + path.delimiter + process.env.PATH;
+process.env.FAKE_OPEN_LOG = __OPEN_LOG_JSON__;
+process.env.FAKE_OSASCRIPT_LOG = __OSASCRIPT_LOG_JSON__;
+
+const results = { defaultSameShell: electron.shell === shell };
+async function rejectionText(promise) {
+  try {
+    await promise;
+    return '<resolved>';
+  } catch (error) {
+    return error?.message ?? String(error);
+  }
+}
+function openInvocations() {
+  if (!fs.existsSync(process.env.FAKE_OPEN_LOG)) return [];
+  return fs.readFileSync(process.env.FAKE_OPEN_LOG, 'utf8')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.replace(/^INVOCATION/, '').split('\x1e').slice(1));
+}
+async function waitForOpenInvocations(count) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const invocations = openInvocations();
+    if (invocations.length >= count) return invocations;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('timed out waiting for open invocations');
+}
+
+process.env.FAKE_OPEN_MODE = 'success';
+await shell.openExternal('dsh-vm4-test://relay', { activate: false });
+results.openPathSuccess = await shell.openPath('relative-file');
+results.relativeOpen = path.resolve('relative-file');
+shell.showItemInFolder('relative-file');
+await waitForOpenInvocations(3);
+
+process.env.FAKE_OPEN_MODE = 'fail';
+results.openPathFailure = await shell.openPath('/definitely-missing');
+process.env.FAKE_OPEN_MODE = 'noapp';
+results.openExternalNoApplication = await rejectionText(
+  shell.openExternal('dsh-vm4-no-handler://x'),
+);
+process.env.FAKE_OPEN_MODE = 'generic';
+results.openExternalFailure = await rejectionText(
+  shell.openExternal('dsh-vm4-generic://x'),
+);
+results.openExternalInvalid = await rejectionText(shell.openExternal('not a url'));
+
+process.env.FAKE_TRASH_MODE = 'success';
+await shell.trashItem('/tmp/vm4-trash-target');
+process.env.FAKE_TRASH_MODE = 'fail';
+results.trashFailure = await rejectionText(shell.trashItem('/definitely-missing'));
+await waitForOpenInvocations(6);
+results.openInvocations = openInvocations();
+results.trashInvocations = fs.readFileSync(process.env.FAKE_OSASCRIPT_LOG, 'utf8')
+  .trim()
+  .split('\n')
+  .filter(Boolean);
+results.relativeReveal = path.resolve('relative-file');
+
+fs.writeFileSync(__ESM_RESULT_JSON__, JSON.stringify(results));
+export const name = 'esm-electron-shell-probe';
+export function apply() {}
+"#
+        .replace("__FAKE_BIN_JSON__", &js_string(&bin.to_string_lossy()))
+        .replace("__OPEN_LOG_JSON__", &js_string(&open_log.to_string_lossy()))
+        .replace(
+            "__OSASCRIPT_LOG_JSON__",
+            &js_string(&osascript_log.to_string_lossy()),
+        )
+        .replace(
+            "__ESM_RESULT_JSON__",
+            &js_string(&esm_result.to_string_lossy()),
+        );
+        fs::write(dir.join("esm-probe.mjs"), esm_probe).unwrap();
+
+        let bridge = NodeJsBridge::default();
+        for specifier in ["cjs-probe.cjs", "esm-probe.mjs"] {
+            let path = dir.join(specifier);
+            let metadata = bridge
+                .inspect_plugin(&path.to_string_lossy(), None)
+                .await
+                .unwrap_or_else(|error| {
+                    panic!("{specifier} must inspect through the shim: {error:?}")
+                });
+            assert!(metadata.resolved_name.contains("electron-shell-probe"));
+        }
+
+        let cjs: Value = serde_json::from_slice(&fs::read(&cjs_result).unwrap()).unwrap();
+        assert_eq!(cjs["hasShell"], true);
+        assert_eq!(cjs["hasOpenPath"], true);
+        assert_eq!(cjs["hasReveal"], true);
+        assert_eq!(cjs["hasTrash"], true);
+
+        let esm: Value = serde_json::from_slice(&fs::read(&esm_result).unwrap()).unwrap();
+        assert_eq!(esm["defaultSameShell"], true);
+        assert_eq!(esm["openPathSuccess"], "");
+        assert_eq!(esm["openPathFailure"], "Failed to open path");
+        assert_eq!(
+            esm["openExternalNoApplication"],
+            "No application found to open URL"
+        );
+        assert_eq!(esm["openExternalFailure"], "Failed to open URL");
+        assert_eq!(esm["openExternalInvalid"], "Invalid URL");
+        assert_eq!(esm["trashFailure"], "The file “missing” doesn’t exist.");
+
+        let invocations = esm["openInvocations"].as_array().unwrap();
+        assert_eq!(
+            invocations[0],
+            serde_json::json!(["-g", "-u", "dsh-vm4-test://relay"])
+        );
+        assert_eq!(
+            invocations[1],
+            serde_json::json!(["--", esm["relativeOpen"].as_str().unwrap()])
+        );
+        assert_eq!(
+            invocations[2],
+            serde_json::json!(["-R", "--", esm["relativeReveal"].as_str().unwrap()])
+        );
+        assert_eq!(
+            invocations[3],
+            serde_json::json!(["--", "/definitely-missing"])
+        );
+        assert_eq!(
+            invocations[4],
+            serde_json::json!(["-u", "dsh-vm4-no-handler://x"])
+        );
+        assert_eq!(
+            invocations[5],
+            serde_json::json!(["-u", "dsh-vm4-generic://x"])
+        );
+        assert_eq!(
+            esm["trashInvocations"],
+            serde_json::json!(["/tmp/vm4-trash-target", "/definitely-missing"])
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Workstation validation for the real macOS helpers. This deliberately
+    /// stays opt-in: success can touch the user Trash and showItemInFolder can
+    /// open Finder. It uses only a temporary file and an invalid URL scheme.
+    #[tokio::test]
+    #[ignore = "uses real macOS open/osascript/Finder integration"]
+    async fn electron_shell_live_macos_helpers_validate() {
+        let dir = probe_dir("live");
+        let trash_target = dir.join("trash-me.txt");
+        let reveal_target = dir.join("reveal-me.txt");
+        fs::write(&trash_target, "electron shell live probe").unwrap();
+        fs::write(&reveal_target, "electron shell reveal probe").unwrap();
+        let result_path = dir.join("live-result.json");
+        let probe = r#"
+import { shell } from 'electron';
+import fs from 'node:fs';
+
+const results = {};
+async function rejectionText(promise) {
+  try {
+    await promise;
+    return '<resolved>';
+  } catch (error) {
+    return error?.message ?? String(error);
+  }
+}
+results.openPathMissing = await shell.openPath(__DIR_JSON__ + '/missing-file');
+results.openExternalNoApplication = await rejectionText(
+  shell.openExternal('dsh-vm4-definitely-unregistered-scheme://x'),
+);
+shell.showItemInFolder(__REVEAL_TARGET_JSON__);
+await shell.trashItem(__TRASH_TARGET_JSON__);
+results.trashTargetExists = fs.existsSync(__TRASH_TARGET_JSON__);
+results.completed = true;
+fs.writeFileSync(__RESULT_JSON__, JSON.stringify(results));
+export const name = 'live-electron-shell-probe';
+export function apply() {}
+"#
+        .replace("__DIR_JSON__", &js_string(&dir.to_string_lossy()))
+        .replace(
+            "__REVEAL_TARGET_JSON__",
+            &js_string(&reveal_target.to_string_lossy()),
+        )
+        .replace(
+            "__TRASH_TARGET_JSON__",
+            &js_string(&trash_target.to_string_lossy()),
+        )
+        .replace(
+            "__RESULT_JSON__",
+            &js_string(&result_path.to_string_lossy()),
+        );
+        fs::write(dir.join("live-probe.mjs"), probe).unwrap();
+
+        let bridge = NodeJsBridge::default();
+        bridge
+            .inspect_plugin(&dir.join("live-probe.mjs").to_string_lossy(), None)
+            .await
+            .unwrap();
+        let result: Value = serde_json::from_slice(&fs::read(&result_path).unwrap()).unwrap();
+        assert_eq!(result["openPathMissing"], "Failed to open path");
+        assert_eq!(
+            result["openExternalNoApplication"],
+            "No application found to open URL"
+        );
+        assert_eq!(result["trashTargetExists"], false);
+        assert_eq!(result["completed"], true);
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod electron_ipc_tests {
+    use super::*;
+    use crate::js_bridge::JsPluginSpec;
+    use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn probe_dir(label: &str) -> PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("dsh-electron-ipc-{label}-{ts}-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write_probe(
+        dir: &std::path::Path,
+        name: &str,
+        template: &str,
+        result_path: &std::path::Path,
+    ) -> PathBuf {
+        let result_json = serde_json::to_string(&result_path.to_string_lossy()).unwrap();
+        let source = template.replace("__RESULT_PATH_JSON__", &result_json);
+        let path = dir.join(name);
+        fs::write(&path, source).unwrap();
+        path
+    }
+
+    /// The oracle desktop uses ipcMain/ipcRenderer only inside its shell and
+    /// preloads; plugin hosts run in ELECTRON_RUN_AS_NODE mode with no real
+    /// window pair. This probe proves the bridge's explicit virtual endpoint
+    /// pair still implements the channel semantics production plugins use:
+    /// invoke/handle, send/on/event.reply, sendSync, listener removal,
+    /// duplicate/missing handler behavior, and structured-clone isolation.
+    #[tokio::test]
+    async fn electron_ipc_semantics_are_available_to_cjs_and_esm_plugins() {
+        let dir = probe_dir("surface");
+        let cjs_result = dir.join("cjs-result.json");
+        let cjs_template = r#"
+'use strict';
+const { ipcMain, ipcRenderer } = require('electron');
+const { writeFileSync } = require('node:fs');
+module.exports = {
+  name: 'cjs-electron-ipc-probe',
+  async apply() {
+    const results = {
+      types: [typeof ipcMain.handle, typeof ipcMain.on, typeof ipcRenderer.invoke, typeof ipcRenderer.send, typeof ipcRenderer.on],
+    };
+    const input = { nested: { count: 1 } };
+    ipcMain.handle('cjs-invoke', async (event, value) => {
+      results.invokeEventSenderSend = typeof event.sender?.send;
+      results.invokeEventHasReply = 'reply' in event;
+      results.invokeEventSenderFrame = event.senderFrame;
+      value.nested.count += 1;
+      return { echo: value };
+    });
+    const invoked = await ipcRenderer.invoke('cjs-invoke', input);
+    results.invokeCount = invoked.echo.nested.count;
+    results.inputUnchanged = input.nested.count === 1;
+    results.invokeInputIsClone = invoked.echo !== input;
+    try { ipcMain.handle('cjs-invoke', () => {}); }
+    catch (error) { results.duplicateMessage = error.message; }
+
+    ipcMain.on('cjs-send', (event, value) => {
+      results.mainEventHasReply = typeof event.reply;
+      event.reply('cjs-reply', { echo: value });
+    });
+    results.reply = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('reply timeout')), 1000);
+      ipcRenderer.once('cjs-reply', (_event, value) => {
+        clearTimeout(timer);
+        resolve(value);
+      });
+      ipcRenderer.send('cjs-send', { count: 2 });
+    });
+
+    ipcMain.once('cjs-sync', (event, value) => {
+      event.returnValue = { echo: value };
+    });
+    results.sync = ipcRenderer.sendSync('cjs-sync', { count: 3 });
+
+    let removedCalls = 0;
+    const removed = () => { removedCalls += 1; };
+    ipcMain.on('cjs-removed', removed);
+    ipcMain.off('cjs-removed', removed);
+    ipcRenderer.send('cjs-removed', {});
+    await new Promise((resolve) => setImmediate(resolve));
+    results.removedCalls = removedCalls;
+
+    try { ipcRenderer.send('cjs-uncloneable', () => {}); }
+    catch (error) { results.uncloneableName = error.name; }
+
+    ipcMain.removeHandler('cjs-invoke');
+    try { await ipcRenderer.invoke('cjs-invoke', {}); }
+    catch (error) { results.missingMessage = error.message; }
+
+    writeFileSync(__RESULT_PATH_JSON__, JSON.stringify(results));
+  },
+};
+"#;
+        let cjs_probe = write_probe(&dir, "cjs-probe.cjs", cjs_template, &cjs_result);
+        let bridge = NodeJsBridge::default();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("cjs-electron-ipc-probe", cjs_probe.to_string_lossy()),
+                &EvalScope::default(),
+            )
+            .await
+            .unwrap();
+        let cjs: Value = serde_json::from_slice(&fs::read(&cjs_result).unwrap()).unwrap();
+        assert_eq!(
+            cjs["types"],
+            json!(["function", "function", "function", "function", "function"])
+        );
+        assert_eq!(cjs["invokeEventSenderSend"], json!("function"));
+        assert_eq!(cjs["invokeEventHasReply"], json!(false));
+        assert_eq!(cjs["invokeEventSenderFrame"], Value::Null);
+        assert_eq!(cjs["invokeCount"], json!(2));
+        assert_eq!(cjs["inputUnchanged"], json!(true));
+        assert_eq!(cjs["invokeInputIsClone"], json!(true));
+        assert_eq!(
+            cjs["duplicateMessage"],
+            json!("Attempted to register a second handler for 'cjs-invoke'")
+        );
+        assert_eq!(cjs["mainEventHasReply"], json!("function"));
+        assert_eq!(cjs["reply"], json!({"echo": {"count": 2}}));
+        assert_eq!(cjs["sync"], json!({"echo": {"count": 3}}));
+        assert_eq!(cjs["removedCalls"], json!(0));
+        assert_eq!(cjs["uncloneableName"], json!("DataCloneError"));
+        assert_eq!(
+            cjs["missingMessage"],
+            json!("No handler registered for 'cjs-invoke'")
+        );
+
+        let esm_result = dir.join("esm-result.json");
+        let esm_template = r#"
+import electron, { ipcMain, ipcRenderer } from 'electron';
+import { writeFileSync } from 'node:fs';
+const results = {
+  defaultMainSame: electron.ipcMain === ipcMain,
+  defaultRendererSame: electron.ipcRenderer === ipcRenderer,
+};
+ipcMain.handle('esm-invoke', (_event, value) => value + 1);
+results.invoke = await ipcRenderer.invoke('esm-invoke', 41);
+writeFileSync(__RESULT_PATH_JSON__, JSON.stringify(results));
+export const name = 'esm-electron-ipc-probe';
+export function apply() {}
+"#;
+        let esm_probe = write_probe(&dir, "esm-probe.mjs", esm_template, &esm_result);
+        let bridge = NodeJsBridge::default();
+        let metadata = bridge
+            .inspect_plugin(&esm_probe.to_string_lossy(), None)
+            .await
+            .unwrap();
+        assert_eq!(metadata.resolved_name, "esm-electron-ipc-probe");
+        let esm: Value = serde_json::from_slice(&fs::read(&esm_result).unwrap()).unwrap();
+        assert_eq!(esm["defaultMainSame"], json!(true));
+        assert_eq!(esm["defaultRendererSame"], json!(true));
+        assert_eq!(esm["invoke"], json!(42));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Parent/manual validation hook for the no-NVIDIA live lane requirement:
+    /// IPC itself is local and deterministic, so there is no model-provider
+    /// live test to run. This ignored production probe is useful when a parent
+    /// wants an explicit end-to-end worker activation transcript on a host with
+    /// a real Node installation and desktop-like environment variables.
+    #[tokio::test]
+    #[ignore = "manual parent validation probe; IPC has no NVIDIA/model dependency"]
+    async fn electron_ipc_live_worker_activation_probe() {
+        let dir = probe_dir("live");
+        let result = dir.join("live-result.json");
+        let template = r#"
+'use strict';
+const { ipcMain, ipcRenderer } = require('electron');
+const { writeFileSync } = require('node:fs');
+module.exports = { name: 'electron-ipc-live-probe', async apply() {
+  ipcMain.handle('live', (_event, value) => value);
+  writeFileSync(__RESULT_PATH_JSON__, JSON.stringify(await ipcRenderer.invoke('live', { live: true })));
+} };
+"#;
+        let probe = write_probe(&dir, "live-probe.cjs", template, &result);
+        let bridge = NodeJsBridge::default();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("electron-ipc-live-probe", probe.to_string_lossy()),
+                &EvalScope::default(),
+            )
+            .await
+            .unwrap();
+        let value: Value = serde_json::from_slice(&fs::read(&result).unwrap()).unwrap();
+        assert_eq!(value, json!({"live": true}));
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

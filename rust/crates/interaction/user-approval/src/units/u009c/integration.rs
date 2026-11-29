@@ -131,6 +131,24 @@ impl JsApprovalBridgeHandler {
     }
 }
 
+/// RAII owner of one live cancellation entry. The map is bounded by the
+/// number of in-flight questions only because removal is guaranteed here:
+/// settling, early returns, and callers dropping the future all drop this
+/// guard. A poisoned mutex degrades to a retained entry rather than a panic
+/// inside `Drop`, which could abort the process during unwinding.
+struct CancellationEntryGuard {
+    cancellations: Arc<Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>,
+    request_id: String,
+}
+
+impl Drop for CancellationEntryGuard {
+    fn drop(&mut self) {
+        if let Ok(mut entries) = self.cancellations.lock() {
+            entries.remove(&self.request_id);
+        }
+    }
+}
+
 impl JsApprovalHandler for JsApprovalBridgeHandler {
     fn request(
         &self,
@@ -138,16 +156,24 @@ impl JsApprovalHandler for JsApprovalBridgeHandler {
     ) -> futures::future::BoxFuture<'static, Result<String, String>> {
         let approval = self.approval.clone();
         let agent = self.agents.get(&SessionId::from(request.agent_id.clone()));
-        let cancellations = self.cancellations.clone();
+        // Register cancellation BEFORE returning the future: a `cancel` for
+        // this exact request id can arrive before the first poll, and a token
+        // inserted inside the async block would miss it and hang the question.
+        let token = tokio_util::sync::CancellationToken::new();
+        self.cancellations
+            .lock()
+            .expect("js approval cancellations poisoned")
+            .insert(request.request_id.clone(), token.clone());
+        // The guard is captured by the future rather than constructed inside
+        // it, so even a never-polled future releases its entry on drop.
+        let guard = CancellationEntryGuard {
+            cancellations: self.cancellations.clone(),
+            request_id: request.request_id.clone(),
+        };
         Box::pin(async move {
             let Some(agent) = agent else {
                 return Ok("unavailable".to_owned());
             };
-            let token = tokio_util::sync::CancellationToken::new();
-            cancellations
-                .lock()
-                .expect("js approval cancellations poisoned")
-                .insert(request.request_id.clone(), token.clone());
             let mut service_request =
                 ServiceApprovalRequest::new(agent as Arc<dyn ApprovalAgent>, request.tool_name)
                     .with_signal(token);
@@ -168,10 +194,7 @@ impl JsApprovalHandler for JsApprovalBridgeHandler {
                 .await
                 .map(|outcome| outcome.as_str().to_owned())
                 .unwrap_or_else(|_| "unavailable".to_owned());
-            cancellations
-                .lock()
-                .expect("js approval cancellations poisoned")
-                .remove(&request.request_id);
+            drop(guard);
             Ok(outcome)
         })
     }
@@ -267,5 +290,80 @@ mod tests {
             .iter()
             .map(|message| message.id().to_owned())
             .collect()
+    }
+
+    fn bridge_fixture() -> (JsApprovalBridgeHandler, Arc<Agent>) {
+        let agents = LiveAgentRegistry::new();
+        let agent = live_agent();
+        agent
+            .append_event("turn/start", serde_json::json!({"turn":1}))
+            .unwrap();
+        agents.register(agent.clone()).unwrap();
+        (
+            JsApprovalBridgeHandler::new(Arc::new(ApprovalService::default()), agents),
+            agent,
+        )
+    }
+
+    fn js_request(request_id: &str, agent: &Arc<Agent>) -> JsApprovalRequest {
+        JsApprovalRequest {
+            request_id: request_id.to_owned(),
+            agent_id: agent.id().to_string(),
+            tool_name: "echo".to_owned(),
+            call_id: None,
+            reason: None,
+            display_reason: None,
+        }
+    }
+
+    /// A cancel notification can reach the host before the returned future is
+    /// first polled (the worker round-trips asynchronously). Registration is
+    /// synchronous, so the question still settles cancelled rather than
+    /// hanging for an answerer that never comes.
+    #[tokio::test]
+    async fn cancel_before_first_poll_still_settles_cancelled() {
+        let (handler, agent) = bridge_fixture();
+        let pending = handler.request(js_request("req-pre-poll", &agent));
+        handler.cancel("req-pre-poll");
+        assert_eq!(pending.await.unwrap(), "cancelled");
+        assert!(
+            handler.cancellations.lock().unwrap().is_empty(),
+            "settled questions release their cancellation entry"
+        );
+    }
+
+    /// Memory boundedness: an abandoned question (the worker vanished and the
+    /// caller dropped the future without polling) must not retain its
+    /// cancellation entry forever.
+    #[tokio::test]
+    async fn dropped_future_releases_cancellation_entry() {
+        let (handler, agent) = bridge_fixture();
+        let pending = handler.request(js_request("req-dropped", &agent));
+        assert_eq!(handler.cancellations.lock().unwrap().len(), 1);
+        drop(pending);
+        assert!(
+            handler.cancellations.lock().unwrap().is_empty(),
+            "abandoned questions release their cancellation entry"
+        );
+    }
+
+    /// The bridge re-enters the canonical service, so the durable audit pair
+    /// is written for worker-projected questions exactly as for native ones.
+    #[tokio::test]
+    async fn worker_questions_still_write_the_audit_pair() {
+        let (handler, agent) = bridge_fixture();
+        let outcome = handler
+            .request(js_request("req-audited", &agent))
+            .await
+            .unwrap();
+        assert_eq!(outcome, "unavailable");
+        let approval_agent: Arc<dyn ApprovalAgent> = agent.clone();
+        let events = approval_agent.session().snapshot_events();
+        let kinds: Vec<&str> = events
+            .iter()
+            .filter(|event| event.kind.starts_with("approval/"))
+            .map(|event| event.kind.as_str())
+            .collect();
+        assert_eq!(kinds, ["approval/asked", "approval/decided"]);
     }
 }

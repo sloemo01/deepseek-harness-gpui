@@ -17,6 +17,8 @@ dsh-prelude = { path = "../../crates/prelude" }
 dsh-client-central-workflows = { path = "../../crates/client/central-workflows" }
 dsh-client-ui-workflow-run = { path = "../../crates/client/ui-workflow-run" }
 dsh-client-ui-chat = { path = "../../crates/client/ui-chat" }
+dsh-client-ui-core = { path = "../../crates/client/ui-core" }
+dsh-client-ui-user-questions = { path = "../../crates/client/ui-user-questions" }
 dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
 dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
 dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
@@ -81,6 +83,7 @@ dsh-client-ui-subagent = { path = "../../crates/client/ui-subagent" }
 dsh-client-ui-goal = { path = "../../crates/client/ui-goal" }
 dsh-client-ui-dockkit = { path = "../../crates/client/ui-dockkit" }
 dsh-client-ui-context-menu = { path = "../../crates/client/ui-context-menu" }
+notify = "8"
 dsh-client-ui-attachment = { path = "../../crates/client/ui-attachment" }
 dsh-client-file-upload = { path = "../../crates/client/file-upload" }
 bytes = { workspace = true }
@@ -95,3 +98,4 @@ objc = "0.2"
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
+tempfile = "3"

@@ -230,8 +230,8 @@ pub fn parse_file_address(address: &str) -> Option<FileAddress> {
             }
             let session_id = decode_uri_component(id)?;
             let mut path = String::new();
-            for segment in &parts[2..] {
-                if !path.is_empty() {
+            for (index, segment) in parts[2..].iter().enumerate() {
+                if index != 0 {
                     path.push('/');
                 }
                 path.push_str(&decode_uri_component(segment)?);
@@ -378,6 +378,14 @@ mod tests {
             Some(FileAddress::Session {
                 session_id: "s 1".into(),
                 path: "dir/a#b.txt".into()
+            })
+        );
+        let rooted = file_address_for("s 1", Some("/home/u"), "dir/a#b.txt");
+        assert_eq!(
+            parse_file_address(&rooted),
+            Some(FileAddress::Session {
+                session_id: "s 1".into(),
+                path: "/home/u/dir/a#b.txt".into(),
             })
         );
         let absolute = absolute_file_address("/home/u/a b.txt");

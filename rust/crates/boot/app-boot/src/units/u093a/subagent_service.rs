@@ -180,6 +180,8 @@ impl NativeSubagentService {
             .map(|provider| {
                 json!({
                     "name": provider.name,
+                    "inheritsParentContext": provider.inherits_parent_context,
+                    "supportsFollowup": true,
                     "capabilities": {
                         "agentOptions": provider.capabilities.agent_options,
                         "agentPreset": provider.capabilities.agent_preset,
@@ -193,6 +195,7 @@ impl NativeSubagentService {
             "children": children,
             "providers": providers,
             "maxActive": self.max_active,
+            "maxDepth": self.max_depth,
         })
     }
 

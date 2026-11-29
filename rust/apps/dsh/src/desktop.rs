@@ -6,12 +6,13 @@
 //! credential received on the inherited control socket.
 
 use crate::desktop_remote::{
-    install_authorization_remote, install_desktop_remote, install_plugin_manager_remote,
+    install_authorization_remote, install_desktop_remote, install_remote_connection,
 };
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_host::{
     HostOptions, HostState,
     authentication::DesktopAdmission,
@@ -154,6 +155,7 @@ pub async fn run(
         .as_ref()
         .map(|directory| directory.join("desktop-backend"))
         .unwrap_or_else(|| options.home.join("desktop-backend"));
+    let launched_through_ssh = crate::startup_surface::process_launched_through_ssh();
     let boot = tokio::spawn(boot_profile(options));
     let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
         Ok(runtime) => runtime,
@@ -170,22 +172,63 @@ pub async fn run(
     let default_model = runtime
         .booted
         .runtime
-        .get::<AgentDefaultModelConfig>("agentDefaultModel")
-        .map(|service| service.current_selection());
+        .get::<AgentDefaultModelConfig>("agentDefaultModel");
     let agent_presets =
         runtime
             .booted
             .runtime
             .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
     let permission_presets = runtime.permission_presets.clone();
-    let gateway = match install_desktop_remote(
-        &mut router,
-        &backend_state_root,
-        llm_runtime,
-        default_model,
-        agent_presets,
-        permission_presets,
-    )
+    let plugin_manager = runtime
+        .booted
+        .runtime
+        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+    );
+    let gateway = match async {
+        if let Some(remote_connection) = runtime.booted.runtime.get("remoteConnection") {
+            install_remote_connection(&mut router, remote_connection)?;
+        }
+        let tools = runtime
+            .booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+        let agents = runtime
+            .booted
+            .runtime
+            .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+        let commands = runtime
+            .booted
+            .runtime
+            .get::<dsh_interaction_commands::units::u007c::CommandRuntime>("commands")
+            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide commands"))?;
+        let approval = runtime.booted.runtime.get("approval");
+        let event_broker = runtime
+            .booted
+            .runtime
+            .get::<dsh_api_gateway::TypertGateway>("typertGateway")
+            .map(|gateway| gateway.remote_event_broker());
+        install_desktop_remote(
+            &mut router,
+            &backend_state_root,
+            llm_runtime,
+            default_model,
+            agent_presets,
+            permission_presets,
+            plugin_manager,
+            Some(crate::desktop_remote::DesktopProfileRuntime {
+                tools,
+                agents: (*agents).clone(),
+                commands,
+                approval,
+                event_broker,
+                provider_settings: runtime.provider_settings.clone(),
+            }),
+        )
+        .await
+    }
     .await
     {
         Ok(gateway) => gateway,
@@ -244,7 +287,7 @@ pub async fn run(
         .booted
         .runtime
         .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
-    let state = Arc::new(match host_webserver {
+    let state = Arc::new(match host_webserver.clone() {
         Some(webserver) => HostState::new(router).with_webserver(webserver),
         None => HostState::new(router),
     });
@@ -258,12 +301,7 @@ pub async fn run(
     ));
     let address = match state.lifecycle().ready().await {
         Ok(address) => {
-            if let Some(webserver) =
-                runtime
-                    .booted
-                    .runtime
-                    .get::<dsh_host_webserver::units::u007c::WebServer>("webServer")
-            {
+            if let Some(webserver) = host_webserver.as_ref() {
                 webserver.set_listened_port(address.port());
             }
             address
@@ -285,6 +323,24 @@ pub async fn run(
         }
     };
     runtime.mark_transport_ready();
+    let web_app = runtime
+        .booted
+        .runtime
+        .get::<dsh_boot_app_boot::units::u093a::WebAppService>("webApp");
+    let startup_surface = if let (Some(webserver), Some(web_app)) = (host_webserver, web_app) {
+        let advertised = web_app
+            .advertised_url()
+            .expect("webserver origin is available after the desktop listener becomes ready");
+        let config = web_app.startup_config();
+        Some(crate::startup_surface::publish_startup_surface(
+            &config,
+            &advertised,
+            &webserver,
+            launched_through_ssh,
+        ))
+    } else {
+        None
+    };
     events
         .send(HostEvent::Ready {
             url: format!("http://{address}"),
@@ -311,6 +367,9 @@ pub async fn run(
     .await;
     // Plugin teardown is part of the acknowledged Host shutdown. The shell's
     // deadline therefore covers both HTTP drain and the Cordis effect stack.
+    // Cancel an unfinished browser launcher before that effect stack unwinds,
+    // matching the oracle web-runtime disposal ordering.
+    drop(startup_surface);
     runtime.shutdown().await;
     if let Trigger::Natural(0) = trigger {
         let _ = events.send(HostEvent::ShutdownComplete).await;
@@ -324,34 +383,45 @@ pub async fn run(
 /// management; the oracle equally exposes no Remote surface there, so transport
 /// composition continues and every call to the namespace fails as unknown.
 async fn compose_plugin_manager_surface(
-    router: &mut dsh_host::rpc::RpcRouter,
+    _router: &mut dsh_host::rpc::RpcRouter,
     runtime: &mut RuntimeBoot,
     gateway: &Arc<dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime>,
 ) -> anyhow::Result<()> {
     use dsh_boot_plugin_manager::units::u094b::manager::{
-        PLUGIN_MANAGER_SERVICE_KEY, PluginManager, PluginManagerRemoteNamespace,
+        PLUGIN_MANAGER_SERVICE_KEY, PluginManager,
     };
-    if let Some(manager) = runtime
+    if runtime
         .booted
         .runtime
         .get::<PluginManager>(PLUGIN_MANAGER_SERVICE_KEY)
+        .is_none()
     {
-        install_plugin_manager_remote(
-            router,
-            Arc::new(PluginManagerRemoteNamespace::new(manager)),
-        )?;
-    } else {
         tracing::warn!(
             "profile composition provides no `pluginManager` service; its Remote namespace is unserved"
         );
     }
-    runtime
-        .booted
-        .runtime
-        .mount(&dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(
-            gateway.clone(),
-        ))
-        .await?;
+    if !gateway.events.has_remote_event_source() {
+        runtime
+            .booted
+            .runtime
+            .mount(&dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(
+                gateway.clone(),
+            ))
+            .await?;
+    }
+    let boot = &runtime.booted.runtime;
+    let tools = boot
+        .get::<ToolRegistry>("tools")
+        .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+    let agents = boot
+        .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+        .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+    let plane = boot
+        .get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY)
+        .ok_or_else(|| {
+            anyhow::anyhow!("booted desktop profile does not provide the event plane")
+        })?;
+    crate::desktop_remote::install_desktop_tool_events(&tools, (*agents).clone(), plane);
     Ok(())
 }
 

@@ -26,7 +26,6 @@ use dsh_fs_fs::{
     FsTarget, FsVersion, WriteIntent, WriteOutcome, normalize_line_endings,
 };
 use std::fs;
-use std::io::Write;
 use std::path::Path;
 
 /// Oracle `DEFAULT_DIFF_BASIS_MAX_BYTES` (10 MiB): the exclusive UTF-8 byte
@@ -167,50 +166,16 @@ fn write_atomic_with_mode(
     #[cfg_attr(not(unix), allow(unused_variables))] mode: u32,
     create_if_absent: bool,
 ) -> FsResult<()> {
-    let verb = "write";
-    let from_io = |error: std::io::Error| FsError::from_io(verb, &target.display_path, error);
-    let parent = target.key.parent().ok_or_else(|| {
-        FsError::at(
-            FsErrorCode::NotRegularFile,
-            verb,
-            &target.display_path,
-            "not a regular file",
-        )
-    })?;
-    fs::create_dir_all(parent).map_err(from_io)?;
-    let staging_dir = tempfile::tempdir_in(parent).map_err(from_io)?;
-    let mut staging = tempfile::NamedTempFile::new_in(staging_dir.path()).map_err(from_io)?;
-    staging.write_all(content.as_bytes()).map_err(from_io)?;
-    staging.as_file().sync_all().map_err(from_io)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        staging
-            .as_file()
-            .set_permissions(fs::Permissions::from_mode(mode & 0o777))
-            .map_err(from_io)?;
-    }
-    let published = if create_if_absent {
-        staging.persist_noclobber(&target.key).map_err(|error| {
-            if error.error.kind() == std::io::ErrorKind::AlreadyExists {
-                FsError::new(
-                    FsErrorCode::NotObserved,
-                    format!(
-                        "cannot overwrite existing \"{}\" without reading it first",
-                        target.display_path.display()
-                    ),
-                )
-            } else {
-                from_io(error.error)
-            }
-        })
-    } else {
-        staging
-            .persist(&target.key)
-            .map_err(|error| from_io(error.error))
-    };
-    published?;
-    Ok(())
+    // Delegate to the canonical oracle `writeFileAtomic` in `local.rs` so the
+    // move destination write shares the exact staging-permission, mode-mask,
+    // no-clobber-inspection, and error-mapping semantics of writes and edits.
+    crate::local::write_file_atomic(
+        &target.key,
+        &target.display_path,
+        content,
+        Some(mode),
+        create_if_absent,
+    )
 }
 
 /// Oracle `writeTarget` destination validation, with the oracle's `write` verb

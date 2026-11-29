@@ -14,6 +14,8 @@ pub mod locales;
 pub mod model;
 pub mod navigation;
 pub mod view;
+#[cfg(target_os = "macos")]
+mod webkit;
 
 pub use controller::{
     BrowserController, BrowserControllerState, BrowserControllers, BrowserState, SharedBrowserStore,

@@ -8,6 +8,7 @@ pub type SessionId = String;
 /// Host-confirmed reading state for one session. Turn numbers refer to the
 /// session log, not to a connection generation, so they survive reconnects.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SessionReadState {
     pub session_id: SessionId,
     /// Latest turn that ended while this host served the session; zero when none did.
@@ -56,7 +57,11 @@ impl SessionReadRecord {
 /// Explicit marks replace the manual reminder; automatic acknowledgements only
 /// advance the read position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum SessionReadAction {
     Unread,
     Read { through_turn: u64 },

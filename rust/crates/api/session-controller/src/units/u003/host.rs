@@ -580,6 +580,14 @@ impl SessionCommandServing {
     ) -> RemoteResult<SessionUpdateQueueValue> {
         self.commands.update_queue(request).await
     }
+
+    /// Admit one durable model selection, exactly as `session/selectModel`.
+    pub async fn select_model(
+        &self,
+        request: SessionSelectModelRequest,
+    ) -> RemoteResult<SessionSelectModelValue> {
+        self.commands.select_model(request).await
+    }
 }
 
 /// Serving-desktop description returned by `workspaceDesktop`.
