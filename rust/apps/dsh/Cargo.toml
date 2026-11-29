@@ -23,6 +23,7 @@ dsh-api-remotes = { path = "../../crates/api/remotes" }
 dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
 dsh-api-settings-controller = { path = "../../crates/api/settings-controller" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
+dsh-app-cli = { path = "../cli" }
 dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-boot-config-editor = { path = "../../crates/boot/config-editor" }
 dsh-boot-plugin-manager = { path = "../../crates/boot/plugin-manager" }
