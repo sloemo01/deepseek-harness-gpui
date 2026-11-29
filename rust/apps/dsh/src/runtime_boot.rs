@@ -7,6 +7,10 @@
 //! services, activates the tree through the canonical loader, and keeps the
 //! booted runtime alive for exactly the Host lifetime.
 
+use dsh_api_gateway::{
+    AbortSignal, GatewayErrorCode, Interactions, InvokeRemoteRequest, PeerScope, RemoteError,
+    RemoteReply, TypertGateway, unary::parse_remote_call,
+};
 use dsh_boot_app_boot::units::u093a::{
     self as app_boot, Booted, ComposeProfile, Composition, LaunchEnvironment, LegacyModule,
     LegacyResolver, Platform, Registry, boot_with, compose_profile, embedded_bundle_patches,
@@ -19,20 +23,24 @@ use dsh_boot_plugin_manager::units::u094b::manager::{
 };
 use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory;
 use dsh_cordis::js_bridge::{
-    EvalScope, JsBridge, JsCompatFacade, NodeJsBridge, NodeJsBridgeConfig,
+    EvalScope, JsBridge, JsCompatFacade, JsHostServiceHandler, NodeJsBridge, NodeJsBridgeConfig,
 };
 use dsh_core_agent::LiveAgentRegistry;
 use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
 use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
 use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
 use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
+use dsh_settings_settings::units::u041a::{
+    PresentationDisposer, PresentationOwner, SettingsDescribeOptions, SettingsForms,
+    SettingsPresentation,
+};
 use dsh_util_package_manifest::{runtime_primary_anchor, runtime_resolution_anchors};
 use dsh_vendor_include::units::u102a as include;
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     path::{Path, PathBuf},
     process::Command,
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::Duration,
 };
 use tokio::sync::watch;
@@ -1090,6 +1098,15 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     let node_bridge = bridge_with_loader(Some(&resolution_loader));
     let bridge: Arc<dyn JsBridge> = node_bridge.clone();
     let facade = JsCompatFacade::new(bridge.clone());
+    let host_agent_plane_slot = Arc::new(Mutex::new(None));
+    let host_settings_slot = Arc::new(Mutex::new(None));
+    let host_gateway_slot = Arc::new(Mutex::new(None));
+    install_host_service_bridge(
+        &node_bridge,
+        host_agent_plane_slot.clone(),
+        host_settings_slot.clone(),
+        host_gateway_slot.clone(),
+    );
     let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
 
     let profile_directory = composition.directory.clone();
@@ -1194,6 +1211,11 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             (*agents).clone(),
         ))));
     }
+    *host_settings_slot
+        .lock()
+        .expect("js settings slot poisoned") = booted.runtime.get::<SettingsForms>("settings");
+    *host_gateway_slot.lock().expect("js gateway slot poisoned") =
+        booted.runtime.get::<TypertGateway>("typertGateway");
     if let (Some(agents), Some(subagents), Some(credentials)) = (
         booted.runtime.get::<LiveAgentRegistry>("agents"),
         booted
@@ -1203,6 +1225,13 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             .runtime
             .get::<HarnessCredentialService>("credentials"),
     ) {
+        *host_agent_plane_slot
+            .lock()
+            .expect("js agent plane slot poisoned") = Some(JsAgentPlaneServiceHandler {
+            agents: (*agents).clone(),
+            subagents: subagents.clone(),
+            credentials: credentials.clone(),
+        });
         install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents, credentials);
     }
     warnings.extend(
@@ -1243,6 +1272,7 @@ fn agent_roster_facts(registry: &LiveAgentRegistry) -> Vec<dsh_prelude::serde_js
 /// operations. Every operation re-resolves exact live identity facts against
 /// the canonical registries, so a serialized worker reference carries
 /// authority only while the oracle's exact-live rule would.
+#[derive(Clone)]
 struct JsAgentPlaneServiceHandler {
     agents: LiveAgentRegistry,
     subagents: Arc<NativeSubagentService>,
@@ -1520,20 +1550,265 @@ impl JsAgentPlaneServiceHandler {
     }
 }
 
-/// Install the agent-plane bridge owner and mirror maintenance: worker
+struct JsRuntimeHostServiceHandler {
+    agent_plane: Arc<Mutex<Option<JsAgentPlaneServiceHandler>>>,
+    settings: Arc<Mutex<Option<Arc<SettingsForms>>>>,
+    gateway: Arc<Mutex<Option<Arc<TypertGateway>>>>,
+    // Worker presentation registrations are bounded because worker object
+    // identities cannot be reference-counted across the process boundary. A
+    // profile has far fewer plugin fibers than this fixed seat count; overflow
+    // is loud rather than an unbounded map.
+    presentations: Mutex<HashMap<String, PresentationDisposer>>,
+}
+
+async fn wait_for_service<T>(slot: &Arc<Mutex<Option<Arc<T>>>>) -> Option<Arc<T>> {
+    for _ in 0..1000 {
+        if let Some(service) = slot.lock().expect("js host service slot poisoned").clone() {
+            return Some(service);
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    None
+}
+
+impl JsRuntimeHostServiceHandler {
+    async fn call_settings(
+        &self,
+        method: &str,
+        params: dsh_prelude::serde_json::Value,
+    ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        use dsh_prelude::serde_json::Value;
+        let settings = wait_for_service(&self.settings)
+            .await
+            .ok_or_else(|| "settings service is unavailable".to_owned())?;
+        match method {
+            "configure" => {
+                let owner_id = param_str(&params, "ownerId")
+                    .ok_or_else(|| "settings configure requires an owner id".to_owned())?
+                    .to_owned();
+                let auto = params
+                    .get("presentation")
+                    .and_then(|presentation| presentation.get("auto"))
+                    .and_then(Value::as_bool);
+                let disposer = settings
+                    .configure(
+                        SettingsPresentation { auto },
+                        PresentationOwner::new(owner_id.clone()),
+                    )
+                    .map_err(|error| error.message().to_owned())?;
+                let mut presentations = self
+                    .presentations
+                    .lock()
+                    .expect("js settings presentations poisoned");
+                if presentations.len() >= 64 {
+                    return Err("settings presentation registration capacity exhausted".to_owned());
+                }
+                presentations.insert(owner_id, disposer);
+                Ok(Some(Value::Null))
+            }
+            "disposeConfigure" => {
+                let owner_id = param_str(&params, "ownerId").ok_or_else(|| {
+                    "settings presentation disposal requires an owner id".to_owned()
+                })?;
+                let disposer = self
+                    .presentations
+                    .lock()
+                    .expect("js settings presentations poisoned")
+                    .remove(owner_id);
+                if let Some(disposer) = disposer {
+                    disposer.dispose();
+                }
+                Ok(Some(Value::Null))
+            }
+            "replace" | "update" => {
+                let ns = param_str(&params, "ns")
+                    .ok_or_else(|| "settings write requires a namespace".to_owned())?;
+                let section = params
+                    .get(if method == "replace" {
+                        "section"
+                    } else {
+                        "values"
+                    })
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .ok_or_else(|| "settings write requires an object section".to_owned())?;
+                let expected = params.get("expectedRevision").and_then(Value::as_u64);
+                if method == "replace" {
+                    settings
+                        .replace(ns, section, expected)
+                        .await
+                        .map_err(|error| error.message().to_owned())?;
+                } else {
+                    settings
+                        .update(ns, section, expected)
+                        .await
+                        .map_err(|error| error.message().to_owned())?;
+                }
+                Ok(Some(Value::Null))
+            }
+            "describe" => {
+                let redact_secrets = params
+                    .get("options")
+                    .and_then(|options| options.get("redactSecrets"))
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                let descriptors = settings
+                    .describe(SettingsDescribeOptions { redact_secrets })
+                    .map_err(|error| error.message().to_owned())?;
+                Ok(Some(
+                    dsh_prelude::serde_json::to_value(descriptors)
+                        .map_err(|error| error.to_string())?,
+                ))
+            }
+            "prepareDocument" => Ok(Some(Value::String(
+                settings.document_path().to_string_lossy().into_owned(),
+            ))),
+            _ => Ok(None),
+        }
+    }
+
+    async fn call_gateway(
+        &self,
+        method: &str,
+        params: dsh_prelude::serde_json::Value,
+    ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        use dsh_prelude::serde_json::{Value, json};
+        let gateway = wait_for_service(&self.gateway)
+            .await
+            .ok_or_else(|| "typertGateway service is unavailable".to_owned())?;
+        let peer = PeerScope::owner(Interactions::Answer);
+        let signal = AbortSignal::new();
+        match method {
+            "invoke" => {
+                let request = params
+                    .get("request")
+                    .ok_or_else(|| "gateway invoke requires a request".to_owned())?;
+                let namespace = request
+                    .get("namespace")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "gateway invoke requires a namespace".to_owned())?
+                    .to_owned();
+                let method_name = request
+                    .get("method")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "gateway invoke requires a method".to_owned())?
+                    .to_owned();
+                let args = request
+                    .get("args")
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .ok_or_else(|| "gateway invoke requires object arguments".to_owned())?;
+                let invocation = InvokeRemoteRequest {
+                    namespace,
+                    method: method_name,
+                    args,
+                    peer,
+                    signal,
+                    uplink: None,
+                    uplink_window: None,
+                };
+                match gateway.invoke(invocation).await {
+                    Ok(RemoteReply::Value(value)) => Ok(Some(value.unwrap_or(Value::Null))),
+                    Ok(RemoteReply::Stream(_)) => Err(
+                        "gateway invocation returned a stream through the unary projection"
+                            .to_owned(),
+                    ),
+                    Err(error) => Err(error.to_string()),
+                }
+            }
+            "dispatchRpc" => {
+                let endpoint = param_str(&params, "endpoint")
+                    .ok_or_else(|| "gateway dispatch requires an endpoint".to_owned())?;
+                let payload = params.get("payload").cloned().unwrap_or(Value::Null);
+                let result = match parse_remote_call(endpoint, &payload, &peer) {
+                    Err(error) => json!({ "ok": false, "error": error.to_failure().to_value() }),
+                    Ok(call) => {
+                        let invocation = InvokeRemoteRequest {
+                            namespace: call.namespace,
+                            method: call.method,
+                            args: call.args,
+                            peer,
+                            signal,
+                            uplink: None,
+                            uplink_window: None,
+                        };
+                        match gateway.invoke(invocation).await {
+                            Ok(RemoteReply::Value(value)) => match value {
+                                Some(value) => json!({ "ok": true, "value": value }),
+                                None => json!({ "ok": true }),
+                            },
+                            Ok(RemoteReply::Stream(_)) => {
+                                let error = RemoteError::gateway(
+                                    GatewayErrorCode::InvocationUnavailable,
+                                    endpoint,
+                                    "stream Remote method requires the stream carrier",
+                                    None,
+                                );
+                                json!({ "ok": false, "error": error.to_failure().to_value() })
+                            }
+                            Err(error) => {
+                                json!({ "ok": false, "error": error.to_failure().to_value() })
+                            }
+                        }
+                    }
+                };
+                Ok(Some(result))
+            }
+            _ => Ok(None),
+        }
+    }
+}
+
+#[dsh_prelude::async_trait]
+impl JsHostServiceHandler for JsRuntimeHostServiceHandler {
+    async fn call(
+        &self,
+        service: &str,
+        params: dsh_prelude::serde_json::Value,
+    ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        if let Some(method) = service.strip_prefix("settings/") {
+            return self.call_settings(method, params).await;
+        }
+        if let Some(method) = service.strip_prefix("typertGateway/") {
+            return self.call_gateway(method, params).await;
+        }
+        let agent_plane = self
+            .agent_plane
+            .lock()
+            .expect("js agent plane poisoned")
+            .clone();
+        if let Some(agent_plane) = agent_plane {
+            return agent_plane.call(service, params).await;
+        }
+        Ok(None)
+    }
+}
+
+/// Install the host-service bridge owner and mirror maintenance. Worker
 /// projections pull one hydration snapshot per activation scope and receive a
-/// full replacement snapshot on every canonical registry mutation.
-fn install_agent_plane_bridge(
+/// full replacement snapshot on every canonical registry mutation; settings
+/// and gateway calls are answered by the same composite owner so one bridge
+/// slot never overwrites another.
+fn install_host_service_bridge(
+    node_bridge: &Arc<NodeJsBridge>,
+    agent_plane: Arc<Mutex<Option<JsAgentPlaneServiceHandler>>>,
+    settings: Arc<Mutex<Option<Arc<SettingsForms>>>>,
+    gateway: Arc<Mutex<Option<Arc<TypertGateway>>>>,
+) {
+    node_bridge.set_host_service_handler(Some(Arc::new(JsRuntimeHostServiceHandler {
+        agent_plane,
+        settings,
+        gateway,
+        presentations: Mutex::new(HashMap::new()),
+    })));
+}
+
+fn install_agent_plane_mirror(
     node_bridge: &Arc<NodeJsBridge>,
     agents: LiveAgentRegistry,
     subagents: Arc<NativeSubagentService>,
     credentials: Arc<HarnessCredentialService>,
 ) {
-    node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
-        agents: agents.clone(),
-        subagents: subagents.clone(),
-        credentials,
-    })));
     let initial_agents = agent_roster_facts(&agents);
     let initial_subagents = subagents.mirror_snapshot();
     let bridge = node_bridge.clone();
