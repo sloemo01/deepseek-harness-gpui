@@ -177,6 +177,13 @@ pub fn render_desktop_update_indicator(
         .as_ref()
         .is_some_and(|state| state.phase == DesktopUpdatePhase::Downloading);
     let disabled = view.opening || (updating && !downloading);
+    // Oracle Tooltip label: a bridge failure replaces the detail copy with the
+    // retry label, matching the button text.
+    let tooltip_text = if view.failed {
+        copy(locale, "desktop.update.retry").to_owned()
+    } else {
+        detail.clone()
+    };
     let click = dispatch.clone();
     // Oracle `.indicator` (`DesktopUpdateIndicator.module.css`): brand-blue
     // fill/border/text in every phase — the error state is the 6px dot glyph,
@@ -228,7 +235,7 @@ pub fn render_desktop_update_indicator(
         )
         .child(label)
         .tooltip(move |_window, cx| {
-            cx.new(|_| crate::units::u158b::views::TextTooltip(detail.clone()))
+            cx.new(|_| crate::units::u158b::views::TextTooltip(tooltip_text.clone()))
                 .into()
         });
     if downloading {
@@ -271,6 +278,9 @@ pub fn render_desktop_update_badge(
         .map(|state| update_copy(state, locale))
         .unwrap_or_else(|| (retry.clone(), retry.clone()));
     let label = if view.failed { retry } else { label };
+    // Oracle badge Tooltip: failure shows the retry label, otherwise the
+    // detail copy alone (never a combined string).
+    let tooltip_text = if view.failed { label.clone() } else { detail };
     Some(
         div()
             .id("desktop-update-badge")
@@ -282,9 +292,7 @@ pub fn render_desktop_update_badge(
             // Oracle `.badge`: the collapsed-sidebar dot is brand blue in
             // every phase, including failure.
             .bg(p.alias_brand_primary_new_colorprimary_new_color)
-            .tooltip(move |_window, cx| {
-                cx.new(|_| TextTooltip(format!("{label}: {detail}"))).into()
-            }),
+            .tooltip(move |_window, cx| cx.new(|_| TextTooltip(tooltip_text.clone())).into()),
     )
 }
 
@@ -934,13 +942,19 @@ pub fn render_settings_panel(
     if let Some(doc) = document
         && doc.status == SettingsDocumentStatus::Ready
     {
-        if let Some(error) = &doc.error {
+        if doc.error.is_some() {
+            // Oracle contract: the raw diagnostic never renders; the alert
+            // exposes only the localized copy. `.error` caps at 180px with
+            // ellipsis overflow.
             header_actions = header_actions.child(
                 div()
+                    .max_w(px(180.0))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
                     .text_size(px(12.0))
                     .line_height(px(18.0))
                     .text_color(p.alias_state_error_primary)
-                    .child(error.clone()),
+                    .child(components::truncated(copy(locale, "openDocument.error"))),
             );
         }
         let doc_btn = div()
