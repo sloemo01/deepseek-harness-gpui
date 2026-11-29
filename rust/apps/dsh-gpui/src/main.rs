@@ -4959,6 +4959,66 @@ fn register_product_settings_sections(
     ]
 }
 
+fn fit_session_title(
+    title: SharedString,
+    width: gpui::Pixels,
+    style: &gpui::TextStyle,
+    window: &Window,
+    cx: &App,
+) -> gpui::ShapedLine {
+    let size = px(14.0);
+    let mut runs = vec![style.to_run(title.len())];
+    let text = cx
+        .text_system()
+        .line_wrapper(style.font(), size)
+        .truncate_line(title, width, "…", &mut runs);
+    window.text_system().shape_line(text, size, &runs, None)
+}
+
+fn session_header_title(
+    title: SharedString,
+    color: gpui::Hsla,
+    window: &Window,
+) -> impl IntoElement {
+    let title = SharedString::from(title.split_whitespace().collect::<Vec<_>>().join(" "));
+    let font_size = px(14.0);
+    let line_height = px(20.0);
+    let mut style = window.text_style();
+    style.font_weight = FontWeight::MEDIUM;
+    style.color = color;
+    let shape = |text: SharedString, window: &Window| {
+        let run = style.to_run(text.len());
+        window.text_system().shape_line(text, font_size, &[run], None)
+    };
+    let full = shape(title.clone(), window);
+    let ellipsis = shape("…".into(), window);
+    div()
+        .id("session-header-title")
+        .min_w_0()
+        .w((full.width + px(16.0)).min(px(220.0)))
+        .h(px(28.0))
+        .overflow_hidden()
+        .child(
+            gpui::canvas(
+                |_, _, _| (),
+                move |bounds, (), window, cx| {
+                    let width = bounds.size.width - px(16.0);
+                    if width < ellipsis.width && width < full.width {
+                        return;
+                    }
+                    let origin = bounds.origin + point(px(8.0), px(4.0));
+                    if full.width <= width {
+                        let _ = full.paint(origin, line_height, window, cx);
+                    } else {
+                        let line = fit_session_title(title, width, &style, window, cx);
+                        let _ = line.paint(origin, line_height, window, cx);
+                    }
+                },
+            )
+            .size_full(),
+        )
+}
+
 fn remote_qr_element(value: &str, dark: gpui::Hsla, light: gpui::Hsla) -> gpui::AnyElement {
     let modules = qr::encode_qr_modules(value).unwrap_or_default();
     gpui::canvas(
@@ -19253,16 +19313,27 @@ impl HarnessShell {
         } else {
             leading_chrome_clearance(platform, window.is_fullscreen())
         };
-        let title: SharedString = snapshot
-            .rows
-            .iter()
-            .find_map(|node| match node {
-                BrowserTranscriptRow::Surface(row)
-                    if row.kind == "user" || row.kind == "steering" =>
-                {
-                    Some(SharedString::from(content_text(&row.content)))
-                }
-                _ => None,
+        let title: SharedString = self
+            .runtime
+            .read(cx)
+            .sessions
+            .as_ref()
+            .zip(compaction_session.as_ref())
+            .and_then(|(sessions, id)| {
+                let list = sessions.list_snapshot();
+                list.by_id
+                    .get(id)
+                    .map(|summary| SharedString::from(summary.display_title.clone()))
+            })
+            .or_else(|| {
+                snapshot.rows.iter().find_map(|node| match node {
+                    BrowserTranscriptRow::Surface(row)
+                        if row.kind == "user" || row.kind == "steering" =>
+                    {
+                        Some(SharedString::from(content_text(&row.content)))
+                    }
+                    _ => None,
+                })
             })
             .unwrap_or_else(|| cx.t(ns::SIDEBAR, "session.new.label"));
         let session_key = compaction_session
@@ -19319,15 +19390,10 @@ impl HarnessShell {
                 .flex_1()
                 .min_w_0()
                 .items_center()
+                .gap(px(10.0))
+                .overflow_hidden()
                 .min_h(px(conv::TITLE_ROW_MIN_HEIGHT))
-                .child(
-                    truncated(title)
-                        .max_w(px(220.0))
-                        .text_size(px(14.0))
-                        .line_height(px(20.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(p.alias_label_primary),
-                );
+                .child(session_header_title(title, p.alias_label_primary.into(), window));
             if let Some(label) = agent_preset_header_label(
                 agent_preset_session
                     .as_ref()
@@ -19337,7 +19403,7 @@ impl HarnessShell {
                 &agent_preset_copy,
                 cx,
             ) {
-                row = row.child(label);
+                row = row.child(div().flex_none().child(label));
             }
             row
         };
@@ -19468,7 +19534,9 @@ impl HarnessShell {
                                 .items_center()
                                 .gap(px(8.0))
                                 .ml(px(20.0))
-                                .child(self.session_open_target.clone())
+                                .when(self.session_open_path_cell.borrow().is_some(), |h| {
+                                    h.child(self.session_open_target.clone())
+                                })
                                 .child(panel_toggle)
                                 .child(actions_menu_button),
                         )
@@ -21595,6 +21663,26 @@ mod tests {
         };
         assert!(inline.ready());
         assert!(matches!(inline.upload_state(), ComposerUploadState::Ready));
+    }
+
+    #[gpui::test]
+    async fn session_header_title_fits_with_an_ellipsis(cx: &mut gpui::TestAppContext) {
+        struct TestView;
+        impl gpui::Render for TestView {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div()
+            }
+        }
+        let (_, cx) = cx.add_window_view(|_, _| TestView);
+        cx.update(|window, cx| {
+            let style = window.text_style();
+            let title = SharedString::from("A long session title that must not clip mid-word");
+            let full = fit_session_title(title.clone(), px(500.0), &style, window, cx);
+            assert_eq!(full.text, title);
+            let short = fit_session_title(title, px(100.0), &style, window, cx);
+            assert!(short.text.ends_with('…'));
+            assert!(short.width <= px(100.0));
+        });
     }
 
     #[gpui::test]
