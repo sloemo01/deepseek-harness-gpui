@@ -1029,7 +1029,7 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
 ///   the oracle callback closures stay live in this process.
 const WORKER_SCRIPT: &str = r#"
 import { createInterface } from 'node:readline';
-import { createRequire } from 'node:module';
+import { createRequire, isBuiltin } from 'node:module';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import os from 'node:os';
 import path from 'node:path';
@@ -2127,6 +2127,7 @@ const FIBER_STATE = Object.freeze({
 const loaderEntries = new Map();
 const activationLoaderEntries = new Map();
 let nextLoaderFiberUid = 1;
+let bridgeLoaderBaseUrl;
 
 const includeEntryReference = Object.freeze({ id: 'include' });
 const bridgeIncludeParent = {
@@ -2199,6 +2200,18 @@ function hydrateBridgeLoaderEntries(scope) {
     bridgeIncludeParent.data.push(options);
     loaderEntries.set(id, entry);
   }
+}
+
+function configureBridgeLoaderBaseUrl(scope, fallbackBaseUrl) {
+  const profileDir = scope?.services?.profileContext?.dir;
+  const source = typeof profileDir === 'string' && profileDir.length > 0
+    ? profileDir
+    : bridgeLoaderBaseUrl === undefined ? fallbackBaseUrl : undefined;
+  if (typeof source === 'string' && source.length > 0) {
+    bridgeLoaderBaseUrl = toBaseHref(source);
+    if (workerRootContext) workerRootContext.baseUrl = bridgeLoaderBaseUrl;
+  }
+  return bridgeLoaderBaseUrl;
 }
 
 function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig) {
@@ -2285,6 +2298,9 @@ function makeBridgeLoaderProjection() {
     getTasks() {
       return [];
     },
+    import(name, getOuterStack) {
+      return importLoaderModule(this, name, getOuterStack);
+    },
     getLocation(id, entryPath) {
       return Array.isArray(entryPath) ? [id, ...entryPath].join('/') : String(id ?? '');
     },
@@ -2361,6 +2377,7 @@ function makeContextView(scope, effectiveEnv) {
   const ctxObj = Object.create(null);
   ctxObj.dshHomePath = dshHomePath;
   ctxObj.dshPath = dshPath;
+  ctxObj.baseUrl = bridgeLoaderBaseUrl;
   for (const [k, v] of Object.entries(services)) {
     ctxObj[k] = v;
   }
@@ -2374,7 +2391,7 @@ function makeContextView(scope, effectiveEnv) {
   // Live service projections must not be shadowed by the serializable facts
   // copied into EvalScope. Oracle ctx properties are service lookups, so expose
   // accessors that resolve the worker registry at each access.
-  const contextOwnProperties = new Set(['provide', 'effect', 'inject', 'plugin', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber', 'get', 'ctx', 'dshHomePath', 'dshPath']);
+  const contextOwnProperties = new Set(['provide', 'effect', 'inject', 'plugin', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber', 'get', 'ctx', 'dshHomePath', 'dshPath', 'baseUrl']);
   for (const name of new Set([...serviceNames, ...Object.keys(services), ...Object.keys(serviceRegistry)])) {
     if (contextOwnProperties.has(name)) continue;
     if (name in ctxObj && serviceRegistry[name] === undefined) continue;
@@ -2396,6 +2413,7 @@ function handleEval(params) {
   const scopedProcess = makeScopedProcess(scope, effectiveEnv);
   installBridgeProjections(scope);
   hydrateBridgeLoaderEntries(scope);
+  configureBridgeLoaderBaseUrl(scope);
   const { ctxObj } = makeContextView(scope, effectiveEnv);
   const evalScope = new Proxy(ctxObj, {
     has(target, prop) {
@@ -2486,7 +2504,7 @@ function toBaseHref(baseUrl) {
 }
 
 function resolveSpecifier(specifier, baseUrl) {
-  if (specifier.startsWith('file://')) return specifier;
+  if (specifier.startsWith('file://') || isBuiltin(specifier)) return specifier;
   const baseHref = toBaseHref(baseUrl);
   if (specifier.startsWith('./') || specifier.startsWith('../')) {
     return new URL(specifier, baseHref).href;
@@ -2524,6 +2542,81 @@ function extractInject(raw) {
   if (Array.isArray(raw)) return raw.filter((v) => typeof v === 'string');
   if (typeof raw === 'object') return Object.keys(raw);
   return [];
+}
+
+function buildLoaderOuterStack(offset = 0) {
+  const outerError = new Error();
+  return () => outerError.stack.split('\n').slice(3 + offset);
+}
+
+function spliceLoaderErrorStack(info, reason, getOuterStack) {
+  const innerLines = info.error.stack.split('\n');
+  if (typeof reason?.stack !== 'string') {
+    const outerError = new Error(reason);
+    const lines = outerError.stack.split('\n');
+    lines.splice(1, Infinity, ...getOuterStack());
+    outerError.stack = lines.join('\n');
+    throw outerError;
+  }
+  const lines = reason.stack.split('\n');
+  let index = lines.indexOf(innerLines[2]);
+  if (index === -1) throw reason;
+  index -= info.offset;
+  while (index > 0) {
+    if (!lines[index - 1].endsWith(' (<anonymous>)')) break;
+    index -= 1;
+  }
+  lines.splice(index, Infinity, ...getOuterStack());
+  reason.stack = lines.join('\n');
+  throw reason;
+}
+
+function composeLoaderError(task, getOuterStack = buildLoaderOuterStack()) {
+  const info = { offset: 4, error: new Error() };
+  return task.catch((reason) => spliceLoaderErrorStack(info, reason, getOuterStack));
+}
+
+class BridgeModuleNotFoundError extends Error {
+  constructor(specifier, message) {
+    super(message);
+    this.name = 'ModuleNotFoundError';
+    this.code = 'ERR_MODULE_NOT_FOUND';
+    this.specifier = specifier;
+  }
+}
+
+function parseLoaderModuleNotFound(error) {
+  if (error?.code !== 'ERR_MODULE_NOT_FOUND' || typeof error.message !== 'string') return undefined;
+  const [first, ...hints] = error.message.split('\n');
+  const match = first.match(/^(Cannot find (?:module|package) '.*') imported from (.*)$/);
+  if (!match) return undefined;
+  return { description: match[1], parent: match[2], hints };
+}
+
+function importLoaderModule(loader, name, getOuterStack) {
+  if (name.startsWith('cordis:')) {
+    return loader.builtins[name.slice(7)];
+  }
+  if (process.platform === 'win32' && /^[A-Za-z]:[\\/]/.test(name)) {
+    name = pathToFileURL(name).href;
+  }
+  const task = (async () => {
+    const target = name.startsWith('.')
+      ? new URL(name, bridgeLoaderBaseUrl).href
+      : resolveSpecifier(name, bridgeLoaderBaseUrl);
+    return await import(target);
+  })();
+  return composeLoaderError(task, getOuterStack).catch((error) => {
+    const notFound = parseLoaderModuleNotFound(error);
+    if (!notFound) throw error;
+    const target = resolveSpecifier(name, bridgeLoaderBaseUrl);
+    const direct = isDirectModuleNotFound(error, target);
+    if (!direct) throw error;
+    const result = new BridgeModuleNotFoundError(name, [notFound.description, ...notFound.hints].join('\n'));
+    const frames = getOuterStack?.() ?? [];
+    if (frames.length) result.stack = [`${result.name}: ${result.message}`, ...frames].join('\n');
+    throw result;
+  });
 }
 
 async function importPluginModule(specifier, baseUrl) {
@@ -2602,6 +2695,7 @@ async function handleActivate(params) {
   const effectiveEnv = Object.assign({}, process.env, scope?.env ?? {});
   installBridgeProjections(scope);
   hydrateBridgeLoaderEntries(scope);
+  configureBridgeLoaderBaseUrl(scope, baseUrl);
   const { ctxObj, services, serviceNames } = makeContextView(scope, effectiveEnv);
   const providedServices = Object.create(null);
   const activation = {
