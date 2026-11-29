@@ -2055,6 +2055,23 @@ function annotateWebPeer(req, peer) {
     enumerable: false,
     configurable: true,
   });
+  // The trust contract re-presents the admitted request as {headers}; the
+  // annotation travels with that object so the re-check sees the same
+  // admission fact. Headers instances and plain header objects both accept
+  // the non-enumerable property.
+  const headers = req?.headers;
+  if (headers !== null && (typeof headers === 'object' || typeof headers === 'function')) {
+    try {
+      Object.defineProperty(headers, BRIDGE_WEB_PEER, {
+        value: peer,
+        enumerable: false,
+        configurable: true,
+      });
+    } catch {
+      // A frozen headers object cannot carry the annotation; the request
+      // itself still does.
+    }
+  }
   return req;
 }
 
@@ -3329,8 +3346,11 @@ function makeConnectionProjection() {
       // The webserver authorization listener is connection.admit in the
       // oracle composition. Mirrored routes therefore carry the peer fact only
       // after exactly that decision; reusing it preserves the synchronous
-      // oracle shape without a second credential verification.
-      const peer = request?.[BRIDGE_WEB_PEER];
+      // oracle shape without a second credential verification. The contract
+      // ConnectionTrustRequest shape is {headers}: plugins re-present the
+      // admitted request's own headers object, which carries the same
+      // annotation, so the re-check consults both.
+      const peer = request?.[BRIDGE_WEB_PEER] ?? request?.headers?.[BRIDGE_WEB_PEER];
       if (!peer || typeof peer.id !== 'string' || peer.id.length === 0) {
         return { rejection: 401 };
       }
@@ -3430,9 +3450,10 @@ function makeWebServerProjection(scope) {
       if (!route || typeof route !== 'object') {
         throw new TypeError('webServer.register expects a route object');
       }
-      if (route.kind !== 'exact' && route.kind !== 'prefix') {
-        throw new TypeError(`webserver: route kind must be "exact" or "prefix", got ${JSON.stringify(route.kind)}`);
-      }
+      // Oracle register() performs no kind validation: route.kind === 'exact'
+      // selects the exact table and every other value (including undefined)
+      // lands in the prefix table. Mirror that instead of throwing.
+      const kind = route.kind === 'exact' ? 'exact' : 'prefix';
       if (typeof route.path !== 'string' || route.path.length === 0) {
         throw new TypeError('webserver: route requires an absolute pathname');
       }
@@ -3440,13 +3461,13 @@ function makeWebServerProjection(scope) {
         throw new TypeError('webserver: route requires a resource or handler');
       }
       for (const [existingId, existing] of webRouteCallbacks) {
-        if (existing.__bridgeKind === route.kind && existing.__bridgePath === route.path) {
-          throw new Error(`webserver: duplicate ${route.kind} route ${JSON.stringify(route.path)}`);
+        if (existing.__bridgeKind === kind && existing.__bridgePath === route.path) {
+          throw new Error(`webserver: duplicate ${kind} route ${JSON.stringify(route.path)}`);
         }
       }
-      route.__bridgeKind = route.kind;
+      route.__bridgeKind = kind;
       route.__bridgePath = route.path;
-      return captureWebRoute(route.kind, route.path, route, typeof route.resource === 'function', route.auth);
+      return captureWebRoute(kind, route.path, route, typeof route.resource === 'function', route.auth);
     },
     registerFallback(fallback) {
       // Oracle: the fallback seat takes a bare handler function or an object
@@ -3787,6 +3808,10 @@ function getWorkerRootContext() {
 }
 
 function installBridgeProjections(scope, scopeServices) {
+  const startupHost = scope?.services?.webStartup?.host;
+  if (typeof startupHost === 'string' && startupHost.length > 0) {
+    bridgeBindHost = startupHost;
+  }
   const names = scope?.serviceNames ?? [];
   if (names.includes('tools') && serviceRegistry.tools === undefined) {
     serviceRegistry.tools = makeToolsProjection();
@@ -3865,16 +3890,15 @@ function makeContextView(scope, effectiveEnv) {
   ctxObj.dshPath = dshPath;
   ctxObj.baseUrl = bridgeLoaderBaseUrl;
   const lookup = (name) => {
-    // A live worker provision always wins over the sanitized projection that
-    // may have crossed the native scope earlier. Generic bridge projections
-    // are only stand-ins for native services, though: when the native service
-    // itself was published as exact serializable data, that data remains the
-    // oracle value visible to loader expressions.
-    if (serviceRegistry[name] !== undefined && serviceOwners.get(name) !== 'bridge-projection') {
-      return serviceRegistry[name];
-    }
-    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+    // Every projected service is method-based in the oracle; a sanitized
+    // scope copy is methodless transport data (loader entry hydration, child
+    // scope snapshots) and can never be the oracle service value. Live worker
+    // provisions and bridge projections therefore always win over it; the
+    // scope copy remains the fallback for data-only services, which have no
+    // bridge projection. Deliberate shadows still win through own properties
+    // on injected child contexts, never through this lookup.
     if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
     if (serviceNames.has(name)) return {};
     return undefined;
   };
@@ -4779,6 +4803,15 @@ async function serializeWebRouteResponse(response) {
   };
 }
 
+// The oracle default bind is loopback and the host rejects wildcard binds;
+// an explicit --host always arrives in the webStartup scope and overrides
+// this default in installBridgeProjections.
+let bridgeBindHost = '127.0.0.1';
+
+function isLoopbackBindHost(host) {
+  return typeof host === 'string' && /^(127\.|localhost|\[?::1\]?)/i.test(host);
+}
+
 function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
   // Minimal node:http IncomingMessage/ServerResponse pair. Handler routes in
   // the oracle own the raw exchange; across the bridge the exchange is
@@ -4796,7 +4829,12 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     method,
     url: target,
     headers: headerObject,
-    socket: { destroyed: false },
+    socket: isLoopbackBindHost(bridgeBindHost)
+      // A loopback-bound host accepts loopback peers only; the bind rejection
+      // of wildcard addresses host-side makes this projection exact rather
+      // than optimistic.
+      ? { destroyed: false, remoteAddress: '127.0.0.1', localAddress: bridgeBindHost }
+      : { destroyed: false },
     on(event, listener) { return req; },
     once(event, listener) { return req; },
     off(event, listener) { return req; },
