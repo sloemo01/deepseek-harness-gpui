@@ -1,6 +1,6 @@
 # VM3 integrated validation index
 
-Current validation branch: `devin/vm3-central6eebbc-ui-validation` at `2675a9da7b56bebc9de1c7531ad02a036ac1b2b1` (central26c6 integrated head, central-forward through `26c6a2164e6d1a6b3c4324738349bd3e89f5338b`).
+Current validation branch: `devin/vm3-central6eebbc-ui-validation` at `94dca89161d346718661593dcac0d0b06be36273` (central028 integrated head, central-forward through `028c2cb85`).
 Output branch: `devin/vm3-support-output`.
 
 ## Latest rolling validation waves
@@ -12,6 +12,7 @@ Output branch: `devin/vm3-support-output`.
 | `fleet40-b94d86436/fleet40-index.json` | Completed 40-lane shared/free validation fleet against central `b94d86436`: 1 pass, 38 fail, 217 embedded defects; central-baseline evidence requires recheck against validation `93fbcdf13` before implementation. |
 | `fleet42-central7ee3-b024858/integration/result.json` | Central `7ee3c571` merge integration evidence: conflict resolutions, release-build pass, fresh binary manifest, and fleet42 workflow launch. |
 | `fleet44-central26c6-2675a9d/integration/result.json` | Central `26c6a216` merge integration evidence: conflict resolutions, release-build pass, fresh binary manifest, and fleet44 workflow launch. |
+| `fleet45-central028-94dca89/integration/result.json` | Central `028c2cb85` merge integration evidence: conflict resolutions, release-build pass, fresh binary manifest, and fleet45 workflow launch. |
 
 ## Historical integrated validation index
 

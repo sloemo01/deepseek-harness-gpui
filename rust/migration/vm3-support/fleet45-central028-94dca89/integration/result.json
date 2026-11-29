@@ -1,0 +1,18 @@
+{
+  "central": "028c2cb85",
+  "created_at": "2026-11-29T06:01:45.046089+00:00",
+  "merge_resolution": [
+    "gpui Cargo.toml unioned ui-attachment with central ui-model-selection",
+    "main.rs preserved validated composer_decision permission locking and added central model picker projection using the same decision",
+    "web backend preserved validation command execution/catalog superset imports; central CommandRuntime/ScopeKey surface remained represented",
+    "sidebar terminal adopted central oracle error precedence block (semantic overlap with validation resolution)",
+    "central vm5 visual parity lanes and vm4 shell approval remediation merged forward"
+  ],
+  "status": "integrated-validated-fleet45-running",
+  "validation": {
+    "cargo_fmt": "pass",
+    "release_build": "pass: cargo build --locked --release -p dsh -p dsh-gpui -j 4 in 6m57s"
+  },
+  "validation_head": "94dca89161d346718661593dcac0d0b06be36273",
+  "workflow": "wfr-cd74feadc1274f0a927b74928dadcf66"
+}
