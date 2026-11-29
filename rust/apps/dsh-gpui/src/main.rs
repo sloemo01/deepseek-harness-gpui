@@ -2531,6 +2531,7 @@ pub(crate) struct HostBridge {
     pub(crate) backend: Option<Arc<BackendController<ProcessBackend>>>,
     pub(crate) backend_error: Option<String>,
     pub(crate) runtime: tokio::runtime::Handle,
+    http: reqwest::Client,
 }
 
 #[derive(Clone, Debug)]
@@ -3026,6 +3027,7 @@ impl NotificationRemote for NativeNotificationRemote {
             anyhow::bail!("desktop backend is unavailable");
         };
         let value = host_rpc_named(
+            &self.bridge.http,
             &backend,
             "account/getNotifications",
             json!({ "client": notification_client_metadata(locale) }),
@@ -3050,6 +3052,7 @@ impl NotificationRemote for NativeNotificationRemote {
             anyhow::bail!("desktop backend is unavailable");
         };
         let value = host_rpc_named(
+            &self.bridge.http,
             &backend,
             "account/getNotificationContent",
             json!({
@@ -3077,6 +3080,7 @@ impl NotificationRemote for NativeNotificationRemote {
             anyhow::bail!("desktop backend is unavailable");
         };
         host_rpc_named(
+            &self.bridge.http,
             &backend,
             "account/reportNotificationEvent",
             json!({
@@ -3216,8 +3220,9 @@ impl HostBridge {
             });
             return;
         };
+        let http = self.http.clone();
         self.runtime.spawn(async move {
-            let result = host_rpc(&backend, method, args).await;
+            let result = host_rpc(&http, &backend, method, args).await;
             let _ = events.send(HostEvent { method, result });
         });
     }
@@ -3230,8 +3235,9 @@ impl HostBridge {
             });
             return;
         };
+        let http = self.http.clone();
         self.runtime.spawn(async move {
-            let result = host_rpc_named(&backend, method, args).await;
+            let result = host_rpc_named(&http, &backend, method, args).await;
             let _ = events.send(HostEvent { method, result });
         });
     }
@@ -3247,9 +3253,10 @@ impl HostBridge {
             return async move { Err(HostRpcError::transport("desktop backend is unavailable")) }
                 .boxed_local();
         };
+        let http = self.http.clone();
         let task = self
             .runtime
-            .spawn(async move { host_rpc_typed(&backend, method, args).await });
+            .spawn(async move { host_rpc_typed(&http, &backend, method, args).await });
         async move {
             task.await
                 .map_err(|error| HostRpcError::transport(format!("Host task failed: {error}")))?
@@ -3268,9 +3275,10 @@ impl HostBridge {
             return async move { Err(HostRpcError::transport("desktop backend is unavailable")) }
                 .boxed_local();
         };
+        let http = self.http.clone();
         let task = self
             .runtime
-            .spawn(async move { host_rpc_named_typed(&backend, method, args).await });
+            .spawn(async move { host_rpc_named_typed(&http, &backend, method, args).await });
         async move {
             task.await
                 .map_err(|error| HostRpcError::transport(format!("Host task failed: {error}")))?
@@ -3391,8 +3399,9 @@ impl HostBridge {
         let Some(backend) = self.backend.clone() else {
             return;
         };
+        let http = self.http.clone();
         self.runtime.spawn(async move {
-            let result = host_boot_release(&backend)
+            let result = host_boot_release(&http, &backend)
                 .await
                 .map(|release| match release {
                     Some(release) => json!({
@@ -3679,6 +3688,7 @@ const BOOT_PROBE_BUDGET: usize = 1024 * 1024;
 /// publish. Errors mean the index could not be read at all; `Ok(None)` means
 /// the read Host publishes no release identity.
 async fn host_boot_release(
+    http: &reqwest::Client,
     backend: &Arc<BackendController<ProcessBackend>>,
 ) -> Result<Option<WebBootRelease>, String> {
     let (_, process_backend) = backend
@@ -3696,7 +3706,7 @@ async fn host_boot_release(
         .expect("ready receiver settled")
         .map_err(|error| error.to_string())?;
     let url = format!("{}/", ready.url.trim_end_matches('/'));
-    let response = reqwest::Client::new()
+    let response = http
         .get(url)
         .header(reqwest::header::COOKIE, ready.authentication_cookie)
         .send()
@@ -3718,11 +3728,12 @@ async fn host_boot_release(
 }
 
 async fn host_rpc(
+    http: &reqwest::Client,
     backend: &Arc<BackendController<ProcessBackend>>,
     method: &str,
     args: Vec<Value>,
 ) -> Result<Value, String> {
-    host_rpc_typed(backend, method, args)
+    host_rpc_typed(http, backend, method, args)
         .await
         .map_err(|error| error.describe())
 }
@@ -3730,11 +3741,12 @@ async fn host_rpc(
 /// Invoke a generated Remote endpoint with its required plain-object argument map.
 /// Positional arrays are retained only for legacy non-settings compatibility callers.
 async fn host_rpc_named(
+    http: &reqwest::Client,
     backend: &Arc<BackendController<ProcessBackend>>,
     method: &str,
     args: Value,
 ) -> Result<Value, String> {
-    host_rpc_named_typed(backend, method, args)
+    host_rpc_named_typed(http, backend, method, args)
         .await
         .map_err(|error| error.message)
 }
@@ -3833,29 +3845,42 @@ fn positional_rpc_args(method: &str, args: Vec<Value>) -> Result<Value, HostRpcE
 }
 
 pub(crate) async fn host_rpc_typed(
+    http: &reqwest::Client,
     backend: &Arc<BackendController<ProcessBackend>>,
     method: &str,
     args: Vec<Value>,
 ) -> Result<Value, HostRpcError> {
     let args = positional_rpc_args(method, args)?;
-    host_rpc_args_typed(backend, method, args).await
+    host_rpc_args_typed(http, backend, method, args).await
 }
 
 /// Generated Typert unary call with its exact named-argument object.
 pub(crate) async fn host_rpc_named_typed(
+    http: &reqwest::Client,
     backend: &Arc<BackendController<ProcessBackend>>,
     method: &str,
     args: Value,
 ) -> Result<Value, HostRpcError> {
-    host_rpc_args_typed(backend, method, args).await
+    host_rpc_args_typed(http, backend, method, args).await
 }
 
 async fn host_rpc_args_typed(
+    http: &reqwest::Client,
     backend: &Arc<BackendController<ProcessBackend>>,
     method: &str,
     args: Value,
 ) -> Result<Value, HostRpcError> {
     let (base_url, authentication_cookie) = host_ready_metadata(backend).await?;
+    host_rpc_http(http, &base_url, &authentication_cookie, method, args).await
+}
+
+async fn host_rpc_http(
+    http: &reqwest::Client,
+    base_url: &str,
+    authentication_cookie: &str,
+    method: &str,
+    args: Value,
+) -> Result<Value, HostRpcError> {
     let url = format!(
         "{}/api/{method}",
         base_url.trim_end_matches('/'),
@@ -3867,7 +3892,7 @@ async fn host_rpc_args_typed(
         "method": method,
         "payload": { "args": args },
     });
-    let response = reqwest::Client::new()
+    let response = http
         .post(url)
         .header(reqwest::header::COOKIE, authentication_cookie)
         .header(reqwest::header::CONTENT_TYPE, "application/json")
@@ -4110,9 +4135,10 @@ impl NativeWelcomeSettingsScope {
         let Some(backend) = bridge.backend.clone() else {
             return Err(HostRpcError::transport("desktop backend is unavailable"));
         };
+        let http = bridge.http.clone();
         bridge
             .runtime
-            .spawn(async move { host_rpc_named_typed(&backend, method, args).await })
+            .spawn(async move { host_rpc_named_typed(&http, &backend, method, args).await })
             .await
             .map_err(|error| HostRpcError::transport(format!("Host task failed: {error}")))?
     }
@@ -8368,6 +8394,7 @@ impl HarnessShell {
                             .ok_or_else(|| "desktop backend is unavailable".to_owned())?;
                         let origin = host_origin(&backend).await.map_err(|error| error.message)?;
                         host_rpc_named(
+                            &bridge.http,
                             &backend,
                             "account/startSignIn",
                             json!({
@@ -9042,10 +9069,12 @@ impl HarnessShell {
             "timestamp": chrono::Utc::now().timestamp_millis(),
             "attributes": attributes,
         });
+        let http = self.host_bridge.http.clone();
         self.host_bridge.runtime.spawn(async move {
             // Product analytics is deliberately fire-and-forget: transport failure
             // must never interrupt or backfill behind the user action.
             let _ = host_rpc_named(
+                &http,
                 &backend,
                 "productAnalytics/report",
                 json!({ "event": event }),
@@ -21149,6 +21178,7 @@ fn main() {
         backend: launch.backend(),
         backend_error: launch.backend_error(),
         runtime: launch.runtime_handle(),
+        http: reqwest::Client::new(),
     };
     // Client services (session controller, composer, streams) spawn tokio
     // tasks from synchronous gpui main-thread calls. Entering the launch
@@ -21721,6 +21751,7 @@ mod tests {
             backend: None,
             backend_error: None,
             runtime: tokio_runtime.handle().clone(),
+            http: reqwest::Client::new(),
         };
         let (view, cx) = cx.add_window_view(|window, cx| {
             HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
@@ -21742,6 +21773,7 @@ mod tests {
             backend: None,
             backend_error: None,
             runtime: tokio_runtime.handle().clone(),
+            http: reqwest::Client::new(),
         };
         let (view, cx) = cx.add_window_view(|window, cx| {
             HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
@@ -22415,6 +22447,54 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn host_rpc_reuses_the_connection_across_client_clones() {
+        use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let mut socket = BufReader::new(socket);
+            for expected in ["first", "second"] {
+                let mut line = String::new();
+                assert_ne!(socket.read_line(&mut line).await.unwrap(), 0);
+                assert_eq!(line, format!("POST /api/{expected} HTTP/1.1\r\n"));
+                let mut content_length = None;
+                loop {
+                    line.clear();
+                    assert_ne!(socket.read_line(&mut line).await.unwrap(), 0);
+                    if line == "\r\n" {
+                        break;
+                    }
+                    if let Some(value) = line.strip_prefix("content-length:") {
+                        content_length = Some(value.trim().parse().unwrap());
+                    }
+                }
+                socket.read_exact(&mut vec![0; content_length.unwrap()]).await.unwrap();
+                let body = json!({"result": {"ok": true, "value": expected}}).to_string();
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
+                    body.len()
+                );
+                socket.write_all(response.as_bytes()).await.unwrap();
+            }
+        });
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        tokio::time::timeout(Duration::from_secs(5), async {
+            for method in ["first", "second"] {
+                let http = http.clone();
+                assert_eq!(
+                    host_rpc_http(&http, &url, "test=1", method, json!({})).await.unwrap(),
+                    json!(method)
+                );
+            }
+            server.await.unwrap();
+        })
+        .await
+        .expect("both RPCs must complete on the single accepted socket");
+    }
+
+    #[tokio::test]
     async fn composer_prompt_admission_sends_registered_echo_identity_and_text() {
         let namespace = Arc::new(RecordingSessionNamespace::default());
         let session = api::Session::new(
@@ -22865,6 +22945,7 @@ mod transcript_turn_process_tests {
             backend: None,
             backend_error: None,
             runtime: tokio_runtime.handle().clone(),
+            http: reqwest::Client::new(),
         };
         let (view, cx) =
             cx.add_window_view(|window, cx| HarnessShell::new(window, cx, runtime, host_bridge));
