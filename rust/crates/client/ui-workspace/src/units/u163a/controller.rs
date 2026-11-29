@@ -15,6 +15,7 @@ use super::model::{
 use super::navigation::{
     CreateSessionRequest, RemoteFailure, SessionBackend, WorkspaceNavigationError,
 };
+use super::title_projection::projected_or_row_title;
 
 /// Workspace navigation Session backend backed by the real client catalog and
 /// reference allocator.
@@ -106,7 +107,7 @@ pub fn workspace_session_summary(
 ) -> WorkspaceSessionSummary {
     WorkspaceSessionSummary {
         id: row.id.to_string(),
-        title: row.title.clone(),
+        title: projected_or_row_title(row.title.as_ref(), row.projection_values.as_ref()),
         blank: row.blank,
         origin: match row.origin {
             Some(SessionOrigin::Subagent) => "subagent".to_owned(),

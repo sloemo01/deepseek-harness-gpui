@@ -3395,6 +3395,8 @@ dependencies = [
  "dsh-client-ui-core",
  "dsh-client-ui-open-in-app",
  "dsh-prelude",
+ "dsh-session-session-projection",
+ "dsh-session-session-title",
  "dsh-ui-prelude",
 ]
 
