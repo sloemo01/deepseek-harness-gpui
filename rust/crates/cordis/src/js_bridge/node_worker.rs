@@ -29,7 +29,7 @@ use dsh_prelude::{
     },
 };
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{BTreeMap, HashMap},
     path::PathBuf,
     process::Stdio,
     sync::{
@@ -103,10 +103,23 @@ impl WorkerProcess {
 /// process, so they are tracked in the same critical section: a worker
 /// restart always clears the activation set, mirroring what the worker
 /// itself retains.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JsWorkerActivationSnapshot {
+    pub activation_id: String,
+    pub plugin_id: String,
+    pub specifier: String,
+}
+
+#[derive(Debug, Clone)]
+struct WorkerActivation {
+    plugin_id: String,
+    specifier: String,
+}
+
 #[derive(Default)]
 struct WorkerSlot {
     worker: Option<WorkerProcess>,
-    activations: HashSet<String>,
+    activations: HashMap<String, WorkerActivation>,
     generation: u64,
 }
 
@@ -114,6 +127,7 @@ struct WorkerSlot {
 pub struct NodeJsBridge {
     config: NodeJsBridgeConfig,
     slot: Arc<Mutex<WorkerSlot>>,
+    metadata_slot: Arc<Mutex<WorkerSlot>>,
     next_id: AtomicU64,
     invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
     approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
@@ -130,6 +144,7 @@ impl NodeJsBridge {
         Self {
             config,
             slot: Arc::new(Mutex::new(WorkerSlot::default())),
+            metadata_slot: Arc::new(Mutex::new(WorkerSlot::default())),
             next_id: AtomicU64::new(1),
             invocation_hosts: Arc::new(Mutex::new(HashMap::new())),
             approval_handler: Arc::new(std::sync::Mutex::new(None)),
@@ -146,16 +161,50 @@ impl NodeJsBridge {
             .expect("js approval handler poisoned") = handler;
     }
 
+    /// Snapshot every live plugin activation retaining the compatibility worker.
+    /// Scoped preset activations share this bridge, so the report is the complete
+    /// residency set rather than only top-level composition rows.
+    pub async fn retained_activations(&self) -> Vec<JsWorkerActivationSnapshot> {
+        let mut rows = self
+            .slot
+            .lock()
+            .await
+            .activations
+            .iter()
+            .map(|(activation_id, activation)| JsWorkerActivationSnapshot {
+                activation_id: activation_id.clone(),
+                plugin_id: activation.plugin_id.clone(),
+                specifier: activation.specifier.clone(),
+            })
+            .collect::<Vec<_>>();
+        rows.sort_by(|left, right| {
+            left.plugin_id
+                .cmp(&right.plugin_id)
+                .then_with(|| left.activation_id.cmp(&right.activation_id))
+        });
+        rows
+    }
+
+    /// Retire the stateless metadata worker after a composition pass. Runtime
+    /// evaluation remains correct because evaluation and inspection carry no
+    /// cross-call state; a later request lazily spawns a fresh metadata worker.
+    pub async fn retire_metadata_worker(&self) {
+        let mut guard = self.metadata_slot.lock().await;
+        if let Some(mut worker) = guard.worker.take() {
+            worker.kill().await;
+        }
+    }
+
     /// Schedule worker teardown once the idle timeout elapses without any
     /// new request and without any live activation. Every request bumps the
     /// slot generation, so a stale reaper always observes its own generation
     /// as outdated and exits without touching the worker.
-    fn schedule_idle_reap(&self, generation: u64) {
+    fn schedule_idle_reap(&self, slot: &Arc<Mutex<WorkerSlot>>, generation: u64) {
         let timeout = self.config.worker_idle_timeout;
         if timeout.is_zero() {
             return;
         }
-        let slot = self.slot.clone();
+        let slot = slot.clone();
         tokio::spawn(async move {
             time::sleep(timeout).await;
             let mut guard = slot.lock().await;
@@ -327,13 +376,14 @@ impl NodeJsBridge {
     /// (EOF, write errors) retire the worker; per-request timeouts leave the
     /// worker alive because a slow plugin or tool body is not a transport
     /// fault.
-    async fn call_worker_with_timeout(
+    async fn call_slot_with_timeout(
         &self,
+        slot: &Arc<Mutex<WorkerSlot>>,
         method: &str,
         params: Value,
         timeout: Duration,
     ) -> Result<WorkerResponse, JsBridgeError> {
-        let mut guard = self.slot.lock().await;
+        let mut guard = slot.lock().await;
         if guard.worker.is_none() {
             guard.worker = Some(self.spawn_worker()?);
         }
@@ -373,7 +423,7 @@ impl NodeJsBridge {
         };
         if let Err(err) = write_result {
             pending.lock().await.remove(&id);
-            let mut guard = self.slot.lock().await;
+            let mut guard = slot.lock().await;
             if let Some(mut dead) = guard.worker.take() {
                 // A dead worker takes every activation it held down with it.
                 guard.activations.clear();
@@ -388,7 +438,7 @@ impl NodeJsBridge {
             Ok(Ok(frame)) => frame,
             Ok(Err(_)) => {
                 // Reader task died — the worker exited underneath us.
-                let mut guard = self.slot.lock().await;
+                let mut guard = slot.lock().await;
                 if let Some(mut dead) = guard.worker.take() {
                     guard.activations.clear();
                     dead.kill().await;
@@ -405,14 +455,34 @@ impl NodeJsBridge {
             }
         };
 
-        if matches!(method, "eval" | "inspect" | "dispose") {
-            self.schedule_idle_reap(generation);
-        }
+        self.schedule_idle_reap(slot, generation);
         serde_json::from_value::<WorkerResponse>(frame).map_err(|err| {
             JsBridgeError::RuntimeTransport {
                 message: format!("invalid response from node worker: {err}"),
             }
         })
+    }
+
+    /// Route stateless metadata work away from the activation worker.
+    ///
+    /// Oracle inspection and `!!js` evaluation are pure across calls, but a
+    /// Node module import is permanently cached by the process that performs
+    /// it. Keeping those imports in a separate ephemeral worker prevents the
+    /// inspection of inactive or soon-disposed rows from pinning their module
+    /// graphs beside the plugins that genuinely remain live.
+    async fn call_worker_with_timeout(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Duration,
+    ) -> Result<WorkerResponse, JsBridgeError> {
+        let slot = if matches!(method, "eval" | "inspect") {
+            &self.metadata_slot
+        } else {
+            &self.slot
+        };
+        self.call_slot_with_timeout(slot, method, params, timeout)
+            .await
     }
 
     async fn call_worker(
@@ -636,11 +706,13 @@ impl JsBridge for NodeJsBridge {
         // The activation id is host-generated, so mark it before the RPC. An
         // idle reaper can then never retire a worker while its activation is
         // still being installed; failure paths remove the reservation below.
-        self.slot
-            .lock()
-            .await
-            .activations
-            .insert(activation_id.clone());
+        self.slot.lock().await.activations.insert(
+            activation_id.clone(),
+            WorkerActivation {
+                plugin_id: spec.id.clone(),
+                specifier: spec.specifier.clone(),
+            },
+        );
         let response = self
             .call_worker(
                 "activate",
@@ -904,16 +976,26 @@ impl JsBridge for NodeJsBridge {
     }
 
     async fn shutdown(&self) -> Result<(), JsBridgeError> {
-        let has_worker = self.slot.lock().await.worker.is_some();
-        if !has_worker {
-            return Ok(());
+        if self.slot.lock().await.worker.is_some() {
+            let _ = self.call_worker("shutdown", json!({})).await;
         }
-        let _ = self.call_worker("shutdown", json!({})).await;
-        let mut guard = self.slot.lock().await;
-        guard.activations.clear();
-        if let Some(mut worker) = guard.worker.take() {
-            let _ = time::timeout(Duration::from_secs(5), worker.child.wait()).await;
-            worker.kill().await;
+        if self.metadata_slot.lock().await.worker.is_some() {
+            let _ = self
+                .call_slot_with_timeout(
+                    &self.metadata_slot,
+                    "shutdown",
+                    json!({}),
+                    self.config.request_timeout,
+                )
+                .await;
+        }
+        for slot in [&self.slot, &self.metadata_slot] {
+            let mut guard = slot.lock().await;
+            guard.activations.clear();
+            if let Some(mut worker) = guard.worker.take() {
+                let _ = time::timeout(Duration::from_secs(5), worker.child.wait()).await;
+                worker.kill().await;
+            }
         }
         Ok(())
     }
@@ -2707,6 +2789,10 @@ mod tests {
         bridge.slot.lock().await.worker.is_some()
     }
 
+    async fn metadata_worker_resident(bridge: &NodeJsBridge) -> bool {
+        bridge.metadata_slot.lock().await.worker.is_some()
+    }
+
     #[tokio::test]
     async fn first_party_eval_fast_path_does_not_spawn_node_worker() {
         let bridge = NodeJsBridge::new(fast_config());
@@ -2723,8 +2809,8 @@ mod tests {
             serde_json::json!("/tmp/dsh-home/sessions")
         );
         assert!(
-            !worker_resident(&bridge).await,
-            "recognized first-party deployment expressions must not spawn the Node worker"
+            !worker_resident(&bridge).await && !metadata_worker_resident(&bridge).await,
+            "recognized first-party deployment expressions must not spawn a Node worker"
         );
         bridge.shutdown().await.unwrap();
     }
@@ -2738,12 +2824,19 @@ mod tests {
             .await
             .expect("first eval");
         assert_eq!(value.into_json(), serde_json::json!(42));
-        assert!(worker_resident(&bridge).await, "worker spawned lazily");
+        assert!(
+            metadata_worker_resident(&bridge).await,
+            "metadata worker spawned lazily"
+        );
+        assert!(
+            !worker_resident(&bridge).await,
+            "stateless eval must not spawn the activation worker"
+        );
 
         time::sleep(Duration::from_millis(900)).await;
         assert!(
-            !worker_resident(&bridge).await,
-            "idle eval-only worker must be reaped"
+            !metadata_worker_resident(&bridge).await,
+            "idle eval-only metadata worker must be reaped"
         );
 
         let value = bridge
@@ -2751,6 +2844,21 @@ mod tests {
             .await
             .expect("eval after reap");
         assert_eq!(value.into_json(), serde_json::json!("respawned"));
+        bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn retire_metadata_worker_releases_inspection_residency() {
+        let bridge = NodeJsBridge::new(fast_config());
+        let scope = EvalScope::new();
+        let value = bridge
+            .eval_expression("20 + 22", &scope)
+            .await
+            .expect("eval");
+        assert_eq!(value.into_json(), serde_json::json!(42));
+        assert!(metadata_worker_resident(&bridge).await);
+        bridge.retire_metadata_worker().await;
+        assert!(!metadata_worker_resident(&bridge).await);
         bridge.shutdown().await.unwrap();
     }
 

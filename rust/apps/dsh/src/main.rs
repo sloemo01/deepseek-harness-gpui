@@ -183,6 +183,7 @@ async fn serve_web(
     let install_directory = discover_install_directory();
     let cwd = std::env::current_dir()?;
     let boot = tokio::spawn(boot_profile(RuntimeBootOptions {
+        desktop_surface: false,
         args,
         cwd,
         home,

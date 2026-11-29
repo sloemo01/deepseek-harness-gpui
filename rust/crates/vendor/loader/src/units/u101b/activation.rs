@@ -395,13 +395,61 @@ pub async fn activate_with(
     required_ids: &[String],
     providers: &[&dyn Plugin],
 ) -> Result<Booted> {
+    activate_with_bridge_ownership(
+        entries,
+        registry,
+        bridge,
+        base_scope,
+        required_ids,
+        providers,
+        true,
+    )
+    .await
+}
+
+/// Activate a scoped realm sharing a bridge owned by its parent runtime.
+/// Individual plugin disposals still retire worker activations, but scoped
+/// teardown must not kill the host-wide backend process.
+pub async fn activate_with_shared_bridge(
+    entries: Vec<Value>,
+    registry: &Registry,
+    bridge: Arc<dyn JsBridge>,
+    base_scope: EvalScope,
+    required_ids: &[String],
+    providers: &[&dyn Plugin],
+) -> Result<Booted> {
+    activate_with_bridge_ownership(
+        entries,
+        registry,
+        bridge,
+        base_scope,
+        required_ids,
+        providers,
+        false,
+    )
+    .await
+}
+
+async fn activate_with_bridge_ownership(
+    entries: Vec<Value>,
+    registry: &Registry,
+    bridge: Arc<dyn JsBridge>,
+    base_scope: EvalScope,
+    required_ids: &[String],
+    providers: &[&dyn Plugin],
+    owns_bridge: bool,
+) -> Result<Booted> {
     let rows: Vec<Row> = entries.into_iter().map(Row::parse).collect::<Result<_>>()?;
     let mut ids = HashSet::new();
     for row in &rows {
         row.validate_ids(&mut ids)?;
     }
     let mut runtime = Runtime::new();
-    let provider = JsBridgeProvider::new(bridge.clone());
+    let provider = if owns_bridge {
+        JsBridgeProvider::new(bridge.clone())
+    } else {
+        JsBridgeProvider::new_shared(bridge.clone())
+    };
     let reader = ScopeReader(OnceLock::new());
     runtime.mount(&reader).await?;
     let loader_service = LoaderService::install(flatten_loader_entries(&rows));
