@@ -1414,13 +1414,16 @@ function servicePresent(name, scopeServices, serviceNames) {
 
 function scheduleInjectCallback(pending) {
   // Fiber._reload yields once before executing a dependency body, so injection
-  // never re-enters the still-running outer apply frame.
+  // never re-enters the still-running outer apply frame. Each callback runs on
+  // the oracle fiber child (`parent.extend({ fiber })`), not the shared parent:
+  // scoped service-boundary shadows are own properties of that child and must
+  // not race with sibling injections.
   queueMicrotask(() => {
     if (pending.activation && !pending.activation.active) return;
     const previous = currentActivation;
     if (pending.activation) currentActivation = pending.activation;
     try {
-      pending.callback(pending.ctx);
+      pending.callback(Object.create(pending.ctx));
     } catch (error) {
       writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
     } finally {
@@ -3482,29 +3485,26 @@ function makeContextView(scope, effectiveEnv) {
   ctxObj.dshHomePath = dshHomePath;
   ctxObj.dshPath = dshPath;
   ctxObj.baseUrl = bridgeLoaderBaseUrl;
-  for (const [k, v] of Object.entries(services)) {
-    ctxObj[k] = v;
-  }
   const lookup = (name) => {
-    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+    // A live worker provision always wins over the sanitized projection that
+    // may have crossed the native scope earlier. Generic bridge projections
+    // are only stand-ins for native services, though: when the native service
+    // itself was published as exact serializable data, that data remains the
+    // oracle value visible to loader expressions.
+    if (serviceRegistry[name] !== undefined && serviceOwners.get(name) !== 'bridge-projection') {
+      return serviceRegistry[name];
+    }
     if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
     if (serviceNames.has(name)) return {};
     return undefined;
   };
   ctxObj.get = (name) => lookup(name);
-  // Live service projections must not be shadowed by the serializable facts
-  // copied into EvalScope. Oracle ctx properties are service lookups, so expose
-  // accessors that resolve the worker registry at each access.
-  const contextOwnProperties = new Set(['provide', 'effect', 'inject', 'plugin', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber', 'get', 'ctx', 'dshHomePath', 'dshPath', 'baseUrl']);
-  for (const name of new Set([...serviceNames, ...Object.keys(services), ...Object.keys(serviceRegistry)])) {
-    if (contextOwnProperties.has(name)) continue;
-    if (name in ctxObj && serviceRegistry[name] === undefined) continue;
-    Object.defineProperty(ctxObj, name, {
-      configurable: true,
-      enumerable: true,
-      get: () => lookup(name),
-    });
-  }
+  // Oracle service reads are proxy-resolved context properties, never own
+  // data/accessor properties on the context target. Keeping them own here
+  // would both shadow live worker provisions and break scoped service-boundary
+  // code that legitimately inspects and temporarily shadows a service on its
+  // injected child context (the oracle permits exactly that ownership rule).
   ctxObj.ctx = ctxObj;
   return { ctxObj, dshHomePath, dshPath, services, serviceNames, lookup };
 }
@@ -3519,6 +3519,19 @@ function handleEval(params) {
   hydrateBridgeLoaderEntries(scope);
   configureBridgeLoaderBaseUrl(scope);
   const { ctxObj } = makeContextView(scope, effectiveEnv);
+  const evalCtx = new Proxy(ctxObj, {
+    get(target, prop) {
+      if (typeof prop === 'string' && !(prop in target)) {
+        const resolved = target.get(prop);
+        if (resolved !== undefined) return resolved;
+      }
+      return target[prop];
+    },
+    has(target, prop) {
+      if (prop in target) return true;
+      return typeof prop === 'string' && target.get(prop) !== undefined;
+    },
+  });
   const evalScope = new Proxy(ctxObj, {
     has(target, prop) {
       if (prop === 'process' || prop === 'ctx') return true;
@@ -3527,7 +3540,7 @@ function handleEval(params) {
     },
     get(target, prop) {
       if (prop === 'process') return scopedProcess;
-      if (prop === 'ctx') return target;
+      if (prop === 'ctx') return evalCtx;
       if (prop in target) return target[prop];
       return ctxObj.get(prop);
     },
@@ -3873,14 +3886,12 @@ async function handleActivate(params) {
       providedServices[key] = sanitizeJson(value);
       serviceRegistry[key] = value;
       serviceOwners.set(key, activationId);
-      ctxObj[key] = value;
       const unpublish = () => {
         delete providedServices[key];
         if (serviceOwners.get(key) === activationId) {
           delete serviceRegistry[key];
           serviceOwners.delete(key);
         }
-        delete ctxObj[key];
       };
       registerDisposer(unpublish);
       firePendingInjects();
@@ -3980,13 +3991,11 @@ async function handleActivate(params) {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
         serviceRegistry[key] = value;
         serviceOwners.set(key, activationId);
-        ctxObj[key] = value;
         const unpublish = () => {
           if (serviceOwners.get(key) === activationId) {
             delete serviceRegistry[key];
             serviceOwners.delete(key);
           }
-          delete ctxObj[key];
         };
         childDisposerRegister(unpublish);
         firePendingInjects();
@@ -4158,10 +4167,10 @@ async function handleActivate(params) {
     [CORDIS_INTERCEPT_SYMBOL]: Object.create(null),
   });
 
-  // Service property access (ctx.tools, ctx.fs, ...) resolves the shared
-  // worker registry before the activation's static scope copies: a service
-  // provided live inside the worker must never be shadowed by the sanitized
-  // JSON projection of the same service republished through the native scope.
+  // Service property access (ctx.tools, ctx.fs, ...) follows the oracle proxy
+  // order: own context properties (including a scoped service boundary's
+  // deliberate shadow) win first, then the live worker registry, then the
+  // serializable service facts supplied in the activation scope.
   const ctxMethodNames = new Set([
     'provide', 'effect', 'inject', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber',
     'get', 'ctx', 'dshHomePath', 'dshPath',
@@ -4169,14 +4178,16 @@ async function handleActivate(params) {
   const proxiedCtx = new Proxy(pluginCtx, {
     get(target, prop) {
       if (typeof prop === 'string' && !ctxMethodNames.has(prop)) {
-        if (serviceRegistry[prop] !== undefined) return serviceRegistry[prop];
-        if (!(prop in target)) {
-          const resolved = target.get(prop);
-          if (resolved !== undefined) return resolved;
-        }
+        if (prop in target) return target[prop];
+        const resolved = target.get(prop);
+        if (resolved !== undefined) return resolved;
       }
       const value = target[prop];
       return value;
+    },
+    has(target, prop) {
+      if (prop in target) return true;
+      return typeof prop === 'string' && target.get(prop) !== undefined;
     },
   });
   serviceHostCtx = proxiedCtx;
@@ -4586,8 +4597,29 @@ async function handleInvokeWebUpgrade(params) {
   const socket = makeBridgeUpgradeSocket();
   req.socket = socket;
   const head = typeof facts?.headBase64 === 'string' ? Buffer.from(facts.headBase64, 'base64') : Buffer.alloc(0);
-  await route.handler(req, socket, head, undefined);
+  await route.handler(req, socket, head, makeBridgePeer(facts?.peer));
   return {};
+}
+
+function makeBridgePeer(facts) {
+  // The canonical native facade exposes only identity and liveness. Rehydrate
+  // exactly those facts in the oracle's object shape; do not fabricate the
+  // principal, interaction, or disposal authority that remains host-owned.
+  if (!facts || typeof facts !== 'object') return undefined;
+  const aborted = facts.signalAborted === true;
+  const signal = {
+    get aborted() { return aborted; },
+    throwIfAborted() {
+      if (aborted) throw new Error('This operation was aborted');
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() { return false; },
+  };
+  return {
+    id: typeof facts.id === 'string' ? facts.id : '',
+    signal,
+  };
 }
 
 async function handleInvokeWebRoute(params) {
@@ -4600,6 +4632,7 @@ async function handleInvokeWebRoute(params) {
   const url = typeof facts?.url === 'string' ? facts.url : '/';
   const headerList = Array.isArray(facts?.headers) ? facts.headers : [];
   const bodyBytes = typeof facts?.bodyBase64 === 'string' ? Buffer.from(facts.bodyBase64, 'base64') : undefined;
+  const peer = makeBridgePeer(facts?.peer);
   if (typeof route.resource === 'function') {
     const headers = new Headers();
     for (const [name, value] of headerList) {
@@ -4614,7 +4647,7 @@ async function handleInvokeWebRoute(params) {
       init.body = bodyBytes;
     }
     const request = new Request(url, init);
-    const response = await route.resource(request, undefined);
+    const response = await route.resource(request, peer);
     return await serializeWebRouteResponse(response);
   }
   if (typeof route.handler === 'function') {
@@ -4629,11 +4662,12 @@ async function handleInvokeWebRoute(params) {
     const { req, res, state, settled } = makeSyntheticNodeExchange(method, target, headerList, bodyBytes);
     let thrown;
     try {
-      await route.handler(req, res, undefined);
+      await route.handler(req, res, peer);
     } catch (error) {
       thrown = error;
     }
     if (thrown !== undefined) {
+      writeErr(`web route handler failed: ${thrown?.message ?? thrown}`);
       if (!state.ended) {
         // Oracle: a handler failure before headers are written is a 400
         // last-resort response; the listener-level guard owns that mapping.
