@@ -2,7 +2,7 @@
 //
 // Usage: node smoke.mjs [--url <page>] [--dir <artifact dir>] [--frames <n>]
 //                       [--screenshot <png>] [--max-growth-bytes <n>]
-//                       [--entry-url-file <path>] [--chromium <executable>]
+//                       [--entry-url-file <path>] [--chromium <executable>] [--text true]
 //
 // With --dir, serves the artifact directory over a local static server; with
 // --url, loads a page served elsewhere (for example dsh-web's /gpui/). Fails
@@ -10,7 +10,7 @@
 // boot, after first paint, and after a steady-state window of repaints.
 
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { createRequire } from "node:module";
 
@@ -50,8 +50,11 @@ async function serve(dir) {
 }
 
 const local = args.dir ? await serve(args.dir) : null;
-const url = args.url ?? local?.url;
-if (!url) throw new Error("pass --dir <artifact dir> or --url <page>");
+const target = args.url ?? local?.url;
+if (!target) throw new Error("pass --dir <artifact dir> or --url <page>");
+const textMode = args.text === "true";
+const url = new URL(target);
+if (textMode) url.search = "?gpui-text-test";
 
 const browser = await chromium.launch({
   executablePath: args.chromium,
@@ -75,6 +78,78 @@ const waitForFrames = async (frames, timeout) => {
   );
 };
 
+const setTextPage = (index) => page.evaluate((value) => new Promise((resolve) => {
+  window.dshGpui.setTextPage(value);
+  window.dshGpui.repaint();
+  requestAnimationFrame(() => requestAnimationFrame(resolve));
+}), index);
+
+async function compareTextPixels(before, after) {
+  if (before.equals(after)) return { changedPixels: 0, maxChannelDifference: 0 };
+  return page.evaluate(async ([before, after]) => {
+    async function pixels(base64) {
+      const bytes = Uint8Array.from(atob(base64), (byte) => byte.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      try {
+        const canvas = new OffscreenCanvas(image.width, image.height);
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      } finally {
+        image.close();
+      }
+    }
+    const [a, b] = await Promise.all([pixels(before), pixels(after)]);
+    let changedPixels = 0;
+    let maxChannelDifference = 0;
+    for (let offset = 0; offset < a.length; offset += 4) {
+      const difference = Math.max(
+        Math.abs(a[offset] - b[offset]),
+        Math.abs(a[offset + 1] - b[offset + 1]),
+        Math.abs(a[offset + 2] - b[offset + 2]),
+        Math.abs(a[offset + 3] - b[offset + 3]),
+      );
+      if (difference) changedPixels++;
+      maxChannelDifference = Math.max(maxChannelDifference, difference);
+    }
+    return { changedPixels, maxChannelDifference };
+  }, [before.toString("base64"), after.toString("base64")]);
+}
+
+async function exerciseAtlas() {
+  await setTextPage(0);
+  const clip = { x: 24, y: 24, width: 650, height: 150 };
+  const before = await page.screenshot({ clip });
+  const initial = await report();
+  await page.evaluate(async () => {
+    for (let index = 2; index < 98; index++) {
+      window.dshGpui.setTextPage(index);
+      window.dshGpui.repaint();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  });
+  const pressure = await report();
+  if (pressure.atlasEvictedTiles <= initial.atlasEvictedTiles) {
+    throw new Error("text pressure did not evict any atlas tiles");
+  }
+  if (pressure.atlasTextures[0] !== 4 || pressure.gpuAtlasTextureBytes > 4 * 1024 * 1024) {
+    throw new Error(`text atlas GPU cap exceeded or untested: ${pressure.gpuAtlasTextureBytes} bytes`);
+  }
+  await setTextPage(0);
+  const after = await page.screenshot({ clip });
+  const pixels = await compareTextPixels(before, after);
+  // Atlas relocation changes floating-point texture coordinates. Permit one
+  // channel step from GPU interpolation and require the glyph coverage to remain.
+  if (pixels.maxChannelDifference > 1) {
+    if (args.screenshot) {
+      await writeFile(`${args.screenshot}.before.png`, before);
+      await writeFile(`${args.screenshot}.after.png`, after);
+    }
+    throw new Error("atlas eviction changed the reference text pixels");
+  }
+  return { initial, pressure, restored: await report(), pixels };
+}
+
 let exitCode = 0;
 try {
   if (args["entry-url-file"]) {
@@ -86,7 +161,7 @@ try {
     }
     await login.dispose();
   }
-  const response = await page.goto(url);
+  const response = await page.goto(url.href);
   if (!response?.ok()) throw new Error(`GPUI page returned HTTP ${response?.status()}`);
 
   await page.waitForFunction(() => window.dshGpui, null, { timeout: 60_000 });
@@ -97,6 +172,11 @@ try {
       const { backendReady, presetsLoaded, workspacesLoaded } = JSON.parse(window.dshGpui.report());
       return backendReady && presetsLoaded && workspacesLoaded;
     }, null, { timeout: 30_000 });
+  }
+  const atlasTest = textMode ? await exerciseAtlas() : null;
+  if (textMode) {
+    if (args.screenshot) await page.screenshot({ path: args.screenshot });
+    await setTextPage(1);
   }
   await page.evaluate(() => new Promise((resolve) => {
     window.dshGpui.repaint();
@@ -111,15 +191,23 @@ try {
   }, steadyFrames);
   await waitForFrames(firstPaint.frames + steadyFrames, 5_000);
   const steady = await report();
-  if (args.screenshot) await page.screenshot({ path: args.screenshot });
+  if (args.screenshot && !textMode) await page.screenshot({ path: args.screenshot });
   const growth = steady.linearMemoryBytes - firstPaint.linearMemoryBytes;
-  console.log(JSON.stringify({ boot, firstPaint, steady, steadyGrowthBytes: growth }, null, 2));
+  console.log(JSON.stringify({ boot, atlasTest, firstPaint, steady, steadyGrowthBytes: growth }, null, 2));
   if (steady.frames < firstPaint.frames + steadyFrames) {
     console.error("FAIL: frame loop did not advance");
     exitCode = 1;
   }
   if (growth > maxGrowth) {
     console.error(`FAIL: steady-state linear memory grew ${growth} bytes (limit ${maxGrowth})`);
+    exitCode = 1;
+  }
+  if (textMode && (
+    steady.gpuBufferBytes !== firstPaint.gpuBufferBytes
+    || steady.gpuAtlasTextureBytes !== firstPaint.gpuAtlasTextureBytes
+    || steady.scratchCapacityBytes !== firstPaint.scratchCapacityBytes
+  )) {
+    console.error("FAIL: renderer allocations changed during steady-state text repaint");
     exitCode = 1;
   }
   if (errors.length) {

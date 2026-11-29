@@ -8,16 +8,9 @@ use etagere::BucketedAtlasAllocator;
 use parking_lot::Mutex;
 use std::borrow::Cow;
 
-/// Edge length of one atlas texture. Larger tiles get a texture of their own.
+/// Fixed texture dimensions and per-kind cap.
 pub(crate) const ATLAS_TEXTURE_SIZE: i32 = 1024;
-
-/// Soft ceiling on textures per kind. Allocation at the ceiling evicts
-/// least-recently-used tiles instead of creating textures.
 pub(crate) const MAX_TEXTURES_PER_KIND: usize = 4;
-
-/// Hard ceiling: textures beyond the soft ceiling are only created when every
-/// resident tile is in use by the two most recent frames.
-const HARD_MAX_TEXTURES_PER_KIND: usize = MAX_TEXTURES_PER_KIND + 2;
 
 /// Fraction of evictable tiles released per eviction pass, which amortizes the
 /// sort over many allocations.
@@ -166,10 +159,10 @@ impl WebAtlasState {
             })
     }
 
-    fn push_texture(&mut self, kind: AtlasTextureKind, min_size: Size<DevicePixels>) {
+    fn push_texture(&mut self, kind: AtlasTextureKind) {
         let size = Size {
-            width: DevicePixels(min_size.width.0.max(ATLAS_TEXTURE_SIZE)),
-            height: DevicePixels(min_size.height.0.max(ATLAS_TEXTURE_SIZE)),
+            width: DevicePixels(ATLAS_TEXTURE_SIZE),
+            height: DevicePixels(ATLAS_TEXTURE_SIZE),
         };
         let textures = &mut self.kinds[kind_index(kind)].textures;
         let id = AtlasTextureId {
@@ -220,13 +213,15 @@ impl WebAtlasState {
         kind: AtlasTextureKind,
         size: Size<DevicePixels>,
     ) -> Result<(u32, etagere::Allocation)> {
+        if size.width.0 > ATLAS_TEXTURE_SIZE || size.height.0 > ATLAS_TEXTURE_SIZE {
+            return Err(anyhow!("web atlas tile exceeds {ATLAS_TEXTURE_SIZE}px: {size:?}"));
+        }
         if let Some(found) = self.try_allocate(kind, size) {
             return Ok(found);
         }
         let texture_count = self.kinds[kind_index(kind)].textures.len();
-        let oversized = size.width.0 > ATLAS_TEXTURE_SIZE || size.height.0 > ATLAS_TEXTURE_SIZE;
-        if texture_count < MAX_TEXTURES_PER_KIND && !oversized {
-            self.push_texture(kind, size);
+        if texture_count < MAX_TEXTURES_PER_KIND {
+            self.push_texture(kind);
             return self
                 .try_allocate(kind, size)
                 .ok_or_else(|| anyhow!("fresh atlas texture rejected a {size:?} tile"));
@@ -235,13 +230,6 @@ impl WebAtlasState {
             if let Some(found) = self.try_allocate(kind, size) {
                 return Ok(found);
             }
-        }
-        if texture_count < HARD_MAX_TEXTURES_PER_KIND {
-            log::warn!("web atlas: every {kind:?} tile is in use; growing past the soft ceiling");
-            self.push_texture(kind, size);
-            return self
-                .try_allocate(kind, size)
-                .ok_or_else(|| anyhow!("fresh atlas texture rejected a {size:?} tile"));
         }
         Err(anyhow!(
             "web atlas exhausted: {texture_count} {kind:?} textures are fully referenced"

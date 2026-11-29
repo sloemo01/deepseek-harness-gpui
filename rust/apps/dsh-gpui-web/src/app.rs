@@ -91,6 +91,7 @@ struct Hero {
     workspaces: Vec<Workspace>,
     selected_workspace: Option<String>,
     workspace_open: bool,
+    text_fixture: bool,
     host_error: Option<SharedString>,
     _mux: Option<Mux>,
 }
@@ -202,6 +203,9 @@ impl Hero {
             workspaces: Vec::new(),
             selected_workspace: None,
             workspace_open: false,
+            text_fixture: web_sys::window()
+                .and_then(|window| window.location().search().ok())
+                .is_some_and(|search| search == "?gpui-text-test"),
             host_error,
             _mux: mux,
         }
@@ -399,6 +403,10 @@ impl Hero {
 
 impl Render for Hero {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.text_fixture {
+            return crate::text_fixture::screen(crate::diagnostics::TEXT_PAGE.get())
+                .into_any_element();
+        }
         let theme = cx.theme();
         let p = theme.palette;
         let typography = theme.typography.clone();
@@ -500,6 +508,7 @@ impl Render for Hero {
                         root.child(div().text_color(p.alias_state_error_primary).child(error))
                     }),
             )
+            .into_any_element()
     }
 }
 

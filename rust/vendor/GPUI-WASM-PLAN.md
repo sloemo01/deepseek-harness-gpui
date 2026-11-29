@@ -39,6 +39,9 @@ Re-apply or retire these when re-vendoring.
 | dsh-client-ui-conversation | Native-only Cordis, token-meter projection and composer-meter paths. Minimal tokio features for wasm32 | the blank hero uses shared composer geometry, draft logic and chrome without loading host projection services |
 | dsh-client-ui-agent-preset | Make the GPUI presentation unit available to wasm32 behind `gpui-wasm` | the GPUI hero shares the seat view without linking Leptos. The default `leptos-browser` feature preserves the existing Leptos callers |
 
+| gpui | Enforce four 1024×1024 textures per atlas kind, reuse the shaping and coverage buffers | keep the texture and transient glyph memory bounded under varying sizes and atlas churn |
+| dsh-gpui-web | Browser stress mode and optional Linux reference fixture use the same font assets and text layout | compare baseline placement and verify that atlas eviction preserves glyph coverage |
+
 ## Dependency-pruning map
 
 Legend: **client** compiles to wasm32 and ships in the browser artifact; **client (gated)** compiles to wasm32 after an additive `cfg(target_arch = "wasm32")` gate; **host** never compiles to wasm32 and is reached only over the wire.
@@ -64,6 +67,7 @@ The native app crate `apps/dsh-gpui` reaches 120 workspace crates. Its UI stack 
 
 | Crate group | Class | Wasm32 strategy |
 | --- | --- | --- |
+| `dsh-gpui-web-text-native` | host test fixture | optional GPUI reference binary shares test text and fonts with the browser fixture |
 | `dsh-prelude` | client (gated) | wasm32 `tokio` features `sync`, `macros`, `rt` |
 | `dsh-ui-prelude` (theme, metrics, components, composer, locale, icons, fonts) | client (gated) | depends on gpui + prelude only |
 | `dsh-client-ui-core`, `dsh-client-ui-trajectory`, `dsh-client-ui-approval`, `dsh-client-ui-attachment`, `dsh-client-ui-open-in-app`, `dsh-client-connection-trust` | client | already wasm32-clean (built by the Leptos client today) |
@@ -96,7 +100,7 @@ The native app crate `apps/dsh-gpui` reaches 120 workspace crates. Its UI stack 
 | `window.rs` | `PlatformWindow` | one window per `<canvas>`; size from `ResizeObserver` and `devicePixelRatio`; `requestAnimationFrame` drives `on_request_frame`; `draw(scene)` hands the scene to the renderer |
 | `display.rs` | `PlatformDisplay` | the browser viewport |
 | `events.rs` | DOM → `PlatformInput` | pointer, wheel (pixel/line/page deltas), keyboard with `KeyboardEvent.key`/`code` mapped to gpui `Keystroke`, IME via a hidden `<textarea>` (`compositionstart`/`update`/`end` → marked text on the input handler), focus/blur → active status |
-| `text_system.rs` | `PlatformTextSystem` | fonts registered through `add_fonts` (the app ships its fonts as assets; browsers expose no system fonts); `fontdb` for family/weight/style matching, `rustybuzz` for shaping, `ttf-parser` outlines filled into a `tiny-skia` `Mask` for glyph coverage with gpui's subpixel variants |
+| `text_system.rs` | `PlatformTextSystem` | fonts registered through `add_fonts` (the app ships its fonts as assets; browsers expose no system fonts); `fontdb` for family/weight/style matching, `rustybuzz` for shaping, `ttf-parser` outlines filled into a borrowed `tiny-skia` pixmap for glyph coverage with gpui's subpixel variants |
 | `atlas.rs` | `PlatformAtlas` | `etagere` allocator per texture kind; fixed-size textures with a hard texture-count ceiling; tiles carry a last-used frame stamp and are evicted least-recently-used when allocation fails at the ceiling, never evicting a tile used by the frame being built; pixels go straight to GPU textures via `texSubImage2D`, so atlas pixels do not live in linear memory |
 | `renderer.rs` | scene rendering | WebGL2 via `glow`: GLSL ES 3.00 ports of the quad, shadow, underline, monochrome sprite, polychrome sprite, and path shaders from `platform/blade/shaders.wgsl` / `platform/mac/shaders.metal`, instanced draws with per-instance attributes (WebGL2 has no storage buffers); instance data is written into reusable scratch `Vec`s and uploaded with `bufferSubData` from a view of linear memory |
 
@@ -108,7 +112,7 @@ The suggested first step was a canvas2d renderer. Canvas2d cannot reproduce gpui
 
 - Atlas: monochrome textures `R8`, polychrome `RGBA8`, 1024×1024 each, at most 4 per kind; LRU eviction above that. GPU-resident, not counted in wasm linear memory.
 - Render loop: per-primitive-kind scratch instance buffers are cleared, not reallocated, each frame; GPU buffers grow geometrically and are reused.
-- Glyph rasterization reuses one scratch `Mask` buffer.
+- Glyph rasterization reuses an RGBA scratch buffer and uploads only its alpha channel as each new tile. Shaping reuses a rustybuzz buffer across runs.
 - Fonts: font bytes are held once (`'static` after registration); faces are parsed lazily and cached per `FontId`.
 - Measurement: the smoke test (`apps/dsh-gpui-web/smoke`) records `WebAssembly.Memory.buffer.byteLength` after boot, after first paint, and after N frames of steady-state repaint, and fails if steady-state growth exceeds a bound. Results, with native RSS for the same surface, are recorded in `apps/dsh-gpui-web/README.md` in bytes.
 
@@ -117,7 +121,7 @@ The suggested first step was a canvas2d renderer. Canvas2d cannot reproduce gpui
 0. **Complete.** Vendored gpui + `[patch.crates-io]`; `cargo check -p gpui --target wasm32-unknown-unknown` green; this plan with the pruning map.
 1. **Complete.** Blank canvas window with the event loop running in the browser (wasm client crate, dispatcher, platform, window, rAF loop).
 2. **Complete.** The browser renders the home hero with the authenticated workspace stream and preset roster from `dsh-web`. Chromium completed 300 additional repaints with no linear-memory growth.
-3. Text rendering correct (shaping, raster, atlas eviction).
+3. **Complete.** Linux and Chromium rendered the same text fixture within one pixel at the ink bounds. The browser exercised 5,138 glyph-tile evictions at the 4,194,304-byte monochrome atlas cap and completed 300 text-heavy repaints with no linear-memory growth.
 4. Interactive composer turn end-to-end.
 
 Each milestone is committed compile-green on both wasm32 and the native host target.

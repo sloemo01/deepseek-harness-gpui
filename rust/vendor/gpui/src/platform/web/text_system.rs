@@ -36,6 +36,8 @@ struct WebTextSystemState {
     font_ids: HashMap<Font, FontId>,
     default_family: SharedString,
     path_builder: Option<tiny_skia::PathBuilder>,
+    shape_buffer: Option<rustybuzz::UnicodeBuffer>,
+    coverage_scratch: Vec<u8>,
     /// Fallback face per (character, primary face); cleared when it reaches
     /// [`FALLBACK_CACHE_LIMIT`] entries.
     fallback_cache: HashMap<(char, FontId), Option<FontId>>,
@@ -52,6 +54,8 @@ impl WebTextSystem {
             font_ids: HashMap::default(),
             default_family: DEFAULT_FAMILY.into(),
             path_builder: Some(tiny_skia::PathBuilder::new()),
+            shape_buffer: Some(rustybuzz::UnicodeBuffer::new()),
+            coverage_scratch: Vec::new(),
             fallback_cache: HashMap::default(),
         }))
     }
@@ -201,7 +205,7 @@ impl WebTextSystemState {
     }
 
     fn shape_into(
-        &self,
+        &mut self,
         text: &str,
         text_offset: usize,
         font_id: FontId,
@@ -212,7 +216,7 @@ impl WebTextSystemState {
         let loaded = &self.faces[font_id.0];
         let face = &loaded.face;
         let scale = font_size.0 / face.units_per_em() as f32;
-        let mut buffer = rustybuzz::UnicodeBuffer::new();
+        let mut buffer = self.shape_buffer.take().unwrap_or_default();
         buffer.push_str(text);
         buffer.guess_segment_properties();
         let output = rustybuzz::shape(face, &loaded.features, buffer);
@@ -229,6 +233,7 @@ impl WebTextSystemState {
             });
             x += position.x_advance as f32 * scale;
         }
+        self.shape_buffer = Some(output.clear());
         x - origin_x
     }
 
@@ -333,20 +338,30 @@ impl WebTextSystemState {
         if width <= 0 || height <= 0 {
             anyhow::bail!("glyph bounds are empty");
         }
+        let limit = super::atlas::ATLAS_TEXTURE_SIZE;
+        if width > limit || height > limit {
+            anyhow::bail!("glyph bounds exceed the atlas tile size: {width}×{height}");
+        }
         let face = &self.faces[params.font_id.0].face;
         let scale = params.font_size.0 * params.scale_factor / face.units_per_em() as f32;
         let shift_x = params.subpixel_variant.x as f32 / SUBPIXEL_VARIANTS_X as f32;
         let shift_y = params.subpixel_variant.y as f32 / SUBPIXEL_VARIANTS_Y as f32;
 
         let mut builder = OutlineBuilder(self.path_builder.take().unwrap_or_default());
-        face.outline_glyph(ttf_parser::GlyphId(params.glyph_id.0 as u16), &mut builder)
-            .context("glyph has no outline")?;
+        let outline = face.outline_glyph(ttf_parser::GlyphId(params.glyph_id.0 as u16), &mut builder);
         let path = builder.0.finish();
-        let pixels = path.as_ref().and_then(|path| {
-            let mut mask =
-                tiny_skia::Mask::new(width as u32, height as u32).expect("non-empty glyph mask");
-            // Font units are y-up; the mask is y-down with its origin at the
-            // raster bounds' top-left corner.
+        let result = (|| {
+            outline.context("glyph has no outline")?;
+            let path = path.as_ref().context("glyph outline is empty")?;
+            // Tiny-skia borrows this RGBA buffer. Reuse it for all glyph sizes
+            // and return only alpha coverage for the R8 atlas upload.
+            self.coverage_scratch.clear();
+            self.coverage_scratch.resize((width * height * 4) as usize, 0);
+            let mut target = tiny_skia::PixmapMut::from_bytes(
+                &mut self.coverage_scratch,
+                width as u32,
+                height as u32,
+            ).expect("validated glyph raster dimensions");
             let transform = tiny_skia::Transform::from_row(
                 scale,
                 0.0,
@@ -355,11 +370,13 @@ impl WebTextSystemState {
                 shift_x - bounds.origin.x.0 as f32,
                 shift_y - bounds.origin.y.0 as f32,
             );
-            mask.fill_path(path, tiny_skia::FillRule::Winding, true, transform);
-            Some(mask.data().to_vec())
-        });
+            let mut paint = tiny_skia::Paint::default();
+            paint.set_color_rgba8(255, 255, 255, 255);
+            target.fill_path(path, &paint, tiny_skia::FillRule::Winding, transform, None);
+            Ok::<_, anyhow::Error>(self.coverage_scratch.chunks_exact(4).map(|rgba| rgba[3]).collect())
+        })();
         self.path_builder = Some(path.map(tiny_skia::Path::clear).unwrap_or_default());
-        let pixels = pixels.unwrap_or_else(|| vec![0; (width * height) as usize]);
+        let pixels = result?;
         Ok((bounds.size, pixels))
     }
 }

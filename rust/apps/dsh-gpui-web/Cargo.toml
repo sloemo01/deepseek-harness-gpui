@@ -15,6 +15,18 @@ crate-type = ["rlib", "cdylib"]
 name = "dsh-gpui-web-build"
 path = "src/bin/dsh-gpui-web-build.rs"
 
+[[bin]]
+name = "dsh-gpui-web-text-native"
+path = "src/bin/dsh-gpui-web-text-native.rs"
+required-features = ["native-text-fixture"]
+
+[features]
+native-text-fixture = ["dep:gpui", "dep:woff2-patched"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+gpui = { workspace = true, optional = true }
+woff2-patched = { version = "0.4", optional = true }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook = "0.1.7"
 gpui = { workspace = true }
