@@ -826,6 +826,17 @@ pub async fn install_desktop_remote(
         });
         register(router, &endpoint, target)?;
     }
+    // `$events/result` is gateway-internal rather than dispatcher inventory:
+    // the oracle Connection intercept still routes it through the same unary
+    // carrier so an owner Client can settle forwarded approval waterfalls.
+    register(
+        router,
+        "$events/result",
+        Arc::new(GatewayEndpoint {
+            endpoint: "$events/result".into(),
+            gateway: gateway.clone(),
+        }),
+    )?;
 
     Ok(gateway)
 }
@@ -918,6 +929,101 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn desktop_unary_events_result_settles_owner_waterfall() {
+        use dsh_api_gateway::units::u001::error::RemoteFailure as GatewayFailure;
+        use dsh_api_gateway::units::u001::host_events::{
+            RemoteEventContinuation, TypertRemoteEventDispatch, TypertRemoteEventInvocation,
+            TypertRemoteEventOutcome,
+        };
+        use dsh_api_gateway::units::u001::protocol::RemoteEventHostInfo;
+        use futures::StreamExt;
+
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let gateway =
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                .await
+                .expect("desktop remote composition installs");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
+
+        let (continuation, receiver) = RemoteEventContinuation::channel();
+        let mut request = dsh_prelude::serde_json::Map::new();
+        request.insert("toolName".into(), json!("bash"));
+        request.insert("callId".into(), json!("wire-approved-call"));
+        let invocation = TypertRemoteEventInvocation {
+            event: "approval/request".into(),
+            request,
+            agent_id: "wire-agent".into(),
+            signal: None,
+            context_released: CancelToken::new(),
+            continuation,
+        };
+        let invocation = Arc::new(std::sync::Mutex::new(Some(invocation)));
+        let source = Arc::new(move |_| {
+            let invocation = invocation
+                .lock()
+                .expect("test invocation mutex poisoned")
+                .take()
+                .expect("test event source is consumed once");
+            futures::stream::once(async move {
+                Ok::<_, GatewayFailure>(TypertRemoteEventDispatch::Invocation(invocation))
+            })
+            .chain(futures::stream::pending())
+            .boxed()
+        });
+        let _registration = gateway
+            .events
+            .register_remote_events(
+                source,
+                RemoteEventHostInfo {
+                    home: root.path().display().to_string(),
+                },
+            )
+            .expect("test event source registers");
+        let mut events = gateway
+            .events
+            .open_remote_events(&json!({"args":{}}), PeerScope::owner(), CancelToken::new())
+            .expect("owner event stream opens");
+        let ready = events.next().await.expect("ready frame");
+        assert_eq!(ready["type"], "ready");
+        let client_id = ready["clientId"]
+            .as_str()
+            .expect("ready clientId")
+            .to_owned();
+        let waterfall = events.next().await.expect("waterfall frame");
+        assert_eq!(waterfall["type"], "waterfall");
+        assert_eq!(waterfall["event"], "approval/request");
+        let event_id = waterfall["eventId"].as_str().expect("eventId").to_owned();
+
+        let response = unary(
+            state,
+            "$events/result",
+            json!({
+                "clientId":client_id,
+                "eventId":event_id,
+                "outcome":{"kind":"result","value":"allowed-once"}
+            }),
+        )
+        .await;
+        assert_eq!(
+            response["result"],
+            json!({"ok":true}),
+            "oracle void $events/result succeeds without a value field: {response}"
+        );
+        let outcome = tokio::time::timeout(std::time::Duration::from_secs(2), receiver)
+            .await
+            .expect("waterfall continuation settles")
+            .expect("continuation channel remains live")
+            .expect("owner result is not a rejection");
+        assert_eq!(
+            outcome,
+            TypertRemoteEventOutcome::Result {
+                value: Some(json!("allowed-once"))
+            }
+        );
     }
 
     #[tokio::test]
@@ -1462,6 +1568,7 @@ mod tests {
                 approval_default_policy: Some("ask".into()),
             }),
             None,
+            None,
         )
         .await
         .expect("desktop remote composition installs");
@@ -1572,6 +1679,7 @@ mod tests {
             root.path(),
             Some(llm),
             default_model,
+            None,
             None,
             None,
             None,
@@ -1759,6 +1867,7 @@ mod tests {
             None,
             None,
             None,
+            None,
             Some(sink),
         )
         .await
@@ -1877,6 +1986,7 @@ mod tests {
             &mut router,
             root.path(),
             Some(llm),
+            None,
             None,
             None,
             None,
