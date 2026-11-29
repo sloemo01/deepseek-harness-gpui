@@ -7,3 +7,5 @@
 {"utc": "2026-11-29T06:42:13.450791Z", "event": "busy:{\"acquired\": false, \"owner\": \"lane=file-rwe-tools-residual\\npid=36844\\nacquired_at=2026-11-29T06:41:54Z\\n\"}"}
 {"utc": "2026-11-29T06:42:30.603657Z", "event": "busy:{\"acquired\": false, \"owner\": \"lane=stop-click-cancel-residual\\npid=87761\\nacquired_at=2026-11-29T06:42:30.526420Z\\n\"}"}
 {"utc": "2026-11-29T06:43:02.664649Z", "event": "busy:{\"acquired\": false, \"owner\": \"lane=runtime-smoke-version-preview\\npid=20173\\nacquired=2026-11-29T06:43:02.611923Z\\n\"}"}
+{"utc": "2026-11-29T07:43:15.946522Z", "event": "acquired:{\"acquired\": true, \"pid\": 4188}"}
+{"utc": "2026-11-29T07:43:16.131853Z", "event": "launch rc=0 out={\"pid\": 35145, \"launched_at\": \"2026-11-29T07:43:16.123107Z\"} err="}

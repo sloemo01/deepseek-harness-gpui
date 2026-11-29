@@ -1,0 +1,882 @@
+{
+  "started_at": "2026-11-29T07:51:47Z",
+  "checks": {
+    "session_list_available": {
+      "ok": true,
+      "value": {
+        "items": []
+      }
+    },
+    "create_smc-a-1795938710": {
+      "sessionId": "smc-a-1795938710"
+    },
+    "create_smc-b-1795938710": {
+      "sessionId": "smc-b-1795938710"
+    },
+    "projection_b_initial": {
+      "kind": "sequenced",
+      "asOfSeq": -1,
+      "values": {
+        "contextBreakdown": {
+          "systemTokens": 0,
+          "toolsTokens": 0,
+          "messageTokens": 0
+        },
+        "contextPressure": {},
+        "conversationContinuation": null,
+        "modelSelection": {
+          "lastUsed": null,
+          "next": null
+        },
+        "sessionListMetadata": {
+          "blank": true,
+          "lastPromptAt": null
+        },
+        "sessionStats": {
+          "turns": 0,
+          "steps": 0,
+          "llmMs": 0,
+          "toolMs": 0,
+          "ttftMs": 0,
+          "ttftSteps": 0,
+          "decodeMs": 0,
+          "decodeTokens": 0
+        },
+        "timeline": {
+          "trees": [],
+          "annotations": [],
+          "activeTreeId": null,
+          "reports": [],
+          "error": null
+        },
+        "title": null,
+        "todos": null,
+        "tokenUsage": {
+          "uncachedInputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0
+        },
+        "turnOutline": [],
+        "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-a"
+      }
+    },
+    "control_baselines": {
+      "first_type": "baseline",
+      "second_type": "baseline",
+      "both_baseline": true
+    },
+    "follow_snapshots": {
+      "first_type": "snapshot",
+      "second_type": "snapshot",
+      "both_snapshot": true
+    },
+    "rename_result": {
+      "title": "sync probe title",
+      "seq": 0
+    },
+    "rename_follow_events": {
+      "client1_count": 2,
+      "client2_count": 2,
+      "client1_seqs": [
+        0,
+        0
+      ],
+      "client2_seqs": [
+        0,
+        0
+      ],
+      "expected_seq": 0,
+      "exactly_once_each": false
+    },
+    "control_projection_after_rename": {
+      "client1": [
+        {
+          "type": "item",
+          "streamId": "s-45400969787b2c50",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795938710",
+            "seq": 0,
+            "changes": [
+              {
+                "key": "title",
+                "val": "sync probe title"
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-45400969787b2c50",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795938710",
+            "seq": 0,
+            "changes": [
+              {
+                "key": "title",
+                "val": "sync probe title"
+              }
+            ]
+          }
+        }
+      ],
+      "client2": [
+        {
+          "type": "item",
+          "streamId": "s-4f8fdca77c7efa80",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795938710",
+            "seq": 0,
+            "changes": [
+              {
+                "key": "title",
+                "val": "sync probe title"
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-4f8fdca77c7efa80",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795938710",
+            "seq": 0,
+            "changes": [
+              {
+                "key": "title",
+                "val": "sync probe title"
+              }
+            ]
+          }
+        }
+      ],
+      "correct_session_frames_client1": 1,
+      "wrong_session_frames_client1": 1
+    },
+    "duplicate_prompt_responses": [
+      {
+        "__exception__": "ConnectionRefusedError(61, 'Connection refused')"
+      },
+      {
+        "__exception__": "ConnectionRefusedError(61, 'Connection refused')"
+      }
+    ],
+    "duplicate_prompt_live_events": {
+      "client1_frames": [],
+      "client2_frames": [],
+      "client1_distinct_seqs": [],
+      "client2_distinct_seqs": [],
+      "exactly_one_distinct_seq": false
+    },
+    "control_projection_after_prompt": {
+      "client1": [],
+      "client2": [],
+      "correct_session_frames_client1": 0,
+      "wrong_session_frames_client1": 0
+    },
+    "duplicate_prompt_durable": {
+      "error": "ConnectionRefusedError(61, 'Connection refused')"
+    },
+    "rename_malformed": {
+      "input": "\u001b[31m  evil\n\t\u202etitle",
+      "error": "ConnectionRefusedError(61, 'Connection refused')",
+      "oracle_expected_normalized": "evil title"
+    }
+  },
+  "artifacts": {},
+  "errors": [],
+  "launch": {
+    "launched_at": "2026-11-29T07:51:47Z",
+    "ready_at": "2026-11-29T07:51:50Z",
+    "url": "http://127.0.0.1:54649",
+    "cookie_present": true
+  },
+  "status": "completed",
+  "websocket_frames": {
+    "control-1": [
+      {
+        "type": "item",
+        "streamId": "s-45400969787b2c50",
+        "value": {
+          "type": "baseline",
+          "value": {
+            "projections": {
+              "smc-a-1795938710": {
+                "asOfSeq": -1,
+                "values": {
+                  "contextBreakdown": {
+                    "systemTokens": 0,
+                    "toolsTokens": 0,
+                    "messageTokens": 0
+                  },
+                  "contextPressure": {},
+                  "conversationContinuation": null,
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "sessionStats": {
+                    "turns": 0,
+                    "steps": 0,
+                    "llmMs": 0,
+                    "toolMs": 0,
+                    "ttftMs": 0,
+                    "ttftSteps": 0,
+                    "decodeMs": 0,
+                    "decodeTokens": 0
+                  },
+                  "timeline": {
+                    "trees": [],
+                    "annotations": [],
+                    "activeTreeId": null,
+                    "reports": [],
+                    "error": null
+                  },
+                  "title": null,
+                  "todos": null,
+                  "tokenUsage": {
+                    "uncachedInputTokens": 0,
+                    "outputTokens": 0,
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0
+                  },
+                  "turnOutline": [],
+                  "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-b"
+                }
+              },
+              "smc-b-1795938710": {
+                "asOfSeq": -1,
+                "values": {
+                  "contextBreakdown": {
+                    "systemTokens": 0,
+                    "toolsTokens": 0,
+                    "messageTokens": 0
+                  },
+                  "contextPressure": {},
+                  "conversationContinuation": null,
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "sessionStats": {
+                    "turns": 0,
+                    "steps": 0,
+                    "llmMs": 0,
+                    "toolMs": 0,
+                    "ttftMs": 0,
+                    "ttftSteps": 0,
+                    "decodeMs": 0,
+                    "decodeTokens": 0
+                  },
+                  "timeline": {
+                    "trees": [],
+                    "annotations": [],
+                    "activeTreeId": null,
+                    "reports": [],
+                    "error": null
+                  },
+                  "title": null,
+                  "todos": null,
+                  "tokenUsage": {
+                    "uncachedInputTokens": 0,
+                    "outputTokens": 0,
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0
+                  },
+                  "turnOutline": [],
+                  "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-a"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-45400969787b2c50",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795938710",
+          "seq": 0,
+          "changes": [
+            {
+              "key": "title",
+              "val": "sync probe title"
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-45400969787b2c50",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795938710",
+          "seq": 0,
+          "changes": [
+            {
+              "key": "title",
+              "val": "sync probe title"
+            }
+          ]
+        }
+      }
+    ],
+    "control-2": [
+      {
+        "type": "item",
+        "streamId": "s-4f8fdca77c7efa80",
+        "value": {
+          "type": "baseline",
+          "value": {
+            "projections": {
+              "smc-a-1795938710": {
+                "asOfSeq": -1,
+                "values": {
+                  "contextBreakdown": {
+                    "systemTokens": 0,
+                    "toolsTokens": 0,
+                    "messageTokens": 0
+                  },
+                  "contextPressure": {},
+                  "conversationContinuation": null,
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "sessionStats": {
+                    "turns": 0,
+                    "steps": 0,
+                    "llmMs": 0,
+                    "toolMs": 0,
+                    "ttftMs": 0,
+                    "ttftSteps": 0,
+                    "decodeMs": 0,
+                    "decodeTokens": 0
+                  },
+                  "timeline": {
+                    "trees": [],
+                    "annotations": [],
+                    "activeTreeId": null,
+                    "reports": [],
+                    "error": null
+                  },
+                  "title": null,
+                  "todos": null,
+                  "tokenUsage": {
+                    "uncachedInputTokens": 0,
+                    "outputTokens": 0,
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0
+                  },
+                  "turnOutline": [],
+                  "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-b"
+                }
+              },
+              "smc-b-1795938710": {
+                "asOfSeq": -1,
+                "values": {
+                  "contextBreakdown": {
+                    "systemTokens": 0,
+                    "toolsTokens": 0,
+                    "messageTokens": 0
+                  },
+                  "contextPressure": {},
+                  "conversationContinuation": null,
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "sessionStats": {
+                    "turns": 0,
+                    "steps": 0,
+                    "llmMs": 0,
+                    "toolMs": 0,
+                    "ttftMs": 0,
+                    "ttftSteps": 0,
+                    "decodeMs": 0,
+                    "decodeTokens": 0
+                  },
+                  "timeline": {
+                    "trees": [],
+                    "annotations": [],
+                    "activeTreeId": null,
+                    "reports": [],
+                    "error": null
+                  },
+                  "title": null,
+                  "todos": null,
+                  "tokenUsage": {
+                    "uncachedInputTokens": 0,
+                    "outputTokens": 0,
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0
+                  },
+                  "turnOutline": [],
+                  "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-a"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-4f8fdca77c7efa80",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795938710",
+          "seq": 0,
+          "changes": [
+            {
+              "key": "title",
+              "val": "sync probe title"
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-4f8fdca77c7efa80",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795938710",
+          "seq": 0,
+          "changes": [
+            {
+              "key": "title",
+              "val": "sync probe title"
+            }
+          ]
+        }
+      }
+    ],
+    "follow-1": [
+      {
+        "type": "item",
+        "streamId": "s-b2d39c641402ab9c",
+        "value": {
+          "type": "snapshot",
+          "header": {
+            "version": 4,
+            "id": "smc-a-1795938710",
+            "createdAt": 1795938710393,
+            "cwd": "/private/tmp/sync-session-multiclient-residual-runtime/work-a",
+            "isSeeded": false
+          },
+          "cursor": -1,
+          "records": [],
+          "hasMore": false,
+          "projections": {
+            "asOfSeq": -1,
+            "values": {
+              "contextBreakdown": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              },
+              "contextPressure": {},
+              "conversationContinuation": null,
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "sessionStats": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              },
+              "timeline": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              },
+              "title": null,
+              "todos": null,
+              "tokenUsage": {
+                "uncachedInputTokens": 0,
+                "outputTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "turnOutline": [],
+              "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-b"
+            }
+          },
+          "assistantStream": {
+            "revision": 0
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-b2d39c641402ab9c",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "session/title",
+            "seq": 0,
+            "time": 1795938710411,
+            "data": {
+              "title": "sync probe title",
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-b2d39c641402ab9c",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "session/title",
+            "seq": 0,
+            "time": 1795938710411,
+            "data": {
+              "title": "sync probe title",
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "follow-2": [
+      {
+        "type": "item",
+        "streamId": "s-4a8c75b1ee67528b",
+        "value": {
+          "type": "snapshot",
+          "header": {
+            "version": 4,
+            "id": "smc-a-1795938710",
+            "createdAt": 1795938710393,
+            "cwd": "/private/tmp/sync-session-multiclient-residual-runtime/work-a",
+            "isSeeded": false
+          },
+          "cursor": -1,
+          "records": [],
+          "hasMore": false,
+          "projections": {
+            "asOfSeq": -1,
+            "values": {
+              "contextBreakdown": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              },
+              "contextPressure": {},
+              "conversationContinuation": null,
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "sessionStats": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              },
+              "timeline": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              },
+              "title": null,
+              "todos": null,
+              "tokenUsage": {
+                "uncachedInputTokens": 0,
+                "outputTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "turnOutline": [],
+              "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-b"
+            }
+          },
+          "assistantStream": {
+            "revision": 0
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-4a8c75b1ee67528b",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "session/title",
+            "seq": 0,
+            "time": 1795938710411,
+            "data": {
+              "title": "sync probe title",
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-4a8c75b1ee67528b",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "session/title",
+            "seq": 0,
+            "time": 1795938710411,
+            "data": {
+              "title": "sync probe title",
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "websocket_errors": {
+    "control-1": [
+      {
+        "time": "2026-11-29T07:51:59Z",
+        "error": "EOFError('websocket closed')"
+      },
+      {
+        "time": "2026-11-29T07:52:02Z",
+        "error": "EOFError('websocket closed')"
+      }
+    ],
+    "control-2": [
+      {
+        "time": "2026-11-29T07:51:59Z",
+        "error": "EOFError('websocket closed')"
+      },
+      {
+        "time": "2026-11-29T07:52:02Z",
+        "error": "ConnectionResetError(54, 'Connection reset by peer')"
+      }
+    ],
+    "follow-1": [
+      {
+        "time": "2026-11-29T07:52:02Z",
+        "error": "EOFError('websocket closed')"
+      }
+    ],
+    "follow-2": [
+      {
+        "time": "2026-11-29T07:52:02Z",
+        "error": "ConnectionResetError(54, 'Connection reset by peer')"
+      }
+    ]
+  },
+  "finished_at": "2026-11-29T07:52:02Z",
+  "control_log": [
+    {
+      "time": "2026-11-29T07:51:47Z",
+      "kind": "control-frame",
+      "value": {
+        "type": "starting",
+        "runId": "fc640599-2346-4176-ab9e-4a588c426fcf"
+      }
+    },
+    {
+      "time": "2026-11-29T07:51:50Z",
+      "kind": "control-frame",
+      "value": {
+        "type": "ready",
+        "url": "http://127.0.0.1:54649"
+      }
+    },
+    {
+      "time": "2026-11-29T07:51:50Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:51:50Z",
+        "endpoint": "session/list",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-cc096fa1d71e6c78\",\"result\":{\"ok\":true,\"value\":{\"items\":[]}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "items": []
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:51:50Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:51:50Z",
+        "endpoint": "session/create",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-35220e68be4b35ff\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"smc-a-1795938710\"}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "sessionId": "smc-a-1795938710"
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:51:50Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:51:50Z",
+        "endpoint": "session/create",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-e1096a126f21dd12\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"smc-b-1795938710\"}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "sessionId": "smc-b-1795938710"
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:51:50Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:51:50Z",
+        "endpoint": "session/projections",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-d1d9a9c18b3248fe\",\"result\":{\"ok\":true,\"value\":{\"kind\":\"sequenced\",\"asOfSeq\":-1,\"values\":{\"contextBreakdown\":{\"systemTokens\":0,\"toolsTokens\":0,\"messageTokens\":0},\"contextPressure\":{},\"conversationContinuation\":null,\"modelSelection\":{\"lastUsed\":null,\"next\":null},\"sessionListMetadata\":{\"blank\":true,\"lastPromptAt\":null},\"sessionStats\":{\"turns\":0,\"steps\":0,\"llmMs\":0,\"toolMs\":0,\"ttftMs\":0,\"ttftSteps\":0,\"decodeMs\":0,\"decodeTokens\":0},\"timeline\":{\"trees\":[],\"annotations\":[],\"activeTreeId\":null,\"reports\":[],\"error\":null},\"title\":null,\"todos\":null,\"tokenUsage\":{\"uncachedInputTokens\":0,\"outputTokens\":0,\"cacheReadTokens\":0,\"cacheWriteTokens\":0},\"turnOutline\":[],\"workingDirectory\":\"/private/tmp/sync-session-multiclient-residual-runtime/work-a\"}}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "kind": "sequenced",
+            "asOfSeq": -1,
+            "values": {
+              "contextBreakdown": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              },
+              "contextPressure": {},
+              "conversationContinuation": null,
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "sessionStats": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              },
+              "timeline": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              },
+              "title": null,
+              "todos": null,
+              "tokenUsage": {
+                "uncachedInputTokens": 0,
+                "outputTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "turnOutline": [],
+              "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-a"
+            }
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:51:50Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:51:50Z",
+        "endpoint": "session/rename",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-7716113ac57b9f02\",\"result\":{\"ok\":true,\"value\":{\"title\":\"sync probe title\",\"seq\":0}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "title": "sync probe title",
+            "seq": 0
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:51:59Z",
+      "kind": "unary",
+      "value": {
+        "error": "ConnectionRefusedError(61, 'Connection refused')"
+      }
+    },
+    {
+      "time": "2026-11-29T07:51:59Z",
+      "kind": "unary",
+      "value": {
+        "error": "ConnectionRefusedError(61, 'Connection refused')"
+      }
+    }
+  ]
+}
