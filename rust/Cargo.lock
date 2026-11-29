@@ -1883,6 +1883,7 @@ dependencies = [
  "dsh-interaction-permission-presets",
  "dsh-interaction-user-approval",
  "dsh-llm-llm",
+ "dsh-llm-llm-pi-ai",
  "dsh-prelude",
  "dsh-preset-agent-preset-registry",
  "dsh-settings-settings",
