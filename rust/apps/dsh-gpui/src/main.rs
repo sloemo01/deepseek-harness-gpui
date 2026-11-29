@@ -249,6 +249,7 @@ use dsh_client_ui_sidebar::units::u168a::{
     self as sidebar_shell, SidebarAction, SidebarPanelMetadata, SidebarState,
 };
 use dsh_client_ui_sidebar::units::u168b::official_entry;
+use dsh_client_ui_sidebar_browser::units::u169b::locales as browser_locales;
 use dsh_client_ui_sidebar_browser::units::u169b::{
     BrowserController, BrowserState, BrowserTabView, SharedBrowserStore,
 };
@@ -4613,6 +4614,8 @@ struct HarnessShell {
     terminal_pump_started: bool,
     browser_store: SharedBrowserStore,
     browser_views: HashMap<String, Entity<BrowserTabView>>,
+    #[cfg(target_os = "macos")]
+    browser_host: Option<reqwest::Url>,
     right_tab_menu: Option<String>,
     right_more_menu_open: bool,
     right_unpinned_guide_entries: BTreeSet<String>,
@@ -6246,6 +6249,8 @@ impl HarnessShell {
             terminal_pump_started: false,
             browser_store: Rc::new(RefCell::new(BrowserState::default())),
             browser_views: HashMap::new(),
+            #[cfg(target_os = "macos")]
+            browser_host: None,
             right_tab_menu: None,
             right_more_menu_open: false,
             right_unpinned_guide_entries: BTreeSet::new(),
@@ -13982,7 +13987,22 @@ impl HarnessShell {
     }
 
     fn open_browser_page(&mut self) -> String {
-        self.open_dock_page("browser", "Browser".into())
+        let guide_key = self
+            .active_right_tab()
+            .filter(|tab| tab.guide)
+            .map(|tab| occurrence_key(&tab));
+        let id = uuid::Uuid::new_v4().to_string();
+        let key = self.terminal_sidebar.open_content(
+            "browser",
+            Some(format!("sidebar://browser/{id}")),
+            Some(id),
+            None,
+        );
+        if let Some(guide_key) = guide_key {
+            self.terminal_sidebar.close(&guide_key);
+            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+        }
+        key
     }
 
     fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
@@ -13997,8 +14017,67 @@ impl HarnessShell {
             self.browser_store.clone(),
         );
         let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+        #[cfg(target_os = "macos")]
+        if let Some(host) = self.browser_host.clone() {
+            let shell = cx.weak_entity();
+            let source_key = key.to_owned();
+            cx.observe(&view, |_, _, cx| cx.notify()).detach();
+            view.update(cx, |view, cx| {
+                view.attach_webkit(
+                    host,
+                    move |url, cx| {
+                        let _ = shell.update(cx, |this, cx| {
+                            if this.right_tab(&source_key).is_none() {
+                                return;
+                            }
+                            let key = this.open_browser_page();
+                            this.ensure_browser_view(&key, cx)
+                                .update(cx, |view, cx| view.load_webkit_url(&url, cx));
+                            cx.notify();
+                        });
+                    },
+                    cx,
+                );
+            });
+        }
         self.browser_views.insert(key.to_owned(), view.clone());
         view
+    }
+
+    #[cfg(target_os = "macos")]
+    fn sync_browser_host(&mut self) {
+        let host = self.host_bridge.backend.as_ref().and_then(|backend| {
+            let (_, host) = backend.host()?;
+            let ready = host.process()?.ready_receiver();
+            let ready = ready.borrow();
+            reqwest::Url::parse(&ready.as_ref()?.as_ref().ok()?.url).ok()
+        });
+        if host != self.browser_host {
+            self.browser_views.clear();
+            self.browser_host = host;
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn sync_browser_visibility(&mut self, dock_visible: bool, cx: &mut Context<Self>) {
+        let visible = if dock_visible && !self.settings_state.open && self.right_tab_menu.is_none()
+        {
+            let layout = &self.terminal_sidebar.layout;
+            std::iter::once(&layout.primary)
+                .chain(layout.secondary.iter())
+                .chain(layout.floating.values())
+                .filter_map(|pane| self.right_tab_in_pane(pane))
+                .filter(|tab| tab.id == "browser")
+                .map(|tab| occurrence_key(&tab))
+                .collect::<BTreeSet<_>>()
+        } else {
+            BTreeSet::new()
+        };
+        for (key, view) in &self.browser_views {
+            view.update(cx, |view, cx| {
+                view.set_webkit_visible(visible.contains(key), cx)
+            });
+        }
     }
 
     /// Begin the oracle's inline terminal-title editor. Dockkit owns the drag
@@ -15546,6 +15625,18 @@ impl HarnessShell {
                 .and_then(|view| view.state.get_snapshot().info);
             let terminal_title = if tab.guide {
                 sidebar_copy(cx, "tab.guide.title", &[]).to_string()
+            } else if tab.id == "browser" {
+                self.browser_store
+                    .borrow()
+                    .by_tab
+                    .get(&key)
+                    .and_then(|state| {
+                        dsh_client_ui_sidebar_browser::units::u169b::current_browser_target(Some(state))
+                    })
+                    .map_or_else(
+                        || browser_locales::copy(cx.global::<Catalog>().locale(), "type.label", &[]),
+                        |target| target.title.clone(),
+                    )
             } else {
                 host_info
                     .as_ref()
@@ -16206,7 +16297,11 @@ impl HarnessShell {
                 );
             }
         } else if active_tab_kind.as_deref() == Some("browser") {
-            if let Some(key) = active_tab_key.clone() {
+            #[cfg(target_os = "macos")]
+            let ready = self.browser_host.is_some();
+            #[cfg(not(target_os = "macos"))]
+            let ready = false;
+            if let Some(key) = active_tab_key.clone().filter(|_| ready) {
                 let browser = self.ensure_browser_view(&key, cx);
                 body = body.child(browser);
             } else {
@@ -16528,6 +16623,60 @@ impl HarnessShell {
                     .child(card_text)
                     .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
             );
+            #[cfg(target_os = "macos")]
+            {
+                let locale = cx.global::<Catalog>().locale();
+                guide = guide.child(
+                    div()
+                        .id("guide-entry-browser")
+                        .flex()
+                        .items_center()
+                        .gap(px(14.0))
+                        .w(px(380.0))
+                        .max_w_full()
+                        .min_h(px(56.0))
+                        .px(px(20.0))
+                        .py(px(14.0))
+                        .overflow_hidden()
+                        .rounded(px(radius::XL))
+                        .border(px(0.5))
+                        .border_color(p.alias_border_l3)
+                        .bg(p.alias_bg_layer_1)
+                        .cursor_pointer()
+                        .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.open_browser_page();
+                            cx.notify();
+                        }))
+                        .child(guide_artwork("guide-browser", 26.0))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .min_w_0()
+                                .gap(px(3.0))
+                                .child(
+                                    div()
+                                        .text_size(px(14.0))
+                                        .line_height(px(19.6))
+                                        .truncate()
+                                        .child(browser_locales::copy(locale, "guide.title", &[])),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(11.0))
+                                        .line_height(px(15.4))
+                                        .text_color(p.alias_label_tertiary)
+                                        .truncate()
+                                        .child(browser_locales::copy(
+                                            locale,
+                                            "guide.description",
+                                            &[],
+                                        )),
+                                ),
+                        ),
+                );
+            }
             let mut more_card = div()
                 .id("guide-entry-more-tools")
                 .relative()
@@ -20624,6 +20773,8 @@ impl Render for HarnessShell {
             }
         }
         self.sync_terminal_session();
+        #[cfg(target_os = "macos")]
+        self.sync_browser_host();
         let _ = self.ensure_terminal_service(cx);
         self.ensure_terminal_watch();
         self.sync_workspace_sessions(cx);
@@ -20688,6 +20839,8 @@ impl Render for HarnessShell {
         } else {
             terminal_width
         };
+        #[cfg(target_os = "macos")]
+        self.sync_browser_visibility(terminal_draw_width > 0.0, cx);
         self.right_sidebar.update(cx, |view, _| {
             view.set_rendered_width((right_sidebar_requested > 0.0).then_some(right_sidebar_width));
         });
