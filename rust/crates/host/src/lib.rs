@@ -35,12 +35,15 @@ mod server {
         response::{IntoResponse, Response},
         routing::get,
     };
+    use base64::Engine as _;
     use dsh_client_connection_trust::{
         API_PATH, ConnectionTrustRequest, assert_trusted_authority,
         is_trusted_api_request_with_protocol,
     };
     use dsh_prelude::serde_json::{Value, json};
+    use sha1::{Digest, Sha1};
     use std::{collections::HashMap, future::Future, io, net::SocketAddr, sync::Arc};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[derive(Debug, Clone)]
     pub struct HostOptions {
@@ -144,6 +147,171 @@ mod server {
         router.with_state(state)
     }
 
+    fn header_value<'a>(headers: &'a axum::http::HeaderMap, name: &str) -> Option<&'a str> {
+        headers.get(name).and_then(|value| value.to_str().ok())
+    }
+
+    fn is_upgrade_request(headers: &axum::http::HeaderMap) -> bool {
+        header_value(headers, "upgrade").is_some()
+            && header_value(headers, "connection").is_some_and(|value| {
+                value
+                    .to_ascii_lowercase()
+                    .split(',')
+                    .any(|part| part.trim() == "upgrade")
+            })
+    }
+
+    fn websocket_accept(key: &str) -> String {
+        const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+        let mut hash = Sha1::new();
+        hash.update(key.as_bytes());
+        hash.update(GUID.as_bytes());
+        base64::engine::general_purpose::STANDARD.encode(hash.finalize())
+    }
+
+    /// Drive one hyper-upgraded byte stream. Both directions use the bounded
+    /// channels owned by `WebUpgradeSocket`; when the protocol side is slow,
+    /// this read task waits and the peer is slowed by TCP backpressure rather
+    /// than by unbounded host memory growth. Dropping the IO half is the RAII
+    /// close signal for the mirrored protocol owner.
+    async fn drive_upgraded_socket(
+        upgraded: hyper::upgrade::Upgraded,
+        io: dsh_host_webserver::units::u007c::WebUpgradeSocketIo,
+    ) {
+        let upgraded = hyper_util::rt::TokioIo::new(upgraded);
+        let (mut reader, mut writer) = tokio::io::split(upgraded);
+        let inbound = io.inbound;
+        let mut outbound = io.outbound;
+        let mut read_task = tokio::spawn(async move {
+            let mut buffer = [0_u8; 16 * 1024];
+            loop {
+                match reader.read(&mut buffer).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(read) => {
+                        if inbound.send(buffer[..read].to_vec()).await.is_err() {
+                            break;
+                        }
+                    }
+                }
+            }
+            // Dropping inbound here closes the protocol owner's read side.
+        });
+        let mut write_task = tokio::spawn(async move {
+            while let Some(command) = outbound.recv().await {
+                match command {
+                    dsh_host_webserver::units::u007c::WebUpgradeSocketCommand::Write(bytes) => {
+                        if writer.write_all(&bytes).await.is_err() {
+                            break;
+                        }
+                    }
+                    dsh_host_webserver::units::u007c::WebUpgradeSocketCommand::End => {
+                        let _ = writer.shutdown().await;
+                    }
+                    dsh_host_webserver::units::u007c::WebUpgradeSocketCommand::Destroy => break,
+                }
+            }
+            let _ = writer.shutdown().await;
+        });
+        tokio::select! {
+            _ = &mut read_task => write_task.abort(),
+            _ = &mut write_task => read_task.abort(),
+        }
+    }
+
+    /// Dispatch a socket upgrade through the webserver's exact upgrade table.
+    ///
+    /// hyper/axum owns the HTTP/1.1 101 response because it is the server
+    /// implementation. The worker-side Duplex projection consumes the oracle
+    /// ws library's duplicate response head before tunnelling, so every byte
+    /// after that head is exactly the byte stream the oracle handler writes
+    /// and reads. This preserves raw-stream upgrade transport rather than
+    /// narrowing the contract to WebSocket frames.
+    async fn handle_webserver_upgrade(
+        webserver: Arc<dsh_host_webserver::units::u007c::WebServer>,
+        mut request: Request,
+    ) -> Response {
+        let upgrade_future = hyper::upgrade::on(&mut request);
+        let (parts, _body) = request.into_parts();
+        let target = parts
+            .uri
+            .path_and_query()
+            .map(|value| value.as_str().to_owned())
+            .unwrap_or_else(|| parts.uri.path().to_owned());
+        let url = format!("http://x{target}");
+        let pathname = dsh_host_webserver::units::u007c::url_pathname(&url);
+        let Some(route) = webserver.upgrade_route(&pathname) else {
+            return axum::http::StatusCode::NOT_FOUND.into_response();
+        };
+        let mut headers = Vec::new();
+        for (name, value) in &parts.headers {
+            let Ok(value) = value.to_str() else { continue };
+            headers.push((name.as_str().to_owned(), value.to_owned()));
+        }
+        let auth_request = dsh_host_webserver::units::u007c::WebAuthRequest {
+            headers: headers.clone(),
+            method: Some(parts.method.as_str().to_owned()),
+            url: url.clone(),
+            transport: dsh_host_webserver::units::u007c::WebTransport::Upgrade,
+            signal: None,
+            socket_destroyed: false,
+        };
+        let peer = match webserver.authorize(&auth_request, &route.auth) {
+            dsh_host_webserver::units::u007c::WebAdmission::Deny { status } => {
+                let body = match status {
+                    401 => "unauthorized",
+                    503 => "authentication unavailable",
+                    _ => "forbidden",
+                };
+                return Response::builder()
+                    .status(
+                        axum::http::StatusCode::from_u16(status)
+                            .unwrap_or(axum::http::StatusCode::FORBIDDEN),
+                    )
+                    .header("cache-control", "no-store")
+                    .body(axum::body::Body::from(body))
+                    .unwrap_or_else(|_| axum::http::StatusCode::FORBIDDEN.into_response());
+            }
+            dsh_host_webserver::units::u007c::WebAdmission::Allow { peer } => peer,
+        };
+
+        let (io, socket) = dsh_host_webserver::units::u007c::web_upgrade_socket_pair();
+        let handler = route.handler.clone();
+        let invocation = dsh_host_webserver::units::u007c::WebUpgradeInvocation {
+            request: auth_request,
+            peer,
+            socket: socket.clone(),
+            head: Vec::new(),
+        };
+        tokio::spawn(async move {
+            match upgrade_future.await {
+                Ok(upgraded) => {
+                    tokio::spawn(drive_upgraded_socket(upgraded, io));
+                    handler(invocation).await;
+                }
+                Err(error) => {
+                    socket.mark_destroyed();
+                    tracing::warn!(%error, "web upgrade transport failed before socket ownership");
+                }
+            }
+        });
+
+        let upgrade_protocol = header_value(&parts.headers, "upgrade")
+            .unwrap_or("websocket")
+            .to_owned();
+        let mut builder = Response::builder()
+            .status(axum::http::StatusCode::SWITCHING_PROTOCOLS)
+            .header("connection", "upgrade")
+            .header("upgrade", upgrade_protocol.as_str());
+        if upgrade_protocol.eq_ignore_ascii_case("websocket")
+            && let Some(key) = header_value(&parts.headers, "sec-websocket-key")
+        {
+            builder = builder.header("sec-websocket-accept", websocket_accept(key));
+        }
+        builder
+            .body(axum::body::Body::empty())
+            .unwrap_or_else(|_| axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response())
+    }
+
     /// Socket dispatch for host-webserver plugin routes. The oracle's listener
     /// answers every request through the `webServer` service's tables; this
     /// fallback is the same dispatch for every path the Host-native routes do
@@ -156,6 +324,9 @@ mod server {
         let Some(webserver) = state.webserver.clone() else {
             return axum::http::StatusCode::NOT_FOUND.into_response();
         };
+        if is_upgrade_request(request.headers()) {
+            return handle_webserver_upgrade(webserver, request).await;
+        }
         let (parts, body) = request.into_parts();
         let target = parts
             .uri
