@@ -3941,7 +3941,7 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
 pub fn compose_dispatcher_with_backend_and_llm(
     backend: Arc<BrowserBackend>,
     llm: Option<Arc<LlmRuntime>>,
-    default_model: Option<dsh_core_agent_default_model::units::u041a::ModelSelection>,
+    default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
 ) -> TypertGatewayDispatcher {
     let mut dispatcher = TypertGatewayDispatcher::new();
     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
@@ -4613,43 +4613,49 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         },
     );
-    register_unary(
+    register_unary_cancellable(
         &mut dispatcher,
         "llm",
         "discoverModels",
         vec!["settingsNs", "request"],
         {
             let llm = llm.clone();
-            Arc::new(move |args, _invocation| {
+            Arc::new(move |args, invocation| {
                 let llm = llm.clone();
                 Box::pin(async move {
                     let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
                     let settings_ns = args
                         .first()
                         .and_then(Value::as_str)
-                        .filter(|value| !value.is_empty())
                         .ok_or_else(|| {
                             bad_request("llm/discoverModels requires a settings namespace")
                         })?
                         .to_owned();
-                    let request: LlmModelDiscoveryRequest = args
-                        .get(1)
-                        .cloned()
-                        .map(serde_json::from_value)
-                        .transpose()
-                        .map_err(|error| bad_request(error.to_string()))?
-                        .unwrap_or_default();
+                    let request: LlmModelDiscoveryRequest = serde_json::from_value(
+                        args.get(1)
+                            .cloned()
+                            .ok_or_else(|| bad_request("llm/discoverModels requires a request"))?,
+                    )
+                    .map_err(|error| bad_request(error.to_string()))?;
                     let base_url = request.base_url.clone();
-                    llm.discover_models(&settings_ns, request, None)
-                        .await
+                    // The forwarder is one bounded task per invocation and is aborted on
+                    // completion, so cancellation bridges cannot accumulate in the runtime.
+                    let (signal, bridge) = bridged_tokio_cancellation(&invocation.signal);
+                    let discovered = llm
+                        .discover_models(&settings_ns, request, Some(signal))
+                        .await;
+                    bridge.abort();
+                    discovered
                         .map_err(|error| {
+                            let mut details = serde_json::Map::new();
+                            details.insert("settingsNs".into(), json!(settings_ns));
+                            if let Some(base_url) = base_url {
+                                details.insert("baseURL".into(), json!(base_url));
+                            }
                             RemoteFailure::with_details(
                                 "llm/model-discovery-rejected",
                                 error.failure.message,
-                                json!({"settingsNs": settings_ns, "baseURL": base_url})
-                                    .as_object()
-                                    .expect("details object")
-                                    .clone(),
+                                details,
                             )
                         })
                         .and_then(|models| encode(models))
@@ -4666,7 +4672,8 @@ pub fn compose_dispatcher_with_backend_and_llm(
             Box::pin(async move {
                 let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
                 let default_model = default_model
-                    .ok_or_else(|| internal("agent default model service is unavailable"))?;
+                    .ok_or_else(|| internal("agent default model service is unavailable"))?
+                    .current_selection();
                 let default = ModelSelection {
                     provider: default_model.provider,
                     model: default_model.model,
@@ -6810,6 +6817,181 @@ mod tests {
                 .count(),
             1
         );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    struct CatalogAdapter;
+
+    #[async_trait]
+    impl dsh_llm_llm::units::u085c::runtime::LlmAdapter for CatalogAdapter {
+        fn provider_info(
+            &self,
+            provider: &str,
+        ) -> dsh_llm_llm::units::u085b::types::LlmProviderInfo {
+            dsh_llm_llm::units::u085b::types::LlmProviderInfo {
+                id: provider.to_owned(),
+                name: "Fixture provider".into(),
+            }
+        }
+
+        async fn list_models(
+            &self,
+            provider: &str,
+        ) -> Result<
+            Vec<dsh_llm_llm::units::u085b::types::LlmModelInfo>,
+            dsh_llm_llm::units::u085c::error::LlmError,
+        > {
+            Ok(vec![dsh_llm_llm::units::u085b::types::LlmModelInfo {
+                provider: provider.to_owned(),
+                id: "fixture-model".into(),
+                name: "Fixture model".into(),
+                description: Some("Catalog fixture".into()),
+                input_modalities: None,
+                badge: Some(dsh_llm_llm::units::u085b::types::LlmModelBadge {
+                    text: dsh_llm_llm::units::u085b::types::LocalizedText::Literal(
+                        "fixture".into(),
+                    ),
+                    tone: dsh_llm_llm::units::u085b::types::LlmModelBadgeTone::Info,
+                }),
+            }])
+        }
+
+        fn stream(
+            &self,
+            _options: dsh_llm_llm::units::u085b::types::GenerateOptions,
+        ) -> dsh_llm_llm::units::u085c::runtime::LlmStream {
+            panic!("catalog test never streams")
+        }
+    }
+
+    #[tokio::test]
+    async fn model_catalog_reads_live_default_and_projects_real_provider_data() {
+        let root = labeled_root("model-catalog-live-default");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let llm = Arc::new(LlmRuntime::new());
+        let adapter_handle = llm
+            .register_adapter(&["fixture".into()], Arc::new(CatalogAdapter))
+            .expect("fixture adapter registers");
+        let default_model = Arc::new(
+            dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig::new(
+                "fixture", "alpha", None, None,
+            )
+            .expect("default model is valid"),
+        );
+        let dispatcher = compose_dispatcher_with_backend_and_llm(
+            backend,
+            Some(llm),
+            Some(default_model.clone()),
+        );
+
+        let first = invoke(&dispatcher, "session", "modelCatalog", json!({}))
+            .await
+            .expect("first catalog succeeds");
+        assert_eq!(first["default"]["model"], json!("alpha"));
+        assert_eq!(first["routableProviders"], json!(["fixture"]));
+        assert_eq!(first["groups"][0]["name"], json!("Fixture provider"));
+        assert_eq!(
+            first["groups"][0]["models"][0]["id"],
+            json!("fixture-model")
+        );
+        assert_eq!(
+            first["groups"][0]["models"][0]["badge"]["tone"],
+            json!("info")
+        );
+
+        default_model
+            .apply_volatile(dsh_core_agent_default_model::units::u041a::ModelSelection {
+                provider: "fixture".into(),
+                model: "beta".into(),
+                reasoning_effort: Some("high".into()),
+            })
+            .expect("volatile default updates");
+        let second = invoke(&dispatcher, "session", "modelCatalog", json!({}))
+            .await
+            .expect("second catalog succeeds");
+        assert_eq!(second["default"]["model"], json!("beta"));
+        assert_eq!(second["default"]["reasoningEffort"], json!("high"));
+
+        drop(adapter_handle);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn discover_models_bridges_cancellation_and_uses_oracle_error_details() {
+        let root = labeled_root("model-catalog-discovery");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let llm = Arc::new(LlmRuntime::new());
+        let saw_cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let discover: dsh_llm_llm::units::u085c::runtime::ModelDiscoveryFn = {
+            let saw_cancelled = saw_cancelled.clone();
+            Arc::new(move |_request, signal| {
+                let saw_cancelled = saw_cancelled.clone();
+                Box::pin(async move {
+                    saw_cancelled.store(
+                        signal
+                            .as_ref()
+                            .map(|signal| signal.is_cancelled())
+                            .unwrap_or(false),
+                        Ordering::SeqCst,
+                    );
+                    Err(dsh_llm_llm::units::u085c::error::LlmError::new(
+                        "discovery exploded",
+                        "DISCOVERY",
+                    ))
+                })
+            })
+        };
+        let discovery_handle = llm
+            .register_model_discovery("fixture-settings", discover)
+            .expect("discovery registers");
+        let dispatcher = compose_dispatcher_with_backend_and_llm(backend, Some(llm), None);
+
+        let without_base_url = dispatcher
+            .invoke(InvokeRemoteRequest {
+                namespace: "llm".into(),
+                method: "discoverModels".into(),
+                args: object(json!({
+                    "settingsNs": "fixture-settings",
+                    "request": {"provider": "fixture"}
+                })),
+                uplink_window: None,
+                peer: PeerScope::owner(),
+                signal: Some(dsh_api_gateway::units::u001::types::CancelToken::cancelled(
+                    "test cancellation",
+                )),
+            })
+            .await
+            .expect_err("discovery failure is projected");
+        assert!(saw_cancelled.load(Ordering::SeqCst));
+        assert_eq!(without_base_url.code, "llm/model-discovery-rejected");
+        assert_eq!(
+            without_base_url.details,
+            object(json!({"settingsNs": "fixture-settings"}))
+        );
+
+        let with_base_url = dispatcher
+            .invoke(InvokeRemoteRequest {
+                namespace: "llm".into(),
+                method: "discoverModels".into(),
+                args: object(json!({
+                    "settingsNs": "fixture-settings",
+                    "request": {"baseURL": "https://fixture.example/v1"}
+                })),
+                uplink_window: None,
+                peer: PeerScope::owner(),
+                signal: None,
+            })
+            .await
+            .expect_err("discovery failure is projected");
+        assert_eq!(
+            with_base_url.details,
+            object(json!({
+                "settingsNs": "fixture-settings",
+                "baseURL": "https://fixture.example/v1"
+            }))
+        );
+
+        drop(discovery_handle);
         std::fs::remove_dir_all(root).unwrap();
     }
 }
