@@ -29,6 +29,7 @@ dsh-core = { path = "../../crates/core" }
 dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
 dsh-core-session = { path = "../../crates/core/session" }
 dsh-core-tools = { path = "../../crates/core/tools" }
+dsh-preset-agent-preset-registry = { path = "../../crates/preset/agent-preset-registry" }
 dsh-feedback-message-feedback = { path = "../../crates/feedback/message-feedback" }
 dsh-cordis = { path = "../../crates/cordis" }
 dsh-llm-llm = { path = "../../crates/llm/llm" }

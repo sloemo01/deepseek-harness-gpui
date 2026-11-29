@@ -1932,10 +1932,10 @@ impl ToolResolver for CanonicalToolResolver {
         if signal.cause().is_some() {
             return Err(failure("ABORTED", "tool admission was cancelled"));
         }
-        let tool_set = self.registry.resolve_for_agent(&self.agent);
-        let definitions = self
-            .registry
-            .definitions(Some(self.agent.scope_key()))
+        let scope = Some(self.agent.scope_key());
+        let visible = self.registry.definitions(scope);
+        let tool_set = ResolvedToolSet::for_owner(visible.iter().cloned(), scope);
+        let definitions = visible
             .iter()
             .map(|definition| {
                 let schema = definition.schema();

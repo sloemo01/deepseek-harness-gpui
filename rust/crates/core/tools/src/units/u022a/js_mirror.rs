@@ -588,6 +588,10 @@ import nodePath from 'node:path';
 export const name = 'surface-tool';
 export const inject = ['tools', 'workingDirectory'];
 export function apply(ctx) {
+  const legacy = ctx.isolate('workingDirectory');
+  legacy.provide('workingDirectory', {
+    ensure(agent) { agent.ctx.fiber.assertActive(); },
+  });
   ctx.tools.register({
     name: 'surface_write',
     description: 'Write-like tool proving the oracle execution surface.',
@@ -604,6 +608,8 @@ export function apply(ctx) {
     },
     async execute(args, exec) {
       const ensured = await ctx.workingDirectory.ensure(exec.agent, exec.signal);
+      const throughLegacy = await legacy.workingDirectory.ensure(exec.agent, exec.signal);
+      if (throughLegacy !== ensured) throw new Error('legacy directory bypassed native agent');
       const target = nodePath.resolve(ensured, args.filePath);
       await nodeFs.writeFile(target, args.content, 'utf8');
       ctx.emit('fs/observed', { targetKey: target, displayPath: target }, { kind: 'present', version: 'v1' }, exec);

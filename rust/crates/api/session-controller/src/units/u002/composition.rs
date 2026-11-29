@@ -24,6 +24,7 @@ use dsh_prelude::async_trait;
 use dsh_prelude::serde::Serialize;
 use dsh_prelude::serde::de::DeserializeOwned;
 use dsh_prelude::serde_json::{Value, json};
+use dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry;
 
 use crate::units::u002::agent::{AgentPresetRegistryFacade, ApiSessionAgentController};
 use crate::units::u002::catalog::LlmRegistryFacade;
@@ -35,6 +36,7 @@ use crate::units::u002::commands::{
 use crate::units::u002::composer::TurnCompositionServices;
 use crate::units::u002::error::{RemoteError, RemoteResult};
 use crate::units::u002::live::{DefaultModelProvider, LiveAgentHost, MaterializedSessionProvider};
+use crate::units::u002::presets::LiveAgentPresetRegistryFacade;
 use crate::units::u003::host::{PromptSource, PromptSourceKind, SessionCommandPort};
 use crate::units::u003::wire as u3;
 use crate::units::u003::wire::RemoteFailure as HostFailure;
@@ -245,6 +247,13 @@ impl NativeSessionComposition {
     /// creates carries the production turn composer, so prompts admitted
     /// through the port drive real composed turns.
     pub fn compose(services: NativeSessionServices) -> Self {
+        Self::compose_with_live_presets(services, None)
+    }
+
+    pub fn compose_with_live_presets(
+        mut services: NativeSessionServices,
+        live_presets: Option<Arc<AgentPresetRegistry>>,
+    ) -> Self {
         let host = if let Some(persistence) = services.persistence {
             LiveAgentHost::with_persistence_runtime(
                 persistence,
@@ -260,6 +269,14 @@ impl NativeSessionComposition {
             )
         }
         .with_turn_composition(services.turn_composition);
+        let host = match live_presets {
+            Some(registry) => {
+                let facade = LiveAgentPresetRegistryFacade::new(registry, &host.live_registry());
+                services.presets = Some(facade.clone());
+                host.with_presets(facade)
+            }
+            None => host,
+        };
         let agents = Arc::new(ApiSessionAgentController::new(
             Arc::new(host.clone()),
             services.presets,

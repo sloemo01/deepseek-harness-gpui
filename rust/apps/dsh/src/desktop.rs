@@ -10,6 +10,7 @@ use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_host::{
     HostOptions, HostState,
     authentication::DesktopAdmission,
@@ -182,15 +183,24 @@ pub async fn run(
         .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
         dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
     );
-    let gateway = match install_desktop_remote(
-        &mut router,
-        &backend_state_root,
-        llm_runtime,
-        default_model,
-        agent_presets,
-        permission_presets,
-        plugin_manager,
-    )
+    let gateway = match async {
+        let tools = runtime
+            .booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+        install_desktop_remote(
+            &mut router,
+            &backend_state_root,
+            llm_runtime,
+            default_model,
+            agent_presets,
+            permission_presets,
+            plugin_manager,
+            Some(tools),
+        )
+        .await
+    }
     .await
     {
         Ok(gateway) => gateway,
