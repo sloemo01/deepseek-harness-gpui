@@ -85,7 +85,7 @@ use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
 use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
-use dsh_core_session::units::u023a::{SessionEventInput, SessionEventPublication};
+use dsh_core_session::units::u023a::{LiveSession, SessionEventInput, SessionEventPublication};
 use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
 use dsh_core_tools::units::u022b::{ContentBlock, DefineToolOptions, HarnessError, define_tool};
 use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
@@ -468,7 +468,9 @@ fn event(kind: &str, seq: u64, data: Value) -> Result<EventEnvelope, RemoteFailu
     })
 }
 
-fn workspace_view(workspace: &dsh_workspace_workspace::units::u036b::Workspace) -> WorkspaceView {
+pub(crate) fn workspace_view(
+    workspace: &dsh_workspace_workspace::units::u036b::Workspace,
+) -> WorkspaceView {
     WorkspaceView {
         workspace_id: workspace.id.as_str().to_owned(),
         path: workspace.path(),
@@ -2470,6 +2472,7 @@ pub struct BrowserBackend {
     /// never advertises a model the turn pipeline cannot serve.
     model_route: crate::command_plane::ComposedModelRoute,
     _session_event_fanout: SessionEventFanoutRuntime,
+    remote_events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
     account: AccountBackend,
     settings: SettingsBackend,
     shortcuts: BrowserShortcutsBackend,
@@ -2862,6 +2865,17 @@ impl BrowserBackend {
             provider: default_model.provider.clone(),
             model: default_model.model.clone(),
         };
+        let workspace_attachment_events = workspace_events.clone();
+        let workspace_attachment_observer = Arc::new(
+            move |workspace: &dsh_workspace_workspace::units::u036b::Workspace| {
+                // Command-plane attachments commit inside canonical fork/create
+                // operations. Emit at that commit point so every follow client
+                // receives membership invalidation independently of the caller.
+                let _ = workspace_attachment_events.send(WorkspaceFollowFrame::Upsert {
+                    workspace: Box::new(workspace_view(workspace)),
+                });
+            },
+        );
         let (services, shared) = crate::command_plane::command_plane_services(
             workspace.clone(),
             projections.clone(),
@@ -2874,6 +2888,7 @@ impl BrowserBackend {
                 api_key_resolver,
             ),
             model_route.clone(),
+            workspace_attachment_observer,
             cwd.clone(),
         );
         runtime.install_projection_runtime(projections.clone());
@@ -2922,6 +2937,7 @@ impl BrowserBackend {
             _session_event_fanout: SessionEventFanoutRuntime {
                 runtime: Some(session_event_fanout_runtime),
             },
+            remote_events: Arc::new(SyncMutex::new(None)),
             account,
             settings,
             shortcuts,
@@ -2932,6 +2948,45 @@ impl BrowserBackend {
             _legacy_runtime: legacy_runtime,
         });
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+        let status_backend = Arc::downgrade(&backend);
+        backend
+            .agent_host
+            .observe_agent_status(move |session_id, running| {
+                if let Some(backend) = status_backend.upgrade() {
+                    backend.publish_remote_event(
+                        "api-session/status",
+                        vec![json!(session_id), json!(running)],
+                    );
+                }
+            });
+        let created_backend = Arc::downgrade(&backend);
+        backend
+            .agent_host
+            .observe_agent_session_created(move |session| {
+                if let Some(backend) = created_backend.upgrade() {
+                    backend.remember_stored_header(&session.header());
+                    backend.publish_session_added(session);
+                }
+            });
+        let activity_events = backend.remote_events.clone();
+        backend
+            .agent_host
+            .observe_session_events(move |session, event| {
+                if event.kind == "user/message"
+                    && event
+                        .data
+                        .get("source")
+                        .and_then(|source| source.get("kind"))
+                        .and_then(Value::as_str)
+                        == Some("user")
+                {
+                    Self::publish_remote_event_through(
+                        &activity_events,
+                        "api-session/activity",
+                        vec![json!(session.id().as_str()), json!(event.time)],
+                    );
+                }
+            });
         Ok(backend)
     }
 
@@ -2989,13 +3044,34 @@ impl BrowserBackend {
         )
     }
 
-    /// Forward committed settings and credential revisions through the Host's
-    /// Remote event owner. Both projections keep no subscriber task or cache:
-    /// settings publishes at its commit point, while credential writes forward
-    /// the store events observed by their serialized write generation.
+    /// Forward committed settings, credential, and Session-list revisions
+    /// through the Host's Remote event owner. The broker fan-out is bounded by
+    /// connected peers; this backend retains only the optional owner handle.
     pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
+        *self.remote_events.lock().expect("remote events poisoned") = Some(broker.clone());
         self.settings.set_event_broker(broker.clone());
         self.credentials.set_event_broker(broker);
+    }
+
+    fn publish_remote_event(&self, event: &str, args: Vec<Value>) {
+        if let Some(broker) = self
+            .remote_events
+            .lock()
+            .expect("remote events poisoned")
+            .as_ref()
+        {
+            broker.publish_notification(event, args);
+        }
+    }
+
+    fn publish_remote_event_through(
+        events: &Arc<SyncMutex<Option<RemoteEventBroker>>>,
+        event: &str,
+        args: Vec<Value>,
+    ) {
+        if let Some(broker) = events.lock().expect("remote events poisoned").as_ref() {
+            broker.publish_notification(event, args);
+        }
     }
 
     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
@@ -3156,6 +3232,40 @@ impl BrowserBackend {
     // Session-event forwarding is installed once at the store/event-plane seam
     // during backend construction. Endpoint code deliberately has no second
     // forwarding path that could duplicate or miss commits.
+
+    fn summary_for_live_session(&self, session: &LiveSession) -> SessionSummary {
+        let header = session.header();
+        let events = session.events();
+        let updated_at = events
+            .last()
+            .map(|event| event.time)
+            .unwrap_or(header.created_at as i64);
+        let events = Arc::new(events);
+        let facade = self.projection_facade(header.id.as_str(), &header, events.clone());
+        SessionSummary {
+            agent_available: true,
+            format_status: None,
+            session_id: header.id.as_str().into(),
+            updated_at,
+            running: CommandAgentResolver::live_agent(&self.agent_host, header.id.as_str())
+                .is_some_and(|agent| agent.status() == "running"),
+            blank: !events.iter().any(|event| event.kind == "turn/start"),
+            parent_session_id: header.parent_session.as_ref().map(|id| id.as_str().into()),
+            origin: header
+                .origin
+                .map(|_| dsh_api_session_controller::units::u003::wire::SessionOrigin::Subagent),
+            cwd: header.cwd.clone(),
+            projections: self.projection_hints(&facade),
+        }
+    }
+
+    fn publish_session_added(&self, session: &LiveSession) {
+        let summary = self.summary_for_live_session(session);
+        self.publish_remote_event(
+            "api-session/added",
+            vec![serde_json::to_value(summary).unwrap_or(Value::Null)],
+        );
+    }
 
     fn remember_stored_header(&self, header: &CoreSessionHeader) {
         // The startup stored list comes from durable persistence. Newly created
@@ -4363,6 +4473,10 @@ impl BrowserBackend {
                 .await
                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
             self.remember_stored_header(&header);
+            // Oracle order: the Session summary becomes remotely visible before
+            // workspace membership is upserted, so every client's invalidation
+            // observes creation before attachment.
+            self.publish_session_added(&session);
         }
 
         if let Some(workspace) = &workspace {
@@ -6537,6 +6651,32 @@ mod tests {
             "NVIDIA_NIM_API_KEY is required"
         );
         let (backend, session_id, root) = backend_with_session().await;
+        let broker = RemoteEventBroker::new(None);
+        backend.install_settings_event_broker(broker.clone());
+        let _source = broker
+            .register_remote_events(
+                Arc::new(|_| {
+                    futures::stream::pending::<
+                        Result<_, dsh_api_gateway::units::u001::error::RemoteFailure>,
+                    >()
+                    .boxed()
+                }),
+                dsh_api_gateway::units::u001::protocol::RemoteEventHostInfo {
+                    home: root.display().to_string(),
+                },
+            )
+            .expect("test event source registers");
+        let mut remote_events = broker
+            .open_remote_events(
+                &json!({"args":{}}),
+                PeerScope::owner(),
+                dsh_api_gateway::units::u001::types::CancelToken::new(),
+            )
+            .expect("owner event stream opens");
+        assert_eq!(
+            remote_events.next().await.expect("ready frame")["type"],
+            "ready"
+        );
         backend.session_prompt(SessionPromptRequest {
             request_id: "request-nim-bash-tool".into(), session_id: session_id.as_str().into(),
             mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
@@ -6583,6 +6723,42 @@ mod tests {
             }
             tokio::time::sleep(std::time::Duration::from_millis(250)).await;
         }
+        let (saw_running, saw_completed, saw_activity) =
+            tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                let mut saw_running = false;
+                let mut saw_completed = false;
+                let mut saw_activity = false;
+                while !(saw_running && saw_completed && saw_activity) {
+                    let frame = remote_events.next().await.expect("remote event frame");
+                    match frame.get("event").and_then(Value::as_str) {
+                        Some("api-session/status")
+                            if frame["args"][0] == json!(session_id.as_str())
+                                && frame["args"][1] == json!(true) =>
+                        {
+                            saw_running = true;
+                        }
+                        Some("api-session/status")
+                            if frame["args"][0] == json!(session_id.as_str())
+                                && frame["args"][1] == json!(false) =>
+                        {
+                            saw_completed = true;
+                        }
+                        Some("api-session/activity")
+                            if frame["args"][0] == json!(session_id.as_str()) =>
+                        {
+                            saw_activity = true;
+                        }
+                        _ => {}
+                    }
+                }
+                (saw_running, saw_completed, saw_activity)
+            })
+            .await
+            .expect("live turn publishes status and activity invalidations");
+        assert_eq!(
+            (saw_running, saw_completed, saw_activity),
+            (true, true, true)
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -7040,6 +7216,155 @@ mod tests {
                 .any(|row| row["id"] == terminal_id)
         );
 
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn session_create_publishes_added_before_workspace_attachment() {
+        use futures::StreamExt;
+
+        let root = test_root();
+        let project = root.join("project");
+        std::fs::create_dir_all(&project).expect("project directory");
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let broker = RemoteEventBroker::new(None);
+        backend.install_settings_event_broker(broker.clone());
+        let _source = broker
+            .register_remote_events(
+                Arc::new(|_| {
+                    futures::stream::pending::<
+                        Result<_, dsh_api_gateway::units::u001::error::RemoteFailure>,
+                    >()
+                    .boxed()
+                }),
+                dsh_api_gateway::units::u001::protocol::RemoteEventHostInfo {
+                    home: root.display().to_string(),
+                },
+            )
+            .expect("test event source registers");
+        let mut events = broker
+            .open_remote_events(
+                &json!({"args":{}}),
+                PeerScope::owner(),
+                dsh_api_gateway::units::u001::types::CancelToken::new(),
+            )
+            .expect("owner event stream opens");
+        assert_eq!(events.next().await.expect("ready frame")["type"], "ready");
+        let workspace = backend
+            .workspace_create(WorkspaceCreateRequest {
+                path: project.display().to_string(),
+            })
+            .await
+            .expect("create workspace");
+        let workspace_id = workspace["workspace"]["workspaceId"]
+            .as_str()
+            .expect("workspace id")
+            .to_owned();
+        let mut workspace_frames = backend.workspace_events.subscribe();
+        while workspace_frames.try_recv().is_ok() {}
+
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: Some(workspace_id.as_str().into()),
+                cwd: None,
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create workspace session");
+        let session_id = created["sessionId"]
+            .as_str()
+            .expect("created session id")
+            .to_owned();
+
+        let added = tokio::time::timeout(std::time::Duration::from_secs(1), async {
+            loop {
+                let frame = events.next().await.expect("remote event frame");
+                if frame.get("event").and_then(Value::as_str) == Some("api-session/added") {
+                    return frame;
+                }
+            }
+        })
+        .await
+        .expect("session creation publishes api-session/added to every remote client");
+        assert_eq!(added["args"][0]["sessionId"], json!(session_id.as_str()));
+        let workspace_frame = workspace_frames
+            .try_recv()
+            .expect("workspace attachment publishes an upsert");
+        let encoded = serde_json::to_value(workspace_frame).expect("workspace frame json");
+        let upsert = encoded
+            .get("workspace")
+            .or_else(|| encoded.get("value"))
+            .expect("upsert frame payload");
+        assert_eq!(upsert["workspaceId"], json!(workspace_id));
+        assert!(
+            upsert["sessionIds"]
+                .as_array()
+                .expect("session ids")
+                .iter()
+                .any(|id| id.as_str() == Some(session_id.as_str())),
+            "workspace upsert must carry the newly attached session"
+        );
+
+        backend
+            .append_events(
+                &session_id,
+                vec![
+                    event("turn/start", 0, json!({"turn": 1})).expect("turn start"),
+                    event(
+                        "turn/end",
+                        1,
+                        json!({"turn":1,"reason":{"kind":"completed"}}),
+                    )
+                    .expect("turn end"),
+                ],
+            )
+            .await
+            .expect("complete one turn before fork");
+        let forked = backend
+            .session_fork(SessionForkRequest {
+                session_id: session_id.as_str().into(),
+                at_seq: None,
+                allow_migration: None,
+            })
+            .await
+            .expect("fork workspace session");
+        let child_id = forked["sessionId"].as_str().expect("fork id").to_owned();
+        let fork_added = tokio::time::timeout(std::time::Duration::from_secs(1), async {
+            loop {
+                let frame = events.next().await.expect("remote event frame");
+                if frame.get("event").and_then(Value::as_str) == Some("api-session/added")
+                    && frame["args"][0]["sessionId"] == json!(child_id.clone())
+                {
+                    return frame;
+                }
+            }
+        })
+        .await
+        .expect("fork publishes api-session/added to every remote client");
+        assert_eq!(fork_added["args"][0]["sessionId"], json!(child_id));
+        let fork_workspace_frame = tokio::time::timeout(std::time::Duration::from_secs(1), async {
+            loop {
+                match workspace_frames.recv().await {
+                    Ok(frame) => {
+                        let encoded = serde_json::to_value(frame).expect("workspace frame json");
+                        let upsert = encoded
+                            .get("workspace")
+                            .or_else(|| encoded.get("value"))
+                            .expect("upsert frame payload");
+                        if upsert["sessionIds"].as_array().is_some_and(|ids| {
+                            ids.iter().any(|id| id.as_str() == Some(child_id.as_str()))
+                        }) {
+                            return upsert.clone();
+                        }
+                    }
+                    Err(error) => panic!("workspace follow channel failed: {error}"),
+                }
+            }
+        })
+        .await
+        .expect("fork attachment publishes a workspace upsert");
+        assert_eq!(fork_workspace_frame["workspaceId"], json!(workspace_id));
         let _ = std::fs::remove_dir_all(root);
     }
 

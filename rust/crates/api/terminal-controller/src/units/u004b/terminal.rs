@@ -1301,7 +1301,9 @@ mod tests {
         );
         second.detach().await;
         terminal.close().await.expect("close terminal");
-        #[tokio::test]
+    }
+
+    #[tokio::test]
     async fn in_flight_resize_rejected_during_exit_is_acknowledged_and_output_drains() {
         let (process, output, outcome) = controlled(true);
         let terminal = BrowserTerminal::start(process.clone(), info(), 100, 100_000, None);

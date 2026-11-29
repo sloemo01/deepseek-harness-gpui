@@ -72,8 +72,11 @@ fn wire_convert<In: serde::Serialize, Out: serde::de::DeserializeOwned>(
 // Workspace registry
 // ---------------------------------------------------------------------------
 
+pub type WorkspaceAttachmentObserver = Arc<dyn Fn(&Workspace) + Send + Sync>;
+
 struct BackendWorkspace {
     workspace: Workspace,
+    attachment_observer: WorkspaceAttachmentObserver,
 }
 
 #[async_trait]
@@ -98,18 +101,34 @@ impl WorkspaceFacade for BackendWorkspace {
         self.workspace
             .attach_session(session_id.to_owned())
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        (self.attachment_observer)(&self.workspace);
+        Ok(())
     }
 }
 
 /// Workspace registry facade over the backend's canonical `WorkspaceRegistry`.
 pub struct BackendWorkspaceRegistry {
     registry: WorkspaceRegistry,
+    attachment_observer: WorkspaceAttachmentObserver,
 }
 
 impl BackendWorkspaceRegistry {
-    pub fn new(registry: WorkspaceRegistry) -> Self {
-        Self { registry }
+    pub fn new(
+        registry: WorkspaceRegistry,
+        attachment_observer: WorkspaceAttachmentObserver,
+    ) -> Self {
+        Self {
+            registry,
+            attachment_observer,
+        }
+    }
+
+    fn facade(&self, workspace: Workspace) -> Arc<dyn WorkspaceFacade> {
+        Arc::new(BackendWorkspace {
+            workspace,
+            attachment_observer: self.attachment_observer.clone(),
+        })
     }
 }
 
@@ -119,14 +138,14 @@ impl WorkspaceRegistryFacade for BackendWorkspaceRegistry {
             .get(&dsh_workspace_workspace::units::u036b::WorkspaceId::new(
                 workspace_id,
             ))
-            .map(|workspace| Arc::new(BackendWorkspace { workspace }) as Arc<dyn WorkspaceFacade>)
+            .map(|workspace| self.facade(workspace))
     }
 
     fn list(&self) -> Vec<Arc<dyn WorkspaceFacade>> {
         self.registry
             .list()
             .into_iter()
-            .map(|workspace| Arc::new(BackendWorkspace { workspace }) as Arc<dyn WorkspaceFacade>)
+            .map(|workspace| self.facade(workspace))
             .collect()
     }
 
@@ -811,6 +830,7 @@ pub fn command_plane_services(
     runtime: dsh_session_session_persistence::SessionPersistenceRuntime,
     turn_composition: dsh_api_session_controller::units::u002::composer::TurnCompositionServices,
     route: ComposedModelRoute,
+    workspace_attachment_observer: WorkspaceAttachmentObserver,
     default_cwd: String,
 ) -> (NativeSessionServices, CommandPlaneShared) {
     let host = Arc::new(OnceLock::new());
@@ -837,7 +857,10 @@ pub fn command_plane_services(
         fs: None,
         turn_composition,
         presets: None,
-        workspaces: Arc::new(BackendWorkspaceRegistry::new(workspace)),
+        workspaces: Arc::new(BackendWorkspaceRegistry::new(
+            workspace,
+            workspace_attachment_observer,
+        )),
         llm: Arc::new(ComposedLlmRegistry::new(ComposedModelRoute {
             provider: route.provider.clone(),
             model: route.model.clone(),
