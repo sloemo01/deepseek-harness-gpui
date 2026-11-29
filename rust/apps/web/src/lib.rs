@@ -9,6 +9,7 @@ pub mod backend;
 pub mod command_plane;
 pub mod plugin_management;
 pub mod remote_connection;
+pub mod session_content;
 pub mod terminal;
 pub mod title_plane;
 pub mod units;

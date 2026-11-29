@@ -73,6 +73,7 @@ use dsh_api_workspace_controller::units::u005a::{
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
+use dsh_core_agent::AgentLifecycleEdge;
 use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
 use dsh_core_session::units::u023a::SessionEventInput;
 use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
@@ -1979,6 +1980,8 @@ pub struct BrowserBackend {
     cwd: String,
     state_root: PathBuf,
     remote_connection: crate::remote_connection::RemoteConnectionState,
+    session_content_hooks: Arc<crate::session_content::SessionContentHooks>,
+    session_content_runtime: SyncMutex<Option<dsh_cordis::Runtime>>,
     plugin_management: Option<crate::plugin_management::PluginManagement>,
     host_event_bus: SyncMutex<Option<Arc<WebHostEventBus>>>,
     _builtin_tool_registrations: Vec<ToolRegistration>,
@@ -2045,8 +2048,16 @@ fn session_event_search_text(event: &EventEnvelope) -> Option<String> {
 impl Drop for BrowserBackend {
     fn drop(&mut self) {
         let runtime = self.runtime.clone();
+        let prompt_runtime = self
+            .session_content_runtime
+            .lock()
+            .expect("session content runtime poisoned")
+            .take();
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
             handle.spawn(async move {
+                if let Some(prompt_runtime) = prompt_runtime {
+                    prompt_runtime.shutdown().await;
+                }
                 let _ = runtime.close_all().await;
             });
         }
@@ -2191,6 +2202,20 @@ impl BrowserBackend {
         let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
             credentials.provider.clone(),
         ));
+        let advertised_url = std::env::var("DSH_WEB_ADVERTISED_URL")
+            .unwrap_or_else(|_| "http://127.0.0.1:3080".to_owned());
+        let session_cwd_by_scope: crate::session_content::SessionCwdByScope =
+            Arc::new(SyncMutex::new(HashMap::new()));
+        let session_web_url: crate::session_content::SessionWebUrl =
+            Arc::new(SyncMutex::new(String::new()));
+        let system_prompt_composition = crate::session_content::compose_system_prompt(
+            &cwd,
+            &default_model.model,
+            &advertised_url,
+            session_cwd_by_scope.clone(),
+            session_web_url.clone(),
+        )
+        .await?;
         let attachments = crate::command_plane::open_attachment_store(state_root);
         let tool_registry = Arc::new(ToolRegistry::new());
         let bash_registration = register_native_bash_tool(&tool_registry)?;
@@ -2222,7 +2247,8 @@ impl BrowserBackend {
             TurnCompositionServices::nvidia_nim_with_api_key_resolver(
                 tool_registry,
                 api_key_resolver,
-            ),
+            )
+            .with_system_prompt(system_prompt_composition.system_prompt.clone()),
             crate::command_plane::ComposedModelRoute {
                 provider: default_model.provider.clone(),
                 model: default_model.model.clone(),
@@ -2240,6 +2266,30 @@ impl BrowserBackend {
         let _ = shared.host.set(composition.host.clone());
         let agent_host = composition.host.clone();
         let command_port = composition.command_port.clone();
+        let session_content_hooks = Arc::new(crate::session_content::SessionContentHooks::new(
+            session_cwd_by_scope,
+            session_web_url,
+        ));
+        {
+            let hook_host = agent_host.clone();
+            let hook_registrations = session_content_hooks.clone();
+            agent_host
+                .live_registry()
+                .observe_lifecycle(move |agent, edge| {
+                    if edge == AgentLifecycleEdge::Disposed {
+                        hook_registrations.drop_agent(agent);
+                        return;
+                    }
+                    if edge != AgentLifecycleEdge::Created {
+                        return;
+                    }
+                    let facade = hook_host.facade_for(agent.clone());
+                    if let Some(composer) = facade.turn_composer() {
+                        hook_registrations.install(agent.clone(), composer.hooks().as_ref());
+                    }
+                });
+        }
+        let session_content_runtime = SyncMutex::new(Some(system_prompt_composition.runtime));
         let backend = Arc::new(Self {
             workspace,
             persistence,
@@ -2271,6 +2321,8 @@ impl BrowserBackend {
             cwd,
             state_root: state_root.to_path_buf(),
             remote_connection: crate::remote_connection::RemoteConnectionState::default(),
+            session_content_hooks,
+            session_content_runtime,
             plugin_management: match crate::plugin_management::compose_plugin_management(state_root)
             {
                 Ok(management) => Some(management),
@@ -2328,6 +2380,11 @@ impl BrowserBackend {
 
     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
         self.command_serving.lock().expect("poisoned").clone()
+    }
+
+    /// Publish the bound Web GUI URL into future runtime-context assemblies.
+    pub fn publish_web_surface_url(&self, url: String) {
+        self.session_content_hooks.publish_web_url(url);
     }
 
     /// The backend-owned slash-command registry. Mirrors the oracle
@@ -5358,6 +5415,70 @@ mod tests {
                 .map(|event| event.kind.as_str())
                 .collect::<Vec<_>>();
             if kinds.contains(&"turn/end") {
+                let system_pos = kinds
+                    .iter()
+                    .position(|kind| *kind == "system/message")
+                    .expect("system/message row");
+                let request_pos = kinds
+                    .iter()
+                    .position(|kind| *kind == "request/header")
+                    .expect("request/header row");
+                let source_kinds = events[system_pos + 1..request_pos]
+                    .iter()
+                    .filter(|event| event.kind == "user/message")
+                    .map(|event| {
+                        event
+                            .data
+                            .get("source")
+                            .and_then(|source| source.get("kind"))
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    source_kinds,
+                    vec!["user", "runtime-context", "skill-catalog", "time-context"],
+                    "first-step context rows/order in {kinds:?}"
+                );
+                let system = &events[system_pos].data["message"]["source"];
+                assert_eq!(system["kind"], json!("system-prompt"));
+                assert_eq!(
+                    system["sections"]
+                        .as_array()
+                        .expect("system sections")
+                        .len(),
+                    19,
+                    "oracle system sections"
+                );
+                let count_source = |wanted: &str| {
+                    events
+                        .iter()
+                        .filter(|event| {
+                            event.kind == "user/message"
+                                && event
+                                    .data
+                                    .get("source")
+                                    .and_then(|source| source.get("kind"))
+                                    .and_then(Value::as_str)
+                                    == Some(wanted)
+                        })
+                        .count()
+                };
+                assert_eq!(
+                    count_source("runtime-context"),
+                    1,
+                    "unchanged runtime context must not repeat"
+                );
+                assert_eq!(
+                    count_source("skill-catalog"),
+                    1,
+                    "unchanged skill catalog must not repeat"
+                );
+                assert_eq!(
+                    count_source("time-context"),
+                    1,
+                    "fresh time context must not repeat inside ten minutes"
+                );
                 assert!(
                     kinds.contains(&"tool/call"),
                     "missing tool/call in {kinds:?}"
