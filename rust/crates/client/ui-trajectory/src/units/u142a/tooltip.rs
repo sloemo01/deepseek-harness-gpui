@@ -1,13 +1,11 @@
 //! Timeline hover-tooltip copy, ported from `timelineTooltipLabel` and
 //! `timelineRecordDetail` in `TrajectoryTimeline.tsx`.
 
-use dsh_prelude::chrono::{Local, TimeZone};
+use crate::prelude::chrono::{Local, TimeZone};
 
 use crate::units::u132a::{
     TrajectoryCellKind, TrajectoryCellProps, Translator, format_timeline_offset,
 };
-
-use super::timeline_view::assistant_timing_detail;
 
 /// Timing facts one record contributes to its hover tooltip.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -20,6 +18,27 @@ pub struct TimelineRecordDetail {
     pub ttft_ms: Option<f64>,
     /// Decoding time after the first token, milliseconds.
     pub decoding_ms: Option<f64>,
+}
+
+/// `assistantTimingDetail` from `TrajectoryTimeline.tsx`: recorded TTFT and
+/// decoding halves of one assistant step, or `None` when timing is absent or
+/// inconsistent.
+pub fn assistant_timing_detail(
+    metrics: &crate::units::u132a::types::AssistantMetricDetail,
+) -> Option<(f64, f64)> {
+    let start = metrics.step_start_time?;
+    let first = metrics.first_token_time?;
+    let completed = metrics.completed_time?;
+    if !metrics.timing_recorded
+        || !start.is_finite()
+        || !first.is_finite()
+        || !completed.is_finite()
+        || first < start
+        || completed < first
+    {
+        return None;
+    }
+    Some((first - start, completed - first))
 }
 
 /// `timelineRecordDetail`.

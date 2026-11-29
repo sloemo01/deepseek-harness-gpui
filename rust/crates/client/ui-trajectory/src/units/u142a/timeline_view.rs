@@ -32,7 +32,7 @@ use crate::units::u132a::{
 };
 
 use super::timeline_style as style;
-use super::tooltip::{timeline_record_detail, timeline_tooltip_label};
+use super::tooltip::{assistant_timing_detail, timeline_record_detail, timeline_tooltip_label};
 
 const MINIMUM_DRAG_PX: f32 = 3.0;
 const MINIMUM_ZOOM_OPERATIONS: f64 = 4.0;
@@ -145,26 +145,6 @@ fn range_fraction(
         start: (bounded.start - start) / duration,
         end: (bounded.end - start) / duration,
     }
-}
-
-/// TTFT/decoding timing split for one assistant record, ported from
-/// `assistantTimingDetail`.
-pub fn assistant_timing_detail(
-    metrics: &crate::units::u132a::types::AssistantMetricDetail,
-) -> Option<(f64, f64)> {
-    let start = metrics.step_start_time?;
-    let first = metrics.first_token_time?;
-    let completed = metrics.completed_time?;
-    if !metrics.timing_recorded
-        || !start.is_finite()
-        || !first.is_finite()
-        || !completed.is_finite()
-        || first < start
-        || completed < first
-    {
-        return None;
-    }
-    Some((first - start, completed - first))
 }
 
 /// Native Chrome-Network-style overview timeline.

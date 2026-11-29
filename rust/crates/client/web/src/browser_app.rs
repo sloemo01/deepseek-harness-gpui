@@ -57,11 +57,7 @@ use gloo_net::http::Request;
 use leptos::portal::Portal;
 use leptos::prelude::*;
 use serde_json::{Value, json};
-use std::{
-    cell::Cell,
-    collections::{BTreeMap, HashMap},
-    rc::Rc,
-};
+use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 use uuid::Uuid;
 use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
 
@@ -179,23 +175,6 @@ fn edit_icon(size: u32) -> impl IntoView {
 }
 fn copy_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><rect vector-effect="non-scaling-stroke" x="1.52075" y="4.07373" width="10.3932" height="10.3932" rx="2" stroke="currentColor"></rect><path d="M11.9792 1.53296C13.36 1.53296 14.4792 2.65225 14.4792 4.03296V9.42847C14.4792 10.3756 13.9521 11.1987 13.1755 11.6228V10.3298C13.3652 10.0787 13.4792 9.7674 13.4792 9.42847V4.03296C13.4792 3.20453 12.8077 2.53296 11.9792 2.53296H6.58374C6.27966 2.53301 5.99684 2.6235 5.7605 2.77905H4.42358C4.85652 2.03463 5.66056 1.53304 6.58374 1.53296H11.9792Z" fill="currentColor"></path></svg> }
-}
-fn like_icon(size: u32, filled: bool) -> impl IntoView {
-    let fill = if filled { "currentColor" } else { "none" };
-    view! { <svg width=size height=size viewBox="0 0 16 16" fill=fill stroke="currentColor" stroke-width="1" stroke-linejoin="round" aria-hidden="true"><path d="M4.7 13.5H2.8c-.7 0-1.3-.6-1.3-1.3V7.4c0-.7.6-1.3 1.3-1.3h1.9m0 7.4V6.1m0 7.4h6.1c1.3 0 2.4-.9 2.7-2.2l.7-3c.3-1.4-.7-2.7-2.1-2.7H9.4l.7-2.7c.2-.9-.4-1.8-1.3-2-.8-.2-1.7.3-2 1.1L5.5 6.1"/></svg> }
-}
-fn dislike_icon(size: u32, filled: bool) -> impl IntoView {
-    let fill = if filled { "currentColor" } else { "none" };
-    view! { <svg width=size height=size viewBox="0 0 16 16" fill=fill stroke="currentColor" stroke-width="1" stroke-linejoin="round" aria-hidden="true"><path d="M11.3 2.5h1.9c.7 0 1.3.6 1.3 1.3v4.8c0 .7-.6 1.3-1.3 1.3h-1.9m0-7.4v7.4m0-7.4H5.2c-1.3 0-2.4.9-2.7 2.2l-.7 3c-.3 1.4.7 2.7 2.1 2.7h2.7l-.7 2.7c-.2.9.4 1.8 1.3 2 .8.2 1.7-.3 2-1.1l1.3-3.9"/></svg> }
-}
-fn share_icon(size: u32) -> impl IntoView {
-    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10.5V2.5"/><path d="M4.8 5.7 8 2.5l3.2 3.2"/><path d="M4 9.5v3.2c0 .4.4.8.8.8h6.4c.4 0 .8-.4.8-.8V9.5"/></svg> }
-}
-fn inspect_icon(size: u32) -> impl IntoView {
-    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.5 2.5h11v8h-11z"/><path vector-effect="non-scaling-stroke" d="M5.5 13.5h5M8 10.5v3M5 5l2 2-2 2M8.5 9H11"/></svg> }
-}
-fn info_context_icon(size: u32) -> impl IntoView {
-    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.7"></circle><circle cx="8" cy="5.5" r=".85" fill="currentColor" stroke="none"></circle><path d="M8 7.75v3.4" stroke-width="1.8"></path></svg> }
 }
 /// Exact oracle `branch-outline` regular artwork (ui-primitives icons/artwork.ts).
 fn fork_icon(size: u32) -> impl IntoView {
@@ -4145,53 +4124,6 @@ fn copy_session_id(state: ShellState, session_id: String) {
 }
 
 #[component]
-fn OpenInApplicationMenuItem(
-    state: ShellState,
-    session_id: String,
-    application: &'static str,
-    application_name: &'static str,
-) -> impl IntoView {
-    let click = move |_| {
-        state.session_menu.set(None);
-        let cwd = state
-            .sessions
-            .get_untracked()
-            .into_iter()
-            .find(|row| row.id == session_id)
-            .and_then(|row| row.cwd);
-        if let Some(path) = cwd {
-            wasm_bindgen_futures::spawn_local(async move {
-                if let Err(error) = unary_call(
-                    "session/openWorkspacePath",
-                    json!({"request":{"path":path,"application":application}}),
-                )
-                .await
-                {
-                    let _ = error;
-                }
-            });
-        }
-    };
-    view! {
-        <button type="button" role="menuitem" data-open-in-app=application on:click=click>{external_icon(14)}<span><strong>{application_name}</strong></span></button>
-    }
-}
-
-#[component]
-fn OpenInMenu(state: ShellState, session_id: String) -> impl IntoView {
-    view! {
-        <>
-            <OpenInApplicationMenuItem state=state session_id=session_id.clone() application="finder" application_name="Finder"/>
-            <OpenInApplicationMenuItem state=state session_id=session_id.clone() application="xcode" application_name="Xcode"/>
-            <OpenInApplicationMenuItem state=state session_id=session_id.clone() application="terminal" application_name="Terminal"/>
-            <OpenInApplicationMenuItem state=state session_id=session_id.clone() application="cursor" application_name="Cursor"/>
-            <OpenInApplicationMenuItem state=state session_id=session_id.clone() application="vscode" application_name="Visual Studio Code"/>
-            <OpenInApplicationMenuItem state=state session_id=session_id application="zed" application_name="Zed"/>
-        </>
-    }
-}
-
-#[component]
 fn SessionContextMenu(state: ShellState) -> impl IntoView {
     let menu_ref = NodeRef::<leptos::html::Div>::new();
     Effect::new(move |_| {
@@ -4282,12 +4214,6 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                           copy_session_id(state, copy_id.clone());
                         }
                       }>{copy_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.sessionId")}</strong></span></button>
-                      <div class="dsh-openInItem dsh-menuSeparatorBefore" role="none">
-                        <button type="button" role="menuitem" aria-haspopup="menu">{external_icon(14)}<span><strong>{move || copy_value(&locale.get(), "open-in-app:menu.openIn")}</strong></span><span class="dsh-menuChevron">{chevron_right_icon(12)}</span></button>
-                        <div class="dsh-openInSubmenu" role="menu">
-                          <OpenInMenu state=state session_id=session_id.clone()/>
-                        </div>
-                      </div>
                       <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" on:click={
                         let archive_id = archive_id.clone();
                         move |_| {
@@ -5856,11 +5782,6 @@ fn generic_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) 
         return skill_tool_row_view(state, call, locale);
     }
     let variant = classify_tool_variant(&call.name);
-    if variant == "bash" {
-        if let Some(row) = bash_tool_row_view(state, call.clone(), locale) {
-            return row;
-        }
-    }
     let row_state = tool_row_state(&call);
     let title = copy_value(locale, variant_title_key(variant));
     let mut summary = if variant == "others" {
@@ -6192,327 +6113,6 @@ fn oracle_ordered_transcript_rows(mut rows: Vec<BrowserChatRow>) -> Vec<BrowserC
     rows
 }
 
-fn clipboard_write_text(text: String) {
-    if let Some(window) = web_sys::window() {
-        let _ = window.navigator().clipboard().write_text(&text);
-    }
-}
-
-/// Oracle message clock: same-day rows use the compact local HH:MM form.
-fn browser_message_clock(time_ms: i64) -> String {
-    let date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(time_ms as f64));
-    format!(
-        "{:02}:{:02}",
-        date.get_hours().to_string().parse::<u32>().unwrap_or(0),
-        date.get_minutes().to_string().parse::<u32>().unwrap_or(0)
-    )
-}
-
-/// Shared oracle message IconActions chrome: copy plus message-time metadata;
-/// assistant rows additionally carry the feedback/share action cluster. The
-/// actions stay mounted (not text) so row hover can reveal them without layout shifts.
-#[component]
-fn BrowserMessageActions(
-    state: ShellState,
-    text: String,
-    time_ms: i64,
-    assistant: bool,
-    locale: Locale,
-) -> impl IntoView {
-    let copied = RwSignal::new(false);
-    let rating = RwSignal::new("");
-    let copy_text = text.clone();
-    let share_label = copy_value(&locale.code(), "message:action.share");
-    let time = browser_message_clock(time_ms);
-    view! {
-        <div class="mia-actions" data-clock=if assistant { "end" } else { "start" }>
-            {(!assistant).then(|| view! { <span class="mia-time mia-timeStart">{time.clone()}</span> })}
-            <button type="button" class="mia-action" aria-label=move || copy_value(&locale.code(), if copied.get() { "message:action.copied" } else { "message:action.copy" }) on:click={
-                let text = copy_text.clone();
-                move |_| {
-                    clipboard_write_text(text.clone());
-                    copied.set(true);
-                }
-            }>{move || if copied.get() { check_icon(15).into_any() } else { copy_icon(15).into_any() }}</button>
-            {assistant.then(|| {
-                let share_label = share_label.clone();
-                view! { <>
-                    <button type="button" class="mia-action" data-active=move || (rating.get() == "positive").then_some("") aria-label=move || copy_value(&locale.code(), if rating.get() == "positive" { "message:action.likeActive" } else { "message:action.like" }) on:click=move |_| {
-                        rating.set(if rating.get_untracked() == "positive" { "" } else { "positive" });
-                    }>{move || like_icon(16, rating.get() == "positive")}</button>
-                    <button type="button" class="mia-action" data-active=move || (rating.get() == "negative").then_some("") aria-label=move || copy_value(&locale.code(), if rating.get() == "negative" { "message:action.dislikeActive" } else { "message:action.dislike" }) on:click=move |_| {
-                        rating.set(if rating.get_untracked() == "negative" { "" } else { "negative" });
-                    }>{move || dislike_icon(16, rating.get() == "negative")}</button>
-                    <button type="button" class="mia-action" aria-label=share_label.clone() on:click=move |_| {
-                        if let Some(window) = web_sys::window() {
-                            let url = window.location().href().unwrap_or_default();
-                            clipboard_write_text(url);
-                            state.notice.set(Some(copy_value(&state.locale.get_untracked(), "message:action.linkCopied")));
-                        }
-                    }>{share_icon(16)}</button>
-                </> }
-            })}
-            {assistant.then(|| view! { <span class="mia-endInfo"><span class="mia-time mia-timeEnd">{time.clone()}</span></span> })}
-        </div>
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-struct BrowserTerminalModel {
-    command: String,
-    description: Option<String>,
-    workdir: Option<String>,
-    output: String,
-    exit_code: Option<i64>,
-    signal: Option<String>,
-    running: bool,
-    background: bool,
-}
-
-fn parse_terminal_exit_status(text: &str) -> (String, Option<i64>, Option<String>) {
-    if let Some(index) = text.rfind("\n[killed by signal: ") {
-        if text.ends_with(']') {
-            let start = index + "\n[killed by signal: ".len();
-            let signal = text[start..text.len().saturating_sub(1)].to_owned();
-            return (
-                text[..index].to_owned(),
-                None,
-                (!signal.is_empty()).then_some(signal),
-            );
-        }
-    }
-    if let Some(index) = text.rfind("\n[exit code: ") {
-        if text.ends_with(']') {
-            let start = index + "\n[exit code: ".len();
-            let raw = &text[start..text.len().saturating_sub(1)];
-            let code = if raw == "null" {
-                None
-            } else {
-                raw.parse::<i64>().ok()
-            };
-            return (text[..index].to_owned(), code.or(Some(0)), None);
-        }
-    }
-    (text.to_owned(), Some(0), None)
-}
-
-fn terminal_prompt_label(cwd: Option<&str>) -> String {
-    let Some(cwd) = cwd.filter(|cwd| !cwd.is_empty()) else {
-        return "$".to_owned();
-    };
-    let trimmed = cwd.trim_end_matches(['/', '\\']);
-    trimmed
-        .rsplit(['/', '\\'])
-        .next()
-        .filter(|part| !part.is_empty())
-        .unwrap_or(cwd)
-        .to_owned()
-}
-
-/// Oracle terminal-card extraction for ordinary foreground bash/pwsh calls.
-fn browser_terminal_model(
-    call: &BrowserToolRow,
-    session_cwd: Option<String>,
-) -> Option<BrowserTerminalModel> {
-    if call.name != "bash" && call.name != "pwsh" {
-        return None;
-    }
-    let args = serde_json::from_str::<Value>(&call.arguments).ok()?;
-    let command = args.get("command")?.as_str()?.to_owned();
-    if command.trim().is_empty() {
-        return None;
-    }
-    let description = args
-        .get("description")
-        .and_then(Value::as_str)
-        .map(str::to_owned);
-    // Persistent shell providers omit description and follow the generic IN/OUT body.
-    description.as_ref()?;
-    let background = args.get("run_in_background").and_then(Value::as_bool) == Some(true);
-    let workdir = args
-        .get("workdir")
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-        .or(session_cwd);
-    let running = matches!(
-        call.phase,
-        BrowserToolPhase::Preparing | BrowserToolPhase::Running
-    );
-    if call.error.is_some() && !running {
-        return None;
-    }
-    let raw_output = if call.result_text.is_empty() {
-        String::new()
-    } else {
-        call.result_text.clone()
-    };
-    let (output, exit_code, signal) = if raw_output.is_empty() {
-        (String::new(), None, None)
-    } else {
-        parse_terminal_exit_status(&raw_output)
-    };
-    Some(BrowserTerminalModel {
-        command,
-        description,
-        workdir,
-        output,
-        exit_code,
-        signal,
-        running,
-        background,
-    })
-}
-
-/// Oracle BashRow expanded terminal card: command banner, state dot, exit pill,
-/// output copy control, terminal-shaped output, and hover-revealed Inspect pill.
-fn bash_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) -> Option<AnyView> {
-    let cwd = state
-        .session_id
-        .get_untracked()
-        .and_then(|selected| {
-            state
-                .sessions
-                .get_untracked()
-                .into_iter()
-                .find(|row| row.id == selected)
-        })
-        .and_then(|row| row.cwd);
-    let model = browser_terminal_model(&call, cwd)?;
-    let row_state = tool_row_state(&call);
-    let title = copy_value(locale, variant_title_key("bash"));
-    let mut summary = model
-        .description
-        .clone()
-        .unwrap_or_else(|| derive_tool_summary("bash", &call.arguments));
-    let failed = model.signal.is_some() || model.exit_code.is_some_and(|code| code != 0);
-    let row_state = if row_state == "ok" && failed {
-        "error"
-    } else {
-        row_state
-    };
-    if row_state == "error" && model.output.is_empty() {
-        summary = call
-            .error
-            .clone()
-            .map(|error| first_line(&error).to_owned())
-            .unwrap_or(summary);
-    } else if row_state == "stopped" {
-        summary = copy_value(locale, "conversation:row.stopped");
-    }
-    let exit_label = if model.running || model.background {
-        None
-    } else if let Some(signal) = model.signal.clone() {
-        Some(copy_value(locale, "conversation:terminal.signal").replace("{signal}", &signal))
-    } else if failed {
-        model.exit_code.map(|code| {
-            copy_value(locale, "conversation:terminal.exitCode")
-                .replace("{code}", &code.to_string())
-        })
-    } else {
-        None
-    };
-    let summary_class = if row_state == "error" {
-        "dsc-summary dsc-errorSummary"
-    } else if row_state == "stopped" {
-        "dsc-summary dsc-stoppedSummary"
-    } else {
-        "dsc-summary"
-    };
-    let expandable = true;
-    let terminal = model.clone();
-    let copy_label = copy_value(locale, "message:action.copy");
-    let no_output = copy_value(locale, "conversation:terminal.noOutput");
-    let running_label = copy_value(locale, "conversation:terminal.running");
-    let done_label = copy_value(locale, "conversation:terminal.done");
-    let failed_label = copy_value(locale, "conversation:terminal.failed");
-    let inspect_label = copy_value(locale, "conversation:row.inspect");
-    let build_body = move || {
-        let terminal = terminal.clone();
-        let copied = RwSignal::new(false);
-        let output_copy = if terminal.output.is_empty() {
-            terminal.command.clone()
-        } else {
-            terminal.output.clone()
-        };
-        let prompt = terminal_prompt_label(terminal.workdir.as_deref());
-        let lines = terminal
-            .output
-            .trim_end_matches('\n')
-            .split('\n')
-            .filter(|line| !line.is_empty() || terminal.output.trim().is_empty())
-            .map(str::to_owned)
-            .collect::<Vec<_>>();
-        let empty = terminal.output.trim().is_empty();
-        let status_label = if terminal.running {
-            running_label.clone()
-        } else if failed {
-            failed_label.clone()
-        } else {
-            done_label.clone()
-        };
-        let state_class = if terminal.running {
-            "tb-stateDot tb-stateRunning"
-        } else if failed {
-            "tb-stateDot tb-stateError"
-        } else {
-            "tb-stateDot tb-stateDone"
-        };
-        view! {
-            <div class="dsc-bodyWrap">
-                <div class="tb-block" data-terminal="" data-running=terminal.running.then_some("")>
-                    <div class="tb-header" data-terminal-banner="">
-                        <div class="tb-prompt">
-                            <span class="dsh-visuallyHidden">{status_label}</span>
-                            {terminal.command.trim_end_matches('\n').split('\n').enumerate().map(|(index, line)| {
-                                let prompt_label = if index == 0 { prompt.clone() } else { "$".to_owned() };
-                                view! { <div class="tb-promptLine">
-                                    {if index == 0 { view! { <span class=state_class aria-hidden="true"></span> }.into_any() } else { ().into_any() }}
-                                    <span class="tb-cwd" data-terminal-prompt="">{prompt_label}</span>
-                                    <code class="tb-command">{line.to_owned()}</code>
-                                </div> }
-                            }).collect_view()}
-                        </div>
-                        {exit_label.clone().map(|label| view! { <span class="tb-status">{label}</span> })}
-                        <button type="button" class="tb-copyButton" aria-label=copy_label.clone() on:click=move |event| {
-                            event.stop_propagation();
-                            clipboard_write_text(output_copy.clone());
-                            copied.set(true);
-                        }>{move || if copied.get() { check_icon(13).into_any() } else { copy_icon(13).into_any() }}<span class="dsh-visuallyHidden">{copy_label.clone()}</span></button>
-                    </div>
-                    {(!terminal.background && (!terminal.running || !empty)).then(|| {
-                        if empty {
-                            view! { <div class="tb-empty">{no_output.clone()}</div> }.into_any()
-                        } else {
-                            view! { <div class="tb-output" data-terminal-output="">
-                                {lines.iter().map(|line| view! { <div class="tb-line">{line.clone()}</div> }).collect_view()}
-                            </div> }.into_any()
-                        }
-                    })}
-                </div>
-                <button type="button" class="tb-inspectButton" on:click=move |event| {
-                    event.stop_propagation();
-                    state.conversation_view.set("trajectory".to_owned());
-                }>{inspect_icon(14)}<span>{inspect_label.clone()}</span></button>
-            </div>
-        }.into_any()
-    };
-    Some(process_disclosure_row(
-        state,
-        format!("tool:{}", call.key),
-        move || api_variant_icon(14).into_any(),
-        title,
-        summary,
-        summary_class,
-        vec![
-            ("data-tool", call.name.clone()),
-            ("data-state", row_state.to_owned()),
-            ("data-variant", "bash".to_owned()),
-        ],
-        expandable,
-        build_body,
-    ))
-}
-
 #[component]
 fn BrowserChatRowView(
     state: ShellState,
@@ -6522,13 +6122,9 @@ fn BrowserChatRowView(
     #[prop(default = Vec::new())] turn_plans: Vec<(String, String, String)>,
 ) -> impl IntoView {
     match row {
-        BrowserChatRow::User(row) => {
-            let actions_text = row.text.clone();
-            let time_ms = row.time_ms;
-            view! {
-                <div class="tm-userRow" data-key=row.key data-chat-flow-kind="user"><div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{row.text}</div><BrowserMessageActions state=state text=actions_text time_ms=time_ms assistant=false locale=locale/></div></div>
-            }.into_any()
-        },
+        BrowserChatRow::User(row) => view! {
+            <div class="tm-userRow" data-key=row.key><div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{row.text}</div></div></div>
+        }.into_any(),
         BrowserChatRow::Assistant(row) => {
             let reasoning = row.reasoning.clone();
             let interrupted = row.interrupted;
@@ -6569,7 +6165,6 @@ fn BrowserChatRowView(
                     })}
                     <div class="tm-assistantText"><Markdown source=row.text.clone()/></div>
                     {interrupted.then(|| view! { <span class="tm-stopped">{chat_t(locale, "message.stopped")}</span> })}
-                    <div class="tm-assistantActionRow"><BrowserMessageActions state=state text=row.text.clone() time_ms=row.time_ms assistant=true locale=locale/></div>
                     {usage.and_then(|usage| detailed_usage.then(|| view! { <div class="tt-actions"><BrowserUsagePanel usage=usage locale=locale/></div> }))}
                 </div>
             }.into_any()
@@ -7222,6 +6817,27 @@ fn FontFamilySettingRow(state: ShellState, role: FontRole) -> impl IntoView {
     }
 }
 
+fn spawn_settings_path_write(
+    state: ShellState,
+    key: &'static str,
+    ns: &'static str,
+    path: Vec<String>,
+    value: Value,
+) {
+    let controller = state.settings_controller.get_value();
+    mark_settings_write_pending(state, key);
+    wasm_bindgen_futures::spawn_local(async move {
+        let result = controller
+            .mutate_settings_path(key.to_owned(), ns, path, value)
+            .await;
+        publish_settings_snapshot(state);
+        apply_host_settings_snapshot(state);
+        if let Err(error) = result {
+            state.notice.set(Some(error.message));
+        }
+    });
+}
+
 #[component]
 fn PermissionSettingsRow(state: ShellState) -> impl IntoView {
     view! {
@@ -7574,20 +7190,6 @@ fn AgentPresetsSettingsSection(state: ShellState) -> impl IntoView {
             <h3 class="st-presetGroupTitle">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "builtInGroup")}</h3>
             <div class="st-presetGrid">{move || {
                 let mut rows = state.settings_snapshot.with(|snapshot| snapshot.presets.clone().unwrap_or_default().presets);
-                if rows.is_empty() {
-                    rows = ["standard", "ptc", "minimal", "cordis"]
-                        .into_iter()
-                        .enumerate()
-                        .map(|(index, id)| crate::webclient::settings::AgentPresetRow {
-                            id: id.to_owned(),
-                            name: None,
-                            description: None,
-                            order: Some(index as f64),
-                            broken: None,
-                            is_default: id == "standard",
-                        })
-                        .collect();
-                }
                 rows.sort_by_key(|row| row.order.unwrap_or(0.0) as i64);
                 rows.into_iter().map(|row| view! { <AgentPresetCard state=state row=row/> }).collect_view()
             }}</div>
@@ -8510,10 +8112,7 @@ fn slash_menu_items(
         hint: None,
     })
     .collect::<Vec<_>>();
-    let descriptors = match catalog {
-        Some(rows) if !rows.is_empty() => rows,
-        _ => static_fallback.as_slice(),
-    };
+    let descriptors = catalog.unwrap_or(static_fallback.as_slice());
     let file_label = copy_value(locale, "conversation:input.file");
     let mut rows = Vec::new();
     if query.is_empty() || slash_query_matches(&query, "file", &file_label) {
@@ -12691,400 +12290,98 @@ fn ActivityStatsPill(state: ShellState) -> impl IntoView {
     }
 }
 
-#[derive(Clone, Debug)]
-struct BrowserTrajectoryRecord {
-    seq: i64,
-    time_ms: i64,
-    kind: &'static str,
-    producer: String,
-    content: String,
-    turn: Option<u64>,
-    status: &'static str,
-    context: bool,
-}
-
-fn trajectory_json_text(value: &Value) -> String {
-    match value {
-        Value::String(text) => text.clone(),
-        Value::Array(rows) => rows
-            .iter()
-            .map(|row| {
-                if let Some(text) = row.get("text").and_then(Value::as_str) {
-                    text.to_owned()
-                } else if let Some(content) = row.get("content") {
-                    trajectory_json_text(content)
-                } else {
-                    trajectory_json_text(row)
-                }
-            })
-            .filter(|text| !text.trim().is_empty())
-            .collect::<Vec<_>>()
-            .join("\n"),
-        Value::Object(map) => {
-            for key in ["text", "markdown", "content", "message"] {
-                if let Some(nested) = map.get(key) {
-                    let text = trajectory_json_text(nested);
-                    if !text.trim().is_empty() {
-                        return text;
-                    }
-                }
-            }
-            String::new()
-        }
-        _ => String::new(),
-    }
-}
-
-fn trajectory_single_line(text: &str) -> String {
-    let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if collapsed.chars().count() > 180 {
-        format!("{}…", collapsed.chars().take(179).collect::<String>())
-    } else {
-        collapsed
-    }
-}
-
-fn trajectory_clock(time_ms: i64) -> String {
-    let date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(time_ms as f64));
-    format!(
-        "{:02}:{:02}:{:02}",
-        date.get_hours(),
-        date.get_minutes(),
-        date.get_seconds()
-    )
-}
-
-/// Browser projection of the same durable wire facts consumed by the oracle
-/// trajectory ledger. Unlike the chat transcript, context/system inputs stay
-/// visible here; tool calls and results are separate ledger records.
-fn browser_trajectory_records(
-    events: &[SessionWireEvent],
-    fallback_rows: &[BrowserChatRow],
-) -> Vec<BrowserTrajectoryRecord> {
-    let mut rows = Vec::new();
-    let mut tool_names = HashMap::<String, String>::new();
-    let mut system_seen = false;
-    for event in events {
-        let data = &event.data;
-        let turn = data.get("turn").and_then(Value::as_u64);
-        match event.event_type.as_str() {
-            "request/header" => {
-                rows.push(BrowserTrajectoryRecord {
-                    seq: event.seq,
-                    time_ms: event.time,
-                    kind: "system",
-                    producer: "System prompt".to_owned(),
-                    content: "Request boundary".to_owned(),
-                    turn,
-                    status: "ok",
-                    context: false,
-                });
-            }
-            "system/message" => {
-                let text = trajectory_json_text(data.get("content").unwrap_or(&Value::Null));
-                rows.push(BrowserTrajectoryRecord {
-                    seq: event.seq,
-                    time_ms: event.time,
-                    kind: "system",
-                    producer: if system_seen {
-                        "System prompt update"
-                    } else {
-                        "Initial System Prompt"
-                    }
-                    .to_owned(),
-                    content: trajectory_single_line(&text),
-                    turn,
-                    status: "ok",
-                    context: false,
-                });
-                system_seen = true;
-            }
-            "developer/message" | "user/message" => {
-                let source_kind = data
-                    .get("source")
-                    .and_then(|source| source.get("kind"))
-                    .and_then(Value::as_str)
-                    .unwrap_or("user");
-                let text = trajectory_json_text(data.get("content").unwrap_or(&Value::Null));
-                if text.trim().is_empty() {
-                    continue;
-                }
-                let user = source_kind == "user" || source_kind == "retry";
-                rows.push(BrowserTrajectoryRecord {
-                    seq: event.seq,
-                    time_ms: event.time,
-                    kind: if user { "user" } else { "context" },
-                    producer: if user {
-                        "You".to_owned()
-                    } else {
-                        match source_kind {
-                            "session-reference" => "Session reference".to_owned(),
-                            "agent-instructions" => "Agent instructions".to_owned(),
-                            "skill-invocation" => "Skill invocation".to_owned(),
-                            "user-question-reply" => "Question reply".to_owned(),
-                            other => other.replace('-', " "),
-                        }
-                    },
-                    content: trajectory_single_line(&text),
-                    turn,
-                    status: "ok",
-                    context: !user,
-                });
-            }
-            "assistant/message" => {
-                let message = data.get("message").unwrap_or(data);
-                let text = trajectory_json_text(message.get("content").unwrap_or(&Value::Null));
-                if text.trim().is_empty() {
-                    continue;
-                }
-                rows.push(BrowserTrajectoryRecord {
-                    seq: event.seq,
-                    time_ms: event.time,
-                    kind: "assistant",
-                    producer: "Agent".to_owned(),
-                    content: trajectory_single_line(&text),
-                    turn,
-                    status: if message.get("interrupted").and_then(Value::as_bool) == Some(true) {
-                        "stopped"
-                    } else {
-                        "ok"
-                    },
-                    context: false,
-                });
-            }
-            "tool/call" => {
-                let call_id = data
-                    .get("callId")
-                    .and_then(Value::as_str)
-                    .or_else(|| data.get("call_id").and_then(Value::as_str))
-                    .unwrap_or_default()
-                    .to_owned();
-                let name = data
-                    .get("name")
-                    .and_then(Value::as_str)
-                    .unwrap_or("tool")
-                    .to_owned();
-                if !call_id.is_empty() {
-                    tool_names.insert(call_id, name.clone());
-                }
-                let arguments = data
-                    .get("arguments")
-                    .or_else(|| data.get("args"))
-                    .unwrap_or(&Value::Null);
-                let argument_object = arguments
-                    .as_str()
-                    .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
-                    .unwrap_or_else(|| arguments.clone());
-                let content = if name == "bash" || name == "pwsh" {
-                    argument_object
-                        .get("command")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default()
-                        .to_owned()
-                } else if let Some(path) = argument_object.get("path").and_then(Value::as_str) {
-                    path.to_owned()
-                } else {
-                    trajectory_json_text(&argument_object)
-                };
-                rows.push(BrowserTrajectoryRecord {
-                    seq: event.seq,
-                    time_ms: event.time,
-                    kind: "tool",
-                    producer: name,
-                    content: trajectory_single_line(&content),
-                    turn,
-                    status: "running",
-                    context: false,
-                });
-            }
-            "tool/result" => {
-                let message = data.get("message").unwrap_or(data);
-                let call_id = message
-                    .get("source")
-                    .and_then(|source| source.get("callId"))
-                    .and_then(Value::as_str)
-                    .or_else(|| data.get("callId").and_then(Value::as_str))
-                    .unwrap_or_default()
-                    .to_owned();
-                let name = tool_names
-                    .get(&call_id)
-                    .cloned()
-                    .unwrap_or_else(|| "tool".to_owned());
-                let error = message.get("isError").and_then(Value::as_bool) == Some(true);
-                let text = trajectory_json_text(message.get("content").unwrap_or(&Value::Null));
-                rows.push(BrowserTrajectoryRecord {
-                    seq: event.seq,
-                    time_ms: event.time,
-                    kind: "tool",
-                    producer: name,
-                    content: trajectory_single_line(&text),
-                    turn,
-                    status: if error { "error" } else { "ok" },
-                    context: false,
-                });
-            }
-            _ => {}
-        }
-    }
-    if rows.is_empty() {
-        for row in fallback_rows {
-            match row {
-                BrowserChatRow::User(row) => rows.push(BrowserTrajectoryRecord {
-                    seq: row.seq as i64,
-                    time_ms: row.time_ms,
-                    kind: "user",
-                    producer: "You".to_owned(),
-                    content: trajectory_single_line(&row.text),
-                    turn: None,
-                    status: "ok",
-                    context: false,
-                }),
-                BrowserChatRow::Assistant(row) => rows.push(BrowserTrajectoryRecord {
-                    seq: row.seq as i64,
-                    time_ms: row.time_ms,
-                    kind: "assistant",
-                    producer: "Agent".to_owned(),
-                    content: trajectory_single_line(&row.text),
-                    turn: Some(row.turn),
-                    status: if row.interrupted { "stopped" } else { "ok" },
-                    context: false,
-                }),
-                BrowserChatRow::Tool(row) => rows.push(BrowserTrajectoryRecord {
-                    seq: row.seq as i64,
-                    time_ms: row.time_ms,
-                    kind: "tool",
-                    producer: row.name.clone(),
-                    content: trajectory_single_line(if row.result_text.is_empty() {
-                        &row.arguments
-                    } else {
-                        &row.result_text
-                    }),
-                    turn: Some(row.turn),
-                    status: match row.phase {
-                        BrowserToolPhase::Completed => "ok",
-                        BrowserToolPhase::Failed => "error",
-                        _ => "running",
-                    },
-                    context: false,
-                }),
-                _ => {}
-            }
-        }
-    }
-    rows.sort_by_key(|row| (row.time_ms, row.seq));
-    rows
-}
-
-fn trajectory_kind_label(kind: &str) -> &'static str {
-    match kind {
-        "user" => "User",
-        "assistant" => "Assistant",
-        "tool" => "Tool",
-        "context" => "Context",
-        _ => "System",
-    }
-}
-
-fn trajectory_kind_icon(kind: &str, context: bool) -> AnyView {
-    if context || kind == "context" {
-        info_context_icon(16).into_any()
-    } else {
-        match kind {
-            "user" => question_icon(16).into_any(),
-            "assistant" => fish(16, "").into_any(),
-            "tool" => code_variant_icon(16).into_any(),
-            _ => settings_icon(16).into_any(),
-        }
-    }
-}
-
 #[component]
 fn TrajectoryView(state: ShellState) -> impl IntoView {
+    use dsh_client_ui_trajectory::units::u132a::{TrajectoryLocale, Translator};
+    use dsh_client_ui_trajectory::web::{
+        SwimlaneInputRow, SwimlaneRowKind, TrajectorySwimlaneView, build_turn_models,
+    };
     let locale = state.locale;
-    let selected = RwSignal::new(None::<i64>);
-    let query = RwSignal::new(String::new());
+    let turns = Memo::new(move |_| {
+        let translator = Translator::new(TrajectoryLocale::from_tag(&locale.get()));
+        let transcript = state.browser_transcript.get().rows;
+        // User rows carry no turn number: a user message opens the turn its
+        // answering assistant or tool row records, so the turn is resolved by
+        // looking ahead to the next turn-tagged row.
+        let turn_after = |position: usize| -> u64 {
+            for row in transcript.iter().skip(position + 1) {
+                match row {
+                    BrowserChatRow::Assistant(row) => return row.turn.max(1),
+                    BrowserChatRow::Tool(row) => return row.turn.max(1),
+                    BrowserChatRow::Turn(row) => return row.turn.max(1),
+                    _ => {}
+                }
+            }
+            let mut last = 1;
+            for row in transcript.iter().take(position + 1) {
+                match row {
+                    BrowserChatRow::Assistant(row) => last = last.max(row.turn),
+                    BrowserChatRow::Tool(row) => last = last.max(row.turn),
+                    BrowserChatRow::Turn(row) => last = last.max(row.turn),
+                    _ => {}
+                }
+            }
+            last.max(1)
+        };
+        let mut rows = Vec::new();
+        for (position, row) in transcript.iter().enumerate() {
+            let (kind, time_ms, turn, text, tool_name, is_error, seq) = match row {
+                BrowserChatRow::User(row) => (
+                    SwimlaneRowKind::User,
+                    row.time_ms,
+                    turn_after(position),
+                    row.text.clone(),
+                    None,
+                    false,
+                    Some(row.seq as u64),
+                ),
+                BrowserChatRow::Assistant(row) => (
+                    SwimlaneRowKind::Assistant,
+                    row.time_ms,
+                    row.turn.max(1),
+                    row.text.clone(),
+                    None,
+                    row.interrupted,
+                    Some(row.seq as u64),
+                ),
+                BrowserChatRow::Tool(row) => (
+                    SwimlaneRowKind::Tool,
+                    row.time_ms,
+                    row.turn.max(1),
+                    if row.result_text.is_empty() {
+                        row.arguments.clone()
+                    } else {
+                        row.result_text.clone()
+                    },
+                    Some(row.name.clone()),
+                    row.phase == BrowserToolPhase::Failed || row.error.is_some(),
+                    Some(row.seq as u64),
+                ),
+                BrowserChatRow::Turn(_) => continue,
+                BrowserChatRow::Surface(_) => continue,
+            };
+            let text = text.trim().to_owned();
+            if text.is_empty() {
+                continue;
+            }
+            rows.push(SwimlaneInputRow {
+                kind,
+                turn,
+                time_ms,
+                end_time_ms: None,
+                text,
+                tool_name,
+                is_error,
+                source_seq: seq,
+            });
+        }
+        build_turn_models(&rows, &translator)
+    });
     view! {
-      <div class="tj-root" data-trajectory-root="">
-        <div class="tj-toolbar" data-trajectory-toolbar="">
-          <div class="tj-titleGroup">
-            <h2 class="tj-title">{move || copy_value(&locale.get(), "trajectory:title")}</h2>
-            <span class="tj-count">{move || {
-              let count = browser_trajectory_records(&state.transcript_events.get(), &state.browser_transcript.get().rows).len();
-              format!("{count}/{count}")
-            }}</span>
-          </div>
-          <div class="tj-toolbarActions">
-            <input class="tj-searchInput" type="search" aria-label=move || copy_value(&locale.get(), "trajectory:search") placeholder=move || copy_value(&locale.get(), "trajectory:search") prop:value=move || query.get() on:input=move |event| query.set(event_target_value(&event))/>
-            <button type="button" class="tj-toolButton" aria-label=move || copy_value(&locale.get(), "trajectory:filter")>{chevron_icon(15)}</button>
-            <button type="button" class="tj-toolButton" aria-label=move || copy_value(&locale.get(), "trajectory:add")>{plus_icon(15)}</button>
-            <button type="button" class="tj-toolButton" aria-label=move || copy_value(&locale.get(), "trajectory:close") on:click=move |_| state.conversation_view.set("chat".to_owned())>{close_icon(15)}</button>
-          </div>
-        </div>
-        {move || {
-          let all_rows = browser_trajectory_records(&state.transcript_events.get(), &state.browser_transcript.get().rows);
-          if all_rows.is_empty() {
-            return view! { <div class="tj-empty">{copy_value(&locale.get(), "trajectory:empty")}</div> }.into_any();
-          }
-          let needle = query.get().trim().to_lowercase();
-          let rows = all_rows.iter().filter(|row| {
-            needle.is_empty()
-              || row.content.to_lowercase().contains(&needle)
-              || row.producer.to_lowercase().contains(&needle)
-              || trajectory_kind_label(row.kind).to_lowercase().contains(&needle)
-          }).cloned().collect::<Vec<_>>();
-          let min_time = all_rows.iter().map(|row| row.time_ms).min().unwrap_or(0);
-          let max_time = all_rows.iter().map(|row| row.time_ms).max().unwrap_or(min_time).max(min_time + 1);
-          let mut last_turn = None::<u64>;
-          view! {
-            <div class="tj-body">
-              <div class="tj-timeline" aria-hidden="true">
-                <span class="tj-timeLabel tj-timeStart">{trajectory_clock(min_time)}</span>
-                <div class="tj-track">
-                  {all_rows.iter().map(|row| {
-                    let ratio = ((row.time_ms - min_time) as f64 / (max_time - min_time) as f64).clamp(0.0, 1.0);
-                    let left = format!("calc({:.3}% - 2px)", ratio * 100.0);
-                    view! { <span class="tj-span" data-kind=row.kind data-status=row.status style:left=left></span> }
-                  }).collect_view()}
-                </div>
-                <span class="tj-timeLabel tj-timeEnd">{trajectory_clock(max_time)}</span>
-              </div>
-              <div class="tj-tableWrap">
-                <table class="tj-table">
-                  <thead><tr>
-                    <th class="tj-colIndex">#</th>
-                    <th class="tj-colKind">{copy_value(&locale.get(), "trajectory:column.kind")}</th>
-                    <th class="tj-colProducer">{copy_value(&locale.get(), "trajectory:column.producer")}</th>
-                    <th class="tj-colContent">{copy_value(&locale.get(), "trajectory:column.content")}</th>
-                    <th class="tj-colTurn">{copy_value(&locale.get(), "trajectory:column.turn")}</th>
-                    <th class="tj-colTime">{copy_value(&locale.get(), "trajectory:column.time")}</th>
-                  </tr></thead>
-                  <tbody>
-                    {rows.iter().enumerate().map(|(index, row)| {
-                      let boundary = row.turn.is_some() && row.turn != last_turn && index != 0;
-                      if row.turn.is_some() { last_turn = row.turn; }
-                      let seq = row.seq;
-                      let boundary_view = boundary.then(|| view! {
-                        <tr class="tj-requestBoundary" aria-hidden="true"><td colspan="6"><span>{copy_value(&locale.get(), "trajectory:requestBoundary")}</span></td></tr>
-                      }.into_any());
-                      view! { <>
-                        {boundary_view}
-                        <tr class="tj-row" data-kind=row.kind data-status=row.status data-context=row.context.then_some("") data-selected=move || (selected.get() == Some(seq)).then_some("") tabindex="0" on:click=move |_| selected.set(Some(seq))>
-                          <td class="tj-index">{index + 1}</td>
-                          <td class="tj-kindCell"><span class="tj-kindIcon">{trajectory_kind_icon(row.kind, row.context)}</span><span>{trajectory_kind_label(row.kind)}</span></td>
-                          <td class="tj-producer">{row.producer.clone()}</td>
-                          <td class="tj-content" title=row.content.clone()>{row.content.clone()}</td>
-                          <td class="tj-turn">{row.turn.map(|turn| turn.to_string()).unwrap_or_default()}</td>
-                          <td class="tj-time">{trajectory_clock(row.time_ms)}</td>
-                        </tr>
-                      </> }
-                    }).collect_view()}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          }.into_any()
-        }}
-      </div>
+      {move || {
+        let translator = Translator::new(TrajectoryLocale::from_tag(&locale.get()));
+        view! { <TrajectorySwimlaneView t=translator turns=Signal::derive(move || turns.get())/> }
+      }}
     }
 }
 

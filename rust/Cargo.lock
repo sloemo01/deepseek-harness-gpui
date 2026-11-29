@@ -3371,16 +3371,22 @@ dependencies = [
 name = "dsh-client-ui-trajectory"
 version = "0.0.0"
 dependencies = [
+ "chrono",
  "dsh-client-ui-core",
  "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",
  "dsh-util-values",
  "indexmap",
+ "js-sys",
+ "leptos",
  "lyon",
  "pulldown-cmark",
  "serde",
+ "serde_json",
  "thiserror 2.0.21",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -3431,6 +3437,7 @@ dependencies = [
  "dsh-client-ui-message-feedback",
  "dsh-client-ui-plan",
  "dsh-client-ui-slots",
+ "dsh-client-ui-trajectory",
  "dsh-client-ui-user-questions",
  "dsh-prelude",
  "dsh-ui-prelude",
