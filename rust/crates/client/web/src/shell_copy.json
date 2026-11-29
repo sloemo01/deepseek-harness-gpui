@@ -4814,26 +4814,6 @@
       "de": "Disliked",
       "ru": "Disliked",
       "pt": "Disliked"
-    },
-    "action.share": {
-      "en": "Share",
-      "zh": "Share",
-      "ja": "Share",
-      "es": "Share",
-      "fr": "Share",
-      "de": "Share",
-      "ru": "Share",
-      "pt": "Share"
-    },
-    "action.linkCopied": {
-      "en": "Session link copied",
-      "zh": "Session link copied",
-      "ja": "Session link copied",
-      "es": "Session link copied",
-      "fr": "Session link copied",
-      "de": "Session link copied",
-      "ru": "Session link copied",
-      "pt": "Session link copied"
     }
   }
 }

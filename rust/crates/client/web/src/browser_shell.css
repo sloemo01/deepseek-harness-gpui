@@ -8441,6 +8441,7 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .tm-maxTokensTitle,
 .tm-turnErrorTitle { color: var(--dsw-alias-label-primary, currentColor); font-weight: 500; }
 .tm-turnErrorMessage { overflow-wrap: anywhere; }
+.tm-turnErrorCode { color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-markdown-code-block-small); }
 
 /* packages/client/ui-settings-account/src/client/AccountMenu.module.css (signed-out launcher, class keys mechanically prefixed acct-). */
 .acct-menuRoot { position: relative; width: 100%; }
@@ -9449,6 +9450,10 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 /* A recorded rating stays legible without hover (ui-message-feedback). */
 .mia-action[data-active] {
   color: var(--dsw-alias-label-tertiary);
+}
+.mia-action[data-unavailable] {
+  opacity: .5;
+  cursor: default;
 }
 .mf-scrim {
   z-index: 1000;
