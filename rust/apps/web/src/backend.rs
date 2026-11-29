@@ -128,6 +128,9 @@ use crate::shortcuts::{
     MAX_SHORTCUT_EDIT_BYTES,
 };
 use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
+use crate::workspace_files::{
+    ByteReadOptions, PageRange, WorkspaceFileScopeWire, WorkspaceFilesConfig, WorkspaceFilesHost,
+};
 
 fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
@@ -2914,6 +2917,35 @@ impl BrowserBackend {
         .boxed())
     }
 
+    /// Oracle `workspaceFileScopeOf`: resolve the workspace root a Session's
+    /// file views use without activating an Agent — the committed
+    /// `workingDirectory` projection state, then the header directory, then
+    /// the deployment fallback. The client-sent root inside the wire scope is
+    /// never trusted for read authority.
+    async fn workspace_file_root(
+        &self,
+        scope: &WorkspaceFileScopeWire,
+    ) -> Result<PathBuf, RemoteFailure> {
+        let session = scope.session_id.as_str();
+        let (header, events) = self.read_session(session).await.map_err(|_| {
+            failure(
+                "workspace-file/not-found",
+                format!("no live or stored Session \"{session}\" for workspaceFileScope"),
+            )
+        })?;
+        let facade = self.projection_facade(session, &header, Arc::new(events));
+        let root = self
+            .projections
+            .registry()
+            .state_of("workingDirectory", &facade)
+            .as_ref()
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or_else(|| header.cwd.clone())
+            .unwrap_or_else(|| self.cwd.clone());
+        Ok(PathBuf::from(root))
+    }
+
     /// Project the Session's committed working directory into the terminal
     /// runtime's synchronous handoff map immediately before environment or
     /// spawn resolution. Null projection state means the deployment fallback,
@@ -4356,58 +4388,6 @@ impl LookupProvider for WorkspaceFileScopeLookup {
     }
 }
 
-fn register_workspace_files_list(
-    dispatcher: &mut TypertGatewayDispatcher,
-    backend: Arc<BrowserBackend>,
-) {
-    let mut descriptor = descriptor("workspaceFiles", "list", vec!["path"], false);
-    descriptor.parameters.insert(
-        0,
-        InvocationParameterDescriptor {
-            name: "workspaceFileScope".to_owned(),
-            wire: "workspaceFileScopeId".to_owned(),
-            source: InvocationParameterSource::Lookup,
-            lookup: Some("workspaceFileScope".to_owned()),
-            codec: TypertCodec::Strict(Arc::new(SessionIdWireCodec)),
-            accepts_undefined: false,
-        },
-    );
-    descriptor.cancellation = true;
-    dispatcher.register(RegisteredRemoteMethod {
-        descriptor,
-        resources: Vec::new(),
-        handler: Arc::new(UnaryHandler {
-            function: Arc::new(move |args, invocation| {
-                let backend = backend.clone();
-                Box::pin(async move {
-                    if invocation.signal.is_cancelled() {
-                        return Err(failure(
-                            "gateway/cancelled",
-                            "workspaceFiles/list cancelled",
-                        ));
-                    }
-                    let scope: WorkspaceFileScope =
-                        decode(&args, 0, "workspaceFiles/list workspaceFileScope")?;
-                    let path: String = decode(&args, 1, "workspaceFiles/list path")?;
-                    let listing = crate::workspace_files::list_workspace_directory(
-                        &scope,
-                        &path,
-                        backend.workspace_file_max_entries,
-                    )
-                    .await?;
-                    if invocation.signal.is_cancelled() {
-                        return Err(failure(
-                            "gateway/cancelled",
-                            "workspaceFiles/list cancelled",
-                        ));
-                    }
-                    encode(listing)
-                })
-            }),
-        }),
-    });
-}
-
 struct RuntimeLlmRegistryFacade {
     runtime: Arc<LlmRuntime>,
 }
@@ -4550,7 +4530,6 @@ pub fn compose_dispatcher_with_backend_and_llm(
         .register_lookup(Arc::new(WorkspaceFileScopeLookup {
             backend: backend.clone(),
         }));
-    register_workspace_files_list(&mut dispatcher, backend.clone());
 
     // Oracle plugin management surface. Registration is conditional because an
     // oracle profile without pluginManager has no Remote surface at all; when
@@ -4785,6 +4764,145 @@ pub fn compose_dispatcher_with_backend_and_llm(
                     let path = decode(&args, 0, "directoryPicker/createDirectory path")?;
                     let name = decode(&args, 1, "directoryPicker/createDirectory name")?;
                     backend.directory_picker_create(path, name).await
+                })
+            })
+        },
+    );
+    // Oracle `packages/api/workspace-files`: the `workspaceFiles` namespace is
+    // exported by the one Host composition for every client face. The browser
+    // backend is that Host for web sessions, so the export set must match the
+    // desktop surface endpoint-for-endpoint: read, readBytes, stat, list,
+    // search, and the changes stream.
+    let workspace_files = Arc::new(WorkspaceFilesHost::new(WorkspaceFilesConfig {
+        max_entries: backend.workspace_file_max_entries,
+        ..WorkspaceFilesConfig::default()
+    }));
+    register_unary(
+        &mut dispatcher,
+        "workspaceFiles",
+        "read",
+        vec!["workspaceFileScope", "path", "range"],
+        {
+            let backend = backend.clone();
+            let host = workspace_files.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                let host = host.clone();
+                Box::pin(async move {
+                    let scope: WorkspaceFileScopeWire =
+                        decode(&args, 0, "workspaceFiles/read scope")?;
+                    let path: String = decode(&args, 1, "workspaceFiles/read path")?;
+                    let range: Option<PageRange> =
+                        decode_optional(&args, 2, "workspaceFiles/read range")?;
+                    let root = backend.workspace_file_root(&scope).await?;
+                    encode(host.read(root, path, range).await?)
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "workspaceFiles",
+        "readBytes",
+        vec!["workspaceFileScope", "path", "options"],
+        {
+            let backend = backend.clone();
+            let host = workspace_files.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                let host = host.clone();
+                Box::pin(async move {
+                    let scope: WorkspaceFileScopeWire =
+                        decode(&args, 0, "workspaceFiles/readBytes scope")?;
+                    let path: String = decode(&args, 1, "workspaceFiles/readBytes path")?;
+                    let options: Option<ByteReadOptions> =
+                        decode_optional(&args, 2, "workspaceFiles/readBytes options")?;
+                    let root = backend.workspace_file_root(&scope).await?;
+                    encode(host.read_bytes(root, path, options).await?)
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "workspaceFiles",
+        "stat",
+        vec!["workspaceFileScope", "path"],
+        {
+            let backend = backend.clone();
+            let host = workspace_files.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                let host = host.clone();
+                Box::pin(async move {
+                    let scope: WorkspaceFileScopeWire =
+                        decode(&args, 0, "workspaceFiles/stat scope")?;
+                    let path: String = decode(&args, 1, "workspaceFiles/stat path")?;
+                    let root = backend.workspace_file_root(&scope).await?;
+                    encode(host.stat(root, path).await?)
+                })
+            })
+        },
+    );
+    register_unary_cancellable(
+        &mut dispatcher,
+        "workspaceFiles",
+        "list",
+        vec!["workspaceFileScope", "path"],
+        {
+            let backend = backend.clone();
+            let host = workspace_files.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                let host = host.clone();
+                Box::pin(async move {
+                    let scope: WorkspaceFileScopeWire =
+                        decode(&args, 0, "workspaceFiles/list scope")?;
+                    let path: String = decode(&args, 1, "workspaceFiles/list path")?;
+                    let root = backend.workspace_file_root(&scope).await?;
+                    encode(host.list(root, path).await?)
+                })
+            })
+        },
+    );
+    register_unary_cancellable(
+        &mut dispatcher,
+        "workspaceFiles",
+        "search",
+        vec!["workspaceFileScope", "request"],
+        {
+            let backend = backend.clone();
+            let host = workspace_files.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                let host = host.clone();
+                Box::pin(async move {
+                    let scope: WorkspaceFileScopeWire =
+                        decode(&args, 0, "workspaceFiles/search scope")?;
+                    let request = decode(&args, 1, "workspaceFiles/search request")?;
+                    let root = backend.workspace_file_root(&scope).await?;
+                    encode(host.search(root, request).await?)
+                })
+            })
+        },
+    );
+    register_stream(
+        &mut dispatcher,
+        "workspaceFiles",
+        "changes",
+        vec!["workspaceFileScope", "path"],
+        {
+            let backend = backend.clone();
+            let host = workspace_files.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                let host = host.clone();
+                Box::pin(async move {
+                    let scope: WorkspaceFileScopeWire =
+                        decode(&args, 0, "workspaceFiles/changes scope")?;
+                    let path: String = decode(&args, 1, "workspaceFiles/changes path")?;
+                    let root = backend.workspace_file_root(&scope).await?;
+                    host.changes(root, path, invocation.signal.clone())
                 })
             })
         },
@@ -8485,4 +8603,291 @@ mod tests {
         drop(discovery_handle);
         std::fs::remove_dir_all(root).unwrap();
     }
+    /// End-to-end through the same Typert dispatcher the browser unary/stream
+    /// carriers forward into: `workspaceFiles` endpoints must resolve, confine
+    /// directory observations to the workspace, and stream change frames.
+    #[tokio::test]
+    async fn workspace_files_dispatcher_exports_full_endpoint_set() {
+        let root = test_root();
+        let workspace = root.join("workspace");
+        std::fs::create_dir_all(workspace.join("sub")).expect("fixture dirs");
+        std::fs::write(workspace.join("alpha.txt"), "first\nsecond\nthird\n").expect("alpha");
+        std::fs::write(workspace.join("sub").join("beta.txt"), "nested\n").expect("beta");
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(workspace.display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create session");
+        let session_id = created["sessionId"].as_str().expect("session id").to_owned();
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let scope = json!({
+            "sessionId": session_id,
+            "workspaceRoot": workspace.display().to_string(),
+        });
+        let call = |method: &str, args: Value| {
+            remote_namespace_request("workspaceFiles", method, args)
+        };
+
+        // The defect: every workspaceFiles endpoint used to fail resolution
+        // with `no active Remote method exports this endpoint`.
+        let listing = dispatcher
+            .invoke(call("list", json!({"workspaceFileScope": scope, "path": ""})))
+            .await
+            .expect("workspaceFiles/list dispatches");
+        let names: Vec<&str> = listing["entries"]
+            .as_array()
+            .expect("entries")
+            .iter()
+            .filter_map(|entry| entry["name"].as_str())
+            .collect();
+        assert!(names.contains(&"alpha.txt"), "root listing contains alpha.txt: {names:?}");
+        assert!(names.contains(&"sub"), "root listing contains sub: {names:?}");
+        assert_eq!(listing["truncated"], json!(false));
+
+        let nested = dispatcher
+            .invoke(call("list", json!({"workspaceFileScope": scope, "path": "sub"})))
+            .await
+            .expect("workspaceFiles/list sub dispatches");
+        assert_eq!(nested["path"], json!("sub"));
+        assert_eq!(nested["entries"][0]["name"], json!("beta.txt"));
+
+        // Directory observations stay workspace-scoped.
+        let escape = dispatcher
+            .invoke(call("list", json!({"workspaceFileScope": scope, "path": ".."})))
+            .await
+            .expect_err("workspaceFiles/list refuses workspace escape");
+        assert_eq!(escape.code, "workspace-file/outside-workspace");
+
+        let page = dispatcher
+            .invoke(call(
+                "read",
+                json!({"workspaceFileScope": scope, "path": "alpha.txt", "range": {"offset": 2, "limit": 1}}),
+            ))
+            .await
+            .expect("workspaceFiles/read dispatches");
+        assert_eq!(page["text"], json!("second"));
+        assert_eq!(page["lines"], json!(1));
+        assert_eq!(page["eof"], json!(false));
+        assert!(page["version"].is_string());
+
+        let complete = dispatcher
+            .invoke(call("read", json!({"workspaceFileScope": scope, "path": "alpha.txt"})))
+            .await
+            .expect("workspaceFiles/read whole file");
+        assert_eq!(complete["text"], json!("first\nsecond\nthird"));
+        assert_eq!(complete["eof"], json!(true));
+
+        let stat = dispatcher
+            .invoke(call("stat", json!({"workspaceFileScope": scope, "path": "alpha.txt"})))
+            .await
+            .expect("workspaceFiles/stat dispatches");
+        assert_eq!(stat["bytes"], json!(19));
+        assert!(stat["version"].is_string());
+
+        let window = dispatcher
+            .invoke(call(
+                "readBytes",
+                json!({"workspaceFileScope": scope, "path": "alpha.txt", "options": {"range": {"offset": 0, "length": 3}}}),
+            ))
+            .await
+            .expect("workspaceFiles/readBytes dispatches");
+        let data: Vec<u8> = window["data"]
+            .as_array()
+            .expect("byte array")
+            .iter()
+            .filter_map(|byte| byte.as_u64().map(|value| value as u8))
+            .collect();
+        assert_eq!(data, b"fir");
+        assert_eq!(window["eof"], json!(false));
+
+        // Search either runs through the packaged ripgrep sidecar or rejects
+        // with the oracle's search-failed code; both prove endpoint resolution.
+        match dispatcher
+            .invoke(call(
+                "search",
+                json!({"workspaceFileScope": scope, "request": {"query": "alpha"}}),
+            ))
+            .await
+        {
+            Ok(result) => {
+                assert!(
+                    result["matches"]
+                        .as_array()
+                        .expect("matches")
+                        .iter()
+                        .any(|entry| entry["path"] == json!("alpha.txt"))
+                );
+            }
+            Err(error) => {
+                if std::env::var_os("DSH_TEST_REQUIRE_RG").is_some() {
+                    panic!("packaged ripgrep search must succeed when the sidecar is installed: {error:?}");
+                }
+                assert_eq!(error.code, "workspace-file/search-failed");
+            }
+        }
+
+        // The changes stream reports ready, then a versioned change frame for a
+        // live invalidation of the watched file.
+        let mut stream = dispatcher
+            .stream(
+                call("changes", json!({"workspaceFileScope": scope, "path": "alpha.txt"})),
+                None,
+            )
+            .await
+            .expect("workspaceFiles/changes opens");
+        let ready = tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
+            .await
+            .expect("ready timeout")
+            .expect("ready frame")
+            .expect("ready result")
+            .expect("ready value");
+        assert_eq!(ready["kind"], json!("ready"));
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        std::fs::write(workspace.join("alpha.txt"), "first\nsecond\nthird\nchanged\n")
+            .expect("rewrite alpha");
+        let mut saw_change = false;
+        for _ in 0..20 {
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
+                .await
+                .expect("change timeout")
+                .expect("change frame")
+                .expect("change result");
+            if let Some(frame) = frame {
+                if frame["kind"] == json!("change") {
+                    assert!(frame["change"]["absolutePath"].is_string());
+                    saw_change = true;
+                    break;
+                }
+            }
+        }
+        assert!(saw_change, "watched file edit produced a change frame");
+        drop(stream);
+        let _ = std::fs::remove_dir_all(root);
+    }
+    /// End-to-end through the actual browser remote path: the same Axum router,
+    /// admission cookie, unary envelope framing, and Gateway dispatch the
+    /// browser's `unary_call` uses, asserting `workspaceFiles/list` resolves
+    /// instead of failing with `no active Remote method exports this endpoint`.
+    #[tokio::test]
+    async fn workspace_files_list_resolves_through_browser_unary_http_path() {
+        use axum::body::{Body, to_bytes};
+        use axum::http::{Request, StatusCode, header};
+        use tower::Service;
+
+        let root = test_root();
+        let workspace = root.join("workspace");
+        std::fs::create_dir_all(&workspace).expect("fixture dir");
+        std::fs::write(workspace.join("alpha.txt"), "first\n").expect("alpha");
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(workspace.display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create session");
+        let session_id = created["sessionId"].as_str().expect("session id").to_owned();
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let gateway = Arc::new(
+            dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime::new(
+                dispatcher,
+                dsh_api_gateway::units::u001::host_events::RemoteEventBroker::new(None),
+            ),
+        );
+
+        use dsh_host_authentication_token::units::u010c::{
+            AuthenticationTokenRuntime, Config as AuthConfig, CredentialProviderFacade,
+            InMemoryCredentialProvider, ProcessOwner,
+        };
+        let config = crate::webhost::WebHostConfig::ephemeral();
+        let credentials = InMemoryCredentialProvider::default();
+        let runtime = AuthenticationTokenRuntime::create(
+            &ProcessOwner::new(),
+            &credentials as &dyn CredentialProviderFacade,
+            AuthConfig::default(),
+        )
+        .await
+        .expect("auth runtime");
+        let launch = runtime.entry_url("http://127.0.0.1:3080").expect("entry url").url;
+        let launch = url::Url::parse(&launch).expect("launch url");
+        let token = launch
+            .query_pairs()
+            .find(|(name, _)| name == "token")
+            .map(|(_, value)| value.into_owned())
+            .expect("launch token");
+        let admission = crate::webhost::admission::AdmissionController::from_runtime(&config, runtime);
+        let state = crate::webhost::WebHostState::with_admission(
+            config,
+            Some(gateway),
+            Some(admission),
+        )
+        .expect("web host state");
+        let mut router = crate::webhost::router(state);
+        let connect = Request::builder()
+            .uri(format!("/connect?token={token}"))
+            .header(header::HOST, "127.0.0.1:3080")
+            .body(Body::empty())
+            .expect("connect request");
+        let connect = router.call(connect).await.expect("connect response");
+        assert_eq!(connect.status(), StatusCode::FOUND);
+        let cookie = connect
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .next()
+            .expect("session cookie")
+            .to_str()
+            .expect("cookie text")
+            .split(';')
+            .next()
+            .expect("cookie pair")
+            .to_owned();
+
+        // Identical envelope shape to browser_app.rs `unary_call`.
+        let body = json!({
+            "type": "client-request",
+            "rpcId": "browser-wsf-1",
+            "method": "workspaceFiles/list",
+            "payload": { "args": {
+                "workspaceFileScope": {
+                    "sessionId": session_id,
+                    "workspaceRoot": workspace.display().to_string(),
+                },
+                "path": "",
+            } },
+        });
+        let request = Request::builder()
+            .method("POST")
+            .uri("/api/workspaceFiles/list")
+            .header(header::HOST, "127.0.0.1:3080")
+            .header(header::COOKIE, &cookie)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::to_vec(&body).expect("body bytes")))
+            .expect("rpc request");
+        let response = router.call(request).await.expect("rpc response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = to_bytes(response.into_body(), 16 * 1024).await.expect("rpc body");
+        let envelope: Value = serde_json::from_slice(&body).expect("envelope json");
+        assert_eq!(envelope["rpcId"], json!("browser-wsf-1"));
+        assert!(
+            envelope["result"]["ok"] == json!(true),
+            "workspaceFiles/list must succeed through the browser path: {envelope}"
+        );
+        let entries = envelope["result"]["value"]["entries"]
+            .as_array()
+            .expect("listing entries");
+        assert!(
+            entries.iter().any(|entry| entry["name"] == json!("alpha.txt")),
+            "listing must contain the fixture file: {entries:?}"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
 }
+

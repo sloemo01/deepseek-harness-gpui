@@ -159,8 +159,11 @@ pub struct WorkspaceFileSearchResult {
     pub incomplete: bool,
 }
 
+/// Oracle wire shape: a present target carries its stat version; an absent
+/// target carries `absent: true`. Untagged keeps the wire flat exactly like
+/// the TypeScript union.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(untagged, rename_all_fields = "camelCase")]
 pub enum WorkspaceFileChange {
     Changed {
         absolute_path: String,
@@ -168,6 +171,7 @@ pub enum WorkspaceFileChange {
     },
     Absent {
         absolute_path: String,
+        absent: bool,
     },
 }
 
@@ -452,6 +456,7 @@ pub fn observed_change_frame(
         Ok(None) => Ok(Some(WorkspaceFileWatchFrame::Change {
             change: WorkspaceFileChange::Absent {
                 absolute_path: absolute_path.into(),
+                absent: true,
             },
         })),
         Err(error) => Err(WorkspaceFileError::new(
