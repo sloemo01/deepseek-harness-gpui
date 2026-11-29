@@ -38,7 +38,7 @@ struct GatewayEndpoint {
     gateway: Arc<TypertGatewayRuntime>,
 }
 
-fn positional_args(endpoint: &str, args: &[Value]) -> Value {
+fn positional_args(endpoint: &str, args: &[Value]) -> Result<Value, RemoteFailure> {
     let names: &[&str] = match endpoint {
         "settings/update" => &["ns", "patch", "expectedRevision"],
         "settings/replace" => &["ns", "section", "expectedRevision"],
@@ -60,13 +60,24 @@ fn positional_args(endpoint: &str, args: &[Value]) -> Value {
         "pluginManager/removeBundle" => &["name"],
         _ => &[],
     };
+    if args.len() > names.len() {
+        return Err(RemoteFailure {
+            code: "gateway/arguments-invalid".into(),
+            message: format!(
+                "typert gateway: {endpoint}: positional call has {} arguments, expected at most {}",
+                args.len(),
+                names.len()
+            ),
+            details: Default::default(),
+        });
+    }
     let mut object = dsh_prelude::serde_json::Map::new();
     for (index, value) in args.iter().enumerate() {
         if let Some(name) = names.get(index) {
             object.insert((*name).to_owned(), value.clone());
         }
     }
-    Value::Object(object)
+    Ok(Value::Object(object))
 }
 
 #[async_trait]
@@ -78,12 +89,22 @@ impl RemoteEndpoint for GatewayEndpoint {
             details: Default::default(),
         })?;
         let payload = match payload.get("args") {
-            Some(Value::Array(args)) => json!({"args": positional_args(&self.endpoint, args)}),
+            Some(Value::Array(args)) => json!({"args": positional_args(&self.endpoint, args)?}),
             _ => payload,
         };
         let signal = CancelToken::new();
+        let peer_id = invocation.peer.as_str().to_owned();
+        // One bounded forwarding task per in-flight unary call is the RAII
+        // bridge between the Host invocation lifetime and the oracle Remote
+        // cancellation signal. It is always aborted when the call returns, so
+        // neither the task nor its token retains per-request state.
+        let cancellation = signal.clone();
+        let cancellation_task = tokio::spawn(async move {
+            invocation.cancelled().await;
+            cancellation.cancel("Host RPC invocation was cancelled");
+        });
         let peer = PeerScope::with_id(
-            invocation.peer.as_str().to_owned(),
+            peer_id,
             Principal {
                 kind: PrincipalKind::Owner,
                 id: None,
@@ -91,11 +112,12 @@ impl RemoteEndpoint for GatewayEndpoint {
             Interactions::Answer,
             CancelToken::new(),
         );
-        match self
+        let result = self
             .gateway
             .invoke_carrier(&self.endpoint, &payload, peer, signal)
-            .await
-        {
+            .await;
+        cancellation_task.abort();
+        match result {
             Ok(CarrierUnaryResult::Value { value, attachments }) if attachments.is_empty() => {
                 Ok(Some(value))
             }
@@ -863,10 +885,26 @@ mod tests {
             json!({"configured":false,"writable":true})
         );
 
+        let surplus = unary(
+            state.clone(),
+            "credentials/set",
+            json!([reference, secret, "surplus-positional-argument"]),
+        )
+        .await;
+        assert_eq!(surplus["result"]["ok"], false);
+        assert_eq!(
+            surplus["result"]["error"]["code"], "gateway/arguments-invalid",
+            "oracle positional projection rejects arguments beyond the signature: {surplus}"
+        );
+
         let stored = unary(state.clone(), "credentials/set", json!([reference, secret])).await;
         assert_eq!(
             stored["result"]["ok"], true,
             "credentials/set failed: {stored}"
+        );
+        assert!(
+            stored["result"].get("value").is_none(),
+            "oracle void credentials/set omits the result value field: {stored}"
         );
         let stored_document = std::fs::read_to_string(root.path().join(".credentials.yaml"))
             .expect("credential set persists the local provider document");
@@ -890,6 +928,10 @@ mod tests {
         assert_eq!(
             removed["result"]["ok"], true,
             "credentials/unset failed: {removed}"
+        );
+        assert!(
+            removed["result"].get("value").is_none(),
+            "oracle void credentials/unset omits the result value field: {removed}"
         );
         let removed_document = std::fs::read_to_string(root.path().join(".credentials.yaml"))
             .expect("credential unset persists the local provider document");
@@ -922,6 +964,133 @@ mod tests {
         assert_eq!(
             over_limit["result"]["error"]["code"], "gateway/bad-request",
             "the composed controller enforces its oracle batch bound: {over_limit}"
+        );
+    }
+
+    #[tokio::test]
+    async fn desktop_remote_settings_writes_follow_oracle_namespace_and_path_semantics() {
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+            .await
+            .expect("desktop remote composition installs");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+
+        for method in ["settings/update", "settings/replace", "settings/mutate"] {
+            let args = match method {
+                "settings/update" => json!({"ns":"missing-route-audit","patch":{"value":1}}),
+                "settings/replace" => json!({"ns":"missing-route-audit","section":{"value":1}}),
+                _ => {
+                    json!({"ns":"missing-route-audit","ops":[{"op":"set","path":["value"],"value":1}]})
+                }
+            };
+            let rejected = unary(state.clone(), method, args).await;
+            assert_eq!(
+                rejected["result"]["ok"], false,
+                "{method} must reject an unknown namespace"
+            );
+            assert_eq!(rejected["result"]["error"]["code"], "settings/rejected");
+            assert_eq!(
+                rejected["result"]["error"]["message"],
+                "No configurable plugin entry \"missing-route-audit\""
+            );
+        }
+        let described = unary(state.clone(), "settings/describe", json!({})).await;
+        assert!(
+            !described.to_string().contains("missing-route-audit"),
+            "rejected writes must not auto-create namespaces: {described}"
+        );
+
+        let seed = unary(
+            state.clone(),
+            "settings/mutate",
+            json!({"ns":"ui-chat","ops":[{"op":"set","path":["list"],"value":["first","second"]}]}),
+        )
+        .await;
+        assert_eq!(
+            seed["result"]["ok"], true,
+            "seed array path write failed: {seed}"
+        );
+        let unset_index = unary(
+            state.clone(),
+            "settings/mutate",
+            json!({"ns":"ui-chat","ops":[{"op":"unset","path":["list","0"]}]}),
+        )
+        .await;
+        assert_eq!(
+            unset_index["result"]["ok"], true,
+            "oracle array-index unset must splice the element: {unset_index}"
+        );
+        assert_eq!(
+            unset_index["result"]["value"]["value"]["list"],
+            json!(["second"])
+        );
+
+        let rejected_batch = unary(
+            state.clone(),
+            "settings/mutate",
+            json!({"ns":"ui-chat","ops":[
+                {"op":"set","path":["atomicCommitProbe"],"value":true},
+                {"op":"unset","path":["list","1"]}
+            ]}),
+        )
+        .await;
+        assert_eq!(rejected_batch["result"]["ok"], false);
+        assert_eq!(
+            rejected_batch["result"]["error"]["message"],
+            "Config array index \"1\" is out of range"
+        );
+        let after_rejected_batch = unary(state.clone(), "settings/describe", json!({})).await;
+        assert!(
+            !after_rejected_batch
+                .to_string()
+                .contains("atomicCommitProbe"),
+            "oracle mutate batches commit atomically: {after_rejected_batch}"
+        );
+
+        let root_set = unary(
+            state.clone(),
+            "settings/mutate",
+            json!({"ns":"ui-chat","ops":[{"op":"set","path":[],"value":{"performanceUsage":"compact"}}]}),
+        )
+        .await;
+        assert_eq!(
+            root_set["result"]["ok"], true,
+            "oracle empty path addresses the section root: {root_set}"
+        );
+        assert_eq!(
+            root_set["result"]["value"]["value"],
+            json!({"performanceUsage":"compact"})
+        );
+
+        let reset_inherited = unary(
+            state.clone(),
+            "settings/mutate",
+            json!({"ns":"ui-chat","ops":[{"op":"unset","path":["performanceUsage"]}]}),
+        )
+        .await;
+        assert_eq!(
+            reset_inherited["result"]["value"]["value"]["performanceUsage"], "detailed",
+            "oracle object-field unset restores the inherited value: {reset_inherited}"
+        );
+
+        let replaced = unary(
+            state,
+            "settings/replace",
+            json!({"ns":"ui-chat","section":{"performanceUsage":"compact"}}),
+        )
+        .await;
+        assert_eq!(
+            replaced["result"]["ok"], true,
+            "settings/replace failed: {replaced}"
+        );
+        assert_eq!(
+            replaced["result"]["value"]["value"]["collapseTiming"], "completion",
+            "oracle replace preserves ordinary inherited config: {replaced}"
+        );
+        assert_eq!(
+            replaced["result"]["value"]["value"]["performanceUsage"],
+            "compact"
         );
     }
 
