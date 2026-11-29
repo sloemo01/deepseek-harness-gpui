@@ -1462,6 +1462,15 @@ mod tests {
         );
     }
 
+    async fn create_terminal_test_session(state: Arc<HostState>, cwd: &Path) -> String {
+        let created = unary(state, "session/create", json!({"request":{"cwd":cwd}})).await;
+        assert_eq!(created["result"]["ok"], true, "session/create failed: {created}");
+        created["result"]["value"]["sessionId"]
+            .as_str()
+            .expect("created session ID")
+            .to_owned()
+    }
+
     #[tokio::test]
     async fn desktop_remote_serves_settings_and_session_unary_endpoints() {
         let root = tempfile::tempdir().unwrap();
@@ -1643,7 +1652,7 @@ mod tests {
             .expect("terminal/shells returns a shell path")
             .to_owned();
 
-        let session_id = "desktop-terminal-unary-test";
+        let session_id = create_terminal_test_session(state.clone(), root.path()).await;
         let terminal_id = "desktop-terminal-unary-test";
         let created = unary(
             state.clone(),
@@ -2356,7 +2365,7 @@ mod tests {
         ));
         let address = state.lifecycle().ready().await.expect("host listens");
 
-        let session_id = "desktop-terminal-mux-test";
+        let session_id = create_terminal_test_session(state.clone(), root.path()).await;
         let terminal_id = "desktop-terminal-mux-test";
         let shells = unary(
             state.clone(),
