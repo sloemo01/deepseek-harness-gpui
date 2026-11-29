@@ -9674,18 +9674,35 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 }
 
 .tm-changesCard {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   min-width: 0;
-  box-sizing: border-box;
-  height: 60px;
   margin-top: 4px;
-  padding: 8px 10px;
+  overflow: hidden;
   border: 0.5px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-card-fill);
   color: var(--dsw-alias-label-primary);
+}
+.tm-changesHeader, .tm-changesRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tm-changesHeader { height: 60px; padding: 8px 10px; }
+.tm-changesRow { justify-content: space-between; padding: 7px 14px; font-size: 12px; }
+.tm-changesHeader:hover, .tm-changesRow:hover,
+.tm-changesHeader:focus-visible, .tm-changesRow:focus-visible { background: var(--dsw-alias-card-fill-hover); }
+.tm-changesHeader:focus-visible, .tm-changesRow:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
 }
 .tm-changesIcon {
   display: grid;
@@ -9716,6 +9733,51 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 }
 .tm-changesCounts > :first-child { color: var(--dsw-alias-state-success-primary); }
 .tm-changesCounts > :last-child { color: var(--dsw-alias-state-error-primary); }
+.tm-changesPreviewHint {
+  display: none;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 10px;
+  line-height: 16px;
+}
+.tm-changesHeader[data-diff-previewable]:is(:hover, :focus-visible) .tm-changesCounts { display: none; }
+.tm-changesHeader[data-diff-previewable]:is(:hover, :focus-visible) .tm-changesPreviewHint { display: block; }
+.tm-changesPreview {
+  position: fixed;
+  z-index: 1000;
+  max-height: 260px;
+  overflow: hidden;
+  pointer-events: none;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: var(--dsw-elevation-prominent);
+}
+.tm-changesReview { height: 100%; overflow: auto; color: var(--dsw-alias-label-primary); }
+.tm-changesReviewHeader, .tm-diffPath {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+  font-size: 12px;
+}
+.tm-changesReviewHeader select {
+  min-width: 0;
+  width: 100%;
+  padding: 4px;
+  border: 0;
+  background: var(--dsw-alias-card-fill);
+  color: inherit;
+}
+.tm-diffPath { overflow-wrap: anywhere; }
+.tm-diffNotice { padding: 6px 12px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.tm-diffLines { overflow: auto; font: 11px/20px var(--ds-font-family-code); }
+.tm-diffLine { display: grid; grid-template-columns: 36px 36px minmax(max-content, 1fr); min-width: max-content; }
+.tm-diffLine > span { text-align: right; padding-right: 8px; color: var(--dsw-alias-label-tertiary); }
+.tm-diffLine > code { white-space: pre; padding-right: 8px; font: inherit; }
+.tm-diffLine[data-diff-kind="added"] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 13%, transparent); }
+.tm-diffLine[data-diff-kind="deleted"] { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 13%, transparent); }
 
 /* Oracle TerminalBlock-style bash detail. */
 .tb-block {
