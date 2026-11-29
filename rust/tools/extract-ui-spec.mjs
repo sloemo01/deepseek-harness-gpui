@@ -1,17 +1,37 @@
 // Oracle UI extraction: dumps exact computed styles + geometry for every
 // visible element of a surface into machine-readable JSON. Lanes clone from
 // these specs instead of eyeballing screenshots.
-// Usage: node extract-ui-spec.mjs <url> <out.json> [ready-wait-ms]
+// Usage: node extract-ui-spec.mjs <url> <out.json> [ready-wait-ms] [--scheme light|dark] [--clicks '<json-array-of-texts-or-selectors>']
 import { chromium } from '/Users/devin/repos/deepseek-harness/node_modules/.pnpm/playwright-core@1.61.1/node_modules/playwright-core/index.mjs';
 
-const [url, out, waitMs = '4000'] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const [url, out, waitMs = '4000'] = argv;
+const scheme = (argv.includes('--scheme') && argv[argv.indexOf('--scheme') + 1]) || 'light';
+const clicksJson = argv.includes('--clicks') ? argv[argv.indexOf('--clicks') + 1] : null;
 const browser = await chromium.launch({
   executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   headless: true,
 });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const height = Number(argv.includes('--height') ? argv[argv.indexOf('--height') + 1] : 900);
+const page = await browser.newPage({ viewport: { width: 1440, height }, colorScheme: scheme });
 await page.goto(url, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
 await page.waitForTimeout(Number(waitMs));
+if (clicksJson) {
+  for (const step of JSON.parse(clicksJson)) {
+    try {
+      if (step.selector) {
+        await page.click(step.selector, { timeout: 5000 });
+      } else if (step.text) {
+        await page.click(`text=${step.text}`, { timeout: 5000 });
+      } else if (step.eval) {
+        await page.evaluate(step.eval);
+      }
+    } catch (error) {
+      console.error('click step failed:', JSON.stringify(step), String(error).slice(0, 120));
+    }
+    await page.waitForTimeout(step.waitMs || 1200);
+  }
+}
 
 const spec = await page.evaluate(() => {
   const interesting = [
