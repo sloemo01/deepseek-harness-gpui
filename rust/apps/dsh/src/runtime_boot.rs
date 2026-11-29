@@ -7,9 +7,11 @@
 //! services, activates the tree through the canonical loader, and keeps the
 //! booted runtime alive for exactly the Host lifetime.
 
+pub use dsh_app_cli::profile_resolution::install_anchor;
+use dsh_app_cli::profile_resolution::{ProfileResolution, prepare_profile_resolution};
 use dsh_boot_app_boot::units::u093a::{
-    self as app_boot, Booted, ComposeProfile, Composition, LaunchEnvironment, LegacyModule,
-    LegacyResolver, Platform, Registry, boot_with, compose_profile, embedded_bundle_patches,
+    self as app_boot, Booted, ComposeProfile, Composition, LaunchEnvironment,
+    Platform, Registry, boot_with, compose_profile, embedded_bundle_patches,
     environment, load_overlay_patches, required_startup_entry_ids,
     subagent_service::NativeSubagentService,
 };
@@ -19,8 +21,10 @@ use dsh_boot_plugin_manager::units::u094b::manager::{
 };
 use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory;
 use dsh_cordis::js_bridge::{
-    EvalScope, JsBridge, JsCompatFacade, NodeJsBridge, NodeJsBridgeConfig,
+    EvalScope, JsBridge, JsCompatFacade, NodeJsBridge,
 };
+#[cfg(test)]
+use dsh_cordis::js_bridge::NodeJsBridgeConfig;
 use dsh_core_agent::LiveAgentRegistry;
 use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
 use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
@@ -28,11 +32,9 @@ use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
 use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
 use dsh_vendor_include::units::u102a as include;
 use std::{
-    collections::{BTreeMap, BTreeSet, HashMap},
+    collections::{BTreeSet, HashMap},
     path::{Path, PathBuf},
-    process::Command,
     sync::Arc,
-    time::Duration,
 };
 use tokio::sync::watch;
 
@@ -193,333 +195,6 @@ pub fn discover_install_directory() -> PathBuf {
         .nth(3)
         .unwrap_or_else(|| Path::new("."))
         .to_path_buf()
-}
-
-/// The installation anchor is a package.json file. Packaged runtimes normally
-/// carry `node_modules/@deepseek-ai/dsh/package.json`; a source checkout uses
-/// `apps/cli/package.json` when present.
-pub fn install_anchor(install_directory: &Path) -> PathBuf {
-    let packaged = install_directory.join("node_modules/@deepseek-ai/dsh/package.json");
-    if packaged.is_file() {
-        return packaged;
-    }
-    let source = install_directory.join("apps/cli/package.json");
-    if source.is_file() {
-        return source;
-    }
-    install_directory.join("package.json")
-}
-
-fn export_target(value: &serde_json::Value) -> Option<&str> {
-    match value {
-        serde_json::Value::String(target) => Some(target),
-        serde_json::Value::Object(conditions) => ["import", "node", "default"]
-            .iter()
-            .find_map(|key| conditions.get(*key).and_then(export_target)),
-        _ => None,
-    }
-}
-
-/// Resolve one package or package subpath through its package.json exports.
-/// The oracle intercepts Node resolution with the immutable runtime package
-/// table; the Node compatibility worker cannot intercept nested imports, so
-/// the admission boundary resolves the entrypoint explicitly and Node's real
-/// package-local links resolve nested dependencies.
-fn package_entrypoint(package_dir: &Path, package_root: &str, name: &str) -> Result<PathBuf> {
-    let manifest_path = package_dir.join("package.json");
-    let manifest: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(&manifest_path)
-            .with_context(|| format!("read {}", manifest_path.display()))?,
-    )
-    .with_context(|| format!("parse {}", manifest_path.display()))?;
-    let suffix = name
-        .strip_prefix(package_root)
-        .expect("package root is a prefix");
-    ensure!(
-        suffix.is_empty() || suffix.starts_with('/'),
-        "invalid package subpath {name:?}"
-    );
-    let export_key = if suffix.is_empty() {
-        ".".to_owned()
-    } else {
-        format!(".{suffix}")
-    };
-    let exports = manifest.get("exports");
-    let target = exports
-        .and_then(|exports| exports.get(&export_key))
-        .and_then(export_target)
-        .or_else(|| {
-            if suffix.is_empty() {
-                manifest.get("main").and_then(serde_json::Value::as_str)
-            } else {
-                None
-            }
-        })
-        .ok_or_else(|| anyhow!("package {package_root} exports no entry {export_key}"))?;
-    ensure!(
-        target.starts_with("./") && !target.split('/').any(|part| part == ".."),
-        "package {package_root} export {export_key} is not a package-local file"
-    );
-    let path = package_dir.join(target.strip_prefix("./").expect("checked prefix"));
-    ensure!(
-        path.is_file(),
-        "package {package_root} entry {} does not exist",
-        path.display()
-    );
-    Ok(path)
-}
-
-fn valid_package_root(name: &str) -> Option<String> {
-    let valid_part = |part: &str| {
-        !part.is_empty()
-            && part != "."
-            && part != ".."
-            && part
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || b"-._~".contains(&byte))
-    };
-    if let Some(scoped) = name.strip_prefix('@') {
-        let mut parts = scoped.split('/');
-        let scope = parts.next()?;
-        let package = parts.next()?;
-        (valid_part(scope) && valid_part(package)).then(|| format!("@{scope}/{package}"))
-    } else {
-        let package = name.split('/').next()?;
-        valid_part(package).then(|| package.to_owned())
-    }
-}
-
-/// Filesystem-backed admission for legacy modules. Native factories always win;
-/// this resolver exists only so unmigrated product plugins fail or run at one
-/// explicit compatibility boundary instead of being silently skipped.
-struct RuntimeLegacyResolver {
-    install_directory: PathBuf,
-    profile_directory: PathBuf,
-    packages: HashMap<String, PathBuf>,
-}
-
-impl LegacyResolver for RuntimeLegacyResolver {
-    fn resolve(&self, _id: &str, name: &str) -> Result<Option<LegacyModule>> {
-        if name.starts_with("file://")
-            || name.starts_with("./")
-            || name.starts_with("../")
-            || Path::new(name).is_absolute()
-        {
-            return Ok(Some(LegacyModule {
-                specifier: name.to_owned(),
-                base_url: None,
-            }));
-        }
-        if name.starts_with("@deepseek-ai/") && app_boot::legacy_admission(name).is_none() {
-            return Err(anyhow!(
-                "first-party plugin {name:?} has no native factory and no explicit compatibility admission"
-            ));
-        }
-        let Some(package_root) = valid_package_root(name) else {
-            return Ok(None);
-        };
-        if let Some(package_dir) = self.packages.get(&package_root) {
-            let entrypoint = package_entrypoint(package_dir, &package_root, name)?;
-            return Ok(Some(LegacyModule {
-                specifier: entrypoint.display().to_string(),
-                base_url: Some(package_dir.display().to_string()),
-            }));
-        }
-        let source_cli = self.install_directory.join("apps/cli");
-        for base in [
-            self.profile_directory.clone(),
-            self.install_directory.clone(),
-            source_cli,
-        ] {
-            if base
-                .join("node_modules")
-                .join(&package_root)
-                .join("package.json")
-                .is_file()
-            {
-                return Ok(Some(LegacyModule {
-                    specifier: name.to_owned(),
-                    base_url: Some(base.display().to_string()),
-                }));
-            }
-        }
-        if package_root.starts_with("@deepseek-ai/") {
-            return Err(anyhow!(
-                "cannot resolve product plugin package {package_root:?} from {} or {}",
-                self.install_directory.display(),
-                self.profile_directory.display()
-            ));
-        }
-        Ok(None)
-    }
-}
-
-const LEGACY_PAYLOAD_MATERIALIZER: &str = include_str!("assets/legacy-payload-materializer.mjs");
-
-struct LegacyPayloadLock(PathBuf);
-
-impl Drop for LegacyPayloadLock {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir(&self.0);
-    }
-}
-
-fn legacy_payload_lock(parent: &Path) -> Result<LegacyPayloadLock> {
-    let lock = parent.join(".materialize.lock");
-    for _ in 0..12_000 {
-        match std::fs::create_dir(&lock) {
-            Ok(()) => return Ok(LegacyPayloadLock(lock)),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                std::thread::sleep(Duration::from_millis(50));
-            }
-            Err(error) => {
-                return Err(error).with_context(|| format!("create {}", lock.display()));
-            }
-        }
-    }
-    Err(anyhow!(
-        "timed out waiting for legacy payload materialization lock {}",
-        lock.display()
-    ))
-}
-
-/// Materialize the admitted legacy workspace payload selected by the composed
-/// inventory. Packaged installations already carry compiled packages; source
-/// checkouts do not, so the compatibility boundary builds the same ESM package
-/// shape once per immutable source fingerprint below the Harness home.
-fn materialize_legacy_payload(
-    install_directory: &Path,
-    home: &Path,
-    entries: &[String],
-) -> Result<Option<Vec<(String, PathBuf, Option<String>)>>> {
-    if entries.is_empty()
-        || !install_directory.join("packages").is_dir()
-        || !install_directory.join("vendor").is_dir()
-    {
-        return Ok(None);
-    }
-    let output_parent = home.join("legacy-plugin-payload");
-    std::fs::create_dir_all(&output_parent)
-        .with_context(|| format!("create {}", output_parent.display()))?;
-    let _lock = legacy_payload_lock(&output_parent)?;
-    let script_path = output_parent.join("legacy-payload-materializer.mjs");
-    std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
-        .with_context(|| format!("write {}", script_path.display()))?;
-    let installation_package =
-        std::fs::read_to_string(install_directory.join("apps/cli/package.json"))
-            .ok()
-            .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
-            .and_then(|manifest| manifest.get("name")?.as_str().map(str::to_owned))
-            .unwrap_or_else(|| "@deepseek-ai/dsh".to_owned());
-    let config = serde_json::json!({
-        "sourceRoot": install_directory,
-        "outputParent": output_parent,
-        "entries": entries,
-        "installationPackage": installation_package,
-    });
-    let config_path = output_parent.join("legacy-payload-materializer.config.json");
-    std::fs::write(&config_path, serde_json::to_vec(&config)?)
-        .with_context(|| format!("write {}", config_path.display()))?;
-    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("node"));
-    let output = Command::new(&node)
-        .arg(&script_path)
-        .arg(&config_path)
-        .output()
-        .with_context(|| format!("spawn {}", node.display()))?;
-    if !output.status.success() {
-        return Err(anyhow!(
-            "legacy payload materialization failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        ));
-    }
-    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
-    let line = stdout
-        .lines()
-        .rev()
-        .find(|line| !line.trim().is_empty())
-        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
-    let report: serde_json::Value = serde_json::from_str(line)
-        .with_context(|| format!("parse legacy payload materializer report {line:?}"))?;
-    if let Some(missing) = report
-        .get("missing")
-        .and_then(serde_json::Value::as_array)
-        .filter(|missing| !missing.is_empty())
-    {
-        return Err(anyhow!(
-            "legacy payload materialization could not resolve source modules: {}",
-            serde_json::to_string(missing)?
-        ));
-    }
-    let packages = report
-        .get("packages")
-        .and_then(serde_json::Value::as_array)
-        .ok_or_else(|| anyhow!("legacy payload materializer report has no packages"))?
-        .iter()
-        .filter_map(|package| {
-            let name = package.get("name")?.as_str()?.to_owned();
-            let dir = PathBuf::from(package.get("dir")?.as_str()?);
-            let version = package
-                .get("version")
-                .and_then(serde_json::Value::as_str)
-                .map(str::to_owned);
-            Some((name, dir, version))
-        })
-        .collect::<Vec<_>>();
-    Ok(Some(packages))
-}
-
-fn collect_admitted_legacy_names(values: &[serde_json::Value], output: &mut BTreeSet<String>) {
-    fn walk(value: &serde_json::Value, output: &mut BTreeSet<String>) {
-        match value {
-            serde_json::Value::Array(items) => {
-                for item in items {
-                    walk(item, output);
-                }
-            }
-            serde_json::Value::Object(object) => {
-                if let Some(name) = object.get("name").and_then(serde_json::Value::as_str)
-                    && app_boot::legacy_admission(name).is_some()
-                {
-                    output.insert(name.to_owned());
-                }
-                for child in object.values() {
-                    walk(child, output);
-                }
-            }
-            _ => {}
-        }
-    }
-    for value in values {
-        walk(value, output);
-    }
-}
-
-fn overlay_materialized_payload(
-    resolution: &mut app_boot::RuntimeResolution,
-    install_anchor: &Path,
-    packages: &[(String, PathBuf, Option<String>)],
-) {
-    let mut entries = resolution
-        .entries
-        .drain(..)
-        .map(|entry| (entry.name.clone(), entry))
-        .collect::<BTreeMap<_, _>>();
-    for (name, package_dir, version) in packages {
-        entries.insert(
-            name.clone(),
-            app_boot::RuntimeResolutionEntry {
-                name: name.clone(),
-                package_dir: package_dir.clone(),
-                version: version.clone(),
-                declarer: install_anchor.to_path_buf(),
-                scope: app_boot::profile::RuntimeResolutionScope::Installation,
-            },
-        );
-    }
-    resolution.entries = entries.into_values().collect();
 }
 
 fn compose_directory_profile(
@@ -722,305 +397,17 @@ fn launch_environment(options: &RuntimeBootOptions) -> Result<(LaunchEnvironment
     Ok((environment, warnings))
 }
 
-/// Install the managed package table before the worker evaluates either
-/// imports or profile expressions using `createRequire`.
-fn write_resolution_loader(
-    home: &Path,
-    resolution: &app_boot::RuntimeResolution,
-) -> Result<PathBuf> {
-    let entries = resolution
-        .entries
-        .iter()
-        .map(|entry| {
-            (
-                entry.name.clone(),
-                serde_json::json!({
-                    "packageDir": entry.package_dir.to_string_lossy(),
-                    "declarer": entry.declarer.to_string_lossy(),
-                    "scope": entry.scope,
-                }),
-            )
-        })
-        .collect::<BTreeMap<_, _>>();
-    let resolution_json = serde_json::to_string(&serde_json::json!({
-        "profilesDir": resolution.profiles_dir.to_string_lossy(),
-        "profileDir": resolution.profile_dir.as_ref().map(|path| path.to_string_lossy()),
-        "localPackageNames": resolution.local_package_names,
-        "entries": entries,
-        "linkedRoots": resolution.linked_roots.iter().map(|root| serde_json::json!({
-            "name": root.name,
-            "realPath": root.real_path.to_string_lossy(),
-        })).collect::<Vec<_>>(),
-    }))?;
-    let source = r#"import { createRequire, registerHooks } from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { dirname, join, sep } from 'node:path';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-
-const runtimeResolution = __RUNTIME_RESOLUTION_JSON__;
-const packages = new Map(Object.entries(runtimeResolution.entries));
-const localPackageNames = new Set(runtimeResolution.localPackageNames);
-const requires = new Map();
-const manifests = new Map();
-const resolving = new Set();
-
-function packageRoot(specifier) {
-  if (specifier.startsWith('@')) {
-    const parts = specifier.split('/');
-    return parts.length >= 2 ? parts.slice(0, 2).join('/') : specifier;
-  }
-  return specifier.split('/')[0];
-}
-
-function isBare(specifier) {
-  return !specifier.startsWith('node:')
-    && !specifier.startsWith('file:')
-    && !specifier.startsWith('./')
-    && !specifier.startsWith('../')
-    && !specifier.startsWith('/')
-    && !specifier.startsWith('#')
-    && !/^[A-Za-z]:[\\/]/.test(specifier);
-}
-
-function trailing(path) {
-  return path.endsWith(sep) ? path : `${path}${sep}`;
-}
-
-function canonical(path) {
-  try {
-    return realpathSync(path);
-  } catch {
-    return path;
-  }
-}
-
-function manifest(dir) {
-  let value = manifests.get(dir);
-  if (!value) {
-    value = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-    manifests.set(dir, value);
-  }
-  return value;
-}
-
-function conditionalTarget(value) {
-  if (typeof value === 'string') return value;
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const nested = conditionalTarget(item);
-      if (nested) return nested;
-    }
-    return undefined;
-  }
-  if (!value || typeof value !== 'object') return undefined;
-  for (const key of Object.keys(value)) {
-    if (key === 'types') continue;
-    if (key === 'node' || key === 'import' || key === 'default') {
-      const nested = conditionalTarget(value[key]);
-      if (nested) return nested;
-    }
-  }
-  return undefined;
-}
-
-function exportTarget(exportsField, subpath) {
-  if (typeof exportsField === 'string' || Array.isArray(exportsField)) {
-    return subpath === '.' ? conditionalTarget(exportsField) : undefined;
-  }
-  if (!exportsField || typeof exportsField !== 'object') return undefined;
-  if (!Object.keys(exportsField).some((key) => key.startsWith('.'))) {
-    return subpath === '.' ? conditionalTarget(exportsField) : undefined;
-  }
-  const exact = conditionalTarget(exportsField[subpath]);
-  if (exact) return exact;
-  for (const [pattern, replacement] of Object.entries(exportsField)) {
-    if (!pattern.includes('*')) continue;
-    const [prefix, suffix] = pattern.split('*');
-    if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
-    const star = subpath.slice(prefix.length, subpath.length - suffix.length);
-    const target = conditionalTarget(replacement);
-    if (typeof target === 'string') return target.replaceAll('*', star);
-  }
-  return undefined;
-}
-
-function resolveAsEsm(specifier, dir) {
-  const root = packageRoot(specifier);
-  const subpath = specifier === root ? '.' : `.${specifier.slice(root.length)}`;
-  const packageManifest = manifest(dir);
-  let target = exportTarget(packageManifest.exports, subpath);
-  if (!target && subpath === '.') target = packageManifest.main;
-  if (typeof target === 'string' && target.startsWith('./')) {
-    const file = join(dir, target.slice(2));
-    if (existsSync(file)) return file;
-  }
-  if (!packageManifest.exports && subpath !== '.') {
-    const file = join(dir, subpath.slice(2));
-    for (const candidate of [file, `${file}.js`, `${file}.mjs`, join(file, 'index.js'), join(file, 'index.mjs')]) {
-      if (existsSync(candidate)) return candidate;
-    }
-  }
-  return undefined;
-}
-
-function parentFile(parentURL) {
-  if (!parentURL || !parentURL.startsWith('file:')) return undefined;
-  try {
-    return fileURLToPath(parentURL);
-  } catch {
-    return undefined;
-  }
-}
-
-function profileLayer(parent) {
-  const profilesPrefix = trailing(canonical(runtimeResolution.profilesDir));
-  const canonicalParent = canonical(parent);
-  if (!canonicalParent.startsWith(profilesPrefix)) return undefined;
-  const rest = canonicalParent.slice(profilesPrefix.length);
-  const profileName = rest.split(sep)[0];
-  if (!profileName) return undefined;
-  const profileDir = join(canonical(runtimeResolution.profilesDir), profileName);
-  const activeDir = runtimeResolution.profileDir ? canonical(runtimeResolution.profileDir) : undefined;
-  return {
-    localPrefix: trailing(profileDir),
-    active: activeDir !== undefined && canonical(profileDir) === activeDir,
-  };
-}
-
-function localPackageCandidate(searchPath, name) {
-  const candidate = join(searchPath, name);
-  const stat = statSync(candidate, { throwIfNoEntry: false });
-  return stat?.isDirectory() === true ? candidate : undefined;
-}
-
-function hasLocalProfileCandidate(specifier, parent, layer) {
-  const name = packageRoot(specifier);
-  const searchPaths = createRequire(parent).resolve.paths(name) || [];
-  for (const searchPath of searchPaths) {
-    if (!searchPath.startsWith(layer.localPrefix)) break;
-    if (localPackageCandidate(searchPath, name)) return true;
-  }
-  return false;
-}
-
-function selfReferenceName(parent) {
-  let current = dirname(parent);
-  while (true) {
-    const manifestPath = join(current, 'package.json');
-    if (existsSync(manifestPath)) {
-      try {
-        const packageManifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-        return typeof packageManifest.name === 'string' && packageManifest.exports != null
-          ? packageManifest.name
-          : false;
-      } catch {
-        return false;
-      }
-    }
-    if (basenameIsNodeModules(current)) return false;
-    const next = dirname(current);
-    if (next === current) return false;
-    current = next;
-  }
-}
-
-function basenameIsNodeModules(path) {
-  return path.split(sep).pop() === 'node_modules';
-}
-
-function interceptionResolution(specifier, entry, commonJs) {
-  const dir = entry.packageDir;
-  if (!commonJs) {
-    try {
-      const resolved = resolveAsEsm(specifier, dir);
-      if (resolved) return { url: pathToFileURL(resolved).href, shortCircuit: true };
-    } catch {}
-  }
-  const key = JSON.stringify([dir, specifier]);
-  if (resolving.has(key)) return undefined;
-  resolving.add(key);
-  try {
-    let req = requires.get(dir);
-    if (!req) {
-      req = createRequire(join(dir, 'package.json'));
-      requires.set(dir, req);
-    }
-    const resolved = req.resolve(specifier);
-    if (existsSync(resolved)) return { url: pathToFileURL(resolved).href, shortCircuit: true };
-  } catch {
-  } finally {
-    resolving.delete(key);
-  }
-  return undefined;
-}
-
-function linkedRootInterception(specifier, parent, commonJs) {
-  const root = runtimeResolution.linkedRoots.find((candidate) => canonical(parent).startsWith(trailing(canonical(candidate.realPath))));
-  if (!root) return undefined;
-  const name = packageRoot(specifier);
-  const entry = packages.get(name);
-  if (!entry) return undefined;
-  const searchPaths = createRequire(parent).resolve.paths(name) || [];
-  for (const searchPath of searchPaths) {
-    const directory = dirname(searchPath);
-    const manifestPath = join(directory, 'package.json');
-    if (existsSync(manifestPath)) {
-      try {
-        const packageManifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-        if (packageManifest.peerDependencies && Object.hasOwn(packageManifest.peerDependencies, name)) {
-          return interceptionResolution(specifier, entry, commonJs);
-        }
-      } catch {}
-    }
-    if (localPackageCandidate(searchPath, name)) return undefined;
-  }
-  return undefined;
-}
-
-function resolve(specifier, context, nextResolve) {
-  if (!isBare(specifier)) return nextResolve(specifier, context);
-  const parent = parentFile(context.parentURL);
-  if (!parent) return nextResolve(specifier, context);
-  const name = packageRoot(specifier);
-  const commonJs = context.conditions.includes('require');
-  const layer = profileLayer(parent);
-  if (layer) {
-    if (selfReferenceName(parent) === name) return nextResolve(specifier, context);
-    if (layer.active && localPackageNames.has(name)) return nextResolve(specifier, context);
-    if (hasLocalProfileCandidate(specifier, parent, layer)) return nextResolve(specifier, context);
-    const entry = packages.get(name);
-    if (entry && (entry.scope === 'installation' || layer.active)) {
-      const resolved = interceptionResolution(specifier, entry, commonJs);
-      if (resolved) return resolved;
-    }
-    return nextResolve(specifier, context);
-  }
-  const linked = linkedRootInterception(specifier, parent, commonJs);
-  if (linked) return linked;
-  return nextResolve(specifier, context);
-}
-registerHooks({ resolve });
-"#.replace("__RUNTIME_RESOLUTION_JSON__", &resolution_json);
-    let path = home.join("legacy-runtime-resolution-loader.mjs");
-    std::fs::write(&path, source).with_context(|| format!("write {}", path.display()))?;
-    Ok(path)
-}
-
-fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
+/// Generate the Node ESM resolution hook for the immutable runtime package
+/// table. Node cannot intercept ancestor `node_modules` lookup from inside the
+/// worker itself, so the worker is launched with this loader; oracle runtime
+/// interception then applies to nested bare imports as well as entrypoints.
+#[cfg(test)]
+fn bridge() -> Arc<NodeJsBridge> {
     let mut config = NodeJsBridgeConfig::default();
     if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
         config.node_bin = PathBuf::from(node);
     }
-    if let Some(loader) = loader {
-        config.node_args.push("--import".into());
-        config.node_args.push(loader.to_string_lossy().into_owned());
-    }
     Arc::new(NodeJsBridge::new(config))
-}
-
-#[cfg(test)]
-fn bridge() -> Arc<NodeJsBridge> {
-    bridge_with_loader(None)
 }
 
 /// Compose and activate one profile. Startup failure is loud and the partially
@@ -1064,59 +451,25 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         Arc::new(PluginManagerToolNativeFactory::default()),
     );
     let inventory = app_boot::inventory_composition(&composition, &registry);
-    let mut legacy_entry_names = BTreeSet::new();
-    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
-    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
-    tracing::info!(
-        legacy_entries = legacy_entries.len(),
-        "profile boot: materializing legacy payload"
-    );
-    let materialized =
-        materialize_legacy_payload(&options.install_directory, &options.home, &legacy_entries)?;
-    tracing::info!(
-        packages = materialized.as_ref().map_or(0, Vec::len),
-        "profile boot: legacy payload settled"
-    );
-
-    let install_anchor = install_anchor(&options.install_directory);
-    let resolution_profile = app_boot::profile::load_profile_directory(
-        "dsh",
-        &composition.directory,
-        &install_anchor,
-        true,
-    )
-    .map_err(|message| anyhow!(message))?;
-    let mut resolution = app_boot::profile::create_runtime_resolution(
-        &install_anchor,
-        Some(&resolution_profile),
+    let ProfileResolution {
+        profile: resolution_profile,
+        resolution,
+        bridge: node_bridge,
+    } = prepare_profile_resolution(
+        &composition,
+        &options.install_directory,
         &options.home,
-    )
-    .map_err(|message| anyhow!(message))?;
-    if let Some(materialized) = &materialized {
-        overlay_materialized_payload(&mut resolution, &install_anchor, materialized);
-    }
+        &mut registry,
+    )?;
     let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
         dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
-            resolution: Some(resolution.clone()),
+            resolution: Some(resolution),
         },
     );
-    let packages = resolution
-        .entries
-        .iter()
-        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
-        .collect();
-    let resolution_loader = write_resolution_loader(&options.home, &resolution)?;
-    let node_bridge = bridge_with_loader(Some(&resolution_loader));
     let bridge: Arc<dyn JsBridge> = node_bridge.clone();
     let facade = JsCompatFacade::new(bridge.clone());
     let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
-
-    let profile_directory = composition.directory.clone();
-    registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
-        install_directory: options.install_directory.clone(),
-        profile_directory,
-        packages,
-    }));
+    let install_anchor = install_anchor(&options.install_directory);
 
     let (exit_sender, exit_requests) = watch::channel(None::<u8>);
     let exit = Arc::new(AppExit(Arc::new(move |code| {
@@ -1619,8 +972,8 @@ mod tests {
             entries: vec![],
             linked_roots: vec![],
         };
-        overlay_materialized_payload(&mut resolution, &root, &[(name.into(), package, None)]);
-        let loader = write_resolution_loader(&root, &resolution).unwrap();
+        dsh_app_cli::profile_resolution::overlay_materialized_payload(&mut resolution, &root, &[(name.into(), package, None)]);
+        let loader = dsh_app_cli::profile_resolution::write_resolution_loader(&root, &resolution).unwrap();
         let output = std::process::Command::new("node")
             .current_dir(profile)
             .args(["--import"])
@@ -1742,62 +1095,6 @@ mod tests {
         .await
         .expect("permission service facts evaluate")
         .expect("embedded base profile composes permission service facts")
-    }
-
-    #[test]
-    fn package_entrypoint_uses_exact_runtime_exports() {
-        let root =
-            std::env::temp_dir().join(format!("dsh-runtime-boot-test-{}", uuid::Uuid::new_v4()));
-        let package = root.join("package");
-        std::fs::create_dir_all(package.join("lib")).unwrap();
-        std::fs::write(
-            package.join("package.json"),
-            r#"{
-              "name":"@deepseek-ai/fixture",
-              "exports":{
-                ".":{"types":"./lib/index.d.ts","default":"./lib/index.js"},
-                "./host":"./lib/host.js"
-              }
-            }"#,
-        )
-        .unwrap();
-        std::fs::write(package.join("lib/index.js"), "").unwrap();
-        std::fs::write(package.join("lib/host.js"), "").unwrap();
-        assert_eq!(
-            package_entrypoint(&package, "@deepseek-ai/fixture", "@deepseek-ai/fixture").unwrap(),
-            package.join("lib/index.js")
-        );
-        assert_eq!(
-            package_entrypoint(
-                &package,
-                "@deepseek-ai/fixture",
-                "@deepseek-ai/fixture/host"
-            )
-            .unwrap(),
-            package.join("lib/host.js")
-        );
-        assert!(
-            package_entrypoint(
-                &package,
-                "@deepseek-ai/fixture",
-                "@deepseek-ai/fixture/missing"
-            )
-            .is_err()
-        );
-        let _ = std::fs::remove_dir_all(root);
-    }
-
-    #[test]
-    fn package_roots_are_scoped_and_reject_traversal() {
-        assert_eq!(
-            valid_package_root("@deepseek-ai/dsh-tool-cordis/host"),
-            Some("@deepseek-ai/dsh-tool-cordis".to_owned())
-        );
-        assert_eq!(
-            valid_package_root("plain/subpath"),
-            Some("plain".to_owned())
-        );
-        assert!(valid_package_root("../escape").is_none());
     }
 
     #[tokio::test]
