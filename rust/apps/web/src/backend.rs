@@ -654,6 +654,22 @@ fn register_unary(
     });
 }
 
+fn register_unary_void(
+    dispatcher: &mut TypertGatewayDispatcher,
+    namespace: &str,
+    method: &str,
+    parameters: Vec<&str>,
+    function: UnitHandlerFn,
+) {
+    let mut descriptor = descriptor(namespace, method, parameters, false);
+    descriptor.result = TypertCodec::Void;
+    dispatcher.register(RegisteredRemoteMethod {
+        descriptor,
+        resources: Vec::new(),
+        handler: Arc::new(UnaryHandler { function }),
+    });
+}
+
 fn register_unary_cancellable(
     dispatcher: &mut TypertGatewayDispatcher,
     namespace: &str,
@@ -1078,8 +1094,17 @@ impl SettingsBackend {
             let row = rows
                 .as_object_mut()
                 .ok_or_else(|| internal("invalid settings store"))?
-                .entry(ns.clone())
-                .or_insert_with(|| json!({"value": {}, "revision": 0}));
+                .get_mut(&ns)
+                .ok_or_else(|| {
+                    RemoteFailure::with_details(
+                        "settings/rejected",
+                        format!("No configurable plugin entry \"{ns}\""),
+                        json!({"ns": ns})
+                            .as_object()
+                            .expect("details object")
+                            .clone(),
+                    )
+                })?;
             let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0);
             if let Some(expected) = expected {
                 if expected != revision {
@@ -1148,11 +1173,18 @@ impl SettingsBackend {
         replacement: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
+        let base_ns = ns.clone();
         self.write(ns, expected, move |value| {
             if !replacement.is_object() {
                 return Err(bad_request("settings section must be an object"));
             }
-            *value = replacement;
+            // Oracle `replace` resets live form fields onto the inherited
+            // entry config rather than erasing that ordinary configuration.
+            // This backend's inherited layer is the composed namespace default;
+            // profile/plugin schema layering beyond that is a documented gap.
+            let mut merged = settings_namespace_base(&base_ns);
+            merge_json(&mut merged, replacement);
+            *value = merged;
             Ok(())
         })
         .await
@@ -1164,49 +1196,146 @@ impl SettingsBackend {
         ops: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
+        let base_ns = ns.clone();
         self.write(ns, expected, move |value| {
             let Some(ops) = ops.as_array() else {
                 return Err(bad_request("settings ops must be an array"));
             };
+            // Apply the batch to one detached section and commit it only after
+            // every operation succeeds, matching the oracle's in-memory reduce
+            // before the provider write. The input document is already bounded
+            // by the unary body and settings-document byte limits; no cache or
+            // intermediate outlives this call.
+            let base = settings_namespace_base(&base_ns);
+            let mut next = value.clone();
             for op in ops {
-                let path = op
-                    .get("path")
-                    .and_then(Value::as_array)
-                    .and_then(|path| path.iter().map(Value::as_str).collect::<Option<Vec<_>>>())
-                    .ok_or_else(|| bad_request("invalid settings path"))?;
-                if path.is_empty() || path.len() > 32 {
-                    return Err(bad_request("invalid settings path"));
-                }
-                let mut node = &mut *value;
-                for key in &path[..path.len() - 1] {
-                    if !node.is_object() {
-                        *node = json!({});
-                    }
-                    node = node
-                        .as_object_mut()
-                        .and_then(|object| object.get_mut(*key))
-                        .ok_or_else(|| bad_request("invalid settings path"))?;
-                }
-                let object = node
-                    .as_object_mut()
-                    .ok_or_else(|| bad_request("invalid settings target"))?;
-                let last = *path.last().expect("nonempty path");
-                match op.get("op").and_then(Value::as_str) {
-                    Some("set") => {
-                        object.insert(
-                            last.to_owned(),
-                            op.get("value").cloned().unwrap_or(Value::Null),
-                        );
-                    }
-                    Some("unset") => {
-                        object.remove(last);
-                    }
-                    _ => return Err(bad_request("invalid settings operation")),
-                }
+                let effective_op = oracle_effective_settings_op(&next, &base, op);
+                next = apply_settings_path_op(&next, &effective_op)?;
             }
+            *value = next;
             Ok(())
         })
         .await
+    }
+}
+
+fn settings_namespace_base(ns: &str) -> Value {
+    settings_defaults()
+        .as_object()
+        .and_then(|defaults| defaults.get(ns))
+        .cloned()
+        .filter(Value::is_object)
+        .unwrap_or_else(|| json!({}))
+}
+
+fn settings_member<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
+    match node {
+        Value::Object(object) => object.get(key),
+        Value::Array(array) => {
+            if key.bytes().all(|byte| byte.is_ascii_digit())
+                && !key.is_empty()
+                && (key == "0" || !key.starts_with('0'))
+            {
+                key.parse::<usize>().ok().and_then(|index| array.get(index))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+fn settings_path_value<'a>(mut node: &'a Value, path: &[&str]) -> Option<&'a Value> {
+    for key in path {
+        node = settings_member(node, key)?;
+    }
+    Some(node)
+}
+
+fn oracle_effective_settings_op(current: &Value, base: &Value, op: &Value) -> Value {
+    if op.get("op").and_then(Value::as_str) != Some("unset") {
+        return op.clone();
+    }
+    let Ok(path) = settings_path_segments(op) else {
+        return op.clone();
+    };
+    let parent_path = &path[..path.len().saturating_sub(1)];
+    if settings_path_value(current, parent_path).is_some_and(Value::is_array) {
+        return op.clone();
+    }
+    let Some(inherited) = settings_path_value(base, &path).cloned() else {
+        return op.clone();
+    };
+    json!({"op":"set","path":path,"value":inherited})
+}
+
+fn settings_path_segments<'a>(op: &'a Value) -> Result<Vec<&'a str>, RemoteFailure> {
+    op.get("path")
+        .and_then(Value::as_array)
+        .and_then(|path| path.iter().map(Value::as_str).collect::<Option<Vec<_>>>())
+        .ok_or_else(|| bad_request("invalid settings path"))
+}
+
+fn edit_settings_path(
+    input: Option<&Value>,
+    path: &[&str],
+    op: &Value,
+) -> Result<Option<Value>, RemoteFailure> {
+    let Some((head, rest)) = path.split_first() else {
+        return match op.get("op").and_then(Value::as_str) {
+            Some("set") => Ok(Some(op.get("value").cloned().unwrap_or(Value::Null))),
+            Some("unset") => Ok(None),
+            _ => Err(bad_request("invalid settings operation")),
+        };
+    };
+    if let Some(Value::Array(array)) = input {
+        let index = (!head.is_empty()
+            && head.bytes().all(|byte| byte.is_ascii_digit())
+            && (*head == "0" || !head.starts_with('0')))
+        .then(|| head.parse::<usize>().ok())
+        .flatten()
+        .ok_or_else(|| bad_request(format!("Config array index \"{head}\" is out of range")))?;
+        if index > array.len()
+            || (index == array.len()
+                && (!rest.is_empty() || op.get("op").and_then(Value::as_str) == Some("unset")))
+        {
+            return Err(bad_request(format!(
+                "Config array index \"{head}\" is out of range"
+            )));
+        }
+        let mut result = array.clone();
+        if rest.is_empty() && op.get("op").and_then(Value::as_str) == Some("unset") {
+            result.remove(index);
+        } else {
+            let child = edit_settings_path(result.get(index), rest, op)?
+                .ok_or_else(|| bad_request("Config array entries cannot be undefined"))?;
+            if index == result.len() {
+                result.push(child);
+            } else {
+                result[index] = child;
+            }
+        }
+        return Ok(Some(Value::Array(result)));
+    }
+
+    let mut result = match input {
+        Some(Value::Object(object)) => object.clone(),
+        _ => serde_json::Map::new(),
+    };
+    let child = edit_settings_path(result.get(*head), rest, op)?;
+    match child {
+        Some(child) => result.insert((*head).to_owned(), child),
+        None => result.remove(*head),
+    };
+    Ok(Some(Value::Object(result)))
+}
+
+fn apply_settings_path_op(section: &Value, op: &Value) -> Result<Value, RemoteFailure> {
+    let path = settings_path_segments(op)?;
+    let result = edit_settings_path(Some(section), &path, op)?;
+    match result {
+        Some(value @ Value::Object(_)) => Ok(value),
+        _ => Err(bad_request("Config root must be a plain object")),
     }
 }
 
@@ -4987,7 +5116,7 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         })
     });
-    register_unary(
+    register_unary_void(
         &mut dispatcher,
         "credentials",
         "set",
@@ -5003,13 +5132,13 @@ pub fn compose_dispatcher_with_backend_and_llm(
                         .credentials_controller()
                         .set(reference, value)
                         .await
-                        .map(|()| json!({}))
+                        .map(|()| Value::Null)
                         .map_err(settings_controller_failure)
                 })
             })
         },
     );
-    register_unary(&mut dispatcher, "credentials", "unset", vec!["ref"], {
+    register_unary_void(&mut dispatcher, "credentials", "unset", vec!["ref"], {
         let controller = controller.clone();
         Arc::new(move |args, _invocation| {
             let controller = controller.clone();
@@ -5019,7 +5148,7 @@ pub fn compose_dispatcher_with_backend_and_llm(
                     .credentials_controller()
                     .unset(reference)
                     .await
-                    .map(|()| json!({}))
+                    .map(|()| Value::Null)
                     .map_err(settings_controller_failure)
             })
         })
