@@ -520,6 +520,10 @@ pub struct JsWebRouteRequest {
     pub body_base64: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub peer: Option<JsWebPeer>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_addr: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_addr: Option<String>,
 }
 
 /// One HTTP response produced by a captured route inside the bridge backend.

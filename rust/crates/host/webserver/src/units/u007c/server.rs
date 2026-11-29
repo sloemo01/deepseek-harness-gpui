@@ -170,6 +170,12 @@ pub struct WebResourceRequest {
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
     pub signal: Option<CancellationToken>,
+    /// Socket peer/authority facts as observed by the HTTP owner. Handler-style
+    /// plugin routes receive these through the node:http facade; resource-style
+    /// Fetch routes do not depend on them. They are optional because in-process
+    /// readers and tests have no socket.
+    pub remote_addr: Option<String>,
+    pub local_addr: Option<String>,
 }
 
 /// Answers one GET or HEAD request with a response and its admitted Peer.
@@ -1261,6 +1267,8 @@ mod tests {
             headers: vec![],
             body: vec![],
             signal: None,
+            remote_addr: None,
+            local_addr: None,
         };
         assert_eq!(
             server
