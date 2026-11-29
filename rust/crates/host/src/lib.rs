@@ -325,22 +325,10 @@ mod server {
     }
 
     fn streamed_file_body(file: tokio::fs::File, len: u64) -> axum::body::Body {
-        let stream = futures::stream::try_unfold(
-            (file.take(len), dsh_prelude::bytes::BytesMut::new()),
-            |(mut file, mut buffer)| async move {
-                if buffer.capacity() == 0 {
-                    buffer.reserve(4096);
-                }
-                let read = file.read_buf(&mut buffer).await?;
-                if read == 0 {
-                    Ok::<_, io::Error>(None)
-                } else {
-                    let chunk = buffer.split().freeze();
-                    Ok::<_, io::Error>(Some((chunk, (file, buffer))))
-                }
-            },
-        );
-        axum::body::Body::from_stream(stream)
+        axum::body::Body::from_stream(tokio_util::io::ReaderStream::with_capacity(
+            file.take(len),
+            4096,
+        ))
     }
 
     /// Dispatch one request through the composition webserver. This is shared
@@ -740,6 +728,30 @@ mod server {
 
             stop.send(()).unwrap();
             host.await.unwrap().unwrap();
+        }
+
+        #[tokio::test]
+        async fn streamed_file_body_honors_the_validated_len() {
+            let directory = std::env::temp_dir().join(format!(
+                "dsh-host-file-body-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            std::fs::create_dir_all(&directory).unwrap();
+            let path = directory.join("asset.wasm");
+            let contents = vec![b'x'; 128 * 1024 + 17];
+            std::fs::write(&path, &contents).unwrap();
+            let validated_len = 96 * 1024 + 5;
+
+            let file = tokio::fs::File::open(&path).await.unwrap();
+            let body = streamed_file_body(file, validated_len as u64);
+            let bytes = axum::body::to_bytes(body, contents.len()).await.unwrap();
+
+            assert_eq!(bytes.as_ref(), &contents[..validated_len]);
+            std::fs::remove_dir_all(directory).unwrap();
         }
 
         #[tokio::test]
