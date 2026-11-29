@@ -75,14 +75,26 @@ def main():
     oracle_path, clone_path = sys.argv[1], sys.argv[2]
     tol = 2.0
     report_path = None
+    min_x = None
     args = sys.argv[3:]
     for i, a in enumerate(args):
         if a == "--tol-px" and i + 1 < len(args):
             tol = float(args[i + 1])
         if a == "--report" and i + 1 < len(args):
             report_path = args[i + 1]
+        if a == "--min-x" and i + 1 < len(args):
+            min_x = float(args[i + 1])
     oracle = load(oracle_path)
     clone = load(clone_path)
+    if min_x is not None:
+        # Surface-scoped comparison: drop rows outside the region (e.g. the
+        # sidebar, whose session-list content is backend-state noise no capture
+        # pair can reproduce) before any matching or counting.
+        for spec in (oracle, clone):
+            spec["elements"] = [
+                row for row in spec["elements"]
+                if row["rect"]["x"] + row["rect"]["w"] / 2 >= min_x
+            ]
     # identity key: normalized text. Duplicate texts (sidebar session titles,
     # nav labels repeated in page headings) resolve to the positionally nearest
     # oracle row so cross-context collisions do not fabricate geometry deltas.
