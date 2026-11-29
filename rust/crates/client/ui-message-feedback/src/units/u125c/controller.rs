@@ -35,27 +35,17 @@ impl Default for MessageFeedbackView {
     }
 }
 
-/// Human-readable text for one business failure code.
-pub fn describe(code: &str) -> String {
-    match code {
-        "session-not-found" => "this session is no longer persisted",
-        "target-not-found" => "this message is not a persisted assistant message",
-        "version-conflict" => "feedback changed elsewhere",
-        "note-blank" => "a note must contain a non-whitespace character",
-        "note-too-large" => "the note is too long",
-        other => other,
-    }
-    .to_owned()
-}
+pub use super::types::describe;
 
-/// Narrow generated-remote facade. Transport errors and business failures use
-/// the same stable error shape; version conflicts carry the authoritative item.
+/// Narrow generated-remote facade. The error enum preserves the Remote's two
+/// planes: carrier failures keep transport text verbatim, while business
+/// failures carry stable codes and version-conflict reconciliation data.
 #[async_trait]
 pub trait MessageFeedbackRemote: Send + Sync {
     async fn list(
         &self,
         session_id: &SessionId,
-    ) -> Result<Vec<MessageFeedbackItem>, MessageFeedbackError>;
+    ) -> Result<Vec<MessageFeedbackItem>, FeedbackRemoteError>;
     async fn put(
         &self,
         session_id: &SessionId,
@@ -63,13 +53,13 @@ pub trait MessageFeedbackRemote: Send + Sync {
         rating: MessageFeedbackRating,
         entry: FeedbackRecord,
         if_version: Option<MessageFeedbackVersion>,
-    ) -> Result<MessageFeedbackItem, MessageFeedbackError>;
+    ) -> Result<MessageFeedbackItem, FeedbackRemoteError>;
     async fn delete(
         &self,
         session_id: &SessionId,
         message_id: &MessageId,
         if_version: MessageFeedbackVersion,
-    ) -> Result<(), MessageFeedbackError>;
+    ) -> Result<(), FeedbackRemoteError>;
 }
 
 struct Shared {
@@ -177,11 +167,11 @@ impl<R: MessageFeedbackRemote + 'static> MessageFeedbackController<R> {
         generation.next += 1;
         let id = generation.next;
         let worker = self.clone();
+        worker.publish_with(|view| {
+            view.status = MessageFeedbackStatus::Loading;
+            view.error = None;
+        });
         let load = async move {
-            worker.publish_with(|view| {
-                view.status = MessageFeedbackStatus::Loading;
-                view.error = None;
-            });
             let result = worker.load_wire().await;
             worker.finish_load_generation(id);
             result
@@ -201,6 +191,9 @@ impl<R: MessageFeedbackRemote + 'static> MessageFeedbackController<R> {
     }
 
     async fn load_wire(&self) -> MessageFeedbackActionResult {
+        if self.disposed() {
+            return Ok(());
+        }
         match self.remote.list(&self.session_id).await {
             Ok(items) => {
                 if self.disposed() {
@@ -217,13 +210,15 @@ impl<R: MessageFeedbackRemote + 'static> MessageFeedbackController<R> {
                 Ok(())
             }
             Err(error) => {
-                if !self.disposed() {
-                    self.publish_with(|view| {
-                        view.status = MessageFeedbackStatus::Error;
-                        view.error = Some(error.message.clone());
-                    });
+                if self.disposed() {
+                    return Ok(());
                 }
-                Err(error)
+                let message = error.load_message();
+                self.publish_with(|view| {
+                    view.status = MessageFeedbackStatus::Error;
+                    view.error = Some(message);
+                });
+                Err(error.into_action_error())
             }
         }
     }
@@ -285,10 +280,10 @@ impl<R: MessageFeedbackRemote + 'static> MessageFeedbackController<R> {
                 Ok(())
             }
             Err(error) => {
-                if error.code == "version-conflict" {
-                    self.commit(message_id, error.current.clone());
+                if let Some(current) = error.conflict_current() {
+                    self.commit(message_id, current);
                 }
-                Err(error.without_current())
+                Err(error.into_action_error())
             }
         }
     }
@@ -331,10 +326,10 @@ impl<R: MessageFeedbackRemote + 'static> MessageFeedbackController<R> {
                 Ok(())
             }
             Err(error) => {
-                if error.code == "version-conflict" {
-                    self.commit(message_id, error.current.clone());
+                if let Some(current) = error.conflict_current() {
+                    self.commit(message_id, current);
                 }
-                Err(error.without_current())
+                Err(error.into_action_error())
             }
         }
     }
@@ -378,8 +373,10 @@ impl<R: MessageFeedbackRemote + 'static> MessageFeedbackController<R> {
             shared.listeners.clone()
         };
         for weak in listeners {
-            if let Some(listener) = weak.upgrade() {
-                listener();
+            if let Some(listener) = weak.upgrade()
+                && std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| listener())).is_err()
+            {
+                eprintln!("[ui-message-feedback] subscriber threw");
             }
         }
     }
@@ -387,17 +384,6 @@ impl<R: MessageFeedbackRemote + 'static> MessageFeedbackController<R> {
 
 fn disposed_error() -> MessageFeedbackError {
     MessageFeedbackError::new("disposed", "feedback controller is disposed")
-}
-
-trait WithoutCurrent {
-    fn without_current(self) -> Self;
-}
-
-impl WithoutCurrent for MessageFeedbackError {
-    fn without_current(mut self) -> Self {
-        self.current = None;
-        self
-    }
 }
 
 #[cfg(test)]
@@ -419,6 +405,7 @@ mod tests {
         put_started: Notify,
         list_permits: Semaphore,
         put_permits: Semaphore,
+        fail_list: bool,
     }
 
     impl GatedRemote {
@@ -434,7 +421,14 @@ mod tests {
                 put_started: Notify::new(),
                 list_permits: Semaphore::new(0),
                 put_permits: Semaphore::new(0),
+                fail_list: false,
             }
+        }
+
+        fn failing_list() -> Self {
+            let mut remote = Self::new();
+            remote.fail_list = true;
+            remote
         }
 
         fn put_versions(&self) -> Vec<Option<MessageFeedbackVersion>> {
@@ -447,7 +441,7 @@ mod tests {
         async fn list(
             &self,
             _session_id: &SessionId,
-        ) -> Result<Vec<MessageFeedbackItem>, MessageFeedbackError> {
+        ) -> Result<Vec<MessageFeedbackItem>, FeedbackRemoteError> {
             self.list_calls.fetch_add(1, AtomicOrdering::SeqCst);
             self.list_started.notify_one();
             self.list_permits
@@ -455,6 +449,9 @@ mod tests {
                 .await
                 .expect("list semaphore open")
                 .forget();
+            if self.fail_list {
+                return Err(FeedbackRemoteError::carrier("offline", "offline"));
+            }
             Ok(Vec::new())
         }
 
@@ -465,7 +462,7 @@ mod tests {
             rating: MessageFeedbackRating,
             entry: FeedbackRecord,
             if_version: Option<MessageFeedbackVersion>,
-        ) -> Result<MessageFeedbackItem, MessageFeedbackError> {
+        ) -> Result<MessageFeedbackItem, FeedbackRemoteError> {
             self.put_calls.fetch_add(1, AtomicOrdering::SeqCst);
             self.put_started.notify_one();
             let version = {
@@ -495,7 +492,7 @@ mod tests {
             _session_id: &SessionId,
             _message_id: &MessageId,
             _if_version: MessageFeedbackVersion,
-        ) -> Result<(), MessageFeedbackError> {
+        ) -> Result<(), FeedbackRemoteError> {
             Ok(())
         }
     }
@@ -583,6 +580,25 @@ mod tests {
             vec![None, Some("v1".to_owned())],
             "the second mutation must compare against the version committed by the first"
         );
+    }
+
+    #[dsh_prelude::tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn list_failure_settling_after_disposal_is_a_successful_noop_like_the_browser() {
+        let remote = Arc::new(GatedRemote::failing_list());
+        let controller = MessageFeedbackController::new(remote.clone(), "session");
+        let loading = dsh_prelude::tokio::spawn({
+            let controller = controller.clone();
+            async move { controller.refresh().await }
+        });
+        remote.list_started.notified().await;
+        controller.dispose();
+        remote.list_permits.add_permits(1);
+        loading
+            .await
+            .expect("refresh task")
+            .expect("post-disposal settlement is intentionally unobservable");
+        assert_eq!(controller.snapshot().status, MessageFeedbackStatus::Loading);
+        assert_eq!(controller.snapshot().error, None);
     }
 
     #[dsh_prelude::tokio::test(flavor = "multi_thread", worker_threads = 2)]

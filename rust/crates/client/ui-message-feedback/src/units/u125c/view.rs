@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use dsh_client_ui_primitives::units::u131b::toast_body;
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{self, AnyElement, App, Styled, Window, div, px};
 use dsh_ui_prelude::metrics::radius;
@@ -229,74 +230,84 @@ fn chip(
     element.into_any_element()
 }
 
-/// `--dsw-shadow-lv3`: `0 0 1px .2`, `0 0 4px .02`, `0 12px 32px .08`.
-fn toast_shadow() -> Vec<gpui::BoxShadow> {
-    vec![
-        gpui::BoxShadow {
-            color: gpui::Rgba {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                a: 0.2,
-            }
-            .into(),
-            offset: gpui::point(px(0.0), px(0.0)),
-            blur_radius: px(0.0),
-            spread_radius: px(1.0),
-        },
-        gpui::BoxShadow {
-            color: gpui::Rgba {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                a: 0.02,
-            }
-            .into(),
-            offset: gpui::point(px(0.0), px(0.0)),
-            blur_radius: px(4.0),
-            spread_radius: px(0.0),
-        },
-        gpui::BoxShadow {
-            color: gpui::Rgba {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                a: 0.08,
-            }
-            .into(),
-            offset: gpui::point(px(0.0), px(12.0)),
-            blur_radius: px(32.0),
-            spread_radius: px(0.0),
-        },
-    ]
+fn toast_lane(content: gpui::Div) -> AnyElement {
+    div()
+        .absolute()
+        .top(px(40.0))
+        .left_0()
+        .right_0()
+        .flex()
+        .justify_center()
+        .child(content)
+        .into_any_element()
 }
 
-fn toast(text: impl IntoElement, success: bool, cx: &App) -> gpui::Div {
+/// Oracle detail-field chrome. The content seat is static text in the legacy
+/// render adapter and the live ComposerInput in the stateful overlay entity.
+pub fn feedback_detail_frame(
+    content: AnyElement,
+    filled: bool,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
     let p = cx.theme().palette;
-    let glyph = if success {
-        icon("check-circle-outline")
-            .size(16.0)
-            .color(p.alias_state_success_primary)
-    } else {
-        icon("warning-outline")
-            .size(16.0)
-            .color(p.alias_state_warn_label)
-    };
     div()
-        .flex()
-        .items_center()
-        .gap(px(10.0))
-        .max_w(px(640.0))
-        .px(px(16.0))
+        .id("feedback-detail")
+        .w_full()
+        .mt(px(18.0))
+        .min_h(px(116.0))
+        .max_h(px(280.0))
+        .overflow_y_scroll()
+        .px(px(14.0))
         .py(px(12.0))
+        .border(px(0.5))
+        .border_color(p.alias_border_l4)
         .rounded(px(radius::LG))
-        .bg(p.alias_toast_bg)
-        .text_color(p.alias_toast_label)
+        .bg(p.alias_bg_layer_1)
+        .text_color(if filled {
+            p.alias_label_primary
+        } else {
+            p.alias_label_caption
+        })
         .text_size(px(14.0))
         .line_height(px(22.0))
-        .shadow(toast_shadow())
-        .child(glyph)
-        .child(div().min_w_0().child(text))
+        .child(content)
+}
+
+/// Detail chrome with the oracle's focused border and one-pixel business halo.
+pub fn feedback_detail_frame_visual(
+    content: AnyElement,
+    filled: bool,
+    focused: bool,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
+    let p = cx.theme().palette;
+    let frame = feedback_detail_frame(content, filled, cx);
+    if focused {
+        frame
+            .border_color(p.alias_border_l3)
+            .shadow(vec![gpui::BoxShadow {
+                color: p.alias_state_business_primary.into(),
+                offset: gpui::point(px(0.0), px(0.0)),
+                blur_radius: px(0.0),
+                spread_radius: px(1.0),
+            }])
+    } else {
+        frame
+    }
+}
+
+fn static_detail(state: &FeedbackDialogState, copy: FeedbackCopy, cx: &App) -> AnyElement {
+    let detail_text = if state.text.is_empty() {
+        copy.dialog_hint.to_owned()
+    } else {
+        state.text.clone()
+    };
+    feedback_detail_frame(
+        div().child(detail_text).into_any_element(),
+        !state.text.is_empty(),
+        cx,
+    )
+    .into_any_element()
 }
 
 /// Native overlay presentation for the dialog plus success/failure notices.
@@ -311,6 +322,33 @@ pub fn feedback_dialog(
     failure_override: Option<String>,
     cx: &App,
 ) -> AnyElement {
+    feedback_dialog_with_detail(
+        state,
+        copy,
+        edit_category,
+        submit,
+        dismiss,
+        failure_override,
+        None,
+        static_detail(state, copy, cx),
+        cx,
+    )
+}
+
+/// Detail-content variant used by the stateful native overlay. Presentation and
+/// interaction chrome remain identical; only the textarea implementation seat changes.
+#[allow(clippy::too_many_arguments)]
+pub fn feedback_dialog_with_detail(
+    state: &FeedbackDialogState,
+    copy: FeedbackCopy,
+    edit_category: CategoryAction,
+    submit: UiAction,
+    dismiss: UiAction,
+    failure_override: Option<String>,
+    close_focus: Option<gpui::FocusHandle>,
+    detail: AnyElement,
+    cx: &App,
+) -> AnyElement {
     let p = cx.theme().palette;
     let failure = failure_override.or_else(|| {
         state
@@ -319,30 +357,53 @@ pub fn feedback_dialog(
             .map(|code| copy.failure(code).to_owned())
     });
     let modal_open = state.target.is_some();
-    let mut root = div().flex().flex_col();
+    let escape_close = dismiss.clone();
+    let mut root = div()
+        .absolute()
+        .inset_0()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .p(px(24.0));
     if modal_open {
-        root = root
-            .absolute()
-            .inset_0()
-            .items_center()
-            .justify_center()
-            .p(px(24.0));
+        root = root.on_key_down(move |event, window, cx| {
+            if !event.is_held
+                && event.keystroke.key == "escape"
+                && !event.keystroke.modifiers.shift
+                && !event.keystroke.modifiers.control
+                && !event.keystroke.modifiers.alt
+                && !event.keystroke.modifiers.platform
+            {
+                escape_close(window, cx);
+                cx.stop_propagation();
+            }
+        });
     }
     let success_toast = (state.toast > 0 && failure.is_none()).then(|| {
-        div()
-            .absolute()
-            .top(px(40.0))
-            .left_1_2()
-            .child(toast(copy.toast_recorded, true, cx))
-            .into_any_element()
+        toast_lane(toast_body(
+            copy.toast_recorded,
+            true,
+            None,
+            Vec::new(),
+            1.0,
+            cx,
+        ))
     });
     let failure_toast = failure.map(|failure| {
-        div()
-            .absolute()
-            .top(px(40.0))
-            .left_1_2()
-            .child(toast(failure, false, cx))
-            .into_any_element()
+        toast_lane(toast_body(
+            failure,
+            false,
+            Some(
+                icon("warning-outline")
+                    .size(16.0)
+                    .color(p.alias_state_warn_label)
+                    .into_any_element(),
+            ),
+            Vec::new(),
+            1.0,
+            cx,
+        ))
     });
     if state.target.is_some() {
         let categories = FeedbackCategory::ALL
@@ -378,8 +439,8 @@ pub fn feedback_dialog(
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .child(copy.dialog_title),
             )
-            .child(
-                div()
+            .child({
+                let button = div()
                     .id("feedback-close")
                     .flex()
                     .items_center()
@@ -404,13 +465,13 @@ pub fn feedback_dialog(
                         icon("close-outline")
                             .size(14.0)
                             .color(p.alias_label_secondary),
-                    ),
-            );
-        let detail_text = if state.text.is_empty() {
-            copy.dialog_hint.to_owned()
-        } else {
-            state.text.clone()
-        };
+                    );
+                if let Some(focus) = close_focus {
+                    button.track_focus(&focus)
+                } else {
+                    button
+                }
+            });
         let body = div()
             .flex()
             .flex_col()
@@ -418,29 +479,7 @@ pub fn feedback_dialog(
             .mt(px(8.0))
             .px(px(24.0))
             .child(div().flex().flex_wrap().gap(px(8.0)).children(categories))
-            .child(
-                div()
-                    .id("feedback-detail")
-                    .w_full()
-                    .mt(px(18.0))
-                    .min_h(px(116.0))
-                    .max_h(px(280.0))
-                    .overflow_y_scroll()
-                    .px(px(14.0))
-                    .py(px(12.0))
-                    .border(px(0.5))
-                    .border_color(p.alias_border_l4)
-                    .rounded(px(radius::LG))
-                    .bg(p.alias_bg_layer_1)
-                    .text_color(if state.text.is_empty() {
-                        p.alias_label_caption
-                    } else {
-                        p.alias_label_primary
-                    })
-                    .text_size(px(14.0))
-                    .line_height(px(22.0))
-                    .child(detail_text),
-            );
+            .child(detail);
         let submit_button = {
             let mut element = div()
                 .id("feedback-submit")
@@ -508,6 +547,7 @@ pub fn feedback_dialog(
                     .gap(px(24.0))
                     .pb(px(24.0))
                     .rounded(px(radius::PANEL))
+                    .overflow_hidden()
                     .bg(p.alias_bg_layer_2)
                     .shadow(cx.theme().elevation_prominent(p.alias_border_l3))
                     .text_color(p.alias_label_primary)
