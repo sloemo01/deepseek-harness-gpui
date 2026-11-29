@@ -488,6 +488,7 @@ mod tests {
                 "contextPressure",
                 "contextBreakdown",
                 "sessionListMetadata",
+                "title",
                 "modelSelection"
             ]
         );
