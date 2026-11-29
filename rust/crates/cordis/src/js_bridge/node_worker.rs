@@ -1553,6 +1553,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { format as formatNode } from 'node:util';
 import { Duplex, Readable } from 'node:stream';
 
 const writeRaw = process.stdout.write.bind(process.stdout);
