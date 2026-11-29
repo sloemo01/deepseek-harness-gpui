@@ -38,7 +38,7 @@ pub type FileTextResolver = Arc<FileTextProjection>;
 
 /// Reject stale or misspelled keys before defaults can hide them.
 pub fn validate_config_keys(config: &TokenMeterConfig) -> Result<(), String> {
-    for key in config.keys() {
+    if let Some(key) = config.keys().next() {
         return Err(format!(
             "TokenMeterConfig: unknown key \"{key}\" (no settings are supported)"
         ));

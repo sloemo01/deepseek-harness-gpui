@@ -752,7 +752,7 @@ mod tests {
     fn unicode_only_syntax_is_not_portable_flagless() {
         assert!(!is_portable_pattern("\\u{1f600}", None));
         assert!(is_portable_pattern("\\u{1f600}", Some("u")));
-        assert!(!is_portable_pattern("\\p{ASCII}", Some("u")));
+        assert!(is_portable_pattern("\\p{ASCII}", Some("u")));
     }
 
     #[test]

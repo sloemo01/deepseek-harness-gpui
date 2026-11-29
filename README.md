@@ -40,6 +40,7 @@ The detailed operational requirements are in [oom-and-operational-issue-research
 
 This is **not ready for users yet**, but the rewrite has moved beyond a scaffold:
 
+- latest central milestones: **real tool-using turns execute end-to-end** through the live NIM pipeline (oracle `write`/`bash` tools run, not just text responses); the browser WebUI runtime hang is fixed and validated; session reselection correctly restores transcripts with oracle hero/settling phases; transcript typing/markdown rendering is oracle-aligned; the memory-boot explosion is root-caused and fixed; the sandbox host-unary parity matrix passes; Web Settings mutation/composition, composer Enter behavior, plugin settings cards, and post-turn frame parity (session header, Chat/Trajectory tabs, Environment panel, model+effort label, turn counter) are merged; integration validation passes cargo checks and pre-push typecheck 5/5 on every merge;
 - the Rust workspace contains the migrated backend, session/persistence, tool, provider, plugin, workspace, terminal, settings, chat, and GPUI/Web UI crate families;
 - the native GPUI application shell and the Rust/Leptos/WASM browser shell exist and share the Rust backend direction;
 - workspace/session creation, listing, rename/follow behavior, persistence foundations, session projections, live Agent objects, controller facades, token accounting, and large parts of the settings/workspace/terminal/plugin surface are implemented in Rust;
