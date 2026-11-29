@@ -454,6 +454,7 @@ async fn open_profile(
                     None,
                     runtime.get("deepseekAuth"),
                     runtime.get("sandboxPolicy"),
+                    runtime.get("approval"),
                 );
             }
             tracing::info!(services = ?profile.booted.runtime.service_names(), "web root services after profile boot");

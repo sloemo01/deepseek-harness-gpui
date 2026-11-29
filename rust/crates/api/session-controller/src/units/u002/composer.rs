@@ -875,6 +875,7 @@ impl PreStepListener for JsPreStepBridgeListener {
         let header = self.agent.header();
         let invocation = JsPreStepInvocation {
             agent_id: self.agent.id().as_str().to_owned(),
+            scope_key: self.agent.scope_key().id().to_string(),
             session_cwd: header.cwd,
             parent_session_id: header.parent_session.map(|id| id.to_string()),
             delegation_depth: header.delegation_depth,

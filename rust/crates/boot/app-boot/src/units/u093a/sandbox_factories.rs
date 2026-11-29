@@ -171,7 +171,7 @@ fn legacy_policy(policy: &ComposedSandboxPolicy) -> Policy {
     }
 }
 
-fn render_policy_context(policy: &ComposedSandboxPolicy) -> String {
+pub(super) fn render_policy_context(policy: &ComposedSandboxPolicy) -> String {
     match policy.mode {
         SandboxMode::ReadOnly => "Current DSH file policy: read-only. Any available operation enforced by the DSH file sandbox cannot modify files in the standing mode. Do not refuse a required modification from this policy alone: try an available tool normally and follow any denial and escalation guidance it returns.".into(),
         SandboxMode::WorkspaceWrite => {

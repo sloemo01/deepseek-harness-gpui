@@ -928,6 +928,15 @@ impl JsBridge for NodeJsBridge {
         invocation: crate::js_bridge::JsPreStepInvocation,
         host: Arc<dyn JsToolInvocationHost>,
     ) -> Result<crate::js_bridge::JsPreStepOutcome, JsBridgeError> {
+        let owner = self.host_service_handler.lock()
+            .expect("host service handler poisoned").clone();
+        let native_runtime_contexts = match owner {
+            Some(owner) => owner.call("permissions/runtimeContexts", json!({
+                "agentId": invocation.agent_id,
+                "scopeKey": invocation.scope_key,
+            })).await.map_err(|message| JsBridgeError::RuntimeTransport { message })?,
+            None => None,
+        };
         let invocation_id = format!("pre-step-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
         self.invocation_hosts
             .lock()
@@ -948,6 +957,7 @@ impl JsBridge for NodeJsBridge {
                     "modelSelection": invocation.model_selection,
                     "messages": invocation.messages,
                     "fallbackMessages": invocation.fallback_messages,
+                    "nativeRuntimeContexts": native_runtime_contexts,
                     "sessionEvents": invocation.session_events,
                     "inheritedEventCount": invocation.inherited_event_count,
                     "routingKey": invocation.routing_key,
@@ -3903,7 +3913,9 @@ function makeSystemPromptProjection() {
         else completeSections.push(spec);
       };
       for (const spec of visibleNamed(sections, input.scope).values()) addSpec('section', spec);
-      for (const spec of visibleNamed(contexts, input.scope).values()) addSpec('context', spec);
+      const effectiveContexts = visibleNamed(contexts, input.scope);
+      for (const spec of input.nativeRuntimeContexts ?? []) effectiveContexts.set(spec.name, spec);
+      for (const spec of effectiveContexts.values()) addSpec('context', spec);
       const byOrder = (a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name));
       completeSections.sort(byOrder);
       runtimeContexts.sort(byOrder);
@@ -7357,6 +7369,7 @@ async function handleInvokePreStep(params) {
         scope: agent,
         signal: controller.signal,
         modelSelection: params.modelSelection,
+        nativeRuntimeContexts: params.nativeRuntimeContexts,
         values: { model: params.modelSelection?.model, provider: params.modelSelection?.provider },
       }));
       await appends;
@@ -8147,6 +8160,16 @@ try {
   if ((await prompt.assemble({ scope: 11 })).text !== 'root\n\nroot'
       || (await prompt.assemble({ scope: 12 })).text !== 'second\n\nsecond') {
     throw new Error('disposed prompt registrations leaked across preset scopes');
+  }
+  const policyContexts = [
+    { name: 'approval:policy', order: 115, text: 'ask', interpolate: false },
+    { name: 'sandbox:policy', order: 110, text: 'read-only', interpolate: false },
+  ];
+  const assembly = await prompt.assemble({ scope: 12, nativeRuntimeContexts: policyContexts });
+  if (runtimeContextSectionsFromAssembly(assembly).map(({ name }) => name).join(',')
+      !== 'subagent:identity,sandbox:policy,approval:policy'
+      || (await prompt.assemble({ scope: 12 })).contexts.length !== 1) {
+    throw new Error('native policy contexts were not ordered or leaked into a later assembly');
   }
   serviceRegistry.cordisInspect = {
     list: () => [{ id: 'tools', platform: 'host' }],

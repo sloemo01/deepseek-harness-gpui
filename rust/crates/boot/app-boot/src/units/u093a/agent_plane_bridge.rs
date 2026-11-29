@@ -2,7 +2,9 @@ use super::subagent_service::NativeSubagentService;
 use dsh_account_deepseek_auth::units::u004a::DeepSeekAuth;
 use dsh_cordis::js_bridge::NodeJsBridge;
 use dsh_core_agent::LiveAgentRegistry;
+use dsh_core_system_prompt::units::u042a::render::SANDBOX_POLICY_CONTEXT_ORDER;
 use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
+use dsh_interaction_user_approval::units::u009c::{ApprovalAgent, ApprovalService};
 use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
 use dsh_prelude::tokio;
 use dsh_sandbox_sandbox_policy::units::u106c::service::{ComposedSandboxPolicy, SandboxPolicyService};
@@ -36,6 +38,7 @@ struct JsAgentPlaneServiceHandler {
     credentials: Option<Arc<HarnessCredentialService>>,
     deepseek_auth: Option<Arc<DeepSeekAuth>>,
     sandbox_policy: Option<Arc<SandboxPolicyService>>,
+    approval: Option<Arc<ApprovalService>>,
 }
 
 pub(super) fn sandbox_policy_facts(policy: ComposedSandboxPolicy) -> dsh_prelude::serde_json::Value {
@@ -51,6 +54,21 @@ fn param_str<'a>(params: &'a dsh_prelude::serde_json::Value, key: &str) -> Optio
     params
         .get(key)
         .and_then(dsh_prelude::serde_json::Value::as_str)
+}
+
+impl JsAgentPlaneServiceHandler {
+    fn exact_live_agent(
+        &self,
+        id: &str,
+        scope: Option<&str>,
+    ) -> Result<Arc<dsh_core_agent::Agent>, String> {
+        self.agents
+            .get(&dsh_core::ids::SessionId::from(id.to_owned()))
+            .filter(|agent| {
+                !agent.is_disposed() && scope == Some(agent.scope_key().id().to_string().as_str())
+            })
+            .ok_or_else(|| "permission policy requires the exact live agent".to_owned())
+    }
 }
 
 #[dsh_prelude::async_trait]
@@ -81,15 +99,34 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
                 return Ok(None);
             };
             let agent = match param_str(&params, "agentId") {
-                Some(id) => Some(
-                    self.agents.get(&dsh_core::ids::SessionId::from(id.to_owned()))
-                        .filter(|agent| !agent.is_disposed()
-                            && param_str(&params, "scopeKey") == Some(agent.scope_key().id().to_string().as_str()))
-                        .ok_or_else(|| "sandbox policy requires the exact live agent".to_owned())?,
-                ),
+                Some(id) => Some(self.exact_live_agent(id, param_str(&params, "scopeKey"))?),
                 None => None,
             };
             return Ok(Some(sandbox_policy_facts(policy.resolve(agent.as_ref(), None)?)));
+        }
+        if service == "permissions/runtimeContexts" {
+            let id = param_str(&params, "agentId").ok_or("missing live agent id")?;
+            let agent = self.exact_live_agent(id, param_str(&params, "scopeKey"))?;
+            let mut entries = Vec::new();
+            if let Some(policy) = &self.sandbox_policy {
+                entries.push(json!({
+                    "name": "sandbox:policy",
+                    "order": SANDBOX_POLICY_CONTEXT_ORDER,
+                    "text": super::sandbox_factories::render_policy_context(&policy.resolve(Some(&agent), None)?),
+                    "interpolate": false,
+                }));
+            }
+            if let Some(approval) = &self.approval {
+                let agent: Arc<dyn ApprovalAgent> = agent;
+                let context = approval.system_prompt_context(Some(&agent));
+                entries.push(json!({
+                    "name": context.name,
+                    "order": context.order,
+                    "text": context.text,
+                    "interpolate": false,
+                }));
+            }
+            return Ok(Some(Value::Array(entries)));
         }
         let Some(method) = service.strip_prefix("subagents/") else {
             return self.call_agents(service, params).await;
@@ -367,6 +404,7 @@ pub fn install_agent_plane_bridge(
     credentials: Option<Arc<HarnessCredentialService>>,
     deepseek_auth: Option<Arc<DeepSeekAuth>>,
     sandbox_policy: Option<Arc<SandboxPolicyService>>,
+    approval: Option<Arc<ApprovalService>>,
 ) {
     node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
         agents: agents.clone(),
@@ -374,6 +412,7 @@ pub fn install_agent_plane_bridge(
         credentials,
         deepseek_auth,
         sandbox_policy,
+        approval,
     })));
     let initial_agents = agent_roster_facts(&agents);
     let initial_subagents = subagents.mirror_snapshot();
