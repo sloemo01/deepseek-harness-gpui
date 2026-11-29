@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock, Weak};
 
 use dsh_prelude::futures::future::BoxFuture;
 use dsh_prelude::serde_json::json;
@@ -135,6 +135,32 @@ pub struct WorkingDirectoryConfig {
 /// `ctx.logger.warn`; defaults to `tracing::warn!` when unset.
 pub type WarnSink = Arc<dyn Fn(&str) + Send + Sync>;
 
+type PendingSessionLocks = Arc<Mutex<HashMap<String, Weak<SessionSerializationLock>>>>;
+
+/// One live per-session serialization chain. The map holds this object only
+/// weakly; when the last queued or running operation releases its strong
+/// handle, the object removes its own reverse-map entry. This reproduces the
+/// oracle `WeakMap<Session, Promise>` memory owner in Rust, including callers
+/// that drop an operation future, without an eviction policy that could
+/// reorder real work.
+struct SessionSerializationLock {
+    key: String,
+    owner: Arc<Mutex<HashMap<String, Weak<SessionSerializationLock>>>>,
+    mutex: AsyncMutex<()>,
+}
+
+impl Drop for SessionSerializationLock {
+    fn drop(&mut self) {
+        let mut pending = self.owner.lock().expect("pending operations poisoned");
+        if pending
+            .get(&self.key)
+            .is_some_and(|existing| existing.upgrade().is_none())
+        {
+            pending.remove(&self.key);
+        }
+    }
+}
+
 struct InflightOperations {
     count: AtomicUsize,
     notify: Notify,
@@ -177,7 +203,10 @@ pub struct WorkingDirectoryService {
     /// Absolute deployment fallback for Sessions with no recorded original directory.
     default_directory: String,
     lifecycle: CancellationToken,
-    pending: Mutex<HashMap<String, Arc<AsyncMutex<()>>>>,
+    /// Per-session operation chains. Entries are weak and self-removing (see
+    /// [`SessionSerializationLock`]); population is bounded by Sessions with
+    /// queued or running work, never by total historical Sessions.
+    pending: PendingSessionLocks,
     operations: InflightOperations,
     access_listeners: RwLock<(u64, Arc<Vec<(u64, AccessListener)>>)>,
     warn: WarnSink,
@@ -205,7 +234,7 @@ impl WorkingDirectoryService {
             fs,
             default_directory: directory,
             lifecycle: CancellationToken::new(),
-            pending: Mutex::new(HashMap::new()),
+            pending: Arc::new(Mutex::new(HashMap::new())),
             operations: InflightOperations {
                 count: AtomicUsize::new(0),
                 notify: Notify::new(),
@@ -222,6 +251,14 @@ impl WorkingDirectoryService {
     /// Absolute deployment fallback for Sessions with no recorded original directory.
     pub fn default_directory(&self) -> &str {
         &self.default_directory
+    }
+
+    #[cfg(test)]
+    pub(crate) fn pending_lock_count_for_test(&self) -> usize {
+        self.pending
+            .lock()
+            .expect("pending operations poisoned")
+            .len()
     }
 
     /// Register a `working-directory/access` waterfall listener; the returned
@@ -535,13 +572,21 @@ impl WorkingDirectoryService {
         let session_key = agent.session().id();
         let lock = {
             let mut pending = self.pending.lock().expect("pending operations poisoned");
-            pending
-                .entry(session_key)
-                .or_insert_with(|| Arc::new(AsyncMutex::new(())))
-                .clone()
+            match pending.get(&session_key).and_then(Weak::upgrade) {
+                Some(existing) => existing,
+                None => {
+                    let created = Arc::new(SessionSerializationLock {
+                        key: session_key.clone(),
+                        owner: self.pending.clone(),
+                        mutex: AsyncMutex::new(()),
+                    });
+                    pending.insert(session_key.clone(), Arc::downgrade(&created));
+                    created
+                }
+            }
         };
         let _inflight = self.operations.track();
-        let _queue_position = lock.lock().await;
+        let _queue_position = lock.mutex.lock().await;
         control.check()?;
         agent.assert_active()?;
         action(control).await

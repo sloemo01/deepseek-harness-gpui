@@ -75,6 +75,7 @@ impl Default for NodeJsBridgeConfig {
 }
 
 type PendingMap = Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>;
+type HostInvocationCancellations = Arc<Mutex<HashMap<u64, oneshot::Sender<()>>>>;
 
 type PendingWebRoutes = Arc<std::sync::Mutex<Vec<JsWebRouteCapture>>>;
 type PendingWebDisposals = Arc<std::sync::Mutex<Vec<String>>>;
@@ -244,6 +245,8 @@ impl NodeJsBridge {
         let stdin = Arc::new(Mutex::new(stdin));
         let reader_stdin = stdin.clone();
         let reader_hosts = self.invocation_hosts.clone();
+        let host_cancellations: HostInvocationCancellations = Arc::new(Mutex::new(HashMap::new()));
+        let reader_host_cancellations = host_cancellations.clone();
         let approval_handler = self.approval_handler.clone();
         let llm_topology_handler = self.llm_topology_handler.clone();
         let tool_mirror = self.tool_mirror.clone();
@@ -325,9 +328,38 @@ impl NodeJsBridge {
                 if frame.get("hostInvoke").is_some() {
                     let hosts = reader_hosts.clone();
                     let stdin = reader_stdin.clone();
+                    let cancellations = reader_host_cancellations.clone();
+                    let request_id = frame
+                        .get("hostInvoke")
+                        .and_then(|invoke| invoke.get("requestId"))
+                        .and_then(Value::as_u64);
+                    let (cancel_tx, cancel_rx) = oneshot::channel();
+                    if let Some(request_id) = request_id {
+                        reader_host_cancellations
+                            .lock()
+                            .await
+                            .insert(request_id, cancel_tx);
+                    }
                     tokio::spawn(async move {
-                        answer_host_invoke(frame, hosts, stdin).await;
+                        answer_host_invoke(frame, hosts, stdin, cancel_rx).await;
+                        if let Some(request_id) = request_id {
+                            cancellations.lock().await.remove(&request_id);
+                        }
                     });
+                    continue;
+                }
+                if frame.get("hostInvokeAbort").is_some() {
+                    if let Some(request_id) = frame
+                        .get("hostInvokeAbort")
+                        .and_then(|abort| abort.get("requestId"))
+                        .and_then(Value::as_u64)
+                    {
+                        if let Some(cancel) =
+                            reader_host_cancellations.lock().await.remove(&request_id)
+                        {
+                            let _ = cancel.send(());
+                        }
+                    }
                     continue;
                 }
                 if frame.get("serviceCall").is_some() {
@@ -1328,6 +1360,7 @@ async fn answer_host_invoke(
     frame: Value,
     hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
     stdin: Arc<Mutex<ChildStdin>>,
+    cancellation: oneshot::Receiver<()>,
 ) {
     let invoke = frame.get("hostInvoke").cloned().unwrap_or(Value::Null);
     let request_id = invoke.get("requestId").and_then(Value::as_u64);
@@ -1350,13 +1383,18 @@ async fn answer_host_invoke(
         (Some(_), Some(invocation_id)) => {
             let host = hosts.lock().await.get(&invocation_id).cloned();
             match host {
-                Some(host) => host.invoke_service(&service, &method, args).await,
-                None => Err(format!(
+                Some(host) => {
+                    host.invoke_service(&service, &method, args, cancellation)
+                        .await
+                }
+                None => Err(crate::js_bridge::JsHostInvokeError::plain(format!(
                     "tool invocation host unavailable for {invocation_id}"
-                )),
+                ))),
             }
         }
-        _ => Err("malformed host invocation frame".to_owned()),
+        _ => Err(crate::js_bridge::JsHostInvokeError::plain(
+            "malformed host invocation frame",
+        )),
     };
     let Some(request_id) = request_id else {
         return;
@@ -1366,7 +1404,11 @@ async fn answer_host_invoke(
             json!({ "hostResult": { "requestId": request_id, "ok": true, "result": result } })
         }
         Err(error) => {
-            json!({ "hostResult": { "requestId": request_id, "ok": false, "error": error } })
+            json!({ "hostResult": { "requestId": request_id, "ok": false, "error": {
+                "message": error.message,
+                "name": error.name,
+                "code": error.code,
+            } } })
         }
     };
     let Ok(mut line) = serde_json::to_string(&response) else {
@@ -2920,14 +2962,29 @@ function owningBridgeActivation() {
 const pendingHostInvocations = new Map();
 let nextHostInvocationId = 1;
 
-function hostInvoke(service, method, args) {
+function hostInvoke(service, method, args, signal) {
   const store = invocationContext.getStore();
   if (!store?.invocationId) {
     return Promise.reject(new Error(`cannot invoke native ${service}.${method} outside a mirrored tool execution`));
   }
   const requestId = nextHostInvocationId++;
   return new Promise((resolve, reject) => {
-    pendingHostInvocations.set(requestId, { resolve, reject });
+    const pending = { resolve, reject, signal: undefined, abortListener: undefined, abortedBeforeSend: false };
+    if (signal instanceof AbortSignal) {
+      const abortListener = () => {
+        try {
+          writeRaw(JSON.stringify({ hostInvokeAbort: { requestId } }) + '\n');
+        } catch (error) {
+          // Worker shutdown or a broken transport already fails the invocation.
+          void error;
+        }
+      };
+      pending.signal = signal;
+      pending.abortListener = abortListener;
+      pending.abortedBeforeSend = signal.aborted;
+      signal.addEventListener('abort', abortListener, { once: true });
+    }
+    pendingHostInvocations.set(requestId, pending);
     try {
       writeRaw(JSON.stringify({
         hostInvoke: {
@@ -2938,19 +2995,34 @@ function hostInvoke(service, method, args) {
           args: sanitizeJson(args),
         },
       }) + '\n');
+      if (pending.abortedBeforeSend) pending.abortListener();
     } catch (error) {
+      if (pending.signal && pending.abortListener) pending.signal.removeEventListener('abort', pending.abortListener);
       pendingHostInvocations.delete(requestId);
       reject(error);
     }
   });
 }
 
+function hostInvocationError(error) {
+  if (error && typeof error === 'object') {
+    const failure = new Error(typeof error.message === 'string' && error.message.length > 0
+      ? error.message
+      : 'native service invocation failed');
+    if (typeof error.name === 'string' && error.name.length > 0) failure.name = error.name;
+    if (typeof error.code === 'string' && error.code.length > 0) failure.code = error.code;
+    return failure;
+  }
+  return new Error(typeof error === 'string' ? error : 'native service invocation failed');
+}
+
 function settleHostInvocation(frame) {
   const pending = pendingHostInvocations.get(frame.requestId);
   if (!pending) return;
   pendingHostInvocations.delete(frame.requestId);
+  if (pending.signal && pending.abortListener) pending.signal.removeEventListener('abort', pending.abortListener);
   if (frame.ok) pending.resolve(frame.result);
-  else pending.reject(new Error(typeof frame.error === 'string' ? frame.error : 'native service invocation failed'));
+  else pending.reject(hostInvocationError(frame.error));
 }
 
 const BRIDGE_WEB_PEER = Symbol('dsh.bridge.webPeer');
@@ -3718,6 +3790,27 @@ function makeSystemPromptProjection() {
 
 function makeWorkingDirectoryProjection(scope) {
   const defaultDirectory = scope?.cwd ?? process.cwd();
+  const publish = (agent, directory) => {
+    if (typeof directory !== 'string') return;
+    const session = agent?.session;
+    if (session !== null && typeof session === 'object') {
+      // `get` is synchronous in the oracle and reads the live committed
+      // projection. The invocation-time Session object is the worker's live
+      // projection of that same object, so successful host commits publish
+      // back onto it; failed accesses deliberately publish nothing.
+      session.workingDirectory = directory;
+    }
+  };
+  const invoke = async (agent, method, args, signal) => {
+    try {
+      const directory = await hostInvoke('workingDirectory', method, args, signal);
+      publish(agent, directory);
+      return directory;
+    } catch (error) {
+      if (signal?.aborted) throw signal.reason ?? error;
+      throw error;
+    }
+  };
   return {
     __bridgeProjection: 'workingDirectory',
     defaultDirectory,
@@ -3729,14 +3822,14 @@ function makeWorkingDirectoryProjection(scope) {
       if (agent === undefined || agent === null) {
         throw new TypeError('workingDirectory.ensure requires an agent');
       }
-      return await hostInvoke('workingDirectory', 'ensure', { agent });
+      return await invoke(agent, 'ensure', { agent }, signal);
     },
     async set(agent, path, signal) {
       if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
       if (agent === undefined || agent === null) {
         throw new TypeError('workingDirectory.set requires an agent');
       }
-      return await hostInvoke('workingDirectory', 'set', { agent, path });
+      return await invoke(agent, 'set', { agent, path }, signal);
     },
   };
 }
@@ -7504,6 +7597,99 @@ export function apply() {{}}
         );
         assert_eq!(result["cleared"], json!(""));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Execute working-directory projection assertions inside the worker
+    /// module realm. This covers bridge-transport behavior (live publication,
+    /// structured errors, caller-signal forwarding) that a pure Rust facade test
+    /// cannot observe.
+    #[test]
+    fn worker_working_directory_projection_regression() {
+        let driver = r#"
+const wd = makeWorkingDirectoryProjection({ cwd: '/default' });
+const session = { id: 's', workingDirectory: '/before', header: { cwd: '/before' } };
+const agent = { id: 'a', session };
+try {
+  const projectedHostInvoke = hostInvoke;
+  hostInvoke = async () => '/after';
+  const moved = await wd.set(agent, '/after');
+  if (moved !== '/after') throw new Error('set result mismatch');
+  if (wd.get(session) !== '/after') {
+    throw new Error('synchronous get did not observe the committed directory');
+  }
+  hostInvoke = projectedHostInvoke;
+
+  const structured = hostInvocationError({
+    message: 'working-directory: directory does not exist: "missing"',
+    name: 'WorkingDirectoryError',
+    code: 'WORKING_DIRECTORY_NOT_FOUND',
+  });
+  if (structured.name !== 'WorkingDirectoryError') throw new Error('error name flattened');
+  if (structured.code !== 'WORKING_DIRECTORY_NOT_FOUND') throw new Error('error code flattened');
+  if (String(structured) !== 'WorkingDirectoryError: working-directory: directory does not exist: "missing"') {
+    throw new Error('error String() shape mismatch: ' + String(structured));
+  }
+
+  let forwardedSignal;
+  hostInvoke = async (_service, _method, _args, signal) => {
+    forwardedSignal = signal;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    throw new Error('working-directory host invocation cancelled');
+  };
+  const controller = new AbortController();
+  const reason = new Error('caller stopped directory access');
+  const pending = wd.set(agent, '/never', controller.signal);
+  controller.abort(reason);
+  let rejection;
+  try {
+    await pending;
+  } catch (error) {
+    rejection = error;
+  }
+  hostInvoke = projectedHostInvoke;
+  if (forwardedSignal !== controller.signal) throw new Error('caller signal was not forwarded');
+  if (rejection !== reason) throw new Error('caller abort reason was not preserved exactly');
+
+  const alreadyAborted = new AbortController();
+  alreadyAborted.abort(new Error('aborted before invoke'));
+  await invocationContext.run({ invocationId: 'wd-abort-frame' }, async () => {
+    void hostInvoke('workingDirectory', 'set', { path: '/never' }, alreadyAborted.signal);
+  });
+  console.log('worker-working-directory-assertions-passed');
+  process.exit(0);
+} catch (error) {
+  console.error(error?.stack ?? error);
+  process.exit(1);
+}
+"#;
+        let script = format!("{WORKER_SCRIPT}\n{driver}");
+        let shim_json = serde_json::to_string(ELECTRON_SHIM_CJS).expect("shim json");
+        let script = script.replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json);
+        let output = std::process::Command::new("node")
+            .args(["--input-type=module", "-e", &script])
+            .output()
+            .expect("spawn node working-directory worker harness");
+        assert!(
+            output.status.success(),
+            "worker working-directory harness failed\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("worker-working-directory-assertions-passed"));
+        let frames: Vec<Value> = stdout
+            .lines()
+            .filter(|line| line.starts_with('{'))
+            .map(|line| serde_json::from_str(line).expect("host frame is json"))
+            .collect();
+        let request_id = frames[0]["hostInvoke"]["requestId"]
+            .as_u64()
+            .expect("host invocation frame carries a correlation id");
+        assert_eq!(
+            frames[1]["hostInvokeAbort"]["requestId"].as_u64(),
+            Some(request_id),
+            "an already-aborted caller signal emits cancellation after, never before, its invocation frame"
+        );
     }
 
     /// Execute assertions inside the worker module realm. The production

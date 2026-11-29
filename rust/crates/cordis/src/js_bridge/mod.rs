@@ -21,6 +21,53 @@ use dsh_prelude::{
     thiserror,
 };
 
+/// Structured failure of one worker-to-host service invocation.
+///
+/// Oracle service errors carry their class `name` and machine-routable `code`
+/// (`WorkingDirectoryError`/`WORKING_DIRECTORY_NOT_FOUND`, for example). The
+/// bridge transports those fields explicitly instead of flattening every
+/// failure into a plain JavaScript `Error`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JsHostInvokeError {
+    /// Human-readable failure description.
+    pub message: String,
+    /// Error class name when the producer exposes one.
+    pub name: Option<String>,
+    /// Stable machine-routable failure code when the producer exposes one.
+    pub code: Option<String>,
+}
+
+impl JsHostInvokeError {
+    /// A plain failure with no oracle subclass metadata.
+    pub fn plain(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            name: None,
+            code: None,
+        }
+    }
+
+    /// A failure preserving oracle subclass metadata.
+    pub fn structured(
+        message: impl Into<String>,
+        name: impl Into<String>,
+        code: impl Into<String>,
+    ) -> Self {
+        let code = code.into();
+        Self {
+            message: message.into(),
+            name: Some(name.into()),
+            code: if code.is_empty() { None } else { Some(code) },
+        }
+    }
+}
+
+/// Cancellation receiver of one worker-to-host service invocation. Dropping or
+/// resolving the receiver means the caller's oracle `AbortSignal` aborted; the
+/// host implementation passes the cancellation into the invoked service rather
+/// than committing a detached operation afterwards.
+pub type JsHostInvocationCancellation = tokio::sync::oneshot::Receiver<()>;
+
 /// Host operations exposed to one in-flight JavaScript tool execution.
 ///
 /// Implementations live on the native side of the mirror and own the live
@@ -37,7 +84,8 @@ pub trait JsToolInvocationHost: Send + Sync {
         service: &str,
         method: &str,
         args: Value,
-    ) -> Result<Value, String>;
+        cancellation: JsHostInvocationCancellation,
+    ) -> Result<Value, JsHostInvokeError>;
 }
 use std::{borrow::Cow, collections::BTreeMap, path::PathBuf, sync::Arc};
 
