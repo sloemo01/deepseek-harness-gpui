@@ -10,12 +10,16 @@
 pub mod composed_view;
 pub mod timeline_style;
 pub mod timeline_view;
+pub mod tooltip;
 pub mod view_state;
 
 pub use composed_view::{TrajectoryView, TrajectoryViewEvent, TrajectoryViewInput};
 pub use timeline_view::{
     TrajectoryTimelineEvent, TrajectoryTimelineSnapshot, TrajectoryTimelineView,
     assistant_timing_detail,
+};
+pub use tooltip::{
+    TimelineRecordDetail, format_recorded_time, timeline_record_detail, timeline_tooltip_label,
 };
 pub use view_state::{
     TrajectoryViewState, all_collapsed, collapsible_assistant_ids, collapsible_tool_ids,
