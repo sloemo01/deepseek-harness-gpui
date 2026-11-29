@@ -8,10 +8,13 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::subagent_service::{NativeSubagentService, SubagentProviderDescriptor};
 use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
 use dsh_account_deepseek_auth::units::u004a::{
     CredentialRef, CredentialRefResolver, DeepSeekAuth, LaunchEnvironment,
 };
+use dsh_api_session_controller::units::u002::composer::TurnCompositionServices;
+use dsh_bundle_headless::units::u103a::runner::HeadlessTreeWorkService;
 use dsh_client_modules::units::u137b::{ClientModuleRegistry, release_for_version};
 use dsh_cordis::{Context, Plugin};
 use dsh_core_agent::LiveAgentRegistry;
@@ -1077,6 +1080,155 @@ impl Plugin for AgentLoopPlugin {
     }
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SubagentRowConfig {
+    #[serde(default = "default_subagent_max_depth")]
+    max_depth: usize,
+    #[serde(default = "default_subagent_max_active")]
+    max_active_subagents: usize,
+}
+
+fn default_subagent_max_depth() -> usize {
+    1
+}
+
+fn default_subagent_max_active() -> usize {
+    8
+}
+
+struct SubagentFactory([String; 4]);
+
+impl NativeFactory for SubagentFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: SubagentRowConfig = serde_json::from_value(config)?;
+        Ok(Arc::new(SubagentPlugin { config }))
+    }
+}
+
+struct SubagentPlugin {
+    config: SubagentRowConfig,
+}
+
+#[async_trait]
+impl Plugin for SubagentPlugin {
+    fn name(&self) -> &'static str {
+        "subagent"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let agents = ctx
+            .get::<LiveAgentRegistry>("agents")
+            .ok_or_else(|| anyhow!("subagent: missing required service agents"))?;
+        let persistence = ctx
+            .get::<dsh_session_session_persistence::SessionPersistenceRuntime>(
+                "sessionPersistenceRuntime",
+            )
+            .ok_or_else(|| {
+                anyhow!("subagent: missing required service sessionPersistenceRuntime")
+            })?;
+        let tools = ctx
+            .get::<ToolRegistry>("tools")
+            .ok_or_else(|| anyhow!("subagent: missing required service tools"))?;
+        let system_prompt = ctx
+            .get::<SystemPrompt>("systemPrompt")
+            .ok_or_else(|| anyhow!("subagent: missing required service systemPrompt"))?;
+        let composition = TurnCompositionServices::nvidia_nim_smoke(tools.clone())
+            .with_system_prompt(system_prompt);
+        let service = NativeSubagentService::new(
+            (*agents).clone(),
+            persistence.as_ref().clone(),
+            composition,
+            self.config.max_depth,
+            self.config.max_active_subagents,
+        );
+        let tree_work: Arc<dyn dsh_bundle_headless::units::u103a::runner::HeadlessTreeWork> =
+            service.clone();
+        ctx.provide("subagents", Arc::new(HeadlessTreeWorkService(tree_work)))?;
+        ctx.provide("subagents.runtime", service)?;
+        Ok(())
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SubagentProviderRowConfig {
+    #[serde(default)]
+    provider_name: Option<String>,
+}
+
+struct SpawnSubagentProviderFactory([String; 1]);
+
+impl NativeFactory for SpawnSubagentProviderFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: SubagentProviderRowConfig = serde_json::from_value(config)?;
+        Ok(Arc::new(SubagentProviderPlugin {
+            provider_name: config.provider_name.unwrap_or_else(|| "spawn".into()),
+            fork: false,
+        }))
+    }
+}
+
+struct ForkSubagentProviderFactory([String; 1]);
+
+impl NativeFactory for ForkSubagentProviderFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: SubagentProviderRowConfig = serde_json::from_value(config)?;
+        Ok(Arc::new(SubagentProviderPlugin {
+            provider_name: config.provider_name.unwrap_or_else(|| "fork".into()),
+            fork: true,
+        }))
+    }
+}
+
+struct SubagentProviderPlugin {
+    provider_name: String,
+    fork: bool,
+}
+
+#[async_trait]
+impl Plugin for SubagentProviderPlugin {
+    fn name(&self) -> &'static str {
+        if self.fork {
+            "subagent-fork-in-process"
+        } else {
+            "subagent-spawn-in-process"
+        }
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let service = ctx
+            .get::<NativeSubagentService>("subagents.runtime")
+            .ok_or_else(|| anyhow!("{}: missing required service subagents", self.name()))?;
+        let descriptor = if self.fork {
+            SubagentProviderDescriptor::fork(self.provider_name.clone())
+        } else {
+            SubagentProviderDescriptor::spawn(self.provider_name.clone())
+        };
+        service
+            .register_provider(descriptor)
+            .map_err(|error| anyhow!(error))?;
+        let unregister = service.clone();
+        let name = self.provider_name.clone();
+        ctx.effect(move || async move {
+            unregister.unregister_provider(&name);
+        })?;
+        Ok(())
+    }
+}
+
 struct AgentLoopFactory([String; 6]);
 
 impl NativeFactory for AgentLoopFactory {
@@ -1192,6 +1344,23 @@ pub fn register_core_factories(registry: &mut Registry) {
     registry.register_default(
         "@deepseek-ai/dsh-session-turn-outline",
         Arc::new(TurnOutlineFactory(["sessionProjections".into()])),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-subagent",
+        Arc::new(SubagentFactory([
+            "agents".into(),
+            "sessionPersistenceRuntime".into(),
+            "tools".into(),
+            "systemPrompt".into(),
+        ])),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-subagent-spawn-in-process",
+        Arc::new(SpawnSubagentProviderFactory(["subagents".into()])),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-subagent-fork-in-process",
+        Arc::new(ForkSubagentProviderFactory(["subagents".into()])),
     );
     registry.register_default(
         "@deepseek-ai/dsh-tool-cordis",
