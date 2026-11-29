@@ -1389,6 +1389,7 @@ impl Plugin for JsBridgePlugin {
 mod tests {
     use super::*;
     use crate::Runtime;
+    use base64::Engine as _;
     use serde_json::json;
     use std::fs;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1720,6 +1721,119 @@ export function apply(ctx) {{
             vec!["rollback-failing", "rollback-collision", "second", "first"]
         );
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn js_web_route_raw_handler_accepts_node_streams_events_and_pipe() {
+        let dir = temp_dir("web-node-streams");
+        fs::write(
+            dir.join("stream-probe.mjs"),
+            r#"
+import { Readable } from 'node:stream';
+export const name = 'stream-probe';
+export function apply(ctx) {
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/stream-probe',
+    auth: 'none',
+    handler(req, res) {
+      res.statusCode = 206;
+      res.setHeader('content-type', 'application/octet-stream');
+      const input = Readable.from([Buffer.from('stream-'), Buffer.from('bytes')]);
+      res.once('finish', () => input.destroy());
+      input.pipe(res);
+    },
+  });
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/echo',
+    auth: 'none',
+    handler: async (req, res) => {
+      const raw = await new Promise((resolve, reject) => {
+        const chunks = [];
+        req.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+        req.once('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+        req.once('error', reject);
+      });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ raw }));
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let bridge = Arc::new(NodeJsBridge::default());
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("stream-probe", "./stream-probe.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+                &EvalScope::new().with_service("webServer", json!({})),
+            )
+            .await
+            .unwrap();
+        assert_eq!(activation.web_route_captures.len(), 2);
+        let stream_capture = activation
+            .web_route_captures
+            .iter()
+            .find(|capture| capture.path == "/stream-probe")
+            .expect("stream route capture");
+        assert!(!stream_capture.resource_style);
+        let stream_response = bridge
+            .invoke_web_route(
+                &stream_capture.callback_id,
+                JsWebRouteRequest {
+                    method: "GET".to_owned(),
+                    url: "http://127.0.0.1/stream-probe".to_owned(),
+                    headers: Vec::new(),
+                    body_base64: None,
+                    peer: None,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(stream_response.status, 206);
+        assert_eq!(
+            stream_response.body_base64.as_deref(),
+            Some("c3RyZWFtLWJ5dGVz")
+        );
+        assert!(
+            stream_response
+                .headers
+                .iter()
+                .any(|(name, value)| name == "content-type" && value == "application/octet-stream")
+        );
+
+        let echo_capture = activation
+            .web_route_captures
+            .iter()
+            .find(|capture| capture.path == "/echo")
+            .expect("echo route capture");
+        let echo_response = bridge
+            .invoke_web_route(
+                &echo_capture.callback_id,
+                JsWebRouteRequest {
+                    method: "POST".to_owned(),
+                    url: "http://127.0.0.1/echo".to_owned(),
+                    headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+                    body_base64: Some("eyJvayI6dHJ1ZX0=".to_owned()),
+                    peer: None,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(echo_response.status, 200);
+        let echo_body = base64::engine::general_purpose::STANDARD
+            .decode(echo_response.body_base64.expect("echo body"))
+            .unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&echo_body).unwrap(),
+            json!({ "raw": "{\"ok\":true}" })
+        );
+
+        bridge.shutdown().await.unwrap();
         let _ = fs::remove_dir_all(&dir);
     }
 
