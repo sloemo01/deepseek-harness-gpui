@@ -1,15 +1,26 @@
 //! Native GPUI adapter for the trajectory ledger and record inspector.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::hash::Hasher;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use std::time::Duration;
 
-use dsh_ui_prelude::gpui::{
-    AnyElement, App, ClickEvent, ClipboardItem, Context, CursorStyle, Div, EventEmitter,
-    FocusHandle, Focusable, FontWeight, Hsla, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, ParentElement, Render, ScrollHandle, SharedString, Styled, Timer, Window, div,
-    point, prelude::*, px,
+use dsh_client_ui_primitives::units::u133a::{
+    JsonTreeLabels, JsonTreeOptions, JsonTreeView, StringWrapping,
 };
-use dsh_ui_prelude::markdown::{MarkdownKind, MarkdownNode, Tag, parse};
+use dsh_client_ui_primitives::units::u133c::{
+    MarkdownCodeLabels, MarkdownDelegate, MarkdownLabels, MarkdownRenderContext, parse_markdown,
+    render_document,
+};
+use dsh_ui_prelude::gpui::{
+    AnyElement, App, ClickEvent, ClipboardItem, Context, CursorStyle, Div, Entity, EventEmitter,
+    FocusHandle, Focusable, FontWeight, Hsla, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, ParentElement, Render, ScrollHandle, SharedString, Styled, Subscription, Timer,
+    Window, div, point, prelude::*, px,
+};
 use dsh_ui_prelude::serde_json::{self, Value as JsonValue};
 use dsh_ui_prelude::{ActiveTheme, FocusRing, icon};
 
@@ -19,6 +30,8 @@ use crate::units::u132a::{
     code_program, format_elapsed_seconds, group_trajectory_virtual_rows, trajectory_record_id,
     trajectory_virtual_record_key,
 };
+
+use super::vector::{VectorShape, paint_vector_shapes};
 
 use super::model::{
     self, BOTTOM_FOLLOW_THRESHOLD_PX, DETAILS_RESIZE_STEP, DetailTab, DetailTabItem,
@@ -120,7 +133,19 @@ pub struct TrajectoryTable {
     copy_generation: u64,
     program_input_state: Option<(String, bool, bool)>,
     expanded_catalog_tools: BTreeSet<String>,
+    json_trees: BTreeMap<String, JsonTreeCacheEntry>,
+    json_tree_lru: VecDeque<String>,
+    string_wrapping_default: Arc<AtomicBool>,
+    string_wrapping_snapshot: bool,
 }
+
+struct JsonTreeCacheEntry {
+    fingerprint: u64,
+    entity: Entity<JsonTreeView>,
+    _subscription: Subscription,
+}
+
+const JSON_TREE_CACHE_LIMIT: usize = 24;
 
 impl EventEmitter<TrajectoryTableEvent> for TrajectoryTable {}
 impl Focusable for TrajectoryTable {
@@ -157,6 +182,10 @@ impl TrajectoryTable {
             copy_generation: 0,
             program_input_state: None,
             expanded_catalog_tools: BTreeSet::new(),
+            json_trees: BTreeMap::new(),
+            json_tree_lru: VecDeque::new(),
+            string_wrapping_default: Arc::new(AtomicBool::new(false)),
+            string_wrapping_snapshot: false,
         }
     }
 
@@ -179,6 +208,11 @@ impl TrajectoryTable {
     /// Replace host-owned inputs. External selection/focus/inspect requests
     /// are consumed exactly once per generation or call id.
     pub fn update_snapshot(&mut self, snapshot: TrajectoryTableSnapshot, cx: &mut Context<Self>) {
+        if snapshot.string_wrapping_default != self.string_wrapping_snapshot {
+            self.string_wrapping_snapshot = snapshot.string_wrapping_default;
+            self.string_wrapping_default
+                .store(snapshot.string_wrapping_default, Ordering::Relaxed);
+        }
         if snapshot.history_start_seq != self.snapshot.history_start_seq {
             self.older_requested = false;
         }
@@ -341,7 +375,7 @@ impl TrajectoryTable {
     }
 
     fn activate_tab(&mut self, tab: DetailTab, cx: &mut Context<Self>) {
-        self.code_wrapping_on_open = self.snapshot.string_wrapping_default;
+        self.code_wrapping_on_open = self.string_wrapping_default.load(Ordering::Relaxed);
         self.program_input_state = None;
         self.tab_history.retain(|candidate| *candidate != tab);
         self.tab_history.push(tab);
@@ -365,7 +399,7 @@ impl TrajectoryTable {
     }
 
     fn select_record(&mut self, index: u32, report_user_selection: bool, cx: &mut Context<Self>) {
-        self.code_wrapping_on_open = self.snapshot.string_wrapping_default;
+        self.code_wrapping_on_open = self.string_wrapping_default.load(Ordering::Relaxed);
         self.program_input_state = None;
         let record = self.find_record(index);
         if report_user_selection {
@@ -623,6 +657,101 @@ impl TrajectoryTable {
             .into_any_element()
     }
 
+    fn touch_json_tree(&mut self, key: &str) {
+        self.json_tree_lru.retain(|candidate| candidate != key);
+        self.json_tree_lru.push_back(key.to_string());
+        while self.json_tree_lru.len() > JSON_TREE_CACHE_LIMIT {
+            if let Some(oldest) = self.json_tree_lru.pop_front() {
+                self.json_trees.remove(&oldest);
+            }
+        }
+    }
+
+    /// Render the exact interactive JSON inspector used by the oracle. Tree
+    /// entities are retained by stable inspector slot (not by payload bytes)
+    /// so expansion state survives unrelated ledger repaints, while the LRU
+    /// bound prevents long streaming sessions from accumulating inspectors.
+    fn json_tree_element(
+        &mut self,
+        key: impl Into<String>,
+        value: &JsonValue,
+        label: String,
+        collapsed_string_lines: usize,
+        fill_parent: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let key = key.into();
+        let fingerprint = json_fingerprint(value);
+        if let Some(entry) = self.json_trees.get(&key) {
+            let entity = entry.entity.clone();
+            if entry.fingerprint != fingerprint {
+                let value = value.clone();
+                entity.update(cx, |tree, _| tree.set_data(value));
+                if let Some(entry) = self.json_trees.get_mut(&key) {
+                    entry.fingerprint = fingerprint;
+                }
+            }
+            self.touch_json_tree(&key);
+            let tree = entity.into_any_element();
+            return div()
+                .min_w_0()
+                .when(fill_parent, |element| element.min_h_full())
+                .child(tree)
+                .into_any_element();
+        }
+
+        let translator = self.translator;
+        let labels = JsonTreeLabels {
+            copy_value: translator.text("copy.value"),
+            copy_json: translator.text("copy.json"),
+            copy_path: translator.text("copy.path"),
+            copy_pretty_json: translator.text("copy.prettyJson"),
+            copy_compact_json: translator.text("copy.compactJson"),
+            copied: translator.text("copied"),
+            copy_failed: translator.text("copy.failed"),
+            collapse_node: translator.text("collapse"),
+            expand_node: translator.text("expand"),
+            copy_button_title: Arc::new(move |action| {
+                translator.t("copy.optionsHint", &[("action", action)])
+            }),
+        };
+        let wrapping_default = self.string_wrapping_default.clone();
+        let wrapping_setter = self.string_wrapping_default.clone();
+        let mut options = JsonTreeOptions::new(value.clone(), label, labels);
+        options.collapsed_string_lines = collapsed_string_lines;
+        options.string_wrapping = Some(StringWrapping {
+            label: translator.text("record.wrapLines"),
+            get_default: Arc::new(move || wrapping_default.load(Ordering::Relaxed)),
+            set_default: Arc::new(move |value| {
+                wrapping_setter.store(value, Ordering::Relaxed);
+            }),
+        });
+        let entity = cx.new(|cx| JsonTreeView::new(options, cx));
+        let subscription = cx.observe(&entity, |this, _, cx| {
+            let value = this.string_wrapping_default.load(Ordering::Relaxed);
+            if value != this.string_wrapping_snapshot {
+                this.string_wrapping_snapshot = value;
+                cx.emit(TrajectoryTableEvent::StringWrappingDefaultChanged(value));
+                cx.notify();
+            }
+        });
+        self.json_trees.insert(
+            key.clone(),
+            JsonTreeCacheEntry {
+                fingerprint,
+                entity: entity.clone(),
+                _subscription: subscription,
+            },
+        );
+        self.touch_json_tree(&key);
+        let tree = entity.into_any_element();
+        div()
+            .min_w_0()
+            .when(fill_parent, |element| element.min_h_full())
+            .child(tree)
+            .into_any_element()
+    }
+
     fn apply_scroll_tail_state(&mut self, cx: &mut Context<Self>) {
         let position_top = -f32::from(self.table_scroll.offset().y);
         let bottom = f32::from(self.table_scroll.max_offset().height);
@@ -662,6 +791,124 @@ fn kind_label_key(kind: TrajectoryCellKind) -> &'static str {
     }
 }
 
+fn vector_icon(
+    width: f32,
+    height: f32,
+    view_box: (f32, f32),
+    shapes: Vec<VectorShape>,
+) -> AnyElement {
+    dsh_ui_prelude::gpui::canvas(
+        move |_, _, _| shapes.clone(),
+        move |bounds, shapes, window, _| {
+            paint_vector_shapes(bounds, view_box, &shapes, window);
+        },
+    )
+    .w(px(width))
+    .h(px(height))
+    .flex_none()
+    .into_any_element()
+}
+
+fn vector_stroke(data: &'static str, width: f32, color: Hsla) -> VectorShape {
+    VectorShape {
+        data,
+        fill: None,
+        stroke: Some((width, color)),
+    }
+}
+
+fn vector_fill(data: &'static str, color: Hsla) -> VectorShape {
+    VectorShape {
+        data,
+        fill: Some(color),
+        stroke: None,
+    }
+}
+
+/// The bespoke wrench inline SVG used for tool and subtool rows in the oracle.
+fn tool_wrench_icon(color: Hsla) -> AnyElement {
+    vector_icon(
+        13.0,
+        13.0,
+        (16.0, 16.0),
+        vec![vector_stroke(
+            "M14 3.3a3.8 3.8 0 0 1-4.8 4.8l-5.1 5.1a1.6 1.6 0 1 1-2.3-2.3l5.1-5.1A3.8 3.8 0 0 1 11.7 1l-2.3 2.3 2.3 2.3L14 3.3Z",
+            1.5,
+            color,
+        )],
+    )
+}
+
+/// The bespoke information mark used for context rows in the oracle.
+fn information_icon(color: Hsla) -> AnyElement {
+    vector_icon(
+        14.0,
+        14.0,
+        (16.0, 16.0),
+        vec![
+            vector_stroke(
+                "M14.7 8A6.7 6.7 0 1 1 1.3 8A6.7 6.7 0 1 1 14.7 8",
+                1.4,
+                color,
+            ),
+            vector_fill(
+                "M8.85 5.5A0.85 0.85 0 1 1 7.15 5.5A0.85 0.85 0 1 1 8.85 5.5",
+                color,
+            ),
+            vector_stroke("M8 7.75v3.4", 1.8, color),
+        ],
+    )
+}
+
+/// The four inward arrows used for compaction rows in the oracle.
+fn compacted_icon(color: Hsla) -> AnyElement {
+    vector_icon(
+        13.0,
+        13.0,
+        (16.0, 16.0),
+        vec![vector_stroke(
+            "m2.5 2.5 3.75 3.75M3 6.25h3.25V3m7.5-0.5-3.75 3.75M13 6.25H9.75V3m-7.25 10.5 3.75-3.75M3 9.75h3.25V13m7.5 0.5-3.75-3.75M13 9.75H9.75V13",
+            1.5,
+            color,
+        )],
+    )
+}
+
+/// The larger wrench used inside the system-prompt tool catalog.
+fn tool_catalog_glyph(color: Hsla) -> AnyElement {
+    vector_icon(
+        12.0,
+        12.0,
+        (24.0, 24.0),
+        vec![vector_stroke(
+            "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z",
+            1.8,
+            color,
+        )],
+    )
+}
+
+/// The braces toggle used to reveal a program's original JSON payload.
+fn json_braces_icon(color: Hsla) -> AnyElement {
+    vector_icon(
+        12.0,
+        12.0,
+        (16.0, 16.0),
+        vec![
+            vector_stroke(
+                "M6 2H5a2 2 0 0 0-2 2v2a2 2 0 0 1-2 2 2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h1",
+                1.5,
+                color,
+            ),
+            vector_stroke(
+                "M10 2h1a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2 2 2 0 0 0-2 2v2a2 2 0 0 1-2 2h-1",
+                1.5,
+                color,
+            ),
+        ],
+    )
+}
+
 fn kind_icon(kind: TrajectoryCellKind, color: Hsla) -> AnyElement {
     match kind {
         TrajectoryCellKind::System => icon("settings-outline")
@@ -672,19 +919,10 @@ fn kind_icon(kind: TrajectoryCellKind, color: Hsla) -> AnyElement {
             .size(13.)
             .color(color)
             .into_any_element(),
-        TrajectoryCellKind::Context => icon("info-outline")
-            .size(13.)
-            .color(color)
-            .into_any_element(),
-        TrajectoryCellKind::Compacted => icon("archive-check-outline")
-            .size(13.)
-            .color(color)
-            .into_any_element(),
+        TrajectoryCellKind::Context => information_icon(color),
+        TrajectoryCellKind::Compacted => compacted_icon(color),
         TrajectoryCellKind::Message => icon("sparkle").size(13.).color(color).into_any_element(),
-        TrajectoryCellKind::Tool | TrajectoryCellKind::Subtool => icon("code-outline")
-            .size(13.)
-            .color(color)
-            .into_any_element(),
+        TrajectoryCellKind::Tool | TrajectoryCellKind::Subtool => tool_wrench_icon(color),
     }
 }
 
@@ -702,133 +940,60 @@ fn state_dot(state: RecordState, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn inline_text(nodes: &[MarkdownNode], out: &mut String) {
-    for node in nodes {
-        match &node.kind {
-            MarkdownKind::Text(text) | MarkdownKind::InlineCode(text) => out.push_str(text),
-            MarkdownKind::CodeBlock { text, .. } => out.push_str(text),
-            MarkdownKind::SoftBreak | MarkdownKind::HardBreak => out.push('\n'),
-            MarkdownKind::Rule => out.push_str("---"),
-            MarkdownKind::TaskMarker(checked) => {
-                out.push_str(if *checked { "[x] " } else { "[ ] " })
-            }
-            MarkdownKind::FootnoteReference(name) => {
-                out.push('[');
-                out.push_str(name);
-                out.push(']');
-            }
-            MarkdownKind::Container(_) => inline_text(&node.children, out),
-        }
-    }
-}
-
-fn markdown_element(text: &str, compact: bool, cx: &App) -> AnyElement {
-    let p = cx.theme().palette;
-    let theme = cx.theme();
-    let mut column = div()
-        .flex()
-        .flex_col()
-        .gap(px(if compact { 6.0 } else { 10.0 }));
-    for node in parse(text) {
-        let mut body = String::new();
-        inline_text(&node.children, &mut body);
-        let element = match &node.kind {
-            MarkdownKind::Container(Tag::Heading { level, .. }) => {
-                let size = match level {
-                    dsh_ui_prelude::markdown::HeadingLevel::H1 => 20.0,
-                    dsh_ui_prelude::markdown::HeadingLevel::H2 => 17.0,
-                    dsh_ui_prelude::markdown::HeadingLevel::H3 => 15.0,
-                    _ => 13.0,
-                };
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(size))
-                    .line_height(px(size + 5.0))
-                    .text_color(p.alias_label_primary)
-                    .child(body)
-                    .into_any_element()
-            }
-            MarkdownKind::CodeBlock { text, .. } => div()
-                .px(px(8.0))
-                .py(px(6.0))
-                .rounded(px(4.0))
-                .border(px(0.5))
-                .border_color(p.alias_border_l1)
-                .bg(p.alias_markdown_code_block)
-                .font_family(theme.typography.code_family.clone())
-                .text_size(px(11.0))
-                .line_height(px(16.0))
-                .text_color(p.alias_label_primary)
-                .whitespace_normal()
-                .child(text.clone())
-                .into_any_element(),
-            MarkdownKind::Container(Tag::BlockQuote(_)) => div()
-                .pl(px(8.0))
-                .border_l(px(2.0))
-                .border_color(p.alias_border_l3)
-                .text_color(p.alias_label_secondary)
-                .child(body)
-                .into_any_element(),
-            MarkdownKind::Container(Tag::List(_)) | MarkdownKind::Container(Tag::Item) => div()
-                .pl(px(12.0))
-                .text_color(p.alias_label_primary)
-                .child(format!("• {body}"))
-                .into_any_element(),
-            MarkdownKind::Rule => div()
-                .h(px(1.0))
-                .w_full()
-                .bg(p.alias_border_l2)
-                .into_any_element(),
-            _ => {
-                if body.trim().is_empty() {
-                    div().into_any_element()
-                } else {
-                    div()
-                        .text_size(px(if compact { 11.0 } else { 12.0 }))
-                        .line_height(px(if compact { 16.0 } else { 18.0 }))
-                        .text_color(p.alias_label_primary)
-                        .child(body)
-                        .into_any_element()
-                }
-            }
-        };
-        column = column.child(element);
-    }
-    column.into_any_element()
+fn markdown_element(text: &str, _compact: bool, t: Translator, cx: &App) -> AnyElement {
+    let labels = MarkdownLabels {
+        code: MarkdownCodeLabels {
+            copy_label: t.text("copy"),
+            copied_label: t.text("copied"),
+        },
+        footnotes: t.text("markdown.footnotes"),
+    };
+    let mut context = MarkdownRenderContext::new(false, labels, MarkdownDelegate::default());
+    render_document(&parse_markdown(text), &mut context, cx)
 }
 
 fn json_text(value: &JsonValue) -> String {
     serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string())
 }
 
-fn json_tree_facade(value: &JsonValue, preview: bool, cx: &App) -> AnyElement {
-    // Cross-lane facade: the interactive JsonTree owner is a separate
-    // migration unit. This renderer preserves the exact JSON payload,
-    // indentation, wrapping bounds, palette, and monospaced presentation; its
-    // expansion/copy gestures are documented integration debt rather than
-    // silently reimplemented with divergent semantics.
-    let p = cx.theme().palette;
-    let theme = cx.theme();
-    let text = json_text(value);
-    let shown = if preview {
-        text.lines().take(12).collect::<Vec<_>>().join("\n")
-    } else {
-        text
-    };
-    div()
-        .px(px(8.0))
-        .py(px(6.0))
-        .rounded(px(4.0))
-        .border(px(0.5))
-        .border_color(p.alias_border_l1)
-        .bg(p.alias_bg_layer_2)
-        .font_family(theme.typography.code_family.clone())
-        .text_size(px(11.0))
-        .line_height(px(16.0))
-        .text_color(p.alias_label_primary)
-        .whitespace_normal()
-        .child(shown)
-        .into_any_element()
+fn json_fingerprint(value: &JsonValue) -> u64 {
+    fn write(value: &JsonValue, hasher: &mut std::collections::hash_map::DefaultHasher) {
+        match value {
+            JsonValue::Null => hasher.write_u8(0),
+            JsonValue::Bool(value) => {
+                hasher.write_u8(1);
+                hasher.write_u8(u8::from(*value));
+            }
+            JsonValue::Number(value) => {
+                hasher.write_u8(2);
+                hasher.write(value.to_string().as_bytes());
+            }
+            JsonValue::String(value) => {
+                hasher.write_u8(3);
+                hasher.write_usize(value.len());
+                hasher.write(value.as_bytes());
+            }
+            JsonValue::Array(values) => {
+                hasher.write_u8(4);
+                hasher.write_usize(values.len());
+                for value in values {
+                    write(value, hasher);
+                }
+            }
+            JsonValue::Object(values) => {
+                hasher.write_u8(5);
+                hasher.write_usize(values.len());
+                for (key, value) in values {
+                    hasher.write_usize(key.len());
+                    hasher.write(key.as_bytes());
+                    write(value, hasher);
+                }
+            }
+        }
+    }
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    write(value, &mut hasher);
+    hasher.finish()
 }
 
 fn payload_pre(text: &str, error: bool, preview: bool, cx: &App) -> AnyElement {
@@ -1173,11 +1338,12 @@ fn request_timing_rows(
 }
 
 fn record_payload(
+    table: &mut TrajectoryTable,
     record: &TableRecord,
     direction: &'static str,
     preview: bool,
     t: Translator,
-    cx: &App,
+    cx: &mut Context<TrajectoryTable>,
 ) -> AnyElement {
     let value = if direction == "input" {
         record.cell.input_detail.as_deref()
@@ -1204,7 +1370,18 @@ fn record_payload(
             .is_some_and(|blocks| blocks.len() == 1 && blocks[0].block_type == "text");
     if single_text_result {
         if let Some(json) = &json {
-            return json_tree_facade(json, preview, cx);
+            let key = format!(
+                "json:result:{}:{preview}",
+                trajectory_record_id(&record.cell)
+            );
+            return table.json_tree_element(
+                key,
+                json,
+                t.text("record.resultJson"),
+                if preview { 3 } else { 12 },
+                !preview,
+                cx,
+            );
         }
     }
     if direction == "output"
@@ -1241,15 +1418,36 @@ fn record_payload(
         ))
         || (direction == "output" && record.cell.kind == TrajectoryCellKind::Message);
     if markdown && !error {
-        return markdown_element(value, false, cx);
+        return markdown_element(value, false, t, cx);
     }
     if let Some(json) = &json {
-        return json_tree_facade(json, preview, cx);
+        let key = format!(
+            "json:{direction}:{}:{preview}",
+            trajectory_record_id(&record.cell)
+        );
+        return table.json_tree_element(
+            key,
+            json,
+            t.text(if direction == "input" {
+                "record.payloadJson"
+            } else {
+                "record.outputJson"
+            }),
+            if preview { 3 } else { 12 },
+            !preview,
+            cx,
+        );
     }
     payload_pre(value, error, preview, cx)
 }
 
-fn record_schema(record: &TableRecord, preview: bool, t: Translator, cx: &App) -> AnyElement {
+fn record_schema(
+    table: &mut TrajectoryTable,
+    record: &TableRecord,
+    preview: bool,
+    t: Translator,
+    cx: &mut Context<TrajectoryTable>,
+) -> AnyElement {
     let Some(raw) = record
         .cell
         .schema_detail
@@ -1279,9 +1477,20 @@ fn record_schema(record: &TableRecord, preview: bool, t: Translator, cx: &App) -
                 ),
         );
         out = out.child(section_header(t.text("record.parameters"), cx));
-        out = out.child(json_tree_facade(
-            &JsonValue::Object(schema.parameters),
-            preview,
+        let parameters = JsonValue::Object(schema.parameters);
+        let key = format!(
+            "json:schema:{}:{preview}",
+            trajectory_record_id(&record.cell)
+        );
+        out = out.child(table.json_tree_element(
+            key,
+            &parameters,
+            t.t(
+                "record.namedParametersJson",
+                &[("name", schema.name.as_str())],
+            ),
+            if preview { 3 } else { 12 },
+            false,
             cx,
         ));
         return out.into_any_element();
@@ -1289,7 +1498,13 @@ fn record_schema(record: &TableRecord, preview: bool, t: Translator, cx: &App) -
     payload_pre(raw, false, preview, cx)
 }
 
-fn program_output(record: &TableRecord, t: Translator, cx: &App) -> AnyElement {
+fn program_output(
+    table: &mut TrajectoryTable,
+    record: &TableRecord,
+    preview: bool,
+    t: Translator,
+    cx: &mut Context<TrajectoryTable>,
+) -> AnyElement {
     let output = record.cell.output_detail.as_deref().unwrap_or("");
     if output.is_empty() {
         return no_payload(
@@ -1303,7 +1518,18 @@ fn program_output(record: &TableRecord, t: Translator, cx: &App) -> AnyElement {
     }
     if !record.cell.is_error {
         if let Some(json) = parse_json_container(output) {
-            return json_tree_facade(&json, false, cx);
+            let key = format!(
+                "json:program-output:{}:{preview}",
+                trajectory_record_id(&record.cell)
+            );
+            return table.json_tree_element(
+                key,
+                &json,
+                t.text("record.outputJson"),
+                if preview { 3 } else { 12 },
+                false,
+                cx,
+            );
         }
     }
     payload_pre(output, record.cell.is_error, false, cx)
@@ -1454,11 +1680,7 @@ impl TrajectoryTable {
                         .size(11.0)
                         .color(p.alias_label_caption),
                     )
-                    .child(
-                        icon("code-outline")
-                            .size(12.0)
-                            .color(p.alias_label_tertiary),
-                    )
+                    .child(tool_catalog_glyph(p.alias_label_tertiary.into()))
                     .child(
                         div()
                             .flex_none()
@@ -1502,7 +1724,15 @@ impl TrajectoryTable {
                     );
                 }
                 if let Some(parameters) = tool.get("parameters") {
-                    definition = definition.child(json_tree_facade(parameters, false, cx));
+                    let tree_key = format!("json:catalog:{record_id}:{index}");
+                    definition = definition.child(self.json_tree_element(
+                        tree_key,
+                        parameters,
+                        t.t("record.namedParametersJson", &[("name", name.as_str())]),
+                        3,
+                        false,
+                        cx,
+                    ));
                 }
                 item = item.child(definition);
             }
@@ -1519,7 +1749,7 @@ impl TrajectoryTable {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let Some(program) = code_program(&record.cell) else {
-            return record_payload(record, "input", preview, t, cx);
+            return record_payload(self, record, "input", preview, t, cx);
         };
         let p = cx.theme().palette;
         let code_family = cx.theme().typography.code_family.clone();
@@ -1561,6 +1791,8 @@ impl TrajectoryTable {
                     .unwrap_or((this.code_wrapping_on_open, false));
                 let next = !current.0;
                 this.program_input_state = Some((wrap_record.clone(), next, current.1));
+                this.string_wrapping_default.store(next, Ordering::Relaxed);
+                this.string_wrapping_snapshot = next;
                 cx.emit(TrajectoryTableEvent::StringWrappingDefaultChanged(next));
                 cx.notify();
                 cx.stop_propagation();
@@ -1582,7 +1814,11 @@ impl TrajectoryTable {
             })
             .cursor_pointer()
             .hover(|button| button.bg(cx.theme().palette.alias_interactive_bg_hover))
-            .child(icon("code-outline").size(12.0))
+            .child(json_braces_icon(if show_json {
+                p.alias_state_business_primary.into()
+            } else {
+                p.alias_label_tertiary.into()
+            }))
             .on_click(cx.listener(move |this, _, _, cx| {
                 let current = this
                     .program_input_state
@@ -1628,7 +1864,15 @@ impl TrajectoryTable {
         actions = actions.child(copy_button);
 
         let body = if show_json {
-            json_tree_facade(&JsonValue::Object(program.arguments.clone()), preview, cx)
+            let arguments = JsonValue::Object(program.arguments.clone());
+            self.json_tree_element(
+                format!("json:program-input:{record_id}"),
+                &arguments,
+                t.text("record.parametersJson"),
+                3,
+                false,
+                cx,
+            )
         } else {
             let mut lines = div().flex().flex_col();
             for (index, line) in program.source.lines().enumerate() {
@@ -1724,7 +1968,9 @@ impl TrajectoryTable {
                         .text_color(cx.theme().palette.alias_label_secondary)
                         .hover(|row| row.bg(cx.theme().palette.alias_interactive_bg_hover))
                         .cursor(CursorStyle::PointingHand)
-                        .child(icon("code-outline").size(12.))
+                        .child(tool_catalog_glyph(
+                            cx.theme().palette.alias_label_secondary.into(),
+                        ))
                         .child(
                             div()
                                 .flex()
@@ -1864,11 +2110,11 @@ impl TrajectoryTable {
                             })),
                     )
                     .when(thinking_expanded, |column| {
-                        column.child(markdown_element(thinking, true, cx))
+                        column.child(markdown_element(thinking, true, t, cx))
                     }),
             );
             if let Some(output) = &record.cell.output_detail {
-                column = column.child(markdown_element(output, false, cx));
+                column = column.child(markdown_element(output, false, t, cx));
             }
             for accessory in self.assistant_block_accessories(record, preview, t, cx) {
                 column = column.child(accessory);
@@ -1899,7 +2145,7 @@ impl TrajectoryTable {
         if !rendered || (!has_attachments && !has_tool_calls) {
             let source = source.unwrap_or_default();
             return if rendered {
-                markdown_element(&source, false, cx)
+                markdown_element(&source, false, t, cx)
             } else {
                 payload_pre(&source, false, preview, cx)
             };
@@ -1907,7 +2153,7 @@ impl TrajectoryTable {
         let mut column = div().flex().flex_col().gap(px(8.0)).p(px(12.0));
         if let Some(source) = source {
             column = column.child(if rendered {
-                markdown_element(&source, false, cx)
+                markdown_element(&source, false, t, cx)
             } else {
                 payload_pre(&source, false, preview, cx)
             });
@@ -2595,10 +2841,18 @@ impl TrajectoryTable {
             });
             match self.active_tab {
                 DetailTab::Options => {
-                    return request.request_config.as_ref().map_or_else(
-                        || no_payload(t.text("options.notRecorded"), cx),
-                        |options| json_tree_facade(options, false, cx),
-                    );
+                    return if let Some(options) = request.request_config.as_ref() {
+                        self.json_tree_element(
+                            format!("json:request-options:{}", request_identity(&request)),
+                            options,
+                            t.text("options.json"),
+                            12,
+                            true,
+                            cx,
+                        )
+                    } else {
+                        no_payload(t.text("options.notRecorded"), cx)
+                    };
                 }
                 DetailTab::Usage => {
                     let usage = request.usage.clone().or_else(|| {
@@ -2712,11 +2966,17 @@ impl TrajectoryTable {
                         ));
                     }
                     let mut out = div().flex().flex_col().child(fact_rows(rows, cx));
-                    if request.request_config.is_some() {
+                    if let Some(options) = request.request_config.as_ref() {
                         out = out.child(section_header(t.text("tab.options"), cx));
-                        out = out.child(json_tree_facade(
-                            request.request_config.as_ref().unwrap(),
-                            true,
+                        out = out.child(self.json_tree_element(
+                            format!(
+                                "json:request-options-preview:{}",
+                                request_identity(&request)
+                            ),
+                            options,
+                            t.text("options.json"),
+                            3,
+                            false,
                             cx,
                         ));
                     }
@@ -2760,7 +3020,7 @@ impl TrajectoryTable {
                 DetailTab::SystemPrompt => {
                     return system.as_deref().map_or_else(
                         || no_payload(t.text("record.systemPromptMissing"), cx),
-                        |system| markdown_element(system, false, cx),
+                        |system| markdown_element(system, false, t, cx),
                     );
                 }
                 DetailTab::Tools => {
@@ -2776,15 +3036,33 @@ impl TrajectoryTable {
         match self.active_tab {
             DetailTab::Rendered => self.markdown_record_content(&record, true, false, t, cx),
             DetailTab::Raw => self.markdown_record_content(&record, false, false, t, cx),
-            DetailTab::Source => record.cell.message_source.as_ref().map_or_else(
-                || no_payload(t.text("source.notRecorded"), cx),
-                |source| json_tree_facade(source, false, cx),
-            ),
+            DetailTab::Source => {
+                if let Some(source) = record.cell.message_source.as_ref() {
+                    let data = if matches!(source, JsonValue::Object(_) | JsonValue::Array(_)) {
+                        source.clone()
+                    } else {
+                        JsonValue::Object(dsh_ui_prelude::serde_json::Map::from_iter([(
+                            "value".to_string(),
+                            source.clone(),
+                        )]))
+                    };
+                    self.json_tree_element(
+                        format!("json:message-source:{}", trajectory_record_id(&record.cell)),
+                        &data,
+                        t.text("source.messageJson"),
+                        12,
+                        true,
+                        cx,
+                    )
+                } else {
+                    no_payload(t.text("source.notRecorded"), cx)
+                }
+            }
             DetailTab::Input => {
                 if code_program(&record.cell).is_some() {
                     self.program_input(&record, false, t, cx)
                 } else {
-                    record_payload(&record, "input", false, t, cx)
+                    record_payload(self, &record, "input", false, t, cx)
                 }
             }
             DetailTab::Output => {
@@ -2795,8 +3073,15 @@ impl TrajectoryTable {
                     let mut out = div().flex().flex_col();
                     out = out.child(section_header(t.text("record.rawResult"), cx));
                     if let Some(seq) = record.cell.result_seq {
-                        if let Some(value) = self.snapshot.live_results.get(&seq) {
-                            out = out.child(json_tree_facade(value, false, cx));
+                        if let Some(value) = self.snapshot.live_results.get(&seq).cloned() {
+                            out = out.child(self.json_tree_element(
+                                format!("json:raw-result:{seq}"),
+                                &value,
+                                t.text("record.resultJson"),
+                                12,
+                                false,
+                                cx,
+                            ));
                         } else {
                             out = out.child(no_payload(
                                 if state_of(&record) == RecordState::Running {
@@ -2812,16 +3097,16 @@ impl TrajectoryTable {
                     }
                     out = out.child(section_header(t.text("record.renderedResult"), cx));
                     out = out.child(if code_program(&record.cell).is_some() {
-                        program_output(&record, t, cx)
+                        program_output(self, &record, false, t, cx)
                     } else {
-                        record_payload(&record, "output", false, t, cx)
+                        record_payload(self, &record, "output", false, t, cx)
                     });
                     out.into_any_element()
                 } else {
-                    record_payload(&record, "output", false, t, cx)
+                    record_payload(self, &record, "output", false, t, cx)
                 }
             }
-            DetailTab::Schema => record_schema(&record, false, t, cx),
+            DetailTab::Schema => record_schema(self, &record, false, t, cx),
             DetailTab::Timing => fact_rows(timing_rows(&record, false, t), cx),
             _ => {
                 let state = state_of(&record);
@@ -2921,21 +3206,21 @@ impl TrajectoryTable {
                         ));
                     }
                     out = out.child(output_header);
-                    out = out.child(program_output(&record, t, cx));
+                    out = out.child(program_output(self, &record, true, t, cx));
                 } else if is_markdown_record(&record) {
                     out = out.child(section_header(t.text("tab.preview"), cx));
                     out = out.child(self.markdown_record_content(&record, true, true, t, cx));
                 } else {
                     if record.cell.input_detail.is_some() {
                         out = out.child(section_header(t.text("tab.payload"), cx));
-                        out = out.child(record_payload(&record, "input", true, t, cx));
+                        out = out.child(record_payload(self, &record, "input", true, t, cx));
                     }
                     if record.cell.output_detail.is_some() {
                         out = out.child(section_header(t.text("tab.result"), cx));
-                        out = out.child(record_payload(&record, "output", true, t, cx));
+                        out = out.child(record_payload(self, &record, "output", true, t, cx));
                     }
                     out = out.child(section_header(t.text("tab.schema"), cx));
-                    out = out.child(record_schema(&record, true, t, cx));
+                    out = out.child(record_schema(self, &record, true, t, cx));
                 }
                 out.into_any_element()
             }
