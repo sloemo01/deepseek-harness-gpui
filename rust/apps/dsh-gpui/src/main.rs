@@ -1943,6 +1943,11 @@ fn install_session_runtime(
                 drop(notice_tx);
                 let mut revision = initial_revision;
                 let mut last_projections = Some(initial_projections);
+                // The composer model seat reads the live `modelSelection`
+                // projection directly rather than the bounded composer copy,
+                // so its changes must join the same change detection or the
+                // trigger keeps a stale fallback label indefinitely.
+                let mut last_model_selection = session.projections.get("modelSelection");
                 loop {
                     tokio::select! {
                         notice = notice_rx.recv() => {
@@ -1965,12 +1970,15 @@ fn install_session_runtime(
                     }
                     let update = source.update_since(revision);
                     let projections = composer_projection_values(&session);
-                    let projections_changed = last_projections.as_ref() != Some(&projections);
+                    let model_selection = session.projections.get("modelSelection");
+                    let projections_changed = last_projections.as_ref() != Some(&projections)
+                        || last_model_selection != model_selection;
                     if matches!(update, api::SessionEventWindowUpdate::Unchanged)
                         && !projections_changed
                     {
                         continue;
                     }
+                    last_model_selection = model_selection;
                     revision = match &update {
                         api::SessionEventWindowUpdate::Unchanged => revision,
                         api::SessionEventWindowUpdate::TransientTail { revision, .. } => *revision,
@@ -2060,7 +2068,7 @@ fn ui_session_list(
         .by_id
         .iter()
         .map(|(id, summary)| {
-            let projection_values = summary
+            let projection_values: std::collections::HashMap<String, String> = summary
                 .projection_values
                 .as_ref()
                 .map(|values| {
@@ -2081,11 +2089,22 @@ fn ui_session_list(
             if current_session == Some(id) {
                 retained_by.insert("mainView".into(), 1);
             }
+            // The oracle browser reads the committed `title` projection value
+            // directly off each list row; generated titles live there while a
+            // durable rename also lands in the same projection through its
+            // `session/title` event. Prefer the projection exactly like the
+            // oracle, then fall back to the controller-hoisted row title.
+            let title = projection_values
+                .get("title")
+                .map(|title| title.trim())
+                .filter(|title| !title.is_empty())
+                .map(str::to_owned)
+                .or_else(|| summary.title.clone());
             (
                 id.as_str().to_owned(),
                 ui_workspace_model::SessionSummary {
                     id: id.as_str().to_owned(),
-                    title: summary.title.clone(),
+                    title,
                     blank: summary.blank,
                     origin: summary
                         .origin
@@ -22898,6 +22917,42 @@ mod tests {
         assert_eq!(
             rows,
             vec![("session-blank", true), ("session-completed", false)]
+        );
+    }
+
+    #[test]
+    fn session_list_projection_prefers_the_committed_projection_title() {
+        let mut row = session_summary("session-titled", Some("/workspace-a"));
+        let mut values = std::collections::BTreeMap::new();
+        values.insert("title".to_owned(), json!("Science Fiction Deep Sea Story"));
+        row.projection_values = Some(values);
+        let list = session_list(vec![row]);
+
+        let projected = ui_session_list(&list, None);
+
+        assert_eq!(
+            projected
+                .by_id
+                .get("session-titled")
+                .and_then(|summary| summary.title.as_deref()),
+            Some("Science Fiction Deep Sea Story")
+        );
+    }
+
+    #[test]
+    fn session_list_projection_falls_back_to_the_row_title_without_a_projection() {
+        let mut row = session_summary("session-renamed", Some("/workspace-a"));
+        row.title = Some("Durable rename".to_owned());
+        let list = session_list(vec![row]);
+
+        let projected = ui_session_list(&list, None);
+
+        assert_eq!(
+            projected
+                .by_id
+                .get("session-renamed")
+                .and_then(|summary| summary.title.as_deref()),
+            Some("Durable rename")
         );
     }
 
