@@ -27,6 +27,14 @@ pub const DESKTOP_REPLACED_API_ROWS: &[&str] = &[
     "@deepseek-ai/dsh-api-settings-controller",
     "@deepseek-ai/dsh-api-workspace-controller",
     "@deepseek-ai/dsh-api-remotes",
+    // The GPUI shell owns the OS directory-picker interaction through its
+    // native picker object; it does not consume the Web server's picker route
+    // or the auto row's browser/native backend selection side effects.
+    "@deepseek-ai/dsh-host-directory-picker-auto",
+    // GPUI implements open-in-app in its native workspace-file surface. The
+    // oracle Host package exists to serve browser icons/launch requests
+    // through `webServer`, a plane the desktop shell does not consume.
+    "@deepseek-ai/dsh-host-open-in-app",
     // Browser-half execution of dynamic dual-half packages (`dsh.client`,
     // platform `web`). Its host-half counterpart remains live for model-mounted
     // package behavior.
@@ -96,5 +104,18 @@ pub fn register_desktop_replaced_client_rows(registry: &mut Registry, entries: &
     names.dedup();
     for name in names {
         registry.register_default(name, Arc::new(ReplacedApiFactory));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn desktop_native_host_integrations_replace_webserver_only_rows() {
+        let mut registry = Registry::default();
+        register_desktop_replaced_api_rows(&mut registry);
+        assert!(registry.has_native("@deepseek-ai/dsh-host-directory-picker-auto"));
+        assert!(registry.has_native("@deepseek-ai/dsh-host-open-in-app"));
     }
 }
