@@ -1357,6 +1357,30 @@ mod boot_tests {
         assert_eq!(same_mode["value"]["sandbox"]["mode"], "workspace-write");
         assert_eq!(same_mode["value"]["sandbox"]["denied"], false);
 
+        // Oracle `validateBashArgs` normalization: a blank orphan justification
+        // (no sandbox_permissions) is treated as absent, so the call validates.
+        let blank_orphan = unary_probe(state.clone(), "sandbox/probe", "matrix-blank-orphan-justification", json!({
+            "callId":"matrix-blank-orphan-justification","agent":true,
+            "arguments":{"description":"blank orphan justification tolerated","command":"printf blank-orphan","timeoutMs":5000,"justification":"   "}
+        })).await;
+        assert_eq!(blank_orphan["isError"], false, "{blank_orphan}");
+        assert_eq!(blank_orphan["value"]["exitCode"], 0, "{blank_orphan}");
+
+        // Oracle pairing rule: a non-blank orphan justification is rejected
+        // before anything executes, with the verbatim pairing message.
+        let orphan = unary_probe(state.clone(), "sandbox/probe", "matrix-orphan-justification", json!({
+            "callId":"matrix-orphan-justification","agent":true,
+            "arguments":{"description":"orphan justification rejected","command":"printf orphan","timeoutMs":5000,"justification":"orphan reason"}
+        })).await;
+        assert_eq!(orphan["isError"], true, "{orphan}");
+        assert!(
+            orphan["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("invalid escalation: justification is only valid together with sandbox_permissions"),
+            "{orphan}"
+        );
+
         let outside = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
         let outside_path = outside.path().join("host-denied.txt");
         let denied = unary_probe(state.clone(), "sandbox/probe", "matrix-workspace-denial", json!({

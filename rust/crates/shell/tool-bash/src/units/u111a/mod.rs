@@ -335,31 +335,57 @@ pub mod native {
         pub background: bool,
     }
 
+    /// JavaScript `trim` whitespace: the exact Unicode set `String.prototype.trim`
+    /// strips, which excludes characters Rust's `char::is_whitespace` treats as
+    /// whitespace (such as NEL U+0085).
+    fn is_javascript_trim_whitespace(c: char) -> bool {
+        matches!(
+            c,
+            '\t' | '\n' | '\u{000b}'
+                | '\u{000c}'
+                | '\r'
+                | '\u{0020}'
+                | '\u{00a0}'
+                | '\u{1680}'
+                | '\u{2000}'..='\u{200a}'
+                | '\u{2028}'
+                | '\u{2029}'
+                | '\u{202f}'
+                | '\u{205f}'
+                | '\u{3000}'
+                | '\u{feff}'
+        )
+    }
+
+    fn javascript_trim(value: &str) -> &str {
+        value.trim_matches(is_javascript_trim_whitespace)
+    }
+
+    /// Oracle `validateEscalationArgs` from `@deepseek-ai/dsh-sandbox`: pairing
+    /// checks a tool schema cannot express. Fails fast on the first violation
+    /// with the oracle's exact message; the mode VALUE is never validated here —
+    /// an unsupported or not-wider target is the execution-time strict-widening
+    /// failure (`SANDBOX_ESCALATION_INVALID_ARGUMENT`) inside `approveEscalation`.
     pub fn validate_escalation_args(
         permissions: Option<&str>,
         justification: Option<&str>,
     ) -> Result<(), ToolArgsError> {
-        let mut errors = Vec::new();
-        let known = matches!(
-            permissions,
-            None | Some("read-only") | Some("workspace-write") | Some("danger-full-access")
-        );
-        if !known {
-            errors.push(format!("invalid sandbox_permissions: expected read-only, workspace-write, or danger-full-access, got {:?}", permissions.unwrap_or("")));
+        if permissions.is_some() && justification.is_none() {
+            return Err(invalid(
+                "invalid escalation: sandbox_permissions requires a justification",
+            ));
         }
-        if permissions.is_some() && justification.is_none_or(|text| text.trim().is_empty()) {
-            errors.push(
-                "justification is required when sandbox_permissions requests a wider mode".into(),
-            );
+        if justification.is_some() && permissions.is_none() {
+            return Err(invalid(
+                "invalid escalation: justification is only valid together with sandbox_permissions",
+            ));
         }
-        if permissions.is_none() && justification.is_some_and(|text| !text.trim().is_empty()) {
-            errors.push("justification requires sandbox_permissions".into());
+        if justification.is_some_and(|text| javascript_trim(text).is_empty()) {
+            return Err(invalid(
+                "invalid justification: expected a non-empty sentence",
+            ));
         }
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(ToolArgsError(errors))
-        }
+        Ok(())
     }
 
     pub fn validate_args(
@@ -385,7 +411,7 @@ pub mod native {
                 || args
                     .justification
                     .as_deref()
-                    .is_some_and(|text| !text.trim().is_empty()))
+                    .is_some_and(|text| !javascript_trim(text).is_empty()))
         {
             return Err(invalid(
                 "sandbox_permissions and justification are not available in this composition (no sandboxing executor to escalate)",
@@ -396,14 +422,19 @@ pub mod native {
                 "run_in_background is disabled for this deployment (enableRunInBackground: false)",
             ));
         }
-        if args.sandbox_permissions.as_deref() == effective_mode {
+        // Oracle: only a PRESENT sandbox_permissions repeating the effective mode
+        // skips pairing validation; an absent permissions argument still validates
+        // an orphan justification.
+        if args.sandbox_permissions.as_deref().is_some()
+            && args.sandbox_permissions.as_deref() == effective_mode
+        {
             return Ok(());
         }
         let justification = if args.sandbox_permissions.is_none()
             && args
                 .justification
                 .as_deref()
-                .is_some_and(|text| text.trim().is_empty())
+                .is_some_and(|text| javascript_trim(text).is_empty())
         {
             None
         } else {
@@ -803,6 +834,86 @@ pub mod native {
                     exit_code: 0
                 }
             );
+        }
+
+        fn args_with(permissions: Option<&str>, justification: Option<&str>) -> ShellToolArgs {
+            ShellToolArgs {
+                command: "printf ok".into(),
+                description: "Print ok".into(),
+                timeout_ms: None,
+                workdir: None,
+                run_in_background: false,
+                sandbox_permissions: permissions.map(str::to_owned),
+                justification: justification.map(str::to_owned),
+            }
+        }
+
+        const ADVERTISED: AdvertisedArgs = AdvertisedArgs {
+            escalation: true,
+            background: true,
+        };
+
+        /// Oracle matrix for `validateBashArgs` escalation scoping: the
+        /// effective-mode repeat exemption, the blank-orphan normalization,
+        /// and the exact pairing failure texts.
+        #[test]
+        fn escalation_validation_matches_the_oracle_matrix() {
+            // Repeating the effective mode needs no justification at all.
+            assert!(
+                validate_args(
+                    &args_with(Some("workspace-write"), None),
+                    Some("workspace-write"),
+                    ADVERTISED
+                )
+                .is_ok()
+            );
+            // A blank orphan justification is normalized away and tolerated.
+            assert!(
+                validate_args(&args_with(None, Some("   ")), Some("workspace-write"), ADVERTISED)
+                    .is_ok()
+            );
+            // An unknown mode VALUE passes argument validation: width is an
+            // execution-time check inside approveEscalation.
+            assert!(
+                validate_args(
+                    &args_with(Some("nonsense-mode"), Some("reason")),
+                    Some("workspace-write"),
+                    ADVERTISED
+                )
+                .is_ok()
+            );
+            // Neither argument present: nothing to pair.
+            assert!(
+                validate_args(&args_with(None, None), Some("workspace-write"), ADVERTISED).is_ok()
+            );
+
+            let cases: [(Option<&str>, Option<&str>, &str); 3] = [
+                (
+                    Some("danger-full-access"),
+                    None,
+                    "invalid escalation: sandbox_permissions requires a justification",
+                ),
+                (
+                    None,
+                    Some("orphan reason"),
+                    "invalid escalation: justification is only valid together with sandbox_permissions",
+                ),
+                (
+                    Some("danger-full-access"),
+                    Some("  \u{00a0} "),
+                    "invalid justification: expected a non-empty sentence",
+                ),
+            ];
+            for (permissions, justification, message) in cases {
+                let error = validate_args(
+                    &args_with(permissions, justification),
+                    Some("workspace-write"),
+                    ADVERTISED,
+                )
+                .expect_err("pairing violation must fail");
+                assert_eq!(error.0.len(), 1, "oracle validation fails fast");
+                assert_eq!(error.0[0], message);
+            }
         }
 
         #[test]
