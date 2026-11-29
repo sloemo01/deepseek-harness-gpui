@@ -13,7 +13,7 @@ use dsh_ui_prelude::{
 
 use super::{
     FieldChange, FieldInput, InputField, ModelDraft, ModelsCopy, append_effort,
-    catalog::{accepts_effort, default_effort, effort_failure},
+    catalog::{accepts_effort, default_effort, effort_failure, reorder_key_delta},
     change_effort,
     controls::{SelectInput, Selected, check, control, error, label, tooltip},
     copy::{js_trim, json_number},
@@ -179,10 +179,32 @@ impl DeepSeekModelsEditor {
         if inherited != self.inherited {
             self.inherited = inherited;
             if !self.overridden {
-                self.replace_rows(self.inherited.clone(), window, cx);
+                let rows = self.inherited.clone();
+                self.sync_rows(rows, window, cx);
                 cx.notify();
             }
         }
+    }
+
+    /// Reconcile an authoritative external draft. Local edits normally make
+    /// this a no-op; host refreshes update inherited rows without discarding
+    /// overlapping row state.
+    pub fn reconcile(
+        &mut self,
+        inherited: Vec<ModelDraft>,
+        override_models: Option<Vec<ModelDraft>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let overridden = override_models.is_some();
+        let rows = override_models.unwrap_or_else(|| inherited.clone());
+        if self.inherited == inherited && self.overridden == overridden && self.models() == rows {
+            return;
+        }
+        self.inherited = inherited;
+        self.overridden = overridden;
+        self.sync_rows(rows, window, cx);
+        cx.notify();
     }
 
     /// Apply a candidate selection; retained rows keep their identity and visible draft.
@@ -214,6 +236,37 @@ impl DeepSeekModelsEditor {
         self.rows.clear();
         for model in models {
             self.push(model, window, cx);
+        }
+    }
+
+    /// Reconcile an external draft by position, as the oracle hook does. Row
+    /// identities, expansion, focus, and unfinished capacity spelling survive;
+    /// only rows added by the external length receive fresh controls.
+    fn sync_rows(&mut self, models: Vec<ModelDraft>, window: &mut Window, cx: &mut Context<Self>) {
+        self.rows.truncate(models.len());
+        while self.rows.len() < models.len() {
+            let model = models[self.rows.len()].clone();
+            self.push(model, window, cx);
+        }
+        for (row, model) in self.rows.iter_mut().zip(models) {
+            if row.model == model {
+                continue;
+            }
+            for index in 0..FIELDS.len() {
+                let previous = field_text(&row.model, index);
+                let next = field_text(&model, index);
+                let current = row.inputs[index].read(cx).value().to_owned();
+                // Capacity fields are the one oracle-controlled draft whose
+                // visible text may intentionally differ from the stored count:
+                // unreadable input stays on screen until corrected. Id/name
+                // text is model-controlled on every keystroke and follows the
+                // external value immediately.
+                let unfinished = index >= 2 && current != previous;
+                if !unfinished && current != next {
+                    row.inputs[index].update(cx, |input, cx| input.set_value(&next, cx));
+                }
+            }
+            row.model = model;
         }
     }
 
@@ -498,10 +551,8 @@ impl DeepSeekModelsEditor {
             drag = drag
                 .cursor(gpui::CursorStyle::OpenHand)
                 .on_key_down(cx.listener(move |view, e: &KeyDownEvent, _, cx| {
-                    let delta = match e.keystroke.key.as_str() {
-                        "up" => -1,
-                        "down" => 1,
-                        _ => return,
+                    let Some(delta) = reorder_key_delta(e.keystroke.key.as_str()) else {
+                        return;
                     };
                     view.keyboard_move(key, delta, cx);
                     cx.stop_propagation();

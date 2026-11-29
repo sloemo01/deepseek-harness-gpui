@@ -167,7 +167,7 @@ pub fn command_candidates(
         }
         rows.push(row);
     }
-    for contribution in registry.contributions() {
+    for contribution in registry.contributions(session) {
         if !(contribution.available)(session) {
             continue;
         }

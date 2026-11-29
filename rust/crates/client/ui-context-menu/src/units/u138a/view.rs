@@ -6,18 +6,19 @@ use dsh_ui_prelude::{
     ActiveTheme, Locale,
     components::truncated,
     gpui::{
-        AnyElement, App, Context, EventEmitter, FocusHandle, IntoElement, KeyDownEvent,
-        MouseButton, MouseDownEvent, Pixels, Point, Render, Window, anchored, deferred, div,
+        AnyElement, App, Bounds, Context, Display, Element, ElementId, EventEmitter, FocusHandle,
+        GlobalElementId, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, MouseButton,
+        MouseDownEvent, Pixels, Point, Position, Render, Style, Window, deferred, div, point,
         prelude::*, px,
     },
     icon,
 };
 
-use super::{Action, Execution, Icon, Occurrence, Read, Settled};
+use super::{Action, Execution, Icon, MenuShortcut, Occurrence, Read, Settled, geometry};
 
 type Content<T> = Rc<dyn Fn(&T, &App) -> Option<AnyElement>>;
 type Glyph = Rc<dyn Fn(&Icon, &App) -> Option<AnyElement>>;
-type Shortcut = Rc<dyn Fn(&str) -> Option<String>>;
+type Shortcut = Rc<dyn Fn(&str) -> Option<MenuShortcut>>;
 
 #[derive(Clone)]
 pub struct Renderers<T> {
@@ -30,6 +31,98 @@ pub struct Renderers<T> {
 struct Path {
     provider: String,
     ids: Vec<String>,
+}
+
+/// Fixed-position portal that evaluates the contextual menu's browser
+/// anchor-position fallback order after measuring its natural card size.
+struct ContextualPortal {
+    child: AnyElement,
+    anchor: Point<Pixels>,
+}
+
+struct ContextualPortalLayout {
+    child: LayoutId,
+}
+
+impl Element for ContextualPortal {
+    type RequestLayoutState = ContextualPortalLayout;
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        let child = self.child.request_layout(window, cx);
+        let style = Style {
+            position: Position::Absolute,
+            display: Display::Flex,
+            ..Style::default()
+        };
+        let layout = window.request_layout(style, [child], cx);
+        (layout, ContextualPortalLayout { child })
+    }
+
+    fn prepaint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        layout: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        let child_bounds = window.layout_bounds(layout.child);
+        let width = f32::from(child_bounds.size.width);
+        let height = f32::from(child_bounds.size.height);
+        let viewport = window.viewport_size();
+        let placed = geometry::place_contextual_portal(
+            geometry::Rect::point(f32::from(self.anchor.x), f32::from(self.anchor.y)),
+            width,
+            height,
+            geometry::Viewport {
+                width: f32::from(viewport.width),
+                height: f32::from(viewport.height),
+            },
+        );
+        let desired = point(px(placed.left), px(placed.top));
+        let offset = desired - bounds.origin;
+        let offset = point(offset.x.round(), offset.y.round());
+        window.with_element_offset(offset, |window| {
+            self.child.prepaint(window, cx);
+        });
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector: Option<&InspectorElementId>,
+        _bounds: Bounds<Pixels>,
+        _layout: &mut Self::RequestLayoutState,
+        _prepaint: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}
+
+impl IntoElement for ContextualPortal {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
 }
 
 fn copy(locale: Locale) -> (&'static str, &'static str) {
@@ -112,6 +205,11 @@ impl<T: 'static, A: 'static> Menu<T, A> {
         self.anchor = anchor;
         self.submenu = None;
         self.highlight = None;
+        self.highlight = self
+            .rows()
+            .into_iter()
+            .find(|(_, action)| !action.view.disabled)
+            .map(|(path, _)| path);
         self.shown_at = Some(Instant::now());
         self.exiting = None;
         window.focus(&self.focus);
@@ -139,6 +237,13 @@ impl<T: 'static, A: 'static> Menu<T, A> {
             return Settled::Stale;
         };
         let result = occurrence.settle(read, actions);
+        if result == Settled::Published && self.highlight.is_none() && self.submenu.is_none() {
+            self.highlight = self
+                .rows()
+                .into_iter()
+                .find(|(_, action)| !action.view.disabled)
+                .map(|(path, _)| path);
+        }
         if result != Settled::Stale {
             cx.notify();
         }
@@ -387,7 +492,7 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
         };
         let theme = cx.theme();
         let p = theme.palette;
-        let shadow = theme.elevation_panel(p.alias_border_l1);
+        let shadow = theme.elevation_prominent(p.alias_border_l1);
         let rows = self.rows();
         let nested = self
             .submenu
@@ -425,12 +530,12 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
                 .id(("context-action", index))
                 .flex()
                 .items_center()
-                .gap(px(6.))
-                .h(px(34.))
-                .px(px(8.))
-                .rounded(px(8.))
-                .text_size(px(13.))
-                .line_height(px(20.))
+                .gap(px(geometry::ITEM_GAP))
+                .min_h(px(geometry::ROW_HEIGHT))
+                .px(px(geometry::ITEM_PADDING_X))
+                .rounded(px(geometry::ROW_RADIUS))
+                .text_size(px(geometry::FONT_SIZE))
+                .line_height(px(geometry::LINE_HEIGHT))
                 .text_color(if view.danger {
                     p.alias_state_error_primary
                 } else {
@@ -439,8 +544,8 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
                 .when(view.icon.is_some() || reserve_icon[index], |row| {
                     row.child(
                         div()
-                            .w(px(14.))
-                            .h(px(14.))
+                            .w(px(geometry::ICON_SIZE))
+                            .h(px(geometry::ICON_SIZE))
                             .flex_none()
                             .flex()
                             .items_center()
@@ -464,16 +569,27 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
                         .and_then(|id| (self.renderers.shortcut)(id))
                         .map(|shortcut| {
                             div()
-                                .text_size(px(11.))
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .gap(px(geometry::SHORTCUT_GAP))
+                                .whitespace_nowrap()
+                                .text_size(px(geometry::SHORTCUT_FONT_SIZE))
+                                .line_height(px(geometry::SHORTCUT_LINE_HEIGHT))
                                 .text_color(p.alias_label_caption)
-                                .child(shortcut)
+                                .children(
+                                    shortcut
+                                        .keys
+                                        .iter()
+                                        .map(|key| div().flex_none().child(key.clone())),
+                                )
                         }),
                 )
                 .when(action.children.is_some(), |row| {
-                    row.child(icon("chevron-right-outline").size(14.))
+                    row.child(icon("chevron-right-outline").size(geometry::ICON_SIZE))
                 });
             let row = if view.disabled {
-                row.opacity(0.4)
+                row.opacity(0.4).cursor_not_allowed()
             } else {
                 row.cursor_pointer()
                     .when(Some(path) == self.highlight.as_ref(), |row| {
@@ -492,8 +608,14 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
                     }))
             };
             div()
-                .when(view.separator_before && index != 0, |row| {
-                    row.child(div().mx(px(8.)).my(px(3.)).h(px(0.5)).bg(p.alias_border_l2))
+                .when(view.separator_before, |row| {
+                    row.child(
+                        div()
+                            .mx(px(geometry::SEPARATOR_MARGIN_X))
+                            .my(px(geometry::SEPARATOR_MARGIN_Y))
+                            .h(px(geometry::SEPARATOR_HEIGHT))
+                            .bg(p.alias_border_l2),
+                    )
                 })
                 .child(row)
         };
@@ -538,15 +660,19 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
         } else {
             1.0
         };
+        let viewport = window.viewport_size();
+        let viewport_width = f32::from(viewport.width);
+        let viewport_height = f32::from(viewport.height);
+        let (min_width, max_width) = geometry::width_bounds(viewport_width);
         let panel = div()
             .id("context-menu")
             .track_focus(&self.focus)
-            .min_w(px(144.).min(window.viewport_size().width - px(24.)))
-            .max_w(px(360.).min(window.viewport_size().width - px(24.)))
-            .max_h(window.viewport_size().height - px(24.))
+            .min_w(px(min_width))
+            .max_w(px(max_width))
+            .max_h(px(geometry::context_max_height(viewport_height)))
             .flex_col()
-            .p(px(4.))
-            .rounded(px(12.))
+            .p(px(geometry::CARD_PADDING))
+            .rounded(px(geometry::SURFACE_RADIUS))
             .bg(p.specific_menu)
             .shadow(shadow)
             .opacity(opacity)
@@ -564,22 +690,32 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
                 }),
             )
             .when(nested, |panel| {
-                panel.child(
-                    div()
-                        .id("context-menu-back")
-                        .flex()
-                        .gap(px(6.))
-                        .items_center()
-                        .h(px(34.))
-                        .px(px(8.))
-                        .rounded(px(8.))
-                        .cursor_pointer()
-                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                        .active(move |style| style.bg(p.alias_interactive_bg_active))
-                        .child(icon("chevron-left-outline").size(14.))
-                        .child(copy(self.locale).0)
-                        .on_click(cx.listener(|this, _, _, cx| this.back(cx))),
-                )
+                panel
+                    .child(
+                        div()
+                            .id("context-menu-back")
+                            .flex()
+                            .gap(px(geometry::ITEM_GAP))
+                            .items_center()
+                            .min_h(px(geometry::ROW_HEIGHT))
+                            .px(px(geometry::ITEM_PADDING_X))
+                            .rounded(px(geometry::ROW_RADIUS))
+                            .text_size(px(geometry::FONT_SIZE))
+                            .line_height(px(geometry::LINE_HEIGHT))
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                            .active(move |style| style.bg(p.alias_interactive_bg_active))
+                            .child(icon("chevron-left-outline").size(geometry::ICON_SIZE))
+                            .child(copy(self.locale).0)
+                            .on_click(cx.listener(|this, _, _, cx| this.back(cx))),
+                    )
+                    .child(
+                        div()
+                            .mx(px(geometry::SEPARATOR_MARGIN_X))
+                            .my(px(geometry::SEPARATOR_MARGIN_Y))
+                            .h(px(geometry::SEPARATOR_HEIGHT))
+                            .bg(p.alias_border_l2),
+                    )
             })
             .child(
                 div()
@@ -600,19 +736,17 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
                         .flex_col()
                         .when(!first_footer_is_separator, |footer_rows| {
                             footer_rows
-                                .mt(px(3.))
-                                .pt(px(3.))
-                                .border_t(px(0.5))
+                                .mt(px(geometry::SEPARATOR_MARGIN_Y))
+                                .pt(px(geometry::SEPARATOR_MARGIN_Y))
+                                .border_t(px(geometry::SEPARATOR_HEIGHT))
                                 .border_color(p.alias_border_l2)
                         })
                         .children(rows.iter().enumerate().skip(footer).map(render_row)),
                 )
             });
-        div().child(deferred(
-            anchored()
-                .position(self.anchor)
-                .snap_to_window_with_margin(px(12.))
-                .child(panel),
-        ))
+        div().child(deferred(ContextualPortal {
+            child: panel.into_any_element(),
+            anchor: self.anchor,
+        }))
     }
 }

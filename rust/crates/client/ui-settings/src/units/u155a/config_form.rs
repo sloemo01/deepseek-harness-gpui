@@ -302,6 +302,13 @@ fn same_value(a: &Option<Rc<Value>>, b: &Option<Rc<Value>>) -> bool {
     }
 }
 
+/// Bound on distinct namespace writers retained by one client composition.
+/// The product roster is far smaller; exceeding this means composition or Host
+/// data is faulty, so the failure is loud instead of unbounded resident growth.
+pub const MAX_CONFIG_FORM_NAMESPACES: usize = 256;
+/// Host namespaces are plugin entry ids, not user content.
+pub const MAX_SETTINGS_NAMESPACE_BYTES: usize = 256;
+
 /// Settings-scoped owner which shares one writer per namespace.
 pub struct ConfigForms {
     forms: RefCell<HashMap<String, ConfigForm>>,
@@ -350,9 +357,17 @@ impl ConfigForms {
 
     /// Get (or create) the accepted values and write queue for one Host entry.
     pub fn get(&self, namespace: &str) -> ConfigForm {
+        assert!(
+            namespace.len() <= MAX_SETTINGS_NAMESPACE_BYTES,
+            "settings namespace byte budget exceeded"
+        );
         if let Some(form) = self.forms.borrow().get(namespace) {
             return form.clone();
         }
+        assert!(
+            self.forms.borrow().len() < MAX_CONFIG_FORM_NAMESPACES,
+            "settings form namespace memory budget exceeded"
+        );
         let form = ConfigForm::new(
             namespace,
             None,

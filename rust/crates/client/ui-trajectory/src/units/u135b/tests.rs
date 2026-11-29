@@ -48,7 +48,9 @@ fn flatten_records_marks_the_first_content_row_and_turn_end() {
     assert!(rows[1].turn_start);
     assert!(!rows[1].turn_end);
     assert!(rows[2].turn_end);
-    assert!(rows.iter().all(|row| row.group_start));
+    assert!(rows[0].group_start);
+    assert!(!rows[1].group_start);
+    assert!(!rows[2].group_start);
 }
 
 #[test]
@@ -116,7 +118,7 @@ fn collapsed_turn_preserves_the_first_content_row_and_adds_summary() {
             .collapsed_summary
             .as_ref()
             .unwrap()
-            .contains("2 tool calls")
+            .contains("1 tool call")
     );
 }
 

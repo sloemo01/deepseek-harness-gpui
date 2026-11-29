@@ -116,6 +116,16 @@ pub fn format_capacity(value: f64) -> String {
     value.to_string()
 }
 
+/// GPUI reports DOM arrow keys in lowercase arrow form; map the two oracle
+/// reorder keys and leave every other key untouched.
+pub(crate) fn reorder_key_delta(key: &str) -> Option<isize> {
+    match key {
+        "arrowup" => Some(-1),
+        "arrowdown" => Some(1),
+        _ => None,
+    }
+}
+
 /// First model validation error, in model-array and field order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ModelFailure {
@@ -307,5 +317,19 @@ pub fn change_effort(entries: &mut EffortEntries, index: usize, to: String, fixe
             *wire = default_effort(&to);
         }
         *from = to;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reorder_key_delta;
+
+    #[test]
+    fn arrow_keys_match_gpui_key_names() {
+        assert_eq!(reorder_key_delta("arrowup"), Some(-1));
+        assert_eq!(reorder_key_delta("arrowdown"), Some(1));
+        assert_eq!(reorder_key_delta("up"), None);
+        assert_eq!(reorder_key_delta("down"), None);
+        assert_eq!(reorder_key_delta("enter"), None);
     }
 }

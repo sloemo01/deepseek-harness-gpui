@@ -1,9 +1,15 @@
+use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 use dsh_ui_prelude::gpui::prelude::*;
-use dsh_ui_prelude::gpui::{self, AnyElement, App, Window, div, px};
-use dsh_ui_prelude::metrics::radius;
-use dsh_ui_prelude::{ActiveTheme, FocusRing, icon};
+use dsh_ui_prelude::gpui::{
+    self, Animation, AnimationExt, AnyElement, App, Hsla, SharedString, Window, canvas, div, point,
+    px,
+};
+use dsh_ui_prelude::metrics::{composer, conversation, motion, radius};
+use dsh_ui_prelude::{ActiveTheme, Appearance, FocusRing, icon};
 
 use super::locales::ApprovalCopy;
 
@@ -68,6 +74,39 @@ impl ApprovalKeyboardEvent {
             native_composing: false,
             key_code: 0,
         }
+    }
+}
+
+/// Capture-phase composition state maintained by the browser card. A
+/// composition-end suppresses Enter/Escape through the next keyup, matching the
+/// oracle's trailing IME candidate-key guard.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ApprovalCompositionState {
+    composing: bool,
+    ended: bool,
+}
+
+impl ApprovalCompositionState {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn composition_start(&mut self) {
+        self.composing = true;
+    }
+
+    pub fn composition_end(&mut self) {
+        self.composing = false;
+        self.ended = true;
+    }
+
+    pub fn key_up(&mut self) {
+        self.ended = false;
+    }
+
+    pub fn apply_to(&self, event: &mut ApprovalKeyboardEvent) {
+        event.composing = self.composing;
+        event.composition_ended = self.ended;
     }
 }
 
@@ -203,17 +242,20 @@ impl ApprovalCardController {
         true
     }
 
-    /// Keep the terminal disabled state after successful settlement.
-    pub fn finish_success(&mut self) {
-        self.waiting = false;
-    }
+    /// Keep the terminal disabled state after successful settlement. The
+    /// browser flow never reopens `waiting` on success; even a stale
+    /// `canAnswer` true cannot produce a second submission.
+    pub fn finish_success(&mut self) {}
 
-    /// Reopen the request when submission failed and it is still answerable.
+    /// Reopen the request when submission failed and it is still active and
+    /// answerable. Like the oracle catch path, an inactive or already
+    /// unanswerable request returns before either lock is touched.
     pub fn finish_failure(&mut self, can_answer: bool) {
-        self.waiting = false;
-        if self.active && can_answer {
-            self.answered = false;
+        if !self.active || !can_answer {
+            return;
         }
+        self.waiting = false;
+        self.answered = false;
     }
 
     pub fn deactivate(&mut self) {
@@ -222,7 +264,7 @@ impl ApprovalCardController {
 }
 
 fn button(
-    id: &'static str,
+    id: impl Into<gpui::ElementId>,
     label: String,
     primary: bool,
     danger_hover: bool,
@@ -233,7 +275,7 @@ fn button(
 ) -> AnyElement {
     let p = cx.theme().palette;
     let text = if primary {
-        p.alias_label_primary_inverted
+        p.alias_label_primary_foreground
     } else {
         p.alias_label_primary
     };
@@ -254,38 +296,206 @@ fn button(
     } else {
         text
     };
+    let hover_border = if danger_hover && !primary {
+        gpui::rgba(0x00000000)
+    } else {
+        p.alias_border_l3
+    };
     let mut element = div()
         .id(id)
         .flex()
+        .flex_none()
         .items_center()
         .justify_center()
-        .min_h(px(32.0))
-        .px(px(12.0))
+        .gap(px(4.0))
+        .h(px(36.0))
+        .px(px(14.0))
         .rounded(px(radius::MD))
-        .border(px(1.0))
-        .border_color(if primary {
-            gpui::rgba(0x00000000)
-        } else {
-            p.alias_border_l2
-        })
-        .bg(fill)
-        .text_size(px(13.0))
-        .line_height(px(18.0))
-        .font_weight(gpui::FontWeight::MEDIUM)
-        .text_color(if disabled { p.alias_label_dimmed } else { text })
-        .child(label);
+        .text_size(px(14.0))
+        .line_height(px(22.0))
+        .text_color(text)
+        .bg(fill);
+    if !primary {
+        // Browser outlined buttons draw the hairline as an inset shadow over a
+        // layout-neutral transparent border; GPUI's hairline border is the
+        // same visual stroke at integral layout size.
+        element = element.border(px(0.5)).border_color(p.alias_border_l3);
+    }
+    element = element.child(label);
     if disabled {
-        element = element.cursor_default().opacity(0.55);
+        element = element.cursor_default().opacity(0.4);
     } else {
+        let key_dispatch = dispatch.clone();
         element = element
             .cursor_pointer()
             .focusable()
             .tab_index(0)
             .focus_ring(cx)
-            .hover(move |style| style.bg(hover_fill).text_color(hover_text))
-            .on_click(move |_, window, cx| dispatch(decision, window, cx));
+            .hover(move |style| {
+                style
+                    .bg(hover_fill)
+                    .text_color(hover_text)
+                    .border_color(hover_border)
+            })
+            .on_click(move |_, window, cx| dispatch(decision, window, cx))
+            .on_key_down(move |event, window, cx| {
+                if event.is_held || !matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                    return;
+                }
+                window.prevent_default();
+                cx.stop_propagation();
+                key_dispatch(decision, window, cx);
+            });
     }
     element.into_any_element()
+}
+
+fn approval_state_dot(answered: bool, id: impl Into<gpui::ElementId>, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    if !answered {
+        // Solid oracle states reserve a 10px layout slot and paint a centered
+        // 6px currentColor core (`inset: 20%`).
+        return div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(10.0))
+            .child(
+                div()
+                    .size(px(6.0))
+                    .rounded_full()
+                    .bg(p.alias_state_warn_primary),
+            )
+            .into_any_element();
+    }
+
+    let edge = 14.0;
+    let color: Hsla = p.alias_label_tertiary.into();
+    let progress = Rc::new(Cell::new(0.0_f32));
+    let paint_progress = progress.clone();
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            paint_approval_spinner(bounds, paint_progress.get(), color, window);
+        },
+    )
+    .size(px(edge))
+    .flex_none()
+    .with_animation(
+        id.into(),
+        Animation::new(Duration::from_millis(1500)).repeat(),
+        move |element, _delta| {
+            let elapsed = approval_spinner_epoch().elapsed().as_secs_f32() % 1.5;
+            progress.set(elapsed / 1.5);
+            element
+        },
+    )
+    .into_any_element()
+}
+
+fn approval_spinner_epoch() -> Instant {
+    static EPOCH: OnceLock<Instant> = OnceLock::new();
+    *EPOCH.get_or_init(Instant::now)
+}
+
+fn approval_circle_point(
+    bounds: gpui::Bounds<gpui::Pixels>,
+    radius: f32,
+    degrees: f32,
+) -> gpui::Point<gpui::Pixels> {
+    let radians = degrees.to_radians();
+    point(
+        bounds.origin.x + bounds.size.width / 2.0 + px(radius * radians.cos()),
+        bounds.origin.y + bounds.size.height / 2.0 + px(radius * radians.sin()),
+    )
+}
+
+fn paint_approval_spinner(
+    bounds: gpui::Bounds<gpui::Pixels>,
+    progress: f32,
+    color: Hsla,
+    window: &mut Window,
+) {
+    let width: f32 = bounds.size.width.into();
+    let scale = width / 24.0;
+    let radius = 9.5 * scale;
+    let stroke = 2.0 * scale;
+    let point_at = |degrees| approval_circle_point(bounds, radius, degrees);
+    let track_color = Hsla {
+        a: color.a * 0.25,
+        ..color
+    };
+    let mut track = gpui::PathBuilder::stroke(px(stroke));
+    track.move_to(point_at(0.0));
+    track.arc_to(
+        point(px(radius), px(radius)),
+        px(0.0),
+        true,
+        true,
+        point_at(180.0),
+    );
+    track.arc_to(
+        point(px(radius), px(radius)),
+        px(0.0),
+        true,
+        true,
+        point_at(360.0),
+    );
+    if let Ok(path) = track.build() {
+        window.paint_path(path, track_color);
+    }
+
+    let circumference = 2.0 * std::f32::consts::PI * 9.5;
+    let dash_units = if progress < 0.5 {
+        12.0 + 12.0 * motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), progress * 2.0)
+    } else {
+        12.0 + 12.0 * (1.0 - motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), (progress - 0.5) * 2.0))
+    };
+    let arc_degrees = dash_units / circumference * 360.0;
+    let center_degrees = progress * 360.0 + 6.0 / circumference * 360.0;
+    let start = center_degrees - arc_degrees / 2.0;
+    let end = start + arc_degrees.min(359.999);
+    let mut arc = gpui::PathBuilder::stroke(px(stroke));
+    arc.move_to(point_at(start));
+    arc.arc_to(
+        point(px(radius), px(radius)),
+        px(0.0),
+        arc_degrees > 180.0,
+        true,
+        point_at(end),
+    );
+    if let Ok(path) = arc.build() {
+        window.paint_path(path, color);
+    }
+    for degrees in [start, end] {
+        let center = point_at(degrees);
+        let cap_radius = stroke / 2.0;
+        let mut cap = gpui::PathBuilder::fill();
+        cap.move_to(point(center.x + px(cap_radius), center.y));
+        cap.arc_to(
+            point(px(cap_radius), px(cap_radius)),
+            px(0.0),
+            true,
+            true,
+            point(center.x - px(cap_radius), center.y),
+        );
+        cap.arc_to(
+            point(px(cap_radius), px(cap_radius)),
+            px(0.0),
+            true,
+            true,
+            point(center.x + px(cap_radius), center.y),
+        );
+        if let Ok(path) = cap.build() {
+            window.paint_path(path, color);
+        }
+    }
+}
+
+fn warning_tint(color: impl Into<Hsla>, percent: f32) -> Hsla {
+    let color = color.into();
+    gpui::hsla(color.h, color.s, color.l, color.a * percent)
 }
 
 fn warning_tag(warning: &ApprovalWarningCopy, cx: &App) -> AnyElement {
@@ -293,15 +503,13 @@ fn warning_tag(warning: &ApprovalWarningCopy, cx: &App) -> AnyElement {
     div()
         .id("approval-warning")
         .flex()
+        .flex_none()
         .items_center()
-        .gap(px(4.0))
-        .h(px(22.0))
-        .px(px(6.0))
+        .justify_center()
+        .h(px(28.0))
         .rounded(px(radius::SM))
-        .bg(p.alias_state_warn_tertiary)
-        .text_color(p.alias_state_warn_primary)
         .text_size(px(12.0))
-        .line_height(px(16.0))
+        .line_height(px(18.0))
         .cursor_pointer()
         .focusable()
         .tab_index(0)
@@ -316,11 +524,32 @@ fn warning_tag(warning: &ApprovalWarningCopy, cx: &App) -> AnyElement {
             }
         })
         .child(
-            icon("warning-outline")
-                .size(12.0)
-                .color(p.alias_state_warn_primary),
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .rounded(px(radius::PILL))
+                .py(px(1.0))
+                .px(px(8.0))
+                .bg(warning_tint(p.alias_state_warn_primary, 0.12))
+                .text_color(p.alias_state_warn_primary)
+                .text_size(px(11.0))
+                .line_height(px(17.0))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .whitespace_nowrap()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .child(
+                            icon("warning-outline")
+                                .size(12.0)
+                                .color(p.alias_state_warn_primary),
+                        )
+                        .child(warning.label.clone()),
+                ),
         )
-        .child(warning.label.clone())
         .into_any_element()
 }
 
@@ -330,18 +559,27 @@ struct WarningTooltip {
 }
 
 impl Render for WarningTooltip {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
+        let viewport_width = f32::from(window.viewport_size().width);
+        let viewport_height = f32::from(window.viewport_size().height);
+        let stroke = if cx.theme().appearance == Appearance::Dark {
+            p.alias_border_l3
+        } else {
+            p.alias_border_l4
+        };
         let mut body = div()
+            .id("approval-warning-popover")
             .flex()
             .flex_col()
             .w(px(420.0))
-            .max_w(px(420.0))
-            .max_h(px(560.0))
-            .overflow_hidden()
+            .max_w(px((viewport_width - 24.0).max(0.0)))
+            .max_h(px((viewport_height - 24.0).max(0.0)))
+            .overflow_y_scroll()
             .p(px(24.0))
             .rounded(px(radius::LG))
-            .bg(p.alias_bg_layer_2)
+            .bg(p.menu_surface_fill)
+            .shadow(cx.theme().elevation_panel(stroke))
             .text_color(p.alias_label_secondary)
             .text_size(px(13.0))
             .line_height(px(20.0))
@@ -353,15 +591,10 @@ impl Render for WarningTooltip {
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .child(self.title.clone()),
             );
-        let paragraphs = self
-            .detail
-            .split("\n\n")
-            .filter(|part| !part.trim().is_empty())
-            .map(str::to_owned)
-            .collect::<Vec<_>>();
+        let paragraphs = self.detail.split("\n\n").collect::<Vec<_>>();
         let last = paragraphs.len().saturating_sub(1);
         for (index, paragraph) in paragraphs.into_iter().enumerate() {
-            let mut row = div().pt(px(16.0)).child(paragraph);
+            let mut row = div().pt(px(16.0)).child(paragraph.to_owned());
             if index == last && index > 0 {
                 row = row
                     .border_t(px(0.5))
@@ -375,19 +608,75 @@ impl Render for WarningTooltip {
     }
 }
 
+fn approval_shadow_lv2() -> Vec<gpui::BoxShadow> {
+    fn drop(y: f32, blur: f32, alpha: f32) -> gpui::BoxShadow {
+        gpui::BoxShadow {
+            color: gpui::Rgba {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                a: alpha,
+            }
+            .into(),
+            offset: point(px(0.0), px(y)),
+            blur_radius: px(blur),
+            spread_radius: px(0.0),
+        }
+        .into()
+    }
+    vec![drop(4.0, 12.0, 0.02), drop(2.0, 8.0, 0.04)]
+}
+
+/// CSS-variable geometry consumed by the approval card. Hosts derive the first
+/// two values from the live composer column rather than freezing them at the
+/// widest desktop breakpoint.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ApprovalCardGeometry {
+    /// `calc(var(--dsh-composer-side-clearance) + 16px)`.
+    pub side_padding: f32,
+    /// `var(--dsh-chat-content-width)`.
+    pub chat_content_width: f32,
+    /// `var(--dsh-composer-text-max-height)`.
+    pub body_max_height: f32,
+}
+
+impl ApprovalCardGeometry {
+    pub fn for_composer_column(column_width: f32) -> Self {
+        Self {
+            side_padding: composer::SIDE_CLEARANCE + 16.0,
+            chat_content_width: conversation::chat_content_width(column_width),
+            body_max_height: composer::TEXT_MAX_HEIGHT,
+        }
+    }
+
+    pub const fn widest() -> Self {
+        Self {
+            side_padding: composer::SIDE_CLEARANCE + 16.0,
+            chat_content_width: conversation::CHAT_CONTENT_MAX,
+            body_max_height: composer::TEXT_MAX_HEIGHT,
+        }
+    }
+}
+
 /// Native GPUI rendering of `ApprovalCard`. Metrics mirror
 /// `ApprovalPanel.module.css`: 8/16/12 outer padding, warning strip 10/16,
 /// body 12/16 with 6px gaps and actions 14/16 with 8px gaps.
-pub fn approval_card(input: ApprovalCardInput, dispatch: ApprovalAction, cx: &App) -> AnyElement {
+pub fn approval_card_with_geometry(
+    input: ApprovalCardInput,
+    dispatch: ApprovalAction,
+    geometry: ApprovalCardGeometry,
+    cx: &App,
+) -> AnyElement {
     let p = cx.theme().palette;
     let answered = input.answered || !input.can_answer;
+    let request_key = input.request_key.clone();
     let mut body = div()
-        .id("approval-detail")
+        .id(SharedString::from(format!("approval-detail-{request_key}")))
         .flex()
         .flex_col()
         .gap(px(6.0))
-        .max_h(px(240.0))
-        .overflow_hidden()
+        .max_h(px(geometry.body_max_height))
+        .overflow_y_scroll()
         .px(px(16.0))
         .pt(px(12.0))
         .focusable()
@@ -402,34 +691,34 @@ pub fn approval_card(input: ApprovalCardInput, dispatch: ApprovalAction, cx: &Ap
                 .gap(px(12.0))
                 .text_color(p.alias_label_primary)
                 .text_size(px(16.0))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_center()
+                .children(subject.icon.as_ref().map(|source| {
+                    gpui::img(SharedString::from(source.clone()))
                         .size(px(40.0))
-                        .child(
-                            icon("puzzle-outline")
-                                .size(28.0)
-                                .color(p.alias_label_secondary),
-                        ),
-                )
+                        .object_fit(gpui::ObjectFit::Contain)
+                        .into_any_element()
+                }))
                 .child(
                     div()
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .font_weight(gpui::FontWeight::BOLD)
                         .child(subject.name.clone()),
                 ),
         );
     }
 
-    let mut heading = div().flex().items_center().flex_wrap().gap(px(8.0)).child(
-        div()
-            .text_color(p.alias_label_primary)
-            .text_size(px(15.0))
-            .line_height(px(24.0))
-            .font_weight(gpui::FontWeight::MEDIUM)
-            .child(input.title.clone()),
-    );
+    let mut heading = div()
+        .flex()
+        .items_center()
+        .flex_wrap()
+        .gap_x(px(8.0))
+        .gap_y(px(4.0))
+        .child(
+            div()
+                .text_color(p.alias_label_primary)
+                .text_size(px(15.0))
+                .line_height(px(24.0))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .child(input.title.clone()),
+        );
     if let Some(warning) = &input.warning {
         heading = heading.child(warning_tag(warning, cx));
     }
@@ -462,12 +751,12 @@ pub fn approval_card(input: ApprovalCardInput, dispatch: ApprovalAction, cx: &Ap
     let actions = div()
         .flex()
         .justify_end()
-        .flex_wrap()
+        .when(input.subject.is_some(), |row| row.flex_wrap())
         .gap(px(8.0))
         .px(px(16.0))
         .py(px(14.0))
         .child(button(
-            "approval-reject",
+            SharedString::from(format!("approval-reject-{request_key}")),
             input.copy.reject.to_owned(),
             false,
             true,
@@ -477,7 +766,7 @@ pub fn approval_card(input: ApprovalCardInput, dispatch: ApprovalAction, cx: &Ap
             cx,
         ))
         .child(button(
-            "approval-allow",
+            SharedString::from(format!("approval-allow-{request_key}")),
             allow_label,
             !input.has_always,
             false,
@@ -488,7 +777,7 @@ pub fn approval_card(input: ApprovalCardInput, dispatch: ApprovalAction, cx: &Ap
         ))
         .children(input.has_always.then(|| {
             button(
-                "approval-always",
+                SharedString::from(format!("approval-always-{request_key}")),
                 input.copy.allow_always.to_owned(),
                 true,
                 false,
@@ -504,7 +793,7 @@ pub fn approval_card(input: ApprovalCardInput, dispatch: ApprovalAction, cx: &Ap
         .flex()
         .flex_col()
         .items_center()
-        .px(px(16.0))
+        .px(px(geometry.side_padding))
         .pt(px(8.0))
         .pb(px(12.0))
         .on_key_down(move |event, window, cx| {
@@ -531,12 +820,13 @@ pub fn approval_card(input: ApprovalCardInput, dispatch: ApprovalAction, cx: &Ap
         .child(
             div()
                 .w_full()
-                .max_w(px(760.0))
+                .max_w(px(geometry.chat_content_width))
                 .overflow_hidden()
                 .rounded(px(radius::XL))
                 .border(px(1.0))
                 .border_color(p.alias_state_warn_secondary)
                 .bg(p.specific_input_major)
+                .shadow(approval_shadow_lv2())
                 .child(
                     div()
                         .flex()
@@ -548,17 +838,24 @@ pub fn approval_card(input: ApprovalCardInput, dispatch: ApprovalAction, cx: &Ap
                         .text_color(p.alias_state_warn_primary)
                         .text_size(px(13.0))
                         .line_height(px(18.0))
-                        .child(div().size(px(8.0)).rounded_full().bg(if answered {
-                            p.alias_state_business_primary
-                        } else {
-                            p.alias_state_warn_primary
-                        }))
+                        .child(approval_state_dot(
+                            answered,
+                            SharedString::from(format!("approval-state-{request_key}")),
+                            cx,
+                        ))
                         .child(input.copy.waiting),
                 )
                 .child(body)
                 .child(actions),
         )
         .into_any_element()
+}
+
+/// Compatibility render entry using the widest desktop CSS variables. New
+/// hosts should call [`approval_card_with_geometry`] with live composer-column
+/// geometry so narrow layouts follow the oracle exactly.
+pub fn approval_card(input: ApprovalCardInput, dispatch: ApprovalAction, cx: &App) -> AnyElement {
+    approval_card_with_geometry(input, dispatch, ApprovalCardGeometry::widest(), cx)
 }
 
 #[cfg(test)]
@@ -611,6 +908,79 @@ mod tests {
         assert_eq!(
             approval_keyboard_decision(&event),
             Some(ApprovalDecisionRequest::Reject)
+        );
+    }
+
+    #[test]
+    fn geometry_derives_oracle_css_variables() {
+        let wide = ApprovalCardGeometry::for_composer_column(2000.0);
+        assert_eq!(wide.side_padding, 32.0);
+        assert_eq!(wide.chat_content_width, 880.0);
+        assert_eq!(wide.body_max_height, 336.0);
+        assert_eq!(
+            ApprovalCardGeometry::for_composer_column(1000.0).chat_content_width,
+            680.0
+        );
+        assert_eq!(ApprovalCardGeometry::widest(), wide);
+    }
+
+    #[test]
+    fn answer_lock_matches_browser_success_and_failure_lifetimes() {
+        let mut controller = ApprovalCardController::new();
+        assert!(controller.begin(true));
+        assert!(!controller.begin(true));
+        controller.finish_success();
+        assert!(
+            !controller.begin(true),
+            "success never reopens the wait lock"
+        );
+        assert!(controller.answered());
+
+        let mut failed = ApprovalCardController::new();
+        assert!(failed.begin(true));
+        failed.finish_failure(true);
+        assert!(!failed.answered());
+        assert!(failed.begin(true));
+
+        let mut withdrawn = ApprovalCardController::new();
+        assert!(withdrawn.begin(true));
+        withdrawn.finish_failure(false);
+        assert!(withdrawn.answered());
+        assert!(!withdrawn.begin(true));
+
+        let mut inactive = ApprovalCardController::new();
+        assert!(inactive.begin(true));
+        inactive.deactivate();
+        inactive.finish_failure(true);
+        assert!(inactive.answered());
+        assert!(!inactive.begin(true));
+    }
+
+    #[test]
+    fn composition_state_suppresses_until_the_next_keyup() {
+        let mut composition = ApprovalCompositionState::new();
+        composition.composition_start();
+        let mut event = ApprovalKeyboardEvent::key("Enter");
+        composition.apply_to(&mut event);
+        assert_eq!(
+            approval_keyboard_effect(&event),
+            ApprovalKeyboardEffect::Consume
+        );
+
+        composition.composition_end();
+        let mut event = ApprovalKeyboardEvent::key("Escape");
+        composition.apply_to(&mut event);
+        assert_eq!(
+            approval_keyboard_effect(&event),
+            ApprovalKeyboardEffect::Consume
+        );
+
+        composition.key_up();
+        let mut event = ApprovalKeyboardEvent::key("Enter");
+        composition.apply_to(&mut event);
+        assert_eq!(
+            approval_keyboard_effect(&event),
+            ApprovalKeyboardEffect::Answer(ApprovalDecisionRequest::Allow)
         );
     }
 

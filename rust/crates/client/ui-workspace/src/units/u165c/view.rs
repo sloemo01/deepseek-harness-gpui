@@ -24,7 +24,7 @@ use dsh_ui_prelude::{
     gpui::{
         self, AnimationExt, AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle,
         Focusable, IntoElement, MouseButton, Render, ScrollHandle, SharedString, Subscription,
-        Timer, Transformation, Window, prelude::*, px, radians, relative, svg,
+        Timer, Transformation, Visibility, Window, prelude::*, px, radians, relative, svg,
     },
     icon,
 };
@@ -105,6 +105,9 @@ pub struct BrowserSnapshot {
     /// Access snapshots per Session, keyed by remote endpoint (`session/rename`,
     /// `workspace/insertSessionBefore`, pin/archive/fork endpoints).
     pub session_access: HashMap<SessionId, HashMap<String, bool>>,
+    /// `sessionStatus.readingReady` snapshot: read-state menu items render
+    /// disabled until the status seam is ready, exactly as the oracle menu.
+    pub session_reading_ready: bool,
     /// Whether the Host can hand workspace paths to a native desktop file manager.
     pub file_manager_available: bool,
     /// Whether the macOS Finder association is present; controls the exact
@@ -146,6 +149,11 @@ pub enum WorkspaceBrowserEvent {
     ArchiveSession(SessionId),
     PinSession(SessionId),
     UnpinSession(SessionId),
+    /// Context-menu read-state entry: write the oracle's `markSession` unread flag.
+    MarkSessionUnread {
+        session_id: SessionId,
+        unread: bool,
+    },
     /// Context-menu copy entry: write the Session id to the clipboard.
     CopySessionId(SessionId),
     /// Context-menu fork entry: branch the Session at its latest completed turn.
@@ -207,7 +215,7 @@ pub struct WorkspaceBrowser {
     search_input: Entity<ComposerInput>,
     scroll: ScrollHandle,
     menu_open: bool,
-    session_menu: Option<String>,
+    session_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
     workspace_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
     workspace_hover: Option<String>,
     /// Group key of the workspace row currently reported hovered. This durable
@@ -217,6 +225,10 @@ pub struct WorkspaceBrowser {
     workspace_hover_generation: u64,
     workspace_hover_copied: Option<String>,
     workspace_copy_feedback_generation: u64,
+    session_hover: Option<String>,
+    session_hover_generation: u64,
+    session_hover_copied: Option<String>,
+    session_copy_feedback_generation: u64,
     drag: Option<DragState>,
     pending_drag: Option<PendingDrag>,
     workspace_drag: Option<WorkspaceDragState>,
@@ -245,17 +257,164 @@ fn access_allowed(rows: &HashMap<String, HashMap<String, bool>>, id: &str, endpo
         .unwrap_or(false)
 }
 
-fn abbreviate_home(path: &str, home: Option<&str>) -> String {
-    if let Some(home) = home.filter(|home| !home.is_empty()) {
-        if path == home {
-            return "~".to_owned();
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis().min(u128::from(u64::MAX)) as u64)
+        .unwrap_or(0)
+}
+
+fn sidebar_session_title(node: &SessionNode, copy: WorkspaceCopy) -> SharedString {
+    if node.blank {
+        copy.t("session.new")
+    } else if node.title.is_empty() {
+        copy.t("session.untitled")
+    } else {
+        SharedString::from(node.title.clone())
+    }
+}
+
+fn sidebar_time_label(updated_at: u64, now: u64, copy: WorkspaceCopy) -> SharedString {
+    const MINUTE: u64 = 60_000;
+    const HOUR: u64 = 3_600_000;
+    const DAY: u64 = 86_400_000;
+    let diff = now.saturating_sub(updated_at);
+    if diff < MINUTE {
+        return copy.t("time.now");
+    }
+    let (key, n) = if diff < HOUR {
+        ("time.minutes", diff / MINUTE)
+    } else if diff < DAY {
+        ("time.hours", diff / HOUR)
+    } else if diff < 30 * DAY {
+        ("time.days", diff / DAY)
+    } else if diff < 365 * DAY {
+        ("time.months", diff / (30 * DAY))
+    } else {
+        ("time.years", diff / (365 * DAY))
+    };
+    let n_text = n.to_string();
+    copy.t_with(key, &[("n", n_text.as_str())])
+}
+
+fn sidebar_hover_time_label(updated_at: u64, now: u64, copy: WorkspaceCopy) -> SharedString {
+    const MINUTE: u64 = 60_000;
+    if now.saturating_sub(updated_at) < MINUTE {
+        copy.t("time.now")
+    } else {
+        let value = sidebar_time_label(updated_at, now, copy);
+        copy.t_with("time.ago", &[("t", value.as_ref())])
+    }
+}
+
+#[derive(Clone, Debug)]
+struct SidebarSessionStatus {
+    activity: SessionActivityKind,
+    label: String,
+    trailing_label: Option<String>,
+}
+
+fn sidebar_session_statuses(node: &SessionNode, copy: WorkspaceCopy) -> Vec<SidebarSessionStatus> {
+    use crate::units::u163a::model::PendingInteractionKind as Pending;
+    let mut out = Vec::new();
+    let subagents = (node.running_subagent_count > 0).then(|| {
+        let key = if node.running_subagent_count == 1 {
+            "status.subagentsRunning.one"
+        } else {
+            "status.subagentsRunning.other"
+        };
+        let n = node.running_subagent_count.to_string();
+        SidebarSessionStatus {
+            activity: SessionActivityKind::Running,
+            label: copy.t_with(key, &[("n", n.as_str())]).to_string(),
+            trailing_label: None,
         }
-        let prefix = format!("{home}/");
-        if let Some(rest) = path.strip_prefix(&prefix) {
-            return format!("~/{rest}");
+    });
+    let unread = node.completed.then(|| SidebarSessionStatus {
+        activity: if node.failed {
+            SessionActivityKind::Failed
+        } else {
+            SessionActivityKind::Unread
+        },
+        label: copy
+            .t(if node.failed {
+                "status.failed"
+            } else {
+                "status.unread"
+            })
+            .to_string(),
+        trailing_label: None,
+    });
+    if let Some(pending) = node.pending_interaction {
+        let (label_key, trailing_key) = match pending {
+            Pending::Approval => ("status.waitingApproval", "status.compact.approval"),
+            Pending::PlanReview => ("status.planReview", "status.compact.planReview"),
+            Pending::Question => ("status.waitingAnswer", "status.compact.answer"),
+        };
+        out.push(SidebarSessionStatus {
+            activity: SessionActivityKind::Waiting,
+            label: copy.t(label_key).to_string(),
+            trailing_label: Some(copy.t(trailing_key).to_string()),
+        });
+    } else if node.running {
+        out.push(SidebarSessionStatus {
+            activity: SessionActivityKind::Running,
+            label: copy.t("status.running").to_string(),
+            trailing_label: None,
+        });
+    } else if let Some(subagents) = subagents.clone() {
+        out.push(subagents);
+    }
+    if node.running || node.pending_interaction.is_some() {
+        if let Some(subagents) = subagents {
+            if out.len() == 1 {
+                out.push(subagents);
+            }
         }
     }
-    path.to_owned()
+    if let Some(unread) = unread {
+        out.push(unread);
+    }
+    if out.is_empty() {
+        out.push(SidebarSessionStatus {
+            activity: SessionActivityKind::Idle,
+            label: copy.t("status.idle").to_string(),
+            trailing_label: None,
+        });
+    }
+    out
+}
+
+fn abbreviate_home(path: &str, home: Option<&str>) -> String {
+    let Some(home) = home.filter(|home| !home.is_empty()) else {
+        return path.to_owned();
+    };
+    let windows = |value: &str| {
+        let bytes = value.as_bytes();
+        (bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'/' | b'\\'))
+            || value.starts_with("\\\\")
+    };
+    if windows(path) || windows(home) {
+        return path.to_owned();
+    }
+    let root = home.trim_end_matches('/');
+    if root.is_empty() || root == "/" {
+        return path.to_owned();
+    }
+    if path.trim_end_matches('/') == root {
+        "~".to_owned()
+    } else if let Some(rest) = path.strip_prefix(root) {
+        if rest.starts_with('/') {
+            format!("~{rest}")
+        } else {
+            path.to_owned()
+        }
+    } else {
+        path.to_owned()
+    }
 }
 
 fn created_label(copy: WorkspaceCopy, created_at: i64) -> SharedString {
@@ -319,6 +478,48 @@ impl WorkspaceBrowser {
         cx.notify();
     }
 
+    fn schedule_session_hover(&mut self, id: String, cx: &mut Context<Self>) {
+        self.session_hover_generation = self.session_hover_generation.wrapping_add(1);
+        let generation = self.session_hover_generation;
+        cx.spawn(async move |view, cx| {
+            Timer::after(Duration::from_millis(800)).await;
+            let _ = view.update(cx, |this, cx| {
+                if this.session_hover_generation == generation
+                    && !matches!(&this.session_menu, Some((open, _)) if open == &id)
+                {
+                    this.session_hover = Some(id);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn clear_session_hover(&mut self) {
+        self.session_hover_generation = self.session_hover_generation.wrapping_add(1);
+        self.session_hover = None;
+        self.session_hover_copied = None;
+    }
+
+    fn copy_session_hover_title(&mut self, id: String, title: String, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(title));
+        self.session_hover_copied = Some(id);
+        self.session_copy_feedback_generation =
+            self.session_copy_feedback_generation.wrapping_add(1);
+        let generation = self.session_copy_feedback_generation;
+        cx.spawn(async move |view, cx| {
+            Timer::after(Duration::from_millis(1_400)).await;
+            let _ = view.update(cx, |this, cx| {
+                if this.session_copy_feedback_generation == generation {
+                    this.session_hover_copied = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     pub fn new(snapshot: BrowserSnapshot, cx: &mut Context<Self>) -> Self {
         let search_input = cx.new(|cx| {
             let mut input = ComposerInput::new(Draft::new(""), "", cx);
@@ -357,6 +558,10 @@ impl WorkspaceBrowser {
             workspace_hover_generation: 0,
             workspace_hover_copied: None,
             workspace_copy_feedback_generation: 0,
+            session_hover: None,
+            session_hover_generation: 0,
+            session_hover_copied: None,
+            session_copy_feedback_generation: 0,
             drag: None,
             pending_drag: None,
             workspace_drag: None,
@@ -1094,18 +1299,19 @@ impl WorkspaceBrowser {
         let copy = self.copy;
         let selected = current == Some(&node.id);
         let id = node.id.clone();
-        let title = if node.title.is_empty() {
-            if node.blank {
-                copy.t("session.new")
-            } else {
-                copy.t("session.untitled")
-            }
-        } else {
-            SharedString::from(node.title.clone())
-        };
+        let title = sidebar_session_title(node, copy);
         let row_id = SharedString::from(format!("session:{}", node.id));
+        let row_group = "workspace-session-row";
+        let menu_open = self
+            .session_menu
+            .as_ref()
+            .is_some_and(|(open, _)| open == &node.id);
+        let statuses = sidebar_session_statuses(node, copy);
+        let primary_status = statuses[0].clone();
+        let now = now_ms();
         let mut row = div()
             .id(row_id)
+            .group(row_group)
             .flex()
             .flex_none()
             .relative()
@@ -1114,13 +1320,12 @@ impl WorkspaceBrowser {
             .items_center()
             .min_w_0()
             .mt(px(ROW_GAP))
-            .rounded(px(radius::SM))
+            .rounded(px(radius::MD))
             .cursor_pointer()
             .pl(px(
                 sidebar::ROW_PADDING - view_ring_inset() + TREE_INDENT * depth as f32
             ))
-            .pr(px(9.0))
-            .gap(px(sidebar::LABEL_GAP))
+            .pr(px(8.0))
             .text_size(px(sidebar::FONT_SIZE))
             .line_height(px(20.0))
             .text_color(if node.archived {
@@ -1129,11 +1334,12 @@ impl WorkspaceBrowser {
                 p.alias_label_primary
             })
             .hover(move |s| s.bg(p.alias_interactive_bg_hover));
-        if selected {
+        if selected || menu_open {
             row = row.bg(p.alias_interactive_bg_hover);
         }
-        // Leading slot: activity marker.
-        let activity = activity_of(node);
+        // Leading slot: pending/running state outranks unread; archived and
+        // blank rows intentionally keep this 16px cell empty.
+        let activity = primary_status.activity;
         row = row.child(
             div()
                 .flex()
@@ -1149,84 +1355,200 @@ impl WorkspaceBrowser {
                 ),
         );
         row = row.child(
-            dsh_ui_prelude::components::truncated(title)
+            dsh_ui_prelude::components::truncated(title.clone())
                 .flex_1()
-                .mr(px(6.0)),
+                .ml(px(sidebar::LABEL_GAP))
+                .mr(px(12.0)),
         );
         if !node.blank {
-            let action_id = node.id.clone();
-            let archived = node.archived;
-            row = row.child(
+            let trailing_text = primary_status
+                .trailing_label
+                .clone()
+                .map(SharedString::from)
+                .unwrap_or_else(|| sidebar_time_label(node.updated_at, now, copy));
+            let mut resting = div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .text_color(p.alias_label_tertiary)
+                .group_hover(row_group, |style| style.hidden())
+                .when(menu_open, |resting| resting.hidden())
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(10.0))
+                        .line_height(px(16.0))
+                        .mr(px(-1.0))
+                        .child(trailing_text),
+                );
+            if node.pinned && !node.archived {
+                resting = resting.child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .w(px(16.0))
+                        .h(px(20.0))
+                        .items_center()
+                        .justify_center()
+                        .child(icon("pin-fill").size(14.0).color(p.alias_label_caption)),
+                );
+            }
+            row = row.child(resting);
+
+            // Hover/menu actions in oracle order: the shared context-menu
+            // trigger first, then quick actions. Direct toggles keep the same
+            // access gates as their menu contributions.
+            let mut actions = div()
+                .id(SharedString::from(format!("session-actions:{}", node.id)))
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(12.0))
+                .ml(px(1.0))
+                .when(!menu_open, |actions| {
+                    actions.hidden().group_hover(row_group, |mut style| {
+                        style.visibility = Some(Visibility::Visible);
+                        style
+                    })
+                })
+                .on_click(|_, _, cx| cx.stop_propagation());
+            let menu_session = node.id.clone();
+            let menu_label = copy.t_with("actions.session.aria", &[("name", title.as_ref())]);
+            actions = actions.child(
                 div()
-                    .id(SharedString::from(format!("archive:{}", node.id)))
+                    .id(SharedString::from(format!(
+                        "session-menu-button:{}",
+                        node.id
+                    )))
                     .flex()
                     .flex_none()
                     .items_center()
                     .justify_center()
-                    .size(px(20.0))
+                    .size(px(24.0))
+                    .m(px(-4.0))
                     .rounded(px(radius::XS))
                     .cursor_pointer()
                     .text_color(p.alias_label_tertiary)
-                    .hover(move |s| s.text_color(p.alias_label_primary))
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.stop_propagation();
-                        if archived {
-                            cx.emit(WorkspaceBrowserEvent::UnarchiveSession(action_id.clone()));
-                        } else {
-                            cx.emit(WorkspaceBrowserEvent::ArchiveSession(action_id.clone()));
-                        }
-                    }))
-                    .child(
-                        icon(if node.archived {
-                            "unarchive-outline"
-                        } else {
-                            "archive-outline"
-                        })
-                        .size(14.0),
-                    ),
-            );
-        }
-        if !node.blank && !node.archived {
-            let pin_id = node.id.clone();
-            let pinned = node.pinned;
-            row = row.child(
-                div()
-                    .id(SharedString::from(format!("pin:{}", node.id)))
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(px(20.0))
-                    .rounded(px(radius::XS))
-                    .cursor_pointer()
-                    .text_color(if pinned {
-                        p.alias_label_primary_bluish
-                    } else {
-                        p.alias_label_tertiary
+                    .hover(move |s| {
+                        s.bg(p.alias_interactive_bg_hover)
+                            .text_color(p.alias_label_primary)
                     })
-                    .hover(move |s| s.text_color(p.alias_label_primary))
-                    .on_click(cx.listener(move |_, _, _, cx| {
+                    .tooltip(Self::tooltip_text(menu_label))
+                    .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                         cx.stop_propagation();
-                        if pinned {
-                            cx.emit(WorkspaceBrowserEvent::UnpinSession(pin_id.clone()));
-                        } else {
-                            cx.emit(WorkspaceBrowserEvent::PinSession(pin_id.clone()));
-                        }
+                        let anchor = match event {
+                            gpui::ClickEvent::Mouse(mouse) => gpui::point(
+                                px((f32::from(mouse.down.position.x) - 12.0).max(0.0)),
+                                px(f32::from(mouse.down.position.y) + 12.0),
+                            ),
+                            gpui::ClickEvent::Keyboard(_) => gpui::point(px(220.0), px(32.0)),
+                        };
+                        this.session_menu = Some((menu_session.clone(), anchor));
+                        this.clear_session_hover();
+                        cx.notify();
                     }))
-                    .child(icon(if pinned { "pin-fill" } else { "pin-outline" }).size(14.0)),
+                    .child(icon("ellipsis-outline").size(16.0)),
             );
-        }
-        if !node.blank && node.pinned && !node.archived {
-            row = row.child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .w(px(16.0))
-                    .h(px(20.0))
-                    .items_center()
-                    .justify_center()
-                    .child(icon("pin-fill").size(14.0).color(p.alias_label_caption)),
+            let archive_allowed = access_allowed(
+                &self.snapshot.session_access,
+                &node.id,
+                if node.archived {
+                    "workspace/unarchiveSession"
+                } else {
+                    "workspace/archiveSession"
+                },
             );
+            if archive_allowed {
+                let action_id = node.id.clone();
+                let archived = node.archived;
+                let tooltip = copy.t(if archived {
+                    "actions.unarchive"
+                } else {
+                    "actions.archive"
+                });
+                actions = actions.child(
+                    div()
+                        .id(SharedString::from(format!("archive:{}", node.id)))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .m(px(-4.0))
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |s| {
+                            s.bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        })
+                        .tooltip(Self::tooltip_text(tooltip))
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.stop_propagation();
+                            if archived {
+                                cx.emit(WorkspaceBrowserEvent::UnarchiveSession(action_id.clone()));
+                            } else {
+                                cx.emit(WorkspaceBrowserEvent::ArchiveSession(action_id.clone()));
+                            }
+                        }))
+                        .child(
+                            icon(if node.archived {
+                                "unarchive-outline"
+                            } else {
+                                "archive-outline"
+                            })
+                            .size(14.0),
+                        ),
+                );
+            }
+            let pin_allowed = !node.archived
+                && access_allowed(
+                    &self.snapshot.session_access,
+                    &node.id,
+                    if node.pinned {
+                        "workspace/unpinSession"
+                    } else {
+                        "workspace/pinSession"
+                    },
+                );
+            if pin_allowed {
+                let pin_id = node.id.clone();
+                let pinned = node.pinned;
+                let tooltip = copy.t(if pinned {
+                    "actions.unpin"
+                } else {
+                    "actions.pin"
+                });
+                actions = actions.child(
+                    div()
+                        .id(SharedString::from(format!("pin:{}", node.id)))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .m(px(-4.0))
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |s| {
+                            s.bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        })
+                        .tooltip(Self::tooltip_text(tooltip))
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.stop_propagation();
+                            if pinned {
+                                cx.emit(WorkspaceBrowserEvent::UnpinSession(pin_id.clone()));
+                            } else {
+                                cx.emit(WorkspaceBrowserEvent::PinSession(pin_id.clone()));
+                            }
+                        }))
+                        .child(icon(if pinned { "pin-fill" } else { "pin-outline" }).size(14.0)),
+                );
+            }
+            row = row.child(actions);
         }
         // Activation: open, with the archived guard. Double-click renames.
         row = row.on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
@@ -1264,20 +1586,43 @@ impl WorkspaceBrowser {
                 this.chrome.acknowledge_reveal(&reveal_id);
             }));
         }
-        // Context menu: secondary click opens the structured Session menu
-        // for this row; entries dispatch as plain intents.
+        // Hovering a real row raises its hover card after the shared 800ms
+        // grouped-card delay; opening its menu suppresses the card.
+        if !node.blank {
+            let hover_id = node.id.clone();
+            row = row.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                if *hovered {
+                    if this.session_menu.is_none() {
+                        this.schedule_session_hover(hover_id.clone(), cx);
+                    }
+                } else {
+                    this.clear_session_hover();
+                    cx.notify();
+                }
+            }));
+        }
+        // Context menu: secondary click opens the structured Session menu at
+        // the pointer for this row; entries dispatch as plain intents.
         if !node.blank {
             let menu_target = node.id.clone();
             row = row.on_mouse_down(
                 MouseButton::Right,
-                cx.listener(move |this, _, _, cx| {
-                    this.session_menu = Some(menu_target.clone());
+                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                    this.session_menu = Some((menu_target.clone(), event.position));
+                    this.clear_session_hover();
                     cx.stop_propagation();
                     cx.notify();
                 }),
             );
-            if self.session_menu.as_deref() == Some(node.id.as_str()) {
+            if self
+                .session_menu
+                .as_ref()
+                .is_some_and(|(open, _)| open == &node.id)
+            {
                 row = row.child(self.render_session_menu(node, cx));
+            }
+            if self.session_hover.as_deref() == Some(node.id.as_str()) && !menu_open {
+                row = row.child(self.render_session_hover_card(node, cx));
             }
         }
         // Drag start: press on the row body, moved past the threshold.
@@ -2037,6 +2382,108 @@ impl WorkspaceBrowser {
         .into_any_element()
     }
 
+    fn render_session_hover_card(&self, node: &SessionNode, cx: &mut Context<Self>) -> AnyElement {
+        let p = cx.theme().palette;
+        let copy = self.copy;
+        let copied = self.session_hover_copied.as_deref() == Some(node.id.as_str());
+        let base = div()
+            .id(SharedString::from(format!(
+                "session-hover-card:{}",
+                node.id
+            )))
+            .w(px(244.0))
+            .px(px(16.0))
+            .py(px(12.0))
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .rounded(px(12.0))
+            .bg(p.alias_hovercard_bg)
+            .text_color(p.alias_hovercard_label_primary)
+            .shadow(cx.theme().elevation_soft(p.alias_border_l2));
+        let mut content = if copied {
+            base.items_center().justify_center().child(
+                div()
+                    .text_size(px(14.0))
+                    .line_height(px(20.0))
+                    .child(copy.t("hover.copied")),
+            )
+        } else {
+            let title = sidebar_session_title(node, copy);
+            let mut card = base.child(div().text_size(px(14.0)).line_height(px(20.0)).child(title));
+            if let Some(cwd) = node.cwd.as_deref() {
+                card = card.child(
+                    div()
+                        .text_size(px(12.0))
+                        .line_height(px(16.0))
+                        .text_color(p.alias_hovercard_label_secondary)
+                        .child(abbreviate_home(cwd, self.snapshot.home.as_deref())),
+                );
+            }
+            if !node.blank {
+                card = card.child(
+                    div()
+                        .text_size(px(12.0))
+                        .line_height(px(16.0))
+                        .text_color(p.alias_hovercard_label_secondary)
+                        .child(sidebar_hover_time_label(node.updated_at, now_ms(), copy)),
+                );
+            }
+            let mut status_node = node.clone();
+            if status_node.archived {
+                status_node.completed = false;
+            }
+            for status in sidebar_session_statuses(&status_node, copy)
+                .into_iter()
+                .filter(|status| !(node.archived && status.activity == SessionActivityKind::Idle))
+            {
+                card = card.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .text_size(px(12.0))
+                        .line_height(px(20.0))
+                        .text_color(p.alias_hovercard_label_tertiary)
+                        .child(hover_status_marker(status.activity, cx))
+                        .child(status.label),
+                );
+            }
+            if node.archived {
+                card = card.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .text_size(px(12.0))
+                        .line_height(px(20.0))
+                        .text_color(p.alias_hovercard_label_tertiary)
+                        .child(icon("archive-outline").size(14.0))
+                        .child(copy.t("row.archived")),
+                );
+            }
+            card
+        };
+        if !node.blank && !node.title.is_empty() {
+            let id = node.id.clone();
+            let raw_title = node.title.clone();
+            content = content
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.copy_session_hover_title(id.clone(), raw_title.clone(), cx);
+                }));
+        }
+        gpui::deferred(
+            gpui::anchored()
+                .offset(gpui::point(px(8.0), px(0.0)))
+                .snap_to_window_with_margin(px(8.0))
+                .child(content),
+        )
+        .with_priority(2)
+        .into_any_element()
+    }
+
     /// The structured Session context menu of `session-actions/context-menus.tsx`,
     /// anchored to the row the secondary click landed on. The access map mirrors
     /// the endpoints the native shell wires: reading marks stay absent until the
@@ -2055,7 +2502,7 @@ impl WorkspaceBrowser {
             archived: node.archived,
             access,
             unread: node.completed,
-            reading_ready: false,
+            reading_ready: self.snapshot.session_reading_ready,
         };
         let items = resolve_session_menu(&context, copy);
         let mut list = div()
@@ -2091,7 +2538,8 @@ impl WorkspaceBrowser {
                 SessionMenuAction::CopySessionId => Some("copy-outline"),
                 SessionMenuAction::Archive => Some("archive-outline"),
                 SessionMenuAction::Unarchive => Some("unarchive-outline"),
-                SessionMenuAction::MarkRead | SessionMenuAction::MarkUnread => None,
+                SessionMenuAction::MarkRead => Some("mail-read-outline"),
+                SessionMenuAction::MarkUnread => Some("mail-unread-outline"),
             };
             let session_id = node.id.clone();
             let title = node.title.clone();
@@ -2160,7 +2608,17 @@ impl WorkspaceBrowser {
                                             session_id.clone(),
                                         ));
                                     }
-                                    SessionMenuAction::MarkRead | SessionMenuAction::MarkUnread => {
+                                    SessionMenuAction::MarkRead => {
+                                        cx.emit(WorkspaceBrowserEvent::MarkSessionUnread {
+                                            session_id: session_id.clone(),
+                                            unread: false,
+                                        });
+                                    }
+                                    SessionMenuAction::MarkUnread => {
+                                        cx.emit(WorkspaceBrowserEvent::MarkSessionUnread {
+                                            session_id: session_id.clone(),
+                                            unread: true,
+                                        });
                                     }
                                 }
                                 cx.notify();
@@ -2172,13 +2630,19 @@ impl WorkspaceBrowser {
                     .child(div().flex_1().min_w_0().child(entry.label.clone())),
             );
         }
-        // Deferred paint lifts the card above the rows that follow it in
-        // tree order; anchored keeps it inside the window while using the
-        // row-end layout position as its anchor, the same composition the
-        // web menu achieves with a portal at the pointer.
+        // Deferred paint lifts the card above following rows; the captured
+        // pointer/trigger position is the portal anchor, exactly like the web
+        // context menu.
+        let anchor = self
+            .session_menu
+            .as_ref()
+            .filter(|(open, _)| open == &node.id)
+            .map(|(_, position)| *position)
+            .unwrap_or_else(|| gpui::point(px(0.0), px(0.0)));
         gpui::deferred(
             gpui::anchored()
-                .offset(gpui::point(px(0.0), px(16.0)))
+                .position(anchor)
+                .snap_to_window_with_margin(px(12.0))
                 .child(list),
         )
         .into_any_element()
@@ -2534,18 +2998,20 @@ struct TreeProjection {
 fn activity_of(node: &SessionNode) -> SessionActivityKind {
     if node.pending_interaction.is_some() {
         SessionActivityKind::Waiting
-    } else if node.failed {
-        SessionActivityKind::Failed
-    } else if node.completed {
-        SessionActivityKind::Unread
     } else if node.running || node.running_subagent_count > 0 {
         SessionActivityKind::Running
+    } else if node.completed {
+        if node.failed {
+            SessionActivityKind::Failed
+        } else {
+            SessionActivityKind::Unread
+        }
     } else {
         SessionActivityKind::Idle
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum SessionActivityKind {
     Idle,
     Running,
@@ -2590,6 +3056,18 @@ fn activity_marker(activity: SessionActivityKind, cx: &App) -> Option<AnyElement
             .bg(color)
             .into_any_element(),
     )
+}
+
+fn hover_status_marker(activity: SessionActivityKind, cx: &App) -> AnyElement {
+    if activity == SessionActivityKind::Idle {
+        div()
+            .size(px(6.0))
+            .rounded_full()
+            .bg(cx.theme().palette.alias_state_idle_primary)
+            .into_any_element()
+    } else {
+        activity_marker(activity, cx).expect("non-idle activities always have row markers")
+    }
 }
 
 fn render_skeleton_row(index: usize, cx: &App) -> AnyElement {
@@ -2909,5 +3387,104 @@ impl Render for WorkspaceBrowser {
             root = root.child(self.render_view_options_menu(cx));
         }
         root
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dsh_ui_prelude::Locale;
+
+    use super::*;
+    use crate::units::u163a::model::PendingInteractionKind;
+
+    fn copy() -> WorkspaceCopy {
+        workspace_copy(Locale::En)
+    }
+
+    #[test]
+    fn supplied_generated_title_is_the_row_title_verbatim() {
+        let mut node = SessionNode {
+            id: "s1".into(),
+            title: "Science Fiction Deep Sea Story".into(),
+            ..SessionNode::default()
+        };
+        assert_eq!(
+            sidebar_session_title(&node, copy()),
+            "Science Fiction Deep Sea Story"
+        );
+        node.title.clear();
+        assert_eq!(sidebar_session_title(&node, copy()), "Untitled");
+        node.blank = true;
+        assert_eq!(sidebar_session_title(&node, copy()), "New Session");
+    }
+
+    #[test]
+    fn status_precedence_and_compact_label_match_rows_oracle() {
+        let node = SessionNode {
+            id: "s1".into(),
+            pending_interaction: Some(PendingInteractionKind::Approval),
+            running: true,
+            running_subagent_count: 2,
+            completed: true,
+            ..SessionNode::default()
+        };
+        let statuses = sidebar_session_statuses(&node, copy());
+        assert_eq!(statuses[0].activity, SessionActivityKind::Waiting);
+        assert_eq!(statuses[0].trailing_label.as_deref(), Some("Approval"));
+        assert_eq!(statuses[1].label, "2 subagents running");
+        assert_eq!(statuses[2].label, "Unread");
+
+        let running = SessionNode {
+            running: true,
+            completed: true,
+            ..SessionNode::default()
+        };
+        let statuses = sidebar_session_statuses(&running, copy());
+        assert_eq!(statuses[0].label, "Running");
+        assert_eq!(statuses[1].label, "Unread");
+    }
+
+    #[test]
+    fn failure_is_a_completion_detail_not_primary_activity() {
+        let failed_without_completion = SessionNode {
+            failed: true,
+            ..SessionNode::default()
+        };
+        assert_eq!(
+            activity_of(&failed_without_completion),
+            SessionActivityKind::Idle
+        );
+        let failed_completion = SessionNode {
+            failed: true,
+            completed: true,
+            ..SessionNode::default()
+        };
+        assert_eq!(activity_of(&failed_completion), SessionActivityKind::Failed);
+    }
+
+    #[test]
+    fn relative_time_buckets_match_oracle_copy() {
+        let now = 1000 + 365 * 86_400_000;
+        assert_eq!(sidebar_time_label(now, now, copy()), "now");
+        assert_eq!(sidebar_time_label(now - 5 * 60_000, now, copy()), "5min");
+        assert_eq!(sidebar_time_label(now - 2 * 3_600_000, now, copy()), "2h");
+        assert_eq!(sidebar_time_label(now - 3 * 86_400_000, now, copy()), "3d");
+    }
+
+    #[test]
+    fn posix_home_abbreviation_matches_workspace_path_oracle() {
+        assert_eq!(
+            abbreviate_home("/Users/me/project", Some("/Users/me")),
+            "~/project"
+        );
+        assert_eq!(abbreviate_home("/Users/me/", Some("/Users/me/")), "~");
+        assert_eq!(
+            abbreviate_home("/Users/mechanical", Some("/Users/me")),
+            "/Users/mechanical"
+        );
+        assert_eq!(
+            abbreviate_home("C:/Users/me/project", Some("C:/Users/me")),
+            "C:/Users/me/project"
+        );
     }
 }

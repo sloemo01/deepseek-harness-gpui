@@ -12,7 +12,7 @@ use dsh_ui_prelude::gpui::{
 };
 use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
 use dsh_ui_prelude::metrics::radius;
-use dsh_ui_prelude::{ActiveTheme, FocusRing, icon};
+use dsh_ui_prelude::{ActiveTheme, InputModality, icon};
 
 use super::copy::SubagentCopy;
 use super::model::*;
@@ -211,26 +211,25 @@ impl Render for DetailsTooltip {
         div()
             .flex()
             .flex_col()
-            .gap(px(6.0))
-            .max_w(px(320.0))
-            .px(px(10.0))
-            .py(px(8.0))
-            .rounded(px(radius::MD))
-            .bg(p.alias_bg_layer_3)
-            .text_color(p.alias_label_primary)
+            .gap(px(8.0))
+            .w(px(244.0))
+            .px(px(16.0))
+            .py(px(12.0))
+            .rounded(px(radius::LG))
+            .bg(p.alias_hovercard_bg)
+            .text_color(p.alias_hovercard_label_primary)
             .shadow(cx.theme().elevation_panel(p.alias_border_l1))
             .child(
                 div()
-                    .text_size(px(12.0))
-                    .line_height(px(18.0))
-                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .text_size(px(14.0))
+                    .line_height(px(20.0))
                     .child(details.title.clone()),
             )
             .children(details.lines.iter().map(|line| {
                 div()
-                    .text_size(px(11.0))
+                    .text_size(px(12.0))
                     .line_height(px(16.0))
-                    .text_color(p.alias_label_secondary)
+                    .text_color(p.alias_hovercard_label_secondary)
                     .child(line.clone())
             }))
             .children(details.status.as_ref().map(|(state, label)| {
@@ -242,22 +241,38 @@ impl Render for DetailsTooltip {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(6.0))
-                    .text_size(px(11.0))
-                    .line_height(px(16.0))
-                    .text_color(p.alias_label_secondary)
+                    .gap(px(8.0))
+                    .text_size(px(12.0))
+                    .line_height(px(20.0))
+                    .text_color(p.alias_hovercard_label_tertiary)
                     .child(state_dot(dot, self.reduced_motion, cx))
                     .child(label.clone())
             }))
             .children((!details.facts.is_empty()).then(|| {
                 div()
                     .flex()
+                    .items_center()
                     .flex_wrap()
-                    .gap(px(8.0))
-                    .text_size(px(11.0))
-                    .line_height(px(16.0))
-                    .text_color(p.alias_label_tertiary)
-                    .children(details.facts.iter().map(|(_, label)| label.clone()))
+                    .gap(px(12.0))
+                    .text_size(px(12.0))
+                    .line_height(px(20.0))
+                    .text_color(p.alias_hovercard_label_tertiary)
+                    .children(details.facts.iter().map(|(kind, label)| {
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap(px(4.0))
+                            .whitespace_nowrap()
+                            .child(
+                                icon(match kind {
+                                    PanelFactKind::Tokens => "database-outline",
+                                    PanelFactKind::Duration => "clock-outline",
+                                })
+                                .size(14.0),
+                            )
+                            .child(label.clone())
+                    }))
             }))
     }
 }
@@ -287,6 +302,7 @@ pub struct CatalogTreeView {
     copy: SubagentCopy,
     actions: CatalogActions,
     handles: HashMap<SessionId, FocusHandle>,
+    aside_handles: HashMap<SessionId, FocusHandle>,
     now: i64,
     clock_active: bool,
     reduced_motion: bool,
@@ -311,6 +327,7 @@ impl CatalogTreeView {
             copy,
             actions,
             handles: HashMap::new(),
+            aside_handles: HashMap::new(),
             now: now_ms(),
             clock_active: false,
             reduced_motion: false,
@@ -331,6 +348,13 @@ impl CatalogTreeView {
         self.summaries = summaries;
         self.current_session_id = current_session_id;
         self.root_order = root_order;
+        let known_entries: BTreeSet<SessionId> = self
+            .catalogs
+            .values()
+            .flat_map(|catalog| catalog.entries.iter().map(|entry| entry.id.clone()))
+            .collect();
+        self.expanded.retain(|id| known_entries.contains(id));
+        self.prune_handles();
         cx.notify();
     }
 
@@ -342,6 +366,23 @@ impl CatalogTreeView {
 
     pub fn expanded(&self) -> &BTreeSet<SessionId> {
         &self.expanded
+    }
+
+    /// Drop branch state when the owning surface unmounts its tree.
+    pub fn clear_expanded(&mut self, cx: &mut Context<Self>) {
+        if self.expanded.is_empty() && self.handles.is_empty() && self.aside_handles.is_empty() {
+            return;
+        }
+        self.expanded.clear();
+        self.handles.clear();
+        self.aside_handles.clear();
+        cx.notify();
+    }
+
+    fn prune_handles(&mut self) {
+        let visible: BTreeSet<SessionId> = self.visible_row_ids().into_iter().collect();
+        self.handles.retain(|id, _| visible.contains(id));
+        self.aside_handles.retain(|id, _| visible.contains(id));
     }
 
     fn root_catalog(&self) -> SubagentCatalogSnapshot {
@@ -405,6 +446,13 @@ impl CatalogTreeView {
     /// inside the tree through `focus_for`.
     pub(crate) fn focus_handle_for_row(&mut self, id: &str, cx: &mut Context<Self>) -> FocusHandle {
         self.focus_for(id, cx)
+    }
+
+    fn focus_for_aside(&mut self, id: &str, cx: &mut Context<Self>) -> FocusHandle {
+        self.aside_handles
+            .entry(id.to_owned())
+            .or_insert_with(|| cx.focus_handle())
+            .clone()
     }
 
     /// Focus the first focusable row, as a keyboard-opened popover does.
@@ -496,16 +544,39 @@ impl CatalogTreeView {
             self.expanded.insert(id.to_owned());
             (self.actions.prepare_level)(id.to_owned(), window, cx);
         }
+        self.prune_handles();
         cx.notify();
     }
 
+    fn level_running(
+        &self,
+        parent: &str,
+        catalog: &SubagentCatalogSnapshot,
+        visiting: &mut BTreeSet<SessionId>,
+    ) -> bool {
+        if !visiting.insert(parent.to_owned()) {
+            return false;
+        }
+        for entry in self.ordered_entries(parent, catalog) {
+            if entry.activity == Activity::Running {
+                return true;
+            }
+            if can_expand_catalog(&entry, &self.catalogs, &self.summaries)
+                && self.expanded.contains(&entry.id)
+                && let Some(child) = self.catalogs.get(&entry.id)
+                && self.level_running(&entry.id, child, visiting)
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Running rows in the levels actually mounted by the tree. Hidden folded rows
+    /// and collapsed branches do not keep the one-second clock alive.
     fn any_running(&self) -> bool {
-        self.catalogs.values().any(|catalog| {
-            catalog
-                .entries
-                .iter()
-                .any(|entry| entry.activity == Activity::Running)
-        })
+        let root = self.root_catalog();
+        self.level_running(&self.root_session_id, &root, &mut BTreeSet::new())
     }
 
     fn ensure_clock(&mut self, cx: &mut Context<Self>) {
@@ -667,21 +738,26 @@ impl CatalogTreeView {
         model: RowModel,
         reserve_disclosure: bool,
         dense: bool,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = cx.theme().palette;
         let id = model.entry.id.clone();
         let handle = self.focus_for(&id, cx);
+        let aside_handle = self.focus_for_aside(&id, cx);
         let row_id = SharedString::from(format!("subagent-row-{id}"));
         let disclosure_id = SharedString::from(format!("subagent-disclosure-{id}"));
         let aside_id = SharedString::from(format!("subagent-aside-{id}"));
         let entry_for_click = model.entry.clone();
         let entry_for_key = model.entry.clone();
         let entry_for_toggle = model.entry.clone();
+        let entry_for_hit = model.entry.clone();
         let entry_for_aside = model.entry.clone();
+        let entry_for_aside_key = model.entry.clone();
         let parent_for_click = model.parent_session_id.clone();
         let parent_for_key = model.parent_session_id.clone();
         let parent_for_aside = model.parent_session_id.clone();
+        let parent_for_aside_key = model.parent_session_id.clone();
         let key_id = id.clone();
         let focus_id = id.clone();
         let can_expand = model.can_expand;
@@ -691,10 +767,15 @@ impl CatalogTreeView {
         let tertiary = p.alias_label_tertiary;
         let hover = p.alias_interactive_bg_hover;
 
+        let keyboard_focused =
+            handle.is_focused(window) && InputModality::current(cx) == InputModality::Keyboard;
+        let aside_keyboard_focused = aside_handle.is_focused(window)
+            && InputModality::current(cx) == InputModality::Keyboard;
+
         let mut content = div().flex().flex_1().min_w_0().flex_col().child(
             div()
                 .text_color(gpui::Hsla::from(p.alias_label_primary))
-                .text_size(px(if dense { 12.0 } else { 13.0 }))
+                .text_size(px(13.0))
                 .line_height(px(if dense { 20.0 } else { 17.0 }))
                 .when(model.is_current, |style| {
                     style.font_weight(gpui::FontWeight::MEDIUM)
@@ -727,6 +808,7 @@ impl CatalogTreeView {
             .px(px(6.0))
             .py(px(4.0))
             .rounded(px(if dense { radius::SM } else { radius::MD }))
+            .when(keyboard_focused, move |style| style.bg(hover))
             .hover(move |style| style.bg(hover))
             .child(
                 div()
@@ -739,6 +821,7 @@ impl CatalogTreeView {
                     .child(state_dot(dot, self.reduced_motion, cx)),
             )
             .child(content);
+        clickarea.style().align_self = Some(gpui::AlignSelf::Stretch);
 
         if dense {
             if let Some(duration) = &model.duration_metric {
@@ -763,54 +846,86 @@ impl CatalogTreeView {
                     .line_height(px(15.0))
                     .text_color(tertiary)
                     .whitespace_nowrap()
-                    .when_some(model.token_metric.clone(), |style, token| {
-                        style.child(div().h(px(17.0)).child(token))
-                    })
-                    .when_some(model.duration_metric.clone(), |style, duration| {
-                        style.child(div().h(px(15.0)).child(duration.compact))
-                    }),
+                    .child(
+                        div()
+                            .h(px(17.0))
+                            .line_height(px(17.0))
+                            .children(model.token_metric.clone()),
+                    )
+                    .child(
+                        div()
+                            .h(px(15.0))
+                            .line_height(px(15.0))
+                            .children(model.duration_metric.clone().map(|metric| metric.compact)),
+                    ),
             );
         }
 
         clickarea = clickarea.child(if model.is_current {
-            div()
+            let mut space = div()
                 .flex_none()
                 .flex()
                 .items_center()
                 .justify_center()
                 .w(px(if dense { 24.0 } else { 28.0 }))
                 .h(px(if dense { 24.0 } else { 28.0 }))
+                .mx(px(if dense { -4.0 } else { 0.0 }))
+                .my(px(if dense { -2.0 } else { 4.0 }))
                 .text_color(current_color)
-                .child(icon("check-outline").size(16.0).color(current_color))
-                .into_any_element()
+                .child(icon("check-outline").size(16.0).color(current_color));
+            if dense {
+                space.style().align_self = Some(gpui::AlignSelf::Center);
+            }
+            space.into_any_element()
         } else if model.external {
-            div()
+            let mut space = div()
                 .flex_none()
                 .w(px(if dense { 24.0 } else { 28.0 }))
                 .h(px(if dense { 24.0 } else { 28.0 }))
-                .into_any_element()
+                .mx(px(if dense { -4.0 } else { 0.0 }))
+                .my(px(if dense { -2.0 } else { 4.0 }));
+            if dense {
+                space.style().align_self = Some(gpui::AlignSelf::Center);
+            }
+            space.into_any_element()
         } else {
             let tooltip_copy = self.copy.t("open.sidebar");
-            div()
+            let mut button = div()
                 .id(aside_id)
                 .flex_none()
                 .flex()
                 .items_center()
                 .justify_center()
                 .size(px(24.0))
-                .my(px(if dense { -2.0 } else { 2.0 }))
+                .mx(px(if dense { -4.0 } else { 2.0 }))
+                .my(px(if dense { -2.0 } else { 6.0 }))
                 .rounded(px(radius::XS))
                 .cursor_pointer()
-                .text_color(tertiary)
+                .text_color(if aside_keyboard_focused {
+                    current_color
+                } else {
+                    tertiary
+                })
                 .hover(move |style| style.text_color(current_color))
                 .tooltip(move |_, cx| cx.new(|_| TextTip(tooltip_copy.clone())).into())
+                .track_focus(&aside_handle)
+                .focusable()
+                .tab_index(0)
                 .child(icon("chevron-right-outline").size(14.0))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.open_aside(&parent_for_aside, &entry_for_aside, window, cx);
                 }))
-                .on_key_down(cx.listener(|_, _, _, cx| cx.stop_propagation()))
-                .into_any_element()
+                .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        this.open_aside(&parent_for_aside_key, &entry_for_aside_key, window, cx);
+                    }
+                }));
+            if dense {
+                button.style().align_self = Some(gpui::AlignSelf::Center);
+            }
+            button.into_any_element()
         });
 
         let mut row = div()
@@ -859,13 +974,28 @@ impl CatalogTreeView {
         }
 
         row = row.child(clickarea);
+        if can_expand {
+            row = row.child(
+                div()
+                    .id(SharedString::from(format!("subagent-disclosure-hit-{id}")))
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .w(px(28.0))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.toggle_branch(&entry_for_hit.id, window, cx);
+                    })),
+            );
+        }
 
         if !model.external {
             row = row
                 .focusable()
                 .tab_index(0)
                 .track_focus(&handle)
-                .focus_ring(cx)
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.focus_for(&focus_id, cx).focus(window);
@@ -959,6 +1089,7 @@ impl CatalogTreeView {
         catalog: SubagentCatalogSnapshot,
         level: usize,
         dense: bool,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let mut out = Vec::new();
@@ -988,9 +1119,12 @@ impl CatalogTreeView {
         for (index, entry) in entries.into_iter().enumerate() {
             let mut model = self.row_model(parent_session_id, &entry, level);
             model.is_expanded = model.can_expand && self.expanded.contains(&entry.id);
-            let row = self.render_row(model.clone(), reserve_disclosure, dense, cx);
+            let row = self.render_row(model.clone(), reserve_disclosure, dense, window, cx);
             let child_catalog = self.catalogs.get(&entry.id).cloned();
             let mut node = div().relative().min_w_0();
+            if !dense && level == 1 {
+                node = node.ml(px(-2.0));
+            }
             let anchor = if dense { 14.0 } else { 12.5 };
             let horizontal_width = if reserve_disclosure && !model.can_expand {
                 33.0
@@ -1038,7 +1172,7 @@ impl CatalogTreeView {
             if let Some(child) = child_catalog
                 && model.is_expanded
             {
-                let children = self.render_level(&entry.id, child, level + 1, dense, cx);
+                let children = self.render_level(&entry.id, child, level + 1, dense, window, cx);
                 node = node.child(branch_container(children, dense, cx));
             }
             out.push(node.into_any_element());
@@ -1059,13 +1193,12 @@ impl CatalogTreeView {
 }
 
 impl Render for CatalogTreeView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.now = now_ms();
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.ensure_clock(cx);
         let dense = self.dense;
         let root = self.root_catalog();
         let root_id = self.root_session_id.clone();
-        let rows = self.render_level(&root_id, root, 1, dense, cx);
+        let rows = self.render_level(&root_id, root, 1, dense, window, cx);
         div()
             .id("subagent-catalog-tree")
             .flex()

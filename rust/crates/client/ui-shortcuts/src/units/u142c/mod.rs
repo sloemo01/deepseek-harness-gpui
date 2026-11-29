@@ -256,6 +256,143 @@ pub struct Chord {
     pub modifiers: BTreeSet<Modifier>,
 }
 
+/// Display names for non-alphanumeric physical `KeyboardEvent.code` values.
+pub fn key_name(code: &str) -> Option<&'static str> {
+    Some(match code {
+        "Slash" => "/",
+        "Comma" => ",",
+        "Period" => ".",
+        "Backslash" => "\\",
+        "Backquote" => "`",
+        "Minus" => "-",
+        "Equal" => "=",
+        "BracketLeft" => "[",
+        "BracketRight" => "]",
+        "Semicolon" => ";",
+        "Quote" => "'",
+        "Enter" => "Enter",
+        "Escape" => "Esc",
+        "Space" => "Space",
+        "Tab" => "Tab",
+        "Backspace" => "Backspace",
+        "Delete" => "Delete",
+        "ArrowUp" => "↑",
+        "ArrowDown" => "↓",
+        "ArrowLeft" => "←",
+        "ArrowRight" => "→",
+        _ => return None,
+    })
+}
+
+fn supported_code(code: &str) -> bool {
+    if key_name(code).is_some() {
+        return true;
+    }
+    if let Some(letter) = code.strip_prefix("Key") {
+        return letter.len() == 1 && letter.as_bytes()[0].is_ascii_uppercase();
+    }
+    if let Some(digit) = code.strip_prefix("Digit") {
+        return digit.len() == 1 && digit.as_bytes()[0].is_ascii_digit();
+    }
+    if let Some(number) = code.strip_prefix('F') {
+        return number.parse::<u32>().is_ok_and(|n| (1..=24).contains(&n));
+    }
+    false
+}
+
+fn key_label(code: &str) -> String {
+    key_name(code).map(str::to_owned).unwrap_or_else(|| {
+        code.strip_prefix("Key")
+            .or_else(|| code.strip_prefix("Digit"))
+            .unwrap_or(code)
+            .to_owned()
+    })
+}
+
+/// Canonicalize one captured physical chord exactly as `normalizeBinding` does:
+/// supported codes only, distinct keys sorted lexicographically, and modifiers
+/// in Control/Alt/Shift/Meta order (already the `BTreeSet` ordering).
+pub fn normalize_chord(chord: &Chord) -> Option<Chord> {
+    let mut codes = vec![chord.code.clone()];
+    if let Some(second) = &chord.second_code {
+        codes.push(second.clone());
+    }
+    codes.sort();
+    if codes.iter().any(|code| !supported_code(code)) || (codes.len() == 2 && codes[0] == codes[1])
+    {
+        return None;
+    }
+    Some(Chord {
+        code: codes[0].clone(),
+        second_code: codes.get(1).cloned(),
+        modifiers: chord.modifiers.clone(),
+    })
+}
+
+/// Format keycaps and ARIA text exactly as `presentBinding`: Windows inserts
+/// plus separators only between modifiers and the first key, while the second
+/// key of a chord remains adjacent and suppresses ARIA keyshortcuts.
+pub fn present_chord(chord: &Chord, platform: Platform) -> (Vec<String>, Option<String>) {
+    let key = key_label(&chord.code);
+    let mut keys: Vec<String> = chord
+        .modifiers
+        .iter()
+        .map(|modifier| match (platform, modifier) {
+            (Platform::Mac, Modifier::Control) => "⌃",
+            (Platform::Mac, Modifier::Alt) => "⌥",
+            (Platform::Mac, Modifier::Shift) => "⇧",
+            (Platform::Mac, Modifier::Meta) => "⌘",
+            (_, Modifier::Control) => "Ctrl",
+            (_, Modifier::Alt) => "Alt",
+            (_, Modifier::Shift) => "Shift",
+            (_, Modifier::Meta) => "Meta",
+        })
+        .map(str::to_owned)
+        .collect();
+    keys.push(key.clone());
+    if platform == Platform::Windows {
+        let mut separated = Vec::with_capacity(keys.len() * 2 - 1);
+        for (index, label) in keys.into_iter().enumerate() {
+            if index > 0 {
+                separated.push("+".to_owned());
+            }
+            separated.push(label);
+        }
+        keys = separated;
+    }
+    if let Some(second) = &chord.second_code {
+        keys.push(key_label(second));
+    }
+    let aria = if chord.second_code.is_some() {
+        None
+    } else {
+        let aria_key = if chord.code == "Space" {
+            "Space".to_owned()
+        } else if chord.code == "Escape" {
+            "Escape".to_owned()
+        } else if chord.code.starts_with("Arrow") {
+            chord.code.clone()
+        } else {
+            key
+        };
+        Some(
+            chord
+                .modifiers
+                .iter()
+                .map(|modifier| match modifier {
+                    Modifier::Control => "Control",
+                    Modifier::Alt => "Alt",
+                    Modifier::Shift => "Shift",
+                    Modifier::Meta => "Meta",
+                })
+                .chain([aria_key.as_str()])
+                .collect::<Vec<_>>()
+                .join("+"),
+        )
+    };
+    (keys, aria)
+}
+
 pub struct Key<'a> {
     pub code: &'a str,
     pub logical: &'a str,
@@ -547,6 +684,77 @@ mod tests {
             recorder.down(key("KeyJ", "j"), true, false, Some),
             Down::Preview(_)
         ));
+    }
+
+    #[test]
+    fn normalization_sorts_chord_keys_and_rejects_invalid_or_duplicate_codes() {
+        let chord = Chord {
+            code: "KeyP".into(),
+            second_code: Some("KeyK".into()),
+            modifiers: BTreeSet::from([Modifier::Meta, Modifier::Control]),
+        };
+        let normalized = normalize_chord(&chord).unwrap();
+        assert_eq!(normalized.code, "KeyK");
+        assert_eq!(normalized.second_code.as_deref(), Some("KeyP"));
+        assert_eq!(
+            normalized.modifiers.iter().copied().collect::<Vec<_>>(),
+            vec![Modifier::Control, Modifier::Meta]
+        );
+        for code in ["IntlBackslash", "Numpad1", "F25"] {
+            assert_eq!(
+                normalize_chord(&Chord {
+                    code: code.into(),
+                    second_code: None,
+                    modifiers: BTreeSet::new(),
+                }),
+                None,
+                "{code} must be unsupported"
+            );
+        }
+        assert_eq!(
+            normalize_chord(&Chord {
+                code: "KeyK".into(),
+                second_code: Some("KeyK".into()),
+                modifiers: BTreeSet::new(),
+            }),
+            None
+        );
+    }
+
+    #[test]
+    fn presentation_matches_windows_plus_separators_and_chord_aria_rules() {
+        let chord = Chord {
+            code: "KeyK".into(),
+            second_code: Some("KeyP".into()),
+            modifiers: BTreeSet::from([Modifier::Control, Modifier::Shift]),
+        };
+        assert_eq!(
+            present_chord(&chord, Platform::Windows),
+            (
+                vec![
+                    "Ctrl".into(),
+                    "+".into(),
+                    "Shift".into(),
+                    "+".into(),
+                    "K".into(),
+                    "P".into()
+                ],
+                None
+            )
+        );
+        assert_eq!(
+            present_chord(&chord, Platform::Mac),
+            (vec!["⌃".into(), "⇧".into(), "K".into(), "P".into()], None)
+        );
+        let single = Chord {
+            code: "Space".into(),
+            second_code: None,
+            modifiers: BTreeSet::from([Modifier::Meta]),
+        };
+        assert_eq!(
+            present_chord(&single, Platform::Mac),
+            (vec!["⌘".into(), "Space".into()], Some("Meta+Space".into()))
+        );
     }
 
     #[test]

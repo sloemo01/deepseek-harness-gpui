@@ -24,6 +24,7 @@ dsh-client-file-upload = { path = "../../crates/client/file-upload" }
 dsh-api-remote-access = { path = "../../crates/api/remote-access" }
 bytes.workspace = true
 dsh-util-text-search = { path = "../../crates/util/text-search" }
+dsh-util-workspace-path = { path = "../../crates/util/workspace-path" }
 dsh-client-ui-skill = { path = "../../crates/client/ui-skill" }
 dsh-client-ui-workspace = { path = "../../crates/client/ui-workspace" }
 dsh-client-ui-directory-picker-native = { path = "../../crates/client/ui-directory-picker-native" }
@@ -52,7 +53,6 @@ tokio = { workspace = true }
 dsh-api-session-controller = { path = "../../crates/api/session-controller" }
 dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
 dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
-dsh-util-workspace-path = { path = "../../crates/util/workspace-path" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 async-trait = { workspace = true }
