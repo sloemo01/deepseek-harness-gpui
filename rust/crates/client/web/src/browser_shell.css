@@ -6549,8 +6549,8 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
 .af-frame[data-sidebar-drawer] { grid-template-columns: 0px minmax(0px, 1fr) minmax(0px, 0px); }
 .af-frame[data-sidebar-drawer] .af-sidebarCol { width: 280px; }
 .cr-body { --dsh-conversation-column-width: calc(100vw - 280px); }
-.af-frame[data-sidebar-collapsed] .cr-body { --dsh-conversation-column-width: calc(100vw - 56px); }
-.af-frame[data-sidebar-drawer] .cr-body { --dsh-conversation-column-width: 100vw; }
+.dsh-app-frame[data-sidebar-collapsed] .cr-body { --dsh-conversation-column-width: calc(100vw - 56px); }
+.dsh-app-frame[data-sidebar-drawer] .cr-body { --dsh-conversation-column-width: 100vw; }
 
 /* Preview Notice modal. Geometry is mechanically copied from the oracle
    ui-primitives Modal plus ui-settings-models OnboardingModal/WelcomeNotice:
@@ -10160,3 +10160,81 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
 
 
 [hidden] { display: none !important; }
+
+/* Automation tasks page — mechanical browser transcription of
+   packages/client/ui-schedule TaskManagerPage.module.css. */
+.atm-page { display:flex; width:100%; height:100%; min-width:0; min-height:0; overflow:hidden; color:var(--dsw-alias-label-primary); background:var(--dsw-alias-bg-base); font-size:14px; line-height:1.6; }
+.atm-listPane { display:flex; flex:1; flex-direction:column; min-width:0; min-height:0; }
+.atm-pageScroll { flex:1; min-height:0; overflow:auto; scrollbar-gutter:stable; --dsh-scrollbar-width:9px; --dsh-scrollbar-thumb-border:2px; }
+.atm-pageContent { max-width:calc(960px + 2 * clamp(24px, 4vw, 48px)); margin:0 auto; padding:0 clamp(24px, 4vw, 48px) 48px; display:flex; flex-direction:column; box-sizing:border-box; min-height:100%; }
+@media (max-width:767px) { .atm-pageContent { padding-inline:20px; } }
+.atm-pageHeading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; padding-top:28px; margin-bottom:24px; }
+.atm-pageHeading h1 { flex:0 1 auto; min-width:0; max-width:100%; margin:0; font-size:20px; line-height:28px; font-weight:500; }
+.atm-creationActions { display:flex; flex:none; align-items:center; gap:16px; white-space:nowrap; }
+.atm-headerAction { height:32px; font-size:13px; line-height:20px; padding:0 12px; border-radius:var(--dsw-radius-md); }
+.atm-createGroup { display:inline-flex; align-items:stretch; }
+.atm-createPrimary { border-top-right-radius:0; border-bottom-right-radius:0; display:inline-flex; align-items:center; gap:6px; }
+.atm-createMore { height:32px; width:32px; padding:0; border-radius:0 var(--dsw-radius-md) var(--dsw-radius-md) 0; border-left:.5px solid color-mix(in srgb, var(--dsw-alias-label-primary-foreground) 30%, transparent); display:inline-flex; align-items:center; justify-content:center; }
+.atm-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-bottom:14px; }
+.atm-filterTabs { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+.atm-filterTab { display:inline-flex; flex:none; align-items:center; height:28px; padding:0 10px; border:0; border-radius:var(--dsw-radius-sm); background:transparent; color:var(--dsw-alias-label-tertiary); font:inherit; font-size:14px; line-height:22px; white-space:nowrap; cursor:pointer; }
+@media (hover:hover) { .atm-filterTab:hover { background:var(--dsw-alias-interactive-bg-hover); } }
+.atm-filterTabActive { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.atm-searchTools { --task-search-height:36px; display:flex; align-items:center; gap:8px; margin-bottom:16px; }
+.atm-searchField { box-sizing:border-box; display:flex; flex:1; min-width:0; align-items:center; height:var(--task-search-height); margin:0; padding:0 10px; border:.5px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-md); color:var(--dsw-alias-label-tertiary); transition:border-color .15s; }
+@media (hover:hover) { .atm-searchField:hover { border-color:var(--dsw-alias-border-l2); } }
+.atm-searchField:focus-within { border-color:var(--dsw-alias-state-business-primary); }
+.atm-searchIcon { flex:none; display:inline-flex; width:14px; height:14px; margin-right:6px; }
+.atm-searchField input { flex:1; min-width:0; height:100%; padding:0; border:0; border-radius:0; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:14px; line-height:22px; outline:none; }
+.atm-searchField input::placeholder { color:var(--dsw-alias-label-tertiary); }
+.atm-searchField input::-webkit-search-cancel-button { display:none; }
+.atm-searchClear { flex:none; display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; margin-right:-6px; padding:0; border:0; border-radius:var(--dsw-radius-sm); background:transparent; color:var(--dsw-alias-label-tertiary); cursor:pointer; }
+.atm-list { display:flex; flex-direction:column; flex:1 0 auto; }
+.atm-listRows { display:flex; flex-direction:column; gap:2px; margin:0; padding:0; list-style:none; }
+.atm-row { display:flex; align-items:flex-start; justify-content:flex-start; gap:12px; width:100%; height:auto; padding:8px; border:0; border-radius:var(--dsw-radius-lg); background:transparent; color:inherit; font:inherit; text-align:left; white-space:normal; cursor:pointer; }
+@media (hover:hover) { .atm-row:hover { background:var(--dsw-alias-interactive-bg-hover); } }
+.atm-row > svg { flex:none; width:16px; height:20px; margin-top:2px; color:var(--dsw-alias-label-tertiary); }
+.atm-rowContent { display:flex; flex:1; flex-direction:column; min-width:0; }
+.atm-rowTitle { overflow:hidden; font-weight:500; line-height:23px; text-overflow:ellipsis; white-space:nowrap; }
+.atm-rowSummary { display:block; margin-top:2px; color:var(--dsw-alias-label-tertiary); font-size:13px; line-height:21px; overflow-wrap:anywhere; }
+.atm-row[data-status='ended'] .atm-rowTitle { color:var(--dsw-alias-label-tertiary); }
+.atm-row[data-status='ended'] .atm-rowSummary { color:var(--dsw-alias-label-caption); }
+.atm-notice { display:flex; align-items:flex-start; flex-wrap:wrap; gap:9px; margin:0 0 20px; padding:12px 14px; border-radius:var(--dsw-radius-lg); background:var(--dsw-specific-sidebar-fill); color:var(--dsw-alias-label-secondary); font-size:12px; line-height:20px; }
+.atm-notice p { flex:1; margin:0; }
+.atm-empty { display:flex; flex-direction:column; align-items:center; padding:48px 20px; text-align:center; color:var(--dsw-alias-label-tertiary); font-size:14px; line-height:22.4px; }
+.atm-list:not(.atm-listWithRecommendations) > .atm-empty { flex:1; justify-content:center; min-height:280px; box-sizing:border-box; }
+.atm-emptyIllustration { margin-bottom:12px; }
+.atm-empty h2 { margin:0 0 8px; color:var(--dsw-alias-label-primary); font-size:14px; line-height:22px; font-weight:500; }
+.atm-emptyAction { height:36px; margin-top:16px; padding:0 14px; }
+.atm-recommendations { container-type:inline-size; margin-top:8px; }
+.atm-recommendationsHeading { margin:0 0 6px; padding:0 12px; color:var(--dsw-alias-label-tertiary); font-size:13px; line-height:20px; font-weight:500; }
+.atm-recommendationGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 16px; margin:0; padding:0; list-style:none; }
+@container (max-width:600px) { .atm-recommendationGrid { grid-template-columns:minmax(0,1fr); } }
+.atm-recommendation { display:flex; align-items:flex-start; justify-content:flex-start; gap:14px; width:100%; height:auto; padding:12px; border:0; border-radius:var(--dsw-radius-lg); background:transparent; color:inherit; font:inherit; text-align:left; white-space:normal; cursor:pointer; }
+@media (hover:hover) { .atm-recommendation:hover { background:var(--dsw-alias-interactive-bg-hover); } }
+.atm-tile { display:flex; flex:none; align-items:center; justify-content:center; width:40px; height:40px; border-radius:var(--dsw-radius-md); background:var(--dsw-alias-illustration-background); color:var(--dsw-alias-state-business-primary); }
+.atm-tile [data-fill] { fill:currentColor; fill-opacity:.16; }
+.atm-tileGlyph { flex:none; width:20px; height:20px; }
+.atm-tilePlus { display:none; flex:none; }
+.atm-recommendation:focus-visible .atm-tileGlyphSeat, .atm-recommendation:hover .atm-tileGlyphSeat { display:none; }
+.atm-recommendation:focus-visible .atm-tilePlus, .atm-recommendation:hover .atm-tilePlus { display:block; }
+.atm-recommendationContent,.atm-recommendationDetails { display:flex; flex-direction:column; min-width:0; }
+.atm-recommendationContent { flex:1; }
+.atm-recommendationTitle { font-weight:500; line-height:22px; }
+.atm-recommendationDescription { margin-top:2px; color:var(--dsw-alias-label-secondary); font-size:13px; line-height:20px; }
+.atm-recommendationWhen { display:flex; align-items:center; gap:6px; margin-top:6px; color:var(--dsw-alias-label-tertiary); font-size:13px; line-height:20px; }
+.atm-recommendationWhen svg { flex:none; width:14px; height:14px; }
+.atm-page :focus-visible { outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary)); outline-offset:2px; }
+.st-presetIdentity { display:flex; flex:1; min-width:0; align-items:center; gap:8px; }
+.st-presetHeader .st-presetName { flex:0 1 auto; min-width:0; }
+.st-presetBadgeSolid { color:var(--dsw-alias-label-primary-foreground,#fff); background:var(--dsw-alias-fill-primary,var(--dsw-alias-label-primary)); }
+
+/* The strict browser CSP does not reliably admit the shell adapter's inline
+   grid-track writes. Keep the oracle's resting tracks declaratively; the
+   adapter's CSSOM write still wins where inline style is permitted. */
+.dsh-app-frame { grid-template-columns:280px minmax(0px,1fr) minmax(0px,0px); }
+.dsh-app-frame[data-sidebar-collapsed] { grid-template-columns:56px minmax(0px,1fr) minmax(0px,0px); }
+.dsh-app-frame[data-sidebar-drawer] { grid-template-columns:0px minmax(0px,1fr) minmax(0px,0px); }
+.dsh-app-frame[data-rightbar-track] { grid-template-columns:280px minmax(400px,1fr) auto; }
+.dsh-app-frame[data-rightbar-track][data-sidebar-collapsed] { grid-template-columns:56px minmax(400px,1fr) auto; }
+.dsh-app-frame[data-rightbar-track][data-sidebar-drawer] { grid-template-columns:0px minmax(400px,1fr) auto; }
