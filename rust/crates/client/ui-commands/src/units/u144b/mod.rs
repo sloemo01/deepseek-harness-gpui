@@ -5,6 +5,7 @@
 //! shell owns filtering, grouping, highlight, confirmation, cancellation, token
 //! consumption ordering, and settlement single-flight semantics.
 
+pub mod catalog;
 pub mod directory;
 pub mod popup;
 pub mod surface;
@@ -550,6 +551,8 @@ pub struct CommandContribution {
     pub label: Option<Rc<dyn Fn() -> String>>,
     /// Localized row description producer.
     pub description: Option<Rc<dyn Fn() -> String>>,
+    /// Menu row glyph identity. Framework renderers resolve it to their exact icon asset.
+    pub icon: Option<catalog::SlashCommandIcon>,
     /// Availability filter.
     pub available: Rc<dyn Fn(&ClientSessionContext) -> bool>,
     /// Behavior.
@@ -652,7 +655,6 @@ impl CommandUiRegistry {
     /// for composition after the host catalog.
     pub fn contribution_rows(&self, session: &ClientSessionContext) -> Vec<InputTriggerCandidate> {
         self.contributions(session)
-            .filter(|contribution| (contribution.available)(session))
             .map(|contribution| InputTriggerCandidate {
                 name: contribution.name.clone(),
                 label: contribution.label.as_ref().map(|label| label()),

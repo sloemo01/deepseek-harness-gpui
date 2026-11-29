@@ -2752,6 +2752,11 @@ version = "0.0.0"
 dependencies = [
  "dsh-prelude",
  "dsh-ui-prelude",
+ "leptos",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -3024,6 +3029,14 @@ dependencies = [
  "dsh-client-store",
  "dsh-prelude",
  "dsh-ui-prelude",
+ "gloo-net 0.8.0",
+ "gloo-timers 0.4.1",
+ "js-sys",
+ "leptos",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
@@ -3380,16 +3393,22 @@ dependencies = [
 name = "dsh-client-ui-trajectory"
 version = "0.0.0"
 dependencies = [
+ "chrono",
  "dsh-client-ui-core",
  "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",
  "dsh-util-values",
  "indexmap",
+ "js-sys",
+ "leptos",
  "lyon",
  "pulldown-cmark",
  "serde",
+ "serde_json",
  "thiserror 2.0.21",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -3440,6 +3459,7 @@ dependencies = [
  "dsh-client-ui-message-feedback",
  "dsh-client-ui-plan",
  "dsh-client-ui-slots",
+ "dsh-client-ui-trajectory",
  "dsh-client-ui-user-questions",
  "dsh-prelude",
  "dsh-ui-prelude",

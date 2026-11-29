@@ -3,7 +3,7 @@
 //! conversation shapes arrive as narrow documented facades: only the fields
 //! the projection reads, in the exact wire vocabulary.
 
-use dsh_prelude::serde_json::Value as JsonValue;
+use crate::prelude::serde_json::Value as JsonValue;
 
 /// Narrow facade over `dsh-llm` `ContentBlock`: the variants the projection
 /// classifies, with every other block opaque.
@@ -79,12 +79,12 @@ pub const KNOWN_FORMS: [&str; 6] = [
     "recall",
 ];
 
-fn as_record(value: &JsonValue) -> Option<&dsh_prelude::serde_json::Map<String, JsonValue>> {
+fn as_record(value: &JsonValue) -> Option<&crate::prelude::serde_json::Map<String, JsonValue>> {
     value.as_object()
 }
 
 fn read_string<'a>(
-    record: &'a dsh_prelude::serde_json::Map<String, JsonValue>,
+    record: &'a crate::prelude::serde_json::Map<String, JsonValue>,
     key: &str,
 ) -> Option<&'a str> {
     record
@@ -94,7 +94,7 @@ fn read_string<'a>(
 }
 
 fn collect(
-    source: &dsh_prelude::serde_json::Map<String, JsonValue>,
+    source: &crate::prelude::serde_json::Map<String, JsonValue>,
     member: &str,
     field: &str,
 ) -> Vec<String> {

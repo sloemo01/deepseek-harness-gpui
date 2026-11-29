@@ -5,7 +5,34 @@ edition = "2024"
 license = "MIT"
 publish = false
 
-[dependencies]
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 dsh-client-store = { path = "../store" }
 dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+gloo-net = "0.8"
+gloo-timers = { version = "0.4", features = ["futures"] }
+js-sys = { workspace = true }
+leptos = { workspace = true }
+serde_json = { workspace = true }
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = { workspace = true }
+web-sys = { workspace = true, features = [
+    "CssStyleSheet",
+    "Document",
+    "DomTokenList",
+    "DomRect",
+    "Element",
+    "Event",
+    "HtmlElement",
+    "KeyboardEvent",
+    "MediaQueryList",
+    "MouseEvent",
+    "Navigator",
+    "Node",
+    "NodeList",
+    "PointerEvent",
+    "Storage",
+    "Window",
+] }
