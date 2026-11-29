@@ -98,6 +98,23 @@ pub trait JsApprovalHandler: Send + Sync {
     fn cancel(&self, _request_id: &str) {}
 }
 
+/// Native owner answering worker-originated oracle service operations outside
+/// mirrored tool executions.
+///
+/// Oracle service surfaces such as `ctx.subagents` and `ctx.agents` are live
+/// in-process objects in the TypeScript runtime; inside the isolated worker
+/// they appear as projections whose operations cross the transport here.
+/// `service` names the projection operation (`subagents/startActivation`, for
+/// example). Implementations resolve live Agent/Session identity facts —
+/// which cannot cross the JSON transport as objects — against the canonical
+/// native registries, preserving the oracle's exact-live authority rule.
+#[async_trait]
+pub trait JsHostServiceHandler: Send + Sync {
+    /// Invoke one projection operation, or return `Ok(None)` when this handler
+    /// does not own the named operation.
+    async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String>;
+}
+
 /// Sized service wrapper publishing one [`JsToolMirror`] on a native
 /// [`crate::Context`] (trait objects cannot be provided directly).
 pub struct JsToolMirrorService(pub Arc<dyn JsToolMirror>);
@@ -512,6 +529,109 @@ pub struct JsWebIndexTapCapture {
     pub callback_id: String,
 }
 
+/// One LLM adapter registration captured from a JS plugin's
+/// `ctx.llm.registerAdapter` call. The adapter object and its closures remain
+/// live inside the bridge backend under `callback_id`; provider metadata and
+/// fully resolved retry policies are plain oracle facts safe to serialize.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsLlmAdapterCapture {
+    pub callback_id: String,
+    #[serde(default)]
+    pub providers: Vec<String>,
+    #[serde(default)]
+    pub provider_names: BTreeMap<String, String>,
+    #[serde(default)]
+    pub retry_policies: BTreeMap<String, Value>,
+}
+
+/// One configurable-provider directory registration captured from a JS
+/// plugin's `ctx.llm.registerConfigurableProviders` call.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsLlmDirectoryCapture {
+    #[serde(default)]
+    pub entries: Vec<Value>,
+}
+
+/// Native mirror sink for captured JS LLM adapter registrations.
+///
+/// Implemented by the canonical LLM runtime owner; the cordis crate cannot
+/// depend on that crate because the runtime already depends on cordis for its
+/// service plugin. This object-safe seam preserves the same dependency
+/// direction as the tool and web mirrors.
+pub trait JsLlmMirror: Send + Sync {
+    /// Mirror one captured adapter registration into the native LLM runtime.
+    /// The implementation retains route ownership for the native runtime
+    /// lifetime and dispatches adapter operations back through `bridge`.
+    fn mirror_adapter(
+        &self,
+        capture: &JsLlmAdapterCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String>;
+
+    /// Mirror one captured configurable-provider directory registration.
+    fn mirror_directory(
+        &self,
+        capture: &JsLlmDirectoryCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String> {
+        let _ = (capture, bridge);
+        Ok(())
+    }
+}
+
+/// Native owner receiving post-activation worker topology changes. Initial
+/// activation captures are mirrored atomically by [`JsLlmMirror`]; this handler
+/// keeps live handles synchronized when oracle registration handles invoke
+/// `replace` or disposal after activation.
+pub trait JsLlmTopologyHandler: Send + Sync {
+    fn replace_adapter(&self, capture: &JsLlmAdapterCapture) -> Result<(), String>;
+    fn dispose_adapter(&self, callback_id: &str) -> Result<(), String>;
+}
+
+/// Sized service wrapper publishing one [`JsLlmMirror`] on a native
+/// [`crate::Context`] (trait objects cannot be provided directly).
+pub struct JsLlmMirrorService(pub Arc<dyn JsLlmMirror>);
+
+/// Canonical Cordis service key under which a [`JsLlmMirror`] implementation
+/// is mounted by the owning native LLM runtime composition.
+pub const JS_LLM_MIRROR_SERVICE_KEY: &str = "cordis.jsLlmMirror";
+
+/// One `webServer.registerUpgrade` call captured from a JS plugin.
+///
+/// The upgrade handler closure stays live in the bridge backend under
+/// `callback_id`. `path` is the oracle exact pathname and `auth` the static
+/// oracle policy projection, resolved exactly like [`JsWebRouteCapture`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsWebUpgradeCapture {
+    pub callback_id: String,
+    pub path: String,
+    #[serde(default)]
+    pub auth: Option<String>,
+}
+
+/// One admitted upgrade projected into the bridge backend for a captured
+/// upgrade handler.
+///
+/// Carries the serializable half of the oracle upgrade dispatch: the request
+/// target, method, and headers. The oracle handler also receives the upgraded
+/// socket and head bytes; the native upgrade facade is byte-stream
+/// ownership-neutral and no socket transport integration exists yet, so the
+/// socket cannot cross and is not represented here.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsWebUpgradeRequest {
+    pub method: String,
+    pub url: String,
+    #[serde(default)]
+    pub headers: Vec<(String, String)>,
+    /// Base64 bytes the transport already read past the HTTP headers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head_base64: Option<String>,
+}
+
 /// Native mirror sink for captured JS web route registrations.
 ///
 /// Implemented by the canonical host-webserver owner (see
@@ -525,6 +645,16 @@ pub trait JsWebRouteMirror: Send + Sync {
     fn mirror_route(
         &self,
         capture: &JsWebRouteCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String>;
+
+    /// Mirror one captured upgrade registration into the native webserver
+    /// upgrade table. The implementation retains the registration ownership
+    /// for exactly the native runtime lifetime and dispatches admitted
+    /// upgrades back through `bridge`.
+    fn mirror_upgrade(
+        &self,
+        capture: &JsWebUpgradeCapture,
         bridge: Arc<dyn JsBridge>,
     ) -> Result<(), String>;
 
@@ -566,6 +696,12 @@ pub struct JsActivation {
     pub web_route_captures: Vec<JsWebRouteCapture>,
     #[serde(default)]
     pub web_index_tap_captures: Vec<JsWebIndexTapCapture>,
+    #[serde(default)]
+    pub llm_adapter_captures: Vec<JsLlmAdapterCapture>,
+    #[serde(default)]
+    pub llm_directory_captures: Vec<JsLlmDirectoryCapture>,
+    #[serde(default)]
+    pub web_upgrade_captures: Vec<JsWebUpgradeCapture>,
 }
 
 /// Outcome of disposing one JS plugin activation.
@@ -668,6 +804,30 @@ pub trait JsBridge: Send + Sync {
         })
     }
 
+    /// Invoke one captured upgrade handler inside the bridge backend.
+    ///
+    /// In the oracle the handler runs in-process against the live upgraded
+    /// socket; here the serializable request facts cross into the worker and
+    /// the worker's own JavaScript closure performs the oracle's negotiation
+    /// behavior. The socket itself cannot cross the bridge: the native
+    /// upgrade facade is byte-stream ownership-neutral and no socket
+    /// transport integration exists yet, so this invocation carries every
+    /// fact the native facade itself exposes.
+    async fn invoke_web_upgrade(
+        &self,
+        callback_id: &str,
+        request: JsWebUpgradeRequest,
+    ) -> Result<(), JsBridgeError> {
+        let _ = (callback_id, request);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_web_upgrade",
+            reason: format!(
+                "{} backend does not capture web upgrade callbacks",
+                self.backend_name()
+            ),
+        })
+    }
+
     /// Invoke one captured raw index transform inside the bridge backend.
     /// The oracle function is a pure synchronous html-to-html transform; the
     /// future represents only cross-process transport, not a widened plugin
@@ -704,6 +864,31 @@ pub trait JsBridge: Send + Sync {
             ),
         })
     }
+
+    /// Invoke one operation on a captured JS LLM adapter. `operation` is the
+    /// bridge wire verb (`listModels`, `resolveModel`, `streamStart`,
+    /// `streamNext`, or `streamClose`); payload and result use the exact
+    /// camelCase oracle JSON shapes.
+    async fn invoke_llm_adapter(
+        &self,
+        callback_id: &str,
+        operation: &str,
+        payload: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (callback_id, operation, payload);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_llm_adapter",
+            reason: format!(
+                "{} backend does not capture llm adapters",
+                self.backend_name()
+            ),
+        })
+    }
+
+    /// Install the native topology owner for post-activation LLM registration
+    /// updates. Backends without worker-originated service calls may leave this
+    /// as a no-op; the node backend implements it.
+    fn set_llm_topology_handler(&self, _handler: Option<Arc<dyn JsLlmTopologyHandler>>) {}
 
     /// Dispose any remaining activations and release backend resources.
     async fn shutdown(&self) -> Result<(), JsBridgeError>;
@@ -1074,7 +1259,8 @@ impl Plugin for JsBridgePlugin {
             }
         }
         if (!activation.web_route_captures.is_empty()
-            || !activation.web_index_tap_captures.is_empty())
+            || !activation.web_index_tap_captures.is_empty()
+            || !activation.web_upgrade_captures.is_empty())
             && let Some(mirror) =
                 ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
         {
@@ -1088,6 +1274,29 @@ impl Plugin for JsBridgePlugin {
                 mirror
                     .0
                     .mirror_index_tap(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+            for capture in &activation.web_upgrade_captures {
+                mirror
+                    .0
+                    .mirror_upgrade(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+        }
+        if (!activation.llm_adapter_captures.is_empty()
+            || !activation.llm_directory_captures.is_empty())
+            && let Some(mirror) = ctx.get_str::<JsLlmMirrorService>(JS_LLM_MIRROR_SERVICE_KEY)
+        {
+            for capture in &activation.llm_adapter_captures {
+                mirror
+                    .0
+                    .mirror_adapter(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+            for capture in &activation.llm_directory_captures {
+                mirror
+                    .0
+                    .mirror_directory(capture, facade.bridge().clone())
                     .map_err(anyhow::Error::msg)?;
             }
         }
@@ -1570,6 +1779,70 @@ export default class DemoService {
         assert_eq!(
             runtime.get_str::<JsServiceValue>("demoService").unwrap().0,
             json!({ "label": "native-compat" })
+        );
+
+        runtime.shutdown().await;
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn js_plugin_loader_import_resolves_profile_packages_and_builtins() {
+        let dir = temp_dir("loader-import");
+        let package = dir.join("node_modules/imported-pkg");
+        fs::create_dir_all(&package).unwrap();
+        fs::write(
+            package.join("package.json"),
+            r#"{"name":"imported-pkg","type":"module","exports":{".":"./index.js"}}"#,
+        )
+        .unwrap();
+        fs::write(
+            package.join("index.js"),
+            "export default { value: 'imported-profile-package' };\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("uses-loader.mjs"),
+            r#"
+export const name = 'uses-loader';
+export async function apply(ctx) {
+  const loader = ctx.get('loader', false);
+  const imported = await loader.import('imported-pkg');
+  loader.builtins.probeBuiltin = { value: 'builtin-value' };
+  const builtin = await loader.import('cordis:probeBuiltin');
+  ctx.provide('loaderImportResult', {
+    importType: typeof loader.import,
+    packageValue: loader.unwrapExports(imported)?.value,
+    builtinValue: builtin?.value,
+    located: loader.locate(ctx.fiber),
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        let plugin = JsBridgePlugin::new(
+            JsPluginSpec::new("uses-loader", "./uses-loader.mjs")
+                .with_base_url(dir.to_string_lossy().into_owned()),
+        )
+        .with_scope(EvalScope::new().with_service("loader", json!({ "entries": [] })));
+        runtime.mount(&plugin).await.unwrap();
+
+        assert_eq!(
+            runtime
+                .get_str::<JsServiceValue>("loaderImportResult")
+                .unwrap()
+                .0,
+            json!({
+                "importType": "function",
+                "packageValue": "imported-profile-package",
+                "builtinValue": "builtin-value",
+                "located": "uses-loader",
+            })
         );
 
         runtime.shutdown().await;
