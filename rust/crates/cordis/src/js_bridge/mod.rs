@@ -2139,6 +2139,113 @@ export default class DemoService {
     }
 
     #[tokio::test]
+    async fn js_plugin_context_exposes_scoping_reflection_registry_and_internal_hooks() {
+        let dir = temp_dir("ctx-api-surface");
+        fs::write(
+            dir.join("ctx-audit.mjs"),
+            r#"
+async function auditPlugin(ctx) {
+  const out = {};
+  out.surface = ['extend', 'isolate', 'intercept', 'set', 'accessor', 'mixin'].map((key) => typeof ctx[key]).join(',');
+  out.eventsSurface = ['parallel', 'emit', 'serial', 'bail', 'waterfall', 'on', 'once'].map((key) => typeof ctx.events[key]).join(',');
+  const extended = ctx.extend({ marker: 'owned' });
+  out.extendOwn = extended.marker;
+  out.extendInherited = typeof extended.provide;
+  out.parentMarker = ctx.marker ?? null;
+
+  ctx.provide('isolatedService', 'parent');
+  const isolateMap = ctx[Symbol.for('cordis.isolate')];
+  const isolated = ctx.isolate('isolatedService');
+  const label = isolated[Symbol.for('cordis.isolate')].isolatedService;
+  const sibling = ctx.isolate('isolatedService', label);
+  isolated.provide('isolatedService', 'child');
+  out.isolatedChild = isolated.get('isolatedService');
+  out.isolatedSibling = sibling.get('isolatedService');
+  out.isolatedParent = ctx.get('isolatedService');
+  out.isolateMapStable = isolateMap === ctx[Symbol.for('cordis.isolate')];
+
+  const intercepted = ctx.intercept('isolatedService', { role: 'nested' });
+  out.interceptValue = intercepted[Symbol.for('cordis.intercept')].isolatedService.role;
+  out.parentIntercept = ctx[Symbol.for('cordis.intercept')].isolatedService ?? null;
+
+  let accessorValue = 'initial';
+  ctx.reflect.accessor('auditedAccessor', {
+    get() { return accessorValue; },
+    set(value) { accessorValue = value; return true; },
+  });
+  ctx.auditedAccessor = 'changed';
+  out.accessor = ctx.auditedAccessor;
+  ctx.reflect.mixin({ echo() { return 'mixed'; }, field: 'value' }, ['echo', 'field']);
+  out.mixin = `${ctx.echo()}:${ctx.field}`;
+  out.reflectSurface = ['get', 'set', 'provide', 'accessor', 'mixin', 'notify', 'trace', 'bind']
+    .map((key) => typeof ctx.reflect[key]).join(',');
+
+  out.registrySurface = ['resolve', 'get', 'has', 'delete', 'keys', 'values', 'entries', 'forEach', 'inject', 'plugin']
+    .map((key) => typeof ctx.registry[key]).join(',');
+  out.registryHasSelf = ctx.registry.has(auditPlugin);
+  out.registrySize = ctx.registry.size;
+
+  let internalGets = 0;
+  ctx.on('internal/get', (eventCtx, name, error, next) => {
+    if (name === 'isolatedService') internalGets += 1;
+    return next();
+  }, { global: true });
+  void ctx.isolatedService;
+  out.internalGets = internalGets;
+  out.runtimeVisible = ctx.runtime === ctx.fiber.runtime;
+  let effectCleanups = 0;
+  const disposeEffect = ctx.effect(() => () => { effectCleanups += 1; }, 'audit-effect');
+  out.effectMeta = disposeEffect[Symbol.for('cordis.effect')].label;
+  await disposeEffect();
+  await disposeEffect();
+  out.effectCleanups = effectCleanups;
+  ctx.provide('ctxAudit', out);
+}
+export default auditPlugin;
+"#,
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("ctx-audit", "./ctx-audit.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+                &EvalScope::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            activation.provided_services.get("ctxAudit"),
+            Some(&json!({
+                "surface": "function,function,function,function,function,function",
+                "eventsSurface": "function,function,function,function,function,function,function",
+                "extendOwn": "owned",
+                "extendInherited": "function",
+                "parentMarker": null,
+                "isolatedChild": "child",
+                "isolatedSibling": "child",
+                "isolatedParent": "parent",
+                "isolateMapStable": true,
+                "interceptValue": "nested",
+                "parentIntercept": null,
+                "accessor": "changed",
+                "mixin": "mixed:value",
+                "reflectSurface": "function,function,function,function,function,function,function,function",
+                "registrySurface": "function,function,function,function,function,function,function,function,function,function",
+                "registryHasSelf": true,
+                "registrySize": 1,
+                "internalGets": 1,
+                "runtimeVisible": true,
+                "effectMeta": "audit-effect",
+                "effectCleanups": 1,
+            }))
+        );
+        bridge.shutdown().await.unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
     async fn js_plugin_loader_import_resolves_profile_packages_and_builtins() {
         let dir = temp_dir("loader-import");
         let package = dir.join("node_modules/imported-pkg");
@@ -2195,7 +2302,7 @@ export async function apply(ctx) {
             json!({
                 "importType": "function",
                 "entriesType": "function",
-                "entriesValue": [],
+                "entriesValue": ["uses-loader"],
                 "packageValue": "imported-profile-package",
                 "builtinValue": "builtin-value",
                 "located": "uses-loader",
