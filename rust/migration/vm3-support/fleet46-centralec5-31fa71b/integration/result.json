@@ -1,0 +1,17 @@
+{
+  "central": "ec5e99a5d",
+  "created_at": "2026-11-29T06:34:25.219200+00:00",
+  "merge_resolution": [
+    "Cargo.lock unioned validation subprocess dependency with central session-title dependencies",
+    "main.rs preserved validation stop-sequence settings sync while adopting central cloned namespace insertion",
+    "duplicate dsh-core-agent dependency key removed from apps/web/Cargo.toml",
+    "central vm5 V30 host wiring and vm4 usage accounting remediation merged forward"
+  ],
+  "status": "integrated-validated-fleet46-running",
+  "validation": {
+    "cargo_fmt": "pass",
+    "release_build": "pass: cargo build --locked --release -p dsh -p dsh-gpui -j 2 in 3m45s incremental"
+  },
+  "validation_head": "31fa71b4669701467269b310d760e99e69779a77",
+  "workflow": "wfr-1a3991e78e2344dca25e70e8fb92e8b4"
+}
