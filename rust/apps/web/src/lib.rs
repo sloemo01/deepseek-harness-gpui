@@ -7,6 +7,7 @@
 pub mod account_backend;
 pub mod backend;
 pub mod command_plane;
+pub(crate) mod shortcuts;
 pub mod terminal;
 pub mod title_plane;
 pub mod units;

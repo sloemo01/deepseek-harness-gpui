@@ -4,6 +4,7 @@
 
 mod brand;
 mod builtin;
+pub mod js_mirror;
 mod runtime;
 mod types;
 

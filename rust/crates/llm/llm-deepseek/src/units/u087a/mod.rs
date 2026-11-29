@@ -584,6 +584,7 @@ pub fn serialize_messages_request_body(
     let mut body = Map::new();
     body.insert("model".into(), json!(options.model));
     body.insert("stream".into(), json!(true));
+    body.insert("messages".into(), json!(messages));
     let max_tokens_wire = options.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS as f64);
     body.insert(
         "max_tokens".into(),
@@ -593,7 +594,6 @@ pub fn serialize_messages_request_body(
             json!(max_tokens_wire)
         },
     );
-    body.insert("messages".into(), json!(messages));
     body.insert(
         "thinking".into(),
         json!({"type":if effort == "off" { "disabled" } else { "enabled" }}),
@@ -1178,6 +1178,29 @@ pub type RequestAuthHook = Arc<
     dyn Fn(String) -> BoxFutureSend<Result<Option<DeepSeekRequestAuth>, LlmError>> + Send + Sync,
 >;
 
+/// Wait on an optional cancellation token without allocating or retaining any
+/// credential state; the pending branch never completes for credentials that
+/// cannot be withdrawn.
+async fn wait_cancellation(token: Option<tokio_util::sync::CancellationToken>) {
+    if let Some(token) = token {
+        token.cancelled().await;
+    } else {
+        std::future::pending::<()>().await;
+    }
+}
+
+/// The oracle's revocation abort is a request transport failure unless the
+/// credential owner names it through `on_request_error`.
+fn credential_withdrawal_error() -> LlmError {
+    LlmError::new("DeepSeek Messages transport failed", "TRANSPORT")
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StreamWithdrawal {
+    Consumer,
+    Credential,
+}
+
 /// Native DeepSeek adapter. Credential acquisition is a narrow facade supplied by account/API-key planes.
 #[derive(Clone)]
 pub struct DeepSeekAdapter {
@@ -1384,6 +1407,7 @@ impl LlmAdapter for DeepSeekAdapter {
         let on_request_error = released
             .as_ref()
             .and_then(|auth| auth.on_request_error.clone());
+        let revoked = released.as_ref().and_then(|auth| auth.revoked.clone());
         async fn map_request_error(
             error: LlmError,
             on_request_error: &Option<
@@ -1411,7 +1435,21 @@ impl LlmAdapter for DeepSeekAdapter {
         } else if let Some(key) = &bearer_key {
             request = request.bearer_auth(key);
         }
-        let response = request.json(&body).send().await;
+        // A credential already withdrawn before dispatch never contacts the
+        // provider. While dispatch is in flight the same token races the socket;
+        // dropping the send future closes the request exactly as oracle
+        // `AbortSignal.any([signal, auth.revoked])` does.
+        if revoked.as_ref().is_some_and(|token| token.is_cancelled()) {
+            return Err(map_request_error(credential_withdrawal_error(), &on_request_error).await);
+        }
+        let response = tokio::select! {
+            response = request.json(&body).send() => response,
+            _ = wait_cancellation(revoked.clone()) => {
+                return Err(
+                    map_request_error(credential_withdrawal_error(), &on_request_error).await,
+                );
+            }
+        };
         let response = match response {
             Ok(response) => response,
             Err(error) => {
@@ -1447,12 +1485,31 @@ impl LlmAdapter for DeepSeekAdapter {
         let inner_stream = stream! {
             let mut decoder = DeepSeekSseDecoder::default();
             let mut finished = false;
-            while let Some(item) = byte_stream.next().await {
-                if cancellation.as_ref().is_some_and(|token| token.is_cancelled()) {
-                    yield StreamChunk::Finish { reason: FinishReason::Aborted { failure: LlmFailure::new("DeepSeek stream aborted", "ABORTED") }, replay_state: None };
-                    finished = true;
-                    break;
-                }
+            loop {
+                // One `select!` is the merged oracle signal: bytes continue the
+                // stream, consumer cancellation remains caller abort, and
+                // credential withdrawal ends the response as a transport
+                // failure the credential owner may rename. No response bytes
+                // are buffered beyond reqwest's current chunk.
+                let item = tokio::select! {
+                    item = byte_stream.next() => Ok(item),
+                    _ = wait_cancellation(cancellation.clone()) => Err(StreamWithdrawal::Consumer),
+                    _ = wait_cancellation(revoked.clone()) => Err(StreamWithdrawal::Credential),
+                };
+                let item = match item {
+                    Ok(Some(item)) => item,
+                    Ok(None) => break,
+                    Err(StreamWithdrawal::Consumer) => {
+                        yield StreamChunk::Finish { reason: FinishReason::Aborted { failure: LlmFailure::new("DeepSeek stream aborted", "ABORTED") }, replay_state: None };
+                        finished = true;
+                        break;
+                    }
+                    Err(StreamWithdrawal::Credential) => {
+                        yield StreamChunk::Finish { reason: FinishReason::Error { failure: credential_withdrawal_error().failure }, replay_state: None };
+                        finished = true;
+                        break;
+                    }
+                };
                 match item {
                     Ok(bytes) => {
                         match std::str::from_utf8(&bytes) {
@@ -1888,6 +1945,203 @@ mod tests {
             wire["messages"][0]["content"][0]["text"],
             serde_json::json!("hello from the canonical plane")
         );
+    }
+
+    fn credential_test_options() -> GenerateOptions {
+        GenerateOptions {
+            provider: PROVIDER_ID.into(),
+            model: "deepseek-flash".into(),
+            reasoning_effort: None,
+            messages: vec![RequestMessage::UserInput(RequestUserInput::new(vec![
+                ContentBlock::text_block("hello"),
+            ]))],
+            system: None,
+            tools: None,
+            tool_history: None,
+            temperature: None,
+            max_tokens: Some(128.0),
+            stop: None,
+            signal: None,
+            session_id: None,
+            purpose: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn withdrawn_credential_ends_open_stream_and_provider_names_failure() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (closed_tx, mut closed_rx) = tokio::sync::mpsc::channel(1);
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut received = Vec::new();
+            let mut buffer = [0_u8; 1024];
+            while !received.windows(4).any(|window| window == b"\r\n\r\n") {
+                let read = socket.read(&mut buffer).await.unwrap();
+                if read == 0 {
+                    return;
+                }
+                received.extend_from_slice(&buffer[..read]);
+            }
+            socket
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n",
+                )
+                .await
+                .unwrap();
+            socket
+                .write_all(
+                    b"data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"hello\"}}\n\n",
+                )
+                .await
+                .unwrap();
+            for _ in 0..80 {
+                tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+                if socket.write_all(b": keepalive\n\n").await.is_err() {
+                    let _ = closed_tx.send(()).await;
+                    return;
+                }
+            }
+        });
+
+        let revoked = tokio_util::sync::CancellationToken::new();
+        let revoked_for_mapping = revoked.clone();
+        let on_request_error: Arc<dyn Fn(LlmError) -> BoxFutureSend<LlmError> + Send + Sync> =
+            Arc::new(move |error| {
+                let revoked = revoked_for_mapping.clone();
+                Box::pin(async move {
+                    if revoked.is_cancelled() {
+                        LlmError::new("credential withdrawn", "ACCOUNT_SIGN_IN_REQUIRED")
+                    } else {
+                        error
+                    }
+                })
+            });
+        let revoked_for_hook = revoked.clone();
+        let hook: RequestAuthHook = Arc::new(move |_endpoint| {
+            let mut headers = std::collections::BTreeMap::new();
+            headers.insert("x-api-key".to_owned(), "test-key".to_owned());
+            let auth = DeepSeekRequestAuth {
+                headers,
+                revoked: Some(revoked_for_hook.clone()),
+                on_request_error: Some(on_request_error.clone()),
+            };
+            Box::pin(async move { Ok(Some(auth)) })
+        });
+        let mut adapter = DeepSeekAdapter::new(Arc::new(|| None));
+        adapter.base_url = format!("http://{address}");
+        adapter.request_auth = Some(hook);
+
+        let mut stream = LlmAdapter::stream(&adapter, credential_test_options())
+            .await
+            .unwrap();
+        assert!(matches!(
+            stream.next().await,
+            Some(StreamChunk::BlockStart { .. })
+        ));
+        revoked.cancel();
+        let mut terminal = None;
+        while let Some(chunk) = stream.next().await {
+            if matches!(chunk, StreamChunk::Finish { .. }) {
+                terminal = Some(chunk);
+                break;
+            }
+        }
+        match terminal {
+            Some(StreamChunk::Finish {
+                reason: FinishReason::Error { failure },
+                ..
+            }) => {
+                assert_eq!(failure.code, "ACCOUNT_SIGN_IN_REQUIRED");
+                assert_eq!(failure.message, "credential withdrawn");
+            }
+            other => panic!("expected credential withdrawal failure, got {other:?}"),
+        }
+        drop(stream);
+        tokio::time::timeout(std::time::Duration::from_secs(2), closed_rx.recv())
+            .await
+            .expect("provider connection must close when the credential is withdrawn");
+    }
+
+    #[tokio::test]
+    async fn already_withdrawn_credential_does_not_contact_provider() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let revoked = tokio_util::sync::CancellationToken::new();
+        revoked.cancel();
+        let revoked_for_hook = revoked.clone();
+        let hook: RequestAuthHook = Arc::new(move |_endpoint| {
+            let auth = DeepSeekRequestAuth {
+                headers: std::collections::BTreeMap::new(),
+                revoked: Some(revoked_for_hook.clone()),
+                on_request_error: None,
+            };
+            Box::pin(async move { Ok(Some(auth)) })
+        });
+        let mut adapter = DeepSeekAdapter::new(Arc::new(|| None));
+        adapter.base_url = format!("http://{address}");
+        adapter.request_auth = Some(hook);
+
+        let error = match LlmAdapter::stream(&adapter, credential_test_options()).await {
+            Ok(_) => panic!("withdrawn credential must fail before dispatch"),
+            Err(error) => error,
+        };
+        assert_eq!(error.failure.code, "TRANSPORT");
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(100), listener.accept(),)
+                .await
+                .is_err(),
+            "a pre-withdrawn credential must not open a provider connection"
+        );
+    }
+
+    #[test]
+    fn deepseek_tool_advertisement_matches_oracle_wire_order_and_shape() {
+        let canonical = canonical_types::GenerateOptions {
+            provider: PROVIDER_ID.into(),
+            model: "deepseek-flash".into(),
+            reasoning_effort: None,
+            messages: vec![
+                dsh_llm_llm::units::u085b::message::RequestMessage::UserInput(
+                    dsh_llm_llm::units::u085b::message::RequestUserInput::new(vec![
+                        canonical_types::ContentBlock::text_block("hello"),
+                    ]),
+                ),
+            ],
+            system: None,
+            tools: None,
+            tool_history: None,
+            temperature: None,
+            max_tokens: Some(128.0),
+            stop: None,
+            signal: None,
+            session_id: None,
+            purpose: None,
+        };
+        let mut legacy = legacy_generate_options(&canonical).unwrap();
+        let mut properties = Map::new();
+        properties.insert("path".into(), json!({"type":"string"}));
+        let mut parameters = Map::new();
+        parameters.insert("type".into(), json!("object"));
+        parameters.insert("properties".into(), json!(properties));
+        legacy.tools = Some(vec![canonical_types::ToolSchema {
+            defer_loading: Some(true),
+            name: "read".into(),
+            description: "Read a file".into(),
+            parameters,
+        }]);
+        let body = serialize_request_body(&legacy).unwrap();
+        assert_eq!(
+            serde_json::to_string(&body["tools"]).unwrap(),
+            r#"[{"name":"read","description":"Read a file","input_schema":{"type":"object","properties":{"path":{"type":"string"}}},"defer_loading":true}]"#
+        );
+        let serialized = serde_json::to_string(&body).unwrap();
+        let position = |key: &str| serialized.find(key).unwrap();
+        assert!(position("\"model\"") < position("\"stream\""));
+        assert!(position("\"stream\"") < position("\"messages\""));
+        assert!(position("\"messages\"") < position("\"max_tokens\""));
     }
 
     #[tokio::test]

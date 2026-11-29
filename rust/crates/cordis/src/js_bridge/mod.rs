@@ -67,6 +67,29 @@ pub trait JsToolMirror: Send + Sync {
     -> Result<(), String>;
 }
 
+/// Native mirror sink for captured JS human-command registrations.
+///
+/// Implemented by the canonical commands runtime owner; the cordis crate keeps
+/// the object-safe seam dependency-free exactly like [`JsToolMirror`].
+pub trait JsCommandMirror: Send + Sync {
+    /// Mirror one captured registration into the native command registry. The
+    /// implementation retains registration ownership for the native runtime
+    /// lifetime and dispatches executions back through `bridge`.
+    fn mirror_command(
+        &self,
+        capture: &JsCommandCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String>;
+}
+
+/// Sized service wrapper publishing one [`JsCommandMirror`] on a native
+/// [`crate::Context`] (trait objects cannot be provided directly).
+pub struct JsCommandMirrorService(pub Arc<dyn JsCommandMirror>);
+
+/// Canonical Cordis service key under which the native commands composition
+/// mounts its [`JsCommandMirror`].
+pub const JS_COMMAND_MIRROR_SERVICE_KEY: &str = "cordis.jsCommandMirror";
+
 /// One approval question projected back out of the isolated JavaScript worker.
 ///
 /// `agent_id` is the live native Agent/Session identity. `cancellation` is
@@ -407,6 +430,43 @@ pub struct JsToolCapture {
     pub has_render: bool,
 }
 
+/// One human-command registration captured from a JS plugin's
+/// `ctx.commands.register` call.
+///
+/// The handler closure stays live inside the bridge backend under
+/// `callback_id`; the metadata crossing here is the exact immutable discovery
+/// projection the oracle registry validates before committing the registration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsCommandCapture {
+    pub callback_id: String,
+    #[serde(default)]
+    pub definition_id: Option<String>,
+    pub name: String,
+    pub description: String,
+    #[serde(default)]
+    pub input: Option<Value>,
+    #[serde(default)]
+    pub record_input: Option<bool>,
+}
+
+/// Serializable invocation facts passed to one captured command handler.
+///
+/// The oracle invocation carries the exact live Agent, its admitted attachment
+/// blocks, and an AbortSignal. Live session authority remains native; the
+/// worker receives the identity/header projection plugins read, while the
+/// signal crosses as the invocation correlation id used by `abort_invocation`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsCommandInvocationFacts {
+    pub command_id: String,
+    pub raw_input: String,
+    #[serde(default)]
+    pub attachments: Value,
+    #[serde(default)]
+    pub agent: Value,
+}
+
 /// One system-prompt section captured from a JS plugin's
 /// `ctx.systemPrompt.section` call. The `text` callback stays inside the
 /// bridge backend under `callback_id` when the section text is dynamic.
@@ -734,6 +794,8 @@ pub struct JsActivation {
     #[serde(default)]
     pub tool_captures: Vec<JsToolCapture>,
     #[serde(default)]
+    pub command_captures: Vec<JsCommandCapture>,
+    #[serde(default)]
     pub prompt_section_captures: Vec<JsPromptSectionCapture>,
     #[serde(default)]
     pub web_route_captures: Vec<JsWebRouteCapture>,
@@ -817,7 +879,28 @@ pub trait JsBridge: Send + Sync {
         })
     }
 
-    /// Cooperatively abort one in-flight tool invocation.
+    /// Invoke one captured command handler inside the bridge backend.
+    ///
+    /// The native commands runtime owns parsing, attachment admission, and
+    /// lifecycle logging. This operation is only the oracle handler callback;
+    /// its return value is the oracle `CommandResult` JSON object.
+    async fn invoke_command(
+        &self,
+        callback_id: &str,
+        invocation_id: &str,
+        facts: JsCommandInvocationFacts,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (callback_id, invocation_id, facts);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_command",
+            reason: format!(
+                "{} backend does not capture command callbacks",
+                self.backend_name()
+            ),
+        })
+    }
+
+    /// Cooperatively abort one in-flight tool or command invocation.
     async fn abort_invocation(
         &self,
         invocation_id: &str,
@@ -1328,6 +1411,17 @@ impl Plugin for JsBridgePlugin {
                     .map_err(anyhow::Error::msg)?;
             }
         }
+        if !activation.command_captures.is_empty()
+            && let Some(mirror) =
+                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+        {
+            for capture in &activation.command_captures {
+                mirror
+                    .0
+                    .mirror_command(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+        }
         if let Some(mirror) =
             ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
         {
@@ -1389,6 +1483,7 @@ impl Plugin for JsBridgePlugin {
 mod tests {
     use super::*;
     use crate::Runtime;
+    use base64::Engine as _;
     use serde_json::json;
     use std::fs;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1587,6 +1682,76 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn js_inject_waits_for_worker_service_instead_of_native_name_placeholder() {
+        let dir = temp_dir("late-inject");
+        let marker = dir.join("late-service-ran");
+        let marker_text = serde_json::to_string(&marker.to_string_lossy()).unwrap();
+        fs::write(
+            dir.join("consumer.mjs"),
+            r#"
+export const name = 'late-inject-consumer';
+export function apply(ctx) {
+  ctx.inject(['lateService'], (injected) => {
+    const service = injected.get('lateService');
+    if (typeof service?.mark !== 'function') {
+      throw new Error('lateService placeholder fired before publication');
+    }
+    service.mark();
+  });
+}
+"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.join("provider.mjs"),
+            format!(
+                r#"
+import {{ writeFileSync }} from 'node:fs';
+export const name = 'late-inject-provider';
+export function apply(ctx) {{
+  ctx.provide('lateService', {{
+    mark() {{ writeFileSync({marker_text}, 'late'); }},
+  }});
+}}
+"#
+            ),
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        let mut scope = EvalScope::new();
+        // Native non-serializable services are visible to `!!js` topology
+        // probes through this name list, but no live object exists in the
+        // worker. Injection must remain pending until a legacy worker plugin
+        // or explicit projection publishes the real service object.
+        scope.service_names.push("lateService".into());
+        let base_url = dir.to_string_lossy().into_owned();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("consumer", "./consumer.mjs").with_base_url(base_url.clone()),
+                &scope,
+            )
+            .await
+            .unwrap();
+        assert!(!marker.exists());
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("provider", "./provider.mjs").with_base_url(base_url),
+                &scope,
+            )
+            .await
+            .unwrap();
+        for _ in 0..100 {
+            if marker.exists() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        assert_eq!(fs::read_to_string(&marker).unwrap(), "late");
+        bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
     async fn js_plugin_mounts_on_native_runtime_and_rolls_back_lifo_on_failure_and_shutdown() {
         let dir = temp_dir("lifecycle");
         let log_file = dir.join("events.log");
@@ -1720,6 +1885,119 @@ export function apply(ctx) {{
             vec!["rollback-failing", "rollback-collision", "second", "first"]
         );
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn js_web_route_raw_handler_accepts_node_streams_events_and_pipe() {
+        let dir = temp_dir("web-node-streams");
+        fs::write(
+            dir.join("stream-probe.mjs"),
+            r#"
+import { Readable } from 'node:stream';
+export const name = 'stream-probe';
+export function apply(ctx) {
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/stream-probe',
+    auth: 'none',
+    handler(req, res) {
+      res.statusCode = 206;
+      res.setHeader('content-type', 'application/octet-stream');
+      const input = Readable.from([Buffer.from('stream-'), Buffer.from('bytes')]);
+      res.once('finish', () => input.destroy());
+      input.pipe(res);
+    },
+  });
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/echo',
+    auth: 'none',
+    handler: async (req, res) => {
+      const raw = await new Promise((resolve, reject) => {
+        const chunks = [];
+        req.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+        req.once('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+        req.once('error', reject);
+      });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ raw }));
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let bridge = Arc::new(NodeJsBridge::default());
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("stream-probe", "./stream-probe.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+                &EvalScope::new().with_service("webServer", json!({})),
+            )
+            .await
+            .unwrap();
+        assert_eq!(activation.web_route_captures.len(), 2);
+        let stream_capture = activation
+            .web_route_captures
+            .iter()
+            .find(|capture| capture.path == "/stream-probe")
+            .expect("stream route capture");
+        assert!(!stream_capture.resource_style);
+        let stream_response = bridge
+            .invoke_web_route(
+                &stream_capture.callback_id,
+                JsWebRouteRequest {
+                    method: "GET".to_owned(),
+                    url: "http://127.0.0.1/stream-probe".to_owned(),
+                    headers: Vec::new(),
+                    body_base64: None,
+                    peer: None,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(stream_response.status, 206);
+        assert_eq!(
+            stream_response.body_base64.as_deref(),
+            Some("c3RyZWFtLWJ5dGVz")
+        );
+        assert!(
+            stream_response
+                .headers
+                .iter()
+                .any(|(name, value)| name == "content-type" && value == "application/octet-stream")
+        );
+
+        let echo_capture = activation
+            .web_route_captures
+            .iter()
+            .find(|capture| capture.path == "/echo")
+            .expect("echo route capture");
+        let echo_response = bridge
+            .invoke_web_route(
+                &echo_capture.callback_id,
+                JsWebRouteRequest {
+                    method: "POST".to_owned(),
+                    url: "http://127.0.0.1/echo".to_owned(),
+                    headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+                    body_base64: Some("eyJvayI6dHJ1ZX0=".to_owned()),
+                    peer: None,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(echo_response.status, 200);
+        let echo_body = base64::engine::general_purpose::STANDARD
+            .decode(echo_response.body_base64.expect("echo body"))
+            .unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&echo_body).unwrap(),
+            json!({ "raw": "{\"ok\":true}" })
+        );
+
+        bridge.shutdown().await.unwrap();
         let _ = fs::remove_dir_all(&dir);
     }
 

@@ -2111,6 +2111,17 @@ impl TurnCompositionServices {
     }
 }
 
+/// Whether this exact turn reached its durable terminal record. The oracle
+/// reports a live `agent/error` before attempting the terminal append; a later
+/// committed `turn/end` therefore supersedes the live failure, while a missing
+/// terminal means the driver failure is still the authoritative outcome.
+fn has_durable_turn_end(agent: &Agent, turn: u64) -> bool {
+    agent.events().iter().rev().any(|event| {
+        event.kind.as_str() == "turn/end"
+            && event.data.get("turn").and_then(Value::as_u64) == Some(turn)
+    })
+}
+
 /// React-loop-equivalent turn composer attached to one live Agent. It consumes
 /// the durable inbox, opens the live phase seam, drives `AgentLoop`, and loops
 /// honestly while queued input remains.
@@ -2265,18 +2276,19 @@ impl AgentTurnComposer {
                     reason: CancelCause::User | CancelCause::Parent,
                 }) => {}
                 Ok(TurnEndReason::Aborted { .. }) => return,
-                Ok(TurnEndReason::Error { error }) => {
-                    *self
-                        .last_error
-                        .lock()
-                        .expect("composer error lock poisoned") = Some(error.to_string());
+                Ok(TurnEndReason::Error { .. }) => {
+                    // A durable error terminal is the product-visible outcome,
+                    // not an untracked driver failure. The headless runner maps
+                    // that terminal exactly instead of rejecting the run.
                     return;
                 }
                 Err(error) => {
-                    *self
-                        .last_error
-                        .lock()
-                        .expect("composer error lock poisoned") = Some(error.to_string());
+                    if !has_durable_turn_end(&self.agent, turn) {
+                        *self
+                            .last_error
+                            .lock()
+                            .expect("composer error lock poisoned") = Some(error.to_string());
+                    }
                     return;
                 }
             }
