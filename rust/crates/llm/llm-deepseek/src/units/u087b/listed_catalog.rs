@@ -92,10 +92,10 @@ fn layered(model: &DeepSeekCatalogModel, layer: &ModelOverride) -> DeepSeekCatal
     if let Some(max_tokens) = layer.max_tokens {
         merged.max_tokens = Some(max_tokens);
     }
+    // The oracle's spread applies even an empty list; validation then rejects
+    // the merge, so an empty override never inherits silently.
     if let Some(input_modalities) = &layer.input_modalities {
-        if !input_modalities.is_empty() {
-            merged.input_modalities = Some(input_modalities.clone());
-        }
+        merged.input_modalities = Some(input_modalities.clone());
     }
     if let Some(image_pixel_budget) = layer.image_pixel_budget {
         merged.image_pixel_budget = Some(image_pixel_budget);
@@ -328,9 +328,17 @@ pub fn resolve_listed_catalog(input: &ListedCatalogInput<'_>) -> Result<ListedCa
         };
     if input.listing.is_none() {
         let mut resolution = Vec::new();
+        let mut seen = HashSet::new();
         for model in input.supported {
             let merged = with_override(model, &mut override_errors);
             validate_merged_model(&merged)?;
+            // `resolveModels` rejects duplicate ids across the whole catalog in input order.
+            if !seen.insert(merged.id.clone()) {
+                return Err(format!(
+                    "llm-deepseek: duplicate catalog model \"{}\"",
+                    merged.id
+                ));
+            }
             resolution.push(resolve_entry_defaults(merged));
         }
         return Ok(ListedCatalog {
@@ -397,15 +405,28 @@ pub fn resolve_listed_catalog(input: &ListedCatalogInput<'_>) -> Result<ListedCa
         }
     }
     let mut resolution = Vec::new();
+    let mut seen = HashSet::new();
+    let mut push_resolved = |merged: DeepSeekCatalogModel,
+                             resolution: &mut Vec<DeepSeekCatalogModel>|
+     -> Result<(), String> {
+        validate_merged_model(&merged)?;
+        // `resolveModels` rejects duplicate ids across the whole catalog in input order.
+        if !seen.insert(merged.id.clone()) {
+            return Err(format!(
+                "llm-deepseek: duplicate catalog model \"{}\"",
+                merged.id
+            ));
+        }
+        resolution.push(resolve_entry_defaults(merged));
+        Ok(())
+    };
     for model in &offered {
-        validate_merged_model(model)?;
-        resolution.push(resolve_entry_defaults(model.clone()));
+        push_resolved(model.clone(), &mut resolution)?;
     }
     for model in input.supported {
         if !offered_ids.contains(model.id.as_str()) {
             let merged = with_override(model, &mut override_errors);
-            validate_merged_model(&merged)?;
-            resolution.push(resolve_entry_defaults(merged));
+            push_resolved(merged, &mut resolution)?;
         }
     }
     let offered: Vec<DeepSeekCatalogModel> =
@@ -455,5 +476,133 @@ pub fn refuse_listed_model(
             ),
             "MODEL_UNSUPPORTED",
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u087b::listing::{ListedFacts, ListingEntry};
+    use crate::units::u087b::types::DeepSeekCatalogModel;
+
+    fn model(id: &str) -> DeepSeekCatalogModel {
+        DeepSeekCatalogModel {
+            id: id.into(),
+            name: None,
+            description: None,
+            context_window: None,
+            max_tokens: None,
+            input_modalities: None,
+            image_pixel_budget: None,
+            image_target_bytes: None,
+            system_prompt_update: None,
+            tool_update: None,
+        }
+    }
+
+    fn facts() -> ListedFacts {
+        ListedFacts {
+            input_modalities: vec![ModelModality::Text],
+            context_window: None,
+            max_output_tokens: None,
+            system_prompt_update: None,
+            tool_update: None,
+        }
+    }
+
+    fn entry(id: &str) -> ListingEntry {
+        ListingEntry {
+            id: id.into(),
+            name: None,
+            requirement: ClientRequirement::None,
+            capabilities: ListedCapabilities::usable(facts()),
+            badge: None,
+        }
+    }
+
+    /// `resolveModels` rejects duplicate ids across the whole catalog, in input order.
+    #[test]
+    fn duplicate_supported_ids_fail_resolution() {
+        let input = ListedCatalogInput {
+            listing: None,
+            supported: &[model("a"), model("a")],
+            overrides: &HashMap::new(),
+            route_max_tokens: 256_000,
+            client_version: "1.0.0",
+        };
+        let error = resolve_listed_catalog(&input).unwrap_err();
+        assert_eq!(error, "llm-deepseek: duplicate catalog model \"a\"");
+    }
+
+    /// Duplicate rows inside `supported` enter the resolution behind the
+    /// offered entries when the listing does not offer them; the oracle's
+    /// `resolveModels` rejects the duplicate.
+    #[test]
+    fn duplicate_ids_fail_with_listing() {
+        let listing = vec![entry("a")];
+        let input = ListedCatalogInput {
+            listing: Some(&listing),
+            supported: &[model("a"), model("b"), model("b")],
+            overrides: &HashMap::new(),
+            route_max_tokens: 256_000,
+            client_version: "1.0.0",
+        };
+        let error = resolve_listed_catalog(&input).unwrap_err();
+        assert_eq!(error, "llm-deepseek: duplicate catalog model \"b\"");
+    }
+
+    /// The oracle's spread applies even an empty `inputModalities` override;
+    /// validation then rejects the merge and the override does not apply.
+    #[test]
+    fn empty_modalities_override_is_rejected_not_inherited() {
+        let mut overrides = HashMap::new();
+        overrides.insert(
+            "a".to_owned(),
+            ModelOverride {
+                input_modalities: Some(vec![]),
+                name: Some("renamed".into()),
+                ..ModelOverride::default()
+            },
+        );
+        let input = ListedCatalogInput {
+            listing: None,
+            supported: &[model("a")],
+            overrides: &overrides,
+            route_max_tokens: 256_000,
+            client_version: "1.0.0",
+        };
+        let catalog = resolve_listed_catalog(&input).expect("resolution");
+        assert_eq!(catalog.override_errors.len(), 1);
+        assert!(
+            catalog.override_errors[0].contains("inputModalities must not be empty"),
+            "got: {}",
+            catalog.override_errors[0]
+        );
+        // The whole override is rejected: the name does not apply either.
+        assert_eq!(catalog.resolution[0].name, None);
+    }
+
+    /// An upgrade-required refusal names the required and current versions.
+    #[test]
+    fn refusal_messages_are_oracle_exact() {
+        let error = refuse_listed_model(
+            "deepseek-v9",
+            Some(&CatalogRefusal::UpgradeRequired {
+                required_version: "2.0.0".into(),
+            }),
+            "1.2.3",
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.failure.message,
+            "DeepSeek model \"deepseek-v9\" requires DeepSeek Harness 2.0.0 or later; current version is 1.2.3"
+        );
+        assert_eq!(error.failure.code, "CLIENT_UPGRADE_REQUIRED");
+        let error = refuse_listed_model("deepseek-v9", Some(&CatalogRefusal::Unsupported), "1.2.3").unwrap_err();
+        assert_eq!(
+            error.failure.message,
+            "DeepSeek model \"deepseek-v9\" is not supported by DeepSeek Harness; current version is 1.2.3"
+        );
+        assert_eq!(error.failure.code, "MODEL_UNSUPPORTED");
     }
 }

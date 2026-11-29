@@ -1889,6 +1889,7 @@ dependencies = [
  "dsh-settings-settings",
  "dsh-subprocess-subprocess",
  "dsh-util-atomic-write",
+ "dsh-util-package-manifest",
  "dsh-vendor-include",
  "dsh-vendor-loader",
  "futures",
@@ -2233,8 +2234,10 @@ dependencies = [
  "dsh-session-session-persistence-jsonl",
  "dsh-session-session-projection",
  "dsh-session-session-title",
+ "dsh-subprocess-subprocess-local",
  "dsh-ui-prelude",
  "dsh-util-native-command",
+ "dsh-util-package-manifest",
  "dsh-util-ripgrep",
  "dsh-workspace-workspace",
  "futures",
@@ -3577,6 +3580,7 @@ name = "dsh-connector-tencent-meeting"
 version = "0.0.0"
 dependencies = [
  "dsh-prelude",
+ "dsh-util-package-manifest",
  "hex",
  "serde",
  "serde_json",
@@ -4333,6 +4337,7 @@ name = "dsh-experimental-skill-badge"
 version = "0.0.0"
 dependencies = [
  "dsh-prelude",
+ "dsh-util-package-manifest",
 ]
 
 [[package]]
@@ -4846,6 +4851,7 @@ dependencies = [
  "dsh-host-webserver",
  "dsh-prelude",
  "dsh-util-byte-queue",
+ "dsh-util-package-manifest",
  "futures",
  "getrandom 0.4.3",
  "hyper",
@@ -6139,6 +6145,7 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "dsh-prelude",
+ "dsh-util-package-manifest",
  "thiserror 2.0.21",
  "tokio",
  "tracing",

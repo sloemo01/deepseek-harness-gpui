@@ -181,15 +181,12 @@ impl canonical_runtime::LlmAdapter for DeepSeekRouteAdapter {
                 "NO_ADAPTER",
             ));
         }
+        // The oracle's `resolveModel` connects for the listing-bearing
+        // generation but does not admit: catalog refusals gate generation in
+        // `stream` and `prepareCall`, not metadata resolution.
         let connection = (self.dependencies.connect)(signal)
             .await
             .map_err(|error| canonical_error(&error))?;
-        refuse_listed_model(
-            model,
-            connection.catalog.refusals.get(model),
-            &self.dependencies.client_version,
-        )
-        .map_err(|error| canonical_error(&error))?;
         canonical_resolved_info(model_info(&connection.protocol, provider, model))
     }
 
@@ -198,8 +195,10 @@ impl canonical_runtime::LlmAdapter for DeepSeekRouteAdapter {
         let dependencies = self.dependencies.clone();
         let template = self.template.clone();
         Box::pin(stream! {
-            let signal = options.signal.clone();
-            let connection = match (dependencies.connect)(signal).await {
+            // The oracle's `stream` admits and generates against the synchronous
+            // `options()` snapshot; only `resolveModel` and `prepareCall` await
+            // `connect()`, so a listing refresh never blocks or gates this path.
+            let connection = match (dependencies.options)() {
                 Ok(connection) => connection,
                 Err(error) => {
                     yield Err(canonical_error(&error));

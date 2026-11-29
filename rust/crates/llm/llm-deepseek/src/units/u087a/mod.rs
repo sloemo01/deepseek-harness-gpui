@@ -63,7 +63,9 @@ pub fn official_catalog() -> Vec<DeepSeekModelSpec> {
             id: "deepseek-v4-pro".into(),
             display_name: "DeepSeek-V4-Pro".into(),
             description: Some("Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.".into()),
-            image: true,
+            // The oracle catalog declares no inputModalities for V4 Pro, which
+            // resolves to text-only; only Flash declares the image modality.
+            image: false,
         },
     ]
 }
@@ -1476,7 +1478,12 @@ impl LlmAdapter for DeepSeekAdapter {
             }
         };
         if !response.status().is_success() {
+            // The oracle classifies through `providerError` on the parsed
+            // envelope: provider type/code fields, quota and context-window
+            // message analysis, request identity, and Retry-After all survive;
+            // a non-JSON gateway body leaves the HTTP status authoritative.
             let status = response.status();
+            let headers = response.headers().clone();
             let text = tokio::select! {
                 text = response.text() => text.unwrap_or_default(),
                 _ = wait_cancellation(options.signal.clone()) => {
@@ -1488,22 +1495,13 @@ impl LlmAdapter for DeepSeekAdapter {
                     );
                 }
             };
-            let code = match status.as_u16() {
-                401 | 403 => "AUTH",
-                429 => "RATE_LIMIT",
-                400 => "INVALID_REQUEST",
-                500..=599 => "SERVER",
-                _ => "TRANSPORT",
-            };
-            return Err(map_request_error(
-                LlmError::new(
-                    format!("DeepSeek request failed with HTTP {status}: {text}"),
-                    code,
-                )
-                .status(f64::from(status.as_u16())),
-                &on_request_error,
-            )
-            .await);
+            let raw: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+            let failure = crate::units::u087b::transport::provider_error(
+                &raw,
+                Some(status.as_u16()),
+                Some(&headers),
+            );
+            return Err(map_request_error(failure, &on_request_error).await);
         }
         let cancellation = options.signal.clone();
         let mut byte_stream = response.bytes_stream();
@@ -1885,12 +1883,18 @@ mod tests {
         assert_eq!(models.len(), 2);
         assert_eq!(models[0].id, "deepseek-flash");
         assert_eq!(models[1].id, "deepseek-v4-pro");
-        assert!(
-            models.iter().all(
-                |model| model.input_modalities.as_ref().is_some_and(
-                    |modalities| modalities.contains(&canonical_types::ModelModality::Image)
-                )
-            )
+        // Oracle catalog rows: Flash declares text and image; V4 Pro declares
+        // no inputModalities, which resolves to text-only.
+        assert_eq!(
+            models[0].input_modalities,
+            Some(vec![
+                canonical_types::ModelModality::Text,
+                canonical_types::ModelModality::Image,
+            ])
+        );
+        assert_eq!(
+            models[1].input_modalities,
+            Some(vec![canonical_types::ModelModality::Text])
         );
     }
 
