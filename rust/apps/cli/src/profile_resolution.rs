@@ -66,9 +66,18 @@ pub fn prepare_profile_resolution(
         .collect();
     let resolution_loader = write_resolution_loader(home, &resolution)?;
     let mut bridge_config = bridge_config_with_loader(Some(&resolution_loader));
+    // Oracle rule: a `!!js` config expression resolves packages through
+    // `createRequire` anchored in the tree that declared the entry. Product
+    // plugins are declared by the installation tree, so absent a materialized
+    // payload root the correct anchor is the installation anchor itself —
+    // resolution from `node_modules/@deepseek-ai/dsh/package.json` walks
+    // directly into the installation's `node_modules`. Anchoring at the
+    // profile directory (the previous fallback) cannot resolve installation
+    // packages because Node never descends into a sibling installation tree.
     bridge_config.config_eval_anchor = materialized
         .as_ref()
-        .map(|payload| payload.root.join("package.json"));
+        .map(|payload| payload.root.join("package.json"))
+        .or_else(|| Some(install_anchor.clone()));
     let bridge = Arc::new(NodeJsBridge::new(bridge_config));
     registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
         install_directory: install_directory.to_path_buf(),
