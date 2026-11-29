@@ -563,15 +563,30 @@ impl Agent {
         TurnBoundaryProjection::from_events(&self.inner.session.events())
     }
 
-    /// `agent.model.current()` — the detached model choice for the next step:
-    /// recorded pending selection, then the last recorded request, then the
-    /// live options route fallback.
-    pub fn model_current(&self) -> Option<crate::units::u031b::ModelSelection> {
+    fn model_selection_projection(&self) -> crate::units::u031b::ModelSelectionProjectionState {
         let mut projection = crate::units::u031b::ModelSelectionProjectionState::default();
         for event in self.inner.session.events() {
             projection.apply(&event);
         }
-        projection.current(&self.options())
+        projection
+    }
+
+    /// `agent.model.current()` — the detached model choice for the next step:
+    /// recorded pending selection, then the last recorded request, then the
+    /// live options route fallback.
+    pub fn model_current(&self) -> Option<crate::units::u031b::ModelSelection> {
+        self.model_selection_projection().current(&self.options())
+    }
+
+    /// Whether `agent.model.select()` must append a durable record. Equality
+    /// with an options-only fallback does not suppress the record; equality
+    /// with a recorded pending/last-used selection does, exactly as the oracle.
+    pub fn model_selection_record_needed(
+        &self,
+        selection: &crate::units::u031b::ModelSelection,
+    ) -> bool {
+        self.model_selection_projection()
+            .selection_record_needed(selection)
     }
 
     /// The current lifecycle state: `running` while turn-driving owns the
@@ -1889,8 +1904,16 @@ mod model_selection_tests {
             },
         )
         .unwrap();
-        // Live options supply the route before any recording.
+        // Live options supply the route before any recording, but they never
+        // suppress an explicit durable selection record.
         assert_eq!(agent.model_current().unwrap().model, "deepseek-chat");
+        assert!(
+            agent.model_selection_record_needed(&crate::units::u031b::ModelSelection {
+                provider: "deepseek".into(),
+                model: "deepseek-chat".into(),
+                reasoning_effort: None,
+            })
+        );
         agent
             .append_event(
                 "model/selection",
@@ -1898,5 +1921,12 @@ mod model_selection_tests {
             )
             .unwrap();
         assert_eq!(agent.model_current().unwrap().model, "deepseek-reasoner");
+        assert!(
+            !agent.model_selection_record_needed(&crate::units::u031b::ModelSelection {
+                provider: "deepseek".into(),
+                model: "deepseek-reasoner".into(),
+                reasoning_effort: None,
+            })
+        );
     }
 }

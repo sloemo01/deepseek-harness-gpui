@@ -5839,6 +5839,7 @@ dependencies = [
  "anyhow",
  "dsh-cordis",
  "dsh-core",
+ "dsh-core-agent",
  "dsh-core-session",
  "dsh-experimental-timeline",
  "dsh-llm-token-meter",
