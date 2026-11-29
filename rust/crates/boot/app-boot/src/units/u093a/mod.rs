@@ -478,6 +478,21 @@ mod boot_tests {
             .runtime
             .get::<ToolRegistry>("tools")
             .expect("tools service");
+        let bash = tools
+            .definitions(None)
+            .into_iter()
+            .find(|tool| tool.name == "bash")
+            .expect("registered Bash tool");
+        assert!(!bash.parameters.contains_key("additionalProperties"));
+        let properties = &bash.parameters["properties"];
+        assert_eq!(
+            properties["timeoutMs"]["description"],
+            "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed."
+        );
+        assert_eq!(
+            properties["run_in_background"]["description"],
+            "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies."
+        );
         let result = tools
             .execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
                 "background-call",
