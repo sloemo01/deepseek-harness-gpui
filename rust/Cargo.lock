@@ -4773,6 +4773,7 @@ dependencies = [
  "dsh-host-open-in-app",
  "dsh-prelude",
  "dsh-ui-prelude",
+ "dsh-util-text-search",
  "dsh-workspace-workspace",
  "futures",
  "gpui",

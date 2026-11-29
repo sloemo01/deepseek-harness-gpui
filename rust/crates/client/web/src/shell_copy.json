@@ -529,6 +529,26 @@
       "de": "Dieses Modell liefert keine Argumentationsaufwandsstufen.",
       "ru": "Эта модель не обеспечивает обоснования уровней усилий.",
       "pt": "Este modelo não fornece níveis de esforço de raciocínio."
+    },
+    "command.label": {
+      "en": "Model",
+      "zh": "模型",
+      "ja": "モデル",
+      "es": "modelo",
+      "fr": "Modèle",
+      "de": "Modell",
+      "ru": "Модель",
+      "pt": "Modelo"
+    },
+    "command.description": {
+      "en": "Select the model for this conversation",
+      "zh": "选择本会话使用的模型",
+      "ja": "この会話で使用するモデルを選択",
+      "es": "Selecciona el modelo para esta conversación",
+      "fr": "Sélectionnez le modèle pour cette conversation",
+      "de": "Wählen Sie das Modell für diese Unterhaltung",
+      "ru": "Выберите модель для этого разговора",
+      "pt": "Selecione o modelo para esta conversa"
     }
   },
   "permission.access": {
@@ -4085,6 +4105,110 @@
       "de": "Der Planmodus konnte nicht beendet werden",
       "ru": "Не удалось выйти из режима планирования.",
       "pt": "Falha ao sair do modo de plano"
+    }
+  },
+  "skill": {
+    "menu.userOnly": {
+      "en": "user-only",
+      "zh": "仅用户",
+      "ja": "ユーザー専用",
+      "es": "solo usuario",
+      "fr": "utilisateur uniquement",
+      "de": "Nur für Benutzer",
+      "ru": "только для пользователей",
+      "pt": "somente usuário"
+    }
+  },
+  "slash.menu": {
+    "skill": {
+      "en": "Skills",
+      "zh": "技能",
+      "ja": "スキル",
+      "es": "Habilidades",
+      "fr": "Compétences",
+      "de": "Fähigkeiten",
+      "ru": "Навыки",
+      "pt": "Habilidades"
+    },
+    "loading": {
+      "en": "Loading…",
+      "zh": "正在加载…",
+      "ja": "読み込み中…",
+      "es": "Cargando…",
+      "fr": "Chargement…",
+      "de": "Laden…",
+      "ru": "Загрузка…",
+      "pt": "Carregando…"
+    },
+    "drill.aria": {
+      "en": "Browse folder",
+      "zh": "进入目录",
+      "ja": "フォルダを参照",
+      "es": "Explorar carpeta",
+      "fr": "Parcourir le dossier",
+      "de": "Ordner durchsuchen",
+      "ru": "Просмотреть папку",
+      "pt": "Navegar na pasta"
+    },
+    "drill.hint": {
+      "en": "Browse folder",
+      "zh": "进入目录",
+      "ja": "フォルダを参照",
+      "es": "Explorar carpeta",
+      "fr": "Parcourir le dossier",
+      "de": "Ordner durchsuchen",
+      "ru": "Просмотреть папку",
+      "pt": "Navegar na pasta"
+    },
+    "drill.key": {
+      "en": "Tab",
+      "zh": "Tab",
+      "ja": "Tab",
+      "es": "Pestaña",
+      "fr": "Onglet",
+      "de": "Tab",
+      "ru": "Вкладка",
+      "pt": "Guia"
+    },
+    "crumbs.aria": {
+      "en": "Folder navigation",
+      "zh": "目录导航",
+      "ja": "フォルダナビゲーション",
+      "es": "Navegación de carpetas",
+      "fr": "Navigation dans les dossiers",
+      "de": "Ordnernavigation",
+      "ru": "Навигация по папкам",
+      "pt": "Navegação de pastas"
+    },
+    "suggestions.aria": {
+      "en": "Trigger suggestions",
+      "zh": "触发候选建议",
+      "ja": "候補を表示",
+      "es": "Sugerencias de activación",
+      "fr": "Suggestions de déclenchement",
+      "de": "Trigger-Vorschläge",
+      "ru": "Триггерные предложения",
+      "pt": "Sugestões de acionamento"
+    },
+    "command": {
+      "en": "Commands",
+      "zh": "指令",
+      "ja": "コマンド",
+      "es": "Comandos",
+      "fr": "Commandes",
+      "de": "Befehle",
+      "ru": "Команды",
+      "pt": "Comandos"
+    },
+    "subagent": {
+      "en": "Subagents",
+      "zh": "子智能体",
+      "ja": "サブエージェント",
+      "es": "Subagentes",
+      "fr": "Sous-agents",
+      "de": "Subagenten",
+      "ru": "Субагенты",
+      "pt": "Subagentes"
     }
   }
 }

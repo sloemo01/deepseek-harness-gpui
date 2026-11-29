@@ -678,6 +678,16 @@ enum BrowserAttachmentState {
     Failed(String),
 }
 
+/// Clipboard payload and visual face of one atomic composer reference chip.
+/// Only inserted rows are remembered; typed plain text stays plain text, as in
+/// the oracle. The vector is session-local and strictly bounded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ComposerReferenceToken {
+    token: String,
+    label: String,
+    appearance: &'static str,
+}
+
 #[derive(Clone, Debug)]
 struct BrowserAttachment {
     id: String,
@@ -687,6 +697,7 @@ struct BrowserAttachment {
     preview_url: Option<String>,
     receipt_id: Option<String>,
     state: BrowserAttachmentState,
+    progress: u8,
     retry_file: Option<web_sys::File>,
 }
 
@@ -707,6 +718,17 @@ struct ComposerMenuItem {
 struct SlashCommandDescriptor {
     name: String,
     description: String,
+    has_input: bool,
+    hint: Option<String>,
+}
+
+/// Host-published user-invocable skill row (`skills/list`). Skills deliberately
+/// stay plain-text slash references: the Host pre-step boundary owns expansion.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SkillDescriptor {
+    name: String,
+    description: String,
+    model_invocable: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1040,6 +1062,9 @@ struct ShellState {
     draft: RwSignal<String>,
     attachments: RwSignal<Vec<BrowserAttachment>>,
     composer_menu: RwSignal<Option<ComposerTriggerMenu>>,
+    composer_reference_tokens: RwSignal<Vec<ComposerReferenceToken>>,
+    /// Active leading-input command claim `(canonical execute token, shown draft token)`.
+    composer_command_claim: RwSignal<Option<(String, String, Option<String>)>>,
     composer_menu_generation: RwSignal<u64>,
     /// `(session id, rows)` of the host command catalog once `commands/list`
     /// answered for that session; `None` until the first answer arrives.
@@ -1047,6 +1072,11 @@ struct ShellState {
     /// Session identities whose catalog fetch already ran (answered or not);
     /// bounds the lazy fetch to one attempt per session.
     command_catalog_attempted: RwSignal<Vec<String>>,
+    /// `(session id, rows)` of the host skill catalog once `skills/list`
+    /// answered for that session; `None` until the first answer arrives.
+    skill_catalog: RwSignal<Option<(String, Vec<SkillDescriptor>)>>,
+    /// Session identities whose skill fetch already ran (answered or not).
+    skill_catalog_attempted: RwSignal<Vec<String>>,
     workspaces: RwSignal<Vec<WorkspaceRow>>,
     selected_workspace: RwSignal<Option<String>>,
     workspace_expansion: RwSignal<Vec<(String, bool)>>,
@@ -3284,6 +3314,134 @@ fn select_session(state: ShellState, session_id: String) {
     spawn_session_follow(state, session_id);
 }
 
+fn clear_composer_text(state: ShellState) {
+    state.composer_reference_tokens.set(Vec::new());
+    state.composer_command_claim.set(None);
+    state.draft.set(String::new());
+    state.composer_menu.set(None);
+    if let Some(element) = composer_input_element() {
+        element.set_text_content(Some(""));
+    }
+}
+
+/// Execute one Host command through the same `commands/execute` admission
+/// boundary as the oracle. `None` means the line named no host command.
+async fn execute_slash_command(
+    state: ShellState,
+    session_id: String,
+    line: String,
+    attachments: Vec<Value>,
+) -> bool {
+    let result = unary_call(
+        "commands/execute",
+        json!({"agentId": session_id, "line": line, "submittedAttachments": attachments}),
+    )
+    .await;
+    match result {
+        Ok(value) if !value.is_null() => {
+            let failed = value
+                .get("result")
+                .and_then(|result| result.get("kind"))
+                .and_then(Value::as_str)
+                == Some("error");
+            if failed {
+                let text = value
+                    .get("result")
+                    .and_then(|result| result.get("text"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("Command failed");
+                state.notice.set(Some(text.to_owned()));
+                false
+            } else {
+                clear_composer_text(state);
+                clear_ready_composer_attachments(state);
+                state.notice.set(None);
+                refresh_sessions(state).await;
+                refresh_transcript(state).await;
+                true
+            }
+        }
+        Ok(_) => {
+            state
+                .notice
+                .set(Some("Unknown or unavailable slash command".to_owned()));
+            false
+        }
+        Err(error) => {
+            state.notice.set(Some(format!("Command failed: {error}")));
+            false
+        }
+    }
+}
+
+fn insert_composer_reference(state: ShellState, item: ComposerMenuItem) {
+    let token = item.insert.trim_end().to_owned();
+    if token.is_empty() {
+        return;
+    }
+    state.composer_reference_tokens.update(|rows| {
+        rows.retain(|row| row.token != token);
+        rows.push(ComposerReferenceToken {
+            token: token.clone(),
+            label: item.label.clone(),
+            appearance: item.kind,
+        });
+        rows.truncate(64);
+    });
+    replace_composer_trigger(state, format!("{token} "));
+}
+
+fn activate_composer_menu_item(state: ShellState, item: ComposerMenuItem) {
+    match item.action {
+        "pick-file" => {
+            replace_composer_trigger(state, String::new());
+            click_composer_file_input();
+        }
+        "open-model" => {
+            replace_composer_trigger(state, String::new());
+            open_menu(state, "model");
+        }
+        "open-permission" => {
+            replace_composer_trigger(state, String::new());
+            open_menu(state, "permission");
+        }
+        "claim" => {
+            let canonical = format!("/{} ", item.name);
+            let shown = item.insert.clone();
+            let hint = session_command_catalog(state)
+                .and_then(|rows| rows.into_iter().find(|row| row.name == item.name))
+                .and_then(|row| row.hint);
+            state
+                .composer_command_claim
+                .set(Some((canonical, shown.clone(), hint)));
+            replace_composer_trigger(state, shown);
+        }
+        "execute" => {
+            replace_composer_trigger(state, String::new());
+            if let Some(session_id) = state.session_id.get_untracked() {
+                wasm_bindgen_futures::spawn_local(async move {
+                    let _ = execute_slash_command(
+                        state,
+                        session_id,
+                        format!("/{}", item.name),
+                        Vec::new(),
+                    )
+                    .await;
+                });
+            }
+        }
+        _ if item.insert.starts_with('@') => insert_composer_reference(state, item),
+        _ => replace_composer_trigger(state, item.insert),
+    }
+}
+
+fn line_matches_claim(line: &str, token: &str) -> bool {
+    line == token
+        || line
+            .strip_prefix(token)
+            .is_some_and(|rest| rest.starts_with(char::is_whitespace))
+}
+
 async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
     let text = state.draft.get_untracked().trim().to_owned();
     // Oracle useNewSession: the first prompt materializes the draft session.
@@ -3319,6 +3477,97 @@ async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
             "conversation:attachment.pending",
         )));
         return;
+    }
+    if text.starts_with('/') {
+        if let Some((canonical, shown, _hint)) = state.composer_command_claim.get_untracked() {
+            let shown_prefix = shown.trim_end().to_owned();
+            let matches_claim = line_matches_claim(&text, &shown_prefix)
+                || line_matches_claim(&text, canonical.trim_end());
+            if matches_claim {
+                state.sending.set(true);
+                let prefix_len = if line_matches_claim(&text, &shown_prefix) {
+                    shown_prefix.len()
+                } else {
+                    canonical.trim_end().len()
+                };
+                let args = text[prefix_len.min(text.len())..].trim_start().to_owned();
+                let submitted = attachments
+                    .iter()
+                    .filter_map(|row| row.receipt_id.clone())
+                    .map(|receipt_id| json!({"type":"file","receiptId":receipt_id}))
+                    .collect::<Vec<_>>();
+                let settled = execute_slash_command(
+                    state,
+                    session_id.clone(),
+                    format!("{canonical}{args}"),
+                    submitted,
+                )
+                .await;
+                state.sending.set(false);
+                let _ = settled;
+                return;
+            }
+            state.composer_command_claim.set(None);
+        }
+        let line = text.clone();
+        let token = line.split_whitespace().next().unwrap_or_default();
+        let bare = token.len() == line.len();
+        if bare && token == "/model" {
+            clear_composer_text(state);
+            open_menu(state, "model");
+            return;
+        }
+        if bare && token == "/permission" {
+            clear_composer_text(state);
+            open_menu(state, "permission");
+            return;
+        }
+        let command_name = token.trim_start_matches('/');
+        let command = session_command_catalog(state)
+            .unwrap_or_else(|| {
+                [
+                    "goal",
+                    "plan",
+                    "feedback",
+                    "compact",
+                    "permission",
+                    "export",
+                ]
+                .into_iter()
+                .map(|name| SlashCommandDescriptor {
+                    name: name.to_owned(),
+                    description: String::new(),
+                    has_input: matches!(name, "goal" | "plan" | "feedback"),
+                    hint: None,
+                })
+                .collect()
+            })
+            .into_iter()
+            .find(|row| row.name == command_name);
+        if let Some(command) = command {
+            if command.has_input {
+                // Oracle Enter on a host input command is the claim transition,
+                // never direct execution. A second Enter submits through the
+                // claim's canonical execute line.
+                let canonical = format!("/{} ", command.name);
+                state.composer_command_claim.set(Some((
+                    canonical,
+                    format!("{token} "),
+                    command.hint.clone(),
+                )));
+                state.composer_menu.set(None);
+                set_composer_text(state, text);
+                return;
+            }
+            if bare {
+                state.sending.set(true);
+                let settled =
+                    execute_slash_command(state, session_id.clone(), line, Vec::new()).await;
+                state.sending.set(false);
+                let _ = settled;
+                return;
+            }
+        }
     }
     state.sending.set(true);
     let running = current_session_running(state);
@@ -4702,6 +4951,23 @@ fn install_menu_lifecycle(state: ShellState) {
     });
     let _ = document.add_event_listener_with_callback("click", click.as_ref().unchecked_ref());
     click.forget();
+    // Oracle MenuView outside dismissal listens at pointerdown and deliberately
+    // ignores every point inside the composer card; this keeps composer focus
+    // semantics intact while outside presses close before the click resolves.
+    let pointer_state = state;
+    let pointer = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+        let inside_composer = event
+            .target()
+            .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+            .and_then(|element| element.closest("[data-composer-card]").ok().flatten())
+            .is_some();
+        if !inside_composer {
+            pointer_state.composer_menu.set(None);
+        }
+    });
+    let _ =
+        document.add_event_listener_with_callback("pointerdown", pointer.as_ref().unchecked_ref());
+    pointer.forget();
     let key_state = state;
     let last_escape = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
     let keydown =
@@ -4744,12 +5010,17 @@ fn install_menu_lifecycle(state: ShellState) {
 }
 
 fn spawn_permission_select(state: ShellState, preset: String) {
+    // Oracle PermissionSelect never calls a direct preset mutation endpoint from
+    // the composer: it submits the user-visible `/permission <preset>` host
+    // command so the Host command admission path owns execution.
     state.current_permission.set(preset.clone());
     if let Some(session_id) = state.session_id.get_untracked() {
         wasm_bindgen_futures::spawn_local(async move {
-            let _ = unary_call(
-                "permissionPresets/set",
-                json!({"request":{"sessionId":session_id,"preset":preset}}),
+            let _ = execute_slash_command(
+                state,
+                session_id,
+                format!("/permission {preset}"),
+                Vec::new(),
             )
             .await;
         });
@@ -6982,12 +7253,161 @@ fn cap_composer_text(text: String) -> String {
     text[..end].to_owned()
 }
 
+fn append_composer_reference_chip(
+    document: &web_sys::Document,
+    element: &web_sys::HtmlElement,
+    row: &ComposerReferenceToken,
+) {
+    let Ok(chip) = document.create_element("span") else {
+        return;
+    };
+    chip.set_attribute(
+        "class",
+        &format!("cr-reference cr-chip cr-{}", row.appearance),
+    )
+    .ok();
+    chip.set_attribute("contenteditable", "false").ok();
+    chip.set_attribute("data-composer-reference", &row.token)
+        .ok();
+    chip.set_attribute("title", &row.label).ok();
+    if let Ok(label) = document.create_element("span") {
+        label.set_attribute("class", "cr-label").ok();
+        label.set_text_content(Some(&row.label));
+        chip.append_child(&label).ok();
+    }
+    element.append_child(&chip).ok();
+}
+
+fn append_composer_command_chip(
+    document: &web_sys::Document,
+    element: &web_sys::HtmlElement,
+    token: &str,
+) {
+    let Ok(chip) = document.create_element("span") else {
+        return;
+    };
+    chip.set_attribute("class", "cr-reference cr-chip cr-command")
+        .ok();
+    chip.set_attribute("contenteditable", "false").ok();
+    chip.set_attribute("data-composer-command", token).ok();
+    if let Ok(label) = document.create_element("span") {
+        label.set_attribute("class", "cr-label").ok();
+        label.set_text_content(Some(token));
+        chip.append_child(&label).ok();
+    }
+    element.append_child(&chip).ok();
+}
+
+/// Render the logical draft as text plus atomic reference chips. The logical
+/// payload remains the oracle clipboard text; only the DecoratorNode-like
+/// visual occurrence is special DOM. Reconstructing bounded chip occurrences is
+/// intentional because contenteditable cannot otherwise expose atomic deletion
+/// and screen-reader boundaries in plain WASM DOM.
+fn render_composer_draft(state: ShellState, element: &web_sys::HtmlElement, text: &str) {
+    let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+        return;
+    };
+    element.set_text_content(Some(""));
+    let mut tokens = state.composer_reference_tokens.get_untracked();
+    tokens.retain(|row| !row.token.is_empty() && text.contains(&row.token));
+    tokens.sort_by_key(|row| std::cmp::Reverse(row.token.len()));
+    let mut cursor = 0usize;
+    if let Some((_canonical, shown, _hint)) = state.composer_command_claim.get_untracked() {
+        let token = shown.trim_end();
+        if !token.is_empty() && text.starts_with(token) {
+            append_composer_command_chip(&document, element, token);
+            cursor = token.len();
+        }
+    }
+    while cursor < text.len() {
+        let mut found: Option<(usize, ComposerReferenceToken)> = None;
+        for row in &tokens {
+            if let Some(relative) = text[cursor..].find(&row.token) {
+                let at = cursor + relative;
+                if found.as_ref().is_none_or(|(best, _)| at < *best) {
+                    found = Some((at, row.clone()));
+                }
+            }
+        }
+        let Some((at, row)) = found else {
+            break;
+        };
+        if at > cursor {
+            let text_node = document.create_text_node(&text[cursor..at]);
+            element.append_child(&text_node).ok();
+        }
+        append_composer_reference_chip(&document, element, &row);
+        cursor = at + row.token.len();
+    }
+    if cursor < text.len() {
+        let text_node = document.create_text_node(&text[cursor..]);
+        element.append_child(&text_node).ok();
+    }
+}
+
 fn set_composer_text(state: ShellState, text: String) {
     let text = cap_composer_text(text);
     state.draft.set(text.clone());
     if let Some(element) = composer_input_element() {
-        element.set_text_content(Some(&text));
+        render_composer_draft(state, &element, &text);
+        let _ = element.focus();
+        if let Some(selection) = web_sys::window()
+            .and_then(|window| window.get_selection().ok())
+            .flatten()
+        {
+            if let Some(Ok(range)) = web_sys::window()
+                .and_then(|window| window.document())
+                .map(|document| document.create_range())
+            {
+                range.select_node_contents(&element).ok();
+                range.collapse_with_to_start(false);
+                selection.remove_all_ranges().ok();
+                selection.add_range(&range).ok();
+            }
+        }
     }
+}
+
+/// Serialize the editor DOM back to logical clipboard text: atomic reference
+/// chips contribute their `data-composer-reference` payload, never their short
+/// display label. This is the browser equivalent of the oracle node's
+/// `clipboardText` export.
+fn append_serialized_composer_node(node: &web_sys::Node, out: &mut String) {
+    if node.node_type() == web_sys::Node::TEXT_NODE {
+        out.push_str(&node.text_content().unwrap_or_default());
+        return;
+    }
+    if let Some(element) = node.dyn_ref::<web_sys::Element>() {
+        if let Some(command) = element.get_attribute("data-composer-command") {
+            out.push_str(&command);
+            return;
+        }
+        if let Some(reference) = element.get_attribute("data-composer-reference") {
+            out.push_str(&reference);
+            return;
+        }
+        if element.tag_name().eq_ignore_ascii_case("BR") {
+            out.push('\n');
+            return;
+        }
+    }
+    let children = node.child_nodes();
+    for index in 0..children.length() {
+        if let Some(child) = children.item(index) {
+            append_serialized_composer_node(&child, out);
+        }
+    }
+    if let Some(element) = node.dyn_ref::<web_sys::Element>() {
+        if matches!(element.tag_name().as_str(), "DIV" | "P") {
+            out.push('\n');
+        }
+    }
+}
+
+fn composer_dom_text(element: &web_sys::HtmlElement) -> String {
+    let mut out = String::new();
+    append_serialized_composer_node(&element.clone().unchecked_into::<web_sys::Node>(), &mut out);
+    out.trim_end_matches('\n').to_owned()
 }
 
 fn composer_trigger_at_end(draft: &str) -> Option<(char, String, usize)> {
@@ -7062,51 +7482,58 @@ fn slash_query_matches(query: &str, name: &str, label: &str) -> bool {
 
 /// One catalog row in oracle candidate shape: built-in rows take the localized
 /// client face, every other row keeps its catalog description and spells its
-/// own name.
+/// own name. Input-bearing host commands insert their claim token; bare host
+/// commands execute directly, while client popup decorations keep their own actions.
 fn slash_catalog_row(descriptor: &SlashCommandDescriptor, locale: &str) -> ComposerMenuItem {
     let builtin = SLASH_BUILTIN_KINDS
         .iter()
         .any(|(name, _)| *name == descriptor.name);
-    if builtin {
-        let label = copy_value(locale, &format!("command:label.{}", descriptor.name));
-        let description = copy_value(locale, &format!("command:description.{}", descriptor.name));
-        let token = copy_value(locale, &format!("command:token.{}", descriptor.name));
-        return ComposerMenuItem {
-            name: descriptor.name.clone(),
-            label,
-            description,
-            insert: format!("/{token} "),
-            section: None,
-            kind: SLASH_BUILTIN_KINDS
+    let (label, description, token, kind) = if builtin {
+        (
+            copy_value(locale, &format!("command:label.{}", descriptor.name)),
+            copy_value(locale, &format!("command:description.{}", descriptor.name)),
+            copy_value(locale, &format!("command:token.{}", descriptor.name)),
+            SLASH_BUILTIN_KINDS
                 .iter()
                 .find(|(name, _)| *name == descriptor.name)
                 .map(|(_, kind)| *kind)
                 .unwrap_or("command"),
-            action: "insert",
-        };
-    }
+        )
+    } else {
+        (
+            descriptor.name.clone(),
+            descriptor.description.clone(),
+            descriptor.name.clone(),
+            "none",
+        )
+    };
+    let action = if descriptor.name == "permission" {
+        "open-permission"
+    } else if descriptor.has_input {
+        "claim"
+    } else {
+        "execute"
+    };
     ComposerMenuItem {
         name: descriptor.name.clone(),
-        label: descriptor.name.clone(),
-        description: descriptor.description.clone(),
-        insert: format!("/{} ", descriptor.name),
+        label,
+        description,
+        insert: format!("/{token} "),
         section: None,
-        kind: "command",
-        action: "insert",
+        kind,
+        action,
     }
 }
 
-/// Oracle `candidates()` + `sectionRows()`: the file contribution row, then
-/// the host catalog rows in catalog order; an empty query arranges the Add
-/// and Commands sections in usage order with unlisted rows closing Commands,
-/// a typed query ranks fuzzy matches without sections. Without a host answer
-/// the static built-in spelling stands in for the catalog so the menu keeps
-/// its exact shape (documented degradation: the oracle would surface the
-/// catalog failure instead).
+/// Oracle `candidates()` + `sectionRows()`: the file and model client
+/// contributions plus the host command catalog, followed by the independent
+/// skill source. An empty query arranges command rows in their Add/Commands
+/// sections; typed queries use the shared fuzzy filter over names and labels.
 fn slash_menu_items(
     query: &str,
     locale: &str,
     catalog: Option<&[SlashCommandDescriptor]>,
+    skills: Option<&[SkillDescriptor]>,
 ) -> Vec<ComposerMenuItem> {
     let query = query.to_lowercase();
     let static_fallback = [
@@ -7121,6 +7548,8 @@ fn slash_menu_items(
     .map(|name| SlashCommandDescriptor {
         name: name.to_owned(),
         description: copy_value(locale, &format!("command:description.{name}")),
+        has_input: matches!(name, "goal" | "plan" | "feedback"),
+        hint: None,
     })
     .collect::<Vec<_>>();
     let descriptors = catalog.unwrap_or(static_fallback.as_slice());
@@ -7144,8 +7573,49 @@ fn slash_menu_items(
         }
         rows.push(row);
     }
+    // `/model` is a client contribution in the oracle, never a host catalog row.
+    let model_label = copy_value(locale, "model:command.label");
+    if query.is_empty() || slash_query_matches(&query, "model", &model_label) {
+        rows.push(ComposerMenuItem {
+            name: "model".to_owned(),
+            label: model_label,
+            description: copy_value(locale, "model:command.description"),
+            insert: String::new(),
+            section: None,
+            kind: "model",
+            action: "open-model",
+        });
+    }
     if query.is_empty() {
         rows = slash_sectioned_rows(rows, locale);
+    }
+    let mut first_skill = true;
+    for skill in skills.unwrap_or(&[]) {
+        if !query.is_empty() && fuzzy_match_score(&query, &skill.name.to_lowercase()).is_none() {
+            continue;
+        }
+        let mut description = skill.description.clone();
+        if !skill.model_invocable {
+            description = format!(
+                "{} · {}",
+                copy_value(locale, "skill:menu.userOnly"),
+                description
+            );
+        }
+        rows.push(ComposerMenuItem {
+            name: skill.name.clone(),
+            label: skill.name.clone(),
+            description,
+            insert: format!("/{} ", skill.name),
+            section: if first_skill {
+                Some(copy_value(locale, "slash.menu:skill"))
+            } else {
+                None
+            },
+            kind: "none",
+            action: "insert",
+        });
+        first_skill = false;
     }
     rows.truncate(MAX_COMPOSER_MENU_ITEMS);
     rows
@@ -7206,6 +7676,7 @@ fn parse_command_catalog(value: &Value) -> Vec<SlashCommandDescriptor> {
             if name.is_empty() {
                 return None;
             }
+            let input = row.get("input");
             Some(SlashCommandDescriptor {
                 name,
                 description: row
@@ -7213,10 +7684,102 @@ fn parse_command_catalog(value: &Value) -> Vec<SlashCommandDescriptor> {
                     .and_then(Value::as_str)
                     .unwrap_or_default()
                     .to_owned(),
+                has_input: input.is_some(),
+                hint: input
+                    .and_then(|input| input.get("hint"))
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
             })
         })
         .take(MAX_COMPOSER_MENU_ITEMS * 4)
         .collect()
+}
+
+/// Parse the host `skills/list` answer into bounded user-invocable rows.
+fn parse_skill_catalog(value: &Value) -> Vec<SkillDescriptor> {
+    value
+        .get("skills")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|row| {
+            let name = row.get("name").and_then(Value::as_str)?.to_owned();
+            if name.is_empty() {
+                return None;
+            }
+            Some(SkillDescriptor {
+                name,
+                description: row
+                    .get("description")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                model_invocable: row
+                    .get("modelInvocable")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true),
+            })
+        })
+        .take(MAX_COMPOSER_MENU_ITEMS * 4)
+        .collect()
+}
+
+async fn load_skill_catalog(state: ShellState, session_id: String) {
+    let result = unary_call("skills/list", json!({"sessionId": session_id.clone()})).await;
+    if state.session_id.get_untracked().as_deref() != Some(session_id.as_str()) {
+        return;
+    }
+    if let Ok(value) = result {
+        state
+            .skill_catalog
+            .set(Some((session_id, parse_skill_catalog(&value))));
+        if state
+            .composer_menu
+            .get_untracked()
+            .is_some_and(|menu| menu.trigger == '/')
+        {
+            state.composer_menu.update(|menu| {
+                if let Some(menu) = menu {
+                    let catalog = state.command_catalog.get_untracked().map(|(_, rows)| rows);
+                    let skills = state.skill_catalog.get_untracked().map(|(_, rows)| rows);
+                    menu.items = slash_menu_items(
+                        &menu.query,
+                        &state.locale.get_untracked(),
+                        catalog.as_deref(),
+                        skills.as_deref(),
+                    );
+                    if menu.highlight >= menu.items.len() {
+                        menu.highlight = menu.items.len().saturating_sub(1);
+                    }
+                }
+            });
+        }
+    }
+}
+
+fn ensure_skill_catalog(state: ShellState, session_id: String) {
+    if state
+        .skill_catalog_attempted
+        .get_untracked()
+        .iter()
+        .any(|id| id == &session_id)
+    {
+        return;
+    }
+    state.skill_catalog_attempted.update(|ids| {
+        if ids.len() < MAX_SESSION_ROWS {
+            ids.push(session_id.clone());
+        }
+    });
+    wasm_bindgen_futures::spawn_local(load_skill_catalog(state, session_id));
+}
+
+fn session_skill_catalog(state: ShellState) -> Option<Vec<SkillDescriptor>> {
+    let session_id = state.session_id.get_untracked()?;
+    state
+        .skill_catalog
+        .get_untracked()
+        .and_then(|(owner, rows)| (owner == session_id).then_some(rows))
 }
 
 /// Fetch the per-session host command catalog once per session identity; the
@@ -7241,10 +7804,12 @@ async fn load_command_catalog(state: ShellState, session_id: String) {
             state.composer_menu.update(|menu| {
                 if let Some(menu) = menu {
                     let catalog = state.command_catalog.get_untracked().map(|(_, rows)| rows);
+                    let skills = state.skill_catalog.get_untracked().map(|(_, rows)| rows);
                     menu.items = slash_menu_items(
                         &menu.query,
                         &state.locale.get_untracked(),
                         catalog.as_deref(),
+                        skills.as_deref(),
                     );
                     if menu.highlight >= menu.items.len() {
                         menu.highlight = menu.items.len().saturating_sub(1);
@@ -7284,10 +7849,17 @@ fn session_command_catalog(state: ShellState) -> Option<Vec<SlashCommandDescript
 
 fn open_slash_menu(state: ShellState, start: usize, query: String) {
     if let Some(session_id) = state.session_id.get_untracked() {
-        ensure_command_catalog(state, session_id);
+        ensure_command_catalog(state, session_id.clone());
+        ensure_skill_catalog(state, session_id);
     }
     let catalog = session_command_catalog(state);
-    let items = slash_menu_items(&query, &state.locale.get_untracked(), catalog.as_deref());
+    let skills = session_skill_catalog(state);
+    let items = slash_menu_items(
+        &query,
+        &state.locale.get_untracked(),
+        catalog.as_deref(),
+        skills.as_deref(),
+    );
     state
         .composer_menu
         .set((!items.is_empty()).then(|| ComposerTriggerMenu {
@@ -7621,6 +8193,13 @@ async fn upload_composer_file(
     image: bool,
 ) {
     let Some(session_id) = state.session_id.get_untracked() else {
+        state.attachments.update(|rows| {
+            if let Some(row) = rows.iter_mut().find(|row| row.id == attachment_id) {
+                row.state = BrowserAttachmentState::Failed(
+                    "File upload requires a connected session".to_owned(),
+                );
+            }
+        });
         return;
     };
     let name = file.name();
@@ -7643,18 +8222,87 @@ async fn upload_composer_file(
             percent_encoding::utf8_percent_encode(&name, percent_encoding::NON_ALPHANUMERIC)
         ));
     }
-    let result = Request::post(&format!("/api/session/uploadFileBinary?{query}"))
-        .header("content-type", "application/octet-stream")
-        .body(file)
-        .map_err(|error| error.to_string());
-    let result = match result {
-        Ok(request) => match request.send().await {
-            Ok(response) => response.text().await.map_err(|error| error.to_string()),
-            Err(error) => Err(error.to_string()),
-        },
-        Err(error) => Err(error),
+    let bytes = match wasm_bindgen_futures::JsFuture::from(file.array_buffer()).await {
+        Ok(bytes) => js_sys::Uint8Array::new(&bytes),
+        Err(error) => {
+            state.attachments.update(|rows| {
+                if let Some(row) = rows.iter_mut().find(|row| row.id == attachment_id) {
+                    row.state = BrowserAttachmentState::Failed(
+                        format!("File read failed: {error:?}")
+                            .chars()
+                            .take(240)
+                            .collect(),
+                    );
+                }
+            });
+            return;
+        }
     };
-    let parsed = result.and_then(|body| {
+    let result: Result<String, String> = async {
+        let xhr = web_sys::XmlHttpRequest::new().map_err(|error| format!("{error:?}"))?;
+        xhr.open_with_async(
+            "POST",
+            &format!("/api/session/uploadFileBinary?{query}"),
+            true,
+        )
+        .map_err(|error| format!("{error:?}"))?;
+        xhr.set_request_header("content-type", "application/octet-stream")
+            .map_err(|error| format!("{error:?}"))?;
+        let (sender, receiver) = futures::channel::oneshot::channel::<Result<String, String>>();
+        let sender = std::rc::Rc::new(std::cell::RefCell::new(Some(sender)));
+        let complete_sender = sender.clone();
+        let xhr_for_load = xhr.clone();
+        let load = wasm_bindgen::closure::Closure::once(move |_event: web_sys::Event| {
+            let status = xhr_for_load.status().unwrap_or(0);
+            let body = xhr_for_load
+                .response_text()
+                .unwrap_or_default()
+                .unwrap_or_default();
+            if let Some(sender) = complete_sender.borrow_mut().take() {
+                let _ = sender.send(if (200..300).contains(&status) {
+                    Ok(body)
+                } else {
+                    Err(format!("HTTP {status}"))
+                });
+            }
+        });
+        xhr.set_onload(Some(load.as_ref().unchecked_ref()));
+        load.forget();
+        let error_sender = sender.clone();
+        let error = wasm_bindgen::closure::Closure::once(move |_event: web_sys::Event| {
+            if let Some(sender) = error_sender.borrow_mut().take() {
+                let _ = sender.send(Err("File upload failed".to_owned()));
+            }
+        });
+        xhr.set_onerror(Some(error.as_ref().unchecked_ref()));
+        error.forget();
+        if let Ok(upload) = xhr.upload() {
+            let progress_state = state;
+            let progress_id = attachment_id.clone();
+            let progress = wasm_bindgen::closure::Closure::wrap(Box::new(
+                move |event: web_sys::ProgressEvent| {
+                    if event.length_computable() && event.total() > 0.0 {
+                        let value = ((event.loaded() / event.total()) * 100.0).round() as u8;
+                        progress_state.attachments.update(|rows| {
+                            if let Some(row) = rows.iter_mut().find(|row| row.id == progress_id) {
+                                row.progress = value.min(99);
+                            }
+                        });
+                    }
+                },
+            ) as Box<dyn FnMut(_)>);
+            upload.set_onprogress(Some(progress.as_ref().unchecked_ref()));
+            progress.forget();
+        }
+        let byte_vec = bytes.to_vec();
+        xhr.send_with_opt_u8_array(Some(&byte_vec))
+            .map_err(|error| format!("{error:?}"))?;
+        receiver
+            .await
+            .map_err(|_| "upload observer dropped".to_owned())?
+    }
+    .await
+    .and_then(|body| {
         let envelope: Value = serde_json::from_str(&body).map_err(|error| error.to_string())?;
         if envelope.get("ok").and_then(Value::as_bool) == Some(true) {
             envelope
@@ -7674,10 +8322,11 @@ async fn upload_composer_file(
     });
     state.attachments.update(|rows| {
         if let Some(row) = rows.iter_mut().find(|row| row.id == attachment_id) {
-            match parsed {
+            match result {
                 Ok(receipt) => {
                     row.receipt_id = Some(receipt);
                     row.state = BrowserAttachmentState::Ready;
+                    row.progress = 100;
                 }
                 Err(error) => {
                     row.state = BrowserAttachmentState::Failed(error.chars().take(240).collect())
@@ -7686,7 +8335,6 @@ async fn upload_composer_file(
         }
     });
 }
-
 fn retry_composer_attachment(state: ShellState, attachment_id: String) {
     let file = state
         .attachments
@@ -7704,6 +8352,7 @@ fn retry_composer_attachment(state: ShellState, attachment_id: String) {
     state.attachments.update(|rows| {
         if let Some(row) = rows.iter_mut().find(|row| row.id == attachment_id) {
             row.state = BrowserAttachmentState::Uploading;
+            row.progress = 0;
         }
     });
     wasm_bindgen_futures::spawn_local(upload_composer_file(state, attachment_id, file, image));
@@ -7736,6 +8385,7 @@ fn intake_composer_files(state: ShellState, files: web_sys::FileList) {
                 preview_url,
                 receipt_id: None,
                 state: BrowserAttachmentState::Uploading,
+                progress: 0,
                 retry_file: Some(file.clone()),
             })
         });
@@ -7819,7 +8469,10 @@ fn ComposerAttachments(state: ShellState) -> impl IntoView {
           view! { <div class=if row.image { "ca-item ca-imageCard" } else { "ca-item ca-fileCard" } data-attachment-id=id.clone() data-state=if uploading { "uploading" } else if failed { "error" } else { "ready" }>
             {row.image.then(|| row.preview_url.clone().map(|url| view! { <img class="ca-image" src=url alt=row.name.clone()/> }))}
             {(!row.image).then(|| view! { <div class="ca-fileBody"><span class="ca-fileIcon">{file_icon(28)}</span><span class="ca-fileText"><strong>{row.name.clone()}</strong><small>{move || if uploading { copy_value(&locale.get(), "conversation:file.uploading") } else if failed { copy_value(&locale.get(), "conversation:file.uploadFailed") } else { file_meta_text(&file_name, file_size) }}</small></span></div> })}
-            {uploading.then(|| view! { <span class="ca-progress" aria-hidden="true"></span> })}
+            {uploading.then(|| {
+              let upload_name = row.name.clone();
+              view! { <progress class="ca-progress" max="100" value=row.progress aria-label=move || attachment_copy(&locale.get(), "conversation:file.uploading", &upload_name)></progress> }
+            })}
             {failed.then(|| {
               let retry_id = id.clone();
               let retry_name = row.name.clone();
@@ -7833,32 +8486,46 @@ fn ComposerAttachments(state: ShellState) -> impl IntoView {
     }
 }
 
+fn scroll_composer_menu_selection() {
+    wasm_bindgen_futures::spawn_local(async move {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.query_selector(".it-rowSelected").ok().flatten())
+        {
+            let options = web_sys::ScrollIntoViewOptions::new();
+            options.set_block(web_sys::ScrollLogicalPosition::Nearest);
+            element.scroll_into_view_with_scroll_into_view_options(&options);
+        }
+    });
+}
+
 #[component]
 fn ComposerInputMenu(state: ShellState) -> impl IntoView {
     view! {
       <Show when=move || state.composer_menu.get().is_some()>
         <div class="it-root" data-input-trigger-menu>{move || state.composer_menu.get().map(|menu| {
           let active_id = menu.items.get(menu.highlight).map(|row| format!("composer-menu-{}", row.name));
-          view! { <div class="it-viewport" role="listbox" aria-activedescendant=active_id>
+          view! { <div class="it-viewport" role="listbox" aria-label=copy_value(&state.locale.get(), "slash.menu:suggestions.aria") aria-activedescendant=active_id>
             {menu.pending.then(|| view! { <div class="it-row it-pending"><span class="it-title">{copy_value(&state.locale.get(), "slash.menu:loading")}</span></div> })}
             {menu.items.iter().enumerate().map(|(index, row)| {
               let item = row.clone();
               let selected = index == menu.highlight;
-              view! { <button type="button" id=format!("composer-menu-{}", item.name) class=if selected { "it-row it-rowSelected" } else { "it-row" } role="option" aria-selected=selected.to_string() on:mouseenter=move |_| state.composer_menu.update(|current| {
-                if let Some(current) = current { current.highlight = index; }
-              }) on:mousedown=move |event| {
-                event.prevent_default();
-                if item.action == "pick-file" {
-                  replace_composer_trigger(state, String::new());
-                  click_composer_file_input();
-                } else {
-                  replace_composer_trigger(state, item.insert.clone());
-                }
-              }>
-                {(index == 0 || menu.items.get(index - 1).and_then(|previous| previous.section.clone()) != item.section).then(|| item.section.clone().map(|section| view! { <span class="it-section">{section}</span> }))}
-                <span class=format!("it-icon it-icon-{}", item.kind)>{if item.kind == "folder" { folder_icon(16).into_any() } else if item.kind == "session" { new_chat_icon(16).into_any() } else if item.kind == "file" { paperclip_icon(16).into_any() } else if item.kind == "goal" { gauge_icon(16).into_any() } else if item.kind == "plan" { plan_file_icon(16).into_any() } else if item.kind == "feedback" { paper_plane_icon(16).into_any() } else if item.kind == "compact" { compact_icon(16).into_any() } else if item.kind == "permission" { workspace_write_icon(16).into_any() } else if item.kind == "export" { download_icon(16).into_any() } else { plus_icon(16).into_any() }}</span>
-                <span class="it-text"><span class="it-title">{item.label.clone()}</span><span class="it-alias">{item.name.clone()}</span><span class="it-description">{item.description.clone()}</span></span>
-              </button> }
+              view! { <>
+                {(index == 0 || menu.items.get(index - 1).and_then(|previous| previous.section.clone()) != item.section).then(|| item.section.clone().map(|section| view! { <div class="it-sectionTitle" role="presentation">{section}</div> }))}
+                <button type="button" id=format!("composer-menu-{}", item.name) class=if selected { "it-row it-rowSelected" } else { "it-row" } role="option" aria-selected=selected.to_string() on:mousemove=move |_| state.composer_menu.update(|current| {
+                  if let Some(current) = current { current.highlight = index; }
+                }) on:mousedown=move |event| {
+                  event.prevent_default();
+                  activate_composer_menu_item(state, item.clone());
+                }>
+                  {(item.kind != "none").then(|| view! { <span class=format!("it-icon it-icon-{}", item.kind)>{if item.kind == "folder" { folder_icon(14).into_any() } else if item.kind == "session" { new_chat_icon(14).into_any() } else if item.kind == "file" { paperclip_icon(14).into_any() } else if item.kind == "goal" { gauge_icon(14).into_any() } else if item.kind == "plan" { plan_file_icon(14).into_any() } else if item.kind == "feedback" { paper_plane_icon(14).into_any() } else if item.kind == "compact" { compact_icon(14).into_any() } else if item.kind == "permission" { workspace_write_icon(14).into_any() } else if item.kind == "export" { download_icon(14).into_any() } else if item.kind == "model" { data_icon(14).into_any() } else { plus_icon(14).into_any() }}</span> })}
+                  <span class="it-title">{item.label.clone()}</span>
+                  {(item.label.to_lowercase() != item.name.to_lowercase()).then(|| view! { <span class="it-alias">{item.name.clone()}</span> })}
+                  {(!item.description.is_empty()).then(|| view! { <span class="it-description">{item.description.clone()}</span> })}
+                  {(item.kind == "folder").then(|| view! { <span class="it-trailing"><span class="it-drillHintText">{copy_value(&state.locale.get(), "slash.menu:drill.hint")}</span><kbd class="it-drillHint">{copy_value(&state.locale.get(), "slash.menu:drill.key")}</kbd><span class="it-drill" role="button" aria-label=copy_value(&state.locale.get(), "slash.menu:drill.aria")>{chevron_icon(12)}</span></span> })}
+                </button>
+              </> }
             }).collect_view()}
           </div> }
         })}</div>
@@ -7889,10 +8556,16 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
           <div class="ib-overlayAnchor"><ComposerInputMenu state=state/></div>
           <div class="ib-scroll"><div class="ib-grow">
             <ComposerAttachments state=state/>
-            <div class="ib-input" contenteditable=move || (!state.sending.get()).to_string() role="textbox" aria-multiline="true" aria-label=move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" }) data-composer-input data-placeholder=move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" }) on:input=move |event| {
+            <div class="ib-input" data-command-hint=move || {
+              let draft = state.draft.get();
+              state.composer_command_claim.get().and_then(|(_, shown, hint)| {
+                let token = shown.trim_end();
+                (draft.trim_end() == token).then(|| hint.unwrap_or_default()).filter(|hint| !hint.is_empty())
+              }).unwrap_or_default()
+            } contenteditable=move || (!state.sending.get()).to_string() role="textbox" aria-multiline="true" aria-label=move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" }) data-composer-input data-placeholder=move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" }) on:input=move |event| {
               if let Some(target) = event.target() {
                 let element: web_sys::HtmlElement = target.unchecked_into();
-                let text = if element.inner_text().is_empty() { element.text_content().unwrap_or_default() } else { element.inner_text() };
+                let text = composer_dom_text(&element);
                 let capped = cap_composer_text(text);
                 if capped.len() != element.inner_text().len() {
                   element.set_text_content(Some(&capped));
@@ -7917,19 +8590,17 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                       let len = menu.items.len();
                       if len > 0 { menu.highlight = if event.key() == "ArrowDown" { (menu.highlight + 1) % len } else { (menu.highlight + len - 1) % len }; }
                     });
+                    scroll_composer_menu_selection();
                     return;
                   }
                   "Enter" | "Tab" => {
                     event.prevent_default();
                     if let Some(item) = state.composer_menu.get_untracked().and_then(|menu| menu.items.get(menu.highlight).cloned()) {
-                      if item.action == "pick-file" {
-                        replace_composer_trigger(state, String::new());
-                        click_composer_file_input();
-                      } else if event.key() == "Tab" && item.kind == "folder" {
+                      if event.key() == "Tab" && item.kind == "folder" {
                         replace_composer_trigger(state, format!("@{}", item.name));
                         refresh_composer_menu(state);
                       } else {
-                        replace_composer_trigger(state, item.insert);
+                        activate_composer_menu_item(state, item);
                       }
                     }
                     return;
@@ -8040,6 +8711,10 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
         </div>
         <Show when=move || permission_confirmation.get().is_some()><div class="dsh-riskBackdrop"><div class="dsh-riskModal" role="dialog" aria-modal="true">
           <h2>{move || if permission_confirmation.get().as_deref() == Some("auto-review") { copy_value(&locale.get(), "permission.access:auto.confirm.title") } else { copy_value(&locale.get(), "permission.access:confirm.title") }}</h2>
+          <button type="button" class="dsh-riskClose" aria-label=move || copy_value(&locale.get(), "common:close") on:click=move |_| {
+            permission_acknowledged.set(false);
+            permission_confirmation.set(None);
+          }>{close_icon(14)}</button>
           <p>{move || if permission_confirmation.get().as_deref() == Some("auto-review") { copy_value(&locale.get(), "permission.access:auto.confirm.description") } else { copy_value(&locale.get(), "permission.access:confirm.description") }}</p>
           <label class="dsh-riskAcknowledge"><input type="checkbox" on:change=move |event| {
             if let Some(target) = event.target() { permission_acknowledged.set(target.unchecked_into::<web_sys::HtmlInputElement>().checked()); }
@@ -9947,9 +10622,13 @@ fn BrowserApp() -> impl IntoView {
         draft: RwSignal::new(String::new()),
         attachments: RwSignal::new(Vec::new()),
         composer_menu: RwSignal::new(None),
+        composer_reference_tokens: RwSignal::new(Vec::new()),
+        composer_command_claim: RwSignal::new(None),
         composer_menu_generation: RwSignal::new(0),
         command_catalog: RwSignal::new(None),
         command_catalog_attempted: RwSignal::new(Vec::new()),
+        skill_catalog: RwSignal::new(None),
+        skill_catalog_attempted: RwSignal::new(Vec::new()),
         workspaces: RwSignal::new(Vec::new()),
         selected_workspace: RwSignal::new(None),
         workspace_expansion: RwSignal::new(load_workspace_expansion()),

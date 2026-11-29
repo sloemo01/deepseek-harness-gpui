@@ -3,7 +3,7 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use dsh_prelude::{anyhow, async_trait};
+use dsh_prelude::anyhow;
 use url::Url;
 
 use super::*;
@@ -63,7 +63,6 @@ fn request(path: &str) -> StaticRequest {
 
 struct PassthroughRenderer;
 
-#[async_trait]
 impl IndexRenderer<LivePeer> for PassthroughRenderer {
     async fn render_index(&self, html: &str, _peer: &LivePeer) -> Result<String, anyhow::Error> {
         Ok(html.replace("<head>", "<head><script>window.__T__=1</script>"))
@@ -296,7 +295,6 @@ fn abort_and_peer_disposal_reject_before_index_injection() {
     let resource = dist.resource();
     let renders = AtomicUsize::new(0);
     struct CountingRenderer<'a>(&'a AtomicUsize);
-    #[async_trait]
     impl<P> IndexRenderer<P> for CountingRenderer<'_>
     where
         P: ?Sized + Sync,
