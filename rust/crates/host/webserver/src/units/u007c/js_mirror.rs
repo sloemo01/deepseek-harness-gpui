@@ -400,6 +400,10 @@ mod tests {
             // itself; its presence is what the worker's capture-projection
             // installation and the inject gate consume.
             ctx.provide("webServer", self.server.clone())?;
+            // The production composition also owns a connection service. Only
+            // its presence crosses this fixture scope; the worker installs the
+            // oracle-shaped projection used by legacy admission fences.
+            ctx.provide("connection", Arc::new(0_u8))?;
             let mirror: Arc<dyn JsWebRouteMirror> = self.mirror.clone();
             ctx.provide(
                 JS_WEB_ROUTE_MIRROR_SERVICE_KEY,
@@ -460,6 +464,19 @@ export function apply(ctx) {
     }));
     disposers.push(ctx.webServer.register({
       kind: 'exact',
+      path: '/hub/submit-events',
+      auth: 'anonymous',
+      handler: async (request, response) => {
+        let body = '';
+        request.on('data', (chunk) => { body += chunk; });
+        request.on('end', () => {
+          response.writeHead(202, { 'content-type': 'application/json' });
+          response.end(JSON.stringify({ method: request.method, echo: body }));
+        });
+      },
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
       path: '/hub/pocket-rpc',
       auth: 'anonymous',
       handler: async (request, response) => {
@@ -509,7 +526,7 @@ export function apply(ctx) {
             .with_base_url(dir.to_string_lossy().into_owned());
         runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
 
-        assert_eq!(mirror.mirrored_count(), 6);
+        assert_eq!(mirror.mirrored_count(), 7);
 
         // Exact resource route: the oracle JS closure computes the response.
         let response = server
@@ -543,6 +560,16 @@ export function apply(ctx) {
         let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
         assert_eq!(body["method"], "POST");
         assert_eq!(body["echo"], "payload-bytes");
+
+        // Event-based body readers are the same oracle stream surface: the
+        // buffered request emits data and end instead of hanging the route.
+        let response = server
+            .serve_http(read("POST", "http://x/hub/submit-events", b"event-payload"))
+            .await;
+        assert_eq!(response.status, 202);
+        let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(body["method"], "POST");
+        assert_eq!(body["echo"], "event-payload");
 
         // Byte chunks written through a raw handler keep their binary value.
         // dsh-pocket's reverse RPC route reaches this path because Fetch
@@ -595,7 +622,7 @@ export function apply(ctx) {
             dir.join("hub-fallback.mjs"),
             r#"
 export const name = 'hub-fallback-fixture';
-export const inject = ['webServer'];
+export const inject = ['webServer', 'connection'];
 export function apply(ctx) {
   ctx.webServer.registerFallback({
     auth: 'anonymous',
@@ -612,6 +639,17 @@ export function apply(ctx) {
     auth: 'required',
     handler: (_request, response, peer) => {
       response.end('raw-members-only:' + (peer?.id ?? 'missing-peer') + ':' + String(peer?.signal?.aborted));
+    },
+  });
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/hub/member-fence',
+    auth: 'required',
+    handler: (request, response) => {
+      const check = ctx.get('connection')?.requestRejection;
+      const cloned = { headers: request.headers };
+      const state = typeof check !== 'function' ? 'missing' : check(cloned) === undefined ? 'admitted' : 'rejected';
+      response.end('fence:' + state);
     },
   });
 }
@@ -654,7 +692,7 @@ export function apply(ctx) {
             .with_base_url(dir.to_string_lossy().into_owned());
         runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
 
-        assert_eq!(mirror.mirrored_count(), 3);
+        assert_eq!(mirror.mirrored_count(), 4);
 
         // Required policy admitted with a live peer reaches the JS closure.
         let response = server
@@ -671,6 +709,15 @@ export function apply(ctx) {
             .await;
         assert_eq!(response.status, 200);
         assert_eq!(response.body, b"raw-members-only:peer-fixture:false");
+
+        // Admission provenance survives the legacy plugin fence idiom that
+        // re-presents the admitted request as a ConnectionTrustRequest-shaped
+        // `{ headers }` object before re-checking it.
+        let response = server
+            .serve_http(read("GET", "http://x/hub/member-fence", &[]))
+            .await;
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, b"fence:admitted");
 
         // Unmatched paths reach the fallback seat's JS resource.
         let response = server
