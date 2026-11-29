@@ -502,6 +502,12 @@ pub struct JsWebRouteRequest {
     pub headers: Vec<(String, String)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body_base64: Option<String>,
+    /// The already-admitted web peer for this exchange. Web admission itself is
+    /// the connection admission decision, so worker-side connection projections
+    /// can answer their synchronous admission re-check without a second
+    /// cross-process round trip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peer_id: Option<String>,
 }
 
 /// One HTTP response produced by a captured route inside the bridge backend.
@@ -665,6 +671,14 @@ pub trait JsWebRouteMirror: Send + Sync {
         capture: &JsWebIndexTapCapture,
         bridge: Arc<dyn JsBridge>,
     ) -> Result<(), String>;
+
+    /// Dispose one mirrored registration by callback id. Oracle registration
+    /// effects own disposal, so post-activation topology traffic needs the same
+    /// reverse operation as initial activation mirroring.
+    fn dispose_capture(&self, callback_id: &str) -> Result<(), String> {
+        let _ = callback_id;
+        Err("web route topology disposal is unsupported".to_owned())
+    }
 }
 
 /// Sized service wrapper publishing one [`JsWebRouteMirror`] on a native
@@ -888,6 +902,13 @@ pub trait JsBridge: Send + Sync {
     /// updates. Backends without worker-originated service calls may leave this
     /// as a no-op; the node backend implements it.
     fn set_llm_topology_handler(&self, _handler: Option<Arc<dyn JsLlmTopologyHandler>>) {}
+
+    /// Install the native web-route mirror for post-activation registrations.
+    /// The bridge clone is supplied alongside the mirror so the mirror can
+    /// dispatch requests back into the same worker without a cyclic bridge
+    /// dependency inside the backend itself.
+    fn set_web_route_mirror(&self, _mirror: Arc<dyn JsWebRouteMirror>, _bridge: Arc<dyn JsBridge>) {
+    }
 
     /// Dispose any remaining activations and release backend resources.
     async fn shutdown(&self) -> Result<(), JsBridgeError>;
@@ -1240,12 +1261,17 @@ impl Plugin for JsBridgePlugin {
                     .map_err(anyhow::Error::msg)?;
             }
         }
-        if (!activation.web_route_captures.is_empty()
-            || !activation.web_index_tap_captures.is_empty()
-            || !activation.web_upgrade_captures.is_empty())
-            && let Some(mirror) =
-                ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+        if let Some(mirror) =
+            ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
         {
+            // Dynamic oracle registrations do not all occur inside activation:
+            // deferred inject callbacks and later service-binding events can
+            // register routes after the activation frame serializes. Arm the
+            // bridge-side topology sink before any post-activation worker frame
+            // can arrive; initial captures below remain atomic with activation.
+            facade
+                .bridge()
+                .set_web_route_mirror(mirror.0.clone(), facade.bridge().clone());
             for capture in &activation.web_route_captures {
                 mirror
                     .0
