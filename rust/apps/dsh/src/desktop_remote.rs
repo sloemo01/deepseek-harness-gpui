@@ -1448,7 +1448,7 @@ mod tests {
         .expect("desktop remote composition installs with volatile control");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
 
-        async fn provider_ids(state: &Arc<HostState>) -> Vec<String> {
+        async fn provider_ids(state: Arc<HostState>) -> Vec<String> {
             let answer = unary(state.clone(), "llm/listProviders", json!({})).await;
             assert_eq!(answer["result"]["ok"], true, "listProviders: {answer}");
             answer["result"]["value"]
@@ -1458,9 +1458,9 @@ mod tests {
                 .filter_map(|provider| provider["id"].as_str().map(str::to_owned))
                 .collect()
         }
-        async fn await_route(state: &Arc<HostState>, route: &str, present: bool) -> Vec<String> {
+        async fn await_route(state: Arc<HostState>, route: &str, present: bool) -> Vec<String> {
             for _ in 0..60 {
-                let ids = provider_ids(state).await;
+                let ids = provider_ids(state.clone()).await;
                 if ids.iter().any(|id| id == route) == present {
                     return ids;
                 }
@@ -1469,7 +1469,7 @@ mod tests {
             provider_ids(state).await
         }
 
-        let ids = await_route(&state, "nvidia", true).await;
+        let ids = await_route(state.clone(), "nvidia", true).await;
         assert!(
             ids.iter().any(|id| id == "nvidia"),
             "settings-configured nvidia route never registered: {ids:?}"
@@ -1486,7 +1486,7 @@ mod tests {
         // Removing the section generation drops the route live, exactly the
         // oracle's volatile semantics when the document empties.
         std::fs::write(&settings_file, json!({}).to_string()).unwrap();
-        let ids = await_route(&state, "nvidia", false).await;
+        let ids = await_route(state.clone(), "nvidia", false).await;
         assert!(
             !ids.iter().any(|id| id == "nvidia"),
             "nvidia route remains after the settings section emptied: {ids:?}"

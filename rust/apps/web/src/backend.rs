@@ -2224,6 +2224,7 @@ impl BrowserBackend {
         sink: Arc<VolatileSettingsSink>,
     ) {
         let ns = namespace.to_owned();
+        let ns_match = ns.clone();
         let state = self.settings.state.clone();
         let mut receiver = self.settings.changes.subscribe();
         let read_section = move || {
@@ -2245,7 +2246,7 @@ impl BrowserBackend {
             apply(&mut pushed);
             loop {
                 match receiver.recv().await {
-                    Ok((changed, _)) if changed == ns => apply(&mut pushed),
+                    Ok((changed, _)) if changed == ns_match => apply(&mut pushed),
                     Ok(_) => {}
                     Err(broadcast::error::RecvError::Lagged(_)) => apply(&mut pushed),
                     Err(broadcast::error::RecvError::Closed) => break,
