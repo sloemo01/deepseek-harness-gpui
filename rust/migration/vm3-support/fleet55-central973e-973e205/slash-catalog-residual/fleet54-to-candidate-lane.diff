@@ -1,0 +1,1014 @@
+diff --git a/rust/apps/dsh-gpui/Cargo.toml b/rust/apps/dsh-gpui/Cargo.toml
+index b83341eec..d67a6755d 100644
+--- a/rust/apps/dsh-gpui/Cargo.toml
++++ b/rust/apps/dsh-gpui/Cargo.toml
+@@ -15,10 +15,12 @@ dsh-client-ui-settings = { path = "../../crates/client/ui-settings" }
+ dsh-ui-prelude = { path = "../../crates/ui-prelude" }
+ dsh-prelude = { path = "../../crates/prelude" }
+ dsh-client-central-workflows = { path = "../../crates/client/central-workflows" }
+ dsh-client-ui-workflow-run = { path = "../../crates/client/ui-workflow-run" }
+ dsh-client-ui-chat = { path = "../../crates/client/ui-chat" }
++dsh-client-ui-core = { path = "../../crates/client/ui-core" }
++dsh-client-ui-user-questions = { path = "../../crates/client/ui-user-questions" }
+ dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
+ dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
+ dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+ dsh-util-text-search = { path = "../../crates/util/text-search" }
+ dsh-util-workspace-path = { path = "../../crates/util/workspace-path" }
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 7d6195230..ace45401c 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -3,10 +3,11 @@
+ mod launch;
+ mod model_picker;
+ mod models_settings;
+ mod plugin_manager;
+ mod qr;
++mod questions;
+ mod remote;
+ mod resilience;
+ mod settings_integrations;
+ mod shortcuts;
+ mod terminal;
+@@ -3196,114 +3197,10 @@ impl HostBridge {
+                 .map_err(|error| HostRpcError::transport(format!("Host task failed: {error}")))?
+         }
+         .boxed_local()
+     }
+ 
+-    /// Subscribe to the Host `$events` stream and republish each emit frame on
+-    /// the shell's local event channel. The stream reconnects with bounded
+-    /// backoff so restart/sync notices survive Host reloads.
+-    pub(crate) fn spawn_events_stream(&self, events: mpsc::Sender<HostEvent>) {
+-        let Some(backend) = self.backend.clone() else {
+-            return;
+-        };
+-        self.runtime.spawn(async move {
+-            let mut failures = 0_u32;
+-            loop {
+-                let connected: Result<(), String> = async {
+-                    let Some((_, process_backend)) = backend.host() else {
+-                        return Err("desktop backend is not ready".to_owned());
+-                    };
+-                    let process = process_backend
+-                        .process()
+-                        .ok_or_else(|| "desktop host process is not ready".to_owned())?;
+-                    let mut ready_receiver = process.ready_receiver();
+-                    let ready = ready_receiver
+-                        .wait_for(Option::is_some)
+-                        .await
+-                        .map_err(|_| "desktop host readiness channel closed".to_owned())?
+-                        .clone()
+-                        .expect("ready receiver settled")
+-                        .map_err(|error| error.to_string())?;
+-                    let request = remote::mux_request(&ready.url, &ready.authentication_cookie)
+-                        .map_err(|error| error.to_string())?;
+-                    let (socket, _) = tokio_tungstenite::connect_async(request)
+-                        .await
+-                        .map_err(|error| error.to_string())?;
+-                    let (mut writer, mut reader) = socket.split();
+-                    let open = json!({
+-                        "type": "open",
+-                        "streamId": uuid::Uuid::new_v4().to_string(),
+-                        "endpoint": "$events",
+-                        "payload": { "args": {} },
+-                    });
+-                    writer
+-                        .send(tokio_tungstenite::tungstenite::Message::Text(
+-                            open.to_string().into(),
+-                        ))
+-                        .await
+-                        .map_err(|error| error.to_string())?;
+-                    // A replacement generation cannot replay notifications missed while
+-                    // the socket was down. Ask lifecycle subscribers to reconcile their
+-                    // baseline once the new logical stream is open.
+-                    let _ = events.send(HostEvent {
+-                        method: "$events",
+-                        result: Ok(json!({
+-                            "event": "plugin-manager/changed",
+-                            "args": [{ "reason": "connection-replaced" }],
+-                        })),
+-                    });
+-                    let _ = events.send(HostEvent {
+-                        method: "$events",
+-                        result: Ok(json!({
+-                            "event": "connection/reset",
+-                            "args": [],
+-                        })),
+-                    });
+-                    while let Some(message) = reader.next().await {
+-                        let Ok(tokio_tungstenite::tungstenite::Message::Text(text)) = message
+-                        else {
+-                            continue;
+-                        };
+-                        let Ok(frame) = serde_json::from_str::<Value>(&text) else {
+-                            continue;
+-                        };
+-                        if frame.get("type").and_then(Value::as_str) != Some("item") {
+-                            continue;
+-                        }
+-                        let value = frame.get("value").cloned().unwrap_or(Value::Null);
+-                        if value.get("type").and_then(Value::as_str) != Some("emit") {
+-                            continue;
+-                        }
+-                        if events
+-                            .send(HostEvent {
+-                                method: "$events",
+-                                result: Ok(json!({
+-                                    "event": value.get("event").cloned().unwrap_or(Value::Null),
+-                                    "args": value.get("args").cloned().unwrap_or(Value::Null),
+-                                })),
+-                            })
+-                            .is_err()
+-                        {
+-                            return Err("shell event receiver closed".to_owned());
+-                        }
+-                    }
+-                    Err("Host events stream closed".to_owned())
+-                }
+-                .await;
+-                if connected
+-                    .as_ref()
+-                    .err()
+-                    .is_some_and(|error| error == "shell event receiver closed")
+-                {
+-                    break;
+-                }
+-                failures = failures.saturating_add(1).min(6);
+-                tokio::time::sleep(Duration::from_millis(250 * u64::from(failures))).await;
+-            }
+-        });
+-    }
+-
+     /// Probe the served Host index for its published boot release and report
+     /// it as a `shell/hostBootProbe` event: the decoded release JSON, null
+     /// when the Host publishes none, or an Err when the probe never read the
+     /// index (which is no evidence about the Host release at all).
+     fn spawn_boot_probe(&self, events: mpsc::Sender<HostEvent>) {
+@@ -3427,11 +3324,11 @@ fn permission_mutation_args(mutation: &PermissionMutation) -> Value {
+         json!([{ "op": "set", "path": ["defaultPreset"], "value": mutation.preset.clone() }]),
+         mutation.settings_revision,
+     )
+ }
+ 
+-async fn permission_event_generation(
++async fn host_event_generation(
+     bridge: &HostBridge,
+     events: &mpsc::Sender<HostEvent>,
+     invalidation_pending: &Arc<AtomicBool>,
+     settings_invalidation_pending: &Arc<AtomicBool>,
+ ) -> Result<(), HostRpcError> {
+@@ -3459,11 +3356,11 @@ async fn permission_event_generation(
+             })?;
+     let (mut writer, mut reader) = socket.split();
+     let stream_id = uuid::Uuid::new_v4().to_string();
+     let open = json!({
+         "type": "open",
+-        "streamId": stream_id.clone(),
++        "streamId": stream_id,
+         "endpoint": "$events",
+         "payload": { "args": {} },
+     });
+     writer
+         .send(Message::Text(open.to_string().into()))
+@@ -3487,32 +3384,65 @@ async fn permission_event_generation(
+             continue;
+         }
+         match frame.get("type").and_then(Value::as_str) {
+             Some("item") => {
+                 let value = frame.get("value").cloned().unwrap_or(Value::Null);
+-                if !ready {
+-                    if value.get("type").and_then(Value::as_str) != Some("ready") {
+-                        return Err(HostRpcError::transport(
+-                            "Remote event stream did not begin with ready",
+-                        ));
+-                    }
++                use dsh_client_ui_core::interaction::{
++                    RemoteEventDownlink, parse_remote_event_downlink,
++                };
++                let Ok(downlink) = parse_remote_event_downlink(&value) else {
++                    continue;
++                };
++                if matches!(downlink, RemoteEventDownlink::Ready { .. }) {
+                     ready = true;
++                    let _ = events.send(HostEvent {
++                        method: "questions/events",
++                        result: Ok(value),
++                    });
++                    for (name, args) in [
++                        ("plugin-manager/changed", json!([{ "reason": "connection-replaced" }])),
++                        ("connection/reset", json!([])),
++                    ] {
++                        let _ = events.send(HostEvent {
++                            method: "$events",
++                            result: Ok(json!({ "event": name, "args": args })),
++                        });
++                    }
+                     let _ = events.send(HostEvent {
+                         method: "permissionPresets/events-ready",
+                         result: Ok(Value::Null),
+                     });
+                     continue;
+                 }
+-                if value.get("type").and_then(Value::as_str) == Some("emit") {
+-                    let (method, pending) = match value.get("event").and_then(Value::as_str) {
+-                        Some("permission-presets/catalog-changed") => {
++                if !ready {
++                    return Err(HostRpcError::transport(
++                        "Remote event stream did not begin with ready",
++                    ));
++                }
++                if matches!(
++                    downlink,
++                    RemoteEventDownlink::Waterfall(_) | RemoteEventDownlink::Cancel { .. }
++                ) {
++                    let _ = events.send(HostEvent {
++                        method: "questions/events",
++                        result: Ok(value),
++                    });
++                } else if let RemoteEventDownlink::Emit { event, args } = downlink {
++                    let (method, pending) = match event.as_str() {
++                        "permission-presets/catalog-changed" => {
+                             ("permission-presets/catalog-changed", invalidation_pending)
+                         }
+-                        Some("settings/document-updated") => {
++                        "settings/document-updated" => {
+                             ("settings/document-updated", settings_invalidation_pending)
+                         }
+-                        _ => continue,
++                        _ => {
++                            let _ = events.send(HostEvent {
++                                method: "$events",
++                                result: Ok(json!({ "event": event, "args": args })),
++                            });
++                            continue;
++                        }
+                     };
+                     if !pending.swap(true, Ordering::SeqCst)
+                         && events
+                             .send(HostEvent {
+                                 method,
+@@ -3546,26 +3476,35 @@ async fn permission_event_generation(
+     Err(HostRpcError::transport(
+         "Remote event stream carrier disconnected",
+     ))
+ }
+ 
+-fn start_permission_event_listener(
++fn start_host_event_listener(
+     bridge: HostBridge,
+     events: mpsc::Sender<HostEvent>,
+     invalidation_pending: Arc<AtomicBool>,
+     settings_invalidation_pending: Arc<AtomicBool>,
+ ) {
+     let runtime = bridge.runtime.clone();
+     runtime.spawn(async move {
+         loop {
+-            let _ = permission_event_generation(
++            let _ = host_event_generation(
+                 &bridge,
+                 &events,
+                 &invalidation_pending,
+                 &settings_invalidation_pending,
+             )
+             .await;
++            if events
++                .send(HostEvent {
++                    method: "questions/events",
++                    result: Ok(Value::Null),
++                })
++                .is_err()
++            {
++                break;
++            }
+             tokio::time::sleep(Duration::from_millis(500)).await;
+         }
+     });
+ }
+ 
+@@ -4495,10 +4434,11 @@ struct HarnessShell {
+     permission_error: Option<String>,
+     permission_descriptor_error: Option<String>,
+     permission_refresh_after_pending: bool,
+     permission_invalidation_pending: Arc<AtomicBool>,
+     settings_invalidation_pending: Arc<AtomicBool>,
++    questions: questions::Questions,
+     models_store: Arc<ModelsSettingsStore>,
+     settings_account_section: Option<SettingsSectionRegistration>,
+     _browser_settings_report: BrowserActivationReport,
+     account_watch: Option<remote::NativeAccountWatch>,
+     notification_client: NotificationClient,
+@@ -5961,11 +5901,11 @@ impl HarnessShell {
+         let theme_snapshot = theme_runtime.snapshot();
+         let default_text_family = cx.theme().typography.text_family.to_string();
+         let default_code_family = cx.theme().typography.code_family.to_string();
+         let permission_invalidation_pending = Arc::new(AtomicBool::new(false));
+         let settings_invalidation_pending = Arc::new(AtomicBool::new(false));
+-        start_permission_event_listener(
++        start_host_event_listener(
+             host_bridge.clone(),
+             host_events.clone(),
+             permission_invalidation_pending.clone(),
+             settings_invalidation_pending.clone(),
+         );
+@@ -6127,10 +6067,11 @@ impl HarnessShell {
+             permission_error: None,
+             permission_descriptor_error: None,
+             permission_refresh_after_pending: false,
+             permission_invalidation_pending,
+             settings_invalidation_pending,
++            questions: questions::Questions::default(),
+             models_store,
+             settings_account_section: None,
+             _browser_settings_report: browser_settings_report,
+             models_section,
+             account_ui,
+@@ -6411,12 +6352,10 @@ impl HarnessShell {
+         this.load_open_apps(cx);
+         this.sync_workspace_watch(cx);
+         this.start_host_listener(host_rx, cx);
+         this.start_running_clock(cx);
+         this.start_account_stream(cx);
+-        this.host_bridge
+-            .spawn_events_stream(this.host_events.clone());
+         let initial_backend_state = this.runtime.read(cx).backend_state.clone();
+         this.apply_backend_state(initial_backend_state, cx);
+         this
+     }
+ 
+@@ -7134,10 +7073,16 @@ impl HarnessShell {
+         let mut text = 0usize;
+         Self::wire_json_within_budget(value, &mut nodes, &mut text).then_some((nodes, text))
+     }
+ 
+     fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
++        if event.method == "questions/events" {
++            if let Ok(value) = event.result {
++                questions::apply(self, value, cx);
++            }
++            return;
++        }
+         if event.method == "$events" {
+             if let Ok(value) = event.result {
+                 let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+                 let args = value.get("args").cloned().unwrap_or(Value::Null);
+                 if matches!(
+@@ -8926,11 +8871,14 @@ impl HarnessShell {
+     }
+ 
+     fn request_section_data(&mut self, section: &str, cx: &mut Context<Self>) {
+         match section {
+             "account" => self.refresh_account_data(cx),
+-            "models" => self.ensure_models_loaded(cx),
++            "models" => {
++                self.ensure_models_loaded(cx);
++                self.models_section.update(cx, |section, cx| section.ensure_loaded(cx));
++            }
+             "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc_named(
+                 "agentPresets/list",
+                 json!({}),
+                 self.host_events.clone(),
+             ),
+@@ -9255,10 +9203,13 @@ impl HarnessShell {
+     ) {
+         use settings_shell::Gesture as G;
+         match gesture {
+             G::Open => {
+                 self.settings_state.open();
++                if self.settings_state.active_id.as_deref() == Some("models") {
++                    self.request_section_data("models", cx);
++                }
+                 self.ensure_remote_connection_probe(cx);
+                 self.request_settings_describe(cx);
+             }
+             G::Close => {
+                 self.unmount_agent_preset_section(window, cx);
+@@ -17815,12 +17766,11 @@ impl HarnessShell {
+             section = section.child(pairing_card);
+         }
+         section
+     }
+ 
+-    fn models_settings_body(&mut self, cx: &mut Context<Self>) -> Div {
+-        self.ensure_models_loaded(cx);
++    fn models_settings_body(&mut self, _cx: &mut Context<Self>) -> Div {
+         div().w_full().child(self.models_section.clone())
+     }
+ 
+     fn general_settings_body(&mut self, cx: &mut Context<Self>) -> Div {
+         let locale = cx.global::<Catalog>().locale();
+@@ -18709,11 +18659,11 @@ impl HarnessShell {
+         hero: bool,
+         column: f32,
+         transcript: &BrowserTranscriptSnapshot,
+         _window: &mut Window,
+         cx: &mut Context<Self>,
+-    ) -> impl IntoElement {
++    ) -> gpui::AnyElement {
+         let performance_mode = self
+             .setting("ui-chat", "performanceUsage")
+             .and_then(Value::as_str)
+             .and_then(PerformanceUsageMode::parse)
+             .unwrap_or_default();
+@@ -18725,10 +18675,15 @@ impl HarnessShell {
+         let language = locale.code();
+         self.ensure_command_catalog(cx);
+         self.ensure_skill_catalog(cx);
+         self.reconcile_composer_attachment_session(cx);
+         self.sync_goal_surface(column, cx);
++        if let Some(active) = self.runtime.read(cx).active_session_id.as_ref()
++            && let Some(question) = self.questions.composer(active.as_str())
++        {
++            return question.into_any_element();
++        }
+         let composer_attachment_count = self.composer_attachments.len();
+         let composer_uploads_pending = self.composer_uploads_pending();
+         let draft = self.composer_draft_text(cx);
+         let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+         let trigger_hit = detect_trigger(
+@@ -19087,11 +19042,11 @@ impl HarnessShell {
+                     })),
+                 },
+                 cx,
+             );
+         });
+-        self.composer.clone()
++        self.composer.clone().into_any_element()
+     }
+ 
+     fn terminal_header_button(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+         let p = cx.theme().palette;
+         let label = terminal_copy(cx, "title", &[]);
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 092d8c9be..26bcb2537 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -102,11 +102,14 @@ use dsh_host_directory_picker_browse::units::u005c::{
+     DirectoryPickerBrowseCapability, DirectoryPickerErrorCode,
+ };
+ use dsh_host_directory_picker_native::units::u008c::{
+     DirectoryPickerNativeCapability, NativeDirectoryPicker,
+ };
+-use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
++use dsh_interaction_commands::units::u007c::{
++    AbortController, CommandAgent, CommandDoneEvent, CommandLogError, CommandRunEvent,
++    CommandRuntime, CommandSessionLog, CommandSubmitAttachment, ScopeKey,
++};
+ use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
+ use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+ use dsh_session_session_persistence::{
+     SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
+ };
+@@ -1829,10 +1832,15 @@ pub struct BrowserBackendOptions {
+     pub documents_directory: Option<String>,
+     pub documents_lookup_timeout: Duration,
+     pub directory_picker: DirectoryPickerBackendKind,
+     pub legacy_tools: Option<LegacyToolingConfig>,
+     pub profile_tooling: Option<ProfileTooling>,
++    pub command_runtime: Option<Arc<CommandRuntime>>,
++    pub profile_settings: Option<(
++        &'static [&'static str],
++        Arc<dyn settings_controller::SettingsFormsPort>,
++    )>,
+     /// Compose the standalone Web profile's persistent manager. Desktop Hosts
+     /// set this false and inject the booted profile's manager instead.
+     pub compose_plugin_manager: bool,
+     /// Deployment cap matching the oracle workspace-files `maxEntries` config.
+     pub workspace_file_max_entries: usize,
+@@ -1844,10 +1852,12 @@ impl Default for BrowserBackendOptions {
+             documents_directory: None,
+             documents_lookup_timeout: Duration::from_secs(10),
+             directory_picker: DirectoryPickerBackendKind::Browse,
+             legacy_tools: None,
+             profile_tooling: None,
++            command_runtime: None,
++            profile_settings: None,
+             compose_plugin_manager: true,
+             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+         }
+     }
+ }
+@@ -1856,10 +1866,57 @@ pub struct ProfileTooling {
+     pub tools: Arc<ToolRegistry>,
+     pub presets: Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>,
+     pub agents: dsh_core_agent::LiveAgentRegistry,
+ }
+ 
++struct LiveSlashCommandAgent {
++    agent: Arc<dsh_core_agent::Agent>,
++    preset: Option<ScopeKey>,
++}
++
++impl CommandAgent for LiveSlashCommandAgent {
++    fn scope_key(&self) -> ScopeKey {
++        ScopeKey::new(self.agent.id().as_str())
++    }
++
++    fn preset_scope_key(&self) -> Option<ScopeKey> {
++        self.preset.clone()
++    }
++
++    fn session_log(&self) -> Arc<dyn CommandSessionLog> {
++        Arc::new(LiveSlashCommandLog(self.agent.session()))
++    }
++}
++
++struct LiveSlashCommandLog(LiveSession);
++
++impl LiveSlashCommandLog {
++    fn append(&self, kind: &str, event: impl serde::Serialize) -> Result<(), CommandLogError> {
++        self.0
++            .append(SessionEventInput {
++                kind: kind.to_owned(),
++                data: serde_json::to_value(event).map_err(|error| CommandLogError(error.to_string()))?,
++                surface_op: None,
++                source_event_seqs: None,
++                ignorable: None,
++                time: None,
++            })
++            .map(|_| ())
++            .map_err(|error| CommandLogError(error.to_string()))
++    }
++}
++
++impl CommandSessionLog for LiveSlashCommandLog {
++    fn append_command_run(&self, event: CommandRunEvent) -> Result<(), CommandLogError> {
++        self.append("command/run", event)
++    }
++
++    fn append_command_done(&self, event: CommandDoneEvent) -> Result<(), CommandLogError> {
++        self.append("command/done", event)
++    }
++}
++
+ /// Oracle legacy-tooling composition for the command plane.
+ ///
+ /// In the TypeScript oracle the builtin tools activate as Cordis plugins
+ /// against the live runtime. In the hybrid composition they execute inside
+ /// the isolated Node compatibility worker; `entries` activate in order
+@@ -2269,10 +2326,11 @@ pub struct BrowserBackend {
+     directory_picker: ComposedDirectoryPicker,
+     documents_directory: Option<String>,
+     documents_lookup_timeout: Duration,
+     workspace_file_max_entries: usize,
+     projections: Arc<SessionProjectionRuntime>,
++    permissions: SyncMutex<Option<crate::permission_plane::PermissionPlane>>,
+     projection_tokens: SyncMutex<HashMap<String, u64>>,
+     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
+     session_create_lock: AsyncMutex<()>,
+     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+     /// Canonical slash-command registry owning the `commands/list` Remote
+@@ -2284,18 +2342,23 @@ pub struct BrowserBackend {
+     /// Late-bound profile manager. One Arc cell only; inventory is read live on
+     /// every Remote call, never cached into a second growing authority.
+     plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
+     agent_host: LiveAgentHost,
+     agent_presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>>,
++    profile_llm: Option<Arc<LlmRuntime>>,
+     default_model: AgentModelSelection,
+     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
+     model_registry: Arc<dyn LlmRegistryFacade>,
+     session_event_objects: SyncMutex<HashMap<String, (u64, CoreSessionStatusConnector)>>,
+     reading: SessionStatusService,
+     feedback_mutations: AsyncMutex<()>,
+     account: AccountBackend,
+     settings: SettingsBackend,
++    profile_settings: Option<(
++        &'static [&'static str],
++        Arc<dyn settings_controller::SettingsFormsPort>,
++    )>,
+     shortcuts: BrowserShortcutsBackend,
+     credentials: CredentialsBackend,
+     home: String,
+     cwd: String,
+     _builtin_tool_registrations: Vec<ToolRegistration>,
+@@ -2600,10 +2663,15 @@ impl BrowserBackend {
+         ));
+         let mut turn_composition = TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+             tool_registry,
+             api_key_resolver.clone(),
+         );
++        let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
++        let profile_llm = profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm"));
++        let profile_plugin_manager = profile
++            .as_ref()
++            .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
+         let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
+             let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
+             turn_composition = turn_composition.with_system_prompt(system_prompt);
+             let bridge = profile.get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY)
+                 .ok_or("web profile has no JS compatibility bridge")?;
+@@ -2648,11 +2716,14 @@ impl BrowserBackend {
+         let _ = shared.host.set(composition.host.clone());
+         let default_model_service = shared.default_model.clone();
+         let agent_host = composition.host.clone();
+         let command_port = composition.command_port.clone();
+         let plugin_manager = if options.compose_plugin_manager {
+-            Some(open_web_plugin_manager(state_root)?)
++            match profile_plugin_manager {
++                Some(manager) => Some(manager),
++                None => Some(open_web_plugin_manager(state_root)?),
++            }
+         } else {
+             None
+         };
+         let backend = Arc::new(Self {
+             workspace,
+@@ -2668,27 +2739,33 @@ impl BrowserBackend {
+             directory_picker,
+             documents_directory: options.documents_directory,
+             documents_lookup_timeout: options.documents_lookup_timeout,
+             workspace_file_max_entries: options.workspace_file_max_entries,
+             projections,
++            permissions: SyncMutex::new(None),
+             projection_tokens: SyncMutex::new(HashMap::new()),
+             projection_session_ids,
+             session_create_lock: AsyncMutex::new(()),
+             command_serving: SyncMutex::new(None),
+             skills: crate::skills::BrowserSkills::new()?,
+-            command_runtime: Arc::new(CommandRuntime::new()),
++            command_runtime: options
++                .command_runtime
++                .or(profile_commands)
++                .unwrap_or_default(),
+             plugin_manager: SyncMutex::new(plugin_manager),
+             agent_host,
+             agent_presets: live_presets,
++            profile_llm,
+             default_model,
+             default_model_service,
+             model_registry,
+             session_event_objects: SyncMutex::new(HashMap::new()),
+             reading: SessionStatusService::new(),
+             feedback_mutations: AsyncMutex::new(()),
+             account,
+             settings,
++            profile_settings: options.profile_settings,
+             shortcuts,
+             credentials,
+             home,
+             cwd,
+             _builtin_tool_registrations: builtin_tool_registrations,
+@@ -2778,10 +2855,91 @@ impl BrowserBackend {
+     /// `commands` service: one runtime every command plugin registers into.
+     pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+         self.command_runtime.clone()
+     }
+ 
++    pub fn install_session_permissions(
++        self: &Arc<Self>,
++        service: Arc<dsh_interaction_permission_presets::units::u006b::PermissionPresetService>,
++        approval: Arc<dsh_interaction_user_approval::units::u009c::ApprovalService>,
++    ) -> Result<(), String> {
++        let mut slot = self.permissions.lock().expect("permission plane poisoned");
++        if slot.is_some() {
++            return Err("session permissions already installed".into());
++        }
++        *slot = Some(crate::permission_plane::PermissionPlane::install(
++            service,
++            approval,
++            &self.projections,
++            &self.command_runtime,
++            self.agent_host.live_registry(),
++        )?);
++        Ok(())
++    }
++
++    pub fn live_permission_session(
++        &self,
++        id: &CoreSessionId,
++    ) -> Option<Arc<dyn dsh_interaction_permission_presets::units::u006b::PermissionSession>> {
++        Some(Arc::new(crate::permission_plane::LivePermissionSession::new(
++            self.runtime.materialized_session(id)?,
++            self.projections.clone(),
++        )))
++    }
++
++    fn command_preset_scope(&self, agent: &dsh_core_agent::Agent) -> Option<ScopeKey> {
++        self.agent_presets
++            .as_ref()?
++            .generation_key_for_scope(agent.scope_key().id())
++            .map(ScopeKey::preset)
++    }
++
++    async fn execute_slash_command(
++        &self,
++        agent_id: &str,
++        line: &str,
++        attachments: &[CommandSubmitAttachment],
++        invocation: &GatewayInvocation,
++    ) -> Result<Value, RemoteFailure> {
++        self.agent_host.resolve_agent(agent_id).await.map_err(|error| {
++            failure_with_details(&error.code, error.message, error.details)
++        })?;
++        let agent = self
++            .agent_host
++            .live_registry()
++            .get(&CoreSessionId::from(agent_id))
++            .ok_or_else(|| failure("session/not-found", "command target is no longer live"))?;
++        self.forward_live_session_events(agent_id);
++        let preset = self.command_preset_scope(&agent);
++        let (controller, signal) = AbortController::new();
++        let cancellation = invocation.signal.clone();
++        if cancellation.is_cancelled() {
++            controller.abort(cancellation.reason());
++        }
++        let forward = async {
++            cancellation.wait().await;
++            controller.abort(cancellation.reason());
++        };
++        let execution = self.command_runtime.execute(
++            Arc::new(LiveSlashCommandAgent { agent, preset }),
++            line,
++            attachments,
++            &signal,
++        );
++        tokio::pin!(execution);
++        let result = tokio::select! {
++            result = &mut execution => result,
++            _ = forward => execution.await,
++        };
++        encode(result.map_err(|error| {
++            failure(
++                if error.is_abort() { "gateway/cancelled" } else { "commands/execute-failed" },
++                error.message,
++            )
++        })?)
++    }
++
+     /// Stable runtime token for one session id. Tokens are never reused across
+     /// distinct sessions, so watermark cells of different sessions cannot
+     /// alias; the maps grow only with the number of distinct sessions served,
+     /// which the durable session set already bounds.
+     fn projection_token(&self, session_id: &str) -> u64 {
+@@ -4299,13 +4457,26 @@ impl BrowserBackend {
+                     .insert(id.as_str().to_owned(), cwd.clone());
+             }
+             header
+                 .validate(Some(&id))
+                 .map_err(|error| bad_request(error.to_string()))?;
++            let permission_seed = self
++                .permissions
++                .lock()
++                .expect("permission plane poisoned")
++                .as_ref()
++                .map(|plane| plane.seed(&id))
++                .transpose()
++                .map_err(|error| failure("session/create-failed", error))?
++                .unwrap_or_default()
++                .into_iter()
++                .enumerate()
++                .map(|(seq, item)| event(&item.kind, seq as u64, item.data))
++                .collect::<Result<Vec<_>, _>>()?;
+             let session = self
+                 .runtime
+-                .create_session(header.clone())
++                .create_session_with_seed(header.clone(), permission_seed, None, None)
+                 .await
+                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
+             self.runtime
+                 .flush_session(&session)
+                 .await
+@@ -4955,18 +5126,87 @@ pub fn compose_dispatcher_with_backend_and_llm(
+     default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
+ ) -> TypertGatewayDispatcher {
+     finish_dispatcher(TypertGatewayDispatcher::new(), backend, llm, default_model)
+ }
+ 
++struct ProfileSettingsRouter {
++    namespaces: &'static [&'static str],
++    live: Arc<dyn settings_controller::SettingsFormsPort>,
++    local: SettingsBackend,
++}
++
++impl ProfileSettingsRouter {
++    fn owner(&self, ns: &str) -> &dyn settings_controller::SettingsFormsPort {
++        if self.namespaces.contains(&ns) {
++            self.live.as_ref()
++        } else {
++            &self.local
++        }
++    }
++}
++
++#[async_trait]
++impl settings_controller::SettingsFormsPort for ProfileSettingsRouter {
++    fn writable(&self) -> bool {
++        self.live.writable()
++    }
++
++    fn describe_redacted(&self) -> Result<Vec<settings_controller::SettingsDescriptor>, String> {
++        let mut rows = self.local.describe_redacted()?;
++        rows.retain(|row| !self.namespaces.contains(&row.ns.as_str()));
++        rows.extend(self.live.describe_redacted()?);
++        rows.sort_by(|left, right| left.ns.cmp(&right.ns));
++        Ok(rows)
++    }
++
++    async fn update(
++        &self,
++        ns: &str,
++        patch: serde_json::Map<String, Value>,
++        expected_revision: Option<u64>,
++    ) -> Result<(), settings_controller::SettingsWriteError> {
++        self.owner(ns).update(ns, patch, expected_revision).await
++    }
++
++    async fn replace(
++        &self,
++        ns: &str,
++        section: serde_json::Map<String, Value>,
++        expected_revision: Option<u64>,
++    ) -> Result<(), settings_controller::SettingsWriteError> {
++        self.owner(ns).replace(ns, section, expected_revision).await
++    }
++
++    async fn mutate(
++        &self,
++        ns: &str,
++        ops: Vec<settings_controller::SettingsPathOpView>,
++        expected_revision: Option<u64>,
++    ) -> Result<(), settings_controller::SettingsWriteError> {
++        self.owner(ns).mutate(ns, ops, expected_revision).await
++    }
++
++    async fn prepare_document(&self) -> Result<String, String> {
++        self.live.prepare_document().await
++    }
++}
++
+ fn finish_dispatcher(
+     mut dispatcher: TypertGatewayDispatcher,
+     backend: Arc<BrowserBackend>,
+     llm: Option<Arc<LlmRuntime>>,
+     default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
+ ) -> TypertGatewayDispatcher {
+     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
+-        Arc::new(backend.settings.clone());
++        match &backend.profile_settings {
++            Some((namespaces, live)) => Arc::new(ProfileSettingsRouter {
++                namespaces,
++                live: live.clone(),
++                local: backend.settings.clone(),
++            }),
++            None => Arc::new(backend.settings.clone()),
++        };
+     let credential_provider: Arc<dyn settings_controller::CredentialProviderPort> =
+         Arc::new(backend.credentials.clone());
+     let controller = Arc::new(SettingsController::new(Arc::new(StaticServiceLocator {
+         settings: Some(settings_provider),
+         credentials: Some(credential_provider),
+@@ -5427,15 +5667,44 @@ fn finish_dispatcher(
+         let backend = backend.clone();
+         Arc::new(move |args, _invocation| {
+             let backend = backend.clone();
+             Box::pin(async move {
+                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+-                let scope = ScopeKey::new(agent_id);
+-                encode(backend.command_runtime().list(Some(&scope)))
++                let scope = ScopeKey::new(agent_id.as_str());
++                let preset = backend
++                    .agent_host
++                    .live_registry()
++                    .get(&CoreSessionId::from(agent_id.as_str()))
++                    .and_then(|agent| backend.command_preset_scope(&agent));
++                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+             })
+         })
+     });
++    register_unary_cancellable(
++        &mut dispatcher,
++        "commands",
++        "execute",
++        vec!["agentId", "line", "submittedAttachments"],
++        {
++            let backend = backend.clone();
++            Arc::new(move |args, invocation| {
++                let backend = backend.clone();
++                Box::pin(async move {
++                    if invocation.peer.principal.kind
++                        != dsh_api_gateway::units::u001::types::PrincipalKind::Owner
++                    {
++                        return Err(failure("remote-access/denied", "Command execution requires owner access"));
++                    }
++                    let id: String = decode(&args, 0, "commands/execute agentId")?;
++                    let line: String = decode(&args, 1, "commands/execute line")?;
++                    let attachments: Vec<CommandSubmitAttachment> =
++                        decode(&args, 2, "commands/execute submittedAttachments")?;
++                    backend.execute_slash_command(&id, &line, &attachments, &invocation).await
++                })
++            })
++        },
++    );
+     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+         let backend = backend.clone();
+         Arc::new(move |args, _invocation| {
+             let backend = backend.clone();
+             Box::pin(async move {
+@@ -5908,12 +6177,13 @@ fn finish_dispatcher(
+                 })
+             })
+         },
+     );
+ 
++    let settings_llm = llm.clone().or_else(|| backend.profile_llm.clone());
+     register_unary(&mut dispatcher, "llm", "listProviders", vec![], {
+-        let llm = llm.clone();
++        let llm = settings_llm.clone();
+         Arc::new(move |_args, _invocation| {
+             let llm = llm.clone();
+             Box::pin(async move {
+                 let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                 encode(llm.list_providers())
+@@ -5924,27 +6194,40 @@ fn finish_dispatcher(
+         &mut dispatcher,
+         "llm",
+         "listConfigurableProviders",
+         vec![],
+         {
+-            let llm = llm.clone();
++            let llm = settings_llm.clone();
+             Arc::new(move |_args, _invocation| {
+                 let llm = llm.clone();
+                 Box::pin(async move {
+                     let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                     encode(llm.list_configurable_providers())
+                 })
+             })
+         },
+     );
++    register_unary(&mut dispatcher, "llm", "listConfiguredModels", vec!["provider"], {
++        let llm = settings_llm.clone();
++        Arc::new(move |args, _invocation| {
++            let llm = llm.clone();
++            Box::pin(async move {
++                let provider: String = decode(&args, 0, "llm/listConfiguredModels provider")?;
++                let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
++                encode(llm.configured_models(&provider).map_err(|error| {
++                    failure("llm/catalog-unavailable", error.failure.message)
++                })?)
++            })
++        })
++    });
+     register_unary_cancellable(
+         &mut dispatcher,
+         "llm",
+         "discoverModels",
+         vec!["settingsNs", "request"],
+         {
+-            let llm = llm.clone();
++            let llm = settings_llm;
+             Arc::new(move |args, invocation| {
+                 let llm = llm.clone();
+                 Box::pin(async move {
+                     let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                     let settings_ns = args
+@@ -9692,10 +9975,27 @@ mod tests {
+                 id: provider.to_owned(),
+                 name: "Fixture provider".into(),
+             }
+         }
+ 
++        fn configured_models(
++            &self,
++            provider: &str,
++        ) -> Result<
++            Vec<dsh_llm_llm::units::u085b::types::LlmModelInfo>,
++            dsh_llm_llm::units::u085c::error::LlmError,
++        > {
++            Ok(vec![dsh_llm_llm::units::u085b::types::LlmModelInfo {
++                provider: provider.to_owned(),
++                id: "unlisted-model".into(),
++                name: "Unlisted model".into(),
++                description: None,
++                input_modalities: None,
++                badge: None,
++            }])
++        }
++
+         async fn list_models(
+             &self,
+             provider: &str,
+         ) -> Result<
+             Vec<dsh_llm_llm::units::u085b::types::LlmModelInfo>,
+@@ -9775,10 +10075,19 @@ mod tests {
+         );
+         assert_eq!(
+             first["groups"][0]["models"][0]["badge"]["tone"],
+             json!("info")
+         );
++        let configured = invoke(
++            &dispatcher,
++            "llm",
++            "listConfiguredModels",
++            json!({"provider": "fixture"}),
++        )
++        .await
++        .expect("the editor can read configured models independently of discovery");
++        assert_eq!(configured[0]["id"], json!("unlisted-model"));
+ 
+         default_model
+             .apply_volatile(dsh_core_agent_default_model::units::u041a::ModelSelection {
+                 provider: "fixture".into(),
+                 model: "beta".into(),

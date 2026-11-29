@@ -1,0 +1,5 @@
+rust/apps/dsh-gpui/Cargo.toml
+rust/apps/dsh-gpui/src/main.rs
+rust/crates/client/ui-chat/Cargo.toml
+rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+rust/crates/client/ui-tool/src/units/u127a/assembly.rs

@@ -1,0 +1,18 @@
+{
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "followup_observation": "At 2026-11-29T12:22:53Z the lock was owned by active lane prompt-error-cancel-surface pid 42632; runtime remained blocked.",
+  "generated_utc": "2026-11-29T12:21:11.390259Z",
+  "input_delivery_conclusive": false,
+  "input_delivery_status": "blocked-no-launch-shared-runtime-lock",
+  "launch": null,
+  "observations": [
+    "The manifest-matching dsh-gpui binary was SHA256-verified before any launch attempt.",
+    "/tmp/dsh55-runtime-lock was already present with owner lane bash-jobs-lifecycle-residual pid 40072 acquired at 2026-11-29T12:17:04Z.",
+    "The owner pid was not visible in ps and no dsh-gpui process was visible, but the lane did not delete or steal the lock because the fleet rule forbids stealing another lane's lock.",
+    "No dsh/dsh-gpui process was launched and no GUI input was injected; therefore runtime behavior is neither positive nor negative evidence.",
+    "Exact candidate static source and TypeScript oracle comparison control the defect classifications."
+  ],
+  "runtime_launch_completed": false,
+  "screenshot_count": 0,
+  "session_summary": null
+}

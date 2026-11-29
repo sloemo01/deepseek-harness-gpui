@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/runtime_validate.py", line 242, in <module>
+    main()
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/runtime_validate.py", line 143, in main
+    p = subprocess.Popen([GUI_BIN], cwd=str(RUN / 'workspace'), env=env, stdout=out, stderr=err, start_new_session=True)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "/opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 1955, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/runtime/workspace'

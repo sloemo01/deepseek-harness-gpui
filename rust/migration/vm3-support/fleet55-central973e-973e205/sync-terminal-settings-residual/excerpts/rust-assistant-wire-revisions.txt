@@ -1,0 +1,57 @@
+# exact candidate 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/wire.rs
+
+# lines 885-938
+   885	pub enum SessionAssistantStreamFrame {
+   886	    Start {
+   887	        attempt_id: LlmAttemptId,
+   888	        revision: u64,
+   889	        started_after_seq: SessionSeqCursor,
+   890	        turn: u32,
+   891	        step: u32,
+   892	    },
+   893	    Chunk {
+   894	        attempt_id: LlmAttemptId,
+   895	        revision: u64,
+   896	        index: u64,
+   897	        time: i64,
+   898	        chunk: JsonValue,
+   899	    },
+   900	    End {
+   901	        attempt_id: LlmAttemptId,
+   902	        revision: u64,
+   903	        index: u64,
+   904	        outcome: AssistantStreamOutcome,
+   905	    },
+   906	}
+   907	
+   908	/// One contiguous backwards page of a Session log.
+   909	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   910	#[serde(rename_all = "camelCase")]
+   911	pub struct SessionPage {
+   912	    #[serde(default)]
+   913	    pub records: Vec<SessionHistoryRecord>,
+   914	    pub has_more: bool,
+   915	}
+   916	
+   917	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   918	#[serde(
+   919	    tag = "type",
+   920	    rename_all = "camelCase",
+   921	    rename_all_fields = "camelCase"
+   922	)]
+   923	pub enum SessionFollowFrame {
+   924	    Snapshot {
+   925	        header: SessionWireHeader,
+   926	        cursor: i64,
+   927	        #[serde(default)]
+   928	        records: Vec<SessionHistoryRecord>,
+   929	        has_more: bool,
+   930	        projections: SessionProjectionBaseline,
+   931	        #[serde(default, skip_serializing_if = "Option::is_none")]
+   932	        assistant_stream: Option<SessionAssistantStreamBaseline>,
+   933	    },
+   934	    #[serde(rename = "event")]
+   935	    Event { event: SessionWireEvent },
+   936	    #[serde(rename = "assistant-stream")]
+   937	    AssistantStream { frame: SessionAssistantStreamFrame },
+   938	}

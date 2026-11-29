@@ -1,0 +1,4 @@
+not-acquired
+probe_started≈2026-11-29T12:20:59Z
+probe_stopped_before_acquisition≈2026-11-29T12:24:43Z
+no launch; no release timestamp; no temp runtime tree

@@ -1,0 +1,26 @@
+## ToolRow VARIANT_ICONS
+## ToolRow render icon
+   455	    open, detailsBody, askQuestionBody, terminalBody, terminalLabels, diffBody, diffLabels, readBody, readLabels,
+   456	    imageBody, renderSlot, loadImage, searchBody, searchLabels, webBody, webLabels, inspect, t, onOpenFile,
+   457	    variant, bodyText, cardBody, outputText, state,
+   458	  ])
+   459	  return (
+   460	    <div className={css.root} data-variant={variant} data-tool={toolName} data-state={state}>
+   461	      {status !== null && <span className={css.visuallyHidden}>{status}</span>}
+   462	      <DisclosureRow
+   463	        rowClassName={css.row}
+   464	        leadingClassName={css.leading}
+   465	        titleClassName={css.title}
+   466	        icon={icon}
+   467	        title={title}
+   468	        running={running}
+   469	        open={open}
+   470	        expandable={expandable}
+   471	        expandOnRowClick
+   472	        keepContentWhenOpen
+   473	        onToggle={toggleExpand}
+   474	        collapsedContent={collapsedContent}
+   475	      >
+   476	        {expandedContent}
+   477	      </DisclosureRow>
+   478	    </div>

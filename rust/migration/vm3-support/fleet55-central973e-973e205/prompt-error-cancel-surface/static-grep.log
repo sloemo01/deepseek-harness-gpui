@@ -1,0 +1,46 @@
+rust apps prompt hits:
+session publication:
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/session.rs:137:    pub prompt_error: Option<PromptError>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/session.rs:225:    prompt_error: Option<PromptError>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/session.rs:253:            prompt_error: None,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/session.rs:401:            prompt_error: state.prompt_error.clone(),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/session.rs:455:    /// Send a prompt into the session; failures land in `snapshot.prompt_error`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/session.rs:468:            state.prompt_error = None;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/session.rs:530:                    state.prompt_error = Some(PromptError {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/session.rs:626:            self.lock().prompt_error = Some(PromptError {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/session.rs:627:                op: PromptOperation::Stop,
+input facts:
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:167:    open_toast::OpenInAppToastSource,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:171:        OpenTargetSpec, Report, toast::OpenInAppToast,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4549:    workspace_notice: Option<String>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4555:    workspace_toast: Entity<WorkspaceToastView>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4621:    open_toast: Entity<OpenInAppToast>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:6175:            workspace_notice: None,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:11235:    fn show_workspace_notice(&mut self, notice: RowToast, cx: &mut Context<Self>) {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:18920:            notice: None,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:18921:            toast: None,
+cancel branches:
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:1801:            runtime.error = Some("Unable to retain session".into());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:1848:        runtime.error = None;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:1958:                    runtime.error = Some(error);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5076:                        runtime.error = Some(text);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:6926:                    runtime.error = Some(format!("permission switch failed: {failure}"));
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:10723:                        runtime.error = Some(error);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:10860:                    runtime.error = Some("no workspace is available for a new session".into());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:10895:                        runtime.error = Some(error);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:11986:                runtime.error = Some("Session fork is unavailable until the host connects".into());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:12025:                        runtime.error = Some(error.to_string());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:12063:                            runtime.error = Some(error.to_string());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:12144:                    runtime.error = Some(error.to_string());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:13057:                runtime.error = Some("File upload requires a connected session".to_owned());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:13064:                runtime.error = Some("File upload requires a connected Host".to_owned());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:13079:                runtime.error = Some(text);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:13121:                runtime.error = Some(rejection);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:13353:                            runtime.error = Some(steer_failed_text.clone());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:13400:                runtime.error = Some(text);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:13502:                        runtime.error = Some(message);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:13531:            if let Err(error) = session.cancel().await {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:13533:                    runtime.error = Some(error.to_string());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:21289:                                    runtime.error = Some(message.clone());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:21439:                                        runtime.error = None;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:21477:                                        runtime.error = Some(error);

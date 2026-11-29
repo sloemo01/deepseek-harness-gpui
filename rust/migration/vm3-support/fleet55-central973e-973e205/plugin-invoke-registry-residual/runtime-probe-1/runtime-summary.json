@@ -1,0 +1,33 @@
+{
+  "status": "fail",
+  "binary_facts": {
+    "path": "/tmp/dshcentralrel-target/release/dsh",
+    "manifest_path": "/Users/devin/dsh-fleet55-runtime/build-manifest.json",
+    "manifest_candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "manifest_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "manifest_dsh_sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+    "manifest_dsh_size": 60532864,
+    "manifest_dsh_mtime": "2026-11-29T12:16:25.071842+00:00",
+    "actual_sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+    "actual_size": 60532864,
+    "actual_mtime_epoch": 1795954484.0170145,
+    "verified_exact_manifest_match": true,
+    "runtime_source_root": "/Users/devin/dsh-central-baea",
+    "runtime_source_root_head": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "runtime_source_root_clean": true
+  },
+  "launch_at": "2026-11-29T12:32:03.778787Z",
+  "ready_at": "2026-11-29T12:32:07.024302Z",
+  "session_create_status": 200,
+  "commands_list_status": 200,
+  "commands_list_result_ok": true,
+  "exact_oracle_catalog_equal": false,
+  "commands_execute_status": 200,
+  "commands_execute_is_404_missing_route": false,
+  "commands_execute_result_ok": true,
+  "commands_execute_attachment_status": 200,
+  "commands_execute_attachment_store_unavailable_message": true,
+  "session_id_redacted": true,
+  "shutdown_returncode": 0,
+  "finished_at": "2026-11-29T12:32:07.140020Z"
+}

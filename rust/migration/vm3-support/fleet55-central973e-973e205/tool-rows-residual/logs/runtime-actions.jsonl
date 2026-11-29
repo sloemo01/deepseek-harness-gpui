@@ -1,0 +1,20 @@
+{"action": "binary_verified", "binary": "/Users/devin/dsh-fleet55-runtime/dsh-gpui", "binary_built_at": "2026-11-29T12:16:25.255056+00:00", "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb", "candidate_commit_matches": true, "manifest_mtime": "2026-11-29T12:16:25.150272+00:00", "mtime": "2026-11-29T12:16:25.150272+00:00", "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a", "sha256_matches": true, "size": 60422256, "size_matches": true, "utc": "2026-11-29T12:20:44.899767Z", "verified_at": "2026-11-29T12:20:44.899584Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=48601\nacquired=2026-11-29T12:20:13Z\n", "utc": "2026-11-29T12:20:44.899974Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=48601\nacquired=2026-11-29T12:20:13Z\n", "utc": "2026-11-29T12:21:14.907037Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=48601\nacquired=2026-11-29T12:20:13Z\n", "utc": "2026-11-29T12:21:44.907929Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=49249\nacquired_at=2026-11-29T12:21:56.468185Z\n", "utc": "2026-11-29T12:21:56.469259Z"}
+{"action": "runtime_lock_timeout", "utc": "2026-11-29T12:21:59.908716Z", "waited_seconds": 75.0087161064148}
+{"action": "binary_verified", "binary": "/Users/devin/dsh-fleet55-runtime/dsh-gpui", "binary_built_at": "2026-11-29T12:16:25.255056+00:00", "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb", "candidate_commit_matches": true, "manifest_mtime": "2026-11-29T12:16:25.150272+00:00", "mtime": "2026-11-29T12:16:25.150272+00:00", "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a", "sha256_matches": true, "size": 60422256, "size_matches": true, "utc": "2026-11-29T12:27:54.229461Z", "verified_at": "2026-11-29T12:27:54.229323Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=37017\nacquired=2026-11-29T12:26:09Z\n", "utc": "2026-11-29T12:27:54.229667Z"}
+{"action": "runtime_lock_acquired", "owner": "lane=tool-rows-residual\npid=90252\nacquired=2026-11-29T12:28:14.846544Z\n", "utc": "2026-11-29T12:28:14.846886Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet55-runtime/dsh-gpui", "binary_built_at": "2026-11-29T12:16:25.255056+00:00", "launched_at": "2026-11-29T12:28:14.847085Z", "pid": 96637, "utc": "2026-11-29T12:28:14.849003Z"}
+{"action": "backend_ready", "exit": null, "observed_at": "2026-11-29T12:28:31.830495Z", "ready": true, "utc": "2026-11-29T12:28:31.830695Z"}
+{"action": "screenshot", "bytes": 1502313, "captured_at": "2026-11-29T12:28:32.124796Z", "file": "screenshots/00-launch.png", "sha256": "8294eeef1011adc4a4162ad502fa37ef3a33f0c1c8ab71bee26dfbec424e0d24", "utc": "2026-11-29T12:28:32.124977Z"}
+{"action": "window_ids", "output": "2092 layer=0 bounds=[\"X\": 160, \"Y\": 190, \"Height\": 820, \"Width\": 1280]", "utc": "2026-11-29T12:28:32.641149Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T12:28:33.402145Z", "w": 1280, "x": 160, "y": 190}
+{"action": "click", "label": "first-session-row", "rx": 0.1046875, "ry": 0.40487804878048783, "utc": "2026-11-29T12:28:33.543131Z", "x": 294, "y": 522}
+{"action": "screenshot", "bytes": 1498485, "captured_at": "2026-11-29T12:28:37.904819Z", "file": "screenshots/02-first-session-row.png", "sha256": "c50a209fe6ed1b480c9af0c9b4f7351d66fb7d33a88b1c765adddf0ffb790f89", "utc": "2026-11-29T12:28:37.904949Z"}
+{"action": "click", "label": "second-session-row", "rx": 0.1046875, "ry": 0.4378048780487805, "utc": "2026-11-29T12:28:38.038982Z", "x": 294, "y": 549}
+{"action": "screenshot", "bytes": 1498577, "captured_at": "2026-11-29T12:28:42.144051Z", "file": "screenshots/02-second-session-row.png", "sha256": "480f402012520b28c328c5675610f127a3f7720c3dd0b3c0848d1c4ecca694c7", "utc": "2026-11-29T12:28:42.144149Z"}
+{"action": "process_tree_finished", "exit": -15, "finished_at": "2026-11-29T12:28:42.349707Z", "pid": 96637, "utc": "2026-11-29T12:28:42.349887Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T12:28:42.351548Z"}

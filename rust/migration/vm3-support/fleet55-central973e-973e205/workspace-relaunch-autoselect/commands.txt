@@ -1,0 +1,20 @@
+# Exact validation commands (executed or embedded in driver)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/workspace-relaunch-autoselect
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+cd /Users/devin/dsh-central-baea && git grep -n -E 'dsh\.sessions\.current|client-local-storage|restoration_plan|UiWorkspaceNavigator' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps rust/crates
+git -C /Users/devin/dsh-central-baea diff 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/workspace/navigation.rs
+python3 relaunch_runtime_rpc.py   # waits for mkdir /tmp/dsh55-runtime-lock, RPC-seeds host, screenshots GUI rounds, removes /tmp/dsh55-workspace-relaunch-rpc-runtime
+cd /Users/devin/dsh-central-baea && nl -ba rust/apps/dsh-gpui/src/main.rs | sed -n '11945,11965p;1785,1950p;2260,2340p;21330,21490p'
+cd /Users/devin/dsh-central-baea && nl -ba rust/crates/client/ui-core/src/workspace/navigation.rs | sed -n '1,45p;150,245p;320,385p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-workspace/src/client/navigation.ts | sed -n '165,185p;250,285p;430,565p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx | sed -n '195,224p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx | sed -n '13,48p'
+python3 -m json.tool result.json >/dev/null
+python3 -m json.tool pass-fail-matrix.json >/dev/null
+python3 -m json.tool static-analysis.json >/dev/null
+cd /Users/devin/dsh-central-baea && git grep -n -i -E 'local.?storage|snapshot.?store|persist.*selection|selection.*persist|sessions\.current|client.local' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui rust/crates/client
+python3 -m json.tool runtime-observations.json >/dev/null
+python3 -m json.tool runtime-rpc-summary.json >/dev/null

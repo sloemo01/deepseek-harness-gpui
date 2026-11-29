@@ -1,0 +1,133 @@
+{
+  "candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "conclusion": "All relevant non-main files and all extracted attachment paste/drop/upload/chip/failure/echo main.rs sections are byte-identical between fleet54 4e9cc501 and candidate 973e2052. The candidate main diff adds question/model/settings behavior elsewhere and does not alter these sections.",
+  "generated_at": "2026-11-29T12:22:30.535844Z",
+  "main_diff_changed_lines_matching_attachment_terms": [],
+  "main_diff_hunk_headers": [
+    "@@ -7,0 +8 @@ mod qr;",
+    "@@ -3201,104 +3201,0 @@ impl HostBridge {",
+    "@@ -3432 +3329 @@ fn permission_mutation_args(mutation: &PermissionMutation) -> Value {",
+    "@@ -3464 +3361 @@ async fn permission_event_generation(",
+    "@@ -3492,6 +3389,7 @@ async fn permission_event_generation(",
+    "@@ -3498,0 +3397,13 @@ async fn permission_event_generation(",
+    "@@ -3505,3 +3416,16 @@ async fn permission_event_generation(",
+    "@@ -3510 +3434 @@ async fn permission_event_generation(",
+    "@@ -3513 +3437,7 @@ async fn permission_event_generation(",
+    "@@ -3551 +3481 @@ async fn permission_event_generation(",
+    "@@ -3560 +3490 @@ fn start_permission_event_listener(",
+    "@@ -3566,0 +3497,9 @@ fn start_permission_event_listener(",
+    "@@ -4499,0 +4439 @@ struct HarnessShell {",
+    "@@ -5966 +5906 @@ impl HarnessShell {",
+    "@@ -6131,0 +6072 @@ impl HarnessShell {",
+    "@@ -6416,2 +6356,0 @@ impl HarnessShell {",
+    "@@ -7138,0 +7078,6 @@ impl HarnessShell {",
+    "@@ -8931 +8876,4 @@ impl HarnessShell {",
+    "@@ -9259,0 +9208,3 @@ impl HarnessShell {",
+    "@@ -17820,2 +17771 @@ impl HarnessShell {",
+    "@@ -18714 +18664 @@ impl HarnessShell {",
+    "@@ -18729,0 +18680,5 @@ impl HarnessShell {",
+    "@@ -19092 +19047 @@ impl HarnessShell {"
+  ],
+  "main_relevant_sections": [
+    {
+      "byte_identical": true,
+      "bytes": 771,
+      "candidate_sha256": "c4a4866a0717df64bc17efb307140e3e6f041c058eb6aa529bfd839e425eef7c",
+      "fleet54_sha256": "c4a4866a0717df64bc17efb307140e3e6f041c058eb6aa529bfd839e425eef7c",
+      "section": "attachment_struct"
+    },
+    {
+      "byte_identical": true,
+      "bytes": 2278,
+      "candidate_sha256": "16572e8dfadab8b41c88fb06b9187389eca01c00ce9392ee33b899ee44754831",
+      "fleet54_sha256": "16572e8dfadab8b41c88fb06b9187389eca01c00ce9392ee33b899ee44754831",
+      "section": "upload_fn_error_mapping"
+    },
+    {
+      "byte_identical": true,
+      "bytes": 1184,
+      "candidate_sha256": "07563d813752c7d272fc305eee0673230a35ad18fbf6bdf675b94a490930c257",
+      "fleet54_sha256": "07563d813752c7d272fc305eee0673230a35ad18fbf6bdf675b94a490930c257",
+      "section": "settled_receipt_failure_branch"
+    },
+    {
+      "byte_identical": true,
+      "bytes": 1476,
+      "candidate_sha256": "a1ccac5d41fa37c1de03c8fcff97ed098164e62975834ea43dd45a1ac7e6f333",
+      "fleet54_sha256": "a1ccac5d41fa37c1de03c8fcff97ed098164e62975834ea43dd45a1ac7e6f333",
+      "section": "sync_projection_refusal"
+    },
+    {
+      "byte_identical": true,
+      "bytes": 4573,
+      "candidate_sha256": "3b0568ca25475a6187b50455b141f8d92e402cc4766c4d240a853b6f78200b18",
+      "fleet54_sha256": "3b0568ca25475a6187b50455b141f8d92e402cc4766c4d240a853b6f78200b18",
+      "section": "intake_paths_gate_dirs"
+    },
+    {
+      "byte_identical": true,
+      "bytes": 1582,
+      "candidate_sha256": "dc7b10b881a325c6698426ce7d9d135191aaa0621c13615443e663d8fb6731ad",
+      "fleet54_sha256": "dc7b10b881a325c6698426ce7d9d135191aaa0621c13615443e663d8fb6731ad",
+      "section": "start_upload_receipt_payload"
+    },
+    {
+      "byte_identical": true,
+      "bytes": 5877,
+      "candidate_sha256": "5f2a8cdbe66fd6b360c730579c4b95214493ac1c4b82fc744f52cb50d9384d6d",
+      "fleet54_sha256": "5f2a8cdbe66fd6b360c730579c4b95214493ac1c4b82fc744f52cb50d9384d6d",
+      "section": "submit_echo_copy"
+    }
+  ],
+  "non_main_relevant_files": [
+    {
+      "byte_identical": true,
+      "candidate_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "fleet54_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "path": "rust/crates/ui-prelude/src/composer_view.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_sha256": "c11d8479d3c6d85dc3d2bc29e2d5b383d5d4c4dd99e88bc2f53186cddbc4e179",
+      "fleet54_sha256": "c11d8479d3c6d85dc3d2bc29e2d5b383d5d4c4dd99e88bc2f53186cddbc4e179",
+      "path": "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "fleet54_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "fleet54_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_sha256": "d9816a4c59ec595bfee91b3152aaaf007f21136d19285332c21bc615cac2f3ab",
+      "fleet54_sha256": "d9816a4c59ec595bfee91b3152aaaf007f21136d19285332c21bc615cac2f3ab",
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_sha256": "f3467192dba876e049e05bd388feeedda4aead70d1319531c973bc5275d18cc6",
+      "fleet54_sha256": "f3467192dba876e049e05bd388feeedda4aead70d1319531c973bc5275d18cc6",
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/mod.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_sha256": "3ddc9ecd25f1e63f3f885672407e0b25e434adeb6d2fc802f53efbcb0203529d",
+      "fleet54_sha256": "3ddc9ecd25f1e63f3f885672407e0b25e434adeb6d2fc802f53efbcb0203529d",
+      "path": "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_sha256": "15150bb48f28640354c350d396df5e1fef077e84bd117b18a8403b123d6d39bb",
+      "fleet54_sha256": "15150bb48f28640354c350d396df5e1fef077e84bd117b18a8403b123d6d39bb",
+      "path": "rust/crates/client/file-upload/src/units/u167a/types.rs"
+    }
+  ],
+  "old_candidate": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057"
+}

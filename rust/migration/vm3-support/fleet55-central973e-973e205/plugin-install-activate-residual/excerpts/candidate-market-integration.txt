@@ -1,0 +1,120 @@
+    1	//! Browser plugin mounting contract (`client/index.ts`).
+    2	//!
+    3	//! The Rust locale registry, slot registry, and Remote event services are
+    4	//! owned by other migration lanes, so this module defines narrow facades with
+    5	//! the exact registration names, effect ordering, and withdrawal behavior of
+    6	//! the TypeScript plugin's `apply`:
+    7	//!
+    8	//! 1. `ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt })` — the
+    9	//!    dictionaries register first, in the oracle's language order.
+   10	//! 2. The `DiscoverController` is constructed beside the registration and
+   11	//!    disposed with the fiber.
+   12	//! 3. Host invalidations subscribe in the oracle's order:
+   13	//!    `plugin-market/changed` re-reads the sources, `plugin-manager/changed`
+   14	//!    recomputes installation states, and `connection/reset` re-reads the
+   15	//!    sources and forgets every detail read.
+   16	//! 4. `ctx.slots.register({ name: 'plugins.tab', id: 'discover', label, locale,
+   17	//!    inject }, DiscoverSection)` contributes the tab; its label is the
+   18	//!    active language's `title` copy, resolved when the shell renders it.
+   19	//!
+   20	//! Disposal withdraws the tab, the event subscriptions, and the dictionaries,
+   21	//! then stops the controller's late settlements — the oracle's fiber
+   22	//! teardown.
+   23	
+   24	use std::rc::Rc;
+   25	
+   26	use super::super::u157a::{
+   27	    keys, locales,
+   28	    store::{DiscoverController, PluginMarketRemote, RegistryProbe},
+   29	};
+   30	
+   31	/// Required browser services:
+   32	/// `export const inject = ['slots', 'locale', 'remote', 'remote.pluginMarket', 'remote.pluginRegistryProbe']`.
+   33	pub const INJECT: [&str; 5] = [
+   34	    "slots",
+   35	    "locale",
+   36	    "remote",
+   37	    "remote.pluginMarket",
+   38	    "remote.pluginRegistryProbe",
+   39	];
+   40	
+   41	/// Dictionary namespace owned by this plugin.
+   42	pub const LOCALE_NAMESPACE: &str = "pluginMarket";
+   43	
+   44	/// Slot and registration metadata exactly as `apply` declares them.
+   45	pub mod slots {
+   46	    /// The Plugins page's tab list.
+   47	    pub const PLUGINS_TAB: &str = "plugins.tab";
+   48	    /// This contribution's registration id.
+   49	    pub const DISCOVER_ID: &str = "discover";
+   50	}
+   51	
+   52	/// Host invalidation events the controller follows.
+   53	pub mod events {
+   54	    /// `ctx.remote.$on('plugin-market/changed')` — the index configuration changed.
+   55	    pub const PLUGIN_MARKET_CHANGED: &str = "plugin-market/changed";
+   56	    /// `ctx.remote.$on('plugin-manager/changed')` — the profile's bundles changed.
+   57	    pub const PLUGIN_MANAGER_CHANGED: &str = "plugin-manager/changed";
+   58	    /// `ctx.on('connection/reset')` — the connection restarted.
+   59	    pub const CONNECTION_RESET: &str = "connection/reset";
+   60	}
+   61	
+   62	/// The languages of the dictionary registration, in the oracle's order:
+   63	/// `{ zh, en, ja, es, fr, de, ru, pt }`.
+   64	pub const DICTIONARY_LANGUAGES: [&str; 8] = ["zh", "en", "ja", "es", "fr", "de", "ru", "pt"];
+   65	
+   66	/// A registration's disposal handle (the oracle's disposer).
+   67	pub type Disposer = Box<dyn FnOnce()>;
+   68	
+   69	/// `ctx.locale`, narrowed to dictionary registration.
+   70	///
+   71	/// Cross-lane facade: the client locale lane owns the real service. Rows are
+   72	/// `(language, key, message)` triples; the oracle passes nested dictionaries,
+   73	/// which the registration flattens in language order.
+   74	pub trait LocaleRegistry {
+   75	    /// Register one namespace's dictionaries; the disposer unregisters them.
+   76	    fn register(
+   77	        &self,
+   78	        namespace: &'static str,
+   79	        rows: Vec<(&'static str, &'static str, &'static str)>,
+   80	    ) -> Disposer;
+   81	}
+   82	
+   83	/// `ctx.slots`, narrowed to the Plugins page tab contribution.
+   84	///
+   85	/// Cross-lane facade: the slots/renderer lanes own the real registry. The
+   86	/// `label` closure resolves the tab title in the active language each time
+   87	/// the shell renders it — the oracle's `label: () => t('title')` — and
+   88	/// `locale` names the dictionary namespace the shell binds for the section.
+   89	pub trait TabRegistry {
+   90	    /// Register the tab; the disposer withdraws it.
+   91	    fn register_tab(
+   92	        &self,
+   93	        slot: &'static str,
+   94	        id: &'static str,
+   95	        label: Rc<dyn Fn() -> String>,
+   96	        locale: &'static str,
+   97	    ) -> Disposer;
+   98	}
+   99	
+  100	/// `ctx.remote.$on` and `ctx.on`, narrowed to invalidation subscriptions.
+  101	///
+  102	/// Cross-lane facade: the remote/connection lanes own the real event
+  103	/// surfaces; both share the subscribe-and-dispose shape the oracle uses.
+  104	pub trait HostEvents {
+  105	    /// Subscribe to one event; the disposer unsubscribes.
+  106	    fn on(&self, event: &'static str, handler: Box<dyn Fn()>) -> Disposer;
+  107	}
+  108	
+  109	/**
+  110	 * The rows of the dictionary registration: every copy key of every language,
+  111	 * in the oracle's language order. Messages resolve through the unit's tables
+  112	 * with their English fallback, exactly what the oracle's dictionaries carry.
+  113	 */
+  114	pub fn dictionary_rows() -> Vec<(&'static str, &'static str, &'static str)> {
+  115	    let mut rows = Vec::new();
+  116	    for language in DICTIONARY_LANGUAGES {
+  117	        for &key in keys::KEYS {
+  118	            if let Some(message) = locales::template(language, key) {
+  119	                rows.push((language, key, message));
+  120	            }

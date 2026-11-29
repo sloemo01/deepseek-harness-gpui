@@ -1,0 +1,60 @@
+--- rust/apps/dsh-gpui/src/main.rs:13891-13949 open_dock_page/open_browser_page dedupe and construction
+13891:     fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+13892:         let existing = [&self.terminal_sidebar.layout.primary]
+13893:             .into_iter()
+13894:             .chain(self.terminal_sidebar.layout.secondary.iter())
+13895:             .chain(self.terminal_sidebar.layout.floating.values())
+13896:             .flat_map(|pane| pane.tabs.iter())
+13897:             .find(|tab| tab.id == kind)
+13898:             .map(occurrence_key);
+13899:         if let Some(key) = existing {
+13900:             self.select_terminal_tab(&key);
+13901:             self.terminal_sidebar.layout.expanded = true;
+13902:             self.terminal_sidebar.hidden = false;
+13903:             return key;
+13904:         }
+13905:         let guide_key = self
+13906:             .active_right_tab()
+13907:             .filter(|tab| tab.guide)
+13908:             .map(|tab| occurrence_key(&tab));
+13909:         let content = uuid::Uuid::new_v4().to_string();
+13910:         let key = self.terminal_sidebar.open_content(
+13911:             kind,
+13912:             Some(format!("sidebar://{kind}/{content}")),
+13913:             Some(content),
+13914:             Some(title),
+13915:         );
+13916:         if let Some(guide_key) = guide_key {
+13917:             self.terminal_sidebar.close(&guide_key);
+13918:             self.terminal_sidebar.layout.expanded = true;
+13919:             self.terminal_sidebar.hidden = false;
+13920:             self.terminal_sidebar.layout.primary.active = Some(key.clone());
+13921:         }
+13922:         key
+13923:     }
+13924: 
+13925:     fn open_files_page(&mut self) -> String {
+13926:         self.files_open = true;
+13927:         self.open_dock_page("files", "Files".into())
+13928:     }
+13929: 
+13930:     fn open_browser_page(&mut self) -> String {
+13931:         self.open_dock_page("browser", "Browser".into())
+13932:     }
+13933: 
+13934:     fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+13935:         if let Some(view) = self.browser_views.get(key) {
+13936:             return view.clone();
+13937:         }
+13938:         let initial = self.browser_store.borrow().by_tab.get(key).cloned();
+13939:         let controller = BrowserController::new(
+13940:             key,
+13941:             "https://app.deepseek.local",
+13942:             initial,
+13943:             self.browser_store.clone(),
+13944:         );
+13945:         let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+13946:         self.browser_views.insert(key.to_owned(), view.clone());
+13947:         view
+13948:     }
+13949: 

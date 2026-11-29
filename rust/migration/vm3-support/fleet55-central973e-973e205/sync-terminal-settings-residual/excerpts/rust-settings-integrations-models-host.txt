@@ -1,0 +1,107 @@
+# exact candidate 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/settings_integrations.rs
+
+# lines 567-670
+   567	pub(crate) struct NativeModelsHost {
+   568	    bridge: HostBridge,
+   569	    settings: Arc<RwLock<SettingsMirrorSnapshot>>,
+   570	}
+   571	
+   572	impl NativeModelsHost {
+   573	    pub(crate) fn new(bridge: HostBridge) -> Arc<Self> {
+   574	        Arc::new(Self {
+   575	            bridge,
+   576	            settings: Arc::new(RwLock::new(SettingsMirrorSnapshot::default())),
+   577	        })
+   578	    }
+   579	}
+   580	
+   581	#[async_trait::async_trait]
+   582	impl ModelsReadHost for NativeModelsHost {
+   583	    async fn list_providers(&self) -> RemoteAnswer<Vec<RegisteredProvider>> {
+   584	        models_rpc(&self.bridge, "llm/listProviders", json!({})).await
+   585	    }
+   586	
+   587	    async fn list_configurable_providers(&self) -> RemoteAnswer<Vec<ConfigurableProvider>> {
+   588	        models_rpc(&self.bridge, "llm/listConfigurableProviders", json!({})).await
+   589	    }
+   590	
+   591	    async fn ensure_settings(&self) -> AnyhowResult<()> {
+   592	        let Some(backend) = self.bridge.backend.clone() else {
+   593	            return Err(anyhow!("desktop backend is unavailable"));
+   594	        };
+   595	        let http = self.bridge.http.clone();
+   596	        let task = self.bridge.runtime.spawn(async move {
+   597	            crate::host_rpc_named_typed(&http, &backend, "settings/describe", json!({})).await
+   598	        });
+   599	        let result = task
+   600	            .await
+   601	            .map_err(|error| anyhow!("Host task failed: {error}"))?
+   602	            .map_err(|error| anyhow!(error.message))
+   603	            .and_then(|value| {
+   604	                serde_json::from_value(value)
+   605	                    .map_err(|error| anyhow!("settings/describe invalid: {error}"))
+   606	            });
+   607	        let mut mirror = self.settings.write().unwrap();
+   608	        match result {
+   609	            Ok(view) => {
+   610	                mirror.view = Some(view);
+   611	                mirror.error = None;
+   612	                Ok(())
+   613	            }
+   614	            Err(error) => {
+   615	                mirror.error = Some(error.to_string());
+   616	                Err(error)
+   617	            }
+   618	        }
+   619	    }
+   620	
+   621	    fn settings_snapshot(&self) -> SettingsMirrorSnapshot {
+   622	        self.settings.read().unwrap().clone()
+   623	    }
+   624	
+   625	    async fn account_catalog_available(&self) -> RemoteAnswer<bool> {
+   626	        let value: Value = match models_rpc(&self.bridge, "session/modelCatalog", json!({})).await?
+   627	        {
+   628	            Ok(value) => value,
+   629	            Err(error) => return Ok(Err(error)),
+   630	        };
+   631	        Ok(Ok(value
+   632	            .get("groups")
+   633	            .and_then(Value::as_array)
+   634	            .is_some_and(|groups| {
+   635	                groups.iter().any(|group| {
+   636	                    group.get("id").and_then(Value::as_str) == Some("deepseek-account")
+   637	                        && group
+   638	                            .get("models")
+   639	                            .and_then(Value::as_array)
+   640	                            .is_some_and(|models| !models.is_empty())
+   641	                })
+   642	            })))
+   643	    }
+   644	
+   645	    async fn describe_credentials(
+   646	        &self,
+   647	        refs: &[String],
+   648	    ) -> RemoteAnswer<HashMap<String, CredentialInfo>> {
+   649	        models_rpc(
+   650	            &self.bridge,
+   651	            "credentials/describe",
+   652	            json!({ "refs": refs }),
+   653	        )
+   654	        .await
+   655	    }
+   656	}
+   657	
+   658	#[async_trait::async_trait]
+   659	impl ModelsWriteHost for NativeModelsHost {
+   660	    async fn set_credential(&self, reference: &str, literal: &str) -> RemoteAnswer<()> {
+   661	        models_rpc(
+   662	            &self.bridge,
+   663	            "credentials/set",
+   664	            json!({ "ref": reference, "value": literal }),
+   665	        )
+   666	        .await
+   667	    }
+   668	
+   669	    async fn unset_credential(&self, reference: &str) -> RemoteAnswer<()> {
+   670	        models_rpc(

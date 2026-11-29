@@ -1,0 +1,168 @@
+{
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "symbols": {
+    "close_stats_popover_on_escape": [
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 7635,
+        "text": "fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {"
+      }
+    ],
+    "fn escape_key_down": [
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 9561,
+        "text": "fn escape_key_down("
+      }
+    ],
+    "escape_key_down": [
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 9561,
+        "text": "fn escape_key_down("
+      },
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 20648,
+        "text": ".on_key_down(cx.listener(Self::escape_key_down))"
+      }
+    ],
+    "StatsPillGesture::Toggle": [
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "line": 564,
+        "text": "StatsPillGesture::Toggle(stat) => {"
+      },
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "line": 786,
+        "text": ".on_click(move |_, window, cx| click(StatsPillGesture::Toggle(stat), window, cx))"
+      },
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "line": 795,
+        "text": ".on_click(move |_, window, cx| pin(StatsPillGesture::Toggle(stat), window, cx));"
+      },
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "line": 1000,
+        "text": "apply_stats_pill_gesture(&mut open, StatsPillGesture::Toggle(StatId::Activity));"
+      },
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "line": 1002,
+        "text": "apply_stats_pill_gesture(&mut open, StatsPillGesture::Toggle(StatId::Usage));"
+      }
+    ],
+    "ContextMeterGesture::Toggle": [
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 5289,
+        "text": "ContextMeterGesture::Toggle => this.context_meter.toggle(),"
+      },
+      {
+        "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+        "line": 324,
+        "text": ".on_click(move |_, window, cx| toggle(ContextMeterGesture::Toggle, window, cx))"
+      },
+      {
+        "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+        "line": 1197,
+        "text": "ContextMeterGesture::Toggle => this.context_meter.toggle(),"
+      }
+    ],
+    "on_mouse_down_out": [
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 14774,
+        "text": ".on_mouse_down_out(move |_, window, cx| {"
+      },
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 15642,
+        "text": ".on_mouse_down_out(cx.listener(|this, _, window, cx| {"
+      },
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 16332,
+        "text": ".on_mouse_down_out(cx.listener(|this, _, _, cx| {"
+      },
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 16591,
+        "text": ".on_mouse_down_out(cx.listener(|this, _, _, cx| {"
+      },
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 19189,
+        "text": ".on_mouse_down_out(cx.listener(|this, _, _, cx| {"
+      },
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "line": 703,
+        "text": ".on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx))"
+      },
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "line": 734,
+        "text": ".on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx));"
+      },
+      {
+        "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+        "line": 479,
+        "text": ".on_mouse_down_out(move |_, window, cx| close(ContextMeterGesture::Close, window, cx));"
+      }
+    ],
+    "ToggleAt": [],
+    "CloseOutside": [],
+    "suppressed_toggle": [],
+    "click_mouse_down_position": [],
+    "begin_pointer_sequence": [],
+    "derive_stats_from_browser_rows(&transcript.rows)": [
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 18839,
+        "text": ".unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));"
+      }
+    ],
+    "event.keystroke.key == \"escape\"": [
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 7636,
+        "text": "if event.keystroke.key == \"escape\""
+      },
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "line": 788,
+        "text": "if event.keystroke.key == \"escape\" {"
+      },
+      {
+        "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+        "line": 326,
+        "text": "if event.keystroke.key == \"escape\" {"
+      }
+    ],
+    "ContextMeterGesture::Close": [
+      {
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 5290,
+        "text": "ContextMeterGesture::Close => this.context_meter.close(),"
+      },
+      {
+        "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+        "line": 327,
+        "text": "close(ContextMeterGesture::Close, window, cx);"
+      },
+      {
+        "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+        "line": 479,
+        "text": ".on_mouse_down_out(move |_, window, cx| close(ContextMeterGesture::Close, window, cx));"
+      },
+      {
+        "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+        "line": 1198,
+        "text": "ContextMeterGesture::Close => this.context_meter.close(),"
+      }
+    ]
+  }
+}

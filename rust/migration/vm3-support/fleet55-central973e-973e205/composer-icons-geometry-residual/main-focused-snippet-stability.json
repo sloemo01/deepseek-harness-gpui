@@ -1,0 +1,38 @@
+{
+  "composer_render_slot_dispatch_rows": {
+    "anchor": "if slot == InputBarSlot::Permission",
+    "candidate_anchor_line": 19015,
+    "candidate_excerpt": "                        }\n                        if slot == InputBarSlot::Permission && permission_current.is_some() {\n                            return Some(permission_seat.clone().into_any_element());\n                        }\n                        if slot == InputBarSlot::Model {\n                            return Some(model_seat.clone().into_any_element());\n                        }\n                        if slot == InputBarSlot::Dock {\n                            let stats = stats_renderer(slot, locked, viewport, cx);\n                            if !goal_visible && stats.is_none() {",
+    "candidate_sha256": "2fe1bebf2b8edc78d7d527593ea4b911fe9ce40c465306d8fc83362bd96480b9",
+    "fleet54_anchor_line": 19060,
+    "fleet54_sha256": "2fe1bebf2b8edc78d7d527593ea4b911fe9ce40c465306d8fc83362bd96480b9",
+    "identical_focused_text": true
+  },
+  "hero_agent_preset_vertical_child": {
+    "anchor": ".child(self.agent_preset_seat.clone())",
+    "candidate_anchor_line": 19705,
+    "candidate_excerpt": "                                .pr(px(16.0))\n                                .child(workspace_chip)\n                                .when_some(self.workspace_picker.clone(), |row, picker| {\n                                    row.child(\n                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),\n                                    )\n                                }),\n                        )\n                        .child(self.agent_preset_seat.clone())\n                        .child({\n                            let shell = cx.weak_entity();\n                            div()\n                                .size_full()\n                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {\n                                    style.bg(gpui::blue().opacity(0.08))\n                                })\n                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {",
+    "candidate_sha256": "9dc375ebec2d4ce125da3815f3482cb3d1fe74de3080ff25808bad324c37f82d",
+    "fleet54_anchor_line": 19750,
+    "fleet54_sha256": "9dc375ebec2d4ce125da3815f3482cb3d1fe74de3080ff25808bad324c37f82d",
+    "identical_focused_text": true
+  },
+  "permission_initial_session_compact_false": {
+    "anchor": "PermissionSurface::Session {",
+    "candidate_anchor_line": 5928,
+    "candidate_excerpt": "                PermissionSurface::Session {\n                    current: String::new(),\n                    locked: true,\n                    compact: false,\n                },\n                locale,\n                cx,\n            )\n        });\n        let permission_session_events =\n            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {\n                this.select_session_permission_preset(mutation.clone(), cx);\n            });",
+    "candidate_sha256": "055d7bc54b63dbdc42f6a036c6ee47aa6edc4e2e0746a1dfb2e74b94d894fa63",
+    "fleet54_anchor_line": 5988,
+    "fleet54_sha256": "055d7bc54b63dbdc42f6a036c6ee47aa6edc4e2e0746a1dfb2e74b94d894fa63",
+    "identical_focused_text": true
+  },
+  "permission_session_projection_compact_false": {
+    "anchor": "fn project_permission_session_picker",
+    "candidate_anchor_line": 6736,
+    "candidate_excerpt": "    fn project_permission_session_picker(&mut self, locked: bool, cx: &mut Context<Self>) {\n        let Some(current) = self.permission_session_current(cx) else {\n            return;\n        };\n        let catalog = self.permission_directory.value().cloned();\n        let locale = cx.global::<Catalog>().locale();\n        self.permission_session_picker.update(cx, |picker, cx| {\n            picker.project(\n                catalog,\n                PermissionSurface::Session {\n                    current,\n                    locked,\n                    compact: false,\n                },\n                locale,\n                cx,\n            );\n        });\n    }\n\n    /// Session picks use the oracle's existing `/permission <preset>` command\n    /// writer rather than the settings mutation path used by the general\n    /// settings row.\n    fn model_current_selection(&self, cx: &App) -> Option<ModelSelection> {\n        let projection = self\n            .runtime",
+    "candidate_sha256": "962d278315a45ec605948eb9b58962b9d267da9ac53502f90159d0b9d551e262",
+    "fleet54_anchor_line": 6797,
+    "fleet54_sha256": "962d278315a45ec605948eb9b58962b9d267da9ac53502f90159d0b9d551e262",
+    "identical_focused_text": true
+  }
+}

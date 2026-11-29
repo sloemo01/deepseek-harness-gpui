@@ -1,0 +1,280 @@
+{
+  "lane": "commands-goal-plan-permission-residual",
+  "status": "fail",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T12:37:36.727725Z",
+  "binary": {
+    "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "central_branch": "gpui-rust-rewrite",
+    "built_at": "2026-11-29T12:16:25.255056+00:00",
+    "source_worktree": "/Users/devin/dsh-central-baea",
+    "target_dir": "/tmp/dshcentralrel-target",
+    "build_log": "/Users/devin/dsh-central973e-release.log",
+    "build_exit": 0,
+    "post_candidate_central_at_copy": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "files": {
+      "dsh": {
+        "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+        "size": 60532864,
+        "mtime": "2026-11-29T12:16:25.071842+00:00"
+      },
+      "dsh-gpui": {
+        "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+        "size": 60422256,
+        "mtime": "2026-11-29T12:16:25.150272+00:00"
+      }
+    }
+  },
+  "runtime": {
+    "status": "blocked_no_lock_acquisition_after_corrected_probe",
+    "evidence": "logs/runtime-lock.log",
+    "note": "The corrected probe waiter was stopped during lane final cleanup while a foreign lane owned /tmp/dsh55-runtime-lock. No current runtime proof is claimed. The single earlier acquisition exited before spawning dsh because of the lane script string/path bug."
+  },
+  "fixed_since_fleet54": [
+    {
+      "fleet54_defect": "GPPR-F54-001 commands/execute absent",
+      "classification": "fixed-static",
+      "evidence": [
+        "rust/apps/web/src/backend.rs:5682-5705 registers cancellable commands/execute",
+        "rust/apps/web/src/backend.rs:2896-2939 resolves the live agent and invokes CommandRuntime.execute",
+        "rust/apps/dsh/src/desktop_remote.rs:871-889 registers every dispatcher unary endpoint on the desktop router"
+      ]
+    },
+    {
+      "fleet54_defect": "GPPR-F54-002 disconnected permanently empty commands/list registry",
+      "classification": "fixed-static for live desktop profile composition",
+      "evidence": [
+        "rust/apps/dsh/src/desktop.rs:197-218 obtains the booted profile CommandRuntime service and passes that exact Arc into DesktopProfileRuntime",
+        "rust/apps/dsh/src/desktop_remote.rs:792-798 passes profile.commands into BrowserBackendOptions",
+        "rust/apps/web/src/backend.rs:2750-2753 uses options.command_runtime rather than unconditionally constructing a disconnected registry",
+        "rust/apps/web/src/backend.rs:5663-5681 serves commands/list from backend.command_runtime()"
+      ]
+    },
+    {
+      "fleet54_aspect": "permission live-session resolution and /permission state effects",
+      "classification": "fixed-static for ordinary ASCII inputs",
+      "evidence": [
+        "rust/apps/dsh/src/desktop_remote.rs:695-700 DesktopLiveSessions.get now returns backend.live_permission_session(id)",
+        "rust/apps/web/src/backend.rs:2880-2887 materializes the exact live session as LivePermissionSession",
+        "rust/apps/web/src/permission_plane.rs:124-163 resolves the live agent/session and calls PermissionPresetService.handle_permission_command",
+        "rust/apps/web/src/permission_plane.rs:192-213 registers the native permission command in the shared runtime"
+      ]
+    }
+  ],
+  "defects": [
+    {
+      "id": "GPPR-F55-001",
+      "title": "Legacy /goal and /plan handlers still receive a shallow JSON-only agent, so oracle goal/plan state effects cannot occur",
+      "classification": "residual",
+      "severity": "high",
+      "oracle_reference": [
+        "packages/goal/goal/src/index.ts:471-475 requires exact live Agent object identity; lines 608-625 append goal/change through agent.session",
+        "packages/plan/plan-mode/src/index.ts:453-470 reads agent.session, appends plan/mode, and calls agent.inject; lines 277-285 call agent.steer",
+        "packages/interaction/commands/src/index.ts:421-428 requires invocation.agent to be the exact receiving Agent"
+      ],
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:1871-1916 now has a real native LiveSlashCommandAgent, but legacy handlers do not receive it directly",
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-89 fabricates an agent containing only id/sessionId/session.id",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6462-6470 passes commandFacts.agent directly to the legacy handler",
+        "node_worker.rs:2626-2653 shows the richer mirrorAgent exists separately, but handleInvokeCommand does not rehydrate or use it"
+      ],
+      "state_effect": "/goal cannot pass assertLive and therefore cannot create/edit/pause/resume/clear or append goal/change. /plan cannot use session.append, agent.inject, or agent.steer and therefore cannot append plan/mode or queue/steer the user message. command/run may exist, but oracle domain state does not."
+    },
+    {
+      "id": "GPPR-F55-002",
+      "title": "permissionPresets/set remains unregistered despite the now-live PermissionPresetService.set_preset implementation",
+      "classification": "residual; partially changed",
+      "severity": "high",
+      "oracle_reference": "packages/interaction/permission-presets/src/index.ts:325-355 exposes @Remote({name:\"set\"}) setPreset and lines 364-369 resolve the live Session or throw gateway/bad-request",
+      "candidate_evidence": [
+        "rust/apps/dsh/src/desktop_remote.rs:695-700 now resolves live permission sessions (the fleet54 resolver defect is fixed)",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:697-715 implements set_preset",
+        "rust/apps/dsh/src/desktop_remote.rs:862-868 explicitly registers only permissionPresets/catalog",
+        "exact production grep in src/endpoint-registration-grep.txt finds no PermissionSetEndpoint/permissionPresets/set registration; desktop_remote.rs:880-889 exposes only dispatcher-implemented endpoints, and backend.rs has no permissionPresets/set dispatcher implementation"
+      ],
+      "state_effect": "A direct permissionPresets/set call cannot write permission/preset, sandbox/mode, or approval/policy; expected current behavior is HTTP 404/not found rather than the oracle Remote result."
+    },
+    {
+      "id": "GPPR-F55-003",
+      "title": "U+FEFF whitespace semantics still diverge; the permission half is now live production behavior",
+      "classification": "residual; changed from latent to live for /permission, still latent for unintegrated native /goal parser",
+      "severity": "medium",
+      "oracle_reference": [
+        "packages/interaction/permission-presets/src/index.ts:271-277 uses JavaScript rawInput.trim(), for which U+FEFF is whitespace",
+        "packages/goal/command-goal/src/index.ts:37,44 uses JavaScript trim() and /^edit(?=\\s)/iu"
+      ],
+      "candidate_evidence": [
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:639 uses Rust raw_input.trim() in the now-native /permission handler",
+        "rust/crates/goal/command-goal/src/units/u035b/mod.rs:278-309 uses char::is_whitespace/str::trim but no production wiring outside tests was found",
+        "logs/js-whitespace-check.log: JavaScript feffTrimLength=0/editRegex=true/permissionEmpty=true; Rust feff_trim_length=3/feff_is_whitespace=false/edit_feff_matches=false"
+      ],
+      "state_effect": "/permission \\uFEFF is an unknown-preset error in the Rust native command instead of the oracle empty-input current-preset response. Native goal parsing would likewise treat edit\\uFEFFobjective as an objective rather than an edit if wired."
+    },
+    {
+      "id": "GPPR-F55-004",
+      "title": "Thrown command-handler failures are surfaced with non-oracle code commands/execute-failed",
+      "classification": "new in the post-fleet54 execute implementation",
+      "severity": "medium",
+      "oracle_reference": "packages/api/gateway/src/index.ts:1493-1505 preserves RemoteError codes and maps ordinary thrown Error values to gateway/internal; no oracle use of commands/execute-failed exists",
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:2933-2938 maps every non-abort CommandExecuteError to RemoteFailure code commands/execute-failed",
+        "the oracle command runtime rethrows the original handler failure after appending command/done (packages/interaction/commands/src/index.ts:421-430)"
+      ],
+      "state_effect": "Unexpected /plan or domain failures reach the shell with a wire code the oracle never emits, breaking typed error discrimination even when the human message survives."
+    },
+    {
+      "id": "GPPR-F55-005",
+      "title": "commands/list still bypasses exact live-Agent resolution for its wire agentId",
+      "classification": "residual error-surfacing mismatch, split out from fleet54 GPPR-F54-002 additional mismatch",
+      "severity": "medium",
+      "oracle_reference": "packages/interaction/commands/src/index.ts:314-319 declares list(agent: Agent); packages/api/gateway/src/index.ts:1076-1095 resolves lookup parameters before invocation and fails missing identities",
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:5671-5678 treats the wire agentId string directly as ScopeKey and only optionally looks up a live agent for preset scope; it never errors when the agent is absent",
+        "by contrast commands/execute at backend.rs:2903-2910 resolves the live agent and returns session/not-found when resolution fails"
+      ],
+      "state_effect": "A missing/stale agentId receives a successful global command catalog rather than the oracle lookup/session failure, hiding dead-session UI state and weakening scoped-catalog fidelity."
+    }
+  ],
+  "defect_count": 5,
+  "fleet45_overlap": [
+    {
+      "fleet45_id": "GPPR-001-permissionPresets-set-remains-unregistered-404",
+      "classification": "residual",
+      "current_defect": "GPPR-F55-002",
+      "note": "live-session resolver is now fixed, but route exposure is still absent"
+    },
+    {
+      "fleet45_id": "GPPR-002-goal-command-activation-is-not-connected-to-oracle-goal-service-or-round-driver",
+      "classification": "residual",
+      "current_defect": "GPPR-F55-001",
+      "note": "transport/registry are now present, but the legacy invocation still lacks exact live Agent identity"
+    },
+    {
+      "fleet45_id": "GPPR-003-javascript-whitespace-u-feff-semantics-still-diverge-in-goal-and-permission-parsing",
+      "classification": "residual; changed/live for permission",
+      "current_defect": "GPPR-F55-003"
+    }
+  ],
+  "fleet54_revalidation": [
+    {
+      "fleet54_defect": "GPPR-F54-001 commands/execute absent",
+      "classification": "fixed-static",
+      "evidence": "backend.rs:5682-5705,2896-2939; desktop_remote.rs:871-889"
+    },
+    {
+      "fleet54_defect": "GPPR-F54-002 disconnected empty commands/list registry",
+      "classification": "fixed-static for live desktop composition",
+      "evidence": "desktop.rs:197-218; desktop_remote.rs:792-798; backend.rs:2750-2753"
+    },
+    {
+      "fleet54_defect": "GPPR-F54-003 shallow mirrored agent prevents oracle state effects",
+      "classification": "residual",
+      "current_defect": "GPPR-F55-001"
+    },
+    {
+      "fleet54_defect": "GPPR-F54-004 permissionPresets/set absent",
+      "classification": "residual; live-session half fixed",
+      "current_defect": "GPPR-F55-002"
+    },
+    {
+      "fleet54_defect": "GPPR-F54-005 U+FEFF parser divergence",
+      "classification": "residual; permission half now production-live",
+      "current_defect": "GPPR-F55-003"
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "check": "exact candidate static source read without switching parent checkout",
+      "result": "pass",
+      "evidence": "src/rust-excerpts.txt and git show/grep commands in commands.txt"
+    },
+    {
+      "check": "binary sha256 equals fleet55 manifest before launch",
+      "result": "pass",
+      "evidence": "logs/binary-verification.log; both hashes match logs/build-manifest.json"
+    },
+    {
+      "check": "oracle mechanical comparison",
+      "result": "pass",
+      "evidence": "src/oracle-equality.json; lane TypeScript payloads byte-identical to oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+    },
+    {
+      "check": "commands/execute endpoint exists",
+      "result": "pass_static_fixed",
+      "evidence": "rust/apps/web/src/backend.rs:5682-5705 plus desktop_remote.rs:871-889"
+    },
+    {
+      "check": "commands/list uses the live profile command registry",
+      "result": "pass_static_fixed",
+      "evidence": "desktop.rs:197-218; desktop_remote.rs:792-798; backend.rs:2750-2753,5663-5681"
+    },
+    {
+      "check": "/permission ordinary ASCII switches live preset/sandbox/approval state",
+      "result": "pass_static_fixed",
+      "evidence": "permission_plane.rs:124-163,192-213; desktop_remote.rs:695-700"
+    },
+    {
+      "check": "/goal creates/persists goal/change state",
+      "result": "fail_static",
+      "evidence": "GPPR-F55-001; js_mirror.rs:71-89 shallow agent violates oracle exact live-Agent contract"
+    },
+    {
+      "check": "/plan mutates durable plan mode and steers/injects oracle messages",
+      "result": "fail_static",
+      "evidence": "GPPR-F55-001; shallow agent lacks session.append/inject/steer"
+    },
+    {
+      "check": "permissionPresets/set endpoint exists and mutates state",
+      "result": "fail_static",
+      "evidence": "GPPR-F55-002; catalog-only registration and no dispatcher implementation"
+    },
+    {
+      "check": "native /permission U+FEFF empty-input semantics match JavaScript oracle",
+      "result": "fail_static",
+      "evidence": "GPPR-F55-003; logs/js-whitespace-check.log"
+    },
+    {
+      "check": "thrown command error wire code matches oracle",
+      "result": "fail_static",
+      "evidence": "GPPR-F55-004; backend.rs:2933-2938 vs oracle gateway index.ts:1493-1505"
+    },
+    {
+      "check": "commands/list missing-agent error behavior matches oracle live-Agent lookup",
+      "result": "fail_static",
+      "evidence": "GPPR-F55-005; backend.rs:5671-5678 has no missing-agent failure"
+    },
+    {
+      "check": "current runtime probe",
+      "result": "blocked",
+      "evidence": "logs/runtime-lock.log; no runtime-probe.json; waiter stopped in cleanup while foreign lock owner remained"
+    }
+  ],
+  "artifact_files": [
+    "result.json",
+    "evidence.md",
+    "static-analysis.json",
+    "pass-fail-matrix.json",
+    "commands.txt",
+    "src/oracle-equality.json",
+    "src/fleet54-to-candidate-file-equality.json",
+    "src/rust-excerpts.txt",
+    "src/oracle-excerpts.txt",
+    "src/command-runtime-excerpts.txt",
+    "src/js-command-capture-excerpts.txt",
+    "src/endpoint-registration-grep.txt",
+    "src/ownership-grep.txt",
+    "src/desktop-composition-excerpt.txt",
+    "src/gpui-permission-consumer-excerpt.txt",
+    "src/oracle-gateway-error-excerpt.txt",
+    "src/node-worker-session-context-excerpt.txt",
+    "src/native-goal-wiring-grep.txt",
+    "src/relevant-commit-log.txt",
+    "logs/build-manifest.json",
+    "logs/binary-verification.log",
+    "logs/js-whitespace-check.log",
+    "logs/desktop_probe.py",
+    "logs/runtime-lock.log",
+    "run-probe-when-lock-free.sh"
+  ]
+}

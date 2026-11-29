@@ -1,0 +1,47 @@
+{
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "binary_sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "kind": "corroborating exact-candidate runtime visual evidence",
+  "own_runtime_probe": "terminated before lock acquisition because the shared runtime lock remained continuously owned by other lanes; no app was launched by this lane and no lock was owned. binary verification completed before termination.",
+  "primary": {
+    "binary_path_in_source_lane": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+    "crop": "corroborating-crops/exact-candidate-hero-composer-row-hero-lane-crop.png",
+    "crop_geometry_source_px": {
+      "height": 300,
+      "width": 850,
+      "x": 560,
+      "y": 500
+    },
+    "crop_sha256": "f71115010eee5ccc04aef8c394e6bb7cff08419ead0788a8b7d7af29533a2d1a",
+    "source_lane": "hero-session-list-visual",
+    "source_launch_at": "2026-11-29T12:24:48.288783Z",
+    "source_lock_acquired_at": "2026-11-29T12:24:42.228274Z",
+    "source_lock_released_at": "2026-11-29T12:25:09.698964Z",
+    "source_screenshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/hero-session-list-visual/screenshots/01-full-initial-hero.png",
+    "source_screenshot_sha256": "eb534db5ce37483618ddf28dec9499412d48f1adb01e96168ed38ca25e991bf2",
+    "source_screenshot_taken_at": "2026-11-29T12:25:00.013089Z",
+    "visual_reading": "Exact candidate hero shows workspace-target on one line, Standard mode centered on a separate following line, then the composer card. The control row shows plus, Workspace Write permission, a leading data/model glyph before Select model, and primary send. This directly corroborates the hero-row split and extra model-trigger glyph defects; it also shows the live permission chip now rendering."
+  },
+  "recorded_at": "2026-11-29T12:27:22.656304Z",
+  "secondary": {
+    "binary_path_in_source_lane": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+    "crop": "corroborating-crops/exact-candidate-composer-memory-base-light-crop.png",
+    "crop_geometry_source_px": {
+      "height": 180,
+      "width": 620,
+      "x": 900,
+      "y": 610
+    },
+    "crop_sha256": "89ca3bd07c4ea98dc4d53913ce95d10074cb4b474eac4ebe5085a2c7d5fc0fa4",
+    "source_lane": "memory-base-light",
+    "source_launch_or_run_start": "2026-11-29T12:20:13Z",
+    "source_lock_acquired_at": "2026-11-29T12:20:13Z",
+    "source_lock_released_at": "2026-11-29T12:21:56Z",
+    "source_screenshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-base-light/light-use-composer.png",
+    "source_screenshot_sha256": "083879ff5d3c7e7abc52d9dd21816381ee177a430528e1fbc55c1ed38bd44777",
+    "source_screenshot_taken_at": "2026-11-29T12:21:22Z",
+    "source_shell_pid_detected_at": "2026-11-29T12:20:17Z",
+    "visual_reading": "Exact candidate normal-width hero composer shows a leading data/model glyph immediately before Select model. A preview notice partially occludes the left side, so this is secondary evidence only."
+  }
+}

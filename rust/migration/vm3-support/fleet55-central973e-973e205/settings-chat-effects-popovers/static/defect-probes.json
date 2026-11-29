@@ -1,0 +1,242 @@
+{
+ "generated_at": "2026-11-29T12:25:32Z",
+ "candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+ "probes": {
+  "candidate_object_verified": true,
+  "production_shell_imports_transcript_not_policy_view": {
+   "status": true,
+   "main_import_lines": [
+    108
+   ],
+   "main_policy_symbols_lines": [],
+   "policy_view_render_chat_lines": [
+    1803
+   ],
+   "meaning": "policy-aware renderer exists in library but is not referenced by production shell main.rs"
+  },
+  "transcript_settings_are_settings_row_only": {
+   "status": true,
+   "write_lines": [
+    5863
+   ],
+   "mirror_lines": [
+    7675,
+    7676,
+    7677
+   ],
+   "production_assembly_lines": [
+    19740,
+    19754,
+    19758,
+    20015
+   ],
+   "meaning": "production rows are browser rows plus turn facts/manual disclosure state; no transcriptView/collapseTiming/foldedReplies values enter the production projection",
+   "production_assembly_meaning": "19740 browser rows; 19754 completed_process_rows; 19758 manual process_open_rows; 20015 manual process toggle"
+  },
+  "content_font_size_fixed_primary_rows": {
+   "status": true,
+   "user_text_size_lines": [
+    1971
+   ],
+   "user_line_height_lines": [
+    1972
+   ],
+   "assistant_outer_lines": [
+    2018
+   ],
+   "oracle_ref": "packages/client/ui-primitives/src/UserMessageBubble.module.css:6-7; packages/client/ui-chat/src/client/chat/AssistantMarkdown.module.css:12-13",
+   "attachment_fixed_lines": [
+    1955,
+    1956
+   ],
+   "assistant_outer_fixed_lines": [
+    2016,
+    2017,
+    2018
+   ]
+  },
+  "inline_code_font_incomplete": {
+   "status": true,
+   "paragraph_inline_highlight_lines": [
+    51
+   ],
+   "fenced_configured_lines": [
+    258
+   ],
+   "primitive_monospace_lines": [
+    686,
+    741,
+    772,
+    1041
+   ],
+   "inline_code_no_size_line": [
+    371
+   ],
+   "meaning": "inline code inside paragraphs receives only highlight style/inherits content size; primitive fallback remains monospace and fixed size"
+  },
+  "font_fallback_first_only": {
+   "status": true,
+   "lines": [
+    7840,
+    7842,
+    7843
+   ]
+  },
+  "assistant_markdown_link_handler_absent": {
+   "status": true,
+   "lines": [
+    2018
+   ],
+   "meaning": "production assistant Markdown receives None rather than a link-opening-aware handler"
+  },
+  "transcript_enter_writes_bypass_revision_helper": {
+   "status": true,
+   "transcript_rpc_lines": [
+    5863
+   ],
+   "enter_rpc_lines": [
+    5883
+   ],
+   "revisioned_helper_lines": [
+    7690,
+    4072,
+    6543,
+    6690,
+    7611,
+    7694,
+    8547,
+    17873
+   ],
+   "meaning": "transcript/enter callbacks use positional bridge payloads without expectedRevision even though persist_settings_ops computes one"
+  },
+  "oracle_optimistic_shared_values_absent": {
+   "status": true,
+   "link_click_persist_lines": [
+    18097
+   ],
+   "performance_click_persist_lines": [
+    18135
+   ],
+   "composer_authoritative_busy_enter_lines": [
+    18911
+   ],
+   "meaning": "click handlers only send mutations; they do not publish local shared settings snapshots before Host acceptance, and composer behavior reads self.setting authoritative state"
+  },
+  "permission_popupselect_absent": {
+   "status": true,
+   "grep_artifact": "logs/exact-git-grep.json#popupSelect_or_command_decorate",
+   "generic_command_execution_lines": [
+    12129
+   ],
+   "session_command_writer_lines": [
+    6914
+   ]
+  },
+  "permission_modal_focus_semantics_incomplete": {
+   "status": true,
+   "same_picker_focus_lines": [
+    180,
+    195,
+    220
+   ],
+   "shell_keydown_lines": [
+    451
+   ],
+   "risk_dialog_lines": [
+    692
+   ],
+   "meaning": "confirmation opens by focusing the same picker handle; no autofocus inside the dialog, Tab containment, or restoration equivalent to oracle useModalLayer"
+  },
+  "permission_compact_never_enabled": {
+   "status": true,
+   "lines": [
+    5931,
+    6748
+   ],
+   "compact_renderer_line": [
+    396
+   ]
+  },
+  "permission_error_appended_below_row": {
+   "status": true,
+   "picker_child_line": [
+    17861
+   ],
+   "error_child_line": [
+    17888
+   ],
+   "error_conditional_line": [
+    17887
+   ],
+   "meaning": "main.rs appends a separate error child after the picker instead of replacing the row description as oracle PermissionRow does"
+  },
+  "link_performance_cycle_only": {
+   "status": true,
+   "link_lines": [
+    18085
+   ],
+   "performance_lines": [
+    18123
+   ],
+   "next_lines": [
+    18093,
+    18131
+   ],
+   "meaning": "both controls are single buttons that immediately cycle values rather than option popovers"
+  },
+  "settings_popover_keyboard_semantics_missing": {
+   "status": true,
+   "language_selector_lines": [
+    17902
+   ],
+   "language_key_handler_count_in_language_block": 0,
+   "transcript_row_key_handler_count": 0,
+   "enter_row_key_handler_count": 0,
+   "oracle_ref": "packages/client/ui-primitives/src/Menu.tsx:394-510"
+  },
+  "enter_menu_no_outside_dismissal": {
+   "status": true,
+   "enter_mouse_down_out_count": 0,
+   "transcript_contrast_lines": [
+    259
+   ]
+  },
+  "font_family_rows_readonly": {
+   "status": true,
+   "lines": [
+    256,
+    310
+   ],
+   "oracle_ref": "packages/client/ui-theme/src/client/FontFamilyRow.tsx:35-64"
+  },
+  "settings_general_group_copy_rust_only": {
+   "status": true,
+   "diff_artifact": "locale-diff.json",
+   "rust_only_keys": [
+    "general.group.general",
+    "general.group.display",
+    "general.group.interaction",
+    "general.group.data",
+    "general.group.updates"
+   ],
+   "total_direct_copy_diffs": 40
+  },
+  "settings_order_grouped_nonoracle": {
+   "status": true,
+   "row_order_artifact": "row-order.json",
+   "composition_lines": [
+    18006,
+    18176,
+    18179,
+    18183,
+    18229
+   ]
+  },
+  "post_fleet54_scoped_file_changes": {
+   "main_changed": true,
+   "transcript_changed_for_question_replies": true,
+   "other_scoped_files_byte_identical_to_fleet54": true,
+   "evidence": "static/fleet54-scoped-blob-equality.json; static/transcript-fleet54-to-candidate.diff; static/main-fleet54-to-candidate.diff"
+  }
+ }
+}

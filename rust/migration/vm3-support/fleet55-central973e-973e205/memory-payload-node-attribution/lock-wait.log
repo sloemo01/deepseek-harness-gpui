@@ -1,0 +1,6 @@
+2026-11-29T12:17:57Z waiter started pid=43890
+2026-11-29T12:25:38Z initial waiter stopped before acquisition to remove sleep-race disadvantage
+2026-11-29T12:25:38Z waiter started pid=37017
+2026-11-29T12:26:09Z lock acquired pid=37017
+2026-11-29T12:28:09Z cleanup begin rc=0
+2026-11-29T12:28:14Z cleanup end

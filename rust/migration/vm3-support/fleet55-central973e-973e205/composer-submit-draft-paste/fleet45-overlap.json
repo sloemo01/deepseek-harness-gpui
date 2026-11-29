@@ -1,0 +1,26 @@
+{
+  "baseline": "fleet45-central028-94dca89 composer-submit-draft-paste D1-D3, with fleet54 immediate baseline revalidated mechanically at exact candidate",
+  "changed_lane_files_since_fleet54": [
+    "rust/apps/dsh-gpui/src/main.rs"
+  ],
+  "classification": {
+    "D1_in_flight_mutable": "residual",
+    "D2_accepted_clear_exact_equality": "residual for ordinary messages; command-side mechanism stale/changed into D4",
+    "D3_paste_placeholder_sanitization": "residual",
+    "D4_command_premature_clear": "stale/changed replacement of fleet45 command aspect; residual at exact candidate",
+    "D5_clipboard_file_image_drop": "new relative to fleet45 evidence; residual at exact candidate",
+    "D6_per_session_draft_persistence_absent": "newly classified after fleet45; residual at exact candidate"
+  },
+  "fixed_fleet45_defects": [],
+  "generated_utc": "2026-11-29T12:21:11.420941Z",
+  "mechanical_basis": "Between fleet54 central 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 and exact candidate 973e20525b92dc7cd03d9f693c4dac30531dc9eb, 34 files changed. Every lane file except rust/apps/dsh-gpui/src/main.rs is byte-identical. The main.rs diff contains no added or removed composer submit, ordinary admission, command execution, paste, draft-store, InputPhase, editable-gate, or draft_rev line; the composer-adjacent delta is user-question rendering ahead of the composer plus an AnyElement conversion. The post-fleet54 permission/browser/model/question changes are outside this lane or do not alter the cited composer mechanism.",
+  "unchanged_lane_files_since_fleet54": [
+    "rust/crates/api/session-controller/src/units/u003/session.rs",
+    "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs",
+    "rust/crates/client/ui-conversation/src/units/u125a/stores.rs",
+    "rust/crates/client/ui-core/src/composer/draft_state.rs",
+    "rust/crates/ui-prelude/src/composer_view.rs"
+  ]
+}

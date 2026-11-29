@@ -1,0 +1,46 @@
+  9561	    fn escape_key_down(
+  9562	        &mut self,
+  9563	        event: &KeyDownEvent,
+  9564	        window: &mut Window,
+  9565	        cx: &mut Context<Self>,
+  9566	    ) {
+  9567	        if gpui_key_identity(&event.keystroke).code == "Escape" {
+  9568	            self.close_drawer_surface(window, cx);
+  9569	            cx.stop_propagation();
+  9570	        }
+  9571	    }
+  9572	
+
+ 10662	    fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+ 10663	        if self.terminal_shell_menu_open {
+ 10664	            self.close_terminal_shell_menu();
+ 10665	            cx.notify();
+ 10666	            return;
+ 10667	        }
+ 10668	        if self.settings_state.open {
+ 10669	            self.settings_state.close();
+ 10670	            cx.notify();
+ 10671	            return;
+ 10672	        }
+ 10673	        if self.sidebar_state.more_open {
+ 10674	            self.sidebar_state.more_open = false;
+ 10675	            window.focus(&self.sidebar_more_focus.anchor);
+ 10676	            cx.notify();
+ 10677	            return;
+ 10678	        }
+ 10679	        if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+ 10680	            == SidebarPresentation::Drawer
+ 10681	        {
+ 10682	            self.sidebar_open = false;
+ 10683	            self.sidebar_state.collapsed = true;
+ 10684	            cx.notify();
+ 10685	        }
+ 10686	    }
+
+ 20644	                this.theme_rows_changed(cx);
+ 20645	                cx.stop_propagation();
+ 20646	            }))
+ 20647	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20648	            .on_key_down(cx.listener(Self::escape_key_down))
+ 20649	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+ 20650	            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {

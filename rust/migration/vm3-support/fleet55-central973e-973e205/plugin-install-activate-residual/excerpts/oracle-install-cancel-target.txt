@@ -1,0 +1,246 @@
+ 1000	      let version: string | undefined
+ 1001	      try {
+ 1002	        result.registries = []
+ 1003	        const parsed = parsedForRegistry(spec)
+ 1004	        const signal = AbortSignal.any([this.abort.signal, control.abort.signal])
+ 1005	        const env = this.profile.packageManager?.env === undefined ? {} : { env: this.profile.packageManager.env }
+ 1006	        const connection = checkGithubConnection(parsed, this.profile.dir, {
+ 1007	          timeoutMs: this.githubConnectionTimeoutMs, outputBytes: this.outputBytes, signal, ...env,
+ 1008	        })
+ 1009	        this.packageOperations.add(connection)
+ 1010	        let connectionFailure: GithubConnectionFailure | undefined
+ 1011	        try { connectionFailure = await connection }
+ 1012	        finally { this.packageOperations.delete(connection) }
+ 1013	        if (stopped()) throw new InstallCancelledError()
+ 1014	        if (connectionFailure?.kind === 'network' || connectionFailure?.kind === 'timeout') {
+ 1015	          // The answer keeps a plain PackageResult; the check's command line is only streamed as the run below.
+ 1016	          const { argv, ...packageResult } = connectionFailure
+ 1017	          result.packageResult = packageResult
+ 1018	          result.failedAt = 'spec-host'
+ 1019	          // pnpm never runs, so the check is the installation's only run: stream its failure into the install log.
+ 1020	          // A timed-out Git reports no exit code of its own, unlike the result, which records the status it is read as.
+ 1021	          if (requestId !== undefined) {
+ 1022	            this.ownerContext.emit('plugin-manager/install-log', {
+ 1023	              requestId, jobId: randomUUID(), argv, cwd: this.profile.dir, stream: 'stderr',
+ 1024	              text: connectionFailure.output, exitCode: connectionFailure.timedOut === true ? null : connectionFailure.exitCode,
+ 1025	            })
+ 1026	          }
+ 1027	          throw new Error(connectionFailure.output)
+ 1028	        }
+ 1029	        const transport = chooseGitTransport(parsed, this.profile.dir, { timeoutMs: this.gitTransportTimeoutMs, signal, ...env })
+ 1030	        this.packageOperations.add(transport)
+ 1031	        let installSpec: string
+ 1032	        try { installSpec = await transport }
+ 1033	        finally { this.packageOperations.delete(transport) }
+ 1034	        if (stopped()) throw new InstallCancelledError()
+ 1035	        // The last run is the result's; the registries asked stay listed whatever the outcome.
+ 1036	        const plan = registryPlan(options?.registry, await this.registries())
+ 1037	        let run: PackageResult | undefined
+ 1038	        let used: Registry = null
+ 1039	        for (const [index, registry] of plan.entries()) {
+ 1040	          if (index > 0) await this.restoreFiles(files)
+ 1041	          // A stop that landed while the files went back, or before the first run, starts no run with a dead signal.
+ 1042	          if (stopped()) throw new InstallCancelledError()
+ 1043	          result.registries.push(registry)
+ 1044	          used = registry
+ 1045	          announce('installing', { registry, index: index + 1, total: plan.length })
+ 1046	          run = await this.runPnpm(
+ 1047	            ['add', installSpec, ...options?.saveExact === true ? ['--save-exact'] : [], ...registryArguments(registry)],
+ 1048	            control.abort.signal, requestId, options?.expected,
+ 1049	          )
+ 1050	          result.packageResult = run
+ 1051	          if (stopped()) throw new InstallCancelledError()
+ 1052	          // A compatibility refusal is the package's own answer, so no other registry is asked.
+ 1053	          if (run.incompatible !== undefined) throw new ManagementFailure('incompatible-version', run.incompatible)
+ 1054	          // So is a run that installed another package, version, or no bundle where the caller expects one.
+ 1055	          if (run.unmet !== undefined) throw new ManagementFailure(run.unmet)
+ 1056	          // A run this manager terminated is not a success, even when pnpm trapped the signal and exited 0.
+ 1057	          if (run.exitCode === 0 && run.timedOut !== true) break
+ 1058	          /* v8 ignore next 2 -- runPnpm classifies every run it does not report as succeeded */
+ 1059	          if (run.kind === undefined) break
+ 1060	          // What the last failed run could not reach; a later run that succeeds leaves nothing to say.
+ 1061	          delete result.failedAt
+ 1062	          // A run this manager terminated got no answer from the registry at all, so no registry explains it.
+ 1063	          if (run.timedOut === true) break
+ 1064	          const failedAt = attributeFailure(run.kind, run.output, parsedForRegistry(installSpec))
+ 1065	          if (failedAt !== 'other') result.failedAt = failedAt
+ 1066	          if (failedAt !== 'registry' || index === plan.length - 1) break
+ 1067	        }
+ 1068	        /* v8 ignore next -- the plan is never empty, so a run always settled */
+ 1069	        if (run === undefined) throw new Error('no registry was asked')
+ 1070	        // A terminated run reports no usable exit status, so neither its files nor its bundle are trusted.
+ 1071	        const succeeded = run.exitCode === 0 && run.timedOut !== true
+ 1072	        if (succeeded) delete result.failedAt
+ 1073	        if (!succeeded) {
+ 1074	          // pnpm-workspace.yaml is not restored, so the names it left undecided, or reported as blocked, are offered for approval.
+ 1075	          try { result.pendingBuilds = await recordPendingBuilds(this.profile.dir, run.output) }
+ 1076	          catch (error) {
+ 1077	            this.ownerContext.logger.warn('Could not read pending build approvals after pnpm failed', error)
+ 1078	          }
+ 1079	          throw new Error(run.output)
+ 1080	        }
+ 1081	        const after = readProfileManifest('dsh', this.profile.dir).dependencies ?? {}
+ 1082	        const installed = Object.keys(after).filter(name => before[name] !== after[name])
+ 1083	        // Without HMR a repeated installation can leave the saved dependency as it was.
+ 1084	        if (installed.length === 0) {
+ 1085	          const local = specPackageName(spec, after, this.profile.dir)
+ 1086	          if (local !== undefined && Object.hasOwn(after, local)) installed.push(local)
+ 1087	        }
+ 1088	        const target = installed[0]
+ 1089	        if (installed.length !== 1 || target === undefined) throw new ManagementFailure('ambiguous-install')
+ 1090	        name = target
+ 1091	        const dir = resolveBundleDir('dsh', name, this.profile.installAnchor, this.profile.dir)
+ 1092	        const manifest = bundleManifest(name, this.profile.dir, this.profile.installAnchor)
+ 1093	        if (manifest?.dsh?.bundle === undefined) throw new ManagementFailure('not-bundle')
+ 1094	        const compatibility = evaluatePluginCompatibility(manifest, readProfileVersionExemptions(this.profile.dir))
+ 1095	        if (compatibility !== undefined && !compatibility.exempted) throw new ManagementFailure('incompatible-version', [incompatiblePlugin(compatibility)])
+ 1096	        for (const file of bundlePatchPaths(dir, manifest.dsh.bundle)) loadOverlayPatches('dsh', file)
+ 1097	        version = manifest.version
+ 1098	        this.installedFrom.set(name, used)
+ 1099	      } catch (error) {
+ 1100	        // pnpm has exited by now, so the files it rewrote go back as they were.
+ 1101	        await this.restoreFiles(files)
+ 1102	        throw error
+ 1103	      }
+ 1104	      control.phase = 'applying'
+ 1105	      announce('applying')
+ 1106	      result.bundle = name
+ 1107	      if (version !== undefined) result.version = version
+ 1108	      result.target = name
+ 1109	      result.stage = 'enable'
+ 1110	      return this.configure(async () => {
+ 1111	        if (options?.enabled !== false) await this.selectBundle(name, true)
+ 1112	        // Without HMR the replaced package's plugins keep running until the restart the result already reports.
+ 1113	        if (Object.hasOwn(before, name) && this.ownerContext.get('hmr') === undefined) return
+ 1114	        // A selected bundle's own rows must start.
+ 1115	        const selected = bundleSelection(readProfileManifest('dsh', this.profile.dir)).includes(name)
+ 1116	        Object.assign(result, await this.publishAndReload(selected ? this.bundleRows(name).map(row => row.id) : []))
+ 1117	      })
+ 1118	    }, { stage: 'install', target: spec, enabled: options?.enabled !== false }, 'install')
+ 1119	    control.result = result
+ 1120	    return result.finally(() => { if (requestId !== undefined) this.installs.delete(requestId) })
+ 1121	  }
+ 1122	
+ 1123	  /** Recover the result of an active installation without cancelling it.
+ 1124	   * @param requestId The id supplied when installation started.
+ 1125	   * @returns The installation's outcome after it settles, or null if no active request has that id.
+ 1126	   * Completed results are not retained; null establishes neither success nor cancellation.
+ 1127	   */
+ 1128	  @Remote
+ 1129	  async waitForInstall(requestId: PluginInstallRequestId): Promise<ChangeResult | null> {
+ 1130	    return this.installs.get(requestId)?.result ?? null
+ 1131	  }
+ 1132	
+ 1133	  /** Stop an installation this manager owns and wait until its files are back.
+ 1134	   * @param requestId The id the installation was started with.
+ 1135	   * @returns `cancelled` once the Git check or pnpm exited and the files are restored, `too-late` once the bundle is being
+ 1136	   * applied, `not-running` for any other id.
+ 1137	   */
+ 1138	  @Remote
+ 1139	  async cancelInstall(requestId: PluginInstallRequestId): Promise<PluginInstallCancellation> {
+ 1140	    const control = this.installs.get(requestId)
+ 1141	    if (control === undefined) return { status: 'not-running' }
+ 1142	    if (control.phase === 'applying') return { status: 'too-late' }
+ 1143	    this.ownerContext.emit('plugin-manager/install-state', { requestId, phase: 'cancelling' })
+ 1144	    control.abort.abort()
+ 1145	    /* v8 ignore next -- change() folds every failure into its result; only a lock or disposal error rejects */
+ 1146	    await control.result.then(() => undefined, () => undefined)
+ 1147	    return { status: 'cancelled' }
+ 1148	  }
+ 1149	
+ 1150	  /** Unload and remove a profile-owned bundle dependency through dsh plugin's pnpm path; a selected name no
+ 1151	   * dependency holds is only deselected.
+ 1152	   * @param name Installed dependency or selected bundle name.
+ 1153	   * @returns Removal diagnostics and the remaining profile state.
+ 1154	   */
+ 1155	  @Remote
+ 1156	  removeBundle(name: string): Promise<ChangeResult> {
+ 1157	    return this.change(async (result) => {
+ 1158	      const installed = await this.configure(async () => {
+ 1159	        const bundle = (await this.listBundles()).find(item => item.name === name)
+ 1160	        if (bundle === undefined || !bundle.removable) throw new ManagementFailure('not-removable')
+ 1161	        if (this.ownerContext.get('hmr') === undefined && (this.profile.startedBundles.includes(name)
+ 1162	          || (bundle.error === undefined && this.bundleRows(name).some(row => [...this.ctx.loader.entries()]
+ 1163	            .some(entry => entry.options.id === row.id && entry.fiber !== undefined))))) {
+ 1164	          throw new ManagementFailure('stop-profile')
+ 1165	        }
+ 1166	        const contributions = bundle.error === undefined ? this.bundleRows(name) : []
+ 1167	        if (bundle.enabled) {
+ 1168	          await this.selectBundle(name, false)
+ 1169	          Object.assign(result, await this.reload())
+ 1170	        }
+ 1171	        if ([...this.ctx.loader.entries()].some(entry => entry.fiber?.uid != null
+ 1172	          && contributions.some(row => row.id === entry.options.id && row.name === entry.options.name))) {
+ 1173	          throw new ManagementFailure('bundle-in-use')
+ 1174	        }
+ 1175	        return bundle.installed
+ 1176	      })
+ 1177	      if (!installed) return
+ 1178	      // `pnpm remove` takes no `--registry` option; the generic configuration flag sets the same setting. A package
+ 1179	      // installed before this process started is removed with the registry an installation asks first.
+ 1180	      const registry = this.installedFrom.has(name) ? this.installedFrom.get(name) : this.configuredRegistries.registry
+ 1181	      result.packageResult = await this.runPnpm(['remove', name, ...typeof registry === 'string' ? [`--config.registry=${registry}`] : []])
+ 1182	      if (result.packageResult.exitCode !== 0 || result.packageResult.timedOut === true) {
+ 1183	        throw new Error(result.packageResult.output)
+ 1184	      }
+ 1185	      this.installedFrom.delete(name)
+ 1186	      Object.assign(result, await this.configure(() => this.publishAndReload()))
+ 1187	    }, { stage: 'remove', target: name }, 'remove')
+ 1188	  }
+ 1189	
+ 1190	  /** The rows a bundle's patch inserts and the existing rows it changes; an unreadable patch throws. */
+ 1191	  private declaredRows(name: string, info: ProfileManifest): Pick<BundleInfo, 'rows' | 'overrides'> {
+ 1192	    const bundle = info.dsh?.bundle
+ 1193	    /* v8 ignore next -- bundleManifest answers only manifests that declare a patch */
+ 1194	    if (bundle === undefined) return { rows: [], overrides: [] }
+ 1195	    const dir = resolveBundleDir('dsh', name, this.profile.installAnchor, this.profile.dir)
+ 1196	    const patches: PatchOptions[] = bundlePatchPaths(dir, bundle).flatMap(file => loadOverlayPatches('dsh', file))
+ 1197	    // One entry per row id: the Loader keeps a single entry for an id, whichever layer declared it last.
+ 1198	    const live = new Map<string, { entryId: PluginEntryId; baseUrl: string | undefined }>()
+ 1199	    for (const entry of this.ctx.loader.entries()) {
+ 1200	      /* v8 ignore next -- the Loader gives every entry an id before it is listed */
+ 1201	      if (typeof entry.options.id === 'string') live.set(entry.options.id, {
+ 1202	        entryId: pluginEntryId(entry.id), baseUrl: entry.parent.tree.ctx.baseUrl,
+ 1203	      })
+ 1204	    }
+ 1205	    const rows: BundleRowInfo[] = []
+ 1206	    const packages = this.ctx.get('pluginPackages')
+ 1207	    for (const row of flatten(composeEntries([patches.filter(item => item.insert !== undefined)]))) {
+ 1208	      // Group rows are containers without a plugin inventory entry; their children carry the switches.
+ 1209	      if (typeof row.id !== 'string' || typeof row.name !== 'string' || row.group === true) continue
+ 1210	      const active = live.get(row.id)
+ 1211	      const entryId = active?.entryId
+ 1212	      const base = active?.baseUrl ?? pathToFileURL(join(dir, 'package.json')).href
+ 1213	      const meta = packages?.metaOf(row.name, base)
+ 1214	      rows.push({ rowId: row.id, moduleName: row.name,
+ 1215	        ...entryId === undefined ? {} : { entryId }, ...meta === undefined ? {} : { meta } })
+ 1216	    }
+ 1217	    const declared = new Set(rows.map(row => row.rowId))
+ 1218	    const overrides = [...new Set(patches.flatMap(item =>
+ 1219	      item.insert === undefined && typeof item.id === 'string' && !declared.has(item.id) ? [item.id] : []))]
+ 1220	    return { rows, overrides }
+ 1221	  }
+ 1222	
+ 1223	  /** Run one pnpm command in the profile, streaming its output as install-log chunks; `expected` is the package an `add` must install. */
+ 1224	  private async runPnpm(
+ 1225	    args: readonly string[], signal?: AbortSignal, requestId?: PluginInstallRequestId, expected?: InstallBundleOptions['expected'],
+ 1226	  ): Promise<PackageResult> {
+ 1227	    const jobId = randomUUID()
+ 1228	    const argv = ['pnpm', ...args]
+ 1229	    const cwd = this.profile.dir
+ 1230	    const identity = requestId === undefined ? {} : { requestId }
+ 1231	    const task = runProfilePnpm({ ...this.profile, profile: this.profile.name }, args, {
+ 1232	      execution: 'service', ...this.profile.packageManager ?? { command: this.pnpmCommand },
+ 1233	      signal: signal === undefined ? this.abort.signal : AbortSignal.any([this.abort.signal, signal]),
+ 1234	      outputBytes: this.outputBytes, activateNewBundles: false, idleTimeoutMs: this.idleTimeoutMs,
+ 1235	      lookupTimeoutMs: this.inspectTimeoutMs, ...expected === undefined ? {} : { expected },
+ 1236	      onOutput: (text, stream) => {
+ 1237	        this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream, text })
+ 1238	      },
+ 1239	    })
+ 1240	    this.packageOperations.add(task)
+ 1241	    try {
+ 1242	      const result = await task
+ 1243	      this.ownerContext.emit('plugin-manager/install-log', {
+ 1244	        ...identity, jobId, argv, cwd, stream: 'stdout', text: '', exitCode: signal?.aborted === true ? null : result.exitCode,
+ 1245	      })

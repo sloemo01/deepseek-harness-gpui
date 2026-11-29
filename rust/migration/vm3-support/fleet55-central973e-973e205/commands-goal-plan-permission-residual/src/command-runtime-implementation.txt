@@ -1,0 +1,851 @@
+     1	//! Plugin-owned human-command registry shared by interactive UI adapters.
+     2	//! Mirrors `packages/interaction/commands/src/index.ts`.
+     3	//!
+     4	//! Cross-lane facades documented for the integration pass:
+     5	//! - [`CommandAgent`] / [`CommandSessionLog`] stand in for the `dsh-agent` /
+     6	//!   `dsh-session` lanes: the executor needs the receiving agent's scoped-layer
+     7	//!   key and a log-only session event sink, nothing more.
+     8	//! - [`CommandAttachmentStore`] stands in for `dsh-attachment`'s
+     9	//!   `AttachmentStore.saveImages` batch admission.
+    10	//! - [`AttachmentError`] mirrors `dsh-attachment`'s coded error so protocol
+    11	//!   error routing keeps the exact stable codes.
+    12	//! - [`AbortSignal`] / [`AbortController`] mirror the DOM cancellation pair
+    13	//!   the wire protocol exposes per request.
+    14	
+    15	use std::collections::HashMap;
+    16	use std::panic::{AssertUnwindSafe, catch_unwind};
+    17	use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    18	use std::sync::{Arc, Mutex, RwLock, Weak};
+    19	
+    20	use base64::Engine as _;
+    21	use base64::engine::general_purpose::STANDARD as BASE64;
+    22	use dsh_prelude::async_trait;
+    23	use serde::{Deserialize, Serialize};
+    24	use tokio::sync::Notify;
+    25	
+    26	use super::brand::{CommandDefinitionId, CommandId};
+    27	use super::types::CommandExecution;
+    28	use super::types::{
+    29	    CommandAttachmentBlock, CommandDescriptor, CommandDoneEvent, CommandDoneKind,
+    30	    CommandInputDescriptor, CommandResult, CommandRunEvent, CommandSource, CommandSubmitAttachment,
+    31	    EncodedImageAttachment, FileAttachmentRef, ImageAttachmentRef, ImageMediaType, ParsedCommand,
+    32	};
+    33	
+    34	/// TypeScript's maximum safe integer; `sourceEventSeq` validation bound.
+    35	pub const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+    36	
+    37	/// The exact `String(COMMAND_NAME)` rendering of the registration regex.
+    38	const COMMAND_NAME_PATTERN_RENDER: &str = "/^[a-z][a-z0-9_-]*$/u";
+    39	
+    40	/// Opaque key isolating one agent's scoped command registrations.
+    41	///
+    42	/// Cross-lane facade for the `dsh-scope` lane's `ScopeKey`; identity is the
+    43	/// agent's stable scope identity string.
+    44	#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+    45	#[serde(transparent)]
+    46	pub struct ScopeKey(String);
+    47	
+    48	impl ScopeKey {
+    49	    pub fn new(key: impl Into<String>) -> Self {
+    50	        Self(key.into())
+    51	    }
+    52	
+    53	    pub fn preset(routing_key: u64) -> Self {
+    54	        Self(format!("preset:{routing_key}"))
+    55	    }
+    56	
+    57	    pub fn as_str(&self) -> &str {
+    58	        &self.0
+    59	    }
+    60	}
+    61	
+    62	// ---------------------------------------------------------------------------
+    63	// Cancellation
+    64	// ---------------------------------------------------------------------------
+    65	
+    66	struct AbortState {
+    67	    aborted: AtomicBool,
+    68	    /// Rendered abort reason; absent reasons settle as `command aborted`.
+    69	    reason: Mutex<Option<String>>,
+    70	    notify: Notify,
+    71	}
+    72	
+    73	/// Cancellation signal owned by the UI request, mirroring `AbortSignal`.
+    74	#[derive(Clone)]
+    75	pub struct AbortSignal {
+    76	    state: Arc<AbortState>,
+    77	}
+    78	
+    79	impl AbortSignal {
+    80	    pub fn aborted(&self) -> bool {
+    81	        self.state.aborted.load(Ordering::Acquire)
+    82	    }
+    83	
+    84	    /// The signal's normalized abort error message when already aborted.
+    85	    pub fn cancellation(&self) -> Option<String> {
+    86	        self.aborted().then(|| self.abort_message())
+    87	    }
+    88	
+    89	    fn abort_message(&self) -> String {
+    90	        self.state
+    91	            .reason
+    92	            .lock()
+    93	            .expect("abort reason poisoned")
+    94	            .clone()
+    95	            .unwrap_or_else(|| "command aborted".to_owned())
+    96	    }
+    97	
+    98	    /// Resolve once the signal aborts. Returns immediately when pre-aborted.
+    99	    pub async fn wait(&self) {
+   100	        loop {
+   101	            if self.aborted() {
+   102	                return;
+   103	            }
+   104	            self.state.notify.notified().await;
+   105	        }
+   106	    }
+   107	}
+   108	
+   109	/// Owning controller for one [`AbortSignal`].
+   110	pub struct AbortController {
+   111	    state: Arc<AbortState>,
+   112	}
+   113	
+   114	impl AbortController {
+   115	    pub fn new() -> (Self, AbortSignal) {
+   116	        let state = Arc::new(AbortState {
+   117	            aborted: AtomicBool::new(false),
+   118	            reason: Mutex::new(None),
+   119	            notify: Notify::new(),
+   120	        });
+   121	        (
+   122	            Self {
+   123	                state: state.clone(),
+   124	            },
+   125	            AbortSignal { state },
+   126	        )
+   127	    }
+   128	
+   129	    /// Abort with an optional rendered reason. Mirrors `AbortController.abort`:
+   130	    /// an `Error` reason propagates itself, a string reason becomes its message,
+   131	    /// and anything else settles as `command aborted`. Rust reasons are
+   132	    /// pre-rendered strings, so a present reason is used verbatim.
+   133	    pub fn abort(&self, reason: Option<String>) {
+   134	        *self.state.reason.lock().expect("abort reason poisoned") = reason;
+   135	        self.state.aborted.store(true, Ordering::Release);
+   136	        self.state.notify.notify_waiters();
+   137	    }
+   138	}
+   139	
+   140	// ---------------------------------------------------------------------------
+   141	// Attachment facades
+   142	// ---------------------------------------------------------------------------
+   143	
+   144	/// Stable attachment failure codes used for protocol error routing; exact
+   145	/// mirror of `dsh-attachment`'s `ATTACHMENT_ERROR_CODES`.
+   146	#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+   147	pub enum AttachmentErrorCode {
+   148	    #[serde(rename = "TOO_MANY_IMAGES")]
+   149	    TooManyImages,
+   150	    #[serde(rename = "IMAGES_TOO_LARGE")]
+   151	    ImagesTooLarge,
+   152	    #[serde(rename = "UNSUPPORTED_IMAGE_TYPE")]
+   153	    UnsupportedImageType,
+   154	    #[serde(rename = "INVALID_IMAGE_BASE64")]
+   155	    InvalidImageBase64,
+   156	    #[serde(rename = "INVALID_IMAGE")]
+   157	    InvalidImage,
+   158	    #[serde(rename = "IMAGE_TYPE_MISMATCH")]
+   159	    ImageTypeMismatch,
+   160	    #[serde(rename = "IMAGE_TOO_LARGE")]
+   161	    ImageTooLarge,
+   162	    #[serde(rename = "IMAGE_TOO_MANY_PIXELS")]
+   163	    ImageTooManyPixels,
+   164	    #[serde(rename = "IMAGE_DIMENSION_TOO_LARGE")]
+   165	    ImageDimensionTooLarge,
+   166	    #[serde(rename = "INVALID_FILE_BASE64")]
+   167	    InvalidFileBase64,
+   168	    #[serde(rename = "INVALID_ATTACHMENT_REF")]
+   169	    InvalidAttachmentRef,
+   170	    #[serde(rename = "ATTACHMENT_CORRUPT")]
+   171	    AttachmentCorrupt,
+   172	    #[serde(rename = "ATTACHMENT_WRITE_FAILED")]
+   173	    AttachmentWriteFailed,
+   174	    #[serde(rename = "ATTACHMENT_NOT_FOUND")]
+   175	    AttachmentNotFound,
+   176	    #[serde(rename = "ATTACHMENT_READ_FAILED")]
+   177	    AttachmentReadFailed,
+   178	    #[serde(rename = "ATTACHMENT_PROJECTION_UNSUPPORTED")]
+   179	    AttachmentProjectionUnsupported,
+   180	    #[serde(rename = "IMAGE_REQUEST_TOO_LARGE")]
+   181	    ImageRequestTooLarge,
+   182	    #[serde(rename = "ATTACHMENT_FILES_UNSUPPORTED")]
+   183	    AttachmentFilesUnsupported,
+   184	}
+   185	
+   186	impl AttachmentErrorCode {
+   187	    pub fn as_str(&self) -> &'static str {
+   188	        match self {
+   189	            Self::TooManyImages => "TOO_MANY_IMAGES",
+   190	            Self::ImagesTooLarge => "IMAGES_TOO_LARGE",
+   191	            Self::UnsupportedImageType => "UNSUPPORTED_IMAGE_TYPE",
+   192	            Self::InvalidImageBase64 => "INVALID_IMAGE_BASE64",
+   193	            Self::InvalidImage => "INVALID_IMAGE",
+   194	            Self::ImageTypeMismatch => "IMAGE_TYPE_MISMATCH",
+   195	            Self::ImageTooLarge => "IMAGE_TOO_LARGE",
+   196	            Self::ImageTooManyPixels => "IMAGE_TOO_MANY_PIXELS",
+   197	            Self::ImageDimensionTooLarge => "IMAGE_DIMENSION_TOO_LARGE",
+   198	            Self::InvalidFileBase64 => "INVALID_FILE_BASE64",
+   199	            Self::InvalidAttachmentRef => "INVALID_ATTACHMENT_REF",
+   200	            Self::AttachmentCorrupt => "ATTACHMENT_CORRUPT",
+   201	            Self::AttachmentWriteFailed => "ATTACHMENT_WRITE_FAILED",
+   202	            Self::AttachmentNotFound => "ATTACHMENT_NOT_FOUND",
+   203	            Self::AttachmentReadFailed => "ATTACHMENT_READ_FAILED",
+   204	            Self::AttachmentProjectionUnsupported => "ATTACHMENT_PROJECTION_UNSUPPORTED",
+   205	            Self::ImageRequestTooLarge => "IMAGE_REQUEST_TOO_LARGE",
+   206	            Self::AttachmentFilesUnsupported => "ATTACHMENT_FILES_UNSUPPORTED",
+   207	        }
+   208	    }
+   209	}
+   210	
+   211	/// Coded attachment failure, mirroring `dsh-attachment`'s `AttachmentError`.
+   212	#[derive(Clone, Debug, PartialEq, Eq)]
+   213	pub struct AttachmentError {
+   214	    pub message: String,
+   215	    pub code: AttachmentErrorCode,
+   216	}
+   217	
+   218	impl AttachmentError {
+   219	    pub fn new(message: impl Into<String>, code: AttachmentErrorCode) -> Self {
+   220	        Self {
+   221	            message: message.into(),
+   222	            code,
+   223	        }
+   224	    }
+   225	}
+   226	
+   227	impl std::fmt::Display for AttachmentError {
+   228	    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+   229	        f.write_str(&self.message)
+   230	    }
+   231	}
+   232	
+   233	impl std::error::Error for AttachmentError {}
+   234	
+   235	/// Store input for one decoded upload, mirroring `SaveImageAttachment`.
+   236	#[derive(Clone, Debug)]
+   237	pub struct SaveImageAttachment {
+   238	    pub data: Vec<u8>,
+   239	    pub media_type: ImageMediaType,
+   240	    pub name: Option<String>,
+   241	}
+   242	
+   243	/// Batch image admission surface of the deployment attachment store.
+   244	/// Cross-lane facade for `dsh-attachment`'s `AttachmentStore.saveImages`:
+   245	/// count and aggregate-byte limits, media-type and per-image validation, and
+   246	/// ordered commit all belong to the implementing store.
+   247	#[async_trait]
+   248	pub trait CommandAttachmentStore: Send + Sync {
+   249	    async fn save_images(
+   250	        &self,
+   251	        inputs: Vec<SaveImageAttachment>,
+   252	    ) -> Result<Vec<ImageAttachmentRef>, AttachmentError>;
+   253	}
+   254	
+   255	/// Decode one image upload payload while rejecting non-canonical base64 forms.
+   256	fn decode_canonical_base64(data: &str) -> Result<Vec<u8>, AttachmentError> {
+   257	    let invalid = || {
+   258	        AttachmentError::new(
+   259	            "Image upload is not canonical base64.",
+   260	            AttachmentErrorCode::InvalidImageBase64,
+   261	        )
+   262	    };
+   263	    if data.is_empty() {
+   264	        return Err(invalid());
+   265	    }
+   266	    let decoded = BASE64.decode(data).map_err(|_| invalid())?;
+   267	    if BASE64.encode(&decoded) != data {
+   268	        return Err(invalid());
+   269	    }
+   270	    Ok(decoded)
+   271	}
+   272	
+   273	/// Admit one wire image batch: enforce canonical base64 on every member, then
+   274	/// delegate batch admission to the store. Mirrors `admitEncodedImages`.
+   275	pub async fn admit_encoded_images(
+   276	    store: &dyn CommandAttachmentStore,
+   277	    images: &[EncodedImageAttachment],
+   278	) -> Result<Vec<ImageAttachmentRef>, AttachmentError> {
+   279	    let inputs = images
+   280	        .iter()
+   281	        .map(|image| {
+   282	            Ok(SaveImageAttachment {
+   283	                data: decode_canonical_base64(&image.data)?,
+   284	                media_type: image.media_type,
+   285	                name: image.name.clone(),
+   286	            })
+   287	        })
+   288	        .collect::<Result<Vec<_>, AttachmentError>>()?;
+   289	    store.save_images(inputs).await
+   290	}
+   291	
+   292	// ---------------------------------------------------------------------------
+   293	// Agent / session facades
+   294	// ---------------------------------------------------------------------------
+   295	
+   296	/// Failure of a log-only lifecycle append. The `command/run` append failure
+   297	/// fails the execution loud with this error.
+   298	#[derive(Clone, Debug, PartialEq, Eq)]
+   299	pub struct CommandLogError(pub String);
+   300	
+   301	impl std::fmt::Display for CommandLogError {
+   302	    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+   303	        f.write_str(&self.0)
+   304	    }
+   305	}
+   306	
+   307	impl std::error::Error for CommandLogError {}
+   308	
+   309	/// Log-only session event sink of the receiving agent's session. Implementors
+   310	/// append `command/run`/`command/done` directly: no turn wraps them and no
+   311	/// flush is forced — persistence drains at ordinary checkpoints.
+   312	pub trait CommandSessionLog: Send + Sync {
+   313	    fn append_command_run(&self, event: CommandRunEvent) -> Result<(), CommandLogError>;
+   314	    fn append_command_done(&self, event: CommandDoneEvent) -> Result<(), CommandLogError>;
+   315	}
+   316	
+   317	/// Cross-lane facade for the exact receiving agent: its scoped-layer key and
+   318	/// its session's lifecycle sink. Everything else the TypeScript `Agent`
+   319	/// carries is invisible to this registry.
+   320	pub trait CommandAgent: Send + Sync {
+   321	    fn scope_key(&self) -> ScopeKey;
+   322	    fn preset_scope_key(&self) -> Option<ScopeKey> {
+   323	        None
+   324	    }
+   325	    fn session_log(&self) -> Arc<dyn CommandSessionLog>;
+   326	}
+   327	
+   328	/// Host resolver for Session-scoped staged file-upload receipts.
+   329	pub type CommandFileReceiptResolver =
+   330	    Arc<dyn Fn(&dyn CommandAgent, &str) -> Option<FileAttachmentRef> + Send + Sync>;
+   331	
+   332	// ---------------------------------------------------------------------------
+   333	// Command definitions and handlers
+   334	// ---------------------------------------------------------------------------
+   335	
+   336	/// Invocation passed to one registered command handler.
+   337	pub struct CommandInvocation {
+   338	    /// Pairing id already written to this invocation's `command/run` event.
+   339	    pub command_id: CommandId,
+   340	    /// Exact agent whose UI received the command.
+   341	    pub agent: Arc<dyn CommandAgent>,
+   342	    /// Exact text following the registered command name, including separator
+   343	    /// whitespace.
+   344	    pub raw_input: String,
+   345	    /// Durably admitted image and file blocks accompanying this invocation,
+   346	    /// in submission order; empty unless the definition declares
+   347	    /// `input.attachments`.
+   348	    pub attachments: Vec<CommandAttachmentBlock>,
+   349	    /// Cancellation signal owned by the UI request.
+   350	    pub signal: AbortSignal,
+   351	}
+   352	
+   353	/// One registered command handler. Fallible like its TypeScript counterpart:
+   354	/// a thrown or aborted handler settles as `kind: 'error'` with the rendered
+   355	/// failure and the error propagates to the executor caller.
+   356	#[async_trait]
+   357	pub trait CommandHandler: Send + Sync {
+   358	    async fn invoke(
+   359	        &self,
+   360	        invocation: CommandInvocation,
+   361	    ) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>>;
+   362	}
+   363	
+   364	/// Discovery metadata and direct UI handler of one command registration.
+   365	pub struct CommandDefinition {
+   366	    pub definition_id: Option<CommandDefinitionId>,
+   367	    pub name: String,
+   368	    pub description: String,
+   369	    pub input: Option<CommandInputDescriptor>,
+   370	    /// When `Some(false)`, the input payload is omitted from `command/run`
+   371	    /// because an authoritative domain event owns it.
+   372	    pub record_input: Option<bool>,
+   373	    pub handler: Arc<dyn CommandHandler>,
+   374	}
+   375	
+   376	/// Definition rejection raised before invalid metadata can reach a UI
+   377	/// protocol. Messages are verbatim the TypeScript `TypeError` texts.
+   378	#[derive(Clone, Debug, PartialEq, Eq)]
+   379	pub struct CommandDefinitionError(pub String);
+   380	
+   381	impl std::fmt::Display for CommandDefinitionError {
+   382	    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+   383	        f.write_str(&self.0)
+   384	    }
+   385	}
+   386	
+   387	impl std::error::Error for CommandDefinitionError {}
+   388	
+   389	/// Whether one ASCII byte may continue a command name.
+   390	fn is_name_char(byte: u8) -> bool {
+   391	    byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-'
+   392	}
+   393	
+   394	/// Whether one byte matches the registration/parse name shape
+   395	/// `[a-z][a-z0-9_-]*` in full.
+   396	fn is_valid_command_name(name: &str) -> bool {
+   397	    let bytes = name.as_bytes();
+   398	    match bytes.first() {
+   399	        Some(first) if first.is_ascii_lowercase() => bytes[1..].iter().all(|&b| is_name_char(b)),
+   400	        _ => false,
+   401	    }
+   402	}
+   403	
+   404	/// Parse an exact slash command without normalizing its trailing input.
+   405	///
+   406	/// Returns `None` when the line is not a command. Mirrors `parseCommand`:
+   407	/// `/^\/([a-z][a-z0-9_-]*)(?=$|[\t\n\r ])/u` — the name must be followed by
+   408	/// the end of the line or one of tab, LF, CR, or space, and `raw_input` keeps
+   409	/// that separator whitespace.
+   410	pub fn parse_command(line: &str) -> Option<ParsedCommand> {
+   411	    let bytes = line.as_bytes();
+   412	    if bytes.first() != Some(&b'/') {
+   413	        return None;
+   414	    }
+   415	    let mut end = 1;
+   416	    while end < bytes.len() && is_name_char(bytes[end]) {
+   417	        end += 1;
+   418	    }
+   419	    // The first capture requires a lowercase ASCII head, so a name of length
+   420	    // zero — or one whose head is not lowercase — cannot match.
+   421	    if end == 1 || !bytes[1].is_ascii_lowercase() {
+   422	        return None;
+   423	    }
+   424	    match bytes.get(end) {
+   425	        None | Some(b'\t') | Some(b'\n') | Some(b'\r') | Some(b' ') => {}
+   426	        _ => return None,
+   427	    }
+   428	    Some(ParsedCommand {
+   429	        name: line[1..end].to_owned(),
+   430	        raw_input: line[end..].to_owned(),
+   430	        raw_input: line[end..].to_owned(),
+   431	    })
+   432	}
+   433	
+   434	struct RegisteredCommand {
+   435	    descriptor: CommandDescriptor,
+   436	    record_input: Option<bool>,
+   437	    handler: Arc<dyn CommandHandler>,
+   438	}
+   439	
+   440	/// Reject invalid command metadata before it can reach a UI protocol.
+   441	/// Mirrors `normalizeDefinition`; typeof-shaped rejections that the Rust
+   442	/// types already make impossible are omitted.
+   443	fn normalize_definition(
+   444	    definition: CommandDefinition,
+   445	) -> Result<RegisteredCommand, CommandDefinitionError> {
+   446	    if !is_valid_command_name(&definition.name) {
+   447	        return Err(CommandDefinitionError(format!(
+   448	            "command name \"{}\" must match {}",
+   449	            definition.name, COMMAND_NAME_PATTERN_RENDER
+   450	        )));
+   451	    }
+   452	    if definition.description.trim().is_empty() {
+   453	        return Err(CommandDefinitionError(format!(
+   454	            "command \"{}\" description must not be empty",
+   455	            definition.name
+   456	        )));
+   457	    }
+   458	    let input = match definition.input {
+   459	        None => None,
+   460	        Some(raw) => {
+   461	            if raw.hint.trim().is_empty() {
+   462	                return Err(CommandDefinitionError(format!(
+   463	                    "command \"{}\" input hint must not be empty",
+   464	                    definition.name
+   465	                )));
+   466	            }
+   467	            Some(CommandInputDescriptor {
+   468	                hint: raw.hint,
+   469	                attachments: match raw.attachments {
+   470	                    Some(true) => Some(true),
+   471	                    _ => None,
+   472	                },
+   473	            })
+   474	        }
+   475	    };
+   476	    let descriptor = CommandDescriptor {
+   477	        definition_id: definition.definition_id,
+   478	        name: definition.name,
+   479	        description: definition.description,
+   480	        input,
+   481	    };
+   482	    Ok(RegisteredCommand {
+   483	        descriptor,
+   484	        record_input: definition.record_input,
+   485	        handler: definition.handler,
+   486	    })
+   487	}
+   488	
+   489	/// Validate a handler result at the registry boundary. Mirrors
+   490	/// `normalizeResult`; messages are verbatim the TypeScript `TypeError` texts.
+   491	pub fn normalize_result(command: &str, result: &CommandResult) -> Result<(), String> {
+   492	    match result {
+   493	        CommandResult::Success {
+   494	            source_event_seq, ..
+   495	        } => {
+   496	            if let Some(seq) = source_event_seq
+   497	                && *seq > MAX_SAFE_INTEGER
+   498	            {
+   499	                return Err(format!(
+   500	                    "command \"{command}\" success sourceEventSeq must be a non-negative safe integer when supplied"
+   501	                ));
+   502	            }
+   503	            Ok(())
+   504	        }
+   505	        CommandResult::Error { text } => {
+   506	            if text.trim().is_empty() {
+   507	                return Err(format!(
+   508	                    "command \"{command}\" error text must be a non-empty string"
+   509	                ));
+   510	            }
+   511	            Ok(())
+   512	        }
+   513	    }
+   514	}
+   515	
+   516	// ---------------------------------------------------------------------------
+   517	// Registry
+   518	// ---------------------------------------------------------------------------
+   519	
+   520	type ChangeCallback = Arc<dyn Fn() + Send + Sync>;
+   521	
+   522	struct Layer {
+   523	    /// Name-keyed registrations of one global or scoped layer. Insertion
+   524	    /// order is unobservable: the effective view is consumed by exact-name
+   525	    /// lookup or by `list`, which sorts by name.
+   526	    commands: HashMap<String, Arc<RegisteredCommand>>,
+   527	}
+   528	
+   529	impl Layer {
+   530	    fn is_empty(&self) -> bool {
+   531	        self.commands.is_empty()
+   532	    }
+   533	}
+   534	
+   535	struct RegistryState {
+   536	    /// Global registrations, shadowed per agent by scoped layers.
+   537	    global: Layer,
+   538	    /// Per-agent scoped registrations keyed by the agent's scope identity.
+   539	    scoped: HashMap<ScopeKey, Layer>,
+   540	    /// Sole authority resolving staged file receipts for command submissions.
+   541	    file_receipt_resolver: Option<CommandFileReceiptResolver>,
+   542	    /// Optional deployment attachment store, mirroring `ctx.get('attachments')`.
+   543	    attachment_store: Option<Arc<dyn CommandAttachmentStore>>,
+   544	}
+   545	
+   546	/// Human-command registry. Plain-context definitions are global; definitions
+   547	/// registered with a scope shadow globals for that agent.
+   548	pub struct CommandRuntime {
+   549	    state: Arc<RwLock<RegistryState>>,
+   550	    /// Monotonic per-instance counter behind `mint_command_id`.
+   551	    command_seq: AtomicU64,
+   552	    /// Instance token keeping minted ids unique across process restarts over
+   553	    /// one resumed log.
+   554	    instance_token: String,
+   555	    listeners: Arc<Mutex<Vec<(u64, ChangeCallback)>>>,
+   556	    next_listener_id: AtomicU64,
+   557	}
+   558	
+   559	impl Default for CommandRuntime {
+   560	    fn default() -> Self {
+   561	        Self::new()
+   562	    }
+   563	}
+   564	
+   565	impl CommandRuntime {
+   566	    pub fn new() -> Self {
+   567	        // First 8 characters of a randomUUID, mirroring the TypeScript token.
+   568	        let instance_token = dsh_prelude::uuid::Uuid::new_v4()
+   569	            .to_string()
+   570	            .chars()
+   571	            .take(8)
+   572	            .collect();
+   573	        Self {
+   574	            state: Arc::new(RwLock::new(RegistryState {
+   575	                global: Layer {
+   576	                    commands: HashMap::new(),
+   577	                },
+   578	                scoped: HashMap::new(),
+   579	                file_receipt_resolver: None,
+   580	                attachment_store: None,
+   581	            })),
+   582	            command_seq: AtomicU64::new(0),
+   583	            instance_token,
+   584	            listeners: Arc::new(Mutex::new(Vec::new())),
+   585	            next_listener_id: AtomicU64::new(0),
+   586	        }
+   587	    }
+   588	
+   589	    /// Install or remove the deployment attachment store, mirroring the
+   590	    /// optional `attachments` service composition.
+   591	    pub fn set_attachment_store(&self, store: Option<Arc<dyn CommandAttachmentStore>>) {
+   592	        self.state
+   593	            .write()
+   594	            .expect("commands registry poisoned")
+   595	            .attachment_store = store;
+   596	    }
+   597	
+   598	    /// Observe registry mutations. Observer failures are contained and cannot
+   599	    /// veto the mutation. Returns the exact disposer.
+   600	    pub fn on_change(&self, callback: ChangeCallback) -> ChangeListenerRegistration {
+   601	        let id = self.next_listener_id.fetch_add(1, Ordering::Relaxed);
+   602	        self.listeners
+   603	            .lock()
+   604	            .expect("commands listeners poisoned")
+   605	            .push((id, callback));
+   606	        ChangeListenerRegistration {
+   607	            listeners: Arc::downgrade(&self.listeners),
+   608	            id,
+   609	        }
+   610	    }
+   611	
+   612	    /// Register a global (`scope: None`) or agent-scoped command.
+   613	    ///
+   614	    /// Returns the exact effect disposer that unregisters this definition.
+   615	    pub fn register(
+   616	        self: &Arc<Self>,
+   617	        definition: CommandDefinition,
+   618	        scope: Option<ScopeKey>,
+   619	    ) -> Result<CommandRegistration, CommandDefinitionError> {
+   620	        let registered = Arc::new(normalize_definition(definition)?);
+   621	        let name = registered.descriptor.name.clone();
+   622	        {
+   623	            let mut state = self.state.write().expect("commands registry poisoned");
+   624	            let layer = match &scope {
+   625	                None => &mut state.global,
+   626	                Some(key) => state.scoped.entry(key.clone()).or_insert_with(|| Layer {
+   627	                    commands: HashMap::new(),
+   628	                }),
+   629	            };
+   630	            if layer.commands.contains_key(&name) {
+   631	                return Err(CommandDefinitionError(match &scope {
+   632	                    None => format!(
+   633	                        "command \"{name}\" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's `agent.ctx`)"
+   634	                    ),
+   635	                    Some(_) => format!("command \"{name}\" is already registered in this scope"),
+   636	                }));
+   637	            }
+   638	            layer.commands.insert(name.clone(), registered.clone());
+   639	        }
+   640	        self.notify_change();
+   641	        Ok(CommandRegistration {
+   642	            runtime: Arc::downgrade(self),
+   643	            scope,
+   644	            name,
+   645	            registered,
+   646	            active: true,
+   647	        })
+   648	    }
+   649	
+   650	    /// Register the sole authority that resolves staged file receipts for
+   651	    /// command submissions. Returns the disposer that removes this exact
+   652	    /// resolver.
+   653	    pub fn register_file_receipt_resolver(
+   654	        self: &Arc<Self>,
+   655	        resolver: CommandFileReceiptResolver,
+   656	    ) -> Result<FileReceiptResolverRegistration, String> {
+   657	        let mut state = self.state.write().expect("commands registry poisoned");
+   658	        if state.file_receipt_resolver.is_some() {
+   659	            return Err("commands: a file receipt resolver is already registered".to_owned());
+   660	        }
+   661	        state.file_receipt_resolver = Some(resolver.clone());
+   662	        drop(state);
+   663	        Ok(FileReceiptResolverRegistration {
+   664	            runtime: Arc::downgrade(self),
+   665	            resolver,
+   666	            active: true,
+   667	        })
+   668	    }
+   669	
+   670	    /// List the effective immutable command descriptors for one agent scope,
+   671	    /// name-sorted after scoped shadowing. Mirrors the `list` Remote.
+   672	    pub fn list(&self, scope: Option<&ScopeKey>) -> Vec<CommandDescriptor> {
+   673	        self.list_with_preset(scope, None)
+   674	    }
+   675	
+   676	    pub fn list_with_preset(
+   677	        &self,
+   678	        scope: Option<&ScopeKey>,
+   679	        preset: Option<&ScopeKey>,
+   680	    ) -> Vec<CommandDescriptor> {
+   681	        let view = self.view(scope, preset);
+   682	        let mut descriptors: Vec<CommandDescriptor> = view
+   683	            .values()
+   684	            .map(|command| command.descriptor.clone())
+   685	            .collect();
+   686	        // Names are unique in the effective view, so equality is impossible.
+   687	        descriptors.sort_by(|left, right| left.name.cmp(&right.name));
+   688	        descriptors
+   689	    }
+   690	
+   691	    /// Resolve one effective command definition's handler-free descriptor and
+   692	    /// registration by exact name. Mirrors `find`.
+   693	    pub fn find(&self, scope: Option<&ScopeKey>, name: &str) -> Option<CommandDescriptor> {
+   694	        self.view(scope, None).get(name).map(|c| c.descriptor.clone())
+   695	    }
+   696	
+   697	    /// Effective name-keyed view: global definitions overlaid by exact scoped
+   698	    /// shadows. Mirrors `ScopedLayers.merge`.
+   699	    fn view(
+   700	        &self,
+   701	        scope: Option<&ScopeKey>,
+   702	        preset: Option<&ScopeKey>,
+   703	    ) -> HashMap<String, Arc<RegisteredCommand>> {
+   704	        let state = self.state.read().expect("commands registry poisoned");
+   705	        let mut view = state.global.commands.clone();
+   706	        for key in [preset, scope].into_iter().flatten() {
+   707	            if let Some(layer) = state.scoped.get(key) {
+   708	                for (name, command) in &layer.commands {
+   709	                    view.insert(name.clone(), command.clone());
+   710	                }
+   711	            }
+   712	        }
+   713	        view
+   714	    }
+   715	
+   716	    /// Mint the next pairing id (monotonic; instance-token-prefixed so a
+   717	    /// resumed log never repeats one).
+   718	    fn mint_command_id(&self) -> CommandId {
+   719	        let seq = self.command_seq.fetch_add(1, Ordering::Relaxed) + 1;
+   720	        CommandId::new(format!("cmd-{}-{seq}", self.instance_token))
+   721	    }
+   722	
+   723	    /// Notify every registry observer without making UI refresh load-bearing.
+   724	    /// One synchronous panic starves no later listener, mirroring the
+   725	    /// per-callback containment of the TypeScript emit loop.
+   726	    fn notify_change(&self) {
+   727	        let callbacks: Vec<ChangeCallback> = self
+   728	            .listeners
+   729	            .lock()
+   730	            .expect("commands listeners poisoned")
+   731	            .iter()
+   732	            .map(|(_, cb)| cb.clone())
+   733	            .collect();
+   734	        for callback in callbacks {
+   735	            if let Err(payload) = catch_unwind(AssertUnwindSafe(|| callback())) {
+   736	                let rendered = payload
+   737	                    .downcast_ref::<&str>()
+   738	                    .map(|s| (*s).to_owned())
+   739	                    .or_else(|| payload.downcast_ref::<String>().cloned())
+   740	                    .unwrap_or_else(|| "<unrenderable thrown value>".to_owned());
+   741	                tracing::warn!("commands/change listener threw: {rendered}");
+   742	            }
+   743	        }
+   744	    }
+   745	
+   746	    /// Parse and execute a known command without sending it to the model.
+   747	    ///
+   748	    /// A resolved command's lifecycle is logged: `command/run` is appended
+   749	    /// before the handler is invoked and `command/done` after settlement (a
+   750	    /// thrown or aborted handler settles as `kind: 'error'`). Admission
+   751	    /// misses (syntax or unknown name) log nothing. A `command/run` append
+   752	    /// failure fails the execution loud; a `command/done` append failure on
+   753	    /// the handler-failure path is contained so the handler's own error stays
+   754	    /// the reported failure.
+   755	    ///
+   756	    /// Returns `Ok(None)` when syntax or name does not resolve.
+   757	    pub async fn execute(
+   758	        &self,
+   759	        agent: Arc<dyn CommandAgent>,
+   760	        line: &str,
+   761	        submitted_attachments: &[CommandSubmitAttachment],
+   762	        signal: &AbortSignal,
+   763	    ) -> Result<Option<CommandExecution>, CommandExecuteError> {
+   764	        let Some(parsed) = parse_command(line) else {
+   765	            return Ok(None);
+   766	        };
+   767	        let scope = agent.scope_key();
+   768	        let preset = agent.preset_scope_key();
+   769	        let Some(command) = self.view(Some(&scope), preset.as_ref()).get(&parsed.name).cloned() else {
+   770	            return Ok(None);
+   771	        };
+   772	        if let Some(message) = signal.cancellation() {
+   773	            return Err(CommandExecuteError::aborted(message));
+   774	        }
+   775	        let command_id = self.mint_command_id();
+   776	        let log = agent.session_log();
+   777	        log.append_command_run(CommandRunEvent {
+   778	            command_id: command_id.clone(),
+   779	            name: parsed.name.clone(),
+   780	            args: match command.record_input {
+   781	                Some(false) => None,
+   782	                _ => Some(parsed.raw_input.clone()),
+   783	            },
+   784	            source: CommandSource::User,
+   785	        })
+   786	        .map_err(CommandExecuteError::log)?;
+   787	        let settle = |result: CommandResult| -> Result<CommandExecution, CommandExecuteError> {
+   788	            let (kind, text, source_event_seq) = match &result {
+   789	                CommandResult::Success {
+   790	                    text,
+   791	                    source_event_seq,
+   792	                } => (CommandDoneKind::Success, text.clone(), *source_event_seq),
+   793	                CommandResult::Error { text } => (CommandDoneKind::Error, Some(text.clone()), None),
+   794	            };
+   795	            log.append_command_done(CommandDoneEvent {
+   796	                command_id: command_id.clone(),
+   797	                kind,
+   798	                text,
+   799	                source_event_seq: match kind {
+   800	                    CommandDoneKind::Success => source_event_seq,
+   801	                    CommandDoneKind::Error => None,
+   802	                },
+   803	            })
+   804	            .map_err(CommandExecuteError::log)?;
+   805	            Ok(CommandExecution {
+   806	                command_id: command_id.clone(),
+   807	                result,
+   808	            })
+   809	        };
+   810	        let mut attachments: Vec<CommandAttachmentBlock> = Vec::new();
+   811	        if !submitted_attachments.is_empty() {
+   812	            let accepts = command
+   813	                .descriptor
+   814	                .input
+   815	                .as_ref()
+   816	                .and_then(|input| input.attachments)
+   817	                == Some(true);
+   818	            if !accepts {
+   819	                return settle(CommandResult::Error {
+   820	                    text: format!("/{} does not accept attachments", parsed.name),
+   821	                })
+   822	                .map(Some);
+   823	            }
+   824	            let store = {
+   825	                self.state
+   826	                    .read()
+   827	                    .expect("commands registry poisoned")
+   828	                    .attachment_store
+   829	                    .clone()
+   830	            };
+   831	            let Some(store) = store else {
+   832	                return settle(CommandResult::Error {
+   833	                    text: format!(
+   834	                        "/{}: attachments are unavailable because no attachment store is composed",
+   835	                        parsed.name
+   836	                    ),
+   837	                })
+   838	                .map(Some);
+   839	            };
+   840	            let resolver = {
+   841	                self.state
+   842	                    .read()
+   843	                    .expect("commands registry poisoned")
+   844	                    .file_receipt_resolver
+   845	                    .clone()
+   846	            };
+   847	            match admit_command_attachments(&*store, submitted_attachments, |receipt_id| {
+   848	                resolver.as_ref().and_then(|r| r(&*agent, receipt_id))
+   849	            })
+   850	            .await

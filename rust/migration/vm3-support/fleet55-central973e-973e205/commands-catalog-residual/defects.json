@@ -1,0 +1,54 @@
+[
+  {
+    "id": "commands-list-catalog-mismatch",
+    "status": "residual",
+    "severity": "high",
+    "surface": "Remote unary commands/list exact catalog",
+    "classification": "residual exact-catalog failure in changed form at 973e2052; disconnected seam itself is statically fixed, but membership/scoping/metadata still diverges; no fleet45 overlap because fleet45 passed",
+    "expected": "HTTP 200 result.ok=true and result.value exactly equal to oracle-catalog.expected.json: six name-sorted descriptors compact/export/feedback/goal/permission/plan with oracle metadata; input.attachments present only when true.",
+    "actual": "commands/list returned names [\"export\", \"feedback\", \"permission\"] rather than the exact six oracle rows; missing rows are exactly preset-scoped compact, goal, and plan. Present rows are name-ordered and metadata-correct but incomplete.",
+    "response_body": "{\"type\":\"server-response\",\"rpcId\":\"commands-catalog-list-1\",\"result\":{\"ok\":true,\"value\":[{\"definitionId\":\"@deepseek-ai/dsh-session-log-export\",\"name\":\"export\",\"description\":\"Download this Session log as a ZIP archive\"},{\"definitionId\":\"@deepseek-ai/dsh-command-feedback\",\"name\":\"feedback\",\"description\":\"Record feedback about this session\",\"input\":{\"hint\":\"<text>\"}},{\"definitionId\":\"@deepseek-ai/dsh-permission-presets\",\"name\":\"permission\",\"description\":\"Switch the permission preset (sandbox mode + approval policy)\",\"input\":{\"hint\":\"<preset>\"}}]}}",
+    "oracle_refs": [
+      "packages/interaction/commands/src/index.ts:315-319 list returns name-sorted effective descriptors after scoped shadowing",
+      "packages/interaction/commands/src/index.ts:205-208 attachments serialized only when exactly true",
+      "packages/compaction/command-compact/src/index.ts:103-105 compact metadata",
+      "packages/session-query/session-log-export/src/index.ts:82-84 export metadata",
+      "packages/feedback/command-feedback/src/index.ts:121-123 feedback metadata",
+      "packages/goal/command-goal/src/index.ts:194-196 goal metadata",
+      "packages/interaction/permission-presets/src/index.ts:264-266 permission metadata",
+      "packages/plan/plan-mode/src/index.ts:251-253 plan metadata"
+    ],
+    "candidate_refs": [
+      "rust/apps/dsh/src/desktop.rs:197-199 extracts booted profile commands service",
+      "rust/apps/dsh/src/desktop.rs:214-218 passes commands in DesktopProfileRuntime",
+      "rust/apps/dsh/src/desktop_remote.rs:761 carries Arc<CommandRuntime>",
+      "rust/apps/dsh/src/desktop_remote.rs:797 injects it into BrowserBackendOptions",
+      "rust/apps/web/src/backend.rs:2750-2753 selects injected/profile registry before fallback",
+      "rust/apps/web/src/backend.rs:5666-5678 implements commands/list and reads the live registry",
+      "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1219-1224 provides commands service and binds JS mirror to same runtime",
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:147-149 registers captured legacy command definitions into that runtime",
+      "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:46-47 command-goal is preset-scoped",
+      "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:56-57 plan-mode is preset-scoped inside the planning group",
+      "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:80-81 command-compact is preset-scoped inside the compaction group",
+      "rust/crates/boot/app-boot/src/units/u093a/presets.rs:264-282 scoped preset activation uses service snapshot plus routing provider",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:3239-3265 command capture carries activation.commandScope as routingKey"
+    ],
+    "reproduction": [
+      "Acquire /tmp/dsh55-runtime-lock without stealing ownership.",
+      "Verify /Users/devin/dsh-fleet55-runtime/build-manifest.json candidate and binary sha256/size.",
+      "Launch /Users/devin/dsh-fleet55-runtime/dsh desktop-host /Users/devin/dsh-central-baea <temp-project> through validate_runtime.py with fd-3 control socket.",
+      "POST /api/session/create with {\"request\":{\"cwd\":\"<temp workspace>\"}}.",
+      "POST /api/commands/list with {\"agentId\":\"<sessionId>\"}.",
+      "Compare decoded result.value exactly with oracle-catalog.expected.json."
+    ],
+    "root_cause_evidence": [
+      "Observed catalog contains exactly global commands export/feedback/permission and misses exactly compact/goal/plan.",
+      "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:46-47 declares command-goal inside preset-standard plugins, lines 56-57 declare plan-mode, and lines 80-81 declare command-compact.",
+      "rust/crates/boot/app-boot/src/units/u093a/presets.rs:264-272 mounts preset plugin rows in a scoped loader realm with agentPresetRoutingScope.",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:3239-3265 captures command registrations with activation.commandScope as routingKey.",
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:147-149 mirrors captured registrations into CommandRuntime under ScopeKey::preset(routing_key).",
+      "rust/apps/web/src/backend.rs:5673-5678 derives the live agent preset and calls list_with_preset.",
+      "preset-scope-catalog-analysis.json records this static path and the adjacent independent runtime cross-check."
+    ]
+  }
+]

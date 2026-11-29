@@ -1,0 +1,268 @@
+{
+ "total_diffs": 40,
+ "locales": {
+  "en": {
+   "oracle_count": 65,
+   "rust_count": 70,
+   "diff_count": 5,
+   "diffs": [
+    {
+     "key": "general.group.data",
+     "kind": "rust-only",
+     "rust": "Data management"
+    },
+    {
+     "key": "general.group.display",
+     "kind": "rust-only",
+     "rust": "Chat experience"
+    },
+    {
+     "key": "general.group.general",
+     "kind": "rust-only",
+     "rust": "Preferences"
+    },
+    {
+     "key": "general.group.interaction",
+     "kind": "rust-only",
+     "rust": "Interaction and shortcuts"
+    },
+    {
+     "key": "general.group.updates",
+     "kind": "rust-only",
+     "rust": "Version and updates"
+    }
+   ]
+  },
+  "zh": {
+   "oracle_count": 65,
+   "rust_count": 70,
+   "diff_count": 5,
+   "diffs": [
+    {
+     "key": "general.group.data",
+     "kind": "rust-only",
+     "rust": "数据管理"
+    },
+    {
+     "key": "general.group.display",
+     "kind": "rust-only",
+     "rust": "会话偏好"
+    },
+    {
+     "key": "general.group.general",
+     "kind": "rust-only",
+     "rust": "常规"
+    },
+    {
+     "key": "general.group.interaction",
+     "kind": "rust-only",
+     "rust": "交互与快捷键"
+    },
+    {
+     "key": "general.group.updates",
+     "kind": "rust-only",
+     "rust": "版本与更新"
+    }
+   ]
+  },
+  "ja": {
+   "oracle_count": 65,
+   "rust_count": 70,
+   "diff_count": 5,
+   "diffs": [
+    {
+     "key": "general.group.data",
+     "kind": "rust-only",
+     "rust": "データ管理"
+    },
+    {
+     "key": "general.group.display",
+     "kind": "rust-only",
+     "rust": "チャット体験"
+    },
+    {
+     "key": "general.group.general",
+     "kind": "rust-only",
+     "rust": "環境設定"
+    },
+    {
+     "key": "general.group.interaction",
+     "kind": "rust-only",
+     "rust": "操作とキーボードショートカット"
+    },
+    {
+     "key": "general.group.updates",
+     "kind": "rust-only",
+     "rust": "バージョンと更新"
+    }
+   ]
+  },
+  "es": {
+   "oracle_count": 65,
+   "rust_count": 70,
+   "diff_count": 5,
+   "diffs": [
+    {
+     "key": "general.group.data",
+     "kind": "rust-only",
+     "rust": "Gestión de datos"
+    },
+    {
+     "key": "general.group.display",
+     "kind": "rust-only",
+     "rust": "Experiencia de chat"
+    },
+    {
+     "key": "general.group.general",
+     "kind": "rust-only",
+     "rust": "Preferencias"
+    },
+    {
+     "key": "general.group.interaction",
+     "kind": "rust-only",
+     "rust": "Interacción y atajos de teclado"
+    },
+    {
+     "key": "general.group.updates",
+     "kind": "rust-only",
+     "rust": "Versión y actualizaciones"
+    }
+   ]
+  },
+  "fr": {
+   "oracle_count": 65,
+   "rust_count": 70,
+   "diff_count": 5,
+   "diffs": [
+    {
+     "key": "general.group.data",
+     "kind": "rust-only",
+     "rust": "Gestion des données"
+    },
+    {
+     "key": "general.group.display",
+     "kind": "rust-only",
+     "rust": "Expérience de chat"
+    },
+    {
+     "key": "general.group.general",
+     "kind": "rust-only",
+     "rust": "Préférences"
+    },
+    {
+     "key": "general.group.interaction",
+     "kind": "rust-only",
+     "rust": "Interaction et raccourcis clavier"
+    },
+    {
+     "key": "general.group.updates",
+     "kind": "rust-only",
+     "rust": "Version et mises à jour"
+    }
+   ]
+  },
+  "de": {
+   "oracle_count": 65,
+   "rust_count": 70,
+   "diff_count": 5,
+   "diffs": [
+    {
+     "key": "general.group.data",
+     "kind": "rust-only",
+     "rust": "Datenverwaltung"
+    },
+    {
+     "key": "general.group.display",
+     "kind": "rust-only",
+     "rust": "Chat-Erlebnis"
+    },
+    {
+     "key": "general.group.general",
+     "kind": "rust-only",
+     "rust": "Voreinstellungen"
+    },
+    {
+     "key": "general.group.interaction",
+     "kind": "rust-only",
+     "rust": "Interaktion und Tastaturkürzel"
+    },
+    {
+     "key": "general.group.updates",
+     "kind": "rust-only",
+     "rust": "Version und Updates"
+    }
+   ]
+  },
+  "ru": {
+   "oracle_count": 65,
+   "rust_count": 70,
+   "diff_count": 5,
+   "diffs": [
+    {
+     "key": "general.group.data",
+     "kind": "rust-only",
+     "rust": "Управление данными"
+    },
+    {
+     "key": "general.group.display",
+     "kind": "rust-only",
+     "rust": "Работа с чатом"
+    },
+    {
+     "key": "general.group.general",
+     "kind": "rust-only",
+     "rust": "Предпочтения"
+    },
+    {
+     "key": "general.group.interaction",
+     "kind": "rust-only",
+     "rust": "Взаимодействие и сочетания клавиш"
+    },
+    {
+     "key": "general.group.updates",
+     "kind": "rust-only",
+     "rust": "Версия и обновления"
+    }
+   ]
+  },
+  "pt": {
+   "oracle_count": 65,
+   "rust_count": 70,
+   "diff_count": 5,
+   "diffs": [
+    {
+     "key": "general.group.data",
+     "kind": "rust-only",
+     "rust": "Gerenciamento de dados"
+    },
+    {
+     "key": "general.group.display",
+     "kind": "rust-only",
+     "rust": "Experiência de chat"
+    },
+    {
+     "key": "general.group.general",
+     "kind": "rust-only",
+     "rust": "Preferências"
+    },
+    {
+     "key": "general.group.interaction",
+     "kind": "rust-only",
+     "rust": "Interação e atalhos de teclado"
+    },
+    {
+     "key": "general.group.updates",
+     "kind": "rust-only",
+     "rust": "Versão e atualizações"
+    }
+   ]
+  }
+ },
+ "oracle_path": "packages/client/ui-settings-general/src/client/locales.ts",
+ "rust_path": "rust/crates/client/ui-settings-general/src/units/u158a/locales.rs",
+ "prefix": "",
+ "oracle_sha256": "8c6e1dfaa94da0c1eca09380880b2af4802b8268e8f1bb7f8ceaf87ac41049d4",
+ "rust_sha256": "9a6e305eee8aeecb8c6aa67209c92f8981b4e69ed6f6ddeb63e985a41b1cd475",
+ "oracle_blob": "a6a6bc28a4efa52ac30049b64a490fadbae74cde",
+ "rust_blob": "04a71d0927818320949739aff8102125b7694432"
+}

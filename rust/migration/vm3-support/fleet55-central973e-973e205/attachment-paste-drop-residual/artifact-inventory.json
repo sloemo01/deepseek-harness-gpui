@@ -1,0 +1,78 @@
+{
+  "generated_at": "2026-11-29T12:28:50.025214Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/attachment-paste-drop-residual",
+  "files": [
+    {
+      "file": "binary-verification.json",
+      "bytes": 1179,
+      "sha256": "2c8d74c00cb080545f82d0bd60fdd91e4188ca3626f2854d58328a49e5f91734"
+    },
+    {
+      "file": "binary-verification.txt",
+      "bytes": 1217,
+      "sha256": "42cd75c9be222c95789116014a7a5ac0663c23d571e41d6d5a1f367380dc9c73"
+    },
+    {
+      "file": "build-manifest-copy.json",
+      "bytes": 795,
+      "sha256": "347fdecdc4c1f42f798e53549c5f667d25aeeff4b7f0a3bf733c5cf730c45f0d"
+    },
+    {
+      "file": "candidate-line-scan.txt",
+      "bytes": 52852,
+      "sha256": "d17c77d91202c6b423f944e01f6d6d496a5abe0c36a316eff7731d9f611a1f20"
+    },
+    {
+      "file": "commands.txt",
+      "bytes": 2346,
+      "sha256": "431973dc894ee9dc3f1e48ca5d64e444e68d7bad8c8d79844c7fe0f92d24577d"
+    },
+    {
+      "file": "defects.json",
+      "bytes": 10809,
+      "sha256": "2cbb33b4d3fa3ad261376354047feb7dc6466b06c355b4ed1b977925a4a9adb1"
+    },
+    {
+      "file": "evidence.md",
+      "bytes": 14025,
+      "sha256": "9ca9c1cb351f3209ff9a8fc05703ec89e04b4fb4436d8d2adfd69290c2b574c3"
+    },
+    {
+      "file": "main-diff-fleet54-to-candidate.patch",
+      "bytes": 42954,
+      "sha256": "a586e8d6d5792fc778f0506c0b4b5aacd6ed51a152045ebfc6596128445e5347"
+    },
+    {
+      "file": "mechanical-comparison.json",
+      "bytes": 6411,
+      "sha256": "e188e518787bbb386c354170d76115797701e992cbba2a8ed045c0c4f82effa2"
+    },
+    {
+      "file": "oracle-line-scan.txt",
+      "bytes": 44903,
+      "sha256": "cda9c9248c4f50c265f23d417de84a4dfc9099b364ca8446ac750a963aeeb2b9"
+    },
+    {
+      "file": "pass-fail-matrix.json",
+      "bytes": 2406,
+      "sha256": "361415025e1fc2cfbd2d3b13cf87f2e8841e7fb7547f391c41c7a1c3741e7718"
+    },
+    {
+      "file": "result.json",
+      "bytes": 14347,
+      "sha256": "fb5d45b57bbcdcdcd2df466961c7378d0de8e6d9ddcb213b86c0c1a508397585"
+    },
+    {
+      "file": "runtime-lock-attempt.json",
+      "bytes": 1050,
+      "sha256": "7654c2889c2f72ab8a60fd0ac9b02ac937c2460ac6e8e02b418426e208025ec1"
+    },
+    {
+      "file": "usage-grep.txt",
+      "bytes": 9066,
+      "sha256": "c1317044ecec55741043c200230197e565c6cfa923e482d2525b1b44f7503386"
+    }
+  ],
+  "total_bytes": 204360,
+  "excluded": "no binaries, node_modules, payload caches, target dirs, or runtime state copied"
+}

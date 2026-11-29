@@ -1,0 +1,25 @@
+Exact-source oracle/reference index for fleet55 memory-base-light
+candidate=973e20525b92dc7cd03d9f693c4dac30531dc9eb
+
+Memory target:
+- rust/migration/validation/memory-rss-harness/src/lib.rs lines 1-7: whole-app external process-tree ps RSS contract
+- rust/migration/validation/memory-rss-harness/src/lib.rs lines 17-18: DEFAULT_TOTAL_RSS_BUDGET_MIB=150, growth=16
+- rust/migration/validation/README.md lines 30-37: 150 MiB base/light-use whole-app RSS and cleanup contract
+
+Exact candidate legacy runtime path:
+- rust/apps/cli/src/profile_resolution.rs lines 24-41: prepare_profile_resolution collects admitted legacy entries and invokes materialize_legacy_payload during profile boot
+- rust/apps/cli/src/profile_resolution.rs lines 57-73: overlays materialized payload, writes resolution loader, constructs NodeJsBridge and RuntimeLegacyResolver
+- rust/apps/cli/src/profile_resolution.rs lines 275-316: materializer runs in fresh profile when source checkout packages/vendor exist; defaults node executable to PATH node and spawns materializer
+- rust/apps/cli/src/legacy-payload-materializer.mjs lines 136-147: npm install of typescript build tool using process.env.DSH_NPM_EXECUTABLE or PATH npm
+- rust/apps/cli/src/legacy-payload-materializer.mjs lines 383-389: npm install of external payload dependencies using process.env.DSH_NPM_EXECUTABLE or PATH npm
+
+TypeScript/React oracle packaging/runtime contract (no RSS benchmark):
+- /Users/devin/repos/deepseek-harness/apps/desktop/README.md line 110: independent Python/Node.js/pnpm distributions and complete dependencies
+- /Users/devin/repos/deepseek-harness/apps/desktop/README.md line 125: application must run without system Node.js or pnpm; package operations use bundled pnpm
+- /Users/devin/repos/deepseek-harness/apps/desktop/README.md line 126: app.asar/dsh carries complete production dependency tree
+- /Users/devin/repos/deepseek-harness/apps/desktop/README.md line 127: exclusive profile/package-manager state ownership; never executable packages/node_modules shared
+
+Mechanical searches/diffs:
+- oracle-search.txt: rg found no TypeScript-oracle whole-process-tree RSS benchmark for 150 MiB/process-tree RSS; matches are lifecycle/process terminology, not a numeric desktop memory gate.
+- profile_resolution.rs and legacy-payload-materializer.mjs are byte-identical between immediate fleet54 baseline 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 and exact candidate 973e20525b92dc7cd03d9f693c4dac30531dc9eb (git diff --quiet rc=0 in static-command-transcript.txt).
+- post-fleet54 candidate changes in rust/crates include permission presets, browser/model-provider/native-manager surfaces and user-question UI, but the exact NodeJsBridge construction and legacy payload materialization path above are unchanged.

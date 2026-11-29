@@ -1,0 +1,1067 @@
+candidate 973e20525b92dc7cd03d9f693c4dac30531dc9eb exact git-show excerpts; generated 2026-11-29T12:21:01.459979Z
+
+===== rust/crates/client/ui-chat/src/browser.rs
+-- lines 199-306
+   199	/// Assistant block at the browser boundary. Unknown provider blocks are kept whole.
+   200	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   201	#[serde(tag = "kind", rename_all = "kebab-case")]
+   202	pub enum BrowserAssistantBlock {
+   203	    Text {
+   204	        text: String,
+   205	    },
+   206	    Reasoning {
+   207	        text: String,
+   208	    },
+   209	    Image {
+   210	        attachment: Value,
+   211	    },
+   212	    ToolCall {
+   213	        call_id: String,
+   214	        name: String,
+   215	        args_raw: String,
+   216	    },
+   217	    Other {
+   218	        block: Value,
+   219	    },
+   220	}
+   221	
+   222	fn exact_assistant_block(block: &ExactAssistantBlock) -> BrowserAssistantBlock {
+   223	    match block {
+   224	        ExactAssistantBlock::Text { text } => BrowserAssistantBlock::Text { text: text.clone() },
+   225	        ExactAssistantBlock::Reasoning { text } => {
+   226	            BrowserAssistantBlock::Reasoning { text: text.clone() }
+   227	        }
+   228	        ExactAssistantBlock::Image { attachment } => BrowserAssistantBlock::Image {
+   229	            attachment: attachment.clone(),
+   230	        },
+   231	        ExactAssistantBlock::ToolCall {
+   232	            call_id,
+   233	            name,
+   234	            args_raw,
+   235	        } => BrowserAssistantBlock::ToolCall {
+   236	            call_id: call_id.clone(),
+   237	            name: name.clone(),
+   238	            args_raw: args_raw.clone(),
+   239	        },
+   240	        ExactAssistantBlock::Other { block } => BrowserAssistantBlock::Other {
+   241	            block: block.clone(),
+   242	        },
+   243	    }
+   244	}
+   245	
+   246	fn surface_assistant_block(block: &SurfaceAssistantBlock) -> BrowserAssistantBlock {
+   247	    match block {
+   248	        SurfaceAssistantBlock::Text(text) => BrowserAssistantBlock::Text { text: text.clone() },
+   249	        SurfaceAssistantBlock::Reasoning(text) => {
+   250	            BrowserAssistantBlock::Reasoning { text: text.clone() }
+   251	        }
+   252	        SurfaceAssistantBlock::Image(attachment) => BrowserAssistantBlock::Image {
+   253	            attachment: attachment.clone(),
+   254	        },
+   255	        SurfaceAssistantBlock::ToolCall {
+   256	            call_id,
+   257	            name,
+   258	            args_raw,
+   259	        } => BrowserAssistantBlock::ToolCall {
+   260	            call_id: call_id.clone(),
+   261	            name: name.clone(),
+   262	            args_raw: args_raw.clone(),
+   263	        },
+   264	        SurfaceAssistantBlock::Other(block) => BrowserAssistantBlock::Other {
+   265	            block: block.clone(),
+   266	        },
+   267	    }
+   268	}
+   269	
+   270	/// Provider/model identity recorded on an assistant message.
+   271	#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   272	pub struct ProviderMetadata {
+   273	    pub provider: String,
+   274	    pub model: String,
+   275	}
+   276	
+   277	/// Assistant latency/throughput boundaries.
+   278	#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+   279	#[serde(rename_all = "camelCase")]
+   280	pub struct BrowserAssistantTiming {
+   281	    pub step_start_time: Option<f64>,
+   282	    pub first_token_time: Option<f64>,
+   283	    pub completed_time: f64,
+   284	}
+   285	
+   286	/// Assistant row payload.
+   287	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   288	#[serde(rename_all = "camelCase")]
+   289	pub struct BrowserAssistantRow {
+   290	    pub key: String,
+   291	    pub anchor_seq: f64,
+   292	    pub time: f64,
+   293	    pub turn: u32,
+   294	    pub step: u32,
+   295	    pub status: String,
+   296	    pub blocks: Vec<BrowserAssistantBlock>,
+   297	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   298	    pub usage: Option<Value>,
+   299	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   300	    pub provider_metadata: Option<ProviderMetadata>,
+   301	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   302	    pub request_config: Option<Value>,
+   303	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   304	    pub timing: Option<BrowserAssistantTiming>,
+   305	    pub interrupted: bool,
+   306	}
+
+===== rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+-- lines 84-112
+    84	pub enum Row {
+    85	    User {
+    86	        seq: u64,
+    87	        text: String,
+    88	        attachments: Vec<String>,
+    89	        actions_visible: bool,
+    90	    },
+    91	    QuestionReply {
+    92	        seq: u64,
+    93	        data: Box<QuestionReplyData>,
+    94	    },
+    95	    Assistant {
+    96	        seq: u64,
+    97	        text: String,
+    98	        streaming: bool,
+    99	    },
+   100	    Reasoning {
+   101	        seq: u64,
+   102	        text: String,
+   103	        language: String,
+   104	    },
+   105	    Process {
+   106	        seq: u64,
+   107	        title: String,
+   108	        running: Option<String>,
+   109	        calls: usize,
+   110	        activity: ProcessActivity,
+   111	    },
+   112	    Tool {
+-- lines 579-601
+   579	fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+   580	    match row {
+   581	        BrowserTranscriptRow::Assistant(row) => {
+   582	            for block in &row.blocks {
+   583	                match block {
+   584	                    BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
+   585	                        out(Row::Assistant {
+   586	                            seq: browser_seq(row.anchor_seq),
+   587	                            text: text.clone(),
+   588	                            streaming: row.status == "running",
+   589	                        });
+   590	                    }
+   591	                    BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
+   592	                        out(Row::Reasoning {
+   593	                            seq: browser_seq(row.anchor_seq),
+   594	                            text: text.clone(),
+   595	                            language: lang.to_owned(),
+   596	                        });
+   597	                    }
+   598	                    _ => {}
+   599	                }
+   600	            }
+   601	        }
+-- lines 950-1000
+   950	            fallback_summary,
+   951	            ..
+   952	        } => {
+   953	            if let Some(CompactionProgress::Ended { error: Some(error) }) = progress {
+   954	                clip_budget(error, field_budget);
+   955	            }
+   956	            if let Some(fallback_summary) = fallback_summary {
+   957	                clip_budget(fallback_summary, field_budget);
+   958	            }
+   959	        }
+   960	        Row::TurnTail { data, .. } => {
+   961	            let data = data.as_mut();
+   962	            if let Some(closing) = data.closing.as_mut() {
+   963	                closing.usage = None;
+   964	                clip_turn_tail_blocks(&mut closing.blocks, field_budget);
+   965	                if let Some(final_node) = closing.final_node.as_mut() {
+   966	                    final_node.usage = None;
+   967	                    final_node.blocks.clear();
+   968	                }
+   969	            }
+   970	        }
+   971	        Row::Process { .. } | Row::RunningStatus { .. } | Row::TurnStatus { .. } => {}
+   972	    }
+   973	}
+   974	
+   975	/// Compose the closed-turn process label and duration fragments as one shaped
+   976	/// inline flow, mirroring the oracle JSX's single `<span class=label>` run:
+   977	/// whitespace inside units and the localized prefix survives exactly because
+   978	/// no element boundary interrupts the shaped text. Numeric fragments carry
+   979	/// the code family with tabular figures (`tnum`); prose keeps the text family.
+   980	pub fn duration_label_styled_text(
+   981	    label: &str,
+   982	    parts: &[RunDurationPart],
+   983	    color: gpui::Hsla,
+   984	    cx: &App,
+   985	) -> StyledText {
+   986	    let mut text = String::with_capacity(
+   987	        label.len() + parts.iter().map(|part| part.text.len()).sum::<usize>(),
+   988	    );
+   989	    text.push_str(label);
+   990	    for part in parts {
+   991	        text.push_str(&part.text);
+   992	    }
+   993	    let text_font = gpui::font(cx.theme().typography.text_family.clone());
+   994	    let mut code_font = gpui::font(cx.theme().typography.code_family.clone());
+   995	    code_font.features = gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
+   996	    let mut runs = Vec::with_capacity(parts.len() + 1);
+   997	    if !label.is_empty() || parts.is_empty() {
+   998	        runs.push(gpui::TextRun {
+   999	            len: label.len(),
+  1000	            font: text_font.clone(),
+-- lines 1698-1720
+  1698	fn reasoning_row(
+  1699	    seq: u64,
+  1700	    text: &str,
+  1701	    language: &str,
+  1702	    interaction: Option<&ProcessRowInteraction>,
+  1703	    cx: &App,
+  1704	) -> gpui::AnyElement {
+  1705	    let open = interaction.is_some_and(|state| state.open);
+  1706	    let noop: RowCallback = Rc::new(|_, _| {});
+  1707	    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+  1708	    let model = reasoning_row_model(text, false, open, true);
+  1709	    let locale = Locale::from_tag(language).unwrap_or_default();
+  1710	    render_reasoning_row(
+  1711	        &format!("flat-{seq}"),
+  1712	        &model,
+  1713	        false,
+  1714	        None,
+  1715	        toggle,
+  1716	        locale,
+  1717	        cx,
+  1718	    )
+  1719	}
+  1720	
+-- lines 2018-2030
+  2018	            .child(markdown_document(text, None, cx))
+  2019	            .into_any_element(),
+  2020	        Row::Reasoning {
+  2021	            seq,
+  2022	            text,
+  2023	            language,
+  2024	            ..
+  2025	        } => reasoning_row(*seq, text, language, process, cx),
+  2026	        Row::Process {
+  2027	            seq,
+  2028	            title,
+  2029	            running,
+  2030	            activity: process_activity,
+-- lines 2139-2205
+  2139	        Row::RunningStatus {
+  2140	            start_time_ms,
+  2141	            now_ms,
+  2142	            holding,
+  2143	        } => render_running_status(*start_time_ms, *now_ms, *holding, render_locale(cx), cx),
+  2144	        Row::TurnStatus {
+  2145	            seq,
+  2146	            label,
+  2147	            duration,
+  2148	            message_count,
+  2149	            tool_call_count,
+  2150	            subagent_count,
+  2151	            ..
+  2152	        } => {
+  2153	            let delta = cx.theme().typography.delta();
+  2154	            let locale = render_locale(cx);
+  2155	            let replacement_status = label == &locale_t(locale, "message.stopped")
+  2156	                || label == &locale_t(locale, "message.turnProcess.failed");
+  2157	            let disclosure = if replacement_status { None } else { process };
+  2158	            let mut content = div()
+  2159	                .flex()
+  2160	                .flex_row()
+  2161	                .items_center()
+  2162	                .min_w_0()
+  2163	                .overflow_hidden()
+  2164	                .whitespace_nowrap()
+  2165	                .text_ellipsis()
+  2166	                .child(duration_label_styled_text(
+  2167	                    label,
+  2168	                    duration,
+  2169	                    c.alias_label_tertiary.into(),
+  2170	                    cx,
+  2171	                ));
+  2172	            if let Some(state) = disclosure {
+  2173	                let chevron = dsh_ui_prelude::gpui::svg()
+  2174	                    .path(dsh_ui_prelude::icons::icon_asset_path(
+  2175	                        "chevron-down-outline",
+  2176	                        dsh_ui_prelude::icons::IconWeight::Regular,
+  2177	                    ))
+  2178	                    .size(px(14.0))
+  2179	                    .text_color(c.alias_label_tertiary)
+  2180	                    .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+  2181	                        dsh_ui_prelude::gpui::radians(if state.open {
+  2182	                            std::f32::consts::PI
+  2183	                        } else {
+  2184	                            0.0
+  2185	                        }),
+  2186	                    ));
+  2187	                content = content.child(div().flex_none().ml(px(4.0)).child(chevron));
+  2188	            }
+  2189	            let mut root = div()
+  2190	                .id(("turn-process-row", *seq))
+  2191	                .w_full()
+  2192	                .h(px(33. + delta))
+  2193	                .pb(px(8.))
+  2194	                .border_b(px(0.5))
+  2195	                .border_color(c.alias_border_l2)
+  2196	                .text_size(px(cx.theme().typography.content_font_size))
+  2197	                .line_height(px(24. + delta))
+  2198	                .text_color(c.alias_label_tertiary)
+  2199	                .child(content);
+  2200	            if let (Some(messages), Some(tool_calls), Some(subagents)) =
+  2201	                (*message_count, *tool_call_count, *subagent_count)
+  2202	            {
+  2203	                root = root.debug_selector(move || {
+  2204	                    format!(
+  2205	                        "turn-process messages={messages} tool-calls={tool_calls} subagents={subagents}"
+
+===== rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+-- lines 1-222
+     1	//! Assistant reasoning disclosure from `ReasoningRow.tsx`.
+     2	
+     3	use dsh_ui_prelude::gpui::{
+     4	    AnyElement, App, ElementId, IntoElement, ParentElement, Styled, div, px,
+     5	};
+     6	use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+     7	
+     8	use crate::units::u115a::format::reasoning_text;
+     9	use crate::units::u115a::locale::t;
+    10	use crate::units::u115a::markdown_view::markdown_document;
+    11	use crate::units::u116b::controls::{RowCallback, action_control};
+    12	
+    13	/// First physical line, without trimming.
+    14	pub fn first_line(text: &str) -> &str {
+    15	    match text.find('\n') {
+    16	        Some(newline) => &text[..newline],
+    17	        None => text,
+    18	    }
+    19	}
+    20	
+    21	fn blank_paragraph_separator(text: &str, from: usize) -> Option<(usize, usize)> {
+    22	    let bytes = text.as_bytes();
+    23	    let mut start = from;
+    24	    while start < bytes.len() {
+    25	        let first_end = if bytes[start] == b'\n' {
+    26	            start + 1
+    27	        } else if bytes[start] == b'\r' && bytes.get(start + 1) == Some(&b'\n') {
+    28	            start + 2
+    29	        } else {
+    30	            start += 1;
+    31	            continue;
+    32	        };
+    33	        let mut cursor = first_end;
+    34	        let mut repeats = 0usize;
+    35	        loop {
+    36	            let mut end = cursor;
+    37	            while matches!(bytes.get(end), Some(&byte) if byte == b'\t' || byte == b' ') {
+    38	                end += 1;
+    39	            }
+    40	            if bytes.get(end) == Some(&b'\n') {
+    41	                cursor = end + 1;
+    42	                repeats += 1;
+    43	            } else if bytes.get(end) == Some(&b'\r') && bytes.get(end + 1) == Some(&b'\n') {
+    44	                cursor = end + 2;
+    45	                repeats += 1;
+    46	            } else {
+    47	                break;
+    48	            }
+    49	        }
+    50	        if repeats > 0 {
+    51	            return Some((start, cursor));
+    52	        }
+    53	        start += 1;
+    54	    }
+    55	    None
+    56	}
+    57	
+    58	/// First line of the latest paragraph whose first line has completed.
+    59	///
+    60	/// This is the streaming preview rule in the TypeScript row. Paragraph
+    61	/// separators are two or more line breaks and may carry horizontal whitespace
+    62	/// on their blank lines. Only non-empty trimmed first lines advance the summary.
+    63	pub fn latest_completed_paragraph_first_line(text: &str) -> String {
+    64	    let mut summary = String::new();
+    65	    let mut paragraph_start = 0usize;
+    66	    let mut search_from = 0usize;
+    67	    loop {
+    68	        let next = blank_paragraph_separator(text, search_from);
+    69	        let paragraph_end = match next {
+    70	            Some((start, _end)) => {
+    71	                // The source regex asks for the first `\n` inside the matched
+    72	                // separator; for CRLF that index is one after the `\r`.
+    73	                start + usize::from(text.as_bytes().get(start) == Some(&b'\r'))
+    74	            }
+    75	            None => text.len(),
+    76	        };
+    77	        if let Some(relative_newline) = text[paragraph_start..].find('\n') {
+    78	            let newline = paragraph_start + relative_newline;
+    79	            if newline <= paragraph_end {
+    80	                let candidate = text[paragraph_start..newline].trim();
+    81	                if !candidate.is_empty() {
+    82	                    summary.clear();
+    83	                    summary.push_str(candidate);
+    84	                }
+    85	            }
+    86	        }
+    87	        let Some((_start, end)) = next else {
+    88	            return summary;
+    89	        };
+    90	        paragraph_start = end;
+    91	        search_from = end;
+    92	    }
+    93	}
+    94	
+    95	/// Prepared reasoning-row state independent of the widget toolkit.
+    96	#[derive(Clone, Debug, PartialEq, Eq)]
+    97	pub struct ReasoningRowModel {
+    98	    pub raw_text: String,
+    99	    pub text: String,
+   100	    pub running: bool,
+   101	    pub expanded: bool,
+   102	    pub hidden: bool,
+   103	    pub summary: String,
+   104	    pub preview: bool,
+   105	}
+   106	
+   107	/// Apply the exact preparation, hidden-signature, summary, and preview rules.
+   108	pub fn reasoning_row_model(
+   109	    raw_text: impl Into<String>,
+   110	    running: bool,
+   111	    expanded: bool,
+   112	    settled_reasoning_preview: bool,
+   113	) -> ReasoningRowModel {
+   114	    let raw_text = raw_text.into();
+   115	    let text = reasoning_text(&raw_text).to_owned();
+   116	    let hidden = text != raw_text && text.trim().is_empty();
+   117	    let summary_text = if running {
+   118	        latest_completed_paragraph_first_line(&text)
+   119	    } else {
+   120	        first_line(&text).to_owned()
+   121	    };
+   122	    let summary = summary_text.replace("**", "");
+   123	    let preview = !expanded && !summary.is_empty() && (running || settled_reasoning_preview);
+   124	    ReasoningRowModel {
+   125	        raw_text,
+   126	        text,
+   127	        running,
+   128	        expanded,
+   129	        hidden,
+   130	        summary,
+   131	        preview,
+   132	    }
+   133	}
+   134	
+   135	/// Render the reasoning disclosure. `expanded_body` is the already-composed
+   136	/// reasoning body slot; when absent and the row is expanded, the unit falls
+   137	/// back to the package's native Markdown projection of the prepared text.
+   138	pub fn render_reasoning_row(
+   139	    key: &str,
+   140	    model: &ReasoningRowModel,
+   141	    _text_interaction_source: bool,
+   142	    expanded_body: Option<AnyElement>,
+   143	    toggle: RowCallback,
+   144	    locale: Locale,
+   145	    cx: &App,
+   146	) -> AnyElement {
+   147	    if model.hidden {
+   148	        return div().into_any_element();
+   149	    }
+   150	    let palette = cx.theme().palette;
+   151	    // `DisclosureRow.module.css` keeps one tertiary row color in every state;
+   152	    // the running state reads through the shimmer rather than a hue change.
+   153	    let header_color = palette.alias_label_tertiary;
+   154	    // DisclosureRow chrome: 24px+delta row, secondary-tier title at 24px+delta
+   155	    // line height (`DisclosureRow.module.css` `.row`/`.title`).
+   156	    let delta = cx.theme().typography.delta();
+   157	    let mut header = div()
+   158	        .flex()
+   159	        .flex_row()
+   160	        .items_center()
+   161	        .gap(px(6.0))
+   162	        .h(px(24.0 + delta))
+   163	        .overflow_hidden()
+   164	        .text_size(px(cx.theme().typography.secondary_size()))
+   165	        .line_height(px(24.0 + delta))
+   166	        .text_color(header_color)
+   167	        .child(div().flex_none().child(icon("think-outline").size(14.0)))
+   168	        .child(t(locale, "message.think"));
+   169	    if model.preview {
+   170	        header = header
+   171	            .child(
+   172	                div()
+   173	                    .flex_none()
+   174	                    .size(px(2.0))
+   175	                    .mx(px(8.0))
+   176	                    .rounded(px(1.0))
+   177	                    .bg(palette.alias_label_caption),
+   178	            )
+   179	            .child(
+   180	                div()
+   181	                    .flex_1()
+   182	                    .min_w_0()
+   183	                    .overflow_hidden()
+   184	                    .whitespace_nowrap()
+   185	                    .text_color(palette.alias_label_tertiary)
+   186	                    .child(
+   187	                        div()
+   188	                            .overflow_hidden()
+   189	                            .text_ellipsis()
+   190	                            .when(model.running, |element| {
+   191	                                element.text_color(palette.alias_label_shimmer)
+   192	                            })
+   193	                            .child(model.summary.clone()),
+   194	                    ),
+   195	            );
+   196	    }
+   197	    let header = action_control(
+   198	        ElementId::Name(format!("reasoning-row-{key}").into()),
+   199	        header,
+   200	        toggle,
+   201	        cx,
+   202	    );
+   203	    let mut root = div().flex().flex_col().min_w_0().child(header);
+   204	    if !model.expanded {
+   205	        root = root.h(px(24.0 + delta));
+   206	    }
+   207	    if model.expanded {
+   208	        let body = expanded_body.unwrap_or_else(|| markdown_document(&model.text, None, cx));
+   209	        root = root.child(
+   210	            div()
+   211	                .min_w_0()
+   212	                .pt(px(4.0))
+   213	                .pb(px(4.0))
+   214	                .pl(px(22.0))
+   215	                .text_size(px(13.0))
+   216	                .line_height(px(20.0))
+   217	                .text_color(palette.alias_label_secondary)
+   218	                .child(body),
+   219	        );
+   220	    }
+   221	    root.into_any_element()
+   222	}
+
+===== rust/crates/client/ui-chat/src/units/u126a/running.rs
+-- lines 1-97
+     1	//! Running Turn clock and whale-tail indicator.
+     2	
+     3	use dsh_ui_prelude::gpui::{AnyElement, App, IntoElement, ParentElement, Styled, div, img, px};
+     4	use dsh_ui_prelude::{ActiveTheme, Locale};
+     5	
+     6	use crate::units::u115a::format::format_run_duration;
+     7	use crate::units::u115a::locale::{t, t_with};
+     8	
+     9	pub const LIVE_RUN_CLOCK_INTERVAL_MS: u64 = 1000;
+    10	pub const RUNNING_WHALE_ASSET: &str = "assets/ui-chat/running-whale@2x.png";
+    11	pub const RUNNING_WHALE_REST_PATH: &str = "M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742";
+    12	
+    13	/// Exact label decision in `RunningStatus`: no start uses the bare status; a
+    14	/// start clamps negative elapsed time through duration formatting and its minimum
+    15	/// visible duration is one second.
+    16	pub fn running_status_label(start_time_ms: Option<i64>, now_ms: i64, locale: Locale) -> String {
+    17	    let Some(start) = start_time_ms else {
+    18	        return t(locale, "chat.deepDiving");
+    19	    };
+    20	    let duration: String = format_run_duration((now_ms - start).max(1000), locale)
+    21	        .into_iter()
+    22	        .map(|part| part.text)
+    23	        .collect();
+    24	    t_with(locale, "chat.deepDivingFor", &[("duration", duration)])
+    25	}
+    26	
+    27	/// Decorative running icon. GPUI renders the original APNG asset directly; the
+    28	/// vector rest path is exported for reduced-motion integrations that install an
+    29	/// SVG-capable static renderer.
+    30	pub fn render_running_whale_tail(cx: &App) -> AnyElement {
+    31	    let size = 14.0 + cx.theme().typography.delta();
+    32	    div()
+    33	        .relative()
+    34	        .flex_none()
+    35	        .size(px(size))
+    36	        .overflow_hidden()
+    37	        .child(img(RUNNING_WHALE_ASSET).size(px(size)))
+    38	        .into_any_element()
+    39	}
+    40	
+    41	/// Show live elapsed time after the current Turn's content without announcing ticks.
+    42	pub fn render_running_status(
+    43	    start_time_ms: Option<i64>,
+    44	    now_ms: i64,
+    45	    holding: bool,
+    46	    locale: Locale,
+    47	    cx: &App,
+    48	) -> AnyElement {
+    49	    let delta = cx.theme().typography.delta();
+    50	    if holding {
+    51	        // The web keeps the slot invisible so the tail does not shrink before the
+    52	        // actions row arrives. Native layout retains the same 4px + 28px slot.
+    53	        return div().h(px(32.0 + delta)).opacity(0.0).into_any_element();
+    54	    }
+    55	    let label = running_status_label(start_time_ms, now_ms, locale);
+    56	    let p = cx.theme().palette;
+    57	    div()
+    58	        .relative()
+    59	        .flex()
+    60	        .flex_col()
+    61	        .items_start()
+    62	        .text_size(px(cx.theme().typography.content_font_size - 2.0))
+    63	        .line_height(px(22.0 + delta))
+    64	        .text_color(p.alias_label_deep_diving)
+    65	        .child(
+    66	            div()
+    67	                .absolute()
+    68	                .top(px(-4.0))
+    69	                .left_0()
+    70	                .right_0()
+    71	                .h(px(0.5))
+    72	                .bg(p.alias_border_l1),
+    73	        )
+    74	        .child(
+    75	            div()
+    76	                .flex()
+    77	                .flex_row()
+    78	                .items_center()
+    79	                .gap(px(6.0))
+    80	                .mt(px(4.0))
+    81	                .h(px(28.0 + delta))
+    82	                .child(render_running_whale_tail(cx))
+    83	                .child(div().min_w_0().child(label)),
+    84	        )
+    85	        .into_any_element()
+    86	}
+    87	
+    88	#[cfg(test)]
+    89	mod tests {
+    90	    use super::*;
+    91	
+    92	    #[test]
+    93	    fn running_label_waits_for_start_and_clamps_duration() {
+    94	        assert_eq!(running_status_label(None, 0, Locale::En), "Deep diving");
+    95	        assert!(!running_status_label(Some(6_000), 5_000, Locale::En).contains('-'));
+    96	    }
+    97	}
+
+===== rust/crates/client/ui-primitives/src/units/u131b/controls.rs
+-- lines 524-557
+   524	/// Text shimmer presentation. The base text remains selectable/presented; the
+   525	/// overlay is decorative, clipped, and uses the theme shimmer tint. GPUI does not
+   526	/// expose CSS masks, so the 105° linear mask is represented by the tint's alpha.
+   527	pub fn text_shimmer(
+   528	    text: impl Into<SharedString>,
+   529	    active: bool,
+   530	    reduced_motion: bool,
+   531	    cx: &App,
+   532	) -> gpui::Div {
+   533	    let text = text.into();
+   534	    let base = div()
+   535	        .min_w_0()
+   536	        .overflow_hidden()
+   537	        .whitespace_nowrap()
+   538	        .text_ellipsis()
+   539	        .child(text.clone());
+   540	    if !active || reduced_motion {
+   541	        return div().relative().flex().min_w_0().child(base);
+   542	    }
+   543	    let shimmer: Hsla = cx.theme().palette.alias_label_shimmer.into();
+   544	    div().relative().flex().min_w_0().child(base).child(
+   545	        div()
+   546	            .absolute()
+   547	            .inset_0()
+   548	            .overflow_hidden()
+   549	            .text_color(shimmer)
+   550	            .child(text)
+   551	            .with_animation(
+   552	                ElementId::Name("dsh-text-shimmer".into()),
+   553	                Animation::new(Duration::from_millis(1500)).repeat(),
+   554	                |element, delta| element.opacity(delta),
+   555	            ),
+   556	    )
+   557	}
+
+===== rust/apps/dsh-gpui/src/main.rs
+-- lines 1210-1267
+  1210	            Some(SkillCall::Settled {
+  1211	                call_id: call_id.clone(),
+  1212	                args_raw,
+  1213	                is_error: *is_error,
+  1214	                error: skill_error_from_metadata(metadata.as_deref()),
+  1215	                content,
+  1216	            })
+  1217	        }
+  1218	        _ => Some(SkillCall::Started {
+  1219	            call_id: call_id.clone(),
+  1220	            args_raw,
+  1221	        }),
+  1222	    }
+  1223	}
+  1224	
+  1225	fn completed_turn_rows(
+  1226	    turns: &[CompletedTurnEvidence],
+  1227	    facts: &[dsh_client_ui_chat::browser::BrowserTurnFacts],
+  1228	    locale: Locale,
+  1229	) -> Vec<Row> {
+  1230	    turns
+  1231	        .iter()
+  1232	        .filter_map(|turn| {
+  1233	            let stopped = matches!(
+  1234	                turn.reason,
+  1235	                Some(NativeTurnEndReason::Aborted | NativeTurnEndReason::Interrupted)
+  1236	            );
+  1237	            let elapsed = turn
+  1238	                .start_time_ms
+  1239	                .map(|start| (turn.end_time_ms - start).max(1000));
+  1240	            let duration = match (elapsed, stopped, turn.reason) {
+  1241	                (Some(ms), false, reason) if reason != Some(NativeTurnEndReason::Error) => {
+  1242	                    format_run_duration(ms, locale)
+  1243	                }
+  1244	                _ => Vec::new(),
+  1245	            };
+  1246	            let label = if stopped {
+  1247	                chat_t(locale, "message.stopped")
+  1248	            } else if turn.reason == Some(NativeTurnEndReason::Error) {
+  1249	                chat_t(locale, "message.turnProcess.failed")
+  1250	            } else if duration.is_empty() {
+  1251	                chat_t(locale, "message.turnProcess.worked")
+  1252	            } else {
+  1253	                chat_t(locale, "message.turnProcess.took")
+  1254	            };
+  1255	            let facts = facts.iter().find(|facts| facts.turn as u64 == turn.turn);
+  1256	            Some(Row::TurnStatus {
+  1257	                seq: turn.process_seq.unwrap_or(turn.seq),
+  1258	                label,
+  1259	                duration,
+  1260	                message_count: facts.map(|facts| facts.message_count),
+  1261	                tool_call_count: facts.map(|facts| facts.tool_call_count),
+  1262	                subagent_count: facts.map(|facts| facts.subagent_count),
+  1263	            })
+  1264	        })
+  1265	        .collect()
+  1266	}
+  1267	
+-- lines 1268-1327
+  1268	fn completed_process_rows(
+  1269	    rows: Vec<Row>,
+  1270	    turns: &[CompletedTurnEvidence],
+  1271	    session: &str,
+  1272	    open: &VecDeque<String>,
+  1273	    locale: Locale,
+  1274	) -> Vec<Row> {
+  1275	    let mut visible = Vec::new();
+  1276	    let mut bash_group: Option<(u64, u64, usize)> = None;
+  1277	    for row in rows {
+  1278	        let seq = row.seq();
+  1279	        let turn = turns.iter().find(|turn| {
+  1280	            turn.start_seq.is_some_and(|start| seq >= start.saturating_mul(1024))
+  1281	                && seq < turn.seq.saturating_mul(1024)
+  1282	        });
+  1283	        let Some(turn) = turn else {
+  1284	            bash_group = None;
+  1285	            visible.push(row);
+  1286	            continue;
+  1287	        };
+  1288	        let control = turn.process_seq.unwrap_or(turn.seq).saturating_mul(1024).saturating_sub(1);
+  1289	        let always_open = matches!(
+  1290	            turn.reason,
+  1291	            Some(NativeTurnEndReason::Error | NativeTurnEndReason::Aborted | NativeTurnEndReason::Interrupted)
+  1292	        );
+  1293	        let turn_open = always_open || open.contains(&format!("{session}:turn:{control}"));
+  1294	        if matches!(&row, Row::Tool { name, .. } if name == "bash") {
+  1295	            if !turn_open {
+  1296	                continue;
+  1297	            }
+  1298	            let group = if let Some((turn_id, group, index)) = bash_group
+  1299	                && turn_id == turn.turn
+  1300	            {
+  1301	                if let Row::Process { calls, .. } = &mut visible[index] {
+  1302	                    *calls += 1;
+  1303	                }
+  1304	                group
+  1305	            } else {
+  1306	                bash_group = Some((turn.turn, seq, visible.len()));
+  1307	                visible.push(Row::Process {
+  1308	                    seq,
+  1309	                    title: chat_t(locale, "message.stepProcess.done.commands"),
+  1310	                    running: None,
+  1311	                    calls: 1,
+  1312	                    activity: ProcessActivity::Commands,
+  1313	                });
+  1314	                seq
+  1315	            };
+  1316	            if open.contains(&format!("{session}:group:{group}")) {
+  1317	                visible.push(row);
+  1318	            }
+  1319	        } else {
+  1320	            bash_group = None;
+  1321	            if turn_open || !matches!(row, Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }) {
+  1322	                visible.push(row);
+  1323	            }
+  1324	        }
+  1325	    }
+  1326	    visible
+  1327	}
+-- lines 7545-7567
+  7545	        let transcript_mode = TranscriptViewMode::parse_saved(
+  7546	            self.setting("ui-chat", "transcriptView")
+  7547	                .and_then(Value::as_str),
+  7548	            TranscriptViewMode::Standard,
+  7549	        );
+  7550	        let collapse_timing = self
+  7551	            .setting("ui-chat", "collapseTiming")
+  7552	            .and_then(Value::as_str)
+  7553	            .and_then(CollapseTiming::parse)
+  7554	            .unwrap_or_default();
+  7555	        let folded_replies = self
+  7556	            .setting("ui-chat", "foldedReplies")
+  7557	            .and_then(Value::as_str)
+  7558	            .and_then(FoldedReplies::parse)
+  7559	            .unwrap_or_default();
+  7560	        self.transcript_settings.update(cx, |view, cx| {
+  7561	            view.mode = transcript_mode;
+  7562	            view.collapse_timing = collapse_timing;
+  7563	            view.folded_replies = folded_replies;
+  7564	            view.width = self.last_viewport;
+  7565	            cx.notify();
+  7566	        });
+  7567	        if let Some(behavior) = self
+-- lines 19730-19830
+ 19730	                .into_any_element()
+ 19731	        } else {
+ 19732	            let width = conv::chat_content_width(column);
+ 19733	            let mut terminal_rows =
+ 19734	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+ 19735	            for row in &mut terminal_rows {
+ 19736	                if let Row::TurnStatus { seq, .. } = row {
+ 19737	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+ 19738	                }
+ 19739	            }
+ 19740	            let browser_rows = browser_rows_tail_within(
+ 19741	                &snapshot,
+ 19742	                chat_language,
+ 19743	                self.transcript_limits.max_item_bytes,
+ 19744	                self.transcript_limits.max_items,
+ 19745	                self.transcript_limits.max_bytes,
+ 19746	            );
+ 19747	            let mut base_rows = browser_rows;
+ 19748	            base_rows.extend(terminal_rows);
+ 19749	            base_rows.sort_by_key(Row::seq);
+ 19750	            if !turn_statuses.is_empty() {
+ 19751	                let session = compaction_session
+ 19752	                    .as_ref()
+ 19753	                    .map_or("offline", |session| session.as_str());
+ 19754	                base_rows = completed_process_rows(
+ 19755	                    base_rows,
+ 19756	                    &turn_statuses,
+ 19757	                    session,
+ 19758	                    &self.process_open_rows.borrow(),
+ 19759	                    chat_locale,
+ 19760	                );
+ 19761	            }
+ 19762	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 19763	            if live_open_state == Some(api::OpenState::Loading)
+ 19764	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+ 19765	            {
+ 19766	                transcript_rows.insert(
+ 19767	                    0,
+ 19768	                    Row::Notice {
+ 19769	                        seq: 0,
+ 19770	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 19771	                    },
+ 19772	                );
+ 19773	            }
+ 19774	            if session_running || running_turn_start_ms.is_some() {
+ 19775	                transcript_rows.push(Row::RunningStatus {
+ 19776	                    start_time_ms: running_turn_start_ms,
+ 19777	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 19778	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 19779	                });
+ 19780	            }
+ 19781	            retain_rows_tail_within(
+ 19782	                &mut transcript_rows,
+ 19783	                self.transcript_limits.max_items,
+ 19784	                self.transcript_limits.max_bytes,
+ 19785	            );
+ 19786	            let transcript_session_key_for_skills = compaction_session
+ 19787	                .as_ref()
+ 19788	                .map(|session| session.as_str().to_owned())
+ 19789	                .unwrap_or_else(|| "offline".to_owned());
+ 19790	            let mut active_skill_keys = BTreeSet::new();
+ 19791	            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+ 19792	            for row in &transcript_rows {
+ 19793	                let mut item = None;
+ 19794	                if let Row::Tool {
+ 19795	                    call_id,
+ 19796	                    name,
+ 19797	                    depth,
+ 19798	                    ..
+ 19799	                } = row
+ 19800	                {
+ 19801	                    if name == "skill" {
+ 19802	                        if let Some(call) = skill_call_from_tool_row(row) {
+ 19803	                            let key = format!("{transcript_session_key_for_skills}:{call_id}");
+ 19804	                            active_skill_keys.insert(key.clone());
+ 19805	                            let entity = if let Some(existing) = self.skill_rows.get(&key).cloned()
+ 19806	                            {
+ 19807	                                let _ = existing.update(cx, |skill_row, cx| {
+ 19808	                                    skill_row.update(&call, None, cx);
+ 19809	                                });
+ 19810	                                existing
+ 19811	                            } else {
+ 19812	                                let entity = cx.new(|cx| SkillRow::new(&call, None, cx));
+ 19813	                                self.skill_rows.insert(key, entity.clone());
+ 19814	                                entity
+ 19815	                            };
+ 19816	                            item = Some((entity, *depth));
+ 19817	                        }
+ 19818	                    }
+ 19819	                }
+ 19820	                skill_row_entities.push(item);
+ 19821	            }
+ 19822	            self.skill_rows
+ 19823	                .retain(|key, _| active_skill_keys.contains(key));
+ 19824	            let compaction_available = session_connected && compaction_session.is_some();
+ 19825	            if let Some(session) = compaction_session.as_ref() {
+ 19826	                let prefix = format!("{}:", session.as_str());
+ 19827	                let mut retired = Vec::new();
+ 19828	                {
+ 19829	                    let mut states = self.compaction_interactions.borrow_mut();
+ 19830	                    for (row_seq, state) in states.iter_mut() {
+-- lines 19998-20050
+ 19998	                    let process_key = match &transcript_rows[index] {
+ 19999	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 20000	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 20001	                        Row::Process { seq, .. } => Some(format!("group:{seq}")),
+ 20002	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 20003	                        _ => None,
+ 20004	                    };
+ 20005	                    if let Some(identity) = process_key {
+ 20006	                        let key = format!("{transcript_session_key}:{identity}");
+ 20007	                        let open = shell_entity
+ 20008	                            .read(cx)
+ 20009	                            .process_open_rows
+ 20010	                            .borrow()
+ 20011	                            .contains(&key);
+ 20012	                        let entity = shell_entity.clone();
+ 20013	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20014	                            let _ = entity.update(cx, |this, cx| {
+ 20015	                                let mut rows = this.process_open_rows.borrow_mut();
+ 20016	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 20017	                                    rows.remove(index);
+ 20018	                                } else {
+ 20019	                                    rows.push_back(key.clone());
+ 20020	                                }
+ 20021	                                while rows.len() > 128 {
+ 20022	                                    rows.pop_front();
+ 20023	                                }
+ 20024	                                drop(rows);
+ 20025	                                cx.notify();
+ 20026	                            });
+ 20027	                        })
+ 20028	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20029	                        let inspect = match &transcript_rows[index] {
+ 20030	                            Row::Tool { call_id, .. } => {
+ 20031	                                let call_id = call_id.clone();
+ 20032	                                let entity = shell_entity.clone();
+ 20033	                                Some(Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20034	                                    let _ = entity.update(cx, |this, cx| {
+ 20035	                                        this.open_trajectory_inspect(call_id.clone(), cx);
+ 20036	                                    });
+ 20037	                                }) as dsh_client_ui_chat::units::u116b::controls::RowCallback)
+ 20038	                            }
+ 20039	                            _ => None,
+ 20040	                        };
+ 20041	                        process_interaction = Some(ProcessRowInteraction { open, toggle, inspect });
+ 20042	                    } else {
+ 20043	                        process_interaction = None;
+ 20044	                    }
+ 20045	                    if let Row::TurnTail {
+ 20046	                        data,
+ 20047	                        has_later_chat_node,
+ 20048	                        ..
+ 20049	                    } = &transcript_rows[index]
+ 20050	                    {
+
+===== rust/crates/client/ui-core/src/chat/format.rs
+-- lines 125-153
+   125	/// Prepare complete or streaming reasoning for display.
+   126	pub fn reasoning_text(text: &str) -> &str {
+   127	    if !text.starts_with('<') {
+   128	        return text;
+   129	    }
+   130	    const OPENING: &str = "<signature>";
+   131	    if OPENING.starts_with(text) {
+   132	        return "";
+   133	    }
+   134	    if !text.starts_with(OPENING) {
+   135	        return text;
+   136	    }
+   137	    const CLOSING: &str = "</signature>";
+   138	    let Some(end) = text.find(CLOSING) else {
+   139	        return "";
+   140	    };
+   141	    let mut start = end + CLOSING.len();
+   142	    let bytes = text.as_bytes();
+   143	    while start < bytes.len() {
+   144	        if bytes[start] == b'\n' {
+   145	            start += 1;
+   146	        } else if bytes[start] == b'\r' && bytes.get(start + 1) == Some(&b'\n') {
+   147	            start += 2;
+   148	        } else {
+   149	            break;
+   150	        }
+   151	    }
+   152	    &text[start..]
+   153	}
+-- lines 186-229
+   186	/// One numeric value or localized unit in an elapsed-time label.
+   187	#[derive(Clone, Debug, PartialEq, Eq)]
+   188	pub struct RunDurationPart {
+   189	    pub text: String,
+   190	    pub numeric: bool,
+   191	}
+   192	
+   193	/// Build elapsed-time fragments; negatives clamp to zero and fractions floor.
+   194	pub fn format_run_duration(ms: i64, locale: Locale) -> Vec<RunDurationPart> {
+   195	    let total = (ms.max(0) as u64) / 1000;
+   196	    let hours = total / 3600;
+   197	    let minutes = total / 60 % 60;
+   198	    let seconds = total % 60;
+   199	    let mut parts = Vec::new();
+   200	    if hours > 0 {
+   201	        parts.push(RunDurationPart {
+   202	            text: hours.to_string(),
+   203	            numeric: true,
+   204	        });
+   205	        parts.push(RunDurationPart {
+   206	            text: crate::chat::locale::t(locale, "duration.hourUnit"),
+   207	            numeric: false,
+   208	        });
+   209	    }
+   210	    if total >= 60 {
+   211	        parts.push(RunDurationPart {
+   212	            text: minutes.to_string(),
+   213	            numeric: true,
+   214	        });
+   215	        parts.push(RunDurationPart {
+   216	            text: crate::chat::locale::t(locale, "duration.minuteUnit"),
+   217	            numeric: false,
+   218	        });
+   219	    }
+   220	    parts.push(RunDurationPart {
+   221	        text: seconds.to_string(),
+   222	        numeric: true,
+   223	    });
+   224	    parts.push(RunDurationPart {
+   225	        text: crate::chat::locale::t(locale, "duration.secondUnit"),
+   226	        numeric: false,
+   227	    });
+   228	    parts
+   229	}

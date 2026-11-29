@@ -1,0 +1,313 @@
+{
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "candidate_locations": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "\"commands/list\"": [
+        12050
+      ],
+      "*self.command_menu_candidates.borrow_mut() = rows": [
+        12818
+      ],
+      "InputBarEvent::Submit { draft, mode, .. }": [
+        5018
+      ],
+      "command_menu_open: slash_trigger_open || reference_trigger_open,": [
+        18909
+      ],
+      "command_with_attachments": [],
+      "enter_claimed: slash_trigger_open || reference_trigger_open,": [
+        18910
+      ],
+      "fn ensure_command_catalog": [
+        12034
+      ],
+      "fn execute_claimed_command": [],
+      "fn execute_command_line": [
+        12129
+      ],
+      "fn handle_command_menu_key": [
+        12152
+      ],
+      "if candidates.is_empty() {": [
+        12190
+      ],
+      "if clear_draft {": [
+        12133
+      ],
+      "if let Err(error) = session.command(line).await": [
+        12142
+      ],
+      "if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key)": [
+        12043
+      ],
+      "let slash_trigger_open = !command_menu_dismissed": [
+        18715
+      ],
+      "self.command_catalog_loading.contains(key)": [
+        18726,
+        18949
+      ],
+      "self.composer_submitting = true;": [
+        13453
+      ],
+      "this.command_catalog": [
+        5025,
+        12055,
+        12058,
+        12061
+      ],
+      "this.command_catalog.insert(key, Vec::new());": [
+        12061
+      ],
+      "this.execute_command_line(line, true, cx);": [
+        5066
+      ],
+      "this.submit_composer_admission(draft.clone(), *mode, cx);": [
+        5070
+      ],
+      "tier: GuardTier::Plain,": [
+        13553,
+        18693
+      ]
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      ".filter(|value| !value.is_null())": [
+        381
+      ],
+      "commands/execute returned an invalid result": [
+        390
+      ]
+    },
+    "rust/crates/api/session-controller/src/units/u003/remote.rs": {
+      "Ok(Some(_)) is a matched command admission; `Ok(None)` is no match": [],
+      "RemoteResult<Option<Value>>": [
+        181,
+        193
+      ]
+    },
+    "rust/crates/api/session-controller/src/units/u003/session.rs": {
+      ".map(|value| value.is_some())": [
+        669
+      ],
+      "pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool>": [
+        652
+      ],
+      "self.command_with_attachments(line, Vec::new()).await": [
+        653
+      ]
+    },
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "\"up\" | \"down\" | \"home\" | \"end\" | \"enter\" | \"tab\" | \"escape\"": [
+        760
+      ],
+      "cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));": [
+        763
+      ],
+      "if !this.props.facts.command_menu_open": [
+        754
+      ]
+    },
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": {
+      "EnterAction::Consume": [
+        344,
+        451,
+        459,
+        461
+      ],
+      "claimed_by_overlay": [
+        320,
+        343,
+        455
+      ],
+      "self.claimed_by_overlay || self.repeat || !self.can_submit": [
+        343
+      ]
+    },
+    "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs": {
+      "if guard.tier != GuardTier::Claimed && boundary_ok(draft, slash_index)": [
+        499
+      ],
+      "pub fn detect_trigger": [
+        472
+      ]
+    }
+  },
+  "checks": {
+    "all_typed_commands_use_detached_execute_line": true,
+    "cache_miss_falls_through_to_prompt_admission": true,
+    "catalog_error_is_cached_empty": true,
+    "catalog_present_or_loading_blocks_retry": true,
+    "dedicated_execute_claimed_command_present": false,
+    "detached_command_handles_only_err": true,
+    "draft_enter_consumed_when_overlay_claimed": true,
+    "enter_claimed_is_raw_trigger_open": true,
+    "execute_line_clears_draft_before_rpc": true,
+    "input_bar_captures_menu_keyboard_when_raw_open": true,
+    "main_has_no_command_with_attachments_call": true,
+    "menu_empty_key_handler_returns": true,
+    "menu_open_is_raw_loading_or_nonempty_catalog_state": true,
+    "oracle_busy_enter_is_ignored_while_submitting": true,
+    "oracle_claim_submit_forwards_attachments": true,
+    "oracle_claimed_guard_feeds_trigger_tracking": true,
+    "oracle_detached_admission_miss_notice": true,
+    "oracle_empty_ready_groups_autoclose": true,
+    "oracle_enter_strong_waits_catalog": true,
+    "oracle_no_highlight_enter_passes": true,
+    "ordinary_prompt_path_has_submitting_flag": true,
+    "session_command_convenience_sends_empty_attachments": true,
+    "session_command_maps_absent_admission_to_false": true,
+    "slash_detection_hardcoded_plain_count": 2,
+    "trigger_suppresses_slash_only_for_claimed_tier": true,
+    "typed_enter_resolves_only_synchronous_command_catalog_cache": true
+  },
+  "fleet54_comparison_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "fleet54_file_continuity": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate_sha256": "89617a1f5202334f35f2f95d1fb1ffc6883fee0e8ba3b44cbf2198b2a665f4a9",
+      "fleet54_sha256": "70f3a28b810165f33cfed46efe314c299cf9878a08771c2b6946bd0bc1d200a2",
+      "identical_to_fleet54_candidate": false
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "candidate_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "fleet54_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "identical_to_fleet54_candidate": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/remote.rs": {
+      "candidate_sha256": "7ebee332f731f5e47818a7f698d9d4c3c51bacb6ee894a2762dc001e6d7824b1",
+      "fleet54_sha256": "7ebee332f731f5e47818a7f698d9d4c3c51bacb6ee894a2762dc001e6d7824b1",
+      "identical_to_fleet54_candidate": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/session.rs": {
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "fleet54_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "identical_to_fleet54_candidate": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "candidate_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "fleet54_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "identical_to_fleet54_candidate": true
+    },
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": {
+      "candidate_sha256": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+      "fleet54_sha256": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+      "identical_to_fleet54_candidate": true
+    },
+    "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs": {
+      "candidate_sha256": "77d25c5874d2db2bdf3e5f0e7b12b7a8e5ae779eb5fa972eba12f924fe690b09",
+      "fleet54_sha256": "77d25c5874d2db2bdf3e5f0e7b12b7a8e5ae779eb5fa972eba12f924fe690b09",
+      "identical_to_fleet54_candidate": true
+    },
+    "rust/crates/ui-prelude/src/composer_view.rs": {
+      "candidate_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "fleet54_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "identical_to_fleet54_candidate": true
+    }
+  },
+  "generated_at": "2026-11-29T12:35:05.276820Z",
+  "method": "git show exact commits only; substring/line mechanical extraction; sha256 continuity comparison; no mutable parent source used",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_locations": {
+    "packages/client/ui-commands/src/client/directory.ts": {
+      "async ensureReady": [
+        136
+      ],
+      "throw new Error(`command directory warmup failed": [
+        143
+      ],
+      "void this.refresh(sessionId)": [
+        75,
+        97,
+        140
+      ]
+    },
+    "packages/client/ui-commands/src/client/service.ts": {
+      "await this.directory.ensureReady(session.sessionId, signal)": [
+        292,
+        344
+      ],
+      "if (outcome.kind === 'error') this.noticeFor": [
+        472
+      ],
+      "if (result.value === undefined) return { kind: 'error', text: `unknown or malformed command: ${line}` }": [
+        427
+      ],
+      "private runDetached": [
+        468
+      ],
+      "submit: (args, _actx, attachments) => this.execute(session, line + args, attachments)": [
+        405
+      ],
+      "this.runDetached(desc, session, canonical)": [
+        366
+      ]
+    },
+    "packages/client/ui-conversation/src/client/input/editor/keymap.ts": {
+      "handlers.submit(event?.ctrlKey === true || event?.metaKey === true)": [
+        339
+      ],
+      "if (handlers.arbitrate('enter', false) !== 'pass')": [
+        332
+      ]
+    },
+    "packages/client/ui-conversation/src/client/input/facade.ts": {
+      "case 'claimed': return 'claimed'": [
+        100
+      ],
+      "this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev": [
+        259
+      ]
+    },
+    "packages/client/ui-conversation/src/client/input/machine.ts": {
+      "if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []": [
+        139
+      ],
+      "if (trimmed.startsWith('/'))": [
+        149
+      ],
+      "private onAdjudicationFailed": [
+        178
+      ],
+      "private onSubmitSettled": [
+        186
+      ],
+      "return [{ type: 'adjudicate', attempt, draft }]": [
+        151
+      ],
+      "return [{ type: 'notice', level: 'error', text: message }]": [
+        182
+      ],
+      "this.phase = 'submitting'": [
+        143,
+        164
+      ]
+    },
+    "packages/client/ui-input-trigger/src/client/controller.ts": {
+      "if (!state.open) return 'pass'": [
+        268
+      ],
+      "if (group === undefined || group.status !== 'ready') return 'consumed'": [
+        293,
+        302
+      ],
+      "if (state.highlight === null) return 'pass'": [
+        288,
+        298
+      ],
+      "this.pick(state.highlight.source, state.highlight.index)": [
+        294,
+        309
+      ]
+    },
+    "packages/client/ui-input-trigger/src/core/menu.ts": {
+      "const allReadyEmpty": [
+        78
+      ],
+      "if (allReadyEmpty(groups)) return closed(state)": [
+        118
+      ],
+      "if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)": [
+        126
+      ]
+    }
+  }
+}

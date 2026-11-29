@@ -1,0 +1,77 @@
+{
+  "backend_ready_at": "2026-11-29T12:23:29.139785Z",
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "binary_verified_at": "2026-11-29T12:20:28.654837Z",
+  "durable_outcome": {
+    "assistant_interrupted": false,
+    "queue_insert_seq": 15,
+    "queued_user_message_observed": false,
+    "seconds_from_stop_click_to_final_collection_without_turn_end": 9.46,
+    "turn_end_count": 0,
+    "turn_end_reasons": [],
+    "turn_start_count": 1
+  },
+  "event_times_utc": {
+    "final_collection": "2026-11-29T12:23:44.901597Z",
+    "queued_insert": "2026-11-29T12:23:34.606000Z",
+    "turn1_end": null,
+    "turn1_start": "2026-11-29T12:23:33.697000Z"
+  },
+  "interference": "none; /tmp/dsh55-runtime-lock was held for the entire interaction and released after process-tree kill",
+  "launch_time": "2026-11-29T12:23:09.941246Z",
+  "lock_acquired_at": "2026-11-29T12:23:09.940032Z",
+  "measurement_collection_note": "final_collection is the pre-kill collection logged before runtime_done/kill_tree; the later finally-pass collection only confirms unchanged durable state after teardown",
+  "process_id": 88989,
+  "screenshot_times": {
+    "01-initial.png": "2026-11-29T12:23:32.936777Z",
+    "02-streaming-before-queue.png": "2026-11-29T12:23:34.005368Z",
+    "03-after-queue-submit-streaming.png": "2026-11-29T12:23:35.003320Z",
+    "04-immediately-after-stop-click.png": "2026-11-29T12:23:36.555355Z",
+    "05-after-cancel-settle.png": "2026-11-29T12:23:41.435171Z",
+    "06-after-second-stop-or-inert-click.png": "2026-11-29T12:23:42.156968Z",
+    "07-final-ui-reset.png": "2026-11-29T12:23:44.437633Z"
+  },
+  "stop_click": {
+    "action": "click",
+    "label": "primary-square-stop-fallback",
+    "rx": 0.858,
+    "ry": 0.939,
+    "utc": "2026-11-29T12:23:35.442009Z",
+    "x": 1258,
+    "y": 960
+  },
+  "stop_click_window_relative": [
+    1098,
+    770
+  ],
+  "temp_cleanup": "/tmp/dsh55-stop-click-cancel-residual removed",
+  "ui_reset": "not reached: turn 1 was never cancelled and the queued turn never started; final screenshots remain in the uncleared active-turn state",
+  "valid_measurement": true,
+  "visible_control": {
+    "click_pixel_rgb": [
+      179,
+      200,
+      245
+    ],
+    "pale_blue_control_pixels": {
+      "bbox": [
+        1084,
+        748,
+        1115,
+        779
+      ],
+      "center": [
+        1099.5,
+        763.5785340314136
+      ],
+      "count": 764
+    },
+    "saturated_active_stop_detection": {
+      "circular": [],
+      "components": [],
+      "height": 820,
+      "width": 1280
+    },
+    "visual_reading": "image shows live integers streaming (visible sequence through 27) while the only circular composer control is a pale upward-arrow send circle, not the saturated square stop control"
+  }
+}

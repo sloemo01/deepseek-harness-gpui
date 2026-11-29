@@ -1,0 +1,35 @@
+{
+  "baseline_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "defect_count": 3,
+  "defects": [
+    {
+      "fleet45_overlap": "residual",
+      "id": "RSVP-001",
+      "severity": "high",
+      "title": "Preview notice initially clips the second paragraph and Continue button at the oracle default 1280x820 geometry"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "RSVP-002",
+      "severity": "high",
+      "title": "Blocking preview modal does not hold keyboard focus/inert the underlay; Enter activates shell UI instead of completing Continue"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "RSVP-003",
+      "severity": "medium",
+      "title": "Reduced-motion users still get the preview notice opacity animation because the shell hardcodes reduce_motion=false"
+    }
+  ],
+  "fleet45_disposition": {
+    "RSVP-001": "residual",
+    "RSVP-002": "residual",
+    "RSVP-003": "residual",
+    "RSVP-004": "fixed",
+    "fixed_defects": [
+      "RSVP-004"
+    ],
+    "new_defects": []
+  },
+  "status": "fail"
+}

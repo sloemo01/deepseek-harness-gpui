@@ -1,0 +1,7 @@
+# exact source: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/service.ts
+   553	  /** Cancel the scoped session's in-flight turn while preserving Queue (failures land in promptError and reject, as in send). */
+   554	  async cancel(): Promise<void> {
+   555	    const session = this.scopedSession('cancel')
+   556	    const result = await session.cancel()
+   557	    if (!result.ok) throw new Error(`conversation.cancel failed: ${result.error.code}: ${result.error.message}`)
+   558	  }

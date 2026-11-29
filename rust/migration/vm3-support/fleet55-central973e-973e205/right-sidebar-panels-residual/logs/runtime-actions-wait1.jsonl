@@ -1,0 +1,21 @@
+{"action": "ui_lock_wait_begin", "utc": "2026-11-29T12:19:02Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 30.0, "owner": "lane=bash-jobs-lifecycle-residual; pid=40072; acquired_at=2026-11-29T12:17:04Z; ", "utc": "2026-11-29T12:19:32Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 60.0, "owner": "lane=bash-jobs-lifecycle-residual; pid=40072; acquired_at=2026-11-29T12:17:04Z; ", "utc": "2026-11-29T12:20:02Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 90.0, "owner": "lane=memory-base-light; pid=48601; acquired=2026-11-29T12:20:13Z; ", "utc": "2026-11-29T12:20:32Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 120.1, "owner": "lane=memory-base-light; pid=48601; acquired=2026-11-29T12:20:13Z; ", "utc": "2026-11-29T12:21:02Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 150.1, "owner": "lane=memory-base-light; pid=48601; acquired=2026-11-29T12:20:13Z; ", "utc": "2026-11-29T12:21:32Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 180.2, "owner": "lane=double-escape-cancel-residual; pid=49249; acquired_at=2026-11-29T12:21:56.468185Z; ", "utc": "2026-11-29T12:22:02Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 210.2, "owner": "lane=workspace-ownership-race; pid=47716; acquired=2026-11-29T12:22:31Z; ", "utc": "2026-11-29T12:22:32Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 240.2, "owner": "lane=prompt-error-cancel-surface; pid=42632; acquired_at=2026-11-29T12:22:38.773628Z; ", "utc": "2026-11-29T12:23:02Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 270.2, "owner": "lane=stop-click-cancel-residual; pid=60989; acquired_at=2026-11-29T12:23:09.939727Z; ", "utc": "2026-11-29T12:23:32Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 300.3, "owner": "lane=workspace-relaunch-autoselect-rpc; pid=77843; acquired=2026-11-29T12:23:46.143239Z; ", "utc": "2026-11-29T12:24:02Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 330.3, "owner": "lane=workspace-relaunch-autoselect-rpc; pid=77843; acquired=2026-11-29T12:23:46.143239Z; ", "utc": "2026-11-29T12:24:32Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 360.3, "owner": "lane=hero-session-list-visual pid=51928 token=1795954745248651000; acquired=2026-11-29T12:24:42.228058Z; ", "utc": "2026-11-29T12:25:02Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 390.3, "owner": "lane=right-sidebar-start-cards-residual fleet55; pid=9801; acquired_at=2026-11-29T12:25:19Z; ", "utc": "2026-11-29T12:25:32Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 420.4, "owner": "lane=right-sidebar-start-cards-residual fleet55; pid=9801; acquired_at=2026-11-29T12:25:19Z; ", "utc": "2026-11-29T12:26:02Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 450.4, "owner": "lane=memory-payload-node-attribution; pid=37017; acquired=2026-11-29T12:26:09Z; ", "utc": "2026-11-29T12:26:32Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 480.4, "owner": "lane=memory-payload-node-attribution; pid=37017; acquired=2026-11-29T12:26:09Z; ", "utc": "2026-11-29T12:27:02Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 510.5, "owner": "lane=memory-payload-node-attribution; pid=37017; acquired=2026-11-29T12:26:09Z; ", "utc": "2026-11-29T12:27:32Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 540.5, "owner": "lane=memory-payload-node-attribution; pid=37017; acquired=2026-11-29T12:26:09Z; ", "utc": "2026-11-29T12:28:02Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 570.5, "owner": "lane=tool-rows-residual; pid=90252; acquired=2026-11-29T12:28:14.846544Z; ", "utc": "2026-11-29T12:28:33Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 600.5, "owner": "lane=terminal-basic-lifecycle-residual; pid=73362; acquired=2026-11-29T12:28:42Z; ", "utc": "2026-11-29T12:29:03Z"}

@@ -1,0 +1,81 @@
+   176	    pub variant: ToolRowVariant,
+   177	    pub title_key: String,
+   178	    pub summary: String,
+   179	    pub file_path: Option<String>,
+   180	    pub file_targets: Option<Vec<ToolRowFileTarget>>,
+   181	    pub body_raw: Option<String>,
+   182	    pub output: Option<String>,
+   183	    pub error_summary: Option<String>,
+   184	    pub auto_review_denial: Option<AutoReviewDenial>,
+   185	    pub state: ToolRowState,
+   186	}
+   187	
+   188	fn derive_auto_review_denial(block: &ToolCallBlock) -> Option<AutoReviewDenial> {
+   189	    let result = block.result()?;
+   190	    if !result.is_error {
+   191	        return None;
+   192	    }
+   193	    let error = result.error.as_ref()?;
+   194	    if error.name != "AutoReviewDeniedError" || error.code != "AUTO_REVIEW_DENIED" {
+   195	        return None;
+   196	    }
+   197	    Some(AutoReviewDenial {
+   198	        reason: error.reason(),
+   199	    })
+   200	}
+   201	
+   202	/// Flatten a settled result's content blocks to display text.
+   203	pub fn result_text(
+   204	    node: &ToolResultNode,
+   205	    format_image: Option<&dyn Fn(&Value) -> Option<String>>,
+   695	        .filter(|raw| !raw.is_empty())
+   696	        .map(ToOwned::to_owned);
+   697	    ToolRowModel {
+   698	        variant,
+   699	        title_key: title_key.to_string(),
+   700	        summary,
+   701	        file_path,
+   702	        file_targets,
+   703	        body_raw,
+   704	        output,
+   705	        error_summary,
+   706	        auto_review_denial: derive_auto_review_denial(block),
+   707	        state,
+   708	    }
+   709	}
+   710	
+   711	/// Normalize only the user-visible copy; the durable error keeps the raw reason.
+   712	pub fn normalize_auto_review_reason(reason: Option<&str>) -> Option<String> {
+   713	    let reason = reason?;
+   714	    let normalized = reason
+   715	        .split(|ch| matches!(ch, '\r' | '\n' | '\u{2028}' | '\u{2029}'))
+   716	        .collect::<Vec<_>>()
+   717	        .join(" ")
+   718	        .trim()
+   719	        .to_string();
+   720	    (!normalized.is_empty()).then_some(normalized)
+   721	}
+   722	
+   723	/// Localized copy that replaces ordinary failed-call output for an Auto denial.
+   724	#[derive(Clone, Debug, PartialEq, Eq)]
+   725	pub struct AutoReviewDenialPresentation {
+   726	    pub summary: String,
+   727	    pub output: String,
+   728	}
+   729	
+   730	/// Resolve the collapsed identity and the single expanded OUT line.
+   731	pub fn localize_auto_review_denial(
+   732	    denial: &AutoReviewDenial,
+   733	    t: &crate::units::u127a::types::TranslateFn<'_>,
+   734	) -> AutoReviewDenialPresentation {
+   735	    let reason = normalize_auto_review_reason(denial.reason.as_deref())
+   736	        .unwrap_or_else(|| crate::units::u127a::types::tr(t, "tool.autoReviewReasonFallback"));
+   737	    AutoReviewDenialPresentation {
+   738	        summary: crate::units::u127a::types::tr(t, "tool.autoReviewRejected"),
+   739	        output: crate::units::u127a::types::trp(
+   740	            t,
+   741	            "tool.autoReviewNotExecuted",
+   742	            &[("reason", reason)],
+   743	        ),
+   744	    }
+   745	}

@@ -1,0 +1,197 @@
+{
+  "generated_at": "2026-11-29T12:24:04.926268Z",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "fleet54_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "function_comparisons": [
+    {
+      "function": "ensure_command_catalog",
+      "fleet54_sha256": "a9c40ede4d73c4d304d1e909bef2c62ebc8a1f3c3d08866ee8800085eb079299",
+      "candidate_sha256": "a9c40ede4d73c4d304d1e909bef2c62ebc8a1f3c3d08866ee8800085eb079299",
+      "byte_identical_to_fleet54": true,
+      "bytes": 1567
+    },
+    {
+      "function": "ensure_skill_catalog",
+      "fleet54_sha256": "bfd3141d031ca74c70f57a85638e141061675a051598a92e81af2f87e6dcf423",
+      "candidate_sha256": "bfd3141d031ca74c70f57a85638e141061675a051598a92e81af2f87e6dcf423",
+      "byte_identical_to_fleet54": true,
+      "bytes": 1146
+    },
+    {
+      "function": "pick_command_candidate",
+      "fleet54_sha256": "2a4f8a530eecbb8ccc6e9fe5e0e4bf7c9a64c131a0700315a03526835d9ac210",
+      "candidate_sha256": "2a4f8a530eecbb8ccc6e9fe5e0e4bf7c9a64c131a0700315a03526835d9ac210",
+      "byte_identical_to_fleet54": true,
+      "bytes": 869
+    },
+    {
+      "function": "command_menu_overlay",
+      "fleet54_sha256": "a3e2e01eea8080b65b19b1ce8d18b2e1aa19252fb917ad754fd5e10a8c8a847e",
+      "candidate_sha256": "a3e2e01eea8080b65b19b1ce8d18b2e1aa19252fb917ad754fd5e10a8c8a847e",
+      "byte_identical_to_fleet54": true,
+      "bytes": 8971
+    },
+    {
+      "function": "toggle_composer_command_menu",
+      "fleet54_sha256": "c5342f80bc847c000c942c2528c95880c86455df597f445bbd2445cb562fdc8b",
+      "candidate_sha256": "c5342f80bc847c000c942c2528c95880c86455df597f445bbd2445cb562fdc8b",
+      "byte_identical_to_fleet54": true,
+      "bytes": 726
+    }
+  ],
+  "unit_blob_comparisons": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet54_blob": "7d61952304c5045d52e95c0dec5282f3979865ea",
+      "candidate_blob": "ace45401c19e312fb6f11c087deeafd9d7addb59",
+      "byte_identical_to_fleet54": false
+    },
+    {
+      "path": "rust/apps/dsh-gpui/Cargo.toml",
+      "fleet54_blob": "b83341eec7d1700ba415b2c289ff916dafce8fc8",
+      "candidate_blob": "d67a6755d81a65dd4664092ad331489954c5baac",
+      "byte_identical_to_fleet54": false
+    },
+    {
+      "path": "rust/crates/client/ui-commands/src/units/u144b/mod.rs",
+      "fleet54_blob": "7c5c2cff12c401e247acf332c0804adf8132cd84",
+      "candidate_blob": "7c5c2cff12c401e247acf332c0804adf8132cd84",
+      "byte_identical_to_fleet54": true
+    },
+    {
+      "path": "rust/crates/client/ui-commands/src/units/u144b/catalog.rs",
+      "fleet54_blob": "5d8afe86505de0a643b3fd864602a7718f8058d5",
+      "candidate_blob": "5d8afe86505de0a643b3fd864602a7718f8058d5",
+      "byte_identical_to_fleet54": true
+    },
+    {
+      "path": "rust/crates/client/ui-commands/src/units/u144b/directory.rs",
+      "fleet54_blob": "503339cacf42095c69c57fef3737f197915d47ed",
+      "candidate_blob": "503339cacf42095c69c57fef3737f197915d47ed",
+      "byte_identical_to_fleet54": true
+    },
+    {
+      "path": "rust/crates/client/ui-commands/src/units/u144b/popup.rs",
+      "fleet54_blob": "621376c8ba07fc38491ebeac58c77b8ad56c0e35",
+      "candidate_blob": "621376c8ba07fc38491ebeac58c77b8ad56c0e35",
+      "byte_identical_to_fleet54": true
+    },
+    {
+      "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "fleet54_blob": "a73e5bd7db9b450071b7d104114df1db3561ab09",
+      "candidate_blob": "a73e5bd7db9b450071b7d104114df1db3561ab09",
+      "byte_identical_to_fleet54": true
+    },
+    {
+      "path": "rust/crates/client/ui-commands/src/units/u144b/skill_menu.rs",
+      "fleet54_blob": "2fbda6b0806d612abce4419e900db65715e80116",
+      "candidate_blob": "2fbda6b0806d612abce4419e900db65715e80116",
+      "byte_identical_to_fleet54": true
+    },
+    {
+      "path": "rust/crates/util/text-search/src/units/u078a/mod.rs",
+      "fleet54_blob": "5df148962edf73efddae020c6b7ff452f0ecd517",
+      "candidate_blob": "5df148962edf73efddae020c6b7ff452f0ecd517",
+      "byte_identical_to_fleet54": true
+    },
+    {
+      "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs",
+      "fleet54_blob": "2848873687416144ba3775a4aa57ae4655b06ff6",
+      "candidate_blob": "2848873687416144ba3775a4aa57ae4655b06ff6",
+      "byte_identical_to_fleet54": true
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/types.rs",
+      "fleet54_blob": "5cc048d666b99f75adf1f23d5cc2335233cc0a32",
+      "candidate_blob": "5cc048d666b99f75adf1f23d5cc2335233cc0a32",
+      "byte_identical_to_fleet54": true
+    },
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet54_blob": "092d8c9be673bed8d3986a677427b9718a4497ca",
+      "candidate_blob": "26bcb253778266220b5f2a415a20ee696f6d7ee5",
+      "byte_identical_to_fleet54": false
+    }
+  ],
+  "grep": {
+    "popup_integration": {
+      "pattern": "u144b|InputTriggerController|popupSelect|popup_select|dsh_client_ui_commands|dsh-client-ui-commands",
+      "count": 0,
+      "matches": []
+    },
+    "definition_identity": {
+      "pattern": "definition_id|definitionId",
+      "count": 0,
+      "matches": []
+    },
+    "client_file_or_model_rows": {
+      "pattern": "name:\\s*\"file\"|name:\\s*\"model\"|paperclip-outline|data-outline|IconPaperclip|IconData",
+      "count": 0,
+      "matches": []
+    },
+    "commands_change_or_preset_selected": {
+      "pattern": "commands/change|agent-preset/selected",
+      "count": 0,
+      "matches": []
+    },
+    "connection_reset": {
+      "pattern": "connection/reset",
+      "count": 2,
+      "matches": [
+        {
+          "line": 3403,
+          "text": "                        (\"connection/reset\", json!([])),"
+        },
+        {
+          "line": 7122,
+          "text": "                } else if name == \"connection/reset\" {"
+        }
+      ]
+    },
+    "hardcoded_exact_command_names": {
+      "pattern": "\"goal\"\\s*\\|\\s*\"plan\"\\s*\\|\\s*\"feedback\"\\s*\\|\\s*\"compact\"\\s*\\|\\s*\"permission\"\\s*\\|\\s*\"export\"",
+      "count": 4,
+      "matches": [
+        {
+          "line": 5050,
+          "text": "                                \"goal\" | \"plan\" | \"feedback\" | \"compact\" | \"permission\" | \"export\""
+        },
+        {
+          "line": 12231,
+          "text": "                \"goal\" | \"plan\" | \"feedback\" | \"compact\" | \"permission\" | \"export\""
+        },
+        {
+          "line": 12763,
+          "text": "                    \"goal\" | \"plan\" | \"feedback\" | \"compact\" | \"permission\" | \"export\""
+        },
+        {
+          "line": 18861,
+          "text": "                            \"goal\" | \"plan\" | \"feedback\" | \"compact\" | \"permission\" | \"export\""
+        }
+      ]
+    }
+  },
+  "key_candidate_lines": {
+    "native_command_descriptor": "rust/apps/dsh-gpui/src/main.rs:1337-1341",
+    "ensure_command_catalog": "rust/apps/dsh-gpui/src/main.rs:12034-12072",
+    "ensure_skill_catalog": "rust/apps/dsh-gpui/src/main.rs:12074-12101",
+    "pick_command_candidate": "rust/apps/dsh-gpui/src/main.rs:12222-12243",
+    "command_menu_overlay": "rust/apps/dsh-gpui/src/main.rs:12745-12936 approx",
+    "toggle_composer_command_menu": "rust/apps/dsh-gpui/src/main.rs:13547-13572",
+    "plain_trigger_detection": "rust/apps/dsh-gpui/src/main.rs:18689-18695",
+    "blocked_false": "rust/apps/dsh-gpui/src/main.rs:18880-18898",
+    "skill_merge_drop_duplicates": "rust/apps/dsh-gpui/src/main.rs:18949-18979",
+    "backend_commands_list_live": "rust/apps/web/src/backend.rs:5663-5680",
+    "backend_definition_id": "rust/crates/interaction/commands/src/units/u007c/types.rs:176-191"
+  },
+  "static_interpretation": {
+    "slash_product_functions_byte_identical_to_fleet54": true,
+    "popup_integration_references_in_gpui": 0,
+    "definition_identity_references_in_gpui": 0,
+    "client_file_or_model_row_synthesis_in_gpui": 0,
+    "commands_change_or_preset_selected_in_gpui": 0,
+    "connection_reset_in_gpui": 2,
+    "note": "connection/reset is newly forwarded by the post-fleet54 host-event bridge, but apply_host_event only resets goal state; catalog caches are not invalidated."
+  }
+}

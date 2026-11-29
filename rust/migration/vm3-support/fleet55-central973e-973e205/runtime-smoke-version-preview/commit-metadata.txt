@@ -1,0 +1,6 @@
+candidate_commit=973e20525b92dc7cd03d9f693c4dac30531dc9eb
+commit_time=2026-11-29 04:09:52 -0800
+subject=Render answered Ask questions in a separate native reply bubble
+oracle_commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle_commit_time=2026-11-22 16:50:28 +0800
+oracle_subject=Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2

@@ -1,0 +1,39 @@
+30: Logical streams: `terminal/attach` `{agentId,id}` bidirectional; `terminal/retain` `{sessionId,id}` downstream; `terminal/watch` `{sessionId}` downstream.
+31: 
+32: ### Commands and interaction
+33: 
+34: - `commands/list` `{agentId}` is composed and has runtime evidence in `desktop_remote_commands_list_serves_the_session_command_catalog`.
+35: - `commands/execute` `{agentId,line,submittedAttachments}` is consumed by the shell but is **not composed**; residual gap GPUI-BC-004. The command runtime exists, but no production `CommandAgent` adapter is composed, so registering it would have been a stub.
+36: - `permissionPresets/catalog` `{}` is composed when a permission-preset profile contribution exists.
+37: - `permissionPresets/set` `{request:{sessionId,preset}}` is consumed but **not composed**; residual gap GPUI-BC-005. Oracle behavior resolves the live `ctx.sessions` object and appends durable knob events; Rust currently has only `CatalogLiveSessions` that resolves no live session, so exposing it without the live-session adapter would violate the oracle.
+38: - `productAnalytics/report` `{event}` is composed.
+39: - Authorization endpoints (`authorization/notice`, `authorization/prompt`, `authorization/answer`, `authorization/commit`, `authorization/cancel`) are installed only for profiles carrying an authorization service.
+40: 
+41: ### Settings, credentials, LLM, account, plugins
+42: 
+43: - Settings: `settings/describe` `{}`, `settings/update` `{ns,patch,expectedRevision}`, `settings/replace` `{ns,section,expectedRevision}`, `settings/mutate` `{ns,ops,expectedRevision}`, `settings/openSettingsDocument` `{}`. Committed changes publish `settings/document-updated` `[ns,revision]`.
+44: - Credentials: `credentials/describe` `{refs}`, `credentials/set` `{ref,value}`, `credentials/unset` `{ref}`. This lane fixed `$events` projection for committed local writes: `credentials/reference-updated` `[ref]` and `credentials/record-updated` `[key]` now publish through the desktop `RemoteEventBroker` rather than stopping inside the provider.
+45: - LLM: `llm/listProviders` `{}`, `llm/listConfigurableProviders` `{}`, `llm/discoverModels` `{settingsNs,request}`. `llm/adapters-updated` and `llm/models-updated` are reserved/forwarded event names; `llm/models-updated` publication remains composition-dependent.
+46: - Account core: `account/getState`, `account/startSignIn`, `account/cancelSignIn`, `account/signOut` with `{}`; `account/getProfile`, `account/getBalance`, `account/hasRunningAccountTasks` are composed by the account backend surface.
+47: - Plugin/inventory surfaces: `pluginManager/listBundles` `{}` plus the plugin-manager install/update/uninstall endpoints are composed when a plugin manager exists; `pluginInventory/describe` is exposed by the inventory host surface. `plugin-manager/plugins-changed` and related events are forwarded through the API-remotes plugin.
+48: - Directory picker: `directoryPicker/pick`, `directoryPicker/list`, `directoryPicker/createDirectory` are composed by the desktop host.
+49: 
+50: ### Agent presets
+51: 
+52: - `agentPresets/list` `{}` is composed when the profile supplies an `AgentPresetRegistry`.
+53: - `agentPresets/read` `{agentPreset}` is consumed by the shell. This lane composed the production registry implementation on the desktop router; failures preserve oracle structured codes such as `agent-preset/not-found` with `details.agentPreset` and `details.available`.
+54: - `agentPresets/select` `{agent,agentPreset}` is consumed but remains **not composed**; residual gap GPUI-BC-006. It requires the live agent lookup (`InvocationParameterSource::Lookup`, lookup `agents`) and the exact session-start locking semantics. The production registry remote implementation exists in `rust/crates/preset/agent-preset-registry/src/units/u103b/remote.rs`, but the desktop composition does not yet have a correct `LiveAgentHost` integration point to expose it honestly.
+55: 
+56: ## Shell-consumed unary surfaces with no desktop implementation
+57: 
+58: These are real consumption gaps, not wire-shape defects:
+59: 
+60: | ID | Endpoint(s) | shell call shape | vm5 implementation requirement |
+61: |---|---|---|---|
+62: | GPUI-BC-001 | `account/getNotifications`, `account/getNotificationContent`, `account/reportNotificationEvent` | `{client}` or `{id,client}` / `{id,event,client}` | Implement oracle DeepSeek-account notification validation, polling/content cache lifecycle, locale/client metadata, unauthorized behavior, and reporting semantics. This is substantial, not a route alias. |
+63: | GPUI-BC-002 | `subagents/prompt` | `{request}` | Implement a live subagent controller and preserve child-session/task event ownership. |
+64: | GPUI-BC-003 | `subagents/interruptByUser` | `{childSessionId}` | Same live subagent controller. |
+65: | GPUI-BC-004 | `commands/execute` | `{agentId,line,submittedAttachments}` | Compose a production `CommandAgent` adapter over a live session/agent; do not register a placeholder. |
+66: | GPUI-BC-005 | `permissionPresets/set` | `{request}` | Bridge real `LiveSession` objects to `PermissionSession` and compose `PermissionPresetService::set_preset` so durable `permission/preset`, sandbox, and approval events are appended exactly once. |
+67: | GPUI-BC-006 | `agentPresets/select` | `{agent,agentPreset}` | Compose the live-agent lookup resolver and session projection integration documented in `session-controller/src/units/u002/presets.rs`. |
+68: | GPUI-BC-007 | `skills/list` | `{sessionId}` | Compose `SessionSkillCatalog` with the real skill service/provider. The catalog implementation exists, but backend composition does not wire it. |

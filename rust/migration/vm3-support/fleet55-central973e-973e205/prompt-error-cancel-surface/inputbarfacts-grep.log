@@ -1,0 +1,11 @@
+InputBarFacts construction in rust/apps
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:136:    InputBar, InputBarEvent, InputBarFacts, InputBarProps, InputBarSlot, InputBarVariant,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4977:                    facts: InputBarFacts {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4984:                        ..InputBarFacts::default()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:18880:        let facts = InputBarFacts {
+toast assignments in rust/apps nearby production
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:167:    open_toast::OpenInAppToastSource,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:171:        OpenTargetSpec, Report, toast::OpenInAppToast,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4555:    workspace_toast: Entity<WorkspaceToastView>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4621:    open_toast: Entity<OpenInAppToast>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:18921:            toast: None,

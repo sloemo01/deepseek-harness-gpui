@@ -1,0 +1,51 @@
+  2640	            projections
+  2641	                .register_projection(Arc::new(
+  2642	                    dsh_preset_agent_preset_registry::units::u103b::types::AgentPresetProjection,
+  2643	                ))
+  2644	                .map_err(|error| format!("agentPreset projection registration failed: {error}"))?;
+  2645	        }
+  2646	        let legacy_runtime = match &options.legacy_tools {
+  2647	            Some(tooling) => {
+  2648	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+  2649	            }
+  2650	            None => None,
+  2651	        };
+  2652	        // The session-title plane composes over the same live-agent registry
+  2653	        // the persistence runtime hands to the session host, so titles
+  2654	        // generate and stream for every agent the composition activates.
+  2655	        let title_plane = crate::title_plane::install_title_plane(
+  2656	            projections.as_ref(),
+  2657	            runtime.agents(),
+  2658	            api_key_resolver.clone(),
+  2659	        )?;
+  2660	        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+  2661	            title_plane.service(),
+  2662	            runtime.agents(),
+  2663	        ));
+  2664	        let mut turn_composition = TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+  2665	            tool_registry,
+  2666	            api_key_resolver.clone(),
+  2667	        );
+  2668	        let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
+  2669	        let profile_llm = profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm"));
+  2670	        let profile_plugin_manager = profile
+  2671	            .as_ref()
+  2672	            .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
+  2673	        let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
+  2674	            let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
+  2675	            turn_composition = turn_composition.with_system_prompt(system_prompt);
+  2676	            let bridge = profile.get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY)
+  2677	                .ok_or("web profile has no JS compatibility bridge")?;
+  2678	            turn_composition = turn_composition.with_js_bridge(bridge.bridge().clone());
+  2679	            let registry = live_presets.as_ref().ok_or("web profile has no agentPresets service")?;
+  2680	            turn_composition = turn_composition.with_preset_registry(registry.clone());
+  2681	            let default = registry.resolve(None).await.map_err(|error| error.to_string())?;
+  2682	            if let Some(error) = default.broken {
+  2683	                return Err(format!("Agent preset {} is unavailable: {error}", default.id));
+  2684	            }
+  2685	            Some(dispatcher)
+  2686	        } else {
+  2687	            None
+  2688	        };
+  2689	        let (services, shared) = crate::command_plane::command_plane_services(
+  2690	            workspace.clone(),

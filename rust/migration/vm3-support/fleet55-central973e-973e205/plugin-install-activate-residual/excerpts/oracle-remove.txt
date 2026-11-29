@@ -1,0 +1,39 @@
+ 1150	  /** Unload and remove a profile-owned bundle dependency through dsh plugin's pnpm path; a selected name no
+ 1151	   * dependency holds is only deselected.
+ 1152	   * @param name Installed dependency or selected bundle name.
+ 1153	   * @returns Removal diagnostics and the remaining profile state.
+ 1154	   */
+ 1155	  @Remote
+ 1156	  removeBundle(name: string): Promise<ChangeResult> {
+ 1157	    return this.change(async (result) => {
+ 1158	      const installed = await this.configure(async () => {
+ 1159	        const bundle = (await this.listBundles()).find(item => item.name === name)
+ 1160	        if (bundle === undefined || !bundle.removable) throw new ManagementFailure('not-removable')
+ 1161	        if (this.ownerContext.get('hmr') === undefined && (this.profile.startedBundles.includes(name)
+ 1162	          || (bundle.error === undefined && this.bundleRows(name).some(row => [...this.ctx.loader.entries()]
+ 1163	            .some(entry => entry.options.id === row.id && entry.fiber !== undefined))))) {
+ 1164	          throw new ManagementFailure('stop-profile')
+ 1165	        }
+ 1166	        const contributions = bundle.error === undefined ? this.bundleRows(name) : []
+ 1167	        if (bundle.enabled) {
+ 1168	          await this.selectBundle(name, false)
+ 1169	          Object.assign(result, await this.reload())
+ 1170	        }
+ 1171	        if ([...this.ctx.loader.entries()].some(entry => entry.fiber?.uid != null
+ 1172	          && contributions.some(row => row.id === entry.options.id && row.name === entry.options.name))) {
+ 1173	          throw new ManagementFailure('bundle-in-use')
+ 1174	        }
+ 1175	        return bundle.installed
+ 1176	      })
+ 1177	      if (!installed) return
+ 1178	      // `pnpm remove` takes no `--registry` option; the generic configuration flag sets the same setting. A package
+ 1179	      // installed before this process started is removed with the registry an installation asks first.
+ 1180	      const registry = this.installedFrom.has(name) ? this.installedFrom.get(name) : this.configuredRegistries.registry
+ 1181	      result.packageResult = await this.runPnpm(['remove', name, ...typeof registry === 'string' ? [`--config.registry=${registry}`] : []])
+ 1182	      if (result.packageResult.exitCode !== 0 || result.packageResult.timedOut === true) {
+ 1183	        throw new Error(result.packageResult.output)
+ 1184	      }
+ 1185	      this.installedFrom.delete(name)
+ 1186	      Object.assign(result, await this.configure(() => this.publishAndReload()))
+ 1187	    }, { stage: 'remove', target: name }, 'remove')
+ 1188	  }

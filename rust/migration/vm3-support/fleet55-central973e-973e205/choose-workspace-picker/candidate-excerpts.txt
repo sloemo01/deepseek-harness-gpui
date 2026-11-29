@@ -1,0 +1,1536 @@
+### rust/apps/dsh-gpui/src/main.rs @ 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+--- workspace picker shell fields lines 4534-4546
+4534:    reference_menu_generation: u64,
+4535:    context_meter: ContextMeterState,
+4536:    context_meter_dispatch: ContextMeterDispatch,
+4537:    running_clock_active: Cell<bool>,
+4538:    workspace_browser: Entity<WorkspaceBrowser>,
+4539:    workspace_picker: Option<Entity<WorkspacePicker>>,
+4540:    workspace_picker_subscription: Option<Subscription>,
+4541:    workspace_picker_open: bool,
+4542:    pending_workspace_id: Option<String>,
+4543:    hero_dispatch: Rc<dyn Fn(HeroGesture, &mut Window, &mut App)>,
+4544:    right_sidebar: Entity<SidebarRightView>,
+4545:    right_dockkit: NativeDockkitAdapter,
+4546:    workspace_snapshot: BrowserSnapshot,
+--- composer workspace request route lines 5084-5092
+5084:                    window.focus(&focus);
+5085:                    this.toggle_composer_command_menu(cx);
+5086:                }
+5087:                InputBarEvent::CommandMenuKey(key) => {
+5088:                    this.handle_command_menu_key(key, cx);
+5089:                }
+5090:                InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
+5091:            },
+5092:        );
+--- hero gesture route lines 5294-5302
+5294:        });
+5295:        let hero_entity = entity.clone();
+5296:        let hero_dispatch: Rc<dyn Fn(HeroGesture, &mut Window, &mut App)> =
+5297:            Rc::new(move |gesture, window, cx| {
+5298:                let _ = hero_entity.update(cx, |this, cx| match gesture {
+5299:                    HeroGesture::ToggleWorkspaceMenu => this.toggle_workspace_picker(window, cx),
+5300:                });
+5301:            });
+5302:        let settings_entity = entity;
+--- initial picker state lines 6162-6170
+6162:            context_meter_dispatch,
+6163:            running_clock_active: Cell::new(false),
+6164:            workspace_browser,
+6165:            workspace_picker: None,
+6166:            workspace_picker_subscription: None,
+6167:            workspace_picker_open: false,
+6168:            pending_workspace_id: None,
+6169:            hero_dispatch,
+6170:            right_sidebar,
+--- close drawer surface lines 10658-10686
+10658:    fn close_drawer(&mut self, _: &CloseDrawer, window: &mut Window, cx: &mut Context<Self>) {
+10659:        self.close_drawer_surface(window, cx);
+10660:    }
+10661:
+10662:    fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+10663:        if self.terminal_shell_menu_open {
+10664:            self.close_terminal_shell_menu();
+10665:            cx.notify();
+10666:            return;
+10667:        }
+10668:        if self.settings_state.open {
+10669:            self.settings_state.close();
+10670:            cx.notify();
+10671:            return;
+10672:        }
+10673:        if self.sidebar_state.more_open {
+10674:            self.sidebar_state.more_open = false;
+10675:            window.focus(&self.sidebar_more_focus.anchor);
+10676:            cx.notify();
+10677:            return;
+10678:        }
+10679:        if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+10680:            == SidebarPresentation::Drawer
+10681:        {
+10682:            self.sidebar_open = false;
+10683:            self.sidebar_state.collapsed = true;
+10684:            cx.notify();
+10685:        }
+10686:    }
+--- close/project/toggle/add workspace picker lines 10904-11014
+10904:    fn close_workspace_picker(&mut self, cx: &mut Context<Self>) {
+10905:        self.workspace_picker_open = false;
+10906:        self.workspace_picker = None;
+10907:        self.workspace_picker_subscription = None;
+10908:        cx.notify();
+10909:    }
+10910:
+10911:    fn workspace_choice_projection(&self, cx: &App) -> (Vec<WorkspaceChoice>, Option<String>) {
+10912:        let runtime = self.runtime.read(cx);
+10913:        let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
+10914:        let sessions = runtime.sessions.as_ref().map(|model| model.list_snapshot());
+10915:        let active = runtime.active_session_id.clone();
+10916:        let selected = self.pending_workspace_id.clone().or_else(|| {
+10917:            workspaces.as_ref().and_then(|snapshot| {
+10918:                sessions.as_ref().and_then(|list| {
+10919:                    active.as_ref().and_then(|session| {
+10920:                        workspace_location_for_session(snapshot, list, session)
+10921:                            .map(|(workspace_id, _)| workspace_id)
+10922:                    })
+10923:                })
+10924:            })
+10925:        });
+10926:        let choices = workspaces
+10927:            .map(|snapshot| {
+10928:                snapshot
+10929:                    .items
+10930:                    .iter()
+10931:                    .map(|workspace| WorkspaceChoice {
+10932:                        id: workspace.workspace_id.clone(),
+10933:                        title: workspace.title.clone(),
+10934:                        path: workspace.path.clone(),
+10935:                        selected: selected.as_deref() == Some(workspace.workspace_id.as_str()),
+10936:                    })
+10937:                    .collect()
+10938:            })
+10939:            .unwrap_or_default();
+10940:        (choices, selected)
+10941:    }
+10942:
+10943:    fn toggle_workspace_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+10944:        if self.workspace_picker_open {
+10945:            self.close_workspace_picker(cx);
+10946:            return;
+10947:        }
+10948:        let (choices, selected) = self.workspace_choice_projection(cx);
+10949:        let picker = cx
+10950:            .new(|cx| WorkspacePicker::new(choices, selected.as_deref(), true, false, window, cx));
+10951:        let subscription = cx.subscribe(&picker, |this, _, event, cx| {
+10952:            match event {
+10953:                WorkspacePickerEvent::Pick(workspace_id) => {
+10954:                    let workspace_id = workspace_id.clone();
+10955:                    this.pending_workspace_id = Some(workspace_id.clone());
+10956:                    this.close_workspace_picker(cx);
+10957:                    this.start_workspace_session(workspace_id, cx);
+10958:                }
+10959:                WorkspacePickerEvent::AddWorkspace => {
+10960:                    this.close_workspace_picker(cx);
+10961:                    this.add_workspace(cx);
+10962:                }
+10963:                WorkspacePickerEvent::Dismiss => this.close_workspace_picker(cx),
+10964:            }
+10965:            cx.notify();
+10966:        });
+10967:        self.workspace_picker = Some(picker);
+10968:        self.workspace_picker_subscription = Some(subscription);
+10969:        self.workspace_picker_open = true;
+10970:        cx.notify();
+10971:    }
+10972:
+10973:    fn add_workspace(&mut self, cx: &mut Context<Self>) {
+10974:        if self.workspace_action_busy {
+10975:            return;
+10976:        }
+10977:        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+10978:            return;
+10979:        };
+10980:        self.workspace_action_busy = true;
+10981:        let picker = self.directory_picker.clone();
+10982:        cx.spawn(async move |this, cx| {
+10983:            let picked = picker.pick(cx.clone()).await;
+10984:            let outcome = match picked {
+10985:                Ok(Some(path)) => {
+10986:                    match workspaces
+10987:                        .create(workspace_api::WorkspaceCreateRequest { path })
+10988:                        .await
+10989:                    {
+10990:                        workspace_api::RemoteResult::Ok(value) => Ok(value.workspace.workspace_id),
+10991:                        workspace_api::RemoteResult::Err(error) => {
+10992:                            Err(format!("{}: {}", error.code, error.message))
+10993:                        }
+10994:                    }
+10995:                }
+10996:                Ok(None) => Ok(String::new()),
+10997:                Err(error) => Err(error),
+10998:            };
+10999:            let _ = this.update(cx, |this, cx| {
+11000:                this.workspace_action_busy = false;
+11001:                match outcome {
+11002:                    Ok(workspace_id) if !workspace_id.is_empty() => {
+11003:                        this.start_workspace_session(workspace_id, cx);
+11004:                    }
+11005:                    Ok(_) => {}
+11006:                    Err(error) => {
+11007:                        this.show_workspace_message(error, cx);
+11008:                    }
+11009:                }
+11010:                cx.notify();
+11011:            });
+11012:        })
+11013:        .detach();
+11014:    }
+--- transient workspace notice lines 11164-11182
+11164:
+11165:    /// Show one bounded Workspace notice. A newer gesture replaces the older
+11166:    /// string rather than accumulating toast history in the shell.
+11167:    fn show_workspace_message(&mut self, message: String, cx: &mut Context<Self>) {
+11168:        self.workspace_notice = Some(message);
+11169:        self.workspace_notice_generation = self.workspace_notice_generation.wrapping_add(1);
+11170:        let generation = self.workspace_notice_generation;
+11171:        self.workspace_notice_timer = Some(cx.spawn(async move |this, cx| {
+11172:            Timer::after(Duration::from_secs(4)).await;
+11173:            let _ = this.update(cx, |this, cx| {
+11174:                if this.workspace_notice_generation == generation {
+11175:                    this.workspace_notice = None;
+11176:                    cx.notify();
+11177:                }
+11178:            });
+11179:        }));
+11180:        cx.notify();
+11181:    }
+11182:
+--- outside handler: sidebar more menu lines 14770-14778
+14770:                    .rounded(px(radius::MD))
+14771:                    .bg(p.alias_bg_layer_2)
+14772:                    .border(px(0.5))
+14773:                    .border_color(p.alias_border_l2)
+14774:                    .on_mouse_down_out(move |_, window, cx| {
+14775:                        outside_dispatch(SidebarAction::DismissMoreMenu, window, cx);
+14776:                    })
+14777:                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+14778:                        let key = event.keystroke.key.as_str();
+--- outside handler: terminal rename lines 15638-15646
+15638:                                        .on_mouse_down(
+15639:                                            MouseButton::Left,
+15640:                                            cx.listener(|_, _, _, cx| cx.stop_propagation()),
+15641:                                        )
+15642:                                        .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+15643:                                            this.commit_terminal_rename(window, cx);
+15644:                                        }))
+15645:                                        .child(SharedString::from(draft)),
+15646:                                )
+--- outside handler: terminal shell menu lines 16328-16336
+16328:                        .top(relative(1.0))
+16329:                        .right_0()
+16330:                        .mt(px(4.0))
+16331:                        .child(menu)
+16332:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+16333:                            this.close_terminal_shell_menu();
+16334:                            cx.notify();
+16335:                        })),
+16336:                ));
+--- outside handler: right more menu lines 16587-16595
+16587:                                .bg(p.specific_menu)
+16588:                                .shadow_lg()
+16589:                                .child(content),
+16590:                        )
+16591:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+16592:                            this.right_more_menu_open = false;
+16593:                            cx.notify();
+16594:                        })),
+16595:                ));
+--- outside handler: project menu lines 19184-19194
+19184:            .rounded(px(radius::MD))
+19185:            .border(px(1.0))
+19186:            .border_color(palette.alias_border_l2)
+19187:            .bg(palette.alias_bg_layer_2)
+19188:            .shadow_lg()
+19189:            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+19190:                this.project_menu = None;
+19191:                cx.notify();
+19192:            }))
+19193:            .child(native_header_menu_row(
+19194:                "session-project-reveal",
+--- composer placeholder and inert/workspace-trigger facts lines 18842-18929
+18842:            .flatten();
+18843:        let usage = (!hero && session_present)
+18844:            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+18845:            .flatten();
+18846:        let placeholder_key = match self.composer_placeholder_mode {
+18847:            ComposerPlaceholderMode::Hero => "placeholder.hero",
+18848:            ComposerPlaceholderMode::Session => "placeholder.default",
+18849:        };
+18850:        let command_claim = if draft.starts_with('/') {
+18851:            self.runtime
+18852:                .read(cx)
+18853:                .active_session_id
+18854:                .as_ref()
+18855:                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+18856:                .and_then(|commands| {
+18857:                    commands.iter().find_map(|command| {
+18858:                        let input = command.input.as_ref()?;
+18859:                        let shown = if matches!(
+18860:                            command.name.as_str(),
+18861:                            "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+18862:                        ) {
+18863:                            cx.t("command", &format!("token.{}", command.name))
+18864:                                .to_string()
+18865:                        } else {
+18866:                            command.name.clone()
+18867:                        };
+18868:                        let token = format!("/{shown} ");
+18869:                        draft.starts_with(&token).then(|| CommandClaim {
+18870:                            name: command.name.clone(),
+18871:                            token,
+18872:                            hint: Some(input.hint.clone()),
+18873:                            attachments: input.attachments.then_some(true),
+18874:                        })
+18875:                    })
+18876:                })
+18877:        } else {
+18878:            None
+18879:        };
+18880:        let facts = InputBarFacts {
+18881:            live_input: session_present,
+18882:            live_keyboard: session_present,
+18883:            live_actions: session_present,
+18884:            draft: draft.clone(),
+18885:            draft_rev: 0,
+18886:            attachment_count: composer_attachment_count,
+18887:            queue_len,
+18888:            phase: if self.composer_submitting {
+18889:                InputPhase::Sending
+18890:            } else if command_claim.is_some() {
+18891:                InputPhase::Claimed
+18892:            } else {
+18893:                InputPhase::Plain
+18894:            },
+18895:            claim: command_claim,
+18896:            inert: !session_present,
+18897:            blocked: false,
+18898:            removed,
+18899:            running,
+18900:            retryable_failure,
+18901:            retry_available: false,
+18902:            pending_human_input,
+18903:            history_open: open_state == Some(api::OpenState::Open),
+18904:            submission_pending: pending_submissions,
+18905:            subagent: subagent.is_some(),
+18906:            continuable_subagent,
+18907:            plan_active,
+18908:            has_goal,
+18909:            command_menu_open: slash_trigger_open || reference_trigger_open,
+18910:            enter_claimed: slash_trigger_open || reference_trigger_open,
+18911:            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+18912:            workspace_trigger_available: true,
+18913:            workspace_picker_open: self.workspace_picker_open,
+18914:            prompt_denied: false,
+18915:            cancel_denied: false,
+18916:            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+18917:            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+18918:            uploads_pending: composer_uploads_pending,
+18919:            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+18920:            notice: None,
+18921:            toast: None,
+18922:            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+18923:            session_present,
+18924:            column_width: column,
+18925:            user_width: None,
+18926:            activity_expanded: false,
+18927:            context_pressure: projections.context_pressure,
+18928:            context_breakdown: projections.context_breakdown,
+18929:        };
+--- new session focuses editor lines 11960-11966
+11960:
+11961:    fn new_session(&mut self, _: &NewSession, window: &mut Window, cx: &mut Context<Self>) {
+11962:        self.reset_session(cx);
+11963:        let focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+11964:        window.focus(&focus);
+11965:        cx.notify();
+11966:    }
+--- hero chip/picker/preset composition lines 19620-19705
+19620:        let (workspace_choices, selected_workspace_id) = self.workspace_choice_projection(cx);
+19621:        let workspace_chip_label = selected_workspace_id.as_deref().and_then(|selected| {
+19622:            workspace_choices
+19623:                .iter()
+19624:                .find(|choice| choice.id == selected)
+19625:                .map(|choice| choice.title.clone())
+19626:        });
+19627:        let workspace_chip = render_workspace_chip(
+19628:            workspace_chip_label.as_deref(),
+19629:            self.workspace_picker_open,
+19630:            chat_language,
+19631:            &self.hero_dispatch,
+19632:            cx,
+19633:        );
+19634:        let body = if blank {
+19635:            div()
+19636:                .flex()
+19637:                .flex_1()
+19638:                .items_center()
+19639:                .justify_center()
+19640:                .min_w_0()
+19641:                .px(px(conv::HERO_PADDING_X))
+19642:                .child(
+19643:                    div()
+19644:                        .flex()
+19645:                        .flex_col()
+19646:                        .items_center()
+19647:                        .gap(px(8.0))
+19648:                        .pb(px(32.0))
+19649:                        .w_full()
+19650:                        .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+19651:                        .child(
+19652:                            div()
+19653:                                .flex()
+19654:                                .flex_wrap()
+19655:                                .items_center()
+19656:                                .justify_center()
+19657:                                .gap(px(conv::HERO_HEADLINE_GAP))
+19658:                                .text_size(px(conv::HERO_HEADLINE_SIZE))
+19659:                                .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+19660:                                .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+19661:                                .text_color(p.alias_label_primary)
+19662:                                .child(FishLogo::new(34.0))
+19663:                                .child(
+19664:                                    div()
+19665:                                        .flex()
+19666:                                        .items_center()
+19667:                                        .gap(px(conv::HERO_TITLE_GAP))
+19668:                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+19669:                                        .child(
+19670:                                            div()
+19671:                                                .mt(px(2.0))
+19672:                                                .pt(px(1.0))
+19673:                                                .px(px(7.0))
+19674:                                                .border(px(0.5))
+19675:                                                .border_color(p.alias_interactive_bg_hover)
+19676:                                                .rounded(px(radius::PILL))
+19677:                                                .bg(p.alias_state_business_tertiary)
+19678:                                                .text_color(p.alias_label_primary_bluish)
+19679:                                                .font_family(typography.code_family.clone())
+19680:                                                .text_size(px(12.0))
+19681:                                                .line_height(px(18.0))
+19682:                                                .font_weight(FontWeight::MEDIUM)
+19683:                                                .whitespace_nowrap()
+19684:                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+19685:                                        ),
+19686:                                ),
+19687:                        )
+19688:                        .child(
+19689:                            div()
+19690:                                .relative()
+19691:                                .flex()
+19692:                                .items_center()
+19693:                                .gap(px(2.0))
+19694:                                .w_full()
+19695:                                .mt(px(4.0))
+19696:                                .pl(px(20.0))
+19697:                                .pr(px(16.0))
+19698:                                .child(workspace_chip)
+19699:                                .when_some(self.workspace_picker.clone(), |row, picker| {
+19700:                                    row.child(
+19701:                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+19702:                                    )
+19703:                                }),
+19704:                        )
+19705:                        .child(self.agent_preset_seat.clone())
+--- root key and mouse handlers lines 20635-20667
+20635:                    repeat: event.is_held,
+20636:                    region_terminal: this.terminal_focus.is_focused(window),
+20637:                    ..FontSizeGesture::default()
+20638:                };
+20639:                let Some(delta) = match_font_size_gesture(&gesture, cfg!(target_os = "macos"))
+20640:                else {
+20641:                    return;
+20642:                };
+20643:                this.theme_runtime.adjust_font_sizes(delta);
+20644:                this.theme_rows_changed(cx);
+20645:                cx.stop_propagation();
+20646:            }))
+20647:            .capture_key_down(cx.listener(Self::shortcut_key_down))
+20648:            .on_key_down(cx.listener(Self::escape_key_down))
+20649:            .capture_key_up(cx.listener(Self::shortcut_key_up))
+20650:            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+20651:                if InputModality::set(cx, InputModality::Pointer) {
+20652:                    cx.notify();
+20653:                }
+20654:            }))
+20655:            .on_mouse_down(
+20656:                MouseButton::Left,
+20657:                cx.listener(|this, _, _, cx| {
+20658:                    if InputModality::set(cx, InputModality::Pointer) {
+20659:                        cx.notify();
+20660:                    }
+20661:                    if this.language_menu_open {
+20662:                        this.language_menu_open = false;
+20663:                        cx.notify();
+20664:                    }
+20665:                }),
+20666:            )
+20667:            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+
+### rust/crates/client/ui-workspace/src/units/u163a/view.rs @ 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+--- picker construction focus query subscription and dead busy setter lines 540-620
+540:    list: Entity<NavigationList>,
+541:    search_input: Entity<ComposerInput>,
+542:    query: String,
+543:    add_available: bool,
+544:    add_busy: bool,
+545:    add_only: bool,
+546:    add_focus: FocusHandle,
+547:    _subscriptions: Vec<Subscription>,
+548:}
+549:
+550:impl WorkspacePicker {
+551:    pub fn new(
+552:        choices: Vec<WorkspaceChoice>,
+553:        selected: Option<&str>,
+554:        add_available: bool,
+555:        add_only: bool,
+556:        window: &mut Window,
+557:        cx: &mut Context<Self>,
+558:    ) -> Self {
+559:        let mut choices = choices;
+560:        for choice in &mut choices {
+561:            choice.selected = selected == Some(choice.id.as_str());
+562:        }
+563:        let rows = picker_rows(&choices, "");
+564:        let list = cx.new(|cx| NavigationList::new(NavigationMode::WorkspacePicker, rows, cx));
+565:        let search_input = cx.new(|cx| {
+566:            let mut input = ComposerInput::new(Draft::new(""), "", cx);
+567:            input.set_can_submit(|_| false);
+568:            input.set_enter_arbitration(|_| true);
+569:            input
+570:        });
+571:        let mut subscriptions = Vec::new();
+572:        subscriptions.push(cx.subscribe(&list, |_, _, event, cx| {
+573:            match event {
+574:                NavigationEvent::SwitchWorkspace(id) => {
+575:                    cx.emit(WorkspacePickerEvent::Pick(id.to_string()))
+576:                }
+577:                NavigationEvent::Dismiss => cx.emit(WorkspacePickerEvent::Dismiss),
+578:                _ => {}
+579:            }
+580:            cx.notify();
+581:        }));
+582:        subscriptions.push(cx.subscribe(&search_input, |view, input, event, cx| {
+583:            if *event == ComposerInputEvent::DraftChanged {
+584:                view.query = input.read(cx).draft().text().replace('\n', "");
+585:                view.refresh_rows(cx);
+586:            }
+587:        }));
+588:        let locale = cx
+589:            .try_global::<Catalog>()
+590:            .map_or(Locale::En, |catalog| catalog.locale());
+591:        let this = Self {
+592:            copy: workspace_copy(locale),
+593:            choices,
+594:            list,
+595:            search_input,
+596:            query: String::new(),
+597:            add_available,
+598:            add_busy: false,
+599:            add_only,
+600:            add_focus: cx.focus_handle().tab_stop(true),
+601:            _subscriptions: subscriptions,
+602:        };
+603:        this.list.read(cx).focus_current(window);
+604:        this
+605:    }
+606:
+607:    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+608:        self.add_busy = busy;
+609:        cx.notify();
+610:    }
+611:
+612:    pub fn replace_choices(&mut self, choices: Vec<WorkspaceChoice>, cx: &mut Context<Self>) {
+613:        self.choices = choices;
+614:        self.refresh_rows(cx);
+615:    }
+616:
+617:    fn refresh_rows(&mut self, cx: &mut Context<Self>) {
+618:        // The real Window is required for focus-preserving row replacement; the
+619:        // next render performs it. Notify now so that render is scheduled.
+620:        cx.notify();
+--- pinned plus footer lines 627-666
+627:    fn render_footer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+628:        if !self.add_available {
+629:            return None;
+630:        }
+631:        let p = cx.theme().palette;
+632:        let copy = self.copy;
+633:        let busy = self.add_busy;
+634:        Some(
+635:            div()
+636:                .id("workspace-picker-add")
+637:                .flex()
+638:                .items_center()
+639:                .h(px(36.0))
+640:                .mx(px(-4.0))
+641:                .px(px(12.0))
+642:                .gap(px(8.0))
+643:                .cursor_pointer()
+644:                .text_color(if busy {
+645:                    p.alias_label_dimmed
+646:                } else {
+647:                    p.alias_label_primary
+648:                })
+649:                .hover(move |s| {
+650:                    if busy {
+651:                        s
+652:                    } else {
+653:                        s.bg(p.alias_interactive_bg_hover)
+654:                    }
+655:                })
+656:                .track_focus(&self.add_focus)
+657:                .focus_ring(cx)
+658:                .on_click(cx.listener(|_, _, _, cx| cx.emit(WorkspacePickerEvent::AddWorkspace)))
+659:                .child(
+660:                    icon("plus-outline")
+661:                        .size(16.0)
+662:                        .color(p.alias_label_secondary),
+663:                )
+664:                .child(copy.t("menu.addWorkspace"))
+665:                .into_any_element(),
+666:        )
+--- suffixes and search keys lines 670-705
+670:fn picker_rows(choices: &[WorkspaceChoice], query: &str) -> Vec<NavigationRow> {
+671:    let suffix_rows: Vec<(String, String, String)> = choices
+672:        .iter()
+673:        .map(|choice| (choice.id.clone(), choice.title.clone(), choice.path.clone()))
+674:        .collect();
+675:    let suffixes = distinguishing_path_suffixes(&suffix_rows);
+676:    filtered_choice_indices(choices, query)
+677:        .into_iter()
+678:        .map(|index| {
+679:            let choice = &choices[index];
+680:            NavigationRow::WorkspaceChoice {
+681:                id: choice.id.clone().into(),
+682:                title: choice.title.clone().into(),
+683:                detail: suffixes.get(&choice.id).cloned().map(Into::into),
+684:                path: Some(choice.path.clone().into()),
+685:                selected: choice.selected,
+686:            }
+687:        })
+688:        .collect()
+689:}
+690:
+691:fn filtered_choice_indices(choices: &[WorkspaceChoice], query: &str) -> Vec<usize> {
+692:    if query.trim().is_empty() {
+693:        return (0..choices.len()).collect();
+694:    }
+695:    let indexed: Vec<(usize, WorkspaceChoice)> = choices.iter().cloned().enumerate().collect();
+696:    let index = TextSearchIndex::new(indexed, |(_, choice)| SearchKeys {
+697:        fuzzy: vec![choice.title.clone()],
+698:        substring: vec![choice.path.clone(), choice.id.clone()],
+699:    });
+700:    index
+701:        .search(query)
+702:        .into_iter()
+703:        .map(|(index, _)| index)
+704:        .collect()
+705:}
+--- render search rows empty state footer lines 707-755
+707:impl Render for WorkspacePicker {
+708:    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+709:        // Query edits can originate from the input entity before this parent is
+710:        // repainted; perform focus-preserving publication here where Window exists.
+711:        let rows = picker_rows(&self.choices, &self.query);
+712:        self.list
+713:            .update(cx, |list, cx| list.replace_rows(rows, window, cx));
+714:        let p = cx.theme().palette;
+715:        let copy = self.copy;
+716:        let input = self.search_input.clone();
+717:        let show_search = !self.add_only && self.choices.len() > 1;
+718:        let header = show_search.then(|| {
+719:            div()
+720:                .flex()
+721:                .items_center()
+722:                .h(px(32.0))
+723:                .mx(px(4.0))
+724:                .mb(px(4.0))
+725:                .px(px(8.0))
+726:                .gap(px(6.0))
+727:                .rounded(px(8.0))
+728:                .border(px(0.5))
+729:                .border_color(p.alias_border_l3)
+730:                .child(
+731:                    icon("search-outline")
+732:                        .size(16.0)
+733:                        .color(p.alias_label_tertiary),
+734:                )
+735:                .child(div().flex_1().min_w_0().child(input))
+736:                .into_any_element()
+737:        });
+738:        let choices: AnyElement = if self.filtered_indices().is_empty() {
+739:            div()
+740:                .h(px(72.0))
+741:                .flex()
+742:                .items_center()
+743:                .justify_center()
+744:                .text_size(px(13.0))
+745:                .text_color(p.alias_label_tertiary)
+746:                .child(copy.t("picker.noResults"))
+747:                .into_any_element()
+748:        } else if self.add_only {
+749:            div().into_any_element()
+750:        } else {
+751:            self.list.clone().into_any_element()
+752:        };
+753:        workspace_picker(header, choices, self.render_footer(cx), cx)
+754:    }
+755:}
+--- unused folder error dialog renderer lines 764-806
+764:/// Render the folder error dialog content in the same 360px modal family.
+765:pub fn workspace_folder_error(
+766:    error: &WorkspaceFolderError,
+767:    copy: WorkspaceCopy,
+768:    cx: &gpui::App,
+769:) -> impl IntoElement {
+770:    let p = cx.theme().palette;
+771:    div()
+772:        .flex()
+773:        .flex_col()
+774:        .w(px(360.0))
+775:        .rounded(px(16.0))
+776:        .bg(p.alias_bg_layer_2)
+777:        .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+778:        .p(px(20.0))
+779:        .gap(px(12.0))
+780:        .child(
+781:            div()
+782:                .text_size(px(16.0))
+783:                .font_weight(gpui::FontWeight::SEMIBOLD)
+784:                .child(copy.t("folderError.title")),
+785:        )
+786:        .child(
+787:            div()
+788:                .text_size(px(13.0))
+789:                .line_height(px(20.0))
+790:                .text_color(p.alias_label_secondary)
+791:                .child(error.message.clone()),
+792:        )
+793:        .child(
+794:            div()
+795:                .id("folder-error-retry")
+796:                .flex()
+797:                .items_center()
+798:                .justify_center()
+799:                .h(px(32.0))
+800:                .rounded(px(8.0))
+801:                .bg(p.alias_brand_primary)
+802:                .text_color(p.alias_label_primary_foreground)
+803:                .cursor_pointer()
+804:                .child(copy.t("folderError.retry")),
+805:        )
+806:}
+
+### rust/crates/client/ui-workspace/src/units/u163a/locales.rs @ 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+--- English picker copy lines 246-260
+246:    (
+247:        "search.hasMore",
+248:        "Showing the first {n} results. Narrow your search.",
+249:    ),
+250:    ("menu.addWorkspace", "Add workspace…"),
+251:    ("picker.loading", "Loading workspaces…"),
+252:    ("picker.search", "Search workspaces"),
+253:    ("picker.noResults", "No matching workspaces"),
+254:    (
+255:        "conflict.named",
+256:        "A workspace named “{name}” already exists.",
+257:    ),
+258:    ("folderError.title", "Couldn’t open folder"),
+259:    ("folderError.retry", "Choose again"),
+260:    ("rename", "Rename"),
+
+### rust/crates/client/ui-core/src/states.rs @ 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+--- default workspace display title helper lines 14-25
+14:/// Leaf directory name of the first-use Workspace, shared with the Host.
+15:pub const DEFAULT_WORKSPACE_DIRECTORY: &str = "default-workspace";
+16:
+17:/// `workspaceDisplayTitle`: the automatic first-use title reads in the active
+18:/// language; user-supplied and other stored titles read verbatim.
+19:pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+20:    if title == DEFAULT_WORKSPACE_DIRECTORY {
+21:        localized_default.to_owned()
+22:    } else {
+23:        title.to_owned()
+24:    }
+25:}
+--- oracle picker decision helper lines 63-110
+63:/// Workspace-picker branch input. Counts rather than menu items keep this
+64:/// model independent of row rendering.
+65:#[derive(Clone, Debug, PartialEq, Eq)]
+66:pub struct WorkspacePickerFacts {
+67:    pub open: bool,
+68:    pub pin_add: bool,
+69:    pub add_entry_count: usize,
+70:    pub add_only: bool,
+71:    pub workspace_phase: WorkspaceListPhase,
+72:    pub flow_busy: bool,
+73:    pub flow_available: bool,
+74:}
+75:
+76:/// Exact popover/loading/retry posture of `WorkspacePicker.tsx`.
+77:#[derive(Clone, Debug, PartialEq, Eq)]
+78:pub struct WorkspacePickerDecision {
+79:    pub menu_is_empty: bool,
+80:    pub list_settled: bool,
+81:    pub add_is_the_only_entry: bool,
+82:    pub menu_open: bool,
+83:    pub loading_visible: bool,
+84:    pub auto_open_directory_flow: bool,
+85:    pub retry_enabled: bool,
+86:}
+87:
+88:/// Resolve the empty-menu, pending-list, single-action shortcut, and
+89:/// folder-error retry branches in the oracle picker.
+90:pub fn derive_workspace_picker(facts: &WorkspacePickerFacts) -> WorkspacePickerDecision {
+91:    let menu_is_empty = !facts.pin_add && facts.add_entry_count == 0;
+92:    let list_settled = facts.add_only || facts.workspace_phase == WorkspaceListPhase::Ready;
+93:    let add_is_the_only_entry = !facts.pin_add && list_settled && facts.add_entry_count == 1;
+94:    let menu_open = facts.open && !add_is_the_only_entry && !menu_is_empty;
+95:    WorkspacePickerDecision {
+96:        menu_is_empty,
+97:        list_settled,
+98:        add_is_the_only_entry,
+99:        menu_open,
+100:        loading_visible: facts.open
+101:            && !add_is_the_only_entry
+102:            && !menu_is_empty
+103:            && facts.workspace_phase == WorkspaceListPhase::Pending,
+104:        auto_open_directory_flow: facts.open && add_is_the_only_entry && !facts.flow_busy,
+105:        retry_enabled: facts.flow_available,
+106:    }
+107:}
+108:
+109:/// Maximum visible existing-workspace rows before the picker list scrolls.
+110:pub const VISIBLE_WORKSPACE_ROWS: usize = 6;
+--- oracle hero chip title helper lines 207-216
+207:/// Resolve the hero workspace chip label through the oracle precedence:
+208:/// pending pick, owning Workspace, cwd bridge only while the list is loading,
+209:/// otherwise the placeholder state (`None`).
+210:pub fn hero_workspace_chip_title(
+211:    facts: &HeroWorkspaceFacts,
+212:    localized_default: &str,
+213:) -> Option<String> {
+214:    stored_hero_workspace_title(facts)
+215:        .map(|stored| workspace_display_title(&stored, localized_default))
+216:}
+
+### rust/crates/client/ui-core/src/workspace/text_search.rs @ 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+--- subsequence implementation lines 98-122
+98:/// Subsequence score in `[0,1)`. It rewards compact aligned spans and word
+99:/// starts; exact/contiguous hits are classified by higher tiers before this.
+100:fn subsequence_score(term: &str, name: &str) -> Option<f32> {
+101:    let folded_term = fold(term);
+102:    let stripped = strip(name);
+103:    let folded_name = folded_term.as_str();
+104:    let folded_target = strip(name).to_lowercase();
+105:    if folded_term.is_empty() || !in_order(&folded_term, &folded_target) {
+106:        return None;
+107:    }
+108:    let first = folded_term.chars().next()?;
+109:    let mut best: Option<f32> = None;
+110:    for (start, ch) in stripped.char_indices() {
+111:        if ch.to_lowercase().next() != Some(first) || !word_start(&stripped, start) {
+112:            continue;
+113:        }
+114:        let tail = &stripped[start..];
+115:        let mut positions = Vec::with_capacity(folded_term.chars().count());
+116:        let mut at = 0;
+117:        let mut ok = true;
+118:        for needle in folded_term.chars() {
+119:            match tail.get(at..).and_then(|rest| rest.find(needle)) {
+120:                Some(pos) => {
+121:                    positions.push(at + pos);
+122:                    at += pos + needle.len_utf8();
+--- case preparation and folded search lines 164-213
+164:                    fuzzy: keys
+165:                        .fuzzy
+166:                        .into_iter()
+167:                        .filter(|v| !v.is_empty())
+168:                        .map(|v| {
+169:                            let stripped = strip(&v);
+170:                            let folded = stripped.to_lowercase();
+171:                            (stripped, folded)
+172:                        })
+173:                        .collect(),
+174:                    substring: keys
+175:                        .substring
+176:                        .into_iter()
+177:                        .filter(|v| !v.is_empty())
+178:                        .map(|v| fold(&v))
+179:                        .collect(),
+180:                }
+181:            })
+182:            .collect();
+183:        Self { items, keys }
+184:    }
+185:
+186:    pub fn update(&self, items: Vec<T>, keys: impl Fn(&T) -> SearchKeys) -> Self {
+187:        Self::new(items, keys)
+188:    }
+189:
+190:    pub fn search(&self, query: &str) -> Vec<T> {
+191:        let terms: Vec<(String, String)> = query
+192:            .split_whitespace()
+193:            .map(|term| (strip(term), fold(term)))
+194:            .filter(|(_, folded)| !folded.is_empty())
+195:            .collect();
+196:        if terms.is_empty() {
+197:            return self.items.clone();
+198:        }
+199:        let mut ranked: Vec<(usize, f32)> = Vec::new();
+200:        'items: for (index, keys) in self.keys.iter().enumerate() {
+201:            let mut total = 0.0;
+202:            for (stripped, folded) in &terms {
+203:                let mut best: Option<f32> = None;
+204:                for (_, name_folded) in &keys.fuzzy {
+205:                    if name_folded.starts_with(folded) {
+206:                        best = Some(best.map_or(FUZZY_PREFIX, |old| old.max(FUZZY_PREFIX)));
+207:                    } else if name_folded.contains(folded) {
+208:                        best = Some(best.map_or(FUZZY_SUBSTRING, |old| old.max(FUZZY_SUBSTRING)));
+209:                    } else if let Some(score) = subsequence_score(stripped, name_folded) {
+210:                        best = Some(best.map_or(FUZZY_SUBSEQUENCE + score, |old| {
+211:                            old.max(FUZZY_SUBSEQUENCE + score)
+212:                        }));
+213:                    }
+
+### rust/crates/ui-prelude/src/composer_view.rs @ 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+--- placeholder constructor lines 36-45
+36:impl ComposerInput {
+37:    pub fn new(draft: Draft, placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+38:        Self {
+39:            draft,
+40:            focus: cx.focus_handle(),
+41:            placeholder: placeholder.into(),
+42:            layout: None,
+43:            mouse_selecting: false,
+44:            preferred_x: None,
+45:            can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
+--- enter and vertical key behavior lines 86-160
+86:    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+87:        let key = event.keystroke.key.as_str();
+88:        let mods = event.keystroke.modifiers;
+89:        if key == "enter" {
+90:            let mut gesture = EnterGesture {
+91:                shift: mods.shift,
+92:                control: mods.control,
+93:                command: mods.platform,
+94:                alt: mods.alt,
+95:                composing: self.draft.composition_guard(),
+96:                repeat: event.is_held,
+97:                ..EnterGesture::default()
+98:            };
+99:            if gesture.resolve() == EnterAction::Consume {
+100:                gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);
+101:                if !gesture.claimed_by_overlay && !gesture.repeat {
+102:                    gesture.can_submit = (self.can_submit)(&self.draft);
+103:                }
+104:            }
+105:            match gesture.resolve() {
+106:                EnterAction::Pass => return,
+107:                EnterAction::Consume => {}
+108:                EnterAction::Newline => {
+109:                    let changed = self.draft.insert("\n");
+110:                    self.edited(changed, cx);
+111:                }
+112:                EnterAction::Submit { modified } => {
+113:                    cx.emit(ComposerInputEvent::Submit { modified })
+114:                }
+115:            }
+116:        } else {
+117:            if self.draft.is_composing() {
+118:                return;
+119:            }
+120:            let mac = cfg!(target_os = "macos");
+121:            let shortcut = if mac {
+122:                mods.platform && !mods.control
+123:            } else {
+124:                mods.control && !mods.platform
+125:            };
+126:            let word = if mac {
+127:                mods.alt && !mods.control && !mods.platform
+128:            } else {
+129:                shortcut && !mods.alt
+130:            };
+131:            let plain = !mods.alt && !mods.control && !mods.platform;
+132:            let horizontal = |left| match (left, word, mac && shortcut) {
+133:                (true, true, _) => Motion::WordLeft,
+134:                (false, true, _) => Motion::WordRight,
+135:                (true, _, true) => Motion::LineStart,
+136:                (false, _, true) => Motion::LineEnd,
+137:                (true, _, _) => Motion::Left,
+138:                (false, _, _) => Motion::Right,
+139:            };
+140:            let mut changed = false;
+141:            let vertical = match key {
+142:                "up" | "down" if plain => {
+143:                    let Some(layout) = &self.layout else { return };
+144:                    let Some(mut caret) = layout.position(self.draft.caret()) else {
+145:                        return;
+146:                    };
+147:                    caret.x = *self.preferred_x.get_or_insert(caret.x);
+148:                    caret.y += if key == "up" {
+149:                        -layout.line_height
+150:                    } else {
+151:                        layout.line_height
+152:                    };
+153:                    self.draft.select_to(layout.index(caret), mods.shift);
+154:                    cx.notify();
+155:                    true
+156:                }
+157:                "left" | "right" if plain || word || (mac && shortcut && !mods.alt) => {
+158:                    self.draft.move_caret(horizontal(key == "left"), mods.shift);
+159:                    false
+160:                }
+
+### rust/crates/ui-prelude/src/navigation.rs @ 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+--- picker row constants lines 21-27
+21:const ROW_GAP: f32 = 2.0;
+22:pub(crate) const WORKSPACE_CHOICE_HEIGHT: f32 = 34.0;
+23:pub(crate) const VISIBLE_WORKSPACE_CHOICES: usize = 6;
+24:const TREE_INDENT: f32 = 12.0;
+25:const SLOT_WIDTH: f32 = 16.0;
+26:const SLOT_HEIGHT: f32 = 20.0;
+27:
+--- replace rows and focus current lines 190-213
+190:        cx: &mut Context<Self>,
+191:    ) {
+192:        let focused_index = self
+193:            .rows
+194:            .iter()
+195:            .position(|row| self.handles[&row.id()].is_focused(window));
+196:        let restore = focused_index.and_then(|index| replacement_focus(&self.rows, &rows, index));
+197:        self.rows = rows;
+198:        self.reconcile_handles(cx);
+199:        if let Some(index) = restore {
+200:            self.focus_row(index, window);
+201:        }
+202:        cx.notify();
+203:    }
+204:
+205:    /// Focus the selected row or the first available choice when opening a picker.
+206:    pub fn focus_current(&self, window: &mut Window) -> bool {
+207:        let index = self
+208:            .rows
+209:            .iter()
+210:            .position(NavigationRow::selected)
+211:            .unwrap_or(0);
+212:        self.focus_row(index, window)
+213:    }
+--- focus handles and row keys lines 229-276
+229:    fn reconcile_handles(&mut self, cx: &mut Context<Self>) {
+230:        let mut previous = std::mem::take(&mut self.handles);
+231:        for row in &self.rows {
+232:            let id = row.id();
+233:            let focus = previous
+234:                .remove(&id)
+235:                .unwrap_or_else(|| cx.focus_handle().tab_stop(true));
+236:            self.handles.insert(id, focus);
+237:        }
+238:    }
+239:
+240:    fn focus_row(&self, index: usize, window: &mut Window) -> bool {
+241:        let Some(row) = self.rows.get(index) else {
+242:            return false;
+243:        };
+244:        self.scroll.scroll_to_item(index);
+245:        self.handles[&row.id()].focus(window);
+246:        window.refresh();
+247:        true
+248:    }
+249:
+250:    fn on_key(
+251:        &mut self,
+252:        id: &NavigationId,
+253:        event: &KeyDownEvent,
+254:        window: &mut Window,
+255:        cx: &mut Context<Self>,
+256:    ) {
+257:        if event.keystroke.modifiers.modified() {
+258:            return;
+259:        }
+260:        let Some(index) = self.index_of(id) else {
+261:            return;
+262:        };
+263:        match keyboard_command(&self.rows, index, self.mode, &event.keystroke.key) {
+264:            Some(KeyboardCommand::Focus(index)) => {
+265:                InputModality::set(cx, InputModality::Keyboard);
+266:                self.focus_row(index, window);
+267:            }
+268:            Some(KeyboardCommand::Emit(action)) => {
+269:                if !event.is_held {
+270:                    cx.emit(action);
+271:                }
+272:            }
+273:            None => return,
+274:        }
+275:        cx.stop_propagation();
+276:    }
+--- row click/render and six-row height lines 279-335
+279:impl Render for NavigationList {
+280:    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+281:        let rows = self.rows.iter().map(|row| {
+282:            let id = row.id();
+283:            let focus = self.handles[&id].clone();
+284:            let (title, path) = row.tooltip();
+285:            let element = row_element(row, self.mode, cx).track_focus(&focus);
+286:            let element = match self.mode {
+287:                NavigationMode::Tree => element.focus_ring_inset(cx),
+288:                NavigationMode::WorkspacePicker => {
+289:                    let hover = cx.theme().palette.alias_interactive_bg_hover;
+290:                    element.focus(move |style| style.bg(hover))
+291:                }
+292:            };
+293:            let click_id = id.clone();
+294:            element
+295:                .tooltip(move |_, cx| {
+296:                    cx.new(|_| NavigationTooltip(title.clone(), path.clone()))
+297:                        .into()
+298:                })
+299:                .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+300:                    // GPUI also synthesizes a click on Enter/Space key-up.
+301:                    if event.is_keyboard() {
+302:                        return;
+303:                    }
+304:                    if let Some(index) = this.index_of(&click_id) {
+305:                        cx.emit(this.rows[index].activation());
+306:                    }
+307:                }))
+308:                .on_key_down(cx.listener(move |this, event, window, cx| {
+309:                    if focus.is_focused(window) {
+310:                        this.on_key(&id, event, window, cx);
+311:                    }
+312:                }))
+313:        });
+314:        let scroller = div()
+315:            .id("navigation-scroll")
+316:            .gap(px(if self.mode == NavigationMode::Tree {
+317:                ROW_GAP
+318:            } else {
+319:                0.0
+320:            }))
+321:            .pb(px(if self.mode == NavigationMode::Tree {
+322:                16.0
+323:            } else {
+324:                0.0
+325:            }))
+326:            .on_scroll_wheel(|_, window, _| window.refresh())
+327:            .children(rows);
+328:        let area = scroll_area_rows(scroller, &self.scroll, Elevation::L2, cx);
+329:        match self.mode {
+330:            NavigationMode::Tree => area,
+331:            NavigationMode::WorkspacePicker => {
+332:                area.flex_auto()
+333:                    .h(px(self.rows.len().min(VISIBLE_WORKSPACE_CHOICES) as f32
+334:                        * WORKSPACE_CHOICE_HEIGHT))
+335:            }
+--- keyboard command table lines 375-408
+375:    mode: NavigationMode,
+376:    key: &str,
+377:) -> Option<KeyboardCommand> {
+378:    use KeyboardCommand::{Emit, Focus};
+379:
+380:    let row = rows.get(index)?;
+381:    match key {
+382:        "up" if mode == NavigationMode::WorkspacePicker => {
+383:            Some(Focus(index.checked_sub(1).unwrap_or(rows.len() - 1)))
+384:        }
+385:        "down" if mode == NavigationMode::WorkspacePicker => Some(Focus((index + 1) % rows.len())),
+386:        "up" => index.checked_sub(1).map(Focus),
+387:        "down" if index + 1 < rows.len() => Some(Focus(index + 1)),
+388:        "home" => Some(Focus(0)),
+389:        "end" => Some(Focus(rows.len() - 1)),
+390:        "enter" | "space" => Some(Emit(row.activation())),
+391:        "escape" if mode == NavigationMode::WorkspacePicker => Some(Emit(NavigationEvent::Dismiss)),
+392:        "left" if mode == NavigationMode::Tree => match row {
+393:            NavigationRow::WorkspaceGroup { expanded: true, .. } => Some(Emit(row.activation())),
+394:            _ => parent_index(rows, index).map(Focus),
+395:        },
+396:        "right" if mode == NavigationMode::Tree => match row {
+397:            NavigationRow::WorkspaceGroup {
+398:                expanded: false, ..
+399:            } => Some(Emit(row.activation())),
+400:            NavigationRow::WorkspaceGroup { expanded: true, .. } => rows
+401:                .get(index + 1)
+402:                .filter(|child| child.depth() > row.depth())
+403:                .map(|_| Focus(index + 1)),
+404:            _ => None,
+405:        },
+406:        _ => None,
+407:    }
+408:}
+--- row base geometry lines 410-441
+410:fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<Div> {
+411:    let p = cx.theme().palette;
+412:    let id = match row.id() {
+413:        NavigationId::Workspace(id) => SharedString::from(format!("workspace:{id}")),
+414:        NavigationId::Session(id) => SharedString::from(format!("session:{id}")),
+415:    };
+416:    let (padding_left, padding_right, text_size) = match mode {
+417:        NavigationMode::Tree => (
+418:            sidebar::ROW_PADDING - crate::metrics::focus::RING_WIDTH
+419:                + TREE_INDENT * row.depth() as f32,
+420:            9.0,
+421:            sidebar::FONT_SIZE,
+422:        ),
+423:        NavigationMode::WorkspacePicker => (8.0, 8.0, 13.0),
+424:    };
+425:    let mut root = div()
+426:        .id(id)
+427:        .flex()
+428:        .flex_none()
+429:        .w_full()
+430:        .h(px(mode.row_height()))
+431:        .items_center()
+432:        .min_w_0()
+433:        .rounded(px(radius::MD))
+434:        .cursor_pointer()
+435:        .pl(px(padding_left))
+436:        .pr(px(padding_right))
+437:        .gap(px(sidebar::LABEL_GAP))
+438:        .text_color(p.alias_label_primary)
+439:        .text_size(px(text_size))
+440:        .line_height(px(20.0))
+441:        .hover(move |style| style.bg(p.alias_interactive_bg_hover));
+--- workspace choice row geometry lines 499-520
+499:        NavigationRow::WorkspaceChoice {
+500:            title,
+501:            detail,
+502:            selected,
+503:            ..
+504:        } => root
+505:            .child(leading_slot().child(icon("folder-close").size(SLOT_WIDTH)))
+506:            .child(
+507:                div()
+508:                    .flex()
+509:                    .flex_1()
+510:                    .min_w_0()
+511:                    .items_center()
+512:                    .gap(px(4.0))
+513:                    .child(truncated(title.clone()))
+514:                    .children(detail.clone().map(|detail| {
+515:                        truncated(detail)
+516:                            .max_w(relative(0.5))
+517:                            .text_color(p.alias_label_tertiary)
+518:                    })),
+519:            )
+520:            .child(leading_slot().children(selected.then(|| icon("check-outline").size(14.0)))),
+
+### rust/crates/ui-prelude/src/panel.rs @ 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+--- workspace picker panel geometry lines 55-89
+55:    header: Option<AnyElement>,
+56:    choices: impl IntoElement,
+57:    footer: Option<AnyElement>,
+58:    cx: &App,
+59:) -> Div {
+60:    let theme = cx.theme();
+61:    let p = theme.palette;
+62:    div()
+63:        .flex()
+64:        .flex_col()
+65:        .w_full()
+66:        .min_w_0()
+67:        .max_h_full()
+68:        .overflow_hidden()
+69:        .rounded(px(radius::LG))
+70:        .p(px(4.0))
+71:        .bg(p.alias_bg_layer_2)
+72:        .shadow(theme.elevation_prominent(p.alias_border_l1))
+73:        .children(header.map(|header| div().flex_none().child(header)))
+74:        .child(
+75:            div()
+76:                .flex()
+77:                .flex_col()
+78:                .min_h_0()
+79:                .overflow_hidden()
+80:                .child(choices),
+81:        )
+82:        .children(footer.map(|footer| {
+83:            div()
+84:                .flex_none()
+85:                .border_t(px(0.5))
+86:                .border_color(p.alias_border_l2)
+87:                .child(footer)
+88:        }))
+89:}
+
+### rust/crates/client/ui-conversation/src/units/u117c/hero.rs @ 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+--- workspace chip lines 30-80
+30:) -> AnyElement {
+31:    let palette = &cx.theme().palette;
+32:    let click = dispatch.clone();
+33:    let text = label
+34:        .map(str::to_owned)
+35:        .unwrap_or_else(|| translate(language, "hero.chooseWorkspace", &[]));
+36:    div()
+37:        .id("hero-workspace-chip")
+38:        .h(px(metrics::CHIP_HEIGHT))
+39:        .flex()
+40:        .items_center()
+41:        .gap(px(metrics::CHIP_GAP))
+42:        .max_w(px(360.0))
+43:        .px(px(metrics::CHIP_PADDING_X))
+44:        .rounded(px(8.0))
+45:        .cursor_pointer()
+46:        .focusable()
+47:        .tab_index(0)
+48:        .focus_ring(cx)
+49:        .text_size(px(13.0))
+50:        .line_height(px(20.0))
+51:        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+52:        .text_color(palette.alias_label_primary)
+53:        .when(menu_open, |style| {
+54:            style.bg(palette.alias_interactive_bg_hover)
+55:        })
+56:        .on_click(move |_, window, cx| click(HeroGesture::ToggleWorkspaceMenu, window, cx))
+57:        .child(
+58:            icon(if label.is_some() {
+59:                "folder-open"
+60:            } else {
+61:                "folder-close"
+62:            })
+63:            .size(16.0)
+64:            .color(palette.alias_label_primary),
+65:        )
+66:        .child(
+67:            div()
+68:                .max_w(px(360.0))
+69:                .overflow_hidden()
+70:                .whitespace_nowrap()
+71:                .text_ellipsis()
+72:                .child(text),
+73:        )
+74:        .child(
+75:            icon("chevron-down-outline")
+76:                .size(12.0)
+77:                .color(palette.alias_label_caption),
+78:        )
+79:        .into_any_element()
+80:}
+--- unused hero workspace row helper lines 160-194
+160:/// Hero/workspace row composition order. Slot content is supplied already
+161:/// rendered so this unit stays inside its ownership boundary.
+162:pub fn render_hero_workspace_row(
+163:    chip: AnyElement,
+164:    workspace_menu: Option<AnyElement>,
+165:    agent_preset: Option<AnyElement>,
+166:    options: Option<AnyElement>,
+167:) -> AnyElement {
+168:    let mut row = div()
+169:        .flex()
+170:        .items_center()
+171:        .gap(px(metrics::WORKSPACE_ROW_GAP))
+172:        .min_w(px(0.0))
+173:        .mt(px(metrics::WORKSPACE_ROW_MARGIN_TOP))
+174:        .pl(px(metrics::WORKSPACE_ROW_PADDING_LEFT))
+175:        .pr(px(metrics::WORKSPACE_ROW_PADDING_RIGHT))
+176:        .child(chip);
+177:    if let Some(menu) = workspace_menu {
+178:        row = row.child(menu);
+179:    }
+180:    if let Some(preset) = agent_preset {
+181:        row = row.child(preset);
+182:    }
+183:    if let Some(options) = options {
+184:        row = row.child(
+185:            div()
+186:                .ml_auto()
+187:                .flex()
+188:                .items_center()
+189:                .gap(px(2.0))
+190:                .child(options),
+191:        );
+192:    }
+193:    row.into_any_element()
+194:}
+
+### rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs @ 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+--- input bar inert workspace trigger derivation lines 152-166
+152:/// Derive every boolean branch and primary-button mode exactly as the TSX does.
+153:pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+154:    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+155:    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+156:    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+157:    let locked = disabled;
+158:    let model_seat_locked = facts.removed || facts.inert || !live;
+159:    let machine_busy = matches!(
+160:        facts.phase,
+161:        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+162:    );
+163:    let sending = facts.phase == InputPhase::Sending;
+164:    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+165:    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+166:    let editable = live && !locked && !machine_busy;
+--- placeholder and trigger input lines 833-879
+833:        let placeholder_element = if show_placeholder {
+834:            let fallback = div().child(placeholder.clone()).into_any_element();
+835:            let chained = if facts.session_present && decision.editable && !decision.can_steer_queue
+836:            {
+837:                self.render_slot(
+838:                    InputBarSlot::Placeholder,
+839:                    decision.locked,
+840:                    popover_viewport,
+841:                    cx,
+842:                )
+843:            } else {
+844:                None
+845:            };
+846:            Some(chained.unwrap_or(fallback))
+847:        } else {
+848:            None
+849:        };
+850:
+851:        let mut input = div()
+852:            .w_full()
+853:            .min_h(px(if hero {
+854:                composer_metrics::INPUT_MIN_HERO
+855:            } else {
+856:                composer_metrics::INPUT_MIN_DOCKED
+857:            }))
+858:            .pt(px(4.0))
+859:            .pr(px(8.0))
+860:            .pl(px(14.0))
+861:            .text_color(if decision.editor_disabled {
+862:                palette.alias_label_tertiary
+863:            } else {
+864:                palette.alias_label_primary
+865:            });
+866:        if decision.workspace_trigger {
+867:            input = input
+868:                .track_focus(&self.workspace_focus)
+869:                .cursor_pointer()
+870:                .on_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
+871:                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+872:                        window.prevent_default();
+873:                        cx.stop_propagation();
+874:                        cx.emit(InputBarEvent::RequestWorkspace);
+875:                    }
+876:                }));
+877:        } else {
+878:            input = input.child(self.editor.clone());
+879:        }
+--- card trigger click and geometry lines 910-957
+910:        let mut card = div()
+911:            .id("composer-card")
+912:            .group("composer-card")
+913:            .w_full()
+914:            .max_w(px(axis.composer_card_max_width))
+915:            .mx_auto()
+916:            .flex()
+917:            .flex_col()
+918:            .gap(px(composer_metrics::CARD_GAP))
+919:            .pt(px(composer_metrics::CARD_PADDING_TOP))
+920:            .rounded(px(composer_metrics::CARD_RADIUS))
+921:            .bg(palette.specific_input_major)
+922:            .shadow(cx.theme().elevation_soft(if decision.workspace_trigger {
+923:                dsh_ui_prelude::gpui::rgba(0x00000000)
+924:            } else {
+925:                palette.alias_border_l2
+926:            }))
+927:            .when(decision.workspace_trigger, |card| card.cursor_pointer())
+928:            .when(!decision.workspace_trigger, |card| {
+929:                card.on_mouse_down(
+930:                    dsh_ui_prelude::gpui::MouseButton::Left,
+931:                    cx.listener(|this, _, window, _cx| {
+932:                        if derive_input_bar(&this.props.facts).editable {
+933:                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+934:                        }
+935:                    }),
+936:                )
+937:            })
+938:            .when(decision.workspace_trigger, |card| {
+939:                card.on_click(cx.listener(|this, _, window, cx| {
+940:                    window.focus(&this.workspace_focus);
+941:                    cx.emit(InputBarEvent::RequestWorkspace);
+942:                }))
+943:            });
+944:        if decision.workspace_trigger {
+945:            card = card.child(
+946:                div()
+947:                    .absolute()
+948:                    .inset_0()
+949:                    .rounded(px(composer_metrics::CARD_RADIUS))
+950:                    .border(px(1.0))
+951:                    .border_dashed()
+952:                    .border_color(palette.alias_border_l4)
+953:                    .group_hover("composer-card", |style| {
+954:                        style.border_color(palette.alias_state_business_primary)
+955:                    }),
+956:            );
+957:        }
+
+### rust/crates/client/ui-conversation/src/units/u117c/session.rs @ 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+--- cwd workspace label lines 410-425
+410:pub fn workspace_label(cwd: &str) -> String {
+411:    let base = workspace_title_of(cwd);
+412:    if base.is_empty() {
+413:        cwd.to_owned()
+414:    } else {
+415:        base
+416:    }
+417:}
+418:
+419:pub const DEFAULT_WORKSPACE_DIRECTORY: &str = "default-workspace";
+420:
+421:pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+422:    if title == DEFAULT_WORKSPACE_DIRECTORY {
+423:        localized_default.to_owned()
+424:    } else {
+425:        title.to_owned()
+--- oracle chip title resolution helper lines 470-515
+470:                input.cwd.as_deref().map(workspace_label)
+471:            }
+472:        })
+473:}
+474:
+475:fn workspace_default_name(language: &str) -> &'static str {
+476:    match language {
+477:        "zh" => "默认工作区",
+478:        "ja" => "デフォルトワークスペース",
+479:        "de" => "Standardarbeitsbereich",
+480:        "es" => "Espacio de trabajo predeterminado",
+481:        "fr" => "Espace de travail par défaut",
+482:        "pt" => "Espaço de trabalho padrão",
+483:        "ru" => "Рабочая область по умолчанию",
+484:        _ => "Default workspace",
+485:    }
+486:}
+487:
+488:/// English-locale convenience resolution retained for non-localized adapters.
+489:/// Product renderers must use [`resolve_workspace_chip_title_for_language`].
+490:pub fn resolve_workspace_chip_title(input: &WorkspaceChipResolutionInput) -> Option<String> {
+491:    resolve_workspace_chip_title_for_language(input, "en")
+492:}
+493:
+494:/// Resolve the hero workspace chip label through the same top-down flow:
+495:/// pending pick, owning workspace, cwd bridge while loading, otherwise placeholder.
+496:pub fn resolve_workspace_chip_title_for_language(
+497:    input: &WorkspaceChipResolutionInput,
+498:    language: &str,
+499:) -> Option<String> {
+500:    let stored = stored_workspace_chip_title(input)?;
+501:    Some(workspace_display_title(
+502:        &stored,
+503:        workspace_default_name(language),
+504:    ))
+505:}
+506:
+507:#[cfg(test)]
+508:mod tests {
+509:    use super::*;
+510:
+511:    fn tab(id: &str) -> ViewTab {
+512:        ViewTab {
+513:            id: id.into(),
+514:            label: id.into(),
+515:        }

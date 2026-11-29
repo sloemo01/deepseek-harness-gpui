@@ -1,0 +1,60 @@
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1868-1926 at 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+  1868	    );
+  1869	    div()
+  1870	        .id(gpui::SharedString::from(format!("transcript-tool-{call_id}")))
+  1871	        .pl(px((depth as f32) * 16.0))
+  1872	        .child(row)
+  1873	        .into_any_element()
+  1874	}
+  1875	
+  1876	/// Render one row with the oracle transcript geometry. Interactive turn tails
+  1877	/// require the shell-owned interaction state.
+  1878	pub fn render_row(
+  1879	    row: &Row,
+  1880	    interaction: Option<&TurnTailInteraction>,
+  1881	    cx: &App,
+  1882	) -> gpui::AnyElement {
+  1883	    render_row_impl(row, interaction, None, None, cx)
+  1884	}
+  1885	
+  1886	fn render_row_impl(
+  1887	    row: &Row,
+  1888	    interaction: Option<&TurnTailInteraction>,
+  1889	    system_prompt: Option<&SystemPromptInteraction>,
+  1890	    process: Option<&ProcessRowInteraction>,
+  1891	    cx: &App,
+  1892	) -> gpui::AnyElement {
+  1893	    let c = cx.theme().palette;
+  1894	    match row {
+  1895	        Row::QuestionReply { data, .. } => {
+  1896	            let locale = render_locale(cx);
+  1897	            let text = question_reply_clipboard(data, locale);
+  1898	            question_reply_bubble(
+  1899	                data,
+  1900	                locale,
+  1901	                false,
+  1902	                Rc::new(move |_, cx| {
+  1903	                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+  1904	                }),
+  1905	                cx,
+  1906	            )
+  1907	        }
+  1908	        Row::TurnTail { data, .. } => {
+  1909	            let interaction =
+  1910	                interaction.expect("rendering a turn-tail row requires shell interaction state");
+  1911	            render_turn_tail_node(
+  1912	                &format!("shell-turn-tail-{}", data.turn),
+  1913	                data,
+  1914	                &interaction.view,
+  1915	                None,
+  1916	                Vec::new(),
+  1917	                None,
+  1918	                interaction.copy_action.clone(),
+  1919	                interaction.branch_action.clone(),
+  1920	                interaction.usage_toggle.clone(),
+  1921	                interaction.locale,
+  1922	                cx,
+  1923	            )
+  1924	        }
+  1925	        Row::User {
+  1926	            seq,

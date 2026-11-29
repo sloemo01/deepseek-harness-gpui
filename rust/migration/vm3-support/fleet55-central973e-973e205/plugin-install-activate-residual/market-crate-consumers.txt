@@ -1,0 +1,11 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E "ui_plugin_market|dsh-client-ui-plugin-market|PluginMarketMount|PLUGINS_TAB" 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates rust/apps
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/Cargo.toml:2:name = "dsh-client-ui-plugin-market"
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:47:    pub const PLUGINS_TAB: &str = "plugins.tab";
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:128:pub struct PluginMarketMount<R, P> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:137:impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> PluginMarketMount<R, P> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:183:            slots::PLUGINS_TAB,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157c/mod.rs:7://!   and the `PluginMarketMount` assembly over narrow cross-lane facades
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157c/tests.rs:14:    PluginMarketMount, TabRegistry, dictionary_rows,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157c/tests.rs:235:    assert_eq!(integration::slots::PLUGINS_TAB, "plugins.tab");
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157c/tests.rs:275:    let mount = PluginMarketMount::mount(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157c/tests.rs:343:    let mount = PluginMarketMount::mount(

@@ -1,0 +1,40 @@
+{
+  "blank_reused_on_round2": true,
+  "durable_target_log": {
+    "contains_probe": true,
+    "event_lines": 15,
+    "sha256": "64fece49490748bba43d1b6832d0731f73b9f48fba8c60596d328fa80098e40f",
+    "size": 13085
+  },
+  "generated_at": "2026-11-29T12:26:00.237410Z",
+  "lock_acquired_at": "2026-11-29T12:23:46.143590Z",
+  "lock_held_seconds": 56.083,
+  "lock_released_at": "2026-11-29T12:24:42.226232Z",
+  "manual_nonblank_selection": {
+    "click_utc": "2026-11-29T12:24:30.703050Z",
+    "screenshot_sha256": "bb7c563df71b73409338281dc9596243f241d1ad3ab6271c4665e0297bf34966",
+    "screenshot_utc": "2026-11-29T12:24:38.595521Z",
+    "seconds_after_click": 7.892,
+    "visual_observation": "correct session chrome/title fleet55 relaunch probe row, Standard mode, Chat/Trajectory tabs and docked composer are visible; the transcript body visibly contains the persisted user bubble \"fleet55 relaunch hydration probe alpha\" plus a Failed row"
+  },
+  "round1_blank_session": "session-a36f20d9-ebac-42db-b523-9809f2f7e92c",
+  "round1_selection_file_exists_after_gui_round": false,
+  "round1_session_count": 2,
+  "round2_seeded": {
+    "byte_identical": true,
+    "early_seconds_after_backend_ready": 1.741,
+    "early_sha256": "3c304dd4911b52bc90022cf95d79fd20eb0be120dabf14ba0d5d45bef29b225c",
+    "settled_seconds_after_backend_ready": 9.252,
+    "settled_sha256": "3c304dd4911b52bc90022cf95d79fd20eb0be120dabf14ba0d5d45bef29b225c",
+    "visual_observation": "both frames show the hero New Session composer; the saved fleet55 relaunch probe row remains visible but unselected in the sidebar"
+  },
+  "round2_session_count": 2,
+  "runtime_state_removed": true,
+  "runtime_wait_note": "driver process started at 2026-11-29T12:22:27.094144Z and acquired the shared mkdir lock after other lanes completed; no existing lock was removed or stolen",
+  "seeded_selection_exact_oracle_shape": {
+    "dsh.sessions.current": "{\"sessionId\":\"session-3fb14cd5-865e-4a32-9c87-84951cc894f9\"}"
+  },
+  "target_session": "session-3fb14cd5-865e-4a32-9c87-84951cc894f9",
+  "visible_hydration_changed_vs_fleet54": "fixed for the seeded persisted user message: unlike fleet54, the correct manual row selection visibly hydrated the durable probe text within 7.892 seconds",
+  "workspace": "bf1e483c-9789-4f32-9ccb-9311597f3952"
+}

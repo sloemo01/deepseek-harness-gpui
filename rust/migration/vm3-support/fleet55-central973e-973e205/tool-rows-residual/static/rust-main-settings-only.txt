@@ -1,0 +1,147 @@
+  7538	            row.set_writable(writable, cx);
+  7539	            row.sync(cx);
+  7540	        });
+  7541	        self.font_settings_group.update(cx, |row, cx| {
+  7542	            row.set_writable(writable, cx);
+  7543	            row.sync(cx);
+  7544	        });
+  7545	        let transcript_mode = TranscriptViewMode::parse_saved(
+  7546	            self.setting("ui-chat", "transcriptView")
+  7547	                .and_then(Value::as_str),
+  7548	            TranscriptViewMode::Standard,
+  7549	        );
+  7550	        let collapse_timing = self
+  7551	            .setting("ui-chat", "collapseTiming")
+  7552	            .and_then(Value::as_str)
+  7553	            .and_then(CollapseTiming::parse)
+  7554	            .unwrap_or_default();
+  7555	        let folded_replies = self
+  7556	            .setting("ui-chat", "foldedReplies")
+  7557	            .and_then(Value::as_str)
+  7558	            .and_then(FoldedReplies::parse)
+  7559	            .unwrap_or_default();
+  7560	        self.transcript_settings.update(cx, |view, cx| {
+  7561	            view.mode = transcript_mode;
+  7562	            view.collapse_timing = collapse_timing;
+  7563	            view.folded_replies = folded_replies;
+  7564	            view.width = self.last_viewport;
+  7565	            cx.notify();
+  7566	        });
+  7567	        if let Some(behavior) = self
+  7568	            .setting("ui-conversation", "busyEnter")
+  7569	            .and_then(Value::as_str)
+  7570	        {
+  7571	            let behavior = match behavior {
+  7572	                "steer" => Some(InputSubmitMode::Steer),
+  7573	                "queue" => Some(InputSubmitMode::Queue),
+  7574	                _ => None,
+  7575	            };
+  7576	            if let Some(behavior) = behavior {
+  7577	                self.enter_behavior_row.update(cx, |row, cx| {
+  7578	                    row.sync(behavior, cx);
+  7579	                });
+  7580	            }
+  7581	        }
+  7582	        if let Some(enabled) = self
+  7583	            .setting("ui-settings", "enabled")
+  7584	            .and_then(Value::as_bool)
+  7585	        {
+  7586	            self.developer_tools = enabled;
+  7587	            self.agent_preset_developer_tools.set(enabled);
+  7588	            if !enabled {
+  7589	                *self.agent_preset_stage.borrow_mut() = AgentPresetStage::default();
+  7590	                let seat = self.agent_preset_seat_controller.clone();
+  7591	                cx.spawn(async move |_, _| {
+  7592	                    seat.apply().await;
+  7593	                })
+  7594	                .detach();
+  7595	            }
+  7596	            self.reconcile_agent_preset_coding_tools(cx);
+  7597	        }
+  7598	        if let Some(enabled) = self
+  7599	            .setting("session-log-deepseek", "enabled")
+  7600	            .and_then(Value::as_bool)
+  7601	        {
+  7602	            self.session_log_upload = enabled;
+  7603	        }
+  7604	        self.sync_account_onboarding(cx);
+  7605	        if let Some(enabled) = self
+  7606	            .setting("action-cards", "enabled")
+  7607	            .and_then(Value::as_bool)
+  7608	        {
+  7609	            self.action_cards_enabled = enabled;
+  7610	        }
+  7611	        let revision = self
+  7612	            .settings_values
+  7613	            .get("agent-preset-registry")
+  7614	            .and_then(|namespace| namespace.get("revision"))
+  7615	            .and_then(Value::as_u64);
+  7616	        self.agent_preset_form.set(PresetFormSnapshot {
+  7617	            status: ConfigFormStatus::Ready,
+  7618	            writable: self.settings_writable,
+  7619	            revision,
+  7620	        });
+  7621	        self.reload_agent_preset_surfaces(cx);
+  7622	        if previous_performance_mode != self.performance_usage_mode() {
+  7623	            apply_stats_pill_gesture(
+  7624	                &mut self.composer_stats_open,
+  7625	                dsh_client_ui_chat::units::u115a::stats_pills::StatsPillGesture::CloseAll,
+  7626	            );
+  7627	        }
+  7628	        self.sync_chat_preference_rows(cx);
+  7629	    }
+  7630	
+  7631	    fn setting(&self, ns: &str, key: &str) -> Option<&Value> {
+  7632	        self.settings_values.get(ns)?.get("value")?.get(key)
+  7633	    }
+  7634	
+  7635	    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+  7636	        if event.keystroke.key == "escape"
+  7637	            && self.composer_stats_open != ComposerStatsOpen::default()
+  7638	        {
+  7639	            self.composer_stats_open = ComposerStatsOpen::default();
+  7640	            cx.notify();
+  7641	        }
+  7642	    }
+  7643	
+  7644	    fn performance_usage_mode(&self) -> PerformanceUsageMode {
+  7645	        match self
+  7646	            .setting("ui-chat", "performanceUsage")
+  7647	            .and_then(Value::as_str)
+  7648	        {
+  7649	            Some("compact") => PerformanceUsageMode::Compact,
+  7650	            _ => PerformanceUsageMode::Detailed,
+  7651	        }
+  7652	    }
+  7653	
+  7654	    /// Mirror the Chat-owned General settings rows from the authoritative Host
+  7655	    /// section. GPUI is the desktop composition, so an absent transcript-mode
+  7656	    /// preference uses Standard rather than the Web client's Detailed default.
+  7657	    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+  7658	        let mode = TranscriptViewMode::parse_saved(
+  7659	            self.setting("ui-chat", "transcriptView")
+  7660	                .and_then(Value::as_str),
+  7661	            TranscriptViewMode::Standard,
+  7662	        );
+  7663	        let timing = self
+  7664	            .setting("ui-chat", "collapseTiming")
+  7665	            .and_then(Value::as_str)
+  7666	            .and_then(CollapseTiming::parse)
+  7667	            .unwrap_or_default();
+  7668	        let replies = self
+  7669	            .setting("ui-chat", "foldedReplies")
+  7670	            .and_then(Value::as_str)
+  8535	    /// so queued and retried writes never carry a stale expectation.
+  8536	    fn dispatch_onboarding_write(&mut self, write: OnboardingWrite, cx: &mut Context<Self>) {
+  8537	        if let Some((process, usage, developer_tools)) = &write.preferences {
+  8538	            self.persist_settings_ops(
+  8539	                "ui-chat",
+  8540	                vec![
+  8541	                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+  8542	                    json!({"op": "set", "path": ["performanceUsage"], "value": usage}),
+  8543	                ],
+  8544	            );
+  8545	            self.persist_setting("ui-settings", "enabled", json!(developer_tools));
+  8546	        }
+  8547	        let revision = self
+  8548	            .settings_values

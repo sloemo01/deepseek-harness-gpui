@@ -1,0 +1,231 @@
+# exact source: 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs
+  5070	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+  5071	                }
+  5072	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+  5073	                InputBarEvent::UploadsHeld(text) => {
+  5074	                    let text = text.to_string();
+  5075	                    this.runtime.update(cx, |runtime, cx| {
+  5076	                        runtime.error = Some(text);
+  5077	                        cx.notify();
+  5078	                    });
+  5079	                }
+  5080	                InputBarEvent::Stop => this.stop_composer(cx),
+  5081	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+  5082	                InputBarEvent::ToggleCommandMenu => {
+  5083	                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+  5084	                    window.focus(&focus);
+  5085	                    this.toggle_composer_command_menu(cx);
+
+ 13525	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13526	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13527	            return;
+ 13528	        };
+ 13529	        let runtime_entity = self.runtime.clone();
+ 13530	        cx.spawn(async move |_, cx| {
+ 13531	            if let Err(error) = session.cancel().await {
+ 13532	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13533	                    runtime.error = Some(error.to_string());
+ 13534	                    cx.notify();
+ 13535	                });
+ 13536	            }
+ 13537	        })
+ 13538	        .detach();
+ 13539	    }
+
+ 18770	                (
+ 18771	                    snapshot.running,
+ 18772	                    snapshot.subagent,
+ 18773	                    snapshot.removed,
+ 18774	                    Some(snapshot.open_state),
+ 18775	                    !snapshot.pending_submissions.is_empty(),
+ 18776	                    inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+ 18777	                    inbox.as_ref().is_some_and(|inbox| {
+ 18778	                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+ 18779	                    }),
+ 18780	                    session
+ 18781	                        .projections
+ 18782	                        .get("conversationContinuation")
+ 18783	                        .is_some(),
+ 18784	                    plan_active,
+ 18785	                    session
+ 18786	                        .projections
+ 18787	                        .get("goal")
+ 18788	                        .is_some_and(|goal| !goal.is_null()),
+ 18789	                )
+ 18790	            });
+ 18791	            match session_facts {
+ 18792	                Some((
+ 18793	                    running,
+ 18794	                    subagent,
+ 18795	                    removed,
+ 18796	                    open_state,
+ 18797	                    submission_pending,
+ 18798	                    queue_len,
+ 18799	                    pending_human_input,
+ 18800	                    retryable_failure,
+ 18801	                    plan_active,
+ 18802	                    has_goal,
+ 18803	                )) => (
+ 18804	                    runtime.composer_projections.clone(),
+ 18805	                    true,
+ 18806	                    running,
+ 18807	                    subagent,
+ 18808	                    removed,
+ 18809	                    open_state,
+ 18810	                    submission_pending,
+ 18811	                    queue_len,
+ 18812	                    pending_human_input,
+ 18813	                    retryable_failure,
+ 18814	                    plan_active,
+ 18815	                    has_goal,
+ 18816	                ),
+ 18817	                None => (
+ 18818	                    runtime.composer_projections.clone(),
+ 18819	                    false,
+ 18820	                    false,
+ 18821	                    None,
+ 18822	                    false,
+ 18823	                    None,
+ 18824	                    false,
+ 18825	                    0,
+ 18826	                    false,
+ 18827	                    false,
+ 18828	                    false,
+ 18829	                    false,
+ 18830	                ),
+ 18831	            }
+
+ 18880	        let facts = InputBarFacts {
+ 18881	            live_input: session_present,
+ 18882	            live_keyboard: session_present,
+ 18883	            live_actions: session_present,
+ 18884	            draft: draft.clone(),
+ 18885	            draft_rev: 0,
+ 18886	            attachment_count: composer_attachment_count,
+ 18887	            queue_len,
+ 18888	            phase: if self.composer_submitting {
+ 18889	                InputPhase::Sending
+ 18890	            } else if command_claim.is_some() {
+ 18891	                InputPhase::Claimed
+ 18892	            } else {
+ 18893	                InputPhase::Plain
+ 18894	            },
+ 18895	            claim: command_claim,
+ 18896	            inert: !session_present,
+ 18897	            blocked: false,
+ 18898	            removed,
+ 18899	            running,
+ 18900	            retryable_failure,
+ 18901	            retry_available: false,
+ 18902	            pending_human_input,
+ 18903	            history_open: open_state == Some(api::OpenState::Open),
+ 18904	            submission_pending: pending_submissions,
+ 18905	            subagent: subagent.is_some(),
+ 18906	            continuable_subagent,
+ 18907	            plan_active,
+ 18908	            has_goal,
+ 18909	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 18910	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 18911	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 18912	            workspace_trigger_available: true,
+ 18913	            workspace_picker_open: self.workspace_picker_open,
+ 18914	            prompt_denied: false,
+ 18915	            cancel_denied: false,
+ 18916	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 18917	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 18918	            uploads_pending: composer_uploads_pending,
+ 18919	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 18920	            notice: None,
+ 18921	            toast: None,
+ 18922	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 18923	            session_present,
+ 18924	            column_width: column,
+ 18925	            user_width: None,
+ 18926	            activity_expanded: false,
+ 18927	            context_pressure: projections.context_pressure,
+ 18928	            context_breakdown: projections.context_breakdown,
+ 18929	        };
+
+ 19912	            if let Some(error) = runtime_error {
+ 19913	                transcript_rows.push(Row::Error {
+ 19914	                    seq: 0,
+ 19915	                    text: error,
+ 19916	                });
+ 19917	                compaction_bindings.push(None);
+ 19918	            }
+
+# apply_host_event / $events dispatch
+  7077	    fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+  7078	        if event.method == "questions/events" {
+  7079	            if let Ok(value) = event.result {
+  7080	                questions::apply(self, value, cx);
+  7081	            }
+  7082	            return;
+  7083	        }
+  7084	        if event.method == "$events" {
+  7085	            if let Ok(value) = event.result {
+  7086	                let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+  7087	                let args = value.get("args").cloned().unwrap_or(Value::Null);
+  7088	                if matches!(
+  7089	                    name,
+  7090	                    "llm/adapters-updated"
+  7091	                        | "llm/models-updated"
+  7092	                        | "settings/document-updated"
+  7093	                        | "credentials/record-updated"
+  7094	                        | "credentials/reference-updated"
+  7095	                ) {
+  7096	                    self.refresh_model_catalog(cx);
+  7097	                }
+  7098	                if name == "goal/activation-changed" {
+  7099	                    let event = args.as_array().and_then(|args| args.first());
+  7100	                    let session_matches = event
+  7101	                        .and_then(|event| event.get("sessionId"))
+  7102	                        .and_then(Value::as_str)
+  7103	                        .is_some_and(|session_id| {
+  7104	                            session_id == self.goal_session_id.borrow().as_str()
+  7105	                        });
+  7106	                    if session_matches {
+  7107	                        let activation = event
+  7108	                            .and_then(|event| event.get("goal"))
+  7109	                            .filter(|goal| !goal.is_null())
+  7110	                            .and_then(|goal| {
+  7111	                                Some(GoalLiveActivation {
+  7112	                                    id: goal.get("id")?.as_str()?.to_owned(),
+  7113	                                    revision: goal.get("revision")?.as_u64()?,
+  7114	                                    activation: serde_json::from_value(
+  7115	                                        goal.get("activation")?.clone(),
+  7116	                                    )
+  7117	                                    .ok()?,
+  7118	                                })
+  7119	                            });
+  7120	                        self.goal_activation_bus.notify_activation(activation);
+  7121	                    }
+  7122	                } else if name == "connection/reset" {
+  7123	                    self.goal_activation_bus.notify_reset();
+  7124	                } else if name.starts_with("plugin-manager/") {
+  7125	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7126	                        surface.host_event(name, &args, cx);
+  7127	                    });
+  7128	                } else if name == "web/providers-changed" {
+  7129	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7130	                        surface.web_providers_changed(cx);
+  7131	                    });
+  7132	                } else if name == "credentials/reference-updated" {
+  7133	                    let reference = args
+  7134	                        .as_array()
+  7135	                        .and_then(|args| args.first())
+  7136	                        .and_then(Value::as_str)
+  7137	                        .or_else(|| args.as_str())
+  7138	                        .unwrap_or("")
+  7139	                        .to_owned();
+  7140	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7141	                        surface.web_credential_changed(&reference, cx);
+  7142	                    });
+  7143	                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+  7144	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7145	                        surface.subagent_catalog_changed(cx);
+  7146	                    });
+  7147	                }
+  7148	            }
+  7149	            return;
+  7150	        }

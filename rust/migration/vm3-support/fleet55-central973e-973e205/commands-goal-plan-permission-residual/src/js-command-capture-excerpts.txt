@@ -1,0 +1,134 @@
+--- mod mirror bridge
+  1510	        //    service publication, so collisions or later errors roll back the JS activation LIFO.
+  1511	        let dispose_bridge = facade.bridge().clone();
+  1512	        let activation_id = activation.activation_id.clone();
+  1513	        ctx.effect(move || async move {
+  1514	            if let Err(err) = dispose_bridge.dispose_plugin(&activation_id).await {
+  1515	                tracing::error!(%err, "failed to dispose JS plugin activation");
+  1516	            }
+  1517	        })?;
+  1518	
+  1519	        // 7. Mirror captured native-service registrations. In the oracle the
+  1520	        //    registration commits inside `apply` itself, so a mirror failure
+  1521	        //    must fail the activation and roll the JS side back through the
+  1522	        //    effect installed above. When no mirror is mounted the captures
+  1523	        //    stay inside the worker and tools remain unreachable natively;
+  1524	        //    that composition gap is loud in boot diagnostics rather than here.
+  1525	        if !activation.tool_captures.is_empty()
+  1526	            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+  1527	        {
+  1528	            for capture in &activation.tool_captures {
+  1529	                let dispose = mirror
+  1530	                    .0
+  1531	                    .mirror_tool(capture, facade.bridge().clone())
+  1532	                    .map_err(anyhow::Error::msg)?;
+  1533	                ctx.effect(move || async move { dispose() })?;
+  1534	            }
+  1535	        }
+  1536	        if !activation.command_captures.is_empty()
+  1537	            && let Some(mirror) =
+  1538	                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+  1539	        {
+  1540	            for capture in &activation.command_captures {
+  1541	                let dispose = mirror
+  1542	                    .0
+  1543	                    .mirror_command(capture, facade.bridge().clone())
+  1544	                    .map_err(anyhow::Error::msg)?;
+  1545	                ctx.effect(move || async move { dispose() })?;
+  1546	            }
+  1547	        }
+  1548	        if let Some(mirror) =
+  1549	            ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+  1550	        {
+  1551	            // Dynamic oracle registrations do not all occur inside activation:
+  1552	            // deferred inject callbacks and later service-binding events can
+  1553	            // register routes after the activation frame serializes. Arm the
+  1554	            // bridge-side topology sink before any post-activation worker frame
+  1555	            // can arrive; initial captures below remain atomic with activation.
+  1556	            facade
+  1557	                .bridge()
+  1558	                .set_web_route_mirror(mirror.0.clone(), facade.bridge().clone());
+  1559	            for capture in &activation.web_route_captures {
+  1560	                mirror
+  1561	                    .0
+  1562	                    .mirror_route(capture, facade.bridge().clone())
+  1563	                    .map_err(anyhow::Error::msg)?;
+  1564	            }
+  1565	            for capture in &activation.web_index_tap_captures {
+--- node register
+  3195	    },
+  3196	  };
+  3197	}
+  3198	
+  3199	function makeCommandsProjection() {
+  3200	  const global = new Map();
+  3201	  const scoped = new Map();
+  3202	  let fileReceiptResolver;
+  3203	  const descriptor = (definition) => ({
+  3204	    ...(definition.definitionId === undefined ? {} : { definitionId: definition.definitionId }),
+  3205	    name: definition.name,
+  3206	    description: definition.description,
+  3207	    ...(definition.input === undefined ? {} : { input: sanitizeJson(definition.input) }),
+  3208	  });
+  3209	  return {
+  3210	    __bridgeProjection: 'commands',
+  3211	    register(definition) {
+  3212	      if (!definition || typeof definition !== 'object') {
+  3213	        throw new TypeError('commands.register expects a command definition object');
+  3214	      }
+  3215	      if (typeof definition.name !== 'string' || !/^[a-z][a-z0-9_-]*$/u.test(definition.name)) {
+  3216	        throw new TypeError(`command name "${String(definition.name)}" must match /^[a-z][a-z0-9_-]*$/u`);
+  3217	      }
+  3218	      if (typeof definition.description !== 'string') {
+  3219	        throw new TypeError(`command "${definition.name}" description must be a string`);
+  3220	      }
+  3221	      if (definition.description.trim().length === 0) {
+  3222	        throw new TypeError(`command "${definition.name}" description must not be empty`);
+  3223	      }
+  3224	      if (definition.input !== undefined) {
+  3225	        const input = definition.input;
+  3226	        if (typeof input !== 'object' || input === null || typeof input.hint !== 'string') {
+  3227	          throw new TypeError(`command "${definition.name}" input hint must be a string`);
+  3228	        }
+  3229	        if (input.hint.trim().length === 0) {
+  3230	          throw new TypeError(`command "${definition.name}" input hint must not be empty`);
+  3231	        }
+  3232	        if (input.attachments !== undefined && typeof input.attachments !== 'boolean') {
+  3233	          throw new TypeError(`command "${definition.name}" input attachments flag must be a boolean`);
+  3234	        }
+  3235	      }
+  3236	      if (typeof definition.handler !== 'function') {
+  3237	        throw new TypeError(`command "${definition.name}" handler must be a function`);
+  3238	      }
+  3239	      const activation = activationContext.getStore();
+  3240	      const routingKey = activation?.commandScope;
+  3241	      const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();
+  3242	      if (registrations.has(definition.name)) {
+  3243	        if (routingKey !== undefined) throw new Error(`command "${definition.name}" is already registered in this scope`);
+  3244	        throw new Error(`command "${definition.name}" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \`agent.ctx\`)`);
+  3245	      }
+  3246	      const callbackId = `command-cb-${nextCallbackId++}`;
+  3247	      commandCallbacks.set(callbackId, { definition, activation });
+  3248	      registrations.set(definition.name, { definition, callbackId });
+  3249	      if (routingKey !== undefined) scoped.set(routingKey, registrations);
+  3250	      const dispose = () => {
+  3251	        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+  3252	        commandCallbacks.delete(callbackId);
+  3253	        registrations.delete(definition.name);
+  3254	        if (routingKey !== undefined && registrations.size === 0) scoped.delete(routingKey);
+  3255	      };
+  3256	      if (activation) {
+  3257	        activation.commandCaptures.push({
+  3258	          callbackId,
+  3259	          routingKey,
+  3260	          definitionId: typeof definition.definitionId === 'string' ? definition.definitionId : undefined,
+  3261	          name: definition.name,
+  3262	          description: definition.description,
+  3263	          input: sanitizeJson(definition.input),
+  3264	          recordInput: definition.recordInput === false ? false : undefined,
+  3265	        });
+  3266	        activation.disposers.push(dispose);
+  3267	      }
+  3268	      return dispose;
+  3269	    },
+  3270	    registerFileReceiptResolver(resolver) {

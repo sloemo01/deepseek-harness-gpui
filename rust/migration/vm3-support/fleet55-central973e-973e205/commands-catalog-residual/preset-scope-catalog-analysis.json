@@ -1,0 +1,26 @@
+{
+  "generated_at": "2026-11-29T12:36:00Z",
+  "observation": "runtime catalog contains exactly the three globally composed commands and misses exactly the three commands declared inside agent-preset plugin rows",
+  "global_commands_present": [
+    "export",
+    "feedback",
+    "permission"
+  ],
+  "missing_preset_scoped_commands": [
+    "compact",
+    "goal",
+    "plan"
+  ],
+  "oracle_preset_rows": {
+    "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml": "command-goal lines 46-47, plan-mode lines 56-57, command-compact lines 80-81",
+    "rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml": "command-goal lines 43-44, plan-mode lines 53-54, command-compact lines 77-78"
+  },
+  "candidate_scoped_capture_path": [
+    "rust/crates/boot/app-boot/src/units/u093a/presets.rs:264-272 snapshots host services and installs agentPresetRoutingScope for each mounted preset",
+    "rust/crates/cordis/src/js_bridge/node_worker.rs:3239-3265 captures command registrations with activation.commandScope as routingKey",
+    "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:147-149 mirrors captures into CommandRuntime under ScopeKey::preset(routing_key)",
+    "rust/apps/web/src/backend.rs:5673-5678 derives the live agent preset and calls list_with_preset"
+  ],
+  "adjacent_lane_cross_check": "commands-compact-export-feedback-residual independently measured the same three-name catalog and then successfully resolved /compact 0.000226s later; copy is not primary evidence for this lane, but it corroborates a preset-scoped catalog/execution inconsistency rather than simple absence of every command implementation",
+  "lane_primary_conclusion": "the fleet54 disconnected-endpoint seam is fixed, but exact catalog membership remains wrong for preset-scoped compact/goal/plan"
+}

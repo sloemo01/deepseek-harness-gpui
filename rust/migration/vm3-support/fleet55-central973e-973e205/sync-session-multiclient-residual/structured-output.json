@@ -1,0 +1,9 @@
+{
+  "lane": "sync-session-multiclient-residual",
+  "status": "fail",
+  "summary": "3 residual defects confirmed at exact candidate 973e2052: native session/follow lacks reconnect supervision/failure notification and restart is poisoned; native control reconnect can deadlock during projection clear through mutex reentry; session/rename still bypasses SessionTitleService ownership/supersession. Follow exactly-once, cold/live projection token ownership, session/events access, control ordering, title projection registration, and rename normalization remain fixed. Runtime probes were not run because /tmp/dsh55-runtime-lock stayed owned by other fleet55 lanes; fresh exact-candidate binaries were hash-verified but never launched.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-session-multiclient-residual",
+  "defect_count": 3,
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "binary_built_at": ""
+}

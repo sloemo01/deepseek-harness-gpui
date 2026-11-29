@@ -1,0 +1,63 @@
+{
+  "generated_at": "2026-11-29T12:23:22.235231Z",
+  "comparison": "fleet54 central4e9c exact files vs fleet55 central973e exact files",
+  "rows": [
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet54_sha256": "6bc8cf5942dbdc944e6f3ea6b9cdae5236e04d3e75b3c19f82d1302c160bd0d9",
+      "candidate_sha256": "26d65a432777d598127a1d3acf325ccb9b2df2e89999da31450a8c5e604c5cda",
+      "byte_identical": false,
+      "fleet54_bytes": 401405,
+      "candidate_bytes": 412867
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet54_sha256": "ceeee96ead76982a0eb378b2e4368cf1db931ef09284c5ed83ecdbec442c9ab9",
+      "candidate_sha256": "664aa1b5a6b32d61bdffccb40b99c15be30052211973c19f88d5768f50e29faf",
+      "byte_identical": false,
+      "fleet54_bytes": 17648,
+      "candidate_bytes": 18482
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet54_sha256": "584039d1bbd36a53a7f1b9c6c0a02daa924e190c566543a24cb02d5978d5de16",
+      "candidate_sha256": "33dd662dbc89f277913d5908e78cbf47c31deeff6c84c1e0481ba24e865d941a",
+      "byte_identical": false,
+      "fleet54_bytes": 101404,
+      "candidate_bytes": 111862
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "fleet54_sha256": "08e433dd005c3b15918b9bd8145256f78826055ffa8e782041c73cc7ac57a5f6",
+      "candidate_sha256": "b6309ca75c1c6fefc12c2f8be674d8d489d8a73daaa986bf8936e0605ec43102",
+      "byte_identical": false,
+      "fleet54_bytes": 41850,
+      "candidate_bytes": 42299
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "fleet54_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "candidate_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "byte_identical": true,
+      "fleet54_bytes": 14177,
+      "candidate_bytes": 14177
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "fleet54_sha256": "947ee814e2ecd2b94974b6f455f85cb265762d3affd117fb30e0dcd4682127e5",
+      "candidate_sha256": "8dbd8c04fdf2cb5c48e679d9ceb360f5f6f6f8d9bb76a38149a5fb7f58ee0ee7",
+      "byte_identical": false,
+      "fleet54_bytes": 75016,
+      "candidate_bytes": 75211
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "fleet54_sha256": "96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032",
+      "candidate_sha256": "96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032",
+      "byte_identical": true,
+      "fleet54_bytes": 41363,
+      "candidate_bytes": 41363
+    }
+  ],
+  "interpretation": "backend.rs/desktop.rs/desktop_remote.rs changed; exact candidate now carries commands extraction and injection, so fleet54 disconnected-registry seam is statically fixed. Runtime catalog comparison remains authoritative."
+}

@@ -1,0 +1,155 @@
+{
+  "crosslane_start_cards": {
+    "lock_acquired_at": "2026-11-29T12:25:19Z",
+    "note": "small supplemental copies retained for provenance, but own-lane screenshots now supersede them for guide visual evidence",
+    "screenshot_at": "2026-11-29T12:26:06Z",
+    "source_lane": "right-sidebar-start-cards-residual"
+  },
+  "crosslane_terminal_backend": {
+    "lock_acquired_at": "2026-11-29T12:28:42Z",
+    "lock_released_at": "2026-11-29T12:29:07Z",
+    "source_lane": "terminal-basic-lifecycle-residual",
+    "summary": "exact current host created zsh/bash inventory, attached writable terminal, received input ack 1, and observed marker output at sequence 9; backend shell execution works, isolating the visual missing-history symptom to GPUI integration/rendering"
+  },
+  "generated_at": "2026-11-29T12:35:18Z",
+  "own_runtime": {
+    "backend_ready_at": "2026-11-29T12:30:47Z",
+    "binary": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+    "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "binary_verified_at": "2026-11-29T12:29:20Z",
+    "expected_right_sidebar_width_css_px": 576,
+    "finished_at": "2026-11-29T12:31:32Z",
+    "launched_at": "2026-11-29T12:30:16Z",
+    "lock_acquired_at": "2026-11-29T12:30:16Z",
+    "lock_released_at": "2026-11-29T12:31:32Z",
+    "observed_right_sidebar_track": "x=864..1440 in screenshot coordinates for x=160,width=1280",
+    "process_exit": 0,
+    "runtime_state_removed": true,
+    "session_opened": true,
+    "status": "completed",
+    "terminal_opened": true,
+    "window_metrics_after_open": {
+      "height": 820,
+      "width": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "screenshots": [
+    {
+      "bytes": 1503577,
+      "file": "screenshots/00-backend-ready.png",
+      "sha256": "5304a02d35c5c293cdfb9a8d89d4ceb8bfba14c7541da5dac7fef10051b4aaec"
+    },
+    {
+      "bytes": 1524400,
+      "file": "screenshots/01-start-guide.png",
+      "sha256": "eb8becb78ab9bce162bb1fc507443ac839c9462e42a7e848988e2b3ff360c181"
+    },
+    {
+      "bytes": 36574,
+      "file": "screenshots/01a-start-guide-right576.png",
+      "sha256": "b63c9928774320992c6cbd873f91f0cd0f22b9369357f73c04bc2ea2da4ddc73"
+    },
+    {
+      "bytes": 21362,
+      "file": "screenshots/01b-guide-cards-zoom.png",
+      "sha256": "241d62b5638edabcc54a22dedbec42f27db8dfd793dd2578141e6ca7003fd61f"
+    },
+    {
+      "bytes": 1537430,
+      "file": "screenshots/02-more-tools-menu.png",
+      "sha256": "2149f8e45e141f891eee0ed2a0708bc8bb6521b51b183300b0e796cd05c6a9b6"
+    },
+    {
+      "bytes": 45152,
+      "file": "screenshots/02a-more-menu-right576.png",
+      "sha256": "1991f4895d4c820ce58b15b816f8262edc3f4921d2bbde717ab6a5d8681796f4"
+    },
+    {
+      "bytes": 1531158,
+      "file": "screenshots/03-shell-menu.png",
+      "sha256": "decfc05653063d8c60a7a48b52f669e9930121c132cec1a6727f7eaa7e5a2dec"
+    },
+    {
+      "bytes": 41110,
+      "file": "screenshots/03a-shell-menu-right576.png",
+      "sha256": "4ed8ef7bebf775b22332a2455013d8808a94dcc36c0bab51bf75550f764dd10d"
+    },
+    {
+      "bytes": 1508409,
+      "file": "screenshots/04-terminal-after-shell-row.png",
+      "sha256": "cce6c9de38913b9d59ca70da5beefac3016c4fa59fcb59738b7e5429b76e3b8f"
+    },
+    {
+      "bytes": 1509669,
+      "file": "screenshots/05-terminal-shortcut.png",
+      "sha256": "cded7f4fc1dcedf30a70dd129cc0d4f2beea8017ba6fd0cf9f26463e121a90dd"
+    },
+    {
+      "bytes": 1509685,
+      "file": "screenshots/06-terminal-after-owner-wait.png",
+      "sha256": "eb5b8f763e29a74fad506f12d9a8ab7b7303c74a9cbda772ae43ba569800336f"
+    },
+    {
+      "bytes": 19272,
+      "file": "screenshots/06a-terminal-blank-right576.png",
+      "sha256": "8a64b8fd0fdd135c5dae063522855eca9ff5f12ea2db714520a03a7930fa6918"
+    },
+    {
+      "bytes": 1513511,
+      "file": "screenshots/07-shell-prompt-echo.png",
+      "sha256": "3c34556734f631a011d16da9ec1ce7a99adf57ba5c4246e313195a3d9c698503"
+    },
+    {
+      "bytes": 23432,
+      "file": "screenshots/07a-shell-echo-right576.png",
+      "sha256": "7e4cb1e7727bcbb665f970892606c933246677f815c602b0239530837d8db6ea"
+    },
+    {
+      "bytes": 1515763,
+      "file": "screenshots/08-cmd-t-effect.png",
+      "sha256": "2a31d65968ee606055eff4cd7f33e420476c43a7c3c39df7982b29e5c1b171de"
+    },
+    {
+      "bytes": 25259,
+      "file": "screenshots/08a-cmd-t-readonly-right576.png",
+      "sha256": "d07a6f8fceba084b4ee6595caa8ea2daedfb9bc9fe361750cf184a1e216d21de"
+    },
+    {
+      "bytes": 86847,
+      "file": "screenshots/crosslane-11-cards-zoom.png",
+      "sha256": "b7b2e9e56c87eb6289cffffcf6a155b33c9e9fbf6bf486b6a6e7aa66cedb46a1"
+    },
+    {
+      "bytes": 14692,
+      "file": "screenshots/crosslane-11-files-chip-zoom.png",
+      "sha256": "ae0bd1880da011c9d68d1619424a588c5069f9b6c1da3c3526e1bc9997317f8f"
+    },
+    {
+      "bytes": 1449032,
+      "file": "screenshots/crosslane-11-start-guide.png",
+      "sha256": "d67089507122747a0533aea23fbbcad52343a7960889483864085bd10c949f3c"
+    },
+    {
+      "bytes": 44723,
+      "file": "screenshots/crosslane-11a-start-guide-right576.png",
+      "sha256": "4c7a0039a776166b5df8c84df1f76856505233bf8cabd3bcb0e4c68c3f787228"
+    },
+    {
+      "bytes": 1448842,
+      "file": "screenshots/crosslane-12-more-click.png",
+      "sha256": "754be015e36b9fac91b439c553be5319b252a2c43c5ddcd617e5ab05d24ddb9b"
+    }
+  ],
+  "visual_inspection": {
+    "cmd_t": "08a shows a third bash tab after Cmd-T rather than Browser. It also shows a read-only banner with a Take control button; unlike fleet54, that ownership banner did reproduce in this exact-candidate run. The third surface shows a bash prompt at capture, so the blank symptom is specific to the fresh second-tab startup path rather than every terminal creation path.",
+    "inspected_at": "2026-11-29T12:35:18Z",
+    "method": "direct visual inspection of exact-candidate screenshots in this artifact",
+    "more_menu": "02a shows only Browse other plugins and Create your plugin; no terminal/browser/custom entries or pin rows.",
+    "shell_echo": "07a shows output RSP55_SHELL_OK and a bash-5.3 prompt, but not the typed echo command line or initial prompt history.",
+    "shell_menu": "03a shows bash and zsh rows with bash checked.",
+    "start_guide": "01a shows exactly three vertically adjacent cards: Workspace files, New terminal, More tools. No Browser card exists. Workspace files chip visibly shows option+command+P.",
+    "terminal_blank": "06a shows two bash tabs and an entirely blank terminal surface five seconds after Ctrl-backquote created the second tab."
+  }
+}

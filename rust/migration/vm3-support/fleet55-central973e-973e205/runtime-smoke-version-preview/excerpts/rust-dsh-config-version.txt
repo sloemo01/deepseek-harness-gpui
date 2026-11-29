@@ -1,0 +1,19 @@
+260:                     &mut index,
+261:                     inline,
+262:                     "--from-default-profile <name>",
+263:                 )?);
+264:             }
+265:             "--patch" => {
+266:                 let value = take_value(&args, &mut index, inline, "--patch <path>")?;
+267:                 flags.patches.push(PathBuf::from(value));
+268:             }
+269:             "--dump-config" if inline.is_none() => flags.dump_config = true,
+270:             "--dump-config-schema" if inline.is_none() => flags.dump_config_schema = true,
+271:             "--dump-default-config" if inline.is_none() => flags.dump_default_config = true,
+272:             "-V" | "--version" if inline.is_none() => return Ok(Command::Version),
+273:             "--" => {
+274:                 inner.extend_from_slice(&args[index + 1..]);
+275:                 break;
+276:             }
+277:             _ => {
+278:                 inner.extend_from_slice(&args[index..]);

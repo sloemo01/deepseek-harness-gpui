@@ -1,0 +1,143 @@
+-- usage_open_turns occurrence main.rs:4598 context 4594-4603 --
+  4594	    session_panel_state: SessionPanelState,
+  4595	    trajectory_table: Entity<TrajectoryTable>,
+  4596	    pending_trajectory_inspect_call_id: Option<String>,
+  4597	    session_open_target: Entity<OpenTargetButton>,
+  4598	    usage_open_turns: BTreeSet<u32>,
+  4599	    copied_turn: Option<(u32, u64)>,
+  4600	    backend_revision: u64,
+  4601	    transcript_list: ListState,
+  4602	    transcript_scrolled_up: bool,
+  4603	    transcript_limits: ResidencyLimits,
+
+-- usage_open_turns occurrence main.rs:6224 context 6220-6229 --
+  6220	            session_panel_state: SessionPanelState::default(),
+  6221	            trajectory_table,
+  6222	            pending_trajectory_inspect_call_id: None,
+  6223	            session_open_target,
+  6224	            usage_open_turns: BTreeSet::new(),
+  6225	            copied_turn: None,
+  6226	            backend_revision: initial_backend_revision,
+  6227	            transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+  6228	            transcript_scrolled_up: false,
+  6229	            transcript_limits: ResidencyLimits::default(),
+
+-- usage_open_turns occurrence main.rs:10764 context 10760-10769 --
+ 10760	        draft_prompt: Option<String>,
+ 10761	        cx: &mut Context<Self>,
+ 10762	    ) {
+ 10763	        self.sidebar_state.active_panel_id = None;
+ 10764	        self.usage_open_turns.clear();
+ 10765	        self.copied_turn = None;
+ 10766	        let previous_draft = if draft_prompt.is_some() {
+ 10767	            Some(self.composer_draft_text(cx))
+ 10768	        } else {
+ 10769	            None
+
+-- usage_open_turns occurrence main.rs:11940 context 11936-11945 --
+ 11936	    }
+ 11937	
+ 11938	    fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {
+ 11939	        self.composer_stats_open = ComposerStatsOpen::default();
+ 11940	        self.usage_open_turns.clear();
+ 11941	        self.copied_turn = None;
+ 11942	        self.publish_workspace_snapshot(cx);
+ 11943	        let runtime_state = self.runtime.read(cx);
+ 11944	        let Some((sessions, terminals)) = runtime_state
+ 11945	            .sessions
+
+-- usage_open_turns occurrence main.rs:19938 context 19934-19943 --
+ 19934	                .and_then(Value::as_str)
+ 19935	                .and_then(PerformanceUsageMode::parse)
+ 19936	                .unwrap_or_default()
+ 19937	                == PerformanceUsageMode::Detailed;
+ 19938	            let usage_open_turns = self.usage_open_turns.clone();
+ 19939	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+ 19940	            let shell_entity = cx.entity();
+ 19941	            let transcript_session_key = compaction_session
+ 19942	                .as_ref()
+ 19943	                .map(|session| session.as_str().to_owned())
+
+-- usage_open_turns occurrence main.rs:20098 context 20094-20103 --
+ 20094	                        let usage_toggle = {
+ 20095	                            let entity = shell_entity.clone();
+ 20096	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+ 20097	                                let _ = entity.update(cx, |this, cx| {
+ 20098	                                    if !this.usage_open_turns.insert(turn) {
+ 20099	                                        this.usage_open_turns.remove(&turn);
+ 20100	                                    }
+ 20101	                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+ 20102	                                        && let Some(oldest) =
+ 20103	                                            this.usage_open_turns.iter().next().copied()
+
+-- usage_open_turns occurrence main.rs:20099 context 20095-20104 --
+ 20095	                            let entity = shell_entity.clone();
+ 20096	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+ 20097	                                let _ = entity.update(cx, |this, cx| {
+ 20098	                                    if !this.usage_open_turns.insert(turn) {
+ 20099	                                        this.usage_open_turns.remove(&turn);
+ 20100	                                    }
+ 20101	                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+ 20102	                                        && let Some(oldest) =
+ 20103	                                            this.usage_open_turns.iter().next().copied()
+ 20104	                                    {
+
+-- usage_open_turns occurrence main.rs:20101 context 20097-20106 --
+ 20097	                                let _ = entity.update(cx, |this, cx| {
+ 20098	                                    if !this.usage_open_turns.insert(turn) {
+ 20099	                                        this.usage_open_turns.remove(&turn);
+ 20100	                                    }
+ 20101	                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+ 20102	                                        && let Some(oldest) =
+ 20103	                                            this.usage_open_turns.iter().next().copied()
+ 20104	                                    {
+ 20105	                                        this.usage_open_turns.remove(&oldest);
+ 20106	                                    }
+
+-- usage_open_turns occurrence main.rs:20103 context 20099-20108 --
+ 20099	                                        this.usage_open_turns.remove(&turn);
+ 20100	                                    }
+ 20101	                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+ 20102	                                        && let Some(oldest) =
+ 20103	                                            this.usage_open_turns.iter().next().copied()
+ 20104	                                    {
+ 20105	                                        this.usage_open_turns.remove(&oldest);
+ 20106	                                    }
+ 20107	                                    cx.notify();
+ 20108	                                });
+
+-- usage_open_turns occurrence main.rs:20105 context 20101-20110 --
+ 20101	                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+ 20102	                                        && let Some(oldest) =
+ 20103	                                            this.usage_open_turns.iter().next().copied()
+ 20104	                                    {
+ 20105	                                        this.usage_open_turns.remove(&oldest);
+ 20106	                                    }
+ 20107	                                    cx.notify();
+ 20108	                                });
+ 20109	                            })
+ 20110	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+
+-- usage_open_turns occurrence main.rs:20128 context 20124-20133 --
+ 20124	                                fork_allowed: session_connected,
+ 20125	                                has_later_chat_node: *has_later_chat_node,
+ 20126	                                ends_with_response: latest_tail_turn == Some(turn)
+ 20127	                                    && data.closing.is_some(),
+ 20128	                                usage_open: usage_open_turns.contains(&turn),
+ 20129	                                copied: copied_turn == Some(turn),
+ 20130	                                now_ms,
+ 20131	                            },
+ 20132	                            copy_action,
+ 20133	                            branch_action,
+
+-- usage_open_turns occurrence main.rs:20516 context 20512-20521 --
+ 20512	                self.workflow_panels.clear();
+ 20513	                // The oracle remounts dock pills per session, so an open
+ 20514	                // statistics dialog never survives a session switch.
+ 20515	                self.composer_stats_open = ComposerStatsOpen::default();
+ 20516	                self.usage_open_turns.clear();
+ 20517	                self.copied_turn = None;
+ 20518	            }
+ 20519	            if self.right_sidebar.read(cx).controller.session_id != session_id.as_str() {
+ 20520	                self.right_sidebar.update(cx, |view, cx| {
+ 20521	                    view.controller.session_id = session_id.as_str().to_owned();

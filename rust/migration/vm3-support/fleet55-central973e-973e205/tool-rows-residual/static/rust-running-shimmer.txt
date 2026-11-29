@@ -1,0 +1,180 @@
+  1181	    let failure_line = if model.state == ToolRowState::Error && exit_label.is_none() {
+  1182	        model.error_summary.clone().or(Some(normal_summary.clone()))
+  1183	    } else {
+  1184	        None
+  1185	    };
+  1186	    let summary_text = failure_line.unwrap_or(normal_summary);
+  1187	    let running = matches!(model.state, ToolRowState::Running | ToolRowState::Preparing);
+  1188	    let settled_with_cue = matches!(model.state, ToolRowState::Error | ToolRowState::Stopped);
+  1189	    let suffix = if settled_with_cue {
+  1190	        None
+  1191	    } else {
+  1192	        model.summary_suffix.clone()
+  1193	    };
+  1194	    let totals = if settled_with_cue {
+  1195	        None
+  1196	    } else {
+  1197	        model
+  1198	            .diff
+  1199	            .as_ref()
+  1200	            .map(|diff| diff_totals(&diff.card.diffs))
+  1201	    };
+  1202	
+  1203	    let row_color = match model.state {
+  1204	        ToolRowState::Error if exit_label.is_none() => p.alias_state_error_primary,
+  1205	        ToolRowState::Stopped if exit_label.is_none() => p.alias_state_warn_label,
+  1206	        _ if running => p.alias_label_secondary,
+  1207	        _ => p.alias_label_tertiary,
+  1208	    };
+  1209	    let mut header = div()
+  1210	        .flex()
+  1211	        .items_center()
+  1212	        .h(px(24.0))
+  1213	        .min_w_0()
+  1214	        .text_color(row_color);
+  1215	    header = header.child(
+  1216	        div()
+  1217	            .flex_none()
+  1218	            .w(px(16.0))
+  1219	            .h(px(16.0))
+  1220	            .mr(px(6.0))
+  1221	            .flex()
+  1222	            .items_center()
+  1223	            .justify_center()
+  1224	            .child(if open && expandable {
+  1225	                icon("chevron-up-outline").size(14.0).color(row_color)
+  1226	            } else {
+  1227	                icon(icon_name(model.variant)).size(14.0).color(row_color)
+  1228	            }),
+  1229	    );
+  1230	    header = header.child(
+  1231	        div()
+  1232	            .flex_none()
+  1233	            .text_size(px(13.0))
+  1234	            .line_height(px(24.0))
+  1235	            .font_weight(
+  1236	                if model
+  1237	                    .tool_name
+  1238	                    .as_deref()
+  1239	                    .is_some_and(|name| name.starts_with("cordis_"))
+  1240	                {
+  1241	                    FontWeight::MEDIUM
+  1242	                } else {
+  1243	                    FontWeight::NORMAL
+  1244	                },
+  1245	            )
+  1246	            .child(SharedString::from(model.title.clone())),
+  1247	    );
+  1248	    if !summary_text.is_empty() {
+  1249	        header = header.child(
+  1250	            div()
+  1251	                .flex_none()
+  1252	                .w(px(2.0))
+  1253	                .h(px(2.0))
+  1254	                .rounded(px(1.0))
+  1255	                .mx(px(8.0))
+  1256	                .bg(p.alias_label_caption),
+  1257	        );
+  1258	        let can_open_file = model.file_path.is_some()
+  1259	            && actions.open_file.is_some()
+  1260	            && !settled_with_cue
+  1261	            && exit_label.is_none();
+  1262	        let can_open_url = model.href.is_some() && actions.open_url.is_some() && !settled_with_cue;
+  1263	        if can_open_file || can_open_url {
+  1264	            let link_body = || {
+  1265	                div()
+  1266	                    .flex_none()
+  1267	                    .min_w_0()
+  1268	                    .truncate()
+  1269	                    .underline()
+  1270	                    .cursor_pointer()
+  1271	                    .text_size(px(13.0))
+  1272	                    .line_height(px(24.0))
+  1273	                    .text_color(row_color)
+  1274	                    .child(SharedString::from(summary_text.clone()))
+  1275	            };
+  1276	            let link: AnyElement = if let (Some(path), Some(open_file)) =
+  1277	                (model.file_path.clone(), actions.open_file.clone())
+  1278	            {
+  1279	                let line = model.file_path_line;
+  1280	                link_body()
+  1281	                    .id(SharedString::from(format!("tool-file-link-{path}")))
+  1282	                    .on_click(move |_, window, cx| {
+  1283	                        cx.stop_propagation();
+  1284	                        open_file(path.clone(), line, window, cx);
+  1285	                    })
+  1286	                    .into_any_element()
+  1287	            } else if let (Some(href), Some(open_url)) =
+  1288	                (model.href.clone(), actions.open_url.clone())
+  1289	            {
+  1290	                link_body()
+  1291	                    .id(SharedString::from(format!("tool-url-link-{href}")))
+  1292	                    .on_click(move |_, window, cx| {
+  1293	                        cx.stop_propagation();
+  1294	                        open_url(href.clone(), window, cx);
+  1295	                    })
+  1296	                    .into_any_element()
+  1297	            } else {
+  1298	                link_body().into_any_element()
+  1299	            };
+  1300	            header = header.child(link);
+  1301	        } else if model.file_targets.is_some()
+  1302	            && model.state == ToolRowState::Ok
+  1303	            && actions.open_file.is_some()
+  1304	            && exit_label.is_none()
+  1305	        {
+  1306	            let mut links = div()
+  1307	                .flex_none()
+  1308	                .min_w_0()
+  1309	                .truncate()
+  1310	                .text_size(px(13.0))
+  1311	                .line_height(px(24.0));
+  1312	            for (index, target) in model
+  1313	                .file_targets
+  1314	                .clone()
+  1315	                .unwrap_or_default()
+  1316	                .iter()
+  1317	                .enumerate()
+  1318	            {
+  1319	                if index > 0 {
+  1320	                    links = links.child(SharedString::from(FILE_TARGET_SEPARATOR));
+  1321	                }
+  1322	                if let Some(from) = &target.from {
+  1323	                    links = links.child(SharedString::from(format!("{from}{FILE_TARGET_MOVE}")));
+  1324	                }
+  1325	                if let (Some(path), Some(open_file)) =
+  1326	                    (target.file_path.clone(), actions.open_file.clone())
+  1327	                {
+  1328	                    let label = target.label.clone();
+  1329	                    links = links.child(
+  1330	                        div()
+  1331	                            .id(SharedString::from(format!("tool-target-{path}")))
+  1332	                            .underline()
+  1333	                            .cursor_pointer()
+  1334	                            .child(SharedString::from(label))
+  1335	                            .on_click(move |_, window, cx| {
+  1336	                                cx.stop_propagation();
+  1337	                                open_file(path.clone(), None, window, cx);
+  1338	                            }),
+  1339	                    );
+  1340	                } else {
+  1341	                    links = links.child(SharedString::from(target.label.clone()));
+  1342	                }
+  1343	            }
+  1344	            header = header.child(links);
+  1345	        } else {
+  1346	            header = header.child(
+  1347	                div()
+  1348	                    .flex_1()
+  1349	                    .min_w_0()
+  1350	                    .truncate()
+  1351	                    .text_size(px(13.0))
+  1352	                    .line_height(px(24.0))
+  1353	                    .text_color(row_color)
+  1354	                    .child(SharedString::from(summary_text.clone())),
+  1355	            );
+  1356	        }
+  1357	        if let Some(exit_label) = &exit_label {
+  1358	            header = header.child(exit_code_badge(exit_label, cx));
+  1359	        }
+  1360	        if let Some(suffix) = suffix.filter(|suffix| !suffix.is_empty()) {

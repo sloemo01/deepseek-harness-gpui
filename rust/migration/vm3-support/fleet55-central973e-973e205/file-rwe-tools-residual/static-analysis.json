@@ -1,0 +1,86 @@
+{
+  "generated_at": "2026-11-29T12:21:47.922821Z",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "method": "git show exact candidate; oracle working tree at exact oracle commit; no mutable candidate branch inspection",
+  "production_composition": {
+    "candidate_tool_fs": "rust/crates/bundle/base/oracle/cordis.patch.yml:302-306",
+    "oracle_tool_fs": "packages/bundle/base/cordis.patch.yml:302-306",
+    "candidate_fs_sandbox": "rust/crates/bundle/base/oracle/cordis.patch.yml:551-554",
+    "oracle_fs_sandbox": "packages/bundle/base/cordis.patch.yml:551-554",
+    "legacy_inventory_rows": [
+      "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:403-413",
+      "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:619-621"
+    ],
+    "conclusion": "candidate composition is byte-identical to fleet54 and uses the oracle legacy dsh-tool-fs/dsh-fs-sandbox entries; inventory rows remain compatibility admissions rather than proof of native RWE execution"
+  },
+  "oracle_expectations": {
+    "read_prompt": "packages/fs/tool-fs/src/read.ts:69-76",
+    "write_prompt": "packages/fs/tool-fs/src/write.ts:63-72",
+    "edit_prompt": "packages/fs/tool-fs/src/edit.ts:77-84",
+    "write_sandbox_schema": "packages/fs/tool-fs/src/write.ts:84",
+    "edit_sandbox_schema": "packages/fs/tool-fs/src/edit.ts:98",
+    "sandbox_schema_fields": "packages/fs/tool-fs/src/sandbox.ts:44-72",
+    "read_presentation_meta": "packages/fs/tool-fs/src/read.ts:122-134",
+    "write_presentation_meta": "packages/fs/tool-fs/src/write.ts:104-110",
+    "edit_presentation_meta": "packages/fs/tool-fs/src/edit.ts:114-118",
+    "read_concurrency_safe": "packages/fs/tool-fs/src/read.ts:137",
+    "define_tool_preserves_facets": "packages/core/tools/src/schema.ts:568-574,590-594,614-630",
+    "read_card_requires_meta": "packages/client/ui-tool/src/client/tool/models/read-card-model.ts:49-118",
+    "diff_card_uses_meta": "packages/client/ui-tool/src/client/tool/models/diff-card-model.ts:102-118"
+  },
+  "candidate_chain": {
+    "js_capture_omits_facets": "rust/crates/cordis/src/js_bridge/node_worker.rs:3131-3142 serializes callbackId,routingKey,name,description,parameters,outputSchema,timeoutMs,deferLoading,hasRender only",
+    "rust_capture_omits_facets": "rust/crates/cordis/src/js_bridge/mod.rs:421-442 has no presentationMeta,presentCall,presentResult,isConcurrencySafe field",
+    "mirror_hardcodes_absent": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:296-313 sets presentation_meta None,is_concurrency_safe None,present_call None,present_result None",
+    "pipeline_writes_meta_only_if_projector": "rust/crates/core/tools/src/units/u022b/pipeline.rs:909-919",
+    "worker_prompt_assembly_plumbing": "rust/crates/cordis/src/js_bridge/node_worker.rs:7190-7219",
+    "native_prompt_merge": "rust/crates/api/session-controller/src/units/u002/composer.rs:950,1045-1096",
+    "gpui_read_card_requires_meta": "rust/crates/client/ui-tool/src/units/u127a/cards.rs:153-225 and rust/crates/client/ui-tool/src/units/u127b/cards.rs:73-127"
+  },
+  "mechanical_conclusions": [
+    {
+      "id": "RWE-03",
+      "status": "statically_residual",
+      "reason": "presentationMeta/presenters cannot cross the JS capture to Rust mirror boundary; durable meta is therefore necessarily absent for mirrored oracle read/write/edit tools"
+    },
+    {
+      "id": "RWE-NEW-02",
+      "status": "statically_residual",
+      "reason": "read isConcurrencySafe cannot cross the same boundary and is hardcoded None"
+    },
+    {
+      "id": "RWE-NEW-01",
+      "status": "runtime_confirmed_residual",
+      "reason": "exact runtime write/edit schemas omit sandbox_permissions and justification while bash includes them"
+    },
+    {
+      "id": "RWE-04",
+      "status": "runtime_confirmed_residual",
+      "reason": "exact runtime first system/message content_count=0 sections=[] text_length=0"
+    },
+    {
+      "id": "RWE-ADJ-01",
+      "status": "statically_and_runtime_wire_residual",
+      "reason": "standard preset candidate applyPatch true diverges from oracle false and runtime wire exposes apply_patch"
+    },
+    {
+      "id": "RWE-NEW-04",
+      "status": "runtime_confirmed_new_post_fleet54_residual",
+      "reason": "ctx.sandboxPolicy lookup falls through to methodless {} at node_worker.rs:5237-5247; exact runtime write/edit fail with resolve is not a function"
+    },
+    {
+      "id": "RWE-NEW-03",
+      "status": "statically_and_runtime_confirmed_residual",
+      "reason": "oracle UTF-16 boundary string contains lone surrogate; serde_json rejects it, node_worker.rs:303-315 drops frame, exact runtime invocation times out after 300s"
+    }
+  ],
+  "fleet54_key_file_comparison": "candidate-vs-fleet54-file-hashes.json; every decisive composition/bridge/mirror/pipeline/prompt/card file is byte-identical to fleet54",
+  "preset_config_comparison": {
+    "candidate_standard_tool_fs": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:27-30 sets applyPatch: true",
+    "oracle_standard_tool_fs": "packages/bundle/web-app/presets/standard.patch.yml:27-31 sets applyPatch: false with comment “Set false to drop the apply_patch tool beside edit.”",
+    "runtime_confirmation": "cross-lane-runtime-wire-extraction.json wire.tool_names includes apply_patch in a standard session",
+    "conclusion": "adjacent file-mutation wire drift; not needed to prove the RWE capture/presentation defects, but mechanically unlike the oracle"
+  },
+  "runtime_confirmation": "runtime-summary.json and runtime-event-analysis.json at launch 2026-11-29T12:40:12.848407Z; all nine RWE meta null; big/capped reads succeed; write/edit fail; astral times out"
+}

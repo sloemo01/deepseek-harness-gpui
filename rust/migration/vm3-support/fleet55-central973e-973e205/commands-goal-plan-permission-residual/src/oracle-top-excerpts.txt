@@ -1,0 +1,905 @@
+=====packages/interaction/commands/src/index.ts=====
+     1	/**
+     2	 * Plugin-owned human-command registry shared by interactive UI adapters.
+     3	 * @module @deepseek-ai/dsh-commands
+     4	 */
+     5	
+     6	import { Context } from '@deepseek-ai/cordis'
+     7	import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
+     8	import type { Agent } from '@deepseek-ai/dsh-agent'
+     9	import { AttachmentError, admitEncodedImages } from '@deepseek-ai/dsh-attachment'
+    10	import type { EncodedImageAttachment, FileAttachmentRef, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment/types'
+    11	import type { FileBlock, ImageBlock } from '@deepseek-ai/dsh-llm'
+    12	import { NamedEntries, ScopedLayers } from '@deepseek-ai/dsh-scope'
+    13	import type { ScopeKey, ScopeLayer } from '@deepseek-ai/dsh-scope'
+    14	import { SessionSeq } from '@deepseek-ai/dsh-session'
+    15	import type { Session, SessionEvent, SessionEventMap } from '@deepseek-ai/dsh-session'
+    16	import { TypertRemoteService, Remote } from '@deepseek-ai/dsh-typert-protocol'
+    17	import { brandString } from '@deepseek-ai/dsh-brand'
+    18	import type { CommandDefinitionId, CommandId } from './brand.ts'
+    19	import type {
+    20	  CommandDescriptor,
+    21	  CommandExecution,
+    22	  CommandInputDescriptor,
+    23	  CommandResult,
+    24	  CommandSubmitAttachment,
+    25	} from './types.ts'
+    26	
+    27	export { CommandDefinitionId, CommandId } from './brand.ts'
+    28	export type * from './types.ts'
+    29	
+    30	export const name = 'commands'
+    31	
+    32	const COMMAND_NAME = /^[a-z][a-z0-9_-]*$/u
+    33	
+    34	/** Shared frozen attachments value for attachment-free invocations. */
+    35	const NO_ATTACHMENTS: readonly (ImageBlock | FileBlock)[] = Object.freeze([])
+    36	
+    37	/** Host resolver for Session-scoped staged file-upload receipts. */
+    38	export type CommandFileReceiptResolver = (agent: Agent, receiptId: string) => FileAttachmentRef | undefined
+    39	
+    40	/** Invocation passed to one registered command handler. */
+    41	export interface CommandInvocation {
+    42	  /** Pairing id already written to this invocation's `command/run` event. */
+    43	  readonly commandId: CommandId
+    44	  /** Exact agent whose UI received the command. */
+    45	  readonly agent: Agent
+    46	  /** Exact text following the registered command name, including separator whitespace. */
+    47	  readonly rawInput: string
+    48	  /**
+    49	   * Durably admitted image and file blocks accompanying this invocation, in submission
+    50	   * order; empty unless the definition declares `input.attachments`. The handler
+    51	   * owns their model-visible use — the registry never schedules them itself —
+    52	   * and a handler whose grammar cannot use them in this invocation returns an
+    53	   * error so the dispatching composer retains the originals.
+    54	   */
+    55	  readonly attachments: readonly (ImageBlock | FileBlock)[]
+    56	  /** Cancellation signal owned by the dispatching UI request. */
+    57	  readonly signal: AbortSignal
+    58	}
+    59	
+    60	/** Plugin-owned command registration. */
+    61	export interface CommandDefinition {
+    62	  /** Stable plugin-owned identity; absent for definitions without identity-based client behavior. */
+    63	  readonly definitionId?: CommandDefinitionId
+    64	  /** Lowercase command name without the leading slash. */
+    65	  readonly name: string
+    66	  /** Human-readable summary used in discovery UI. */
+    67	  readonly description: string
+    68	  /** Optional free-form input hint advertised to capable clients. */
+    69	  readonly input?: CommandInputDescriptor
+    70	  /**
+    71	   * Whether `command/run` records `rawInput`. Defaults to true. A command
+    72	   * whose domain event owns the payload sets this false to avoid duplicating
+    73	   * that payload in the session log.
+    74	   */
+    75	  readonly recordInput?: boolean
+    76	  /** Execute against the receiving agent without sending the command to the model. */
+    77	  readonly handler: (invocation: CommandInvocation) => CommandResult | Promise<CommandResult>
+    78	}
+    79	
+    80	/** Syntactically valid slash command before registry resolution. */
+    81	export interface ParsedCommand {
+    82	  /** Lowercase command name without the leading slash. */
+    83	  readonly name: string
+    84	  /** Exact text following the command name. */
+    85	  readonly rawInput: string
+    86	}
+    87	
+    88	interface RegisteredCommand {
+    89	  readonly definition: CommandDefinition
+    90	  readonly descriptor: CommandDescriptor
+    91	}
+    92	
+    93	/** All command registrations owned by one global or scoped layer. */
+    94	class CommandLayer implements ScopeLayer {
+    95	  readonly commands: NamedEntries<RegisteredCommand>
+    96	
+    97	  /**
+    98	   * Create one command layer with diagnostics specific to its ownership scope.
+    99	   * @param scope - the scoped owner, or `undefined` for global registrations.
+   100	   */
+   101	  constructor(scope: ScopeKey | undefined) {
+   102	    this.commands = new NamedEntries(name => new Error(scope === undefined
+   103	      ? `command "${name}" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \`agent.ctx\`)`
+   104	      : `command "${name}" is already registered in this scope`))
+   105	  }
+   106	
+   107	  /** @returns whether this layer owns no command registrations. */
+   108	  isEmpty(): boolean {
+   109	    return this.commands.isEmpty()
+   110	  }
+   111	}
+   112	
+   113	declare module '@deepseek-ai/cordis' {
+   114	  interface Context {
+   115	    commands: CommandRuntime
+   116	  }
+   117	}
+   118	
+   119	/**
+   120	 * Parse an exact slash command without normalizing its trailing input.
+   121	 *
+   122	 * @param line - Complete candidate command line.
+   123	 * @returns The parsed command, or `undefined` when the line is not a command.
+   124	 */
+   125	export function parseCommand(line: string): ParsedCommand | undefined {
+   126	  const match = /^\/([a-z][a-z0-9_-]*)(?=$|[\t\n\r ])/u.exec(line)
+   127	  if (match === null) return undefined
+   128	  const name = match[1]
+   129	  /* v8 ignore next -- the first capture is required whenever the regular expression matches */
+   130	  if (name === undefined) return undefined
+   131	  return Object.freeze({ name, rawInput: line.slice(match[0].length) })
+   132	}
+   133	
+   134	/** Convert arbitrary abort reasons to one stable rejected Error. */
+   135	function abortError(signal: AbortSignal): Error {
+   136	  if (signal.reason instanceof Error) return signal.reason
+   137	  return new Error(typeof signal.reason === 'string' ? signal.reason : 'command aborted')
+   138	}
+   139	
+   140	/** The signal's normalized abort error when it is already aborted. */
+   141	function cancellationOf(signal: AbortSignal): Error | undefined {
+   142	  return signal.aborted ? abortError(signal) : undefined
+   143	}
+   144	
+   145	/** Render arbitrary thrown values without trusting their string coercion. */
+   146	function renderThrown(value: unknown): string {
+   147	  try {
+   148	    return String(value)
+   149	  } catch {
+   150	    return '<unrenderable thrown value>'
+   151	  }
+   152	}
+   153	
+   154	/** Stop awaiting an uncooperative handler once its owning UI request aborts. */
+   155	function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+   156	  if (signal.aborted) return Promise.reject(abortError(signal))
+   157	  return new Promise<T>((resolve, reject) => {
+   158	    const onAbort = (): void => {
+   159	      signal.removeEventListener('abort', onAbort)
+   160	      reject(abortError(signal))
+   161	    }
+   162	    signal.addEventListener('abort', onAbort, { once: true })
+   163	    promise.then(
+   164	      (value) => {
+   165	        signal.removeEventListener('abort', onAbort)
+   166	        resolve(value)
+   167	      },
+   168	      (error: unknown) => {
+   169	        signal.removeEventListener('abort', onAbort)
+   170	        reject(error instanceof Error
+   171	          ? error
+   172	          : new Error(`command handler rejected with a non-Error value: ${renderThrown(error)}`, { cause: error }))
+   173	      },
+   174	    )
+   175	  })
+   176	}
+   177	
+   178	/** Reject invalid command metadata before it can reach a UI protocol. */
+   179	function normalizeDefinition(definition: CommandDefinition): RegisteredCommand {
+   180	  if (!COMMAND_NAME.test(definition.name)) {
+=====packages/goal/command-goal/src/index.ts=====
+     1	/**
+     2	 * Human-facing `/goal` command over the persisted same-session goal domain.
+     3	 * @module @deepseek-ai/dsh-command-goal
+     4	 */
+     5	
+     6	import type { Context } from '@deepseek-ai/cordis'
+     7	import { brandString } from '@deepseek-ai/dsh-brand'
+     8	import type { CommandDefinitionId } from '@deepseek-ai/dsh-commands/types'
+     9	import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
+    10	import { GoalError } from '@deepseek-ai/dsh-goal'
+    11	import type { GoalPhase, GoalRef, GoalView } from '@deepseek-ai/dsh-goal'
+    12	import { createUserMessage } from '@deepseek-ai/dsh-llm'
+    13	
+    14	export const name = 'command-goal'
+    15	export const inject = ['commands', 'goals']
+    16	
+    17	const USAGE = 'Usage: /goal [<objective>|clear|edit <objective>|pause|resume]'
+    18	
+    19	type GoalCommand =
+    20	  | { readonly kind: 'show' }
+    21	  | { readonly kind: 'create'; readonly objective: string }
+    22	  | { readonly kind: 'edit'; readonly objective: string }
+    23	  | { readonly kind: 'invalid-edit' }
+    24	  | { readonly kind: 'pause' }
+    25	  | { readonly kind: 'resume' }
+    26	  | { readonly kind: 'clear' }
+    27	
+    28	/** Fail loudly if a locally closed union gains an unhandled member. */
+    29	/* v8 ignore start -- closed-union backstop is unreachable without violating the TypeScript contract */
+    30	function assertNever(value: never, label: string): never {
+    31	  throw new TypeError(`unknown ${label}: ${String(value)}`)
+    32	}
+    33	/* v8 ignore stop */
+    34	
+    35	/** Parse only the grammar owned by `/goal`; arbitrary other input is an objective. */
+    36	function parseGoalCommand(rawInput: string): GoalCommand {
+    37	  const input = rawInput.trim()
+    38	  if (input.length === 0) return { kind: 'show' }
+    39	  const control = input.toLowerCase()
+    40	  if (control === 'clear') return { kind: 'clear' }
+    41	  if (control === 'pause') return { kind: 'pause' }
+    42	  if (control === 'resume') return { kind: 'resume' }
+    43	  if (control === 'edit') return { kind: 'invalid-edit' }
+    44	  if (/^edit(?=\s)/iu.test(input)) return { kind: 'edit', objective: input.slice(4).trim() }
+    45	  return { kind: 'create', objective: input }
+    46	}
+    47	
+    48	/** Human label for one durable goal phase. */
+    49	function phaseLabel(phase: GoalPhase): string {
+    50	  switch (phase) {
+    51	    case 'active': return 'active'
+    52	    case 'paused': return 'paused'
+    53	    case 'blocked': return 'blocked'
+    54	    case 'complete': return 'complete'
+    55	    /* v8 ignore next 2 -- GoalPhase is closed and every member is handled above */
+    56	    default: return assertNever(phase, 'goal phase')
+    57	  }
+    58	}
+    59	
+    60	/** Commands that are meaningful from one exact live state. */
+    61	function commandHint(goal: GoalView): string {
+    62	  if (goal.phase === 'active') {
+    63	    return goal.activation === 'armed'
+    64	      ? '/goal edit <objective>, /goal pause, /goal clear'
+    65	      : '/goal edit <objective>, /goal resume, /goal clear'
+    66	  }
+    67	  switch (goal.phase) {
+    68	    case 'paused':
+    69	    case 'blocked':
+    70	      return '/goal edit <objective>, /goal resume, /goal clear'
+    71	    case 'complete':
+    72	      return '/goal <objective>, /goal clear'
+    73	    /* v8 ignore next 2 -- the active branch and every non-active phase are handled above */
+    74	    default: return assertNever(goal.phase, 'goal phase')
+    75	  }
+    76	}
+    77	
+    78	/** Render direct UI output without exposing compare-and-set internals. */
+    79	function renderGoal(title: string, goal: GoalView): CommandResult {
+    80	  const reason = goal.phase === 'blocked' ? goal.blockedReason : undefined
+    81	  /* v8 ignore next -- durable replay guarantees every blocked goal carries its validated reason */
+    82	  if (goal.phase === 'blocked' && reason === undefined) throw new TypeError('blocked goal is missing its reason')
+    83	  const blocker = reason === undefined ? [] : [`Blocker: ${reason.code}: ${reason.message}`]
+    84	  return {
+    85	    kind: 'success',
+    86	    text: [
+    87	      title,
+    88	      `Status: ${phaseLabel(goal.phase)}`,
+    89	      ...blocker,
+    90	      `Objective: ${goal.objective}`,
+    91	      `Rounds: ${goal.roundsStarted}/${goal.maxGoalRounds}`,
+    92	      `Activation: ${goal.activation}`,
+    93	      '',
+    94	      `Commands: ${commandHint(goal)}`,
+    95	    ].join('\n'),
+    96	  }
+    97	}
+    98	
+    99	/** Exact current compare-and-set ref. */
+   100	function goalRef(goal: GoalView): GoalRef {
+   101	  return { id: goal.id, revision: goal.revision }
+   102	}
+   103	
+   104	/** Direct error for an operation that requires a current goal. */
+   105	function missingGoal(action: string): CommandResult {
+   106	  return {
+   107	    kind: 'error',
+   108	    text: `No goal is currently set; /goal ${action} requires one. ${USAGE}`,
+   109	  }
+   110	}
+   111	
+   112	/**
+   113	 * Submit the invocation's admitted composer attachments as one model-visible user
+   114	 * message ahead of the goal's next round. The attachments precede a fixed text
+   115	 * block naming their role, so a later goal round reads them from ordinary
+   116	 * session history without the goal domain storing attachment state.
+   117	 */
+   118	function submitObjectiveAttachments(invocation: CommandInvocation): void {
+   119	  if (invocation.attachments.length === 0) return
+   120	  invocation.agent.followup(createUserMessage({
+   121	    content: [...invocation.attachments, { type: 'text', text: 'Reference attachments for the goal objective.' }],
+   122	    source: { kind: 'user' },
+   123	  }))
+   124	}
+   125	
+   126	/** Execute one parsed human command through the domain that owns persistence. */
+   127	function executeGoalCommand(ctx: Context, invocation: CommandInvocation): CommandResult {
+   128	  const command = parseGoalCommand(invocation.rawInput)
+   129	  if (invocation.attachments.length > 0 && command.kind !== 'create' && command.kind !== 'edit') {
+   130	    return {
+   131	      kind: 'error',
+   132	      text: 'Attachments only accompany a goal objective: /goal <objective> or /goal edit <objective>.',
+   133	    }
+   134	  }
+   135	  try {
+   136	    const current = ctx.goals.get(invocation.agent)
+   137	    switch (command.kind) {
+   138	      case 'show':
+   139	        return current === undefined
+   140	          ? { kind: 'success', text: `No goal is currently set.\n${USAGE}` }
+   141	          : renderGoal('Goal', current)
+   142	      case 'invalid-edit':
+   143	        return { kind: 'error', text: `Goal editing requires a replacement objective.\n${USAGE}` }
+   144	      case 'create': {
+   145	        if (current !== undefined && current.phase !== 'complete') {
+   146	          return {
+   147	            kind: 'error',
+   148	            text: `A goal is already ${phaseLabel(current.phase)}. Use /goal edit <objective> to change it or /goal clear before replacing it.`,
+   149	          }
+   150	        }
+   151	        const created = ctx.goals.create(invocation.agent, { objective: command.objective })
+   152	        submitObjectiveAttachments(invocation)
+   153	        return renderGoal('Goal created', created)
+   154	      }
+   155	      case 'edit': {
+   156	        if (current === undefined) return missingGoal('edit')
+   157	        if (current.phase === 'complete') {
+   158	          const replaced = ctx.goals.create(invocation.agent, { objective: command.objective })
+   159	          submitObjectiveAttachments(invocation)
+   160	          return renderGoal('Goal created', replaced)
+   161	        }
+   162	        const edited = ctx.goals.edit(invocation.agent, goalRef(current), { objective: command.objective })
+   163	        submitObjectiveAttachments(invocation)
+   164	        return renderGoal('Goal updated', edited)
+   165	      }
+   166	      case 'pause':
+   167	        if (current === undefined) return missingGoal('pause')
+   168	        return renderGoal('Goal paused', ctx.goals.pause(invocation.agent, goalRef(current)))
+   169	      case 'resume':
+   170	        if (current === undefined) return missingGoal('resume')
+   171	        return renderGoal('Goal resumed', ctx.goals.resume(invocation.agent, goalRef(current)))
+   172	      case 'clear':
+   173	        if (current === undefined) return { kind: 'success', text: 'No goal to clear.' }
+   174	        ctx.goals.clear(invocation.agent, goalRef(current))
+   175	        return { kind: 'success', text: 'Goal cleared.' }
+   176	      /* v8 ignore next 2 -- GoalCommand is closed and every member is handled above */
+   177	      default: return assertNever(command, 'goal command')
+   178	    }
+   179	  } catch (error: unknown) {
+   180	    // Corrupt goal state is not a command-shape problem; the command runtime reports its cause.
+=====packages/goal/goal/src/index.ts=====
+     1	/**
+     2	 * Same-session goal domain: event-sourced state, compare-and-set mutations,
+     3	 * and process-local continuation activation.
+     4	 * @module @deepseek-ai/dsh-goal
+     5	 */
+     6	
+     7	import { randomUUID } from 'node:crypto'
+     8	import { brandString } from '@deepseek-ai/dsh-brand'
+     9	import type { GoalId } from './types.ts'
+    10	import { Context, Service } from '@deepseek-ai/cordis'
+    11	import z from '@deepseek-ai/schemastery'
+    12	import { z as zod } from 'zod'
+    13	import type { ZodType } from 'zod'
+    14	import { agentEvents } from '@deepseek-ai/dsh-agent'
+    15	import type { Agent } from '@deepseek-ai/dsh-agent'
+    16	import { SessionSeq } from '@deepseek-ai/dsh-session'
+    17	import type { Session, SessionEvent, SessionLogOffset } from '@deepseek-ai/dsh-session'
+    18	import { TypertRemoteService, Remote } from '@deepseek-ai/dsh-typert-protocol'
+    19	import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
+    20	import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
+    21	import {
+    22	  applyGoalEvent,
+    23	  goalChangeRef,
+    24	} from './fold.ts'
+    25	import type { GoalFoldState } from './fold.ts'
+    26	import {
+    27	  GOAL_CHANGE_VERSION,
+    28	  GoalError,
+    29	} from './runtime.ts'
+    30	import type {
+    31	  CreateGoalRequest,
+    32	  CreateGoalResult,
+    33	  EditGoalRequest,
+    34	  GoalActivation,
+    35	  GoalBlockReason,
+    36	  GoalPhase,
+    37	  GoalProjection,
+    38	  GoalProjectionState,
+    39	  GoalRef,
+    40	  GoalSnapshot,
+    41	  GoalView,
+    42	} from './types.ts'
+    43	import type {
+    44	  GoalChangeMeta,
+    45	  GoalChanged,
+    46	  GoalClearChangeMeta,
+    47	  GoalOperation,
+    48	  GoalSnapshotChangeMeta,
+    49	} from './domain.ts'
+    50	
+    51	export type * from './types.ts'
+    52	export type * from './domain.ts'
+    53	export { GOAL_CHANGE_VERSION, GoalError, GoalId } from './runtime.ts'
+    54	export { decodeGoalChange, foldGoal, goalChangeRef } from './fold.ts'
+    55	
+    56	declare module '@deepseek-ai/cordis' {
+    57	  interface Context {
+    58	    goals: GoalService
+    59	  }
+    60	}
+    61	
+    62	/** Wire payload schema of the `goal` projection (current goal or pre-create/cleared null). */
+    63	const goalProjectionSchema: ZodType<GoalProjection | null> = zod.union([
+    64	  zod.object({
+    65	    goal: zod.object({
+    66	      id: zod.string().min(1),
+    67	      revision: zod.number().int().positive(),
+    68	      objective: zod.string().min(1),
+    69	      phase: zod.union([zod.literal('active'), zod.literal('paused'), zod.literal('blocked'), zod.literal('complete')]),
+    70	      blockedReason: zod.object({ code: zod.string(), message: zod.string() }).optional(),
+    71	      maxGoalRounds: zod.number().int().positive(),
+    72	    }),
+    73	    roundsStarted: zod.number().int().nonnegative(),
+    74	    createdAt: zod.number(),
+    75	    updatedAt: zod.number(),
+    76	  }),
+    77	  zod.null(),
+    78	]) as ZodType<GoalProjection | null>
+    79	
+    80	const goalProjectionStateSchema: ZodType<GoalProjectionState> = zod.object({
+    81	  current: goalProjectionSchema,
+    82	  seenGoalIds: zod.array(zod.string().min(1)).refine(
+    83	    ids => new Set(ids).size === ids.length,
+    84	    { message: 'seen goal ids must be unique' },
+    85	  ),
+    86	  failure: zod.string().min(1).nullable(),
+    87	}).strict().superRefine((state, context) => {
+    88	  if (state.current === null) return
+    89	  if (!state.seenGoalIds.includes(state.current.goal.id)) {
+    90	    context.addIssue({ code: 'custom', message: 'current goal id must be retained among seen goal ids' })
+    91	  }
+    92	  if (state.current.updatedAt < state.current.createdAt) {
+    93	    context.addIssue({ code: 'custom', message: 'current goal update cannot precede its creation' })
+    94	  }
+    95	  if (state.current.roundsStarted > state.current.goal.maxGoalRounds) {
+    96	    context.addIssue({ code: 'custom', message: 'current goal rounds cannot exceed its configured limit' })
+    97	  }
+    98	}) as unknown as ZodType<GoalProjectionState>
+    99	
+   100	/** Build strict fold state from one checkpoint-safe projection state. */
+   101	function goalFoldState(state: GoalProjectionState): GoalFoldState {
+   102	  return {
+   103	    goal: state.current?.goal,
+   104	    roundsStarted: state.current?.roundsStarted ?? 0,
+   105	    createdAt: state.current?.createdAt,
+   106	    updatedAt: state.current?.updatedAt,
+   107	    lastRef: undefined,
+   108	    seenGoalIds: new Set(state.seenGoalIds),
+   109	  }
+   110	}
+   111	
+   112	/** Convert strict fold state into checkpoint-safe projection state. */
+   113	function goalProjectionState(state: GoalFoldState): GoalProjectionState {
+   114	  let current: GoalProjection | null = null
+   115	  if (state.goal !== undefined) {
+   116	    const { createdAt, updatedAt } = state
+   117	    if (createdAt === undefined || updatedAt === undefined) {
+   118	      throw new Error('current goal fold lacks timestamps')
+   119	    }
+   120	    current = {
+   121	      goal: state.goal,
+   122	      roundsStarted: state.roundsStarted,
+   123	      createdAt,
+   124	      updatedAt,
+   125	    }
+   126	  }
+   127	  return {
+   128	    current,
+   129	    seenGoalIds: [...state.seenGoalIds],
+   130	    failure: null,
+   131	  }
+   132	}
+   133	
+   134	/**
+   135	 * Fold durable goal events through the strict replay rules without throwing
+   136	 * from the projection registry's event drive. The first invalid owned event
+   137	 * is retained in `failure`; host goal access rejects that state while the
+   138	 * client view remains at the last valid goal.
+   139	 * @param state - the projection covering all prior events.
+   140	 * @param event - the next committed session event.
+   141	 * @returns the next projection (same reference when the event is unrelated).
+   142	 */
+   143	export function applyGoalProjection(state: GoalProjectionState, event: SessionEvent): GoalProjectionState {
+   144	  if (state.failure !== null) return state
+   145	  if (event.type !== 'goal/change'
+   146	    && (event.type !== 'user/message' || event.data.source.kind !== 'goal')) return state
+   147	  const folded = goalFoldState(state)
+   148	  try {
+   149	    applyGoalEvent(folded, event)
+   150	    return goalProjectionState(folded)
+   151	  } catch (error: unknown) {
+   152	    /* v8 ignore next -- the strict goal fold throws Error instances. */
+   153	    const message = error instanceof Error ? error.message : String(error)
+   154	    return { ...state, failure: `goal replay failed at session event ${event.seq}: ${message}` }
+   155	  }
+   156	}
+   157	
+   158	/** Strict host goal state with the existing cropped client value. */
+   159	export const goalProjectionDefinition = {
+   160	  key: 'goal',
+   161	  stateSchema: goalProjectionStateSchema,
+   162	  init: (): GoalProjectionState => ({ current: null, seenGoalIds: [], failure: null }),
+   163	  apply: applyGoalProjection,
+   164	  wire: { viewSchema: goalProjectionSchema, view: state => state.current },
+   165	  stateVersion: 6,
+   166	} satisfies ProjectionDefinition<'goal', GoalProjectionState>
+   167	
+   168	/** Deployment defaults for goal creation. */
+   169	export interface Config {
+   170	  /** Total rounds used when a create request omits its own cap. */
+   171	  defaultMaxGoalRounds?: number
+   172	}
+   173	
+   174	/** Resolved defaults. */
+   175	export interface ResolvedConfig {
+   176	  /** Validated positive safe-integer default round cap. */
+   177	  defaultMaxGoalRounds: number
+   178	}
+   179	
+   180	/** Process-local activation state crossing the synchronous append boundary. */
+=====packages/plan/plan-mode/src/index.ts=====
+     1	/**
+     2	 * Plan mode is logged per-agent collaboration state: while active, a
+     3	 * deployment-owned guidance section is included in each model request, and
+     4	 * `exit_plan_mode` presents the completed plan for user review, while the
+     5	 * `/plan off` command lets a user leave directly. Sandbox mode and approval
+     6	 * policy enforce restrictions independently and do not read or write plan
+     7	 * state.
+     8	 *
+     9	 * The `plan` projection folds the session log, so resume and fork restore the
+    10	 * state. User selections remain pending until the next accepted in-turn
+    11	 * pre-step. The service includes the selected state in the proposed step
+    12	 * assembly, then appends `plan/mode` from `agent/pre-step` only when the step
+    13	 * is accepted. Same-step request retries reuse their assembly.
+    14	 *
+    15	 * The exit tool is disclosed progressively: it is admitted from the first step
+    16	 * whose selected state is active and stays admitted for the rest of the
+    17	 * Session, so leaving plan mode changes only the guidance section. Native
+    18	 * declarations, PTC bindings, and execution share that admission.
+    19	 *
+    20	 * See packages/plan/plan-mode/README.md.
+    21	 *
+    22	 * @module @deepseek-ai/dsh-plan-mode
+    23	 */
+    24	
+    25	import { Context, Service } from '@deepseek-ai/cordis'
+    26	import { brandString } from '@deepseek-ai/dsh-brand'
+    27	import { z as zod } from 'zod'
+    28	import type { ZodType } from 'zod'
+    29	import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
+    30	import { createUserMessage } from '@deepseek-ai/dsh-llm'
+    31	import type { ContextFormed } from '@deepseek-ai/dsh-llm'
+    32	import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
+    33	import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
+    34	import { UserQuestionError, type AskUserQuestionAnswer } from '@deepseek-ai/dsh-user-questions'
+    35	import type { CommandDefinitionId, CommandId } from '@deepseek-ai/dsh-commands'
+    36	import type {} from '@deepseek-ai/dsh-session-projection'
+    37	import type { ProjectionDefinition, ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
+    38	import type { PlanProjection, PlanUnitState } from './types.ts'
+    39	import { PlanModeError } from './error.ts'
+    40	declare module '@deepseek-ai/dsh-llm' {
+    41	  interface MessageSourceMap {
+    42	    'plan-mode': { kind: 'plan-mode' } & ContextFormed
+    43	  }
+    44	}
+    45	export type * from './types.ts'
+    46	export { PlanModeError, type PlanModeErrorCode } from './error.ts'
+    47	
+    48	declare module '@deepseek-ai/dsh-session/types' {
+    49	  interface SessionEventMap {
+    50	    /**
+    51	     * Whether plan mode is in force from this point on: log-only, non-surface,
+    52	     * whole-value replace. The last `plan/mode` wins; a log with none folds to
+    53	     * inactive through the projection unit's fold.
+    54	     */
+    55	    'plan/mode': { active: boolean }
+    56	  }
+    57	}
+    58	
+    59	declare module '@deepseek-ai/cordis' {
+    60	  interface Context {
+    61	    planMode: PlanModeController
+    62	  }
+    63	}
+    64	
+    65	/** The model-facing exit tool's name, admitted once the Session enters plan mode. */
+    66	export const EXIT_PLAN_MODE = 'exit_plan_mode'
+    67	
+    68	/** Deployment-owned plan guidance. */
+    69	export interface PlanModeConfig {
+    70	  /** Guidance rendered as the `plan:policy` prompt section while plan mode is active. */
+    71	  section: string
+    72	}
+    73	
+    74	/** The review question's id, echoed in the answer this tool reads. */
+    75	const REVIEW_ID = 'plan-review'
+    76	
+    77	/** The review question's approve option label. */
+    78	const APPROVE_LABEL = 'Approve'
+    79	
+    80	/** The review question's keep-planning option label. */
+    81	const KEEP_PLANNING_LABEL = 'Keep planning'
+    82	
+    83	const EXIT_DESCRIPTION
+    84	  = 'Use only in plan mode. Present your plan for the user\'s review and, on approval, leave plan mode. '
+    85	  + 'The user may approve (carry out the plan from your next step) or keep '
+    86	  + 'planning — their feedback comes back in the tool result; revise and present again.'
+    87	
+    88	/** The plan's first markdown heading (any level), or `undefined` when it has none. */
+    89	function firstHeading(plan: string): string | undefined {
+    90	  for (const line of plan.split('\n')) {
+    91	    const match = /^#{1,6}\s+(.+?)\s*$/.exec(line)
+    92	    if (match) return match[1]
+    93	  }
+    94	  return undefined
+    95	}
+    96	
+    97	/**
+    98	 * Validate deployment-owned plan guidance. Missing, blank, non-string, or
+    99	 * unknown fields fail at plugin load rather than being ignored.
+   100	 *
+   101	 * @param config Raw plugin config.
+   102	 * @returns A detached validated config.
+   103	 */
+   104	export function resolveConfig(config: PlanModeConfig): PlanModeConfig {
+   105	  const section = (config as Partial<PlanModeConfig>).section
+   106	  if (typeof section !== 'string') {
+   107	    throw new Error('PlanModeConfig needs a string `section`')
+   108	  }
+   109	  if (section.trim() === '') {
+   110	    throw new Error('PlanModeConfig needs a non-empty `section`')
+   111	  }
+   112	  const unknown = Object.keys(config).filter(key => key !== 'section')
+   113	  if (unknown.length > 0) {
+   114	    throw new Error(`PlanModeConfig has unknown key(s) ${unknown.join(', ')} — config is { section }`)
+   115	  }
+   116	  return { section }
+   117	}
+   118	
+   119	const planUnitStateSchema: ZodType<PlanUnitState> = zod.object({
+   120	  active: zod.boolean(),
+   121	  wanted: zod.boolean().nullable(),
+   122	  running: zod.object({
+   123	    commandId: zod.string() as unknown as ZodType<CommandId>,
+   124	    wanted: zod.boolean(),
+   125	  }).strict().nullable(),
+   126	  entered: zod.boolean(),
+   127	}).strict()
+   128	
+   129	/** Wire payload schema of the `plan` projection. */
+   130	const planProjectionSchema: ZodType<PlanProjection> = zod.object({
+   131	  active: zod.boolean(),
+   132	  pending: zod.boolean(),
+   133	})
+   134	
+   135	/** Projection of logged plan selections and committed mode. */
+   136	export const planProjectionDefinition = {
+   137	  key: 'plan',
+   138	  stateVersion: 5,
+   139	  stateSchema: planUnitStateSchema,
+   140	  init: () => ({ active: false, wanted: null, running: null, entered: false }),
+   141	  apply: (state, event) => {
+   142	    if (event.type === 'command/run' && event.data.name === 'plan') {
+   143	      if (event.data.args === undefined) return state
+   144	      const wanted = event.data.args.trim() !== 'off'
+   145	      return { ...state, running: { commandId: event.data.commandId, wanted } }
+   146	    }
+   147	    if (event.type === 'command/done' && event.data.commandId === state.running?.commandId) {
+   148	      const wanted = event.data.kind === 'success' && state.running.wanted !== state.active
+   149	        ? state.running.wanted
+   150	        : null
+   151	      return { ...state, wanted, running: null }
+   152	    }
+   153	    if (event.type === 'plan/mode') {
+   154	      return { ...state, active: event.data.active, wanted: null, entered: state.entered || event.data.active }
+   155	    }
+   156	    return state
+   157	  },
+   158	  wire: {
+   159	    viewSchema: planProjectionSchema,
+   160	    view: (state) => {
+   161	      const wanted = state.running?.wanted ?? state.wanted
+   162	      return { active: state.active, pending: wanted !== null && wanted !== state.active }
+   163	    },
+   164	  },
+   165	} satisfies ProjectionDefinition<'plan', PlanUnitState>
+   166	
+   167	/**
+   168	 * `ctx.planMode`: owns logged plan state, applies and narrates selected state at step start,
+   169	 * the `plan:policy` section, the `/plan` command, and the conditional exit tool.
+   170	 * Client carriers expose the projection's cropped `{ active, pending }` view.
+   171	 * Agent prompt assembly fails while the projection reader is not ready;
+   172	 * callers must await plugin activation before running an agent.
+   173	 */
+   174	export class PlanModeController extends Service {
+   175	  static inject = ['tools', 'systemPrompt', 'sessionProjections', 'agents']
+   176	
+   177	  /** Validated deployment-owned guidance. */
+   178	  private readonly section: string
+   179	  private planProjectionHandle: ProjectionHandle<PlanUnitState> | undefined
+   180	
+=====packages/interaction/permission-presets/src/index.ts=====
+     1	/**
+     2	 * User-facing permission presets over the independent sandbox-mode and
+     3	 * approval-policy knobs. A switch records the selected preset, then writes
+     4	 * changed knobs through their canonical setters. Execution, prompt narration,
+     5	 * and replay keep reading their knob folds. The preset event preserves user
+     6	 * intent when two presets share a bundle. The Auto review integration may
+     7	 * publish one fixed, current-session-only preset with a synchronous admission
+     8	 * check; settings defaults remain limited to the configured table. The read
+     9	 * side exposes a process catalog plus the current-value-only `permissions`
+    10	 * Session projection; the write side ships as the `/permission` command and
+    11	 * the `set` Remote, whose Session resource the session controller's resolver
+    12	 * names from `request.sessionId`.
+    13	 *
+    14	 * @module dsh-permission-presets
+    15	 */
+    16	import type {} from '@deepseek-ai/dsh-settings'
+    17	import type {} from '@deepseek-ai/dsh-agent'
+    18	
+    19	import type { Volatile } from '@deepseek-ai/cordis'
+    20	
+    21	import { Context, Service } from '@deepseek-ai/cordis'
+    22	import { brandString } from '@deepseek-ai/dsh-brand'
+    23	import type { CommandDefinitionId } from '@deepseek-ai/dsh-commands/types'
+    24	import z from '@deepseek-ai/schemastery'
+    25	import { z as zod } from 'zod'
+    26	import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+    27	import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
+    28	import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
+    29	import { SANDBOX_MODES, setSandboxMode } from '@deepseek-ai/dsh-sandbox-policy'
+    30	// Side-effect type import: declaration-merges `ctx.shell` (the capability fact
+    31	// `sandboxMode` this service reads), without a value dependency on the seam.
+    32	import type {} from '@deepseek-ai/dsh-shell'
+    33	import type { ApprovalPolicy } from '@deepseek-ai/dsh-user-approval'
+    34	import { APPROVAL_POLICIES, setApprovalPolicy } from '@deepseek-ai/dsh-user-approval'
+    35	// Type-only: resolves the required projection service and optional settings/command children.
+    36	import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
+    37	import type {} from '@deepseek-ai/dsh-commands'
+    38	import type {
+    39	  PermissionCatalog,
+    40	  PermissionPresetSetRequest,
+    41	  PermissionSelection,
+    42	  PresetOption,
+    43	} from './types.ts'
+    44	
+    45	export type * from './types.ts'
+    46	
+    47	declare module '@deepseek-ai/cordis' {
+    48	  interface Context {
+    49	    permissionPresets: PermissionPresetService
+    50	  }
+    51	}
+    52	
+    53	declare module '@deepseek-ai/dsh-session/types' {
+    54	  interface SessionEventMap {
+    55	    /**
+    56	     * Records the selected preset as durable, log-only user intent. The knob
+    57	     * events follow in the same turn and control execution; this event stays
+    58	     * out of the model transcript and lets the permission projection unit
+    59	     * preserve a selection when bundles match.
+    60	     */
+    61	    'permission/preset': { preset: string }
+    62	  }
+    63	}
+    64	
+    65	/** One preset's sandbox/approval bundle and optional client presentation. */
+    66	export interface PresetSpec {
+    67	  /** The `sandbox/mode` value the preset writes through. */
+    68	  sandbox: SandboxMode
+    69	  /** The `approval/policy` value the preset writes through. */
+    70	  approval: ApprovalPolicy
+    71	  /** The display label a client shows for this preset; the raw table key when omitted. */
+    72	  name?: string
+    73	  /** One user-facing sentence on what the preset means; omitted when not configured. */
+    74	  description?: string
+    75	}
+    76	
+    77	/**
+    78	 * Returned when effective knob values match no available preset. Clients may
+    79	 * show it as the current value, but it is never a switch target or event payload.
+    80	 */
+    81	export const CUSTOM_PRESET = 'custom'
+    82	
+    83	/** Canonical identity of the experimental per-call review preset. */
+    84	export const AUTO_PRESET = 'auto'
+    85	
+    86	/**
+    87	 * Fixed execution bundle for the live Auto integration. `ask` routes reviewer
+    88	 * denials to the user; a stored Auto identity also matches `never`, which a
+    89	 * delegated child pins so its reviewer denials stay final.
+    90	 */
+    91	const AUTO_PRESET_SPEC: PresetSpec = {
+    92	  sandbox: 'danger-full-access',
+    93	  approval: 'ask',
+    94	}
+    95	
+    96	/**
+    97	 * The projection unit's knob state: the last seen value of each knob event,
+    98	 * null before an override (composition defaults apply at view time).
+    99	 */
+   100	export interface KnobState {
+   101	  /** Last `permission/preset` payload, or null. */
+   102	  preset: string | null
+   103	  /** Last `sandbox/mode` payload, or null. */
+   104	  sandbox: SandboxMode | null
+   105	  /** Last `approval/policy` payload, or null. */
+   106	  approval: ApprovalPolicy | null
+   107	}
+   108	
+   109	/** Projection state for permission overrides and constructor-seed status. */
+   110	interface PermissionProjectionState extends KnobState {
+   111	  /** Whether the log contains a constructor-seed boundary. */
+   112	  seeded: boolean
+   113	}
+   114	
+   115	const permissionStateSchema: zod.ZodType<PermissionProjectionState> = zod.object({
+   116	  preset: zod.string().nullable(),
+   117	  sandbox: zod.union([
+   118	    zod.literal('read-only'),
+   119	    zod.literal('workspace-write'),
+   120	    zod.literal('danger-full-access'),
+   121	  ]).nullable(),
+   122	  approval: zod.union([zod.literal('ask'), zod.literal('never')]).nullable(),
+   123	  seeded: zod.boolean(),
+   124	}).strict()
+   125	
+   126	/** State for the empty log: every knob at its composition default. */
+   127	const EMPTY_KNOBS: KnobState = { preset: null, sandbox: null, approval: null }
+   128	
+   129	/**
+   130	 * One-event permission-state transition (the projection unit's `apply`). Unrelated
+   131	 * events return the same reference — the registry's change gate.
+   132	 * @param state - the folded knob state before `event`.
+   133	 * @param event - one committed session event.
+   134	 * @returns the next state; the same reference when the event is unrelated.
+   135	 */
+   136	function applyPermissionEvent(
+   137	  state: PermissionProjectionState,
+   138	  event: SessionEvent,
+   139	): PermissionProjectionState {
+   140	  switch (event.type) {
+   141	    case 'permission/preset':
+   142	      return { ...state, preset: event.data.preset }
+   143	    case 'sandbox/mode':
+   144	      return { ...state, sandbox: event.data.mode }
+   145	    case 'approval/policy':
+   146	      return { ...state, approval: event.data.policy }
+   147	    case 'session/end-seed':
+   148	      return { ...state, seeded: true }
+   149	    default:
+   150	      return state
+   151	  }
+   152	}
+   153	
+   154	/** User setting resolved when a new session receives its initial permission. */
+   155	export interface PermissionSettings {
+   156	  /** Preset pinned into a newly created session. */
+   157	  defaultPreset: string
+   158	}
+   159	
+   160	/** The {@link PermissionPresetService} config: preset table and composition default. */
+   161	export interface Config {
+   162	  /**
+   163	   * The preset table: name → knob bundle. Defaults to `workspace-write`
+   164	   * (workspace-write + ask) and `danger-full-access` (danger-full-access +
+   165	   * never). The names `custom` and `auto` are reserved for derived state and
+   166	   * the Auto review integration respectively.
+   167	   */
+   168	  presets: Record<string, PresetSpec>
+   169	  /**
+   170	   * Default for new sessions. When omitted, the preset matching the composed
+   171	   * sandbox and approval defaults is used.
+   172	   */
+   173	  defaultPreset: Volatile<string | undefined>
+   174	}
+   175	
+   176	/**
+   177	 * Owns the deployment's configured permission presets, the fixed Auto
+   178	 * integration hook, and their write path. Requires a confining `ctx.shell` executor and
+   179	 * `ctx.approval`; unmatched knob values are reported as
+   180	 * {@link CUSTOM_PRESET}, not an error.

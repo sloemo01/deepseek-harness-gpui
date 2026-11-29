@@ -1,0 +1,5 @@
+isolated_profile_kib=1025604
+dsh_home_kib=737652
+legacy_payload_kib=737448
+npm_cache_kib=287948
+legacy_payload_files=32759

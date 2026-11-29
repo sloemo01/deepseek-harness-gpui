@@ -1,0 +1,12 @@
+# exact commands (secret values were bound through the host secret mechanism and never written)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/bash-jobs-lifecycle-residual
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui /Users/devin/dsh-fleet55-runtime/build-manifest.json
+# static extraction used: git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path>
+# oracle extraction used read-only files at /Users/devin/repos/deepseek-harness commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# runtime serialization used atomic mkdir /tmp/dsh55-runtime-lock with lane/pid owner metadata; no other lane's lock was removed
+DSH_HOME=/tmp/dsh55-jobs-headless-home NVIDIA_NIM_API_KEY=<secret> /Users/devin/dsh-fleet55-runtime/dsh --profile headless --patch /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/bash-jobs-lifecycle-residual/nvidia-model-kimi.patch.yml --json --approval-policy never 'Use the bash tool exactly once to run exactly this command: printf runtime-bash-ok. Do not answer from memory. Then report the tool result exactly.'
+zstd -dc /tmp/dsh55-jobs-headless-home/sessions/--Users-devin--/session-60915240-c80d-4e7e-94d2-3af0dd2c58fc/session.v4.jsonl.zstd > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/bash-jobs-lifecycle-residual/headless-session-60915240-decompressed.jsonl
+NVIDIA_NIM_API_KEY=<secret> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/bash-jobs-lifecycle-residual/desktop_lifecycle_probe.py
+# attempted after the lifecycle probe, but refused before launching any process because another lane then owned the cooperative lock:
+NVIDIA_NIM_API_KEY=<secret> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/bash-jobs-lifecycle-residual/desktop_admission_probe.py

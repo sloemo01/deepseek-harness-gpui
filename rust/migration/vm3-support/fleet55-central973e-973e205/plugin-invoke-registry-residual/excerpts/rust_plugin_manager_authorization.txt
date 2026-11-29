@@ -1,0 +1,64 @@
+--- exact candidate rust/crates/boot/plugin-manager/src/units/u094c/tools.rs lines 378-404
+  378	/// decision. Production composition injects the adapter that resolves the real
+  379	/// `sandboxPolicy` and, when escalation is needed, the real `approval` service.
+  380	/// The manager tool itself never stores approval state.
+  381	#[dsh_prelude::async_trait]
+  382	pub trait PluginManagerAuthorization: Send + Sync {
+  383	    async fn authorize(
+  384	        &self,
+  385	        args: &Value,
+  386	        exec: &dsh_core_tools::units::u022b::ToolRunContext,
+  387	    ) -> Result<(), dsh_core_tools::units::u022b::HarnessError>;
+  388	}
+  389	
+  390	/// Concrete Cordis service wrapper for the authorization trait object.
+  391	pub struct PluginManagerAuthorizationService(pub std::sync::Arc<dyn PluginManagerAuthorization>);
+  392	
+  393	pub const PLUGIN_MANAGER_AUTHORIZATION_SERVICE: &str = "pluginManagerAuthorization";
+  394	
+  395	fn authorization_unavailable() -> dsh_core_tools::units::u022b::HarnessError {
+  396	    dsh_core_tools::units::u022b::HarnessError::named(
+  397	        "ApprovalError",
+  398	        "plugin management requires danger-full-access or an available user approval answerer",
+  399	        "APPROVAL_UNAVAILABLE",
+  400	    )
+  401	}
+  402	
+  403	/// Build the exact canonical `plugin_manager` model tool. Model output remains
+  404	/// the oracle's JSON string; pagination and redaction happen before encoding.
+--- exact candidate rust/crates/boot/plugin-manager/src/units/u094c/tools.rs lines 439-453
+  439	            Box::pin(async move {
+  440	                if exec.signal().aborted() {
+  441	                    return Err(exec.signal().reason().unwrap_or_else(|| {
+  442	                        HarnessError::abort("tool call was aborted", "ABORTED")
+  443	                    }));
+  444	                }
+  445	                let Some(authorization) = authorization else {
+  446	                    return Err(authorization_unavailable());
+  447	                };
+  448	                authorization.authorize(&args, &exec).await?;
+  449	                if exec.signal().aborted() {
+  450	                    return Err(exec.signal().reason().unwrap_or_else(|| {
+  451	                        HarnessError::abort("tool call was aborted", "ABORTED")
+  452	                    }));
+  453	                }
+--- exact candidate rust/crates/boot/plugin-manager/src/units/u094c/tools.rs lines 509-527
+  509	                dsh_prelude::anyhow::anyhow!(
+  510	                    "tool-plugin-manager requires the `pluginManager` service"
+  511	                )
+  512	            })?;
+  513	        let authorization = ctx
+  514	            .get::<PluginManagerAuthorizationService>(PLUGIN_MANAGER_AUTHORIZATION_SERVICE)
+  515	            .map(|service| service.0.clone());
+  516	        let definition = plugin_manager_tool_definition(manager, authorization)
+  517	            .map_err(|error| dsh_prelude::anyhow::anyhow!(error.to_string()))?;
+  518	        let mut registration = tools
+  519	            .register_in_context(ctx, std::sync::Arc::new(definition))
+  520	            .map_err(|error| dsh_prelude::anyhow::anyhow!(error.to_string()))?;
+  521	        ctx.effect(move || async move {
+  522	            registration.dispose();
+  523	        })?;
+  524	        Ok(())
+  525	    }
+  526	}
+  527	

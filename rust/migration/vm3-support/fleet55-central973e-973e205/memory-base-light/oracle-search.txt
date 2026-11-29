@@ -1,0 +1,132 @@
+$ rg -n "150\s*MiB|process[- ]tree RSS|memory[- ]rss|whole-app RSS|quiescent" apps packages docs benchmarks scripts 2>/dev/null
+apps/cli/tests/lazy-search-startup.compat.spec.ts:9: * shipped quiescent disposer.
+apps/desktop/src/backend-controller.ts:1:/** Owns one backend startup and its quiescent teardown independently of windows. */
+packages/credentials/credentials-local/src/index.ts:590:      // completes only once storage is quiescent.
+packages/goal/goal-round-driver/src/index.ts:110:  /** Whether this exact lifecycle is quiescent with no competing prompt. */
+packages/subagent/subagent-dsh-sdk/src/run.ts:4: * cancellation and quiescent disposal. It publishes after the child
+packages/subagent/subagent-dsh-sdk/tests/subagent-dsh-sdk.spec.ts:7: * quiescent disposal are all exercised end to end. No model, no key.
+packages/subagent/subagent-codex/src/run.ts:186: * subprocess owner to prove it is quiescent.
+packages/subagent/subagent-codex/tests/real-product.spec.ts:519:  it('settles cancellation locally and leaves the real app-server tree quiescent', async () => {
+packages/subagent/subagent/src/index.ts:515:   * @returns acknowledgement that the cancel signal was admitted, not that the target is quiescent.
+scripts/run-gates.ts:1534:        // the grace end — so runGate returns only once the tree is quiescent.
+scripts/run-gates.ts:1547:          // a quiescent tree: the gate is recorded failed either way.
+scripts/run-gates.ts:1548:          console.error(`run-gates: gate tree not quiescent after 8s (${gate.label}).`)
+packages/subagent/subagent-claude-code/src/run.ts:265: * subprocess owner to prove it is quiescent.
+packages/subagent/subagent-claude-code/tests/real-product.spec.ts:558:  it('settles cancellation and leaves the real SDK-spawned CLI tree quiescent', async () => {
+packages/subagent/subagent-spawn-in-process/src/index.ts:5: * reusing the agent factory's quiescent teardown.
+packages/subagent/subagent-acp/src/run.ts:3: * quiescent disposal.
+packages/subagent/subagent-acp/README.md:69:A spawn, initialization, or new-session failure rejects before publication, ordinarily after the managed range is proven quiescent. If cleanup also fails, the rejection preserves ordered safe startup and teardown facts without claiming whole-range quiescence. Non-cancellation errors expose only fixed provider, stage, and category facts; the original failure stays on the internal cause chain and in Host diagnostics. After publication, a prompt, transport, or early-process failure resolves as `error` with a safe diagnostic, while local cancellation resolves as `aborted` without failure detail.
+packages/subagent/subagent-acp/tests/subagent-acp.spec.ts:27: * mapping, cancellation, and quiescent disposal are all exercised end to end.
+docs/subsystems/translation.md:74:One Host service with explicit routing, cancellation and quiescent unload.
+docs/subsystems/scope.md:34:/** A minted registration scope and its quiescent disposal boundaries. */
+docs/subsystems/scope.zh.md:36:/** A minted registration scope and its quiescent disposal boundaries. */
+docs/subsystems/terminal.md:165: * Close one owned session and remove it only after quiescent backend cleanup.
+docs/subsystems/terminal.zh.md:165: * Close one owned session and remove it only after quiescent backend cleanup.
+docs/subsystems/subagent.md:623: * @returns acknowledgement that the cancel signal was admitted, not that the target is quiescent.
+docs/subsystems/subagent.zh.md:625: * @returns acknowledgement that the cancel signal was admitted, not that the target is quiescent.
+docs/subsystems/translation.zh.md:74:One Host service with explicit routing, cancellation and quiescent unload.
+packages/subprocess/subprocess-local/src/process-inspector.ts:50:   * Return whether the exact identity was a non-quiescent process.
+packages/subprocess/subprocess-local/src/process-inspector.ts:75:   * Return whether the exact identity is a non-quiescent process right now.
+packages/subprocess/subprocess-local/src/process-inspector.ts:218:    if (known?.pgrp === processGroupId && !quiescent(known.state)) return knownMember
+packages/subprocess/subprocess-local/src/process-inspector.ts:232:    if (!quiescent(stat.state)) return stat.pid
+packages/subprocess/subprocess-local/src/process-inspector.ts:391:function quiescent(state: string | undefined): boolean {
+packages/subprocess/subprocess-local/src/process-inspector.ts:413:    return row?.started === identity.started && !quiescent(row.state)
+packages/subprocess/subprocess-local/src/process-inspector.ts:474:    return stat?.started === identity.started && !quiescent(stat.state)
+packages/subprocess/subprocess-local/src/terminal.ts:74:  private quiescent = false
+packages/subprocess/subprocess-local/src/terminal.ts:167:    let state: SubprocessTerminalActivity['state'] = this.quiescent ? 'idle' : 'unknown'
+packages/subprocess/subprocess-local/src/terminal.ts:169:    if (!this.quiescent) {
+packages/subprocess/subprocess-local/src/terminal.ts:226:      this.quiescent = true
+packages/subprocess/subprocess-local/tests/spawn.spec.ts:995:    // Teardown itself waited for the survivor to become quiescent.
+packages/subprocess/subprocess-local/tests/spawn.spec.ts:1218:  it('treats a vanished group probe as quiescent without signalling', async () => {
+packages/subprocess/subprocess-local/tests/process-inspector.spec.ts:116:  it('treats zombie-only process groups as quiescent and fails closed when unobservable', () => {
+packages/subprocess/subprocess-local/tests/process-inspector.spec.ts:193:    // view and the signal fence report it quiescent once the state changes.
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:521:    const quiescent = handle.terminate()
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:522:    expect(handle.terminate()).toBe(quiescent)
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:529:    await quiescent
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:690:    const quiescent = handle.terminate()
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:692:    await quiescent
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:764:    const quiescent = handle.terminate()
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:770:    await quiescent
+packages/subprocess/subprocess/README.md:70:Termination and waiting use one provider-managed range. `terminate()` starts the provider's documented procedure, is idempotent, and becomes a no-op after that range is empty; the request's abort signal starts the same procedure. `waitForExit()` observes the same range and resolves only after the provider proves it quiescent, so direct command completion does not hide a surviving descendant. It rejects when the selected owner can no longer prove quiescence. Providers document their native owners and weaker fallbacks; callers own deadlines, teardown ladders, and cause classification.
+packages/experimental/hook-protocol/src/detached.ts:30:   * `fiber.dispose()` resolving means the bridge's detached work is quiescent.
+packages/extensions/tool-cordis/src/api-catalog.ts:4496:        returns: 'acknowledgement that the cancel signal was admitted, not that the target is quiescent.',
+packages/extensions/tool-cordis/src/api-catalog.ts:4735:        description: 'Close one owned session and remove it only after quiescent backend cleanup.',
+packages/extensions/tool-cordis/src/api-catalog.ts:4915:    summary: 'One Host service with explicit routing, cancellation and quiescent unload.',
+packages/extensions/tool-cordis/src/api-catalog.ts:4916:    description: 'One Host service with explicit routing, cancellation and quiescent unload.',
+packages/core/scope/src/index.ts:104:/** A minted registration scope and its quiescent disposal boundaries. */
+packages/acp/acp/src/session.ts:91: * and memoized quiescent teardown.
+packages/acp/acp/src/session.ts:416:   * @returns the shared quiescent teardown promise.
+packages/acp/acp/README.md:118:Each session module owns its Agent handle, MCP mounts, future and turn-pinned model selections, prompt slot, update chain, and memoized close operation. Explicit close, client disconnect, and Cordis disposal use the same quiescent teardown: stop new work, cancel prompt admission and Agent activity, drain committed updates, dispose continuable descendants child-first, flush persistence, and release the owned Agent scope. A session close leaves persisted state available for list and resume, and other sessions or frontends sharing the Context remain untouched.
+packages/experimental/liveshare/tests/viewer-input-fixture.client.ts:1:/** Test-only access to the assembled viewer page's real input facade and quiescent boot disposal. */
+packages/core/tools/README.md:128:Each typed invocation materializes and freezes parsed arguments, assigns an opaque correlation token, and runs policy and dispatch. A pre-execute denial may attach `ToolErrorInfo` beside its model-facing reason; the native and PTC durable projections preserve the structured name, code, and optional user-facing reason without adding that detail to model content. Cancellation is cooperative and quiescent: every tool body receives the caller-owned `exec.signal` and must observe it; cancellation before body invocation is `ABORTED_BEFORE_DISPATCH`, after invocation it replaces only a successful outcome with `ABORTED`, and a thrown signal reason or `Error` named `AbortError` without `HarnessError` identity keeps its message but carries `ABORTED`. A `tools/execute` wrapper that throws such a value after caller cancellation is classified the same way, as `ABORTED_BEFORE_DISPATCH` when the body never started. Denials, other wrapper failures, tool failures, post-policy failures, and timeout-owned `TOOL_TIMEOUT` remain more specific. Unknown and throwing tools become structured errors (`UNKNOWN_TOOL`), so a call fails without ending the turn.
+packages/experimental/liveshare/tests/three-mode-web-harness.ts:369:   * Stop this instance and prove it is quiescent: it exited on its own with no signal and no timeout,
+packages/experimental/liveshare/tests/three-mode-web-harness.ts:754:    // A process this case already stopped and proved quiescent needs nothing further.
+packages/core/agent-loop/tests/request-reconstruction.spec.ts:395:  it('aborts a blocked reasoning lookup before quiescent disposal completes', async () => {
+packages/core/agent-loop/tests/scope-lifecycle.spec.ts:1127:    const sessionId = brandString<SessionId>('quiescent-reuse')
+packages/terminal/terminal/src/index.ts:261:   * Close one owned session and remove it only after quiescent backend cleanup.
+packages/terminal/terminal/README.md:12:`dsh-terminal` provides persistent, owner-scoped terminal sessions to the harness: a session keeps shell or REPL state across tool calls, and every operation is fenced to the exact agent that created it. It provides the `ctx.terminals` service, which mints opaque session ids, routes session creation through registered backends, and waits for quiescent cleanup when an owner or the service disposes. It defines no terminal mechanics itself: backends such as the shipped `dsh-terminal-bash` own spawning and readiness, and the model-facing tools in `dsh-tool-terminal` own presentation. Sessions are process-local: they do not survive a harness restart.
+packages/terminal/terminal/README.md:88:- Caller cancellation keeps its exact `AbortSignal.reason`; `kill()` and disposal resolve only after the backend's captured process tree is quiescent.
+packages/terminal/terminal-bash/tests/index.spec.ts:175:    const quiescent = Promise.withResolvers<undefined>()
+packages/terminal/terminal-bash/tests/index.spec.ts:178:      terminate: vi.fn(() => quiescent.promise),
+packages/terminal/terminal-bash/tests/index.spec.ts:202:    quiescent.resolve(undefined)
+packages/jobs/jobs-local/src/index.ts:700:    // Detach cross-fiber owner effects after the shared store is quiescent.
+packages/api/gateway/src/client/snapshot-stream.ts:58:   * Permanently stop the stream and wait for its consumer to become quiescent.
+packages/api/gateway/src/client/remote-stream.ts:73:   * @returns when the active generation and consumer iterator are quiescent.
+packages/experimental/inspector/src/worker/server.ts:28: * @returns The listening endpoint and quiescent shutdown owner.
+packages/test-support/client-runtime/src/fixtures.ts:63: * A complete quiescent Session Controller snapshot.
+packages/experimental/cua/tests/native-client.spec.ts:703:  it('rejects unsolicited replies and shares one quiescent disposal across callers', async () => {
+packages/experimental/browser-use-runtime/src/index.ts:13:/** One provider-owned browser or connection and its quiescent cleanup. */
+packages/experimental/browser-use-runtime/src/index.ts:147:   * @returns the shared quiescent disposal promise.
+packages/experimental/inspector/src/host/bridge/controller.ts:187: * @returns The ready endpoint and its quiescent shutdown handle.
+packages/experimental/translator/src/index.ts:52:/** One Host service with explicit routing, cancellation and quiescent unload. */
+packages/experimental/translator/tests/deepseek.spec.ts:398:  it('covers availability cancellation and quiescent disposal during a pending catalog lookup', async () => {
+packages/experimental/translator/tests/storage-lifecycle.spec.ts:1:/** Queued cancellation, native storage ownership, and quiescent translator disposal. */
+packages/experimental/translator/tests/storage-fixture.ts:50: * @param cleanups - owning test's reverse-order quiescent cleanup list.
+packages/ssh/subprocess-ssh/src/index.ts:38:  private quiescent = false
+packages/ssh/subprocess-ssh/src/index.ts:158:    if (this.quiescent || this.termination !== undefined) return
+packages/ssh/subprocess-ssh/src/index.ts:162:        this.quiescent = true
+packages/ssh/subprocess-ssh/src/index.ts:179:    if (this.quiescent) return true
+packages/ssh/subprocess-ssh/src/index.ts:193:      this.quiescent = true
+packages/ssh/subprocess-ssh/src/index.ts:199:    if (result) { this.quiescent = true; this.detachAbort() }
+packages/ssh/subprocess-ssh/tests/process-behavior.spec.ts:243:    const quiescent = handle.waitForExit()
+packages/ssh/subprocess-ssh/tests/process-behavior.spec.ts:247:    expect(await quiescent).toBe(true)
+packages/ssh/subprocess-ssh/tests/process-behavior.spec.ts:256:    const quiescent = handle.waitForExit()
+packages/ssh/subprocess-ssh/tests/process-behavior.spec.ts:258:    expect(await quiescent).toBe(true)
+
+$ nl -ba apps/desktop/README.md | sed -n 100,135p
+   100	<a id="bundled-workspace-dependencies"></a>
+   101	
+   102	### Bundled workspace dependencies
+   103	
+   104	electron-builder copies only the manifest's `dependencies` into `app.asar/node_modules`, so the Electron main bundle `lib/main.js` inlines its workspace devDependencies and leaves `electron`, Node builtins, and those `dependencies` as its only bare imports; a sandboxed preload may leave only `electron`, `events`, `timers`, and `url`, the modules its `require` polyfill resolves. The main bundle resolves the inlined packages from their `lib/` output, so the root `build:lib:host` bundles `apps/desktop` after the concurrent workspace tsdown pass, and [`desktop-bundle-imports`](scripts/desktop-bundle-imports.mjs) fails any Desktop bundle whose static, dynamic, or `require()` import the packaged application cannot resolve. Without that check an import rolldown could not resolve ships as an external specifier and fails at launch with `ERR_MODULE_NOT_FOUND`. The [archived bundle-order decision](../../.agents/notes/archived/process/2026-09-22-desktop-main-bundle-after-workspace-tsdown.md) records the alternatives.
+   105	
+   106	The Electron main process declares `@deepseek-ai/dsh-error` as a production dependency to supply the required peer of `@deepseek-ai/dsh-typert-protocol`. The standalone command-management worker at `resources/runtime/cli/command-manager.js` has no adjacent `node_modules`, so its bundle inlines `@deepseek-ai/dsh-atomic-write` and `@deepseek-ai/dsh-error`.
+   107	
+   108	Signed Windows packaging scans the primary runtime and application production dependencies for PE content, including files without a conventional extension. The final scan covers the entire unpacked application. Directory links, malformed `MZ` files and non-PE `.exe`, `.dll` or `.pyd` files stop packaging; data files beginning with `MZ` are also rejected unless they contain a valid PE header. It preserves valid vendor signatures and signs unsigned code before sealing runtime hashes or executing smoke checks. Public-key inspection uses batches of 32 files with at most four processes; hardware-token signing remains serial, and each new signature must match the configured certificate and carry a timestamp. Hardware signing and verification failures stop the run; isolated timestamp requests follow the [bounded retry policy](windows-signing/README.md#windows-ev-signing). Electron-builder preserves copied runtime executables only after signature and exact-byte verification. A final PE-signature audit and a fresh-cache ASAR payload and Host smoke must pass before the release completion record is written. Development, preparation-only and unsigned builds do not use the hardware token and can be blocked by Windows code-integrity policy; no build mode disables that policy. Passing smoke checks does not establish compatibility with every enterprise policy.
+   109	
+   110	Desktop carries independent Python, Node.js and pnpm distributions. Python includes numpy, pandas, python-docx, python-pptx, openpyxl, Pillow, lxml and XlsxWriter with their complete dependencies. The `load_workspace_dependencies` tool installs this payload offline on first use under `$DSH_HOME/dsh-runtimes/dsh-primary-runtime` (normally `~/.dsh/dsh-runtimes/dsh-primary-runtime`) and returns absolute interpreter, pnpm script and library paths plus `pythonDistributions`, the bundled distribution names and versions. The version report excludes user-installed additions. Office tasks prefer these libraries unless user or workspace instructions select another environment. Execute the pnpm script with the returned Node executable. The returned Node library directory is reserved for bundled libraries, not pnpm's global installation directory.
+   111	
+   112	Desktop reads the [Office skills](../../packages/skill/skill-office/README.md) from the skill package's assets inside ASAR, and their Python authoring uses the bundled libraries above. Missing or invalid Office resources, or an unloadable Office profile row, do not stop Host startup.
+   113	
+   114	The payload follows the Desktop release. `runtime.json` records the Desktop version, target, top-level interpreter/package-manager versions and the Python distribution map, and a digest of the selected target’s locked payload inputs and assembly format. Distribution names use PEP 503 normalization; duplicate normalized names reject the manifest. Legacy `components` manifests remain readable through normalization, with their existing library-version consistency checks. Matching installations are reused; a dependency or archive change replaces the directory after a complete staged copy even when the Desktop version stays unchanged. Older manifests without a digest are replaced on their next installation. User-added Python packages remain only while the payload identity matches. A failed directory replacement retains the previous installation; Windows may refuse replacement while an interpreter is still running.
+   115	
+   116	The private Desktop `runtime/bin` directory is added only to package-installation processes, not the Host PATH inherited by PTC and agent shells. This tool does not change PATH, environment variables or user package-manager configuration. pnpm retains its own defaults and user settings for global packages, executable entries and its store, including native errors when the environment does not support global installation. There is no separate dependency updater. [The primary-runtime decision](../../.agents/notes/implemented/feature/2026-09-14-desktop-primary-runtime.md) records these choices.
+   117	
+   118	Node prepares the bundled interpreters and Python libraries without a system Python or pip. [The download lock](../../scripts/primary-runtime/lock.json) pins interpreter archives, Python distribution versions and target-specific wheel URLs and hashes; the shared builder resolves pnpm from the root development dependency pin. The root package-manager version and the Desktop pin are checked for agreement. Wheel filenames and distribution versions must agree for every target. Preserve key order within the selected target, wheel records and distribution map, plus wheel-entry order; these affect payload identity, while top-level lock key order does not. Library wheels unpack into site-packages, retaining auxiliary files under each wheel's `.data/scripts` directory without generating command wrappers. Other installation schemes are rejected. macOS signs the versioned Python executable once, retaining the [two interpreter aliases](../../packages/skill/tool-workspace-dependencies/README.md) in external resources and installed copies. POSIX native-target checks require relative interpreter aliases. All native-target checks exercise command names, child execution and a pip-enabled venv, verify the locked wheel set and versions, permit the interpreter's bundled pip, and check the Python version, Office document read/write operations and dependency completeness without writing bytecode after staging cleanup and again after macOS signing. The standalone Node executable receives the JIT entitlement required by V8; the x64 target also receives `com.apple.security.cs.allow-unsigned-executable-memory` for executable code pages, including under Rosetta. ARM64 Node and Office helpers retain JIT-only permissions. Cross-target execution and signed installation require the target release host. Both `dev:desktop` and `start:desktop` prepare `.desktop-build/targets/<target>/runtime/primary-runtime` before launching Electron; first use may download locked dependencies. An unfinished preparation cannot report a successful launcher exit.
+   119	
+   120	The shared Desktop/SDK runtime builder omits directories named `tests` beneath NumPy and pandas before copying or signing the payload, and removes their rows from each distribution’s `RECORD`. It retains `numpy.testing`, `pandas.testing`, `pandas._testing`, native extensions and licenses. Complete upstream suites are unavailable; native checks verify the retained testing APIs, absence of test directories and existence of recorded files.
+   121	
+   122	| Decision | Why | Direct consequence |
+   123	|---|---|---|
+   124	| Release identity | The shell API, Web client, backend, and plugin graph are qualified as one combination; independent versions would create untested combinations and ambiguous update availability. | Electron and `@deepseek-ai/dsh` always have the same exact version. A dsh upgrade is a Desktop release, even when the shell code is unchanged. |
+   125	| Runtime | The application must run without a system Node.js or pnpm installation. | dsh runs under Electron with `ELECTRON_RUN_AS_NODE=1` and `--expose-internals` and every package operation uses the bundled pnpm. Package-manager configuration and the Host environment follow the user's settings. Package scripts use a `node` shell launcher that forwards to Electron. |
+   126	| Package sources | Core installation at startup adds work even when offline. | `app.asar/dsh` carries a complete production dependency tree; the profile installs only external plugins. |
+   127	| State ownership | Sharing executable dependency graphs would let CLI and Desktop change each other's dsh, Cordis, plugin, or native-module versions, while two desktop processes could race on the same profile. | Electron acquires its process-lifetime single-instance lock before any profile access and exclusively owns `$DSH_HOME/profiles/desktop` plus its package-manager state. CLI and Desktop share supported product data under `$DSH_HOME`, but never executable packages, plugin activation, lockfiles, or `node_modules`. |
+   128	| Transport | Web and Desktop share request admission and Peer-based authorization. | Electron loads packaged Web assets; its private Desktop Provider authenticates native Host requests, and the Host supplies startup injections for that Peer. |
+   129	| Plugin changes | Desktop and Web need the same installation and activation behavior. | The main application uses the shared Web Plugin Manager and bundled pnpm. |
+   130	| Updates | Independent shell and dsh updates would recreate version splits, while unchanged shell blocks should not require a complete transfer. | The Electron shell, matching dsh runtime and pnpm form one signed update unit. Platform update artifacts may reuse unchanged blocks, but runtime version selection never splits from the Desktop release. |
+   131	
+   132	The [thin-wrapper decision](../../.agents/notes/implemented/architecture/2026-09-10-desktop-web-wrapper.md) owns shared Web behavior and Desktop adapters. The [Electron packaging and update decision](../../.agents/notes/implemented/architecture/2026-08-25-electron-desktop-packaging-and-updates.md) owns release identity, signing, and update qualification.
+   133	
+   134	Welcome loads the shared Toast palette and shadow tokens, with system typography for body-mounted notifications.
+   135	

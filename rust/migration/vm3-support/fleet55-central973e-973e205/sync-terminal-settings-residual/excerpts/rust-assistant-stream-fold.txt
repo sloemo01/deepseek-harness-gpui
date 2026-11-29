@@ -1,0 +1,88 @@
+# exact candidate 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/assistant_stream.rs
+
+# lines 121-205
+   121	    /// Stage one durable v2 settlement while its matching live attempt is open.
+   122	    pub fn accept_durable(
+   123	        &mut self,
+   124	        entry: SessionWireEvent,
+   125	    ) -> Option<ClientAssistantStreamResult> {
+   126	        self.durable_cursor = self.durable_cursor.max(entry.seq);
+   127	        self.transient_in_gap = 0;
+   128	        if is_assistant_settlement(&entry) && self.attempt_for_settlement(&entry).is_some() {
+   129	            if self.pending.contains_key(&entry.seq) {
+   130	                return Some(ClientAssistantStreamResult::Rebaseline);
+   131	            }
+   132	            self.pending.insert(entry.seq, entry);
+   133	            return None;
+   134	        }
+   135	        Some(self.publish(entry))
+   136	    }
+   137	
+   138	    /// Fold one dense transient frame and release its named durable settlement.
+   139	    pub fn accept_frame(
+   140	        &mut self,
+   141	        frame: SessionAssistantStreamFrame,
+   142	    ) -> Option<ClientAssistantStreamResult> {
+   143	        match frame {
+   144	            SessionAssistantStreamFrame::Start {
+   145	                attempt_id,
+   146	                started_after_seq,
+   147	                turn,
+   148	                step,
+   149	                ..
+   150	            } => {
+   151	                if self.active_attempt.is_some()
+   152	                    || self.retained_attempt.is_some()
+   153	                    || !self.pending.is_empty()
+   154	                {
+   155	                    return Some(ClientAssistantStreamResult::Rebaseline);
+   156	                }
+   157	                self.pending.clear();
+   158	                self.active_attempt = Some(ActiveAttempt {
+   159	                    attempt_id,
+   160	                    started_after_seq,
+   161	                    turn,
+   162	                    step,
+   163	                    next_index: 0,
+   164	                });
+   165	                None
+   166	            }
+   167	            SessionAssistantStreamFrame::Chunk {
+   168	                attempt_id,
+   169	                index,
+   170	                time,
+   171	                chunk,
+   172	                ..
+   173	            } => {
+   174	                let attempt = self.active_attempt.as_mut()?;
+   175	                if attempt.attempt_id != attempt_id {
+   176	                    return None;
+   177	                }
+   178	                if index != attempt.next_index {
+   179	                    return Some(ClientAssistantStreamResult::Rebaseline);
+   180	                }
+   181	                attempt.next_index += 1;
+   182	                self.transient_in_gap += 1;
+   183	                Some(ClientAssistantStreamResult::Transient {
+   184	                    entry: SessionEventLikeEntry::Transient(AssistantLiveChunkEvent::new(
+   185	                        self.durable_cursor as f64 + 1.0
+   186	                            - 1.0 / (self.transient_in_gap as f64 + 1.0),
+   187	                        time,
+   188	                        attempt_id,
+   189	                        attempt.turn,
+   190	                        attempt.step,
+   191	                        chunk,
+   192	                    )),
+   193	                })
+   194	            }
+   195	            SessionAssistantStreamFrame::End {
+   196	                attempt_id,
+   197	                index,
+   198	                outcome,
+   199	                ..
+   200	            } => {
+   201	                let attempt = self.active_attempt.take()?;
+   202	                if attempt.attempt_id != attempt_id {
+   203	                    self.active_attempt = Some(attempt);
+   204	                    return None;
+   205	                }

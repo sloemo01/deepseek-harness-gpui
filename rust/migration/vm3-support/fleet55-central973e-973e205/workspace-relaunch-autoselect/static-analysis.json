@@ -1,0 +1,100 @@
+{
+  "baseline_fleet54_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "broader_dynamic_persistence_scan": {
+    "artifact": "candidate-broader-persistence-grep.txt",
+    "conclusion": "Rust has a FileKeyValueStorage browser-localStorage analogue, but exact main.rs:21323-21326 instantiates it only as terminal-client.json for ClientTerminals. No MainSelection/workspace navigation consumer exists.",
+    "terminal_only_instantiation_ref": "rust/apps/dsh-gpui/src/main.rs:21323-21326",
+    "terminal_storage_ref": "rust/apps/dsh-gpui/src/terminal.rs:32-62"
+  },
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "candidate_positions": {
+    "declined_blank_create": [
+      2329
+    ],
+    "forced_blank": [
+      1827
+    ],
+    "hydration_snapshot": [
+      1859
+    ],
+    "manual_selection_install": [
+      11955
+    ],
+    "recent_target": [
+      21356
+    ],
+    "startup_terminal_error": [
+      1958,
+      10723,
+      10895,
+      21477
+    ],
+    "ungrouped_create": [
+      6168,
+      21372
+    ]
+  },
+  "candidate_refs": {
+    "install_session_runtime_forced_blank_and_hydration": "rust/apps/dsh-gpui/src/main.rs:1785-1950",
+    "manual_row_selection_no_write": "rust/apps/dsh-gpui/src/main.rs:11945-11965",
+    "no_declined_blank_projection_reload": "rust/apps/dsh-gpui/src/main.rs:2287-2340",
+    "selection_struct_memory_only": "rust/crates/client/ui-core/src/workspace/navigation.rs:19-26",
+    "startup_no_saved_selection": "rust/apps/dsh-gpui/src/main.rs:21330-21490",
+    "unwired_restoration_plan": "rust/crates/client/ui-core/src/workspace/navigation.rs:326-370"
+  },
+  "exact_source_checkout": "/Users/devin/dsh-central-baea",
+  "exact_source_head": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "generated_at": "2026-11-29T12:20:32.840730Z",
+  "mechanical_identity_vs_fleet54": {
+    "connect_workspace_session": {
+      "candidate_lines": 53,
+      "identical_to_fleet54": true,
+      "sha256_candidate": "dc3da9b8f21725f915673e35ba7274b0cfddc985ab9aaac4bc8a7ff26728e161",
+      "sha256_fleet54": "dc3da9b8f21725f915673e35ba7274b0cfddc985ab9aaac4bc8a7ff26728e161"
+    },
+    "install_session_runtime": {
+      "candidate_lines": 187,
+      "identical_to_fleet54": true,
+      "sha256_candidate": "efd222052c232fc4a58a54a7a948e85ca31e702c3f6f93b8dcd7a6c96133ea82",
+      "sha256_fleet54": "efd222052c232fc4a58a54a7a948e85ca31e702c3f6f93b8dcd7a6c96133ea82"
+    },
+    "recent_workspace_id": {
+      "candidate_lines": 26,
+      "identical_to_fleet54": true,
+      "sha256_candidate": "d38d9bdff8570277c5a9caa01c1bf2a4ebe6634c51087c88a1897623f8b2f5f3",
+      "sha256_fleet54": "d38d9bdff8570277c5a9caa01c1bf2a4ebe6634c51087c88a1897623f8b2f5f3"
+    },
+    "startup_ready_recent_initialize_block": {
+      "candidate_lines": 73,
+      "identical_to_fleet54": true,
+      "sha256_candidate": "40bb5806be4a74682dbe5f3e191e65c41e6be3edd2a08a2cfa95a6f3b38a4854",
+      "sha256_fleet54": "40bb5806be4a74682dbe5f3e191e65c41e6be3edd2a08a2cfa95a6f3b38a4854"
+    }
+  },
+  "navigation_rs_identical_to_fleet54": true,
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_refs": {
+    "conversation_rendering": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx:203-224",
+    "declined_blank_projection_reload": "packages/client/ui-workspace/src/client/navigation.ts:261-279",
+    "default_failure": "packages/client/ui-workspace/src/client/navigation.ts:506-512",
+    "hero_settling_blankness": "packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx:23-35",
+    "replace_main_write": "packages/client/ui-workspace/src/client/navigation.ts:533-554",
+    "restore_selection": "packages/client/ui-workspace/src/client/navigation.ts:474-503",
+    "selection_persistence": "packages/client/ui-workspace/src/client/navigation.ts:175-176",
+    "snapshot_store_localstorage_contract": "packages/client/store/src/index.ts:146-162",
+    "startup_history_no_create_test": "packages/client/ui-workspace/tests/workspaces-service.client.spec.ts:359-364",
+    "startup_watcher_retry": "packages/client/ui-workspace/src/client/navigation.ts:440-461"
+  },
+  "production_navigator_or_restoration_references_outside_definition": [],
+  "production_persistence_grep_exit": 1,
+  "production_persistence_matches": [],
+  "runtime_confirmation": {
+    "confirmed_at": "2026-11-29T12:24:42.225606Z",
+    "details": "runtime-observations.json",
+    "persisted_selection_ignored": "screenshots/14-round2-seeded-early.png and screenshots/15-round2-seeded-settled.png are byte-identical hero frames despite exact seeded selection",
+    "visible_hydration_changed": "screenshots/16-round2-manual-nonblank-hydration.png visibly contains the persisted probe user bubble 7.892s after correct manual row selection; fleet54 empty-transcript defect does not reproduce"
+  },
+  "static_conclusion": "Relevant restoration/persistence/startup seams are unchanged from fleet54: no production Rust reference to dsh.sessions.current/client-local-storage exists, the only FileKeyValueStorage startup instantiation is terminal-client.json for terminals, ui-core restoration_plan remains unreferenced by shipped GPUI, and startup still chooses only default/recent workspace or an ungrouped new session. Runtime confirms selection restoration remains broken, while visible hydration of the seeded persisted user message is fixed/changed despite install_session_runtime being byte-identical.",
+  "updated_after_runtime_at": "2026-11-29T12:28:13.098953Z",
+  "updated_static_at": "2026-11-29T12:24:37.270558Z"
+}

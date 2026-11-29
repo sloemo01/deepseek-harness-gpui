@@ -1,0 +1,201 @@
+  1958	        if is_workspace && group.cwd.is_some() {
+  1959	            let menu_id = workspace_id.clone().unwrap_or_default();
+  1960	            row = row.on_mouse_down(
+  1961	                MouseButton::Right,
+  1962	                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+  1963	                    this.workspace_menu = Some((menu_id.clone(), event.position));
+  1964	                    this.clear_workspace_hover();
+  1965	                    cx.stop_propagation();
+  1966	                    cx.notify();
+  1967	                }),
+  1968	            );
+  1969	        }
+
+  2133	    fn render_workspace_menu(
+  2134	        &self,
+  2135	        group: &GroupNode,
+  2136	        anchor: gpui::Point<gpui::Pixels>,
+  2137	        cx: &mut Context<Self>,
+  2138	    ) -> AnyElement {
+  2139	        let p = cx.theme().palette;
+  2140	        let copy = self.copy;
+  2141	        let workspace_id = group.workspace_id.clone().unwrap_or_default();
+  2142	        let title = group.label.clone();
+  2143	        let path = group.cwd.clone().unwrap_or_default();
+  2144	        let can_rename = access_allowed(
+  2145	            &self.snapshot.workspace_access,
+  2146	            &workspace_id,
+  2147	            "workspace/rename",
+  2148	        );
+  2149	        let can_delete = access_allowed(
+  2150	            &self.snapshot.workspace_access,
+  2151	            &workspace_id,
+  2152	            "workspace/delete",
+  2153	        );
+  2154	        let locale = self.copy.locale();
+  2155	        let reveal_label: SharedString = dsh_client_ui_open_in_app::units::u169a::locales::message(
+  2156	            locale,
+  2157	            if self.snapshot.finder_available {
+  2158	                "menu.finder"
+  2159	            } else {
+  2160	                "menu.reveal"
+  2161	            },
+  2162	        )
+  2163	        .into();
+  2164	        let reveal_enabled = self.snapshot.file_manager_available;
+  2165	        let mut list = div()
+  2166	            .id(SharedString::from(format!(
+  2167	                "workspace-menu:{}",
+  2168	                workspace_id
+  2169	            )))
+  2170	            .flex()
+  2171	            .flex_col()
+  2172	            .min_w(px(148.0))
+  2173	            .py(px(4.0))
+  2174	            .rounded(px(12.0))
+  2175	            .bg(p.specific_menu)
+  2176	            .shadow(cx.theme().elevation_soft(p.alias_border_l2))
+  2177	            .on_mouse_down(
+  2178	                MouseButton::Left,
+  2179	                cx.listener(|_, _, _, cx| cx.stop_propagation()),
+  2180	            );
+  2181	        let mut row_index = 0usize;
+  2182	        let mut menu_row = |list: gpui::Stateful<gpui::Div>,
+  2183	                            id: &'static str,
+  2184	                            label: SharedString,
+  2185	                            glyph: &'static str,
+  2186	                            danger: bool,
+  2187	                            disabled: bool,
+  2188	                            action: WorkspaceBrowserEvent,
+  2189	                            cx: &mut Context<Self>| {
+  2190	            let color = if disabled {
+  2191	                p.alias_label_dimmed
+  2192	            } else if danger {
+  2193	                p.alias_state_error_primary
+  2194	            } else {
+  2195	                p.alias_label_primary
+  2196	            };
+  2197	            let hover = p.alias_interactive_bg_hover;
+  2198	            let element = div()
+  2199	                .id(SharedString::from(format!(
+  2200	                    "workspace-menu-{}-{}",
+  2201	                    workspace_id, id
+  2202	                )))
+  2203	                .flex()
+  2204	                .items_center()
+  2205	                .gap(px(8.0))
+  2206	                .h(px(28.0))
+  2207	                .px(px(12.0))
+  2208	                .text_size(px(13.0))
+  2209	                .line_height(px(18.0))
+  2210	                .text_color(color)
+  2211	                .when(!disabled, |frame| {
+  2212	                    frame
+  2213	                        .cursor_pointer()
+  2214	                        .hover(move |s| s.bg(hover))
+  2215	                        .on_click(cx.listener(move |this, _, _, cx| {
+  2216	                            cx.stop_propagation();
+  2217	                            this.workspace_menu = None;
+  2218	                            cx.emit(action.clone());
+  2219	                            cx.notify();
+  2220	                        }))
+  2221	                })
+  2222	                .child(
+  2223	                    div()
+  2224	                        .flex_none()
+  2225	                        .w(px(16.0))
+  2226	                        .child(icon(glyph).size(14.0).color(if danger && !disabled {
+  2227	                            p.alias_state_error_primary
+  2228	                        } else {
+  2229	                            p.alias_label_secondary
+  2230	                        })),
+  2231	                )
+  2232	                .child(div().flex_1().min_w_0().child(label));
+  2233	            row_index += 1;
+  2234	            list.child(element)
+  2235	        };
+  2236	        if can_rename {
+  2237	            list = menu_row(
+  2238	                list,
+  2239	                "rename",
+  2240	                copy.t("rename"),
+  2241	                "edit-outline",
+  2242	                false,
+  2243	                false,
+  2244	                WorkspaceBrowserEvent::RenameWorkspaceRequest {
+  2245	                    workspace_id: workspace_id.clone(),
+  2246	                    display_title: title.clone(),
+  2247	                },
+  2248	                cx,
+  2249	            );
+  2250	        }
+  2251	        list = menu_row(
+  2252	            list,
+  2253	            "reveal",
+  2254	            reveal_label,
+  2255	            "folder-open-outline",
+  2256	            false,
+  2257	            !reveal_enabled,
+  2258	            WorkspaceBrowserEvent::RevealWorkspace {
+  2259	                workspace_id: workspace_id.clone(),
+  2260	                path: path.clone(),
+  2261	            },
+  2262	            cx,
+  2263	        );
+  2264	        if can_delete {
+  2265	            list = list.child(
+  2266	                div()
+  2267	                    .h(px(1.0))
+  2268	                    .mx(px(8.0))
+  2269	                    .my(px(4.0))
+  2270	                    .bg(p.alias_border_l3),
+  2271	            );
+  2272	            list = menu_row(
+  2273	                list,
+  2274	                "delete",
+  2275	                copy.t("delete.workspace"),
+  2276	                "trash-outline",
+  2277	                true,
+  2278	                false,
+  2279	                WorkspaceBrowserEvent::DeleteWorkspaceRequest {
+  2280	                    workspace_id: workspace_id.clone(),
+  2281	                    display_title: title.clone(),
+  2282	                },
+  2283	                cx,
+  2284	            );
+  2285	        }
+  2286	        gpui::deferred(
+  2287	            gpui::anchored()
+  2288	                .position(anchor)
+  2289	                .snap_to_window_with_margin(px(12.0))
+  2290	                .child(list),
+  2291	        )
+  2292	        .into_any_element()
+  2293	    }
+  2294	
+  2295	    fn render_workspace_hover_card(&self, group: &GroupNode, cx: &mut Context<Self>) -> AnyElement {
+  2296	        let p = cx.theme().palette;
+  2297	        let raw_path = group.cwd.clone().unwrap_or_default();
+  2298	        let path = abbreviate_home(&raw_path, self.snapshot.home.as_deref());
+  2299	        let copied = self.workspace_hover_copied.as_deref() == Some(group.key.as_str());
+  2300	        let base = div()
+  2301	            .id(SharedString::from(format!(
+  2302	                "workspace-hover-card:{}",
+  2303	                group.key
+  2304	            )))
+  2305	            .w(px(244.0))
+  2306	            .px(px(16.0))
+  2307	            .py(px(12.0))
+  2308	            .flex()
+  2309	            .flex_col()
+  2310	            .gap(px(8.0))
+  2311	            .rounded(px(12.0))
+  2312	            .bg(p.alias_hovercard_bg)
+  2313	            .text_color(p.alias_hovercard_label_primary)
+  2314	            .shadow(cx.theme().elevation_soft(p.alias_border_l2));
+  2315	        let mut content = if copied {
+  2316	            base.items_center().justify_center().child(
+  2317	                div()
+  2318	                    .text_size(px(14.0))
+  2319	                    .line_height(px(20.0))
+  2320	                    .child(self.copy.t("hover.copied")),

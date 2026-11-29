@@ -1,0 +1,108 @@
+{
+ "generated_at": "2026-11-29T12:40:00Z",
+ "runtime_status": "completed-lightweight-gui-probe",
+ "lock": "/tmp/dsh55-runtime-lock",
+ "lock_acquired_at": "2026-11-29T12:33:34Z",
+ "lock_owner_pid": "51443 (dsh-gpui process after launch; initial acquiring shell wrote its short-lived pid at 12:33:34, then owner was updated to the serialized app pid)",
+ "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+ "binary": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+ "binary_sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+ "launch_at": "2026-11-29T12:35:40Z",
+ "backend_ready_at": "by 2026-11-29T12:35:45Z (stderr contained backend Ready)",
+ "window_metrics": "(160, 190, 1280, 820) from runtime/window-metrics.txt",
+ "screenshots": [
+  {
+   "file": "screenshots/00-initial.png",
+   "bytes": 1493294,
+   "sha256": "1291b6cf95d4a43321a1ef0c53fb4cc3a31e987694d3cb053d0110dae01be04c"
+  },
+  {
+   "file": "screenshots/01-settings-open.png",
+   "bytes": 1488231,
+   "sha256": "2f01c8e29a7f0939a6fc8061da1ac6b4995665778aa9256155fc13061d64e695"
+  },
+  {
+   "file": "screenshots/02-settings-scrolled.png",
+   "bytes": 1496174,
+   "sha256": "7184c24c0510c375eea620e4adf64ffd8fe77f8041068a52018434396a2f9145"
+  },
+  {
+   "file": "screenshots/03-settings-scrolled-more.png",
+   "bytes": 1515631,
+   "sha256": "cd4a536d9dd225966a93ab5c2262c42f2522469a9d4bf6cef6de1cf817b3486c"
+  },
+  {
+   "file": "screenshots/04-after-performance-click.png",
+   "bytes": 1515465,
+   "sha256": "541a75790842b042c45ecc5cc671ee683890f7788e2ea7bc5f1905bad7f63a64"
+  },
+  {
+   "file": "screenshots/05-interaction-settings.png",
+   "bytes": 1518203,
+   "sha256": "07b336a3bfefbc6df3f36b0691aeff1daf952e0acbe94de6958c2f10ab75c76d"
+  },
+  {
+   "file": "screenshots/06-after-enter-selector-click.png",
+   "bytes": 1520372,
+   "sha256": "804a40656b327c5302a0dd0c2344d58a5328874a3924481be44c1513372ba2f8"
+  },
+  {
+   "file": "screenshots/07-enter-menu-after-down.png",
+   "bytes": 1520372,
+   "sha256": "804a40656b327c5302a0dd0c2344d58a5328874a3924481be44c1513372ba2f8"
+  },
+  {
+   "file": "screenshots/08-enter-menu-after-enter.png",
+   "bytes": 1518530,
+   "sha256": "a5c89e1e5dd5e7d7b8df5c5428da85125948b2ad89de7f7ab11a4267b7baabf5"
+  }
+ ],
+ "screenshot_times": {
+  "00-initial.png": "2026-11-29T12:35:55Z approximately",
+  "01-settings-open.png": "2026-11-29T12:36Z approximately",
+  "02-settings-scrolled.png": "2026-11-29T12:36Z approximately",
+  "03-settings-scrolled-more.png": "2026-11-29T12:36Z approximately",
+  "04-after-performance-click.png": "2026-11-29T12:37Z approximately",
+  "05-interaction-settings.png": "2026-11-29T12:37Z approximately",
+  "06-after-enter-selector-click.png": "2026-11-29T12:38Z approximately",
+  "07-enter-menu-after-down.png": "2026-11-29T12:38Z approximately",
+  "08-enter-menu-after-enter.png": "2026-11-29T12:38Z approximately"
+ },
+ "interactions": [
+  "clicked app window and pressed Cmd+comma; settings modal opened",
+  "scrolled Settings > General twice to inspect grouped rows",
+  "clicked Performance & usage control once; no visible value/menu change was observed before scrolling, while exact static code already proves click-to-cycle behavior",
+  "clicked Send behavior while busy control at 1114,586; menu opened in screenshot 06",
+  "pressed ArrowDown; screenshot 07 is byte-identical to screenshot 06, so the key produced no visible menu navigation/selection change",
+  "pressed Enter; screenshot 08 shows menu closed and Queue still selected"
+ ],
+ "runtime_findings": [
+  {
+   "status": "corroborates F55-SCE-D18/D19",
+   "evidence": "screenshots/01-settings-open.png, 03-settings-scrolled-more.png, 05-interaction-settings.png",
+   "detail": "Runtime Settings General visibly uses rust-only headings Preferences, Chat experience, Interaction and shortcuts, Data management and the non-oracle order established statically."
+  },
+  {
+   "status": "corroborates F55-SCE-D16 keyboard gap",
+   "evidence": "screenshots/06-after-enter-selector-click.png and screenshots/07-enter-menu-after-down.png have identical sha256 804a40656b327c5302a0dd0c2344d58a5328874a3924481be44c1513372ba2f8; screenshots/08-enter-menu-after-enter.png",
+   "detail": "Click opened the Enter-behavior menu. ArrowDown produced no visible change; Enter closed the menu with Queue still selected. Static source remains authoritative for the missing key handlers."
+  },
+  {
+   "status": "visual corroboration only",
+   "evidence": "screenshots/03-settings-scrolled-more.png, 05-interaction-settings.png",
+   "detail": "Performance & usage, Work details, collapse, replies, Open chat links, and Upload Session Log rows render with trailing dropdown-like controls. Their semantics are classified from exact source, not inferred from appearance."
+  }
+ ],
+ "cleanup": {
+  "process_terminated": true,
+  "pid": 51443,
+  "kill_at": "2026-11-29T12:39:50Z",
+  "temporary_profile_removed": true,
+  "lock_released": true,
+  "verification": "/tmp/dsh55-runtime-lock absent and /tmp/dsh55-settings-chat-effects-runtime absent after cleanup"
+ },
+ "notes": [
+  "Full-screen captures include unrelated macOS notification/Finder chrome; the settings modal itself is unobscured in the relevant region.",
+  "No runtime claim is made for transcript markdown, permission confirmation focus, or command palette /permission popupSelect; those remain exact-static findings."
+ ]
+}

@@ -1,0 +1,28 @@
+   178	  private onAdjudicationFailed(attempt: SubmitAttempt, message: string): readonly InputEffect[] {
+   179	    if (this.phase !== 'adjudicating' || this.inflight?.attempt.seq !== attempt.seq) return []
+   180	    this.inflight = undefined
+   181	    this.phase = 'plain'
+   182	    return [{ type: 'notice', level: 'error', text: message }]
+   183	  }
+   184	
+   185	  /** Claimed command settlement; after a failure the claim follows the leading command chip again. */
+   186	  private onSubmitSettled(ev: Extract<InputEvent, { type: 'submit-settled' }>): readonly InputEffect[] {
+   187	    const flight = this.inflight
+   188	    if (this.phase !== 'submitting' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+   189	    this.inflight = undefined
+   190	    if (ev.ok) {
+   191	      this.phase = 'plain'
+   192	      this.claim = undefined
+   193	      const effects: InputEffect[] = [{ type: 'commit-draft', retainSuffixOf: flight.attempt.draftSnapshot }]
+   194	      if (ev.outcome?.text !== undefined) {
+   195	        effects.push({ type: 'notice', level: ev.outcome.kind === 'error' ? 'error' : 'info', text: ev.outcome.text })
+   196	      }
+   197	      return effects
+   198	    }
+   199	    const text = ev.message ?? ev.outcome?.text
+   200	    this.claim = ev.command
+   201	    this.phase = ev.command === undefined ? 'plain' : 'claimed'
+   202	    return text === undefined ? [] : [{ type: 'notice', level: 'error', text }]
+   203	  }
+   204	
+   205	  /** An accepted message clears the editor; a refused or failed one returns to editing unchanged. */

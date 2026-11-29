@@ -1,0 +1,5 @@
+{
+  "launched": false,
+  "note": "runtime_validate55.py was terminated before its lock wait expired after the lane classified the pre-existing shared lock as blocking; no launch occurred",
+  "runtime_status": "blocked-shared-runtime-lock-active"
+}

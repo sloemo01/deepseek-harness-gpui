@@ -1,0 +1,40 @@
+17010:        if self.remote_connection.is_some() {
+17011:            return;
+17012:        }
+17013:        let remote = NativeRemoteConnectionRemote::new(self.host_bridge.clone());
+17014:        let remotes = remote_connection::RemoteConnectionRemotes {
+17015:            connection: remote.clone(),
+17016:            login_link: remote.clone(),
+17017:            pairing_decisions: remote.clone(),
+17018:            pairing_requests: remote,
+17019:        };
+17020:        let clipboard = NativeClipboardWriter::new(self.remote_connection_clipboard_sender.clone());
+17021:        // Native GPUI owns the browser-feature face here; true enables the oracle's
+17022:        // login-address invalidation wiring while browser-only slot registration remains absent.
+17023:        let composition = RemoteConnectionComposition::new(remotes, clipboard, true);
+17024:        composition.activate_pairing_approval();
+17025:        let mut unsubscribe: Vec<Box<dyn Fn() + Send + Sync>> = Vec::new();
+17026:        macro_rules! observe_remote_store {
+17027:            ($store:expr) => {{
+17028:                let store = ($store).clone();
+17029:                let events = Arc::new(std::sync::Mutex::new(self.host_events.clone()));
+17030:                unsubscribe.push(store.subscribe(Box::new(move || {
+17031:                    if let Ok(events) = events.lock() {
+17032:                        let _ = events.send(HostEvent {
+17033:                            method: "remoteConnection/changed",
+17034:                            result: Ok(json!(true)),
+17035:                        });
+17036:                    }
+17037:                })));
+17038:            }};
+17039:        }
+17040:        observe_remote_store!(composition.connection.store);
+17041:        observe_remote_store!(composition.login_link.store);
+17042:        observe_remote_store!(composition.approval.state);
+17043:        self._remote_connection_unsubscribers = unsubscribe;
+17044:        self.remote_connection = Some(composition);
+17045:    }
+17046:
+17047:    fn activate_remote_connection_settings(&mut self, cx: &mut Context<Self>) {
+17048:        self.ensure_remote_connection_probe(cx);
+17049:        let Some(composition) = self.remote_connection.clone() else {

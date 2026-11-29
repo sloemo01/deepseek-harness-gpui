@@ -1,0 +1,15 @@
+# Exact commands represented by validate_static.py (run 2026-11-29T12:19:30.595091Z)
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116b/usage.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116b/controls.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/chat/format.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n usage_open_turns 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --porcelain
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui   # implemented in Python as streaming sha256
+stat /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui             # implemented in Python as pathlib.stat
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+if [ -d /tmp/dsh55-runtime-lock ]; then cat /tmp/dsh55-runtime-lock/owner /tmp/dsh55-runtime-lock/pid; fi
+python3 validate_static.py

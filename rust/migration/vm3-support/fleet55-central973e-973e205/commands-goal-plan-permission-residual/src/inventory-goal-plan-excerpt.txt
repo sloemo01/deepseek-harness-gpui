@@ -1,0 +1,181 @@
+   330	    LegacyAdmission {
+   331	        name: "@deepseek-ai/dsh-client-ui-user-questions",
+   332	        reason: "web client module compatibility admission pending native frontend composition",
+   333	    },
+   334	    LegacyAdmission {
+   335	        name: "@deepseek-ai/dsh-client-ui-workflow-run",
+   336	        reason: "web client module compatibility admission pending native frontend composition",
+   337	    },
+   338	    LegacyAdmission {
+   339	        name: "@deepseek-ai/dsh-client-ui-workspace",
+   340	        reason: "web client module compatibility admission pending native frontend composition",
+   341	    },
+   342	    LegacyAdmission {
+   343	        name: "@deepseek-ai/dsh-command-compact",
+   344	        reason: "first-party product compatibility admission pending native factory implementation",
+   345	    },
+   346	    LegacyAdmission {
+   347	        name: "@deepseek-ai/dsh-command-feedback",
+   348	        reason: "first-party product compatibility admission pending native factory implementation",
+   349	    },
+   350	    LegacyAdmission {
+   351	        name: "@deepseek-ai/dsh-command-goal",
+   352	        reason: "first-party product compatibility admission pending native factory implementation",
+   353	    },
+   354	    LegacyAdmission {
+   355	        name: "@deepseek-ai/dsh-commands",
+   356	        reason: "first-party product compatibility admission pending native factory implementation",
+   357	    },
+   358	    LegacyAdmission {
+   359	        name: "@deepseek-ai/dsh-compaction-basic",
+   360	        reason: "first-party product compatibility admission pending native factory implementation",
+   361	    },
+   362	    LegacyAdmission {
+   363	        name: "@deepseek-ai/dsh-compaction-image-offload",
+   364	        reason: "first-party product compatibility admission pending native factory implementation",
+   365	    },
+   366	    LegacyAdmission {
+   367	        name: "@deepseek-ai/dsh-compaction-tool-result-pruner",
+   368	        reason: "first-party product compatibility admission pending native factory implementation",
+   369	    },
+   370	    LegacyAdmission {
+   371	        name: "@deepseek-ai/dsh-config-editor",
+   372	        reason: "first-party product compatibility admission pending native factory implementation",
+   373	    },
+   374	    LegacyAdmission {
+   375	        name: "@deepseek-ai/dsh-cordis-client-runner",
+   376	        reason: "first-party product compatibility admission pending native factory implementation",
+   377	    },
+   378	    LegacyAdmission {
+   379	        name: "@deepseek-ai/dsh-cordis-host-runner",
+   380	        reason: "first-party product compatibility admission pending native factory implementation",
+   381	    },
+   382	    LegacyAdmission {
+   383	        name: "@deepseek-ai/dsh-creation-recommendations",
+   384	        reason: "first-party product compatibility admission pending native factory implementation",
+   385	    },
+   386	    LegacyAdmission {
+   387	        name: "@deepseek-ai/dsh-deepseek-account",
+   388	        reason: "first-party product compatibility admission pending native factory implementation",
+   389	    },
+   390	    LegacyAdmission {
+   391	        name: "@deepseek-ai/dsh-deepseek-llm-api-extensions",
+   392	        reason: "first-party product compatibility admission pending native factory implementation",
+   393	    },
+   394	    LegacyAdmission {
+   395	        name: "@deepseek-ai/dsh-deliverable-file-references",
+   396	        reason: "first-party product compatibility admission pending native factory implementation",
+   397	    },
+   398	    LegacyAdmission {
+   399	        name: "@deepseek-ai/dsh-file-reference-local",
+   400	        reason: "first-party product compatibility admission pending native factory implementation",
+   401	    },
+   402	    LegacyAdmission {
+   403	        name: "@deepseek-ai/dsh-fs-local",
+   404	        reason: "first-party product compatibility admission pending native factory implementation",
+   405	    },
+   406	    LegacyAdmission {
+   407	        name: "@deepseek-ai/dsh-fs-observation-policy",
+   408	        reason: "first-party product compatibility admission pending native factory implementation",
+   409	    },
+   410	    LegacyAdmission {
+   411	        name: "@deepseek-ai/dsh-fs-sandbox",
+   412	        reason: "first-party product compatibility admission pending native factory implementation",
+   413	    },
+   414	    LegacyAdmission {
+   415	        name: "@deepseek-ai/dsh-goal",
+   416	        reason: "first-party product compatibility admission pending native factory implementation",
+   417	    },
+   418	    LegacyAdmission {
+   419	        name: "@deepseek-ai/dsh-goal-round-driver",
+   420	        reason: "first-party product compatibility admission pending native factory implementation",
+   421	    },
+   422	    LegacyAdmission {
+   423	        name: "@deepseek-ai/dsh-harness-dev-context",
+   424	        reason: "first-party product compatibility admission pending native factory implementation",
+   425	    },
+   426	    LegacyAdmission {
+   427	        name: "@deepseek-ai/dsh-headless",
+   428	        reason: "first-party product compatibility admission pending native factory implementation",
+   429	    },
+   430	    LegacyAdmission {
+   431	        name: "@deepseek-ai/dsh-headless/startup",
+   432	        reason: "first-party product compatibility admission pending native factory implementation",
+   433	    },
+   434	    LegacyAdmission {
+   435	        name: "@deepseek-ai/dsh-hmr",
+   436	        reason: "first-party product compatibility admission pending native factory implementation",
+   437	    },
+   438	    LegacyAdmission {
+   439	        name: "@deepseek-ai/dsh-host-directory-picker-auto",
+   440	        reason: "host integration compatibility admission pending its owning migration unit",
+   441	    },
+   442	    LegacyAdmission {
+   443	        name: "@deepseek-ai/dsh-host-open-in-app",
+   444	        reason: "host integration compatibility admission pending its owning migration unit",
+   445	    },
+   446	    LegacyAdmission {
+   447	        name: "@deepseek-ai/dsh-host-plugin-inventory",
+   448	        reason: "host integration compatibility admission pending its owning migration unit",
+   449	    },
+   450	    LegacyAdmission {
+   451	        name: "@deepseek-ai/dsh-llm-retry",
+   452	        reason: "first-party product compatibility admission pending native factory implementation",
+   453	    },
+   454	    LegacyAdmission {
+   455	        name: "@deepseek-ai/dsh-mcp-account",
+   456	        reason: "first-party product compatibility admission pending native factory implementation",
+   457	    },
+   458	    LegacyAdmission {
+   459	        name: "@deepseek-ai/dsh-mcp-manager",
+   460	        reason: "first-party product compatibility admission pending native factory implementation",
+   461	    },
+   462	    LegacyAdmission {
+   463	        name: "@deepseek-ai/dsh-mcp-resources",
+   464	        reason: "first-party product compatibility admission pending native factory implementation",
+   465	    },
+   466	    LegacyAdmission {
+   467	        name: "@deepseek-ai/dsh-message-feedback",
+   468	        reason: "first-party product compatibility admission pending native factory implementation",
+   469	    },
+   470	    LegacyAdmission {
+   471	        name: "@deepseek-ai/dsh-message-quotes",
+   472	        reason: "first-party product compatibility admission pending native factory implementation",
+   473	    },
+   474	    LegacyAdmission {
+   475	        name: "@deepseek-ai/dsh-office-kit",
+   476	        reason: "first-party product compatibility admission pending native factory implementation",
+   477	    },
+   478	    LegacyAdmission {
+   479	        name: "@deepseek-ai/dsh-permission-presets",
+   480	        reason: "first-party product compatibility admission pending native factory implementation",
+   481	    },
+   482	    LegacyAdmission {
+   483	        name: "@deepseek-ai/dsh-plan-mode",
+   484	        reason: "first-party product compatibility admission pending native factory implementation",
+   485	    },
+   486	    LegacyAdmission {
+   487	        name: "@deepseek-ai/dsh-plugin-market/tools",
+   488	        reason: "first-party product compatibility admission pending native factory implementation",
+   489	    },
+   490	    LegacyAdmission {
+   491	        name: "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+   492	        reason: "first-party product compatibility admission pending native factory implementation",
+   493	    },
+   494	    LegacyAdmission {
+   495	        name: "@deepseek-ai/dsh-plugin-recommendations",
+   496	        reason: "first-party product compatibility admission pending native factory implementation",
+   497	    },
+   498	    LegacyAdmission {
+   499	        name: "@deepseek-ai/dsh-ptc-runtime-node",
+   500	        reason: "first-party product compatibility admission pending native factory implementation",
+   501	    },
+   502	    LegacyAdmission {
+   503	        name: "@deepseek-ai/dsh-repeat-tool-reminder",
+   504	        reason: "first-party product compatibility admission pending native factory implementation",
+   505	    },
+   506	    LegacyAdmission {
+   507	        name: "@deepseek-ai/dsh-schedule",
+   508	        reason: "first-party product compatibility admission pending native factory implementation",
+   509	    },
+   510	    LegacyAdmission {

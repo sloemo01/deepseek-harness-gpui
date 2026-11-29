@@ -1,0 +1,133 @@
+{
+  "generated_at": "2026-11-29T12:23:04.257480Z",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "all_equal": false,
+  "mismatch_count": 5,
+  "comparisons": [
+    {
+      "id": "sample-order",
+      "surface": "over-cap glob sampling",
+      "oracle": {
+        "items": [
+          "a/1",
+          "a/2",
+          "b/1"
+        ],
+        "shown": 2,
+        "total": 2
+      },
+      "rust_static_model": {
+        "items": [
+          "a/1",
+          "b/1",
+          "a/2"
+        ],
+        "shown": 2,
+        "total": 2
+      },
+      "oracle_equal": false,
+      "note": "oracle groups sampled paths by top-level entry; Rust interleaves round-robin"
+    },
+    {
+      "id": "unicode-argv",
+      "surface": "Unicode directory-prefix argv",
+      "oracle": [
+        "--files",
+        "--glob=é/*.ts",
+        "--sort=modified",
+        "--no-ignore",
+        "--hidden",
+        "--glob=!**/.git",
+        "--glob=!**/.git/**",
+        "--glob=!**/.svn",
+        "--glob=!**/.svn/**",
+        "--glob=!**/.hg",
+        "--glob=!**/.hg/**",
+        "--glob=!**/.bzr",
+        "--glob=!**/.bzr/**",
+        "--glob=!**/.jj",
+        "--glob=!**/.jj/**",
+        "--glob=!**/.sl",
+        "--glob=!**/.sl/**"
+      ],
+      "rust_static_model": [
+        "--files",
+        "--glob=!**",
+        "--glob={é}/",
+        "--glob=é/*.ts",
+        "--sort=modified",
+        "--no-ignore",
+        "--hidden",
+        "--glob=!**/.git",
+        "--glob=!**/.git/**",
+        "--glob=!**/.svn",
+        "--glob=!**/.svn/**",
+        "--glob=!**/.hg",
+        "--glob=!**/.hg/**",
+        "--glob=!**/.bzr",
+        "--glob=!**/.bzr/**",
+        "--glob=!**/.jj",
+        "--glob=!**/.jj/**",
+        "--glob=!**/.sl",
+        "--glob=!**/.sl/**"
+      ],
+      "oracle_equal": false,
+      "note": "oracle ASCII \\w excludes é pruning; Rust char::is_alphanumeric includes it and adds pruning argv"
+    },
+    {
+      "id": "scalar-json",
+      "surface": "malformed scalar rg --json record",
+      "oracle": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a record is not an object)"
+      },
+      "rust_static_model": {
+        "ok": true,
+        "value": []
+      },
+      "oracle_equal": false,
+      "note": "oracle fails non-object scalar; Rust Value.get on scalar yields no match type and skips"
+    },
+    {
+      "id": "fractional-line",
+      "surface": "fractional rg --json line number",
+      "oracle": {
+        "ok": true,
+        "value": [
+          {
+            "path": "a",
+            "lineNumber": 1.5,
+            "line": "x"
+          }
+        ]
+      },
+      "rust_static_model": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+      },
+      "oracle_equal": false,
+      "note": "oracle parser accepts JS number; Rust as_u64 rejects fractional"
+    },
+    {
+      "id": "negative-line",
+      "surface": "negative rg --json line number",
+      "oracle": {
+        "ok": true,
+        "value": [
+          {
+            "path": "a",
+            "lineNumber": -2,
+            "line": "x"
+          }
+        ]
+      },
+      "rust_static_model": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+      },
+      "oracle_equal": false,
+      "note": "oracle parser accepts JS negative number; Rust as_u64 rejects negative"
+    }
+  ]
+}

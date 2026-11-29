@@ -1,0 +1,84 @@
+# Exact validation command transcript (representing every command class run; product source access was read-only)
+# Working shell: bash on macOS. Commands are shown in execution order. Python heredocs are summarized by their exact output artifact and purpose; no state outside the artifact directory was written.
+
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-terminal-settings-residual && ls /Users/devin/dsh-fleet55-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50 2>&1 | head
+
+2. cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+
+3. find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50 -maxdepth 1 -type d -print | sed 's|.*/||' | sort | grep -E 'terminal|setting|sync|event|reconnect'
+
+4. ls -la /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/sync-terminal-settings-residual && cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/sync-terminal-settings-residual/result.json
+
+5. git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 973e20525b92dc7cd03d9f693c4dac30531dc9eb && git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 && git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/remote.rs rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/models_host.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/api/session-controller/src/units/u003/manager.rs rust/crates/api/session-controller/src/units/u003/assistant_stream.rs rust/crates/api/session-controller/src/units/u003/wire.rs rust/crates/api/terminal-controller/src/units/u004c/model.rs rust/crates/api/terminal-controller/src/units/u004b/terminal.rs rust/crates/client/ui-model-selection/src/units/u142b/mod.rs
+
+6. git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=35 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-terminal-settings-residual/diff-fleet54-to-candidate-main.txt
+
+7. git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs | sed -n '1,280p'
+
+8. git -C /Users/devin/repos/deepseek-harness-gpui grep -n "parse_remote_event_downlink\|RemoteEventDownlink\|remote_event_result_args" 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates rust/apps | head -80
+
+9. git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs | sed -n '3480,3565p;3755,3815p;9290,9345p'
+
+10. git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs | sed -n '6800,7140p'
+
+11. git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs | sed -n '7140,7215p'; git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/models_host.rs | sed -n '235,370p'; git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs | sed -n '650,720p;2100,2140p'
+
+12. cd /Users/devin/repos/deepseek-harness-gpui && for f in rust/apps/dsh-gpui/src/remote.rs rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/models_host.rs rust/apps/dsh-gpui/src/models_settings.rs rust/apps/dsh-gpui/src/settings_integrations.rs rust/apps/dsh-gpui/src/questions.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/api/session-controller/src/units/u003/manager.rs rust/crates/api/session-controller/src/units/u003/assistant_stream.rs rust/crates/api/session-controller/src/units/u003/wire.rs rust/crates/api/terminal-controller/src/units/u004c/model.rs rust/crates/api/terminal-controller/src/units/u004b/terminal.rs rust/crates/client/ui-model-selection/src/units/u142b/mod.rs rust/crates/client/ui-core/src/interaction.rs; do printf '%s ' "$f"; a=$(git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:$f 2>/dev/null || echo absent); b=$(git rev-parse 973e20525b92dc7cd03d9f693c4dac30531dc9eb:$f 2>/dev/null || echo absent); if [ "$a" = "$b" ]; then echo "identical $b"; else echo "changed $a -> $b"; fi; done > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-terminal-settings-residual/blob-comparison-fleet54-to-candidate.txt
+
+13. python3 - <<'PY' > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-terminal-settings-residual/freshness.json
+# exact purpose: load /Users/devin/dsh-fleet55-runtime/build-manifest.json, hash /Users/devin/dsh-fleet55-runtime/dsh and dsh-gpui with hashlib.sha256 in 1 MiB chunks, compare sha256/size/mtime, and print JSON.
+PY
+
+14. if mkdir /tmp/dsh55-runtime-lock 2>/dev/null; then echo 'acquired'; printf 'lane=sync-terminal-settings-residual pid=%s acquired_at=%s\n' $$ "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /tmp/dsh55-runtime-lock/owner; else echo 'occupied'; ls -la /tmp/dsh55-runtime-lock 2>&1; cat /tmp/dsh55-runtime-lock/owner 2>/dev/null; fi
+
+15. python3 - <<'PY'
+# exact purpose: use git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path> for the Rust files and direct reads for the oracle files, then write numbered line-range excerpts under artifacts/excerpts/. The exact ranges are printed at the top of each excerpt file.
+PY
+
+16. git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'resetConnected|resetGeneration|model_selection_generation.*reset|notify_reset' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs
+
+17. git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'revision' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/api/session-controller/src/units/u003/assistant_stream.rs
+
+18. git -C /Users/devin/repos/deepseek-harness-gpui grep -nE '\$events/result|questions/events|Waterfall|Cancel' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/questions.rs | head -100
+
+19. git -C /Users/devin/repos/deepseek-harness-gpui grep -n "approval/request\|ApprovalDecision\|approval" 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src | head -100
+
+20. git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs | sed -n '1680,1815p'
+
+21. grep -n "openRemoteEvents\|receiveRemoteEventResult\|remoteEventClients\|waterfall" /Users/devin/repos/deepseek-harness/packages/api/gateway/src/index.ts | head -60 && sed -n '120,240p' /Users/devin/repos/deepseek-harness/packages/api/gateway/src/index.ts
+
+22. sed -n '295,325p;521,725p' /Users/devin/repos/deepseek-harness/packages/api/gateway/src/index.ts
+
+23. grep -R "llm/models-updated\|settings/document-updated\|connection/reset\|refresh_if_loaded\|refreshIfLoaded" -n /Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src | head -100
+
+24. sed -n '1,165p' /Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/index.ts
+
+25. git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/models_settings.rs | sed -n '2434,2570p'
+
+26. git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs | sed -n '8855,8885p'
+
+27. git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs | sed -n '3181,3303p' # numbered into excerpts/fleet54-main-generic-events-stream.txt by Python
+
+28. git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 973e20525b92dc7cd03d9f693c4dac30531dc9eb > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-terminal-settings-residual/candidate-commit.txt
+
+29. python3 - <<'PY'
+# exact purpose: assemble result.json and pass-fail-matrix.json from the defect findings; both files were validated with python3 -m json.tool.
+PY
+
+30. python3 - <<'PY'
+# exact purpose: assemble source-object-hashes.json, commands.txt, and evidence.md.
+PY
+
+# Commands intentionally not run: cargo build/test, pnpm install/test, broad suites, git checkout/worktree/switch/commit/push, product-source edits, or any dsh/dsh-gpui process launch.
+
+31. sed -n '200,285p' /Users/devin/repos/deepseek-harness/packages/client/ui-user-questions/src/client/index.ts; sed -n '160,220p' /Users/devin/repos/deepseek-harness/packages/interaction/user-questions/src/types.ts; sed -n '350,395p' /Users/devin/repos/deepseek-harness/packages/interaction/user-questions/src/index.ts
+
+32. sed -n '1,220p' /Users/devin/repos/deepseek-harness/packages/interaction/user-questions/src/timed-wait.ts
+
+33. git -C /Users/devin/repos/deepseek-harness-gpui grep -n "create_waterfall_request\|attach_wait\|attachWait\|userQuestions/attachWait" 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/client rust/apps/dsh-gpui/src | head -100
+
+34. git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs | sed -n '3324,3393p'
+
+35. git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'attachWait|attach_wait|userQuestions/attachWait' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src
+
+36. git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'request\["wait"\]|request\["callId"\]|wait\.timed' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/questions.rs

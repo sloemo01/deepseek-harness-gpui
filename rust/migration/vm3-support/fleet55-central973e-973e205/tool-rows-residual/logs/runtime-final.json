@@ -1,0 +1,34 @@
+{
+  "analyzed_at": "2026-11-29T12:29:23.436483Z",
+  "backend_ready_observed_at": "2026-11-29T12:28:31.830495Z",
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "interaction_observation": "Seeded workspace and session row are visible in screenshots. Both click probes produced slightly different screenshots but the main surface remained the New Session/composer surface rather than hydrating the transcript; the macOS menu bar still belonged to System Settings. Treat row-opening interaction as activation/selection-inconclusive, not as evidence for or against row parity.",
+  "launched_at": "2026-11-29T12:28:14.847085Z",
+  "lock_released_at": "2026-11-29T12:28:42.351548Z",
+  "pid": 96637,
+  "process_exit": -15,
+  "process_tree_finished_at": "2026-11-29T12:28:42.349707Z",
+  "runtime_impact": "No runtime contradiction; all defect verdicts remain exact-source mechanical.",
+  "screenshots": [
+    {
+      "bytes": 1502313,
+      "captured_at": "2026-11-29T12:28:32.124796Z",
+      "file": "screenshots/00-launch.png",
+      "sha256": "8294eeef1011adc4a4162ad502fa37ef3a33f0c1c8ab71bee26dfbec424e0d24"
+    },
+    {
+      "bytes": 1498485,
+      "captured_at": "2026-11-29T12:28:37.904819Z",
+      "file": "screenshots/02-first-session-row.png",
+      "sha256": "c50a209fe6ed1b480c9af0c9b4f7351d66fb7d33a88b1c765adddf0ffb790f89"
+    },
+    {
+      "bytes": 1498577,
+      "captured_at": "2026-11-29T12:28:42.144051Z",
+      "file": "screenshots/02-second-session-row.png",
+      "sha256": "480f402012520b28c328c5675610f127a3f7720c3dd0b3c0848d1c4ecca694c7"
+    }
+  ],
+  "status": "fresh-binary-launch-completed-interaction-inconclusive",
+  "window": "2092 layer=0 bounds X=160 Y=190 Width=1280 Height=820"
+}

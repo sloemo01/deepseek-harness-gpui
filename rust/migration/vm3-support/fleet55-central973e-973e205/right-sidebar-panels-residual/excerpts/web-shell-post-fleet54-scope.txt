@@ -1,0 +1,41 @@
+--- rust/crates/client/web/src/units/u143c/composition.rs:316-322 BrowserActivationReport shape
+316: pub struct BrowserActivationReport {
+317:     pub registry: BrowserSlotRegistry,
+318:     pub diagnostics: Vec<BrowserActivationDiagnostic>,
+319:     pub fatal: Option<String>,
+320: }
+321: 
+322: impl BrowserActivationReport {
+--- rust/crates/client/web/src/units/u143c/composition.rs:659-690 static settings manifest activation only
+659: pub fn activate_static_settings_manifest() -> BrowserActivationReport {
+660:     let mut rows = vec![BrowserManifestRow {
+661:         id: SETTINGS_SHELL_MODULE.into(),
+662:         inject: Vec::new(),
+663:         immediately: true,
+664:         required: true,
+665:         factory: Arc::new(|| Ok(Box::new(SettingsShellModule))),
+666:     }];
+667:     for (section, order, panel_slot, required) in browser_settings_manifest_rows() {
+668:         let module = match section {
+669:             "account" => ACCOUNT_SETTINGS_MODULE,
+670:             "general" => GENERAL_SETTINGS_MODULE,
+671:             "models" => MODELS_SETTINGS_MODULE,
+672:             "agent-presets" => AGENT_PRESET_MODULE,
+673:             "plugins" => PLUGIN_SETTINGS_MODULE,
+674:             _ => continue,
+675:         };
+676:         rows.push(BrowserManifestRow {
+677:             id: module.into(),
+678:             inject: Vec::new(),
+679:             immediately: true,
+680:             required,
+681:             factory: Arc::new(move || {
+682:                 Ok(Box::new(SettingsSectionModule::new(
+683:                     module, section, order, panel_slot,
+684:                 )))
+685:             }),
+686:         });
+687:     }
+688:     activate_browser_modules(&rows)
+689: }
+690: 

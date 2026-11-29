@@ -1,0 +1,19 @@
+   14	
+   15	- insert:
+   16	    - id: tool-plugin-manager
+   17	      name: '@deepseek-ai/dsh-plugin-manager/tools'
+   18	      disabled: true
+   19	
+   20	    - id: plugin-manager
+   21	      name: '@deepseek-ai/dsh-plugin-manager'
+   22	      disabled: !!js "!ctx.get('profileContext')"
+   23	
+   24	    - id: timer
+   25	      name: '@deepseek-ai/cordis-plugin-timer'
+   26	
+   27	    # Profile configuration reloads by default; module roots are opt-in.
+   28	    - id: hmr
+   29	      name: '@deepseek-ai/dsh-hmr'
+   30	      disabled: !!js "!ctx.get('profileContext')"
+   31	      config:
+   32	        root: []

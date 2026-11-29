@@ -1,0 +1,8 @@
+514:     LegacyAdmission {
+515:         name: "@deepseek-ai/dsh-session-log-deepseek",
+516:         reason: "first-party product compatibility admission pending native factory implementation",
+517:     },
+518:     LegacyAdmission {
+519:         name: "@deepseek-ai/dsh-session-log-export",
+520:         reason: "first-party product compatibility admission pending native factory implementation",
+521:     },

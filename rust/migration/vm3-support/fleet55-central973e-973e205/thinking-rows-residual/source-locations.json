@@ -1,0 +1,142 @@
+{
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "locations": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "Row::Reasoning { seq, .. } => Some(format!(\"reasoning:{seq}\"))": [
+        19999
+      ],
+      "base_rows = completed_process_rows": [
+        19754
+      ],
+      "fn completed_process_rows": [
+        1268
+      ],
+      "if session_running && !self.running_clock_active.get()": [
+        19324
+      ],
+      "if session_running || running_turn_start_ms.is_some()": [
+        19774
+      ],
+      "let always_open = matches!": [
+        1289
+      ],
+      "let turn_open = always_open": [
+        1293
+      ],
+      "now_ms: chrono::Utc::now().timestamp_millis()": [
+        19777
+      ],
+      "process_open_rows: RefCell": [
+        4607,
+        6233
+      ],
+      "view.folded_replies = folded_replies": [
+        7563
+      ]
+    },
+    "rust/crates/client/ui-chat/src/browser.rs": {
+      "    Reasoning {": [
+        206
+      ],
+      "pub enum BrowserAssistantBlock": [
+        202
+      ],
+      "pub status: String": [
+        295,
+        382
+      ],
+      "pub struct BrowserAssistantRow": [
+        289
+      ]
+    },
+    "rust/crates/client/ui-chat/src/units/u115a/assistant.rs": {
+      "pub fn render_assistant_markdown": [
+        272
+      ],
+      "reasoning_row_model(text, running, open, settled_reasoning_preview)": [
+        317
+      ]
+    },
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": {
+      "    Reasoning {": [
+        100
+      ],
+      "BrowserAssistantBlock::Reasoning": [
+        591
+      ],
+      "Row::RunningStatus {": [
+        971,
+        1184,
+        2139
+      ],
+      "duration_label_styled_text": [
+        980,
+        2166
+      ],
+      "pub enum Row": [
+        84
+      ],
+      "reasoning_row_model(text, false, open, true)": [
+        1708
+      ],
+      "with_transformation": [
+        2180
+      ]
+    },
+    "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": {
+      ".pl(px(22.0))": [
+        214
+      ],
+      ".text_ellipsis()": [
+        189
+      ],
+      ".text_size(px(13.0))": [
+        215
+      ],
+      "icon(\"think-outline\")": [
+        167
+      ],
+      "pub fn reasoning_row_model": [
+        108
+      ],
+      "pub fn render_reasoning_row": [
+        138
+      ]
+    },
+    "rust/crates/client/ui-chat/src/units/u126a/running.rs": {
+      ".bg(p.alias_border_l1)": [
+        72
+      ],
+      ".child(div().min_w_0().child(label))": [
+        83
+      ],
+      ".child(img(RUNNING_WHALE_ASSET)": [
+        37
+      ],
+      "RUNNING_WHALE_ASSET": [
+        10,
+        37
+      ],
+      "RUNNING_WHALE_REST_PATH": [
+        11
+      ],
+      "pub fn render_running_status": [
+        42
+      ],
+      "pub fn render_running_whale_tail": [
+        30
+      ],
+      "pub fn running_status_label": [
+        16
+      ]
+    },
+    "rust/crates/client/ui-primitives/src/units/u131b/controls.rs": {
+      "element.opacity(delta)": [
+        554
+      ],
+      "pub fn text_shimmer": [
+        527
+      ]
+    }
+  }
+}

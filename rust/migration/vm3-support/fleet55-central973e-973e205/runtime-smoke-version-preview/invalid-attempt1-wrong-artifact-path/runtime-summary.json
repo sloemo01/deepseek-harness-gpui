@@ -1,0 +1,257 @@
+{
+  "binaries": {
+    "dsh": {
+      "expected_mtime": "2026-11-29T12:16:25.071842+00:00",
+      "expected_sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+      "expected_size": 60532864,
+      "mtime_epoch": 1795954585.0718417,
+      "mtime_local": "2026-11-29T04:16:25.071842",
+      "path": "/Users/devin/dsh-fleet55-runtime/dsh",
+      "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+      "sha256_match": true,
+      "size": 60532864,
+      "size_match": true
+    },
+    "dsh-gpui": {
+      "expected_mtime": "2026-11-29T12:16:25.150272+00:00",
+      "expected_sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+      "expected_size": 60422256,
+      "mtime_epoch": 1795954585.150272,
+      "mtime_local": "2026-11-29T04:16:25.150272",
+      "path": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+      "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+      "sha256_match": true,
+      "size": 60422256,
+      "size_match": true
+    }
+  },
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "cli_version": {
+    "exit_code": 0,
+    "expected_stdout_exact": "0.2.3-alpha.2\n",
+    "oracle_expected_exit": 0,
+    "ran_at": "2026-11-29T12:29:07.381588Z",
+    "stderr": "",
+    "stdout": "0.2.3-alpha.2\n"
+  },
+  "cli_version_probes": {
+    "--version": {
+      "exit_code": 0,
+      "expected_stdout_exact": "0.2.3-alpha.2\n",
+      "oracle_expected_exit": 0,
+      "ran_at": "2026-11-29T12:29:07.381588Z",
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    },
+    "profile-shorthand-version": {
+      "argv": [
+        "custom",
+        "--version"
+      ],
+      "exit_code": 0,
+      "expected_stdout_exact": "0.2.3-alpha.2\n",
+      "oracle_expected_exit": 0,
+      "ran_at": "2026-11-29T12:29:07.395797Z",
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    },
+    "project-env-isolation": {
+      "argv": [
+        "--version"
+      ],
+      "cwd": "/tmp/dsh55-runtime-smoke-version-preview/version-project",
+      "exit_code": 0,
+      "expected_stdout_exact": "0.2.3-alpha.2\n",
+      "oracle_expected_exit": 0,
+      "ran_at": "2026-11-29T12:29:07.403166Z",
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    },
+    "short-V": {
+      "argv": [
+        "-V"
+      ],
+      "exit_code": 0,
+      "expected_stdout_exact": "0.2.3-alpha.2\n",
+      "oracle_expected_exit": 0,
+      "ran_at": "2026-11-29T12:29:07.389309Z",
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    }
+  },
+  "finished_at": "2026-11-29T12:30:16.729280Z",
+  "gui": {
+    "backend_ready": true,
+    "backend_wait_ended_at": "2026-11-29T12:29:10.358568Z",
+    "final_exit": -15,
+    "launched_at": "2026-11-29T12:29:07.409946Z",
+    "panic_in_stderr": false,
+    "pid": 10342,
+    "process_alive_after_interactions": true,
+    "screenshots": [
+      {
+        "bytes": 1493078,
+        "file": "screenshots/00-paint-early-a.png",
+        "mode": "full-screen-fallback",
+        "sha256": "39744fcbc12ee3dc9bb2f281d2bc9f95cc6770fa16d805a934c2c2fa0a79d645",
+        "utc": "2026-11-29T12:29:07.770579Z",
+        "window": null
+      },
+      {
+        "bytes": 1491776,
+        "file": "screenshots/00a-paint-early-aa.png",
+        "mode": "full-screen-fallback",
+        "sha256": "fe1b7ca69771224a5fa68f26a30b4b097992582b088d327bf8a68a97df11f5ea",
+        "utc": "2026-11-29T12:29:08.077728Z",
+        "window": null
+      },
+      {
+        "bytes": 1491710,
+        "file": "screenshots/00b-paint-early-ab.png",
+        "mode": "full-screen-fallback",
+        "sha256": "60d680b1e39652eb082c17625a4c6a13ae09dd726ea79070980c3c35ccad0153",
+        "utc": "2026-11-29T12:29:08.440642Z",
+        "window": null
+      },
+      {
+        "bytes": 1491710,
+        "file": "screenshots/00c-paint-early-ac.png",
+        "mode": "full-screen-fallback",
+        "sha256": "e800a162a0d1bab6e36a69f598c94b02f3bdb4c8483d61cdcc0bf04ea0e56235",
+        "utc": "2026-11-29T12:29:08.829783Z",
+        "window": null
+      },
+      {
+        "bytes": 1491710,
+        "file": "screenshots/01-paint-early-b.png",
+        "mode": "full-screen-fallback",
+        "sha256": "e800a162a0d1bab6e36a69f598c94b02f3bdb4c8483d61cdcc0bf04ea0e56235",
+        "utc": "2026-11-29T12:29:09.274338Z",
+        "window": null
+      },
+      {
+        "bytes": 1491710,
+        "file": "screenshots/02-paint-early-c.png",
+        "mode": "full-screen-fallback",
+        "sha256": "e800a162a0d1bab6e36a69f598c94b02f3bdb4c8483d61cdcc0bf04ea0e56235",
+        "utc": "2026-11-29T12:29:09.778621Z",
+        "window": null
+      },
+      {
+        "bytes": 1491710,
+        "file": "screenshots/03-paint-early-d.png",
+        "mode": "full-screen-fallback",
+        "sha256": "e800a162a0d1bab6e36a69f598c94b02f3bdb4c8483d61cdcc0bf04ea0e56235",
+        "utc": "2026-11-29T12:29:10.338454Z",
+        "window": null
+      },
+      {
+        "bytes": 1491685,
+        "file": "screenshots/04w-03s-waiting-preview-modal.png",
+        "mode": "full-screen-fallback",
+        "sha256": "4df19a52f74e9e99b31930e094f9a2290127e7fd9c9d03b5c987008387d4d553",
+        "utc": "2026-11-29T12:29:13.644585Z",
+        "window": null
+      },
+      {
+        "bytes": 1491685,
+        "file": "screenshots/04w-07s-waiting-preview-modal.png",
+        "mode": "full-screen-fallback",
+        "sha256": "4df19a52f74e9e99b31930e094f9a2290127e7fd9c9d03b5c987008387d4d553",
+        "utc": "2026-11-29T12:29:19.267123Z",
+        "window": null
+      },
+      {
+        "bytes": 1491685,
+        "file": "screenshots/04w-12s-waiting-preview-modal.png",
+        "mode": "full-screen-fallback",
+        "sha256": "4df19a52f74e9e99b31930e094f9a2290127e7fd9c9d03b5c987008387d4d553",
+        "utc": "2026-11-29T12:29:25.926321Z",
+        "window": null
+      },
+      {
+        "bytes": 1491685,
+        "file": "screenshots/04w-18s-waiting-preview-modal.png",
+        "mode": "full-screen-fallback",
+        "sha256": "4df19a52f74e9e99b31930e094f9a2290127e7fd9c9d03b5c987008387d4d553",
+        "utc": "2026-11-29T12:29:34.344061Z",
+        "window": null
+      },
+      {
+        "bytes": 1491823,
+        "file": "screenshots/04w-25s-waiting-preview-modal.png",
+        "mode": "full-screen-fallback",
+        "sha256": "48ed1a913881edfc2dbf2d3023ff93b2cf0135b59e74b749664518d39da3e033",
+        "utc": "2026-11-29T12:29:44.478086Z",
+        "window": null
+      },
+      {
+        "bytes": 1491808,
+        "file": "screenshots/04w-35s-waiting-preview-modal.png",
+        "mode": "full-screen-fallback",
+        "sha256": "1075cae6b703b81260114f206e964d5d05c61cdf518dc6196a994d05c0e298d0",
+        "utc": "2026-11-29T12:29:56.693228Z",
+        "window": null
+      },
+      {
+        "bytes": 1491748,
+        "file": "screenshots/04w-45s-waiting-preview-modal.png",
+        "mode": "full-screen-fallback",
+        "sha256": "7412b3a979cc6c30a96b70f18ffc5d07e322815c42c2ba5e1393704fc879e709",
+        "utc": "2026-11-29T12:30:08.342005Z",
+        "window": null
+      },
+      {
+        "bytes": 1491835,
+        "file": "screenshots/04-settled-preview-modal.png",
+        "mode": "full-screen-fallback",
+        "sha256": "666b610c5b8ae1c209707499e3c5a9eecb4f442fe8c360702737a347aaae9403",
+        "utc": "2026-11-29T12:30:10.079341Z",
+        "window": null
+      },
+      {
+        "bytes": 1491835,
+        "file": "screenshots/05-after-escape.png",
+        "mode": "full-screen-fallback",
+        "sha256": "666b610c5b8ae1c209707499e3c5a9eecb4f442fe8c360702737a347aaae9403",
+        "utc": "2026-11-29T12:30:11.184928Z",
+        "window": null
+      },
+      {
+        "bytes": 1491714,
+        "file": "screenshots/06-after-backdrop-click.png",
+        "mode": "full-screen-fallback",
+        "sha256": "6ae1da1d0cfaaf0983871be01c8f49b1997a4081385929b32969b57bf95fe6fd",
+        "utc": "2026-11-29T12:30:12.343356Z",
+        "window": null
+      },
+      {
+        "bytes": 1491835,
+        "file": "screenshots/07-after-tab.png",
+        "mode": "full-screen-fallback",
+        "sha256": "666b610c5b8ae1c209707499e3c5a9eecb4f442fe8c360702737a347aaae9403",
+        "utc": "2026-11-29T12:30:13.383219Z",
+        "window": null
+      },
+      {
+        "bytes": 1491530,
+        "file": "screenshots/08-after-enter.png",
+        "mode": "full-screen-fallback",
+        "sha256": "5f67033308a77f833e9d8b17439cbf31aa6818212647200a1961e2c4d7e79fbb",
+        "utc": "2026-11-29T12:30:15.625906Z",
+        "window": null
+      }
+    ]
+  },
+  "lane": "runtime-smoke-version-preview",
+  "lock_released_at": "2026-11-29T12:30:16.729308Z",
+  "manifest": {
+    "built_at": "2026-11-29T12:16:25.255056+00:00",
+    "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "candidate_match": true,
+    "central_commit": null
+  },
+  "runtime_state_removed": true,
+  "started_at": "2026-11-29T12:28:52.883315Z",
+  "status": "completed"
+}

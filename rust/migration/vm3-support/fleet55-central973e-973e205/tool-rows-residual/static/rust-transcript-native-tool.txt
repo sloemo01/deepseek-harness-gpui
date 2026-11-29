@@ -1,0 +1,60 @@
+  1815	    result_text: &str,
+  1816	    result_content: &[serde_json::Value],
+  1817	    is_error: bool,
+  1818	    metadata: Option<&str>,
+  1819	    interaction: Option<&ProcessRowInteraction>,
+  1820	    cx: &App,
+  1821	) -> gpui::AnyElement {
+  1822	    if name == "skill" {
+  1823	        return skill_row(
+  1824	            seq,
+  1825	            call_id,
+  1826	            args_raw,
+  1827	            result_text,
+  1828	            is_error,
+  1829	            interaction,
+  1830	            cx,
+  1831	        );
+  1832	    }
+  1833	    let block = exact_tool_block(
+  1834	        seq,
+  1835	        call_id,
+  1836	        name,
+  1837	        phase,
+  1838	        args_raw,
+  1839	        result_content,
+  1840	        is_error,
+  1841	        metadata,
+  1842	    );
+  1843	    let locale = render_locale(cx).code().to_owned();
+  1844	    let translate = translate_conversation(cx);
+  1845	    let actions = ToolRowActions {
+  1846	        toggle: interaction.and_then(|state| {
+  1847	            if state.open || phase == "result" || !args_raw.is_empty() {
+  1848	                Some(state.toggle.clone())
+  1849	            } else {
+  1850	                None
+  1851	            }
+  1852	        }),
+  1853	        open_file: None,
+  1854	        inspect: interaction.and_then(|state| state.inspect.clone()),
+  1855	        open_url: None,
+  1856	        panel: None,
+  1857	    };
+  1858	    let row = render_assembled_tool_row(
+  1859	        &block,
+  1860	        name,
+  1861	        None,
+  1862	        None,
+  1863	        &locale,
+  1864	        interaction.is_some_and(|state| state.open),
+  1865	        &actions,
+  1866	        &translate,
+  1867	        cx,
+  1868	    );
+  1869	    div()
+  1870	        .id(gpui::SharedString::from(format!("transcript-tool-{call_id}")))
+  1871	        .pl(px((depth as f32) * 16.0))
+  1872	        .child(row)
+  1873	        .into_any_element()
+  1874	}

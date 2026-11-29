@@ -1,0 +1,281 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual",
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "binary_verification": {
+    "binaries": {
+      "dsh": {
+        "manifest_mtime": "2026-11-29T12:16:25.071842+00:00",
+        "manifest_sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+        "manifest_size": 60532864,
+        "mtime_epoch": 1795954585.0718417,
+        "path": "/Users/devin/dsh-fleet55-runtime/dsh",
+        "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+        "sha256_matches": true,
+        "size": 60532864,
+        "size_matches": true
+      },
+      "dsh-gpui": {
+        "manifest_mtime": "2026-11-29T12:16:25.150272+00:00",
+        "manifest_sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+        "manifest_size": 60422256,
+        "mtime_epoch": 1795954585.150272,
+        "path": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+        "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+        "sha256_matches": true,
+        "size": 60422256,
+        "size_matches": true
+      }
+    },
+    "fresh": true,
+    "manifest": "/Users/devin/dsh-fleet55-runtime/build-manifest.json",
+    "manifest_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "manifest_candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "verified_at": "2026-11-29T12:25:19Z"
+  },
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "defect_count": 4,
+  "defects": [
+    {
+      "classification": "residual",
+      "id": "D1-browser-card-missing",
+      "proof": "static + runtime",
+      "severity": "user-visible order/content mismatch",
+      "summary": "Start guide fixed cards are Workspace files -> New terminal -> More tools; Browser order-30 card is absent despite existing locale copy and a Browser row in the separate Rust web shell."
+    },
+    {
+      "classification": "residual",
+      "id": "D2-shortcut-chip-hardcoded-web-binding",
+      "proof": "static + runtime",
+      "severity": "user-visible incorrect shortcut",
+      "summary": "Workspace files chip is hardcoded \u2325\u2318P on macOS rather than live shortcut catalog desktop default \u2318P."
+    },
+    {
+      "classification": "residual",
+      "id": "D3-unsafe-overflow-centering",
+      "proof": "static",
+      "severity": "overflow geometry mismatch",
+      "summary": "Guide uses plain justify_center at main.rs:16174 rather than oracle safe center."
+    },
+    {
+      "classification": "residual",
+      "id": "D4-existing-files-page-leaves-guide-open",
+      "proof": "static control flow",
+      "severity": "navigation state mismatch",
+      "summary": "open_dock_page returns early for an existing Files/Browser page at main.rs:13903 before guide-close logic at main.rs:13917."
+    }
+  ],
+  "fixed_or_passing_scope": [
+    "Workspace files localized copy comes from files guide.title/guide.description",
+    "New terminal card directly follows files as order-20 entry (subject to missing upstream Browser ordering)",
+    "card numeric geometry chain matches oracle for the cards that exist",
+    "column gap/padding/scrolling/hero/trailing-lift numerics match oracle except safe-centering defect"
+  ],
+  "generated_at": "2026-11-29T12:30:48Z",
+  "lane": "right-sidebar-start-cards-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "prior_fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "prior_fleet54_candidate": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "runtime_confirmation": {
+    "browser_card_visible": false,
+    "cards_visible_in_order": [
+      "Workspace files",
+      "New terminal",
+      "More tools"
+    ],
+    "notes": "The first-run Preview Notice overlays the left side of the card column, but the card capsules, vertical order, right-side shortcut chips, and direct New-terminal\u2192More-tools adjacency remain visible. Exactly three card capsules appear; no fourth Browser capsule appears between New terminal and More tools. The files chip visibly contains option, command, P.",
+    "workspace_files_chip_visible": "\u2325 \u2318 P"
+  },
+  "runtime_screenshots": {
+    "cards_zoom": "runtime/11-cards-zoom.png",
+    "files_chip_zoom": "runtime/11-files-chip-zoom.png",
+    "start_guide": "runtime/11-start-guide.png"
+  },
+  "runtime_times": {
+    "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "binary_verified_at": "2026-11-29T12:25:19Z",
+    "launch_at": "2026-11-29T12:25:19Z",
+    "lock_acquired_at": "2026-11-29T12:25:19Z",
+    "lock_released_at": "2026-11-29T12:26:09Z",
+    "screenshot_at": "2026-11-29T12:26:06Z"
+  },
+  "static_proof": {
+    "browser_card_id_present": false,
+    "browser_guide_copy_reference_in_guide_composition": false,
+    "browser_guide_copy_reference_note": "The composition contains the string browser only in More-menu action dispatch (id.starts_with(\"browser:\")); it contains no Browser fixed card, browser guide.title call, browser guide.description call, or browser artwork.",
+    "browser_locale_copy_exists": true,
+    "browser_locale_lines": [
+      48,
+      49
+    ],
+    "candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "fixed_card_ids_in_source_order": [
+      {
+        "id": "guide-entry-files-workspace",
+        "line": 16387
+      },
+      {
+        "id": "terminal-guide-entry",
+        "line": 16446
+      },
+      {
+        "id": "guide-entry-more-tools",
+        "line": 16478
+      }
+    ],
+    "fixed_card_order_mechanical": [
+      "guide-entry-files-workspace",
+      "terminal-guide-entry",
+      "guide-entry-more-tools"
+    ],
+    "generated_at": "2026-11-29T12:30:05Z",
+    "geometry_checks": {
+      "card_border_half_count_at_least_3": true,
+      "card_gap_14_count_at_least_3": true,
+      "card_max_w_full_count_at_least_3": true,
+      "card_min_h_56_count_at_least_3": true,
+      "card_padding_14_20_count_at_least_3": true,
+      "card_width_380_count_at_least_3": true,
+      "guide_column_gap_14": true,
+      "guide_horizontal_padding_24": true,
+      "guide_overflow_y_scroll": true,
+      "guide_vertical_padding_14": true,
+      "hero_56": true,
+      "hero_margin_bottom_16": true,
+      "icon_box_26_count_at_least_3": true,
+      "plain_centering_present": true,
+      "safe_centering_present": false,
+      "trailing_lift_10_percent": true
+    },
+    "geometry_lines": {
+      ".border(px(0.5))": 16398,
+      ".gap(px(14.0))": 16175,
+      ".mb(px(16.0))": 16185,
+      ".min_h(px(56.0))": 16393,
+      ".overflow_y_scroll()": 16179,
+      ".px(px(20.0))": 16394,
+      ".px(px(24.0))": 16176,
+      ".py(px(14.0))": 16177,
+      ".w(px(26.0))": 16411,
+      ".w(px(380.0))": 16391,
+      ".w(px(56.0))": 16183
+    },
+    "guide_centering": {
+      "oracle_requires_safe_center": true,
+      "plain_justify_center_line": 16174
+    },
+    "hardcoded_files_shortcut": {
+      "macos_vector_line": 16377,
+      "non_macos_vector_line": 16379,
+      "render_line": 16441,
+      "uses_live_shortcut_catalog": false
+    },
+    "more_menu": {
+      "empty_entries_line": 16530,
+      "entries_literal_empty": true
+    },
+    "native_app_togglefiles_keybinding_lines": [
+      21178
+    ],
+    "open_dock_page": {
+      "existing_return_line": 13903,
+      "function_line": 13891,
+      "guide_close_line": 13917
+    },
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "oracle_required_fixed_order": [
+      "files workspace order 10",
+      "terminal new order 20",
+      "browser new order 30",
+      "then More tools after visible entries"
+    ],
+    "prior_fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+    "prior_fleet54_candidate": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "regions": {
+      "guide_composition": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 19109,
+          "sha256": "387c60f642063b6981a73f07518fcca53519647330d29c2bdc9547312fcc094e",
+          "start_line": 16218
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 19185,
+          "sha256": "9f40609663f4c33cd75e9ee892ccf2738cccd64585d42aeaa7d49340707dd8d3",
+          "start_line": 16182
+        },
+        "973e20525b92dc7cd03d9f693c4dac30531dc9eb": {
+          "bytes": 19109,
+          "sha256": "387c60f642063b6981a73f07518fcca53519647330d29c2bdc9547312fcc094e",
+          "start_line": 16169
+        },
+        "candidate_equals_fleet45": false,
+        "candidate_equals_fleet54": true
+      },
+      "more_menu_empty_entries": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 2255,
+          "sha256": "4876ed80c56102b414b16d2884fb2b1fc5a6b5b58195bd5b163e0cbfc923975f",
+          "start_line": 16579
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 2255,
+          "sha256": "4876ed80c56102b414b16d2884fb2b1fc5a6b5b58195bd5b163e0cbfc923975f",
+          "start_line": 16546
+        },
+        "973e20525b92dc7cd03d9f693c4dac30531dc9eb": {
+          "bytes": 2255,
+          "sha256": "4876ed80c56102b414b16d2884fb2b1fc5a6b5b58195bd5b163e0cbfc923975f",
+          "start_line": 16530
+        },
+        "candidate_equals_fleet45": true,
+        "candidate_equals_fleet54": true
+      },
+      "open_dock_page": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 1342,
+          "sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+          "start_line": 13940
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 1342,
+          "sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+          "start_line": 13902
+        },
+        "973e20525b92dc7cd03d9f693c4dac30531dc9eb": {
+          "bytes": 1342,
+          "sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+          "start_line": 13891
+        },
+        "candidate_equals_fleet45": true,
+        "candidate_equals_fleet54": true
+      },
+      "post_more_tail": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 109,
+          "sha256": "2ec62b80ff2edcc8960f43e8651e13a53655c604240f4de1245983818817d546",
+          "start_line": 16649
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 109,
+          "sha256": "2ec62b80ff2edcc8960f43e8651e13a53655c604240f4de1245983818817d546",
+          "start_line": 16616
+        },
+        "973e20525b92dc7cd03d9f693c4dac30531dc9eb": {
+          "bytes": 109,
+          "sha256": "2ec62b80ff2edcc8960f43e8651e13a53655c604240f4de1245983818817d546",
+          "start_line": 16600
+        },
+        "candidate_equals_fleet45": true,
+        "candidate_equals_fleet54": true
+      }
+    },
+    "source_method": "git show exact immutable commits; mutable gpui checkout was not used for candidate facts",
+    "workspace_files_shortcut_defaults_lines": [
+      46,
+      51
+    ]
+  },
+  "status": "fail",
+  "summary": "FAIL: exact candidate 973e2052 still shows/composes only Workspace files, New terminal, More tools; Browser card remains missing, files shortcut remains hardcoded \u2325\u2318P, guide centering remains unsafe, and existing-page reveal still bypasses guide close. All four fleet45/fleet54 defects are residual; no new scoped defect found."
+}

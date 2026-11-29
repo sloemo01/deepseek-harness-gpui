@@ -1,0 +1,5 @@
+db9ea6ec2 Apply desktop model provider settings live
+95c3088ab Deliver desktop user questions through the live profile event broker
+f1de73378 Connect browser plugin controls to the native manager
+c93f21e4a Show configured DeepSeek models in browser settings
+45a2dd37e Apply live desktop permission presets through the profile command runtime

@@ -1,0 +1,25 @@
+verification_time=2026-11-29T12:19:15Z
+$ git -C /Users/devin/dsh-central-baea rev-parse HEAD
+973e20525b92dc7cd03d9f693c4dac30531dc9eb
+$ git status --short
+$ git diff --quiet 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/cli/src/profile_resolution.rs rust/apps/cli/src/legacy-payload-materializer.mjs
+diff_rc=0
+$ git diff --name-status 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/cli rust/crates rust/migration/validation | head -120
+M	rust/crates/api/gateway/src/gateway.rs
+M	rust/crates/api/gateway/src/units/u001/host_events.rs
+M	rust/crates/api/settings-controller/src/units/u006b/settings_service.rs
+M	rust/crates/boot/app-boot/src/units/u093a/factories.rs
+M	rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+M	rust/crates/client/ui-chat/Cargo.toml
+M	rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+M	rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+M	rust/crates/client/ui-user-questions/src/units/u123b/view.rs
+M	rust/crates/client/ui-user-questions/src/units/u123c/reply.rs
+M	rust/crates/client/web/src/browser_app.rs
+M	rust/crates/client/web/src/browser_shell.css
+M	rust/crates/client/web/src/shell_copy.json
+M	rust/crates/cordis/src/lib.rs
+M	rust/crates/interaction/commands/src/units/u007c/runtime.rs
+M	rust/crates/llm/llm-deepseek/src/units/u087b/host.rs
+M	rust/crates/llm/llm/src/units/u085c/runtime.rs
+M	rust/crates/vendor/loader/src/units/u101b/activation.rs

@@ -1,0 +1,52 @@
+## exact candidate dependency/reference proof: native fs search crate has no non-self Rust consumer
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/fs/tool-fs-search/Cargo.toml:2:name = "dsh-fs-tool-fs-search"
+
+## exact candidate execute_glob/execute_grep references
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660:pub fn execute_glob(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692:pub fn execute_grep(
+
+## exact candidate subprocess/spillStore/working-directory/access terms in worker and bridge seams
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/cordis/src/js_bridge/node_worker.rs:1://! Isolated Node.js subprocess backend for [`JsBridge`].
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/cordis/src/js_bridge/node_worker.rs:609:        "node-subprocess-v1"
+
+## exact candidate mirrored handler events
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:907:    const QUESTION_EVENT: &str = "user-questions/request";
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:909:        .shared_waterfall::<WaterfallCall, Result<Option<Value>, HostWaterfallError>>(QUESTION_EVENT);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:910:    tools.install_mirrored_event_handler(Arc::new(move |agent, signal, event, request| {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:914:            if event != QUESTION_EVENT {
+
+## exact candidate mirror hard-coded None fields
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/core/tools/src/units/u022a/js_mirror.rs:305:                presentation_meta: None,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/core/tools/src/units/u022a/js_mirror.rs:310:            is_concurrency_safe: None,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/core/tools/src/units/u022a/js_mirror.rs:311:            present_call: None,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/core/tools/src/units/u022a/js_mirror.rs:312:            present_result: None,
+
+## exact candidate search-card interaction terms in GPUI render
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:16:/// Result rows retained in a Chat card before its middle collapses.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:18:/// Terminal output lines retained in a Chat card before its middle collapses.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:846:    pub copy: String,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:849:    pub collapse_aria: String,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:850:    pub collapse: String,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:853:/// Build static TerminalBlock display copy from the conversation locale seat.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:860:        copy: tr(t, "copy"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:863:        collapse_aria: tr(t, "terminal.collapseAria"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:864:        collapse: tr(t, "collapse"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:879:/// Semantic terminal command copy.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:896:    pub copy: TerminalCopy,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:907:/// Resolve locale-owned `terminal_send` copy while preserving shell commands verbatim.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:912:    match &model.copy {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:966:fn collapse_path_body(body: &str, rooted: bool, separator: char) -> String {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1000:                let collapsed = collapse_path_body(tail, true, '\\');
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1001:                return if collapsed.is_empty() {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1004:                    format!("{root}\\{collapsed}")
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1020:    let body = collapse_path_body(&path[drive.len()..], rooted || !drive.is_empty(), separator);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1218:    let copy = match &call {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1249:            copy,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1268:                copy,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1287:        copy,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/render.rs:60:    pub expanded: bool,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/render.rs:1163:    let expandable = model.state != ToolRowState::Preparing
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/render.rs:1165:    let open = model.expanded && expandable;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/render.rs:1173:                    .and_then(|details| details.expanded_summary.clone())
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/render.rs:1224:            .child(if open && expandable {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-tool/src/units/u127a/render.rs:1402:    if expandable {

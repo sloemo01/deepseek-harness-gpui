@@ -1,0 +1,290 @@
+{
+  "generated_at": "2026-11-29T12:21:20.055446Z",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "overall": "fail",
+  "defect_failures": 15,
+  "blocked_checks": 1,
+  "rows": [
+    {
+      "item": "D1",
+      "area": "Non-ASCII and IME search input is rejected by a byte-length key gate",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:218-250"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:363-374"
+      ]
+    },
+    {
+      "item": "D2",
+      "area": "Empty-search filter explanations never reach the integrated UI",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9716-9781",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:771-806",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs:240-242"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:120-140",
+        "packages/client/ui-sidebar-files/src/client/face.ts:520-538"
+      ]
+    },
+    {
+      "item": "D3",
+      "area": "Incomplete search is folded into truncation and never surfaced distinctly",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:615-622",
+        "rust/apps/dsh-gpui/src/main.rs:9757-9781",
+        "rust/apps/dsh-gpui/src/main.rs:9985-10035"
+      ],
+      "oracle_refs": [
+        "packages/api/workspace-files/src/search.ts:116-120",
+        "packages/client/ui-sidebar-files/src/client/face.ts:535-537",
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:136-140"
+      ]
+    },
+    {
+      "item": "D4",
+      "area": "No localized integrated search failure surface or retry; raw backend error is rendered",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:10019-10025",
+        "rust/apps/dsh-gpui/src/main.rs:16102-16110",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:743-769"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:151-160"
+      ]
+    },
+    {
+      "item": "D5",
+      "area": "Hardcoded English workspace-files copy remains in active UI",
+      "status": "fail",
+      "classification": "residual-changed",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13927",
+        "rust/apps/dsh-gpui/src/main.rs:9844-9848"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/definition.tsx:24-32"
+      ]
+    },
+    {
+      "item": "D6",
+      "area": "Per-directory loading/failure/truncation notes are absent in integration",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:932-999",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs:213-224",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:486-516"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:276-299",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:89-120"
+      ]
+    },
+    {
+      "item": "D7",
+      "area": "noWorkspace state is absent",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11101-11158",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FilesBody.tsx:60-72"
+      ]
+    },
+    {
+      "item": "D8",
+      "area": "Search result-count semantics diverge by excluding matched directories",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:686-690",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:990-1000",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:623-663"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/face.ts:532-538"
+      ]
+    },
+    {
+      "item": "D9",
+      "area": "Locale fallback chain and interpolation semantics diverge",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs:947-980"
+      ],
+      "oracle_refs": [
+        "packages/client/locale/src/client/index.ts:156-164",
+        "packages/client/locale/src/client/index.ts:470-478",
+        "packages/client/locale/src/client/index.ts:583-585"
+      ]
+    },
+    {
+      "item": "D10",
+      "area": "Nested row hover/selection fill geometry is wrong",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:842-860"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:219-238",
+        "packages/client/ui-sidebar-files/src/client/FileTree.module.css:1-12"
+      ]
+    },
+    {
+      "item": "D11",
+      "area": "Sibling ordering is not oracle Unicode natural collation",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:64-112"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:141"
+      ]
+    },
+    {
+      "item": "D12",
+      "area": "Backend search semantics are not the oracle ripgrep contract",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:38-40",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:426-441",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:518-564",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:576-622"
+      ],
+      "oracle_refs": [
+        "packages/api/workspace-files/src/search.ts:72-120",
+        "packages/api/workspace-files/src/index.ts:218-229"
+      ]
+    },
+    {
+      "item": "D13",
+      "area": "Search-pending status is never wired",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:691-714",
+        "rust/apps/dsh-gpui/src/main.rs:9985-10035"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:394-403",
+        "packages/client/ui-sidebar-files/src/client/store.ts:446-457"
+      ]
+    },
+    {
+      "item": "D14",
+      "area": "Unicode case-expansion highlight ranges can mis-highlight or panic",
+      "status": "fail",
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:114-132",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:899-929"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/search-tree.ts:64-74"
+      ]
+    },
+    {
+      "item": "D15",
+      "area": "Refresh loading replaces settled rows; polling trigger remains fixed",
+      "status": "fail",
+      "classification": "residual-changed",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9880-9932",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:741-742",
+        "rust/apps/dsh-gpui/src/main.rs:9784-9786"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/store.ts:75-85",
+        "packages/client/ui-sidebar-files/src/client/store.ts:326-336",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:89-92"
+      ]
+    },
+    {
+      "item": "P7",
+      "area": "two-second polling trigger",
+      "status": "pass-stale-prior-evidence",
+      "classification": "pass",
+      "evidence": "no periodic two-second polling trigger found; watch/manual refresh residual remains D15; integration-wiring-scan.json"
+    },
+    {
+      "item": "P6",
+      "area": "legacy mutation menu literals",
+      "status": "pass-stale-prior-evidence",
+      "classification": "pass",
+      "evidence": "no New file/New folder/Rename/Delete active-menu literals found; integration-wiring-scan.json"
+    },
+    {
+      "item": "P5",
+      "area": "ASCII numeric ordering narrow portion",
+      "status": "pass",
+      "classification": "pass",
+      "evidence": "file2 sorts before file10 in candidate transcription; unicode-order-highlight-probe.json"
+    },
+    {
+      "item": "P4",
+      "area": "renderable raw keys",
+      "status": "pass",
+      "classification": "pass",
+      "evidence": "zero missing dictionary keys for direct/dynamic renderable search keys; raw fallback unreachable for currently renderable keys; rendered-key-scan.json"
+    },
+    {
+      "item": "P3",
+      "area": "sidebarFiles dictionary parity",
+      "status": "pass",
+      "classification": "pass",
+      "evidence": "8 locales x 53 keys; 424 oracle entries and 424 Rust entries; zero diffs; sidebar-files-locale-diff.json"
+    },
+    {
+      "item": "P2",
+      "area": "binary manifest freshness",
+      "status": "pass",
+      "classification": "pass",
+      "evidence": "manifest candidate exact; dsh and dsh-gpui sha256/size match manifest; binary-verification.txt; logs/runtime-preflight.json"
+    },
+    {
+      "item": "P1",
+      "area": "exact candidate source method",
+      "status": "pass",
+      "classification": "pass",
+      "evidence": "7 relevant files materialized with git show at 973e2052; mutable HEAD 57a22bc not used; source-identity.json"
+    },
+    {
+      "item": "R1",
+      "area": "runtime GUI interaction",
+      "status": "blocked",
+      "classification": "blocked",
+      "evidence": "serialized runtime lock owned by live memory-base-light pid 48601 at prelaunch check; no process launched, no screenshots; runtime-lock-status.txt; logs/runtime-results.json"
+    }
+  ]
+}

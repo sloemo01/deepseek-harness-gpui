@@ -1,0 +1,41 @@
+  3660	            .collect::<serde_json::Map<_, _>>();
+  3661	        Ok(Value::Object(object))
+  3662	    }
+  3663	
+  3664	    match method {
+  3665	        "settings/describe"
+  3666	        | "settings/openSettingsDocument"
+  3667	        | "llm/listProviders"
+  3668	        | "llm/listConfigurableProviders"
+  3669	        | "session/modelCatalog"
+  3670	        | "agentPresets/list"
+  3671	        | "pluginManager/listBundles"
+  3672	        | "permissionPresets/catalog" => {
+  3673	            if args.is_empty() {
+  3674	                Ok(json!({}))
+  3675	            } else {
+  3676	                Err(HostRpcError::transport(format!(
+  3677	                    "invalid positional call for {method}: expected 0 argument(s), got {}",
+  3678	                    args.len()
+  3679	                )))
+  3680	            }
+  3681	        }
+  3682	        "settings/mutate" => named(method, args, &["ns", "ops", "expectedRevision"]),
+  3683	        "settings/update" => named(method, args, &["ns", "patch", "expectedRevision"]),
+  3684	        "settings/replace" => named(method, args, &["ns", "section", "expectedRevision"]),
+  3685	        "credentials/describe" => named(method, args, &["refs"]),
+  3686	        "credentials/set" => named(method, args, &["ref", "value"]),
+  3687	        "credentials/unset" => named(method, args, &["ref"]),
+  3688	        "llm/discoverModels" => named(method, args, &["settingsNs", "request"]),
+  3689	        "productAnalytics/report" => named(method, args, &["event"]),
+  3690	        "permissionPresets/set" => named(method, args, &["request"]),
+  3691	        _ if args.is_empty() => Ok(json!({})),
+  3692	        _ => Err(HostRpcError::transport(format!(
+  3693	            "invalid positional call for {method}: no wire-name projection is registered"
+  3694	        ))),
+  3695	    }
+  3696	}
+  3697	
+  3698	pub(crate) async fn host_rpc_typed(
+  3699	    http: &reqwest::Client,
+  3700	    backend: &Arc<BackendController<ProcessBackend>>,

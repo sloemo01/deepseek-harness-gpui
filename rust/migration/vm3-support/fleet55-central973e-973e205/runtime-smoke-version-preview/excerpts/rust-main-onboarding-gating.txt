@@ -1,0 +1,18 @@
+8793:         let sessions = self.runtime.read(cx).sessions.clone();
+8794:         let onboarding_active = sessions.as_ref().is_some_and(|sessions| {
+8795:             let list = sessions.list_snapshot();
+8796:             let main = list
+8797:                 .by_id
+8798:                 .values()
+8799:                 .find(|summary| summary.retained_by.get("mainView").copied().unwrap_or(0) > 0);
+8800:             settings_shell::blank_hero_onboarding_active(
+8801:                 list.phase == api::SessionListPhase::Ready,
+8802:                 main.map(|summary| summary.blank),
+8803:             )
+8804:         });
+8805:         let steps = self.settings_onboarding_registry.steps();
+8806:         let step = self
+8807:             .settings_state
+8808:             .coordinate_onboarding(&steps, onboarding_active)
+8809:             .map(|step| {
+8810:                 (

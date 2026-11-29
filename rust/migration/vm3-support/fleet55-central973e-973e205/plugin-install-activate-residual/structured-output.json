@@ -1,0 +1,9 @@
+{
+  "lane": "plugin-install-activate-residual",
+  "status": "fail",
+  "summary": "18 residual defects at exact candidate 973e2052. Shipped OPTIONAL_BUNDLES eligibility is partially fixed and exact arrays match the oracle, but ON_DEMAND_BUNDLES are incorrectly reported optional (PIM-012); Discover composition, install logs/progress/cancel, target resolution, registry classification/update prechecks, HMR, management guards, validation, configuration visibility, and package-resolution publication remain defective. Runtime endpoint validation was blocked by the shared lock; binaries matched the exact fresh manifest and no lane process launched.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/plugin-install-activate-residual",
+  "defect_count": 18,
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "binary_built_at": ""
+}

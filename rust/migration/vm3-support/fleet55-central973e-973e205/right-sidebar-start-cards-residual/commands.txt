@@ -1,0 +1,22 @@
+# Exact command record (fleet55 right-sidebar-start-cards-residual)
+
+All candidate facts use immutable `git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:path`; no product files were edited and no branches were switched.
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs | rg -n 'guide-entry|terminal-guide|Browser|workspace_files_shortcut|menu_entries|open_dock_page|justify_center|vec!\["⌥"|guide.title|Browse web'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'guide-entry-browser\|browser:.*guide\|guide\.title.*Browser\|right_unpinned_guide_entries' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- 'rust/**'
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs | rg -n 'ToggleFiles|workspace-files|KeyP|secondary-shift-f'
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162b/plugin.rs | sed -n '35,90p'
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/static_validate.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/runtime_validate.py
+```
+
+Oracle references were read from `/Users/devin/repos/deepseek-harness` at commit `4b399c39a6d1479cd84ca591b4d7c88e24d38a96` and copied into `oracle-numbered-excerpts.txt` by `static_validate.py`.

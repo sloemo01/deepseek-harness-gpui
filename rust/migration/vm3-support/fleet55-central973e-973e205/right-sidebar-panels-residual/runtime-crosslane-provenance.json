@@ -1,0 +1,47 @@
+{
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "entries": [
+    {
+      "bytes": 1449032,
+      "copied_from": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/runtime/11-start-guide.png",
+      "file": "screenshots/crosslane-11-start-guide.png",
+      "provenance": "sibling lane right-sidebar-start-cards-residual serialized exact-candidate runtime; lock acquired 2026-11-29T12:25:19Z, screenshot 2026-11-29T12:26:06/08Z, binary sha256 verified against fleet55 manifest",
+      "sha256": "d67089507122747a0533aea23fbbcad52343a7960889483864085bd10c949f3c"
+    },
+    {
+      "bytes": 86847,
+      "copied_from": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/runtime/11-cards-zoom.png",
+      "file": "screenshots/crosslane-11-cards-zoom.png",
+      "provenance": "sibling lane right-sidebar-start-cards-residual serialized exact-candidate runtime; lock acquired 2026-11-29T12:25:19Z, screenshot 2026-11-29T12:26:06/08Z, binary sha256 verified against fleet55 manifest",
+      "sha256": "b7b2e9e56c87eb6289cffffcf6a155b33c9e9fbf6bf486b6a6e7aa66cedb46a1"
+    },
+    {
+      "bytes": 14692,
+      "copied_from": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/runtime/11-files-chip-zoom.png",
+      "file": "screenshots/crosslane-11-files-chip-zoom.png",
+      "provenance": "sibling lane right-sidebar-start-cards-residual serialized exact-candidate runtime; lock acquired 2026-11-29T12:25:19Z, screenshot 2026-11-29T12:26:06/08Z, binary sha256 verified against fleet55 manifest",
+      "sha256": "ae0bd1880da011c9d68d1619424a588c5069f9b6c1da3c3526e1bc9997317f8f"
+    },
+    {
+      "bytes": 1448842,
+      "copied_from": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/runtime/12-more-click.png",
+      "file": "screenshots/crosslane-12-more-click.png",
+      "provenance": "sibling lane right-sidebar-start-cards-residual serialized exact-candidate runtime; lock acquired 2026-11-29T12:25:19Z, screenshot 2026-11-29T12:26:06/08Z, binary sha256 verified against fleet55 manifest",
+      "sha256": "754be015e36b9fac91b439c553be5319b252a2c43c5ddcd617e5ab05d24ddb9b"
+    },
+    {
+      "bytes": 44723,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "derived_from": "screenshots/crosslane-11-start-guide.png",
+      "file": "screenshots/crosslane-11a-start-guide-right576.png",
+      "provenance": "crop generated in this lane from sibling exact-candidate serialized runtime screenshot; x=x+width-576 for x=160,width=1280",
+      "sha256": "4c7a0039a776166b5df8c84df1f76856505233bf8cabd3bcb0e4c68c3f787228"
+    }
+  ],
+  "generated_at": "2026-11-29T12:29:31Z"
+}

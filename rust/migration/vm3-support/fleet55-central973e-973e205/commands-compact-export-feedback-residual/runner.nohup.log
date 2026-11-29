@@ -1,0 +1,7 @@
+waiter started 2026-11-29T12:23:21Z pid=91694
+waiter started 2026-11-29T12:25:06Z pid=25850
+waiter started 2026-11-29T12:30:40Z pid=24603
+lock acquired 2026-11-29T12:32:07Z pid=24603
+validator exited 2026-11-29T12:32:09Z rc=2
+runner cleanup 2026-11-29T12:32:09Z rc=2 pid=24603
+lock released 2026-11-29T12:32:09Z pid=24603

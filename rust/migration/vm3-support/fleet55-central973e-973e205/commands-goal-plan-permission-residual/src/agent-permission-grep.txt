@@ -1,0 +1,71 @@
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:1871:struct LiveSlashCommandAgent {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:1876:impl CommandAgent for LiveSlashCommandAgent {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2923:            Arc::new(LiveSlashCommandAgent { agent, preset }),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u002/composition.rs:190:impl CommandAgentResolver for ClaimingCommandResolver {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u002/live.rs:141:impl CommandAgentFacade for LiveAgentFacade {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u002/live.rs:1179:impl CommandAgentResolver for LiveAgentHost {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:39:impl CommandAgent for TestAgent {
+---
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/permission_plane.rs:141:            .ok_or_else(|| std::io::Error::other("permission command target is not live"))?;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/permission_plane.rs:147:                .handle_permission_command(&session, &invocation.raw_input, |policy| {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/lib.rs:1://! Rust migration crate for `packages/goal/command-goal`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:3://! Ported from `packages/goal/command-goal/src/index.ts`. The parse grammar,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:290:pub fn parse_goal_command(raw_input: &str) -> GoalCommand {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:423:    let command = parse_goal_command(&invocation.raw_input);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:629:        assert_eq!(parse_goal_command(""), GoalCommand::Show);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:630:        assert_eq!(parse_goal_command("  \n "), GoalCommand::Show);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:631:        assert_eq!(parse_goal_command("clear"), GoalCommand::Clear);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:632:        assert_eq!(parse_goal_command(" CLEAR "), GoalCommand::Clear);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:633:        assert_eq!(parse_goal_command("pause"), GoalCommand::Pause);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:634:        assert_eq!(parse_goal_command("RESUME"), GoalCommand::Resume);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:635:        assert_eq!(parse_goal_command("edit"), GoalCommand::InvalidEdit);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:636:        assert_eq!(parse_goal_command(" Edit\t"), GoalCommand::InvalidEdit);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:639:            parse_goal_command(" pause everything only after verification"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:645:            parse_goal_command("clearly finish it"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:651:            parse_goal_command("EDIT\n  second  "),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:657:            parse_goal_command("edit\ttabbed"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:664:            parse_goal_command("editorial review"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/builtin.rs:36:            Self::Plan => "@deepseek-ai/dsh-plan-mode",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/builtin.rs:131:        let descriptors = vec![descriptor(Some("@deepseek-ai/dsh-plan-mode"), "plan")];
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/builtin.rs:141:        let descriptors = vec![descriptor(Some("@deepseek-ai/dsh-plan-mode"), "plan")];
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/mod.rs:17://!   (`set`, the `set` Remote, the `/permission` command handler), the Auto
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/mod.rs:27://! [`service::PermissionPresetService::handle_permission_command`] under the
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service.rs:9://! Session projection; the write side ships as the `/permission` command and
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service.rs:216:/// The result of a `/permission` command execution — the oracle's settlement
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service.rs:629:    /// The `/permission` command handler. `raw_input` is everything after the
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633:    pub fn handle_permission_command(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:795:        .handle_permission_command(session.as_ref(), "", |_| {})
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:813:        .handle_permission_command(session.as_ref(), " yolo", |_| {})
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:835:        .handle_permission_command(session.as_ref(), "danger-full-access", |policy| {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/types.rs:174:/// The `/permission` command's stable definition id, branded in the oracle.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/types.rs:176:/// The `/permission` command name.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/types.rs:178:/// The `/permission` command description.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/types.rs:181:/// The `/permission` command input hint.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/Cargo.toml:2:name = "dsh-plan-plan-mode"
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/lib.rs:1://! Rust migration crate for `packages/plan/plan-mode`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/README.md:1:# Unit `u032b` — `dsh-plan-plan-mode`
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/README.md:3:Rust migration of `packages/plan/plan-mode/src/index.ts`, `types.ts`, `client.ts`, and `error.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/README.md:21:  variants preserve the oracle's tool-args, context-unavailable, plan-mode, user-question, cancellation, and
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/README.md:42:`cargo test -p dsh-plan-plan-mode` covers projection edge cases, exact copy, boundary retry semantics, prompt
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:39:pub const PLAN_COMMAND_DEFINITION_ID: &str = "@deepseek-ai/dsh-plan-mode";
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:79:/// Register the two dynamic plan-mode prompt sections with the production
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:517:            "Plan mode is active. Follow the plan-mode instructions.".to_owned()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:519:            "Plan mode is inactive. The plan-mode instructions no longer apply.".to_owned()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:639:                "the plan-mode service was reloaded while the plan was under review; present the plan again",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/error.rs:1://! Typed plan-mode failures, ported from `packages/plan/plan-mode/src/error.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/error.rs:8:/// Every machine-routable plan-mode failure.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/error.rs:14:    /// The plan-mode service was reloaded during the review; present the plan again.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/error.rs:37:/// Typed plan-mode failure; `code` is one [`PlanModeErrorCode`].
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:1://! Migration unit `u032b` for `packages/plan/plan-mode`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:3://! Implements the plan projection's durable fold and wire view, exact plan-mode
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:1://! Behavior tests for the plan-mode migration unit.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:288:            "kind":"plan-mode",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:372:        "Plan mode is active. Follow the plan-mode instructions."
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:518:        panic!("expected typed plan-mode failure")
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:662:            "plan-mode"
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:688:                        "Plan mode is active. Follow the plan-mode instructions.".to_owned()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:722:            "The following instructions apply only while plan mode is active.\n\nplan policy\n\nPlan mode is active. Follow the plan-mode instructions."
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/types.rs:1://! Pure plan-domain types, ported from `packages/plan/plan-mode/src/types.ts`
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/types.rs:166:    /// A plan-mode transition notice; `form` is `notice` and `summary` repeats
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/types.rs:167:    /// the one-sentence text, matching the TypeScript `plan-mode` source.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/plan/plan-mode/src/units/u032b/types.rs:168:    #[serde(rename = "plan-mode")]

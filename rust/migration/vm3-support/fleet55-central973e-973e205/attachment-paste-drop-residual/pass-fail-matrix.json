@@ -1,0 +1,94 @@
+{
+  "generated_at": "2026-11-29T12:26:26.383611Z",
+  "candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "checks": [
+    {
+      "check": "paste.image.focused-composer",
+      "oracle_expected": "image/file payload enters intake and chip appears",
+      "result": "fail",
+      "defects": [
+        "AP-1"
+      ]
+    },
+    {
+      "check": "paste.file.focused-composer",
+      "oracle_expected": "clipboard file enters intake and chip/reference appears",
+      "result": "fail",
+      "defects": [
+        "AP-1"
+      ]
+    },
+    {
+      "check": "paste.document-route",
+      "oracle_expected": "non-editable paste routes to main/most-recent accepting composer",
+      "result": "fail",
+      "defects": [
+        "AP-2"
+      ]
+    },
+    {
+      "check": "drop.document-overlay",
+      "oracle_expected": "document-wide drag recognition and accept/blocked overlay",
+      "result": "fail",
+      "defects": [
+        "AP-3"
+      ]
+    },
+    {
+      "check": "drop.path-classification",
+      "oracle_expected": "host path file/folder references; directories visible or refused",
+      "result": "fail",
+      "defects": [
+        "AP-4"
+      ]
+    },
+    {
+      "check": "chip.refusal-pinning",
+      "oracle_expected": "refusal explanation click/tap pins open",
+      "result": "fail",
+      "defects": [
+        "AP-5"
+      ]
+    },
+    {
+      "check": "dedup.integrity-durability",
+      "oracle_expected": "digest-verified immutable durable object dedup",
+      "result": "fail",
+      "defects": [
+        "AP-6"
+      ]
+    },
+    {
+      "check": "chip.rail-horizontal-wheel",
+      "oracle_expected": "pure horizontal pan remains native at rail edge",
+      "result": "fail",
+      "defects": [
+        "AP-7"
+      ]
+    },
+    {
+      "check": "drop.machine-busy-gate",
+      "oracle_expected": "drop refuses while input machine busy/upload denied",
+      "result": "fail",
+      "defects": [
+        "AP-8"
+      ]
+    },
+    {
+      "check": "failure.typed-reason-copy",
+      "oracle_expected": "typed refusal nonretryable, localized copy, uploadFailed ordinary failure",
+      "result": "fail",
+      "defects": [
+        "AP-9"
+      ]
+    },
+    {
+      "check": "submit.echo-durable-ref",
+      "oracle_expected": "echo carries durable returned FileAttachmentRef not transient receipt id",
+      "result": "fail",
+      "defects": [
+        "AP-10"
+      ]
+    }
+  ]
+}

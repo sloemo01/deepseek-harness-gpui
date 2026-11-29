@@ -1,0 +1,33 @@
+{
+  "manifest_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "dsh_sha256_match": true,
+  "dsh_gpui_sha256_match": true,
+  "launch_time": null,
+  "screenshot_time": null,
+  "lock": "/tmp/dsh55-runtime-lock",
+  "lock_acquired": false,
+  "lock_attempts": [
+    {
+      "before": "2026-11-29T12:17:04Z",
+      "owner": "bash-jobs-lifecycle-residual",
+      "pid": 40072
+    },
+    {
+      "at": "2026-11-29T12:22:40Z",
+      "owner": "prompt-error-cancel-surface",
+      "pid": 42632
+    },
+    {
+      "at": "2026-11-29T12:25:10Z",
+      "owner": "plugin-invoke-registry-residual",
+      "pid": 64714
+    },
+    {
+      "at": "2026-11-29T12:27:30Z",
+      "owner": "memory-payload-node-attribution",
+      "pid": 37017
+    }
+  ],
+  "note": "No product process launched and no lock stolen. Static exact-candidate evidence is conclusive for absent/unwired behavior and behavior-preserving residual code. Runtime interaction is marked blocked by serialization, not validated by stale binaries."
+}

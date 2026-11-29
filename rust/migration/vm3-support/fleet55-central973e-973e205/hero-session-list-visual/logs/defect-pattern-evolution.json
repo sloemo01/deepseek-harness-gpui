@@ -1,0 +1,90 @@
+{
+  "generated_at": "2026-11-29T12:23:56.431000Z",
+  "method": "exact git show pattern checks in rust/apps/dsh-gpui/src/main.rs and rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+  "patterns": {
+    "context_menu_escape_absent": {
+      "candidate": true,
+      "classification_vs_fleet45": "residual_newly_identified_in_fleet54_still_residual",
+      "fleet45": true,
+      "fleet53": true,
+      "fleet54": true
+    },
+    "context_menus_independent_no_replacement": {
+      "candidate": true,
+      "classification_vs_fleet45": "residual_newly_identified_in_fleet54_still_residual",
+      "fleet45": true,
+      "fleet53": true,
+      "fleet54": true
+    },
+    "loading10": {
+      "candidate": true,
+      "classification_vs_fleet45": "residual",
+      "fleet45": true,
+      "fleet53": true,
+      "fleet54": true
+    },
+    "more16": {
+      "candidate": true,
+      "classification_vs_fleet45": "residual",
+      "fleet45": true,
+      "fleet53": true,
+      "fleet54": true
+    },
+    "preset_outside_row": {
+      "candidate": true,
+      "classification_vs_fleet45": "residual",
+      "fleet45": true,
+      "fleet53": true,
+      "fleet54": true
+    },
+    "ring_inset_padding": {
+      "candidate": true,
+      "classification_vs_fleet45": "residual",
+      "fleet45": true,
+      "fleet53": true,
+      "fleet54": true
+    },
+    "session_hidden_visibility": {
+      "candidate": true,
+      "classification_vs_fleet45": "residual",
+      "fleet45": true,
+      "fleet53": true,
+      "fleet54": true
+    },
+    "triangle16_radians": {
+      "candidate": true,
+      "classification_vs_fleet45": "residual",
+      "fleet45": true,
+      "fleet53": true,
+      "fleet54": true
+    },
+    "unconditional_mt": {
+      "candidate": true,
+      "classification_vs_fleet45": "residual",
+      "fleet45": true,
+      "fleet53": true,
+      "fleet54": true
+    },
+    "workspace_actions_hidden_display_none_regression": {
+      "candidate": true,
+      "classification_vs_fleet45": "new_changed_regression_after_fleet45_still_residual",
+      "fleet45": false,
+      "fleet53": true,
+      "fleet54": true
+    },
+    "workspace_active_ungated": {
+      "candidate": true,
+      "classification_vs_fleet45": "residual",
+      "fleet45": true,
+      "fleet53": true,
+      "fleet54": true
+    },
+    "workspace_chevron_hidden_display_none_regression": {
+      "candidate": true,
+      "classification_vs_fleet45": "new_changed_regression_after_fleet45_still_residual",
+      "fleet45": false,
+      "fleet53": true,
+      "fleet54": true
+    }
+  }
+}

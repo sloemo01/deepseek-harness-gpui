@@ -1,0 +1,4 @@
+lane=terminal-basic-lifecycle-residual
+pid=73362
+acquired=2026-11-29T12:28:42Z
+released=2026-11-29T12:29:07Z

@@ -1,0 +1,69 @@
+--- rust/apps/dsh-gpui/src/main.rs:20568-20596 right panel width solve
+20568:             terminal_expanded && (self.terminal_sidebar.layout.fullscreen || viewport < 768.0);
+20569:         let terminal_requested = if terminal_expanded {
+20570:             if self.terminal_sidebar.layout.width_customized {
+20571:                 self.terminal_sidebar.layout.width
+20572:             } else {
+20573:                 layout::RIGHTBAR_MIN.max((viewport * layout::RIGHTBAR_DEFAULT_RATIO).round())
+20574:             }
+20575:         } else {
+20576:             0.0
+20577:         };
+20578:         // Workspace files are hosted in the unified right dock, so they do not
+20579:         // allocate a separate right-panel track here.
+20580:         let rightbar = right_sidebar_requested + terminal_requested;
+20581:         let columns = layout::compute_columns(viewport, requested, rightbar, collapsed, false);
+20582:         let [right_sidebar_width, terminal_width, _] = scaled_right_panel_widths(
+20583:             [right_sidebar_requested, terminal_requested, 0.0],
+20584:             columns.rightbar,
+20585:         );
+20586:         let terminal_draw_width = if terminal_fullscreen {
+20587:             viewport + 1.0
+20588:         } else {
+20589:             terminal_width
+20590:         };
+20591:         self.right_sidebar.update(cx, |view, _| {
+20592:             view.set_rendered_width((right_sidebar_requested > 0.0).then_some(right_sidebar_width));
+20593:         });
+20594:         let theme = cx.theme();
+20595:         let p = theme.palette;
+20596:         let background = theme.window_background();
+--- rust/apps/dsh-gpui/src/main.rs:21162-21184 shell key bindings
+21162: fn shell_key_bindings(command_keys: bool) -> Vec<KeyBinding> {
+21163:     let mut bindings = Vec::new();
+21164:     if command_keys {
+21165:         bindings.extend([
+21166:             KeyBinding::new("secondary-b", ToggleSidebar, None),
+21167:             KeyBinding::new("secondary-n", NewSession, None),
+21168:         ]);
+21169:     }
+21170:     bindings.extend([
+21171:         KeyBinding::new("tab", FocusNext, None),
+21172:         KeyBinding::new("shift-tab", FocusPrevious, None),
+21173:     ]);
+21174:     if command_keys {
+21175:         bindings.extend([
+21176:             KeyBinding::new("secondary-j", ToggleTerminal, None),
+21177:             KeyBinding::new("secondary-t", NewTerminal, None),
+21178:             KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+21179:         ]);
+21180:     }
+21181:     bindings.push(KeyBinding::new("cmd-q", Quit, None));
+21182:     bindings
+21183: }
+21184: 
+--- rust/apps/dsh-gpui/src/main.rs:21226-21239 application key binding array
+21226:         dsh_ui_prelude::init(cx, system, Locale::detect());
+21227:         cx.bind_keys([
+21228:             KeyBinding::new("secondary-b", ToggleSidebar, None),
+21229:             KeyBinding::new("secondary-n", NewSession, None),
+21230:             KeyBinding::new("tab", FocusNext, None),
+21231:             KeyBinding::new("shift-tab", FocusPrevious, None),
+21232:             KeyBinding::new("escape", CloseDrawer, None),
+21233:             KeyBinding::new("secondary-j", ToggleTerminal, None),
+21234:             KeyBinding::new("ctrl-`", NewTerminal, None),
+21235:             KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+21236:             KeyBinding::new("cmd-q", Quit, None),
+21237:         ]);
+21238:         cx.bind_keys(shell_key_bindings(true));
+21239:         {

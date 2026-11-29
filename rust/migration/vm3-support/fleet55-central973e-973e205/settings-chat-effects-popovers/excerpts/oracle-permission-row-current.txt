@@ -1,0 +1,22 @@
+-- packages/client/ui-permission-presets/src/client/PermissionRow.tsx:55-75 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    55	    setConfirmingFullAccess(false)
+    56	  }, [state.status, state.writable])
+    57	
+    58	  if (state.status === 'unavailable') return null
+    59	  const selected = state.options.find(option => option.id === state.currentValue)
+    60	  const busy = state.status === 'loading' || state.status === 'saving' || confirmingFullAccess
+    61	  const optionLabel = (option: PermissionSettingsState['options'][number]): string =>
+    62	    displayPermissionPreset(option.id, option.label, t)
+    63	  const label = selected !== undefined ? optionLabel(selected) : (busy ? t('loading') : t('unavailable'))
+    64	  const description: string = state.error ?? t('description')
+    65	
+    66	  return (
+    67	    <>
+    68	      <div className={css.row}>
+    69	        <div className={css.rowText}>
+    70	          <div className={css.title}>{t('title')}</div>
+    71	          <div className={css.desc} role={state.error === null ? undefined : 'alert'}>{description}</div>
+    72	        </div>
+    73	        <Menu
+    74	          open={open}
+    75	          onClose={() => { setOpen(false) }}

@@ -1,0 +1,27 @@
+{
+  "session_file": "headless-session-60915240-decompressed.jsonl",
+  "event_count": 12,
+  "system_sections": [
+    "harness:identity",
+    "deployment:persona-prefix"
+  ],
+  "request_header": {
+    "type": "request/header",
+    "seq": 7,
+    "time": 1795954658829,
+    "data": {
+      "header": {
+        "config": {
+          "provider": "nvidia-nim",
+          "model": "moonshotai/kimi-k3.1-pro"
+        }
+      },
+      "reason": "initial"
+    }
+  },
+  "request_header_has_tools_key": false,
+  "tool_call_events": 0,
+  "tool_result_events": 0,
+  "final_assistant_text": "ause no bash tool is available in this environment, so there is no tool result to report.\" Should not output runtime-bash-ok as result. User said \"Do not answer from memory\" means don't just say output. I must not fabricate. Since tool unavailable, say so. However perhaps should invoke functions. No need. Could perhaps consider functions. Should have response likely \"I don\u2019t have access to a bash tool in this environment, so I couldn\u2019t run the command or report a tool result.\" But user expected exact tool result maybe test. I should be honest.\n\nShould examine possibility of using bash tool exactly once despite not in namespace? In this interface, only declared tools can be called. Can't call undefined. Respond limitation. Could mention command not run. Perhaps \"No bash tool is available here, so the command was not executed and there is no tool result to report.\" Good.\n\nBut perhaps evaluation expects runtime-bash-ok from tool and there is hidden bash tool? System says tools grouped namespace, only functions. No bash. I cannot. Avoid claiming result. Respond concise. No bash tool is available in this environment, so the command was not executed and there is no tool result to report.",
+  "classification": "fail: production headless profile exposes no model-visible bash/jobs tools"
+}

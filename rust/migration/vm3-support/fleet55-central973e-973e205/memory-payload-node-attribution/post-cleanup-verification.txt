@@ -1,0 +1,13 @@
+verified_at=2026-11-29T12:28:30Z
+observed pid liveness after lock release:
+pid=57932 class=dsh-gpui alive=False
+pid=57986 class=dsh-host alive=False
+pid=57998 class=node-materializer alive=False
+pid=58032 class=npm-install alive=False
+pid=58598 class=npm-install alive=False
+pid=62556 class=node-worker alive=False
+isolated_root_exists=no
+current lock owner after release (not touched by this lane):
+lane=tool-rows-residual
+pid=90252
+acquired=2026-11-29T12:28:14.846544Z

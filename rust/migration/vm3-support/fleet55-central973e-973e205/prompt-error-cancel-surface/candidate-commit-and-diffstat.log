@@ -1,0 +1,6 @@
+candidate=973e20525b92dc7cd03d9f693c4dac30531dc9eb
+committer_date=2026-11-29T04:09:52-08:00
+subject=Render answered Ask questions in a separate native reply bubble
+diff stat fleet54..fleet55 relevant files:
+ rust/apps/dsh-gpui/src/main.rs | 209 ++++++++++++++++-------------------------
+ 1 file changed, 82 insertions(+), 127 deletions(-)

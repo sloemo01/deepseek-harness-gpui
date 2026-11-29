@@ -1,0 +1,30 @@
+--- exact candidate rust/apps/dsh/src/runtime_boot.rs lines 455-468
+  455	    registry.register_default(
+  456	        "@deepseek-ai/dsh-plugin-manager",
+  457	        Arc::new(PluginManagerNativeFactory::default()),
+  458	    );
+  459	    registry.register_default(
+  460	        "@deepseek-ai/dsh-plugin-manager/tools",
+  461	        Arc::new(PluginManagerToolNativeFactory::default()),
+  462	    );
+  463	    let inventory = app_boot::inventory_composition(&composition, &registry);
+  464	    let ProfileResolution {
+  465	        profile: resolution_profile,
+  466	        resolution,
+  467	        bridge: node_bridge,
+  468	    } = prepare_profile_resolution(
+--- exact candidate rust/apps/web/src/bin/dsh-web.rs lines 362-375
+  362	    registry.register_default(
+  363	        "@deepseek-ai/dsh-plugin-manager",
+  364	        Arc::new(PluginManagerNativeFactory::default()),
+  365	    );
+  366	    registry.register_default(
+  367	        "@deepseek-ai/dsh-plugin-manager/tools",
+  368	        Arc::new(PluginManagerToolNativeFactory::default()),
+  369	    );
+  370	    let ProfileResolution { profile: resolution_profile, resolution, bridge } =
+  371	        prepare_profile_resolution(&profile, &installation, &home, &mut registry)
+  372	            .map_err(|error| error.to_string())?;
+  373	    let plugin_packages = PluginPackagesPlugin::new(PluginPackagesConfig {
+  374	        resolution: Some(resolution),
+  375	    });

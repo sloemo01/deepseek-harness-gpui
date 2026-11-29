@@ -1,0 +1,3 @@
+2026-11-29T12:20:13Z stale lock owner pid 40072 absent; reclaiming orphaned lock directory (not stealing a live lane)
+2026-11-29T12:20:13Z lock acquired pid=48601
+2026-11-29T12:21:56Z lock released rc=0

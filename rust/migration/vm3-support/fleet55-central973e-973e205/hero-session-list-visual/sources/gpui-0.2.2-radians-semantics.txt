@@ -1,0 +1,23 @@
+  2488	    Deserialize,
+  2489	    Debug,
+  2490	)]
+  2491	#[repr(transparent)]
+  2492	pub struct Radians(pub f32);
+  2493	
+  2494	/// Create a `Radian` from a raw value
+  2495	pub fn radians(value: f32) -> Radians {
+  2496	    Radians(value)
+  2497	}
+  2498	
+  2499	/// A type representing a percentage value.
+  2500	#[derive(
+  2501	    Clone,
+  2502	    Copy,
+  2503	    Default,
+  2504	    Add,
+  2505	    AddAssign,
+  2506	    Sub,
+  2507	    SubAssign,
+  2508	    Neg,
+  2509	    Div,
+  2510	    DivAssign,

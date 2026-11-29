@@ -1,0 +1,4 @@
+# Diff relevant modal/version source fleet54..central973e
+$ git diff 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs rust/crates/client/ui-settings-models/src/units/u155c/copy.rs rust/apps/dsh/src/config.rs
+
+# main.rs diff hunks matching modal integration terms

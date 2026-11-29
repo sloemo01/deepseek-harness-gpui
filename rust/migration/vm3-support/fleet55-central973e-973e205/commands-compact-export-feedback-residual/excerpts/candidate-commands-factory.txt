@@ -1,0 +1,35 @@
+1208: struct CommandsPlugin {
+1209:     runtime: Arc<CommandRuntime>,
+1210: }
+1211: 
+1212: #[async_trait]
+1213: impl Plugin for CommandsPlugin {
+1214:     fn name(&self) -> &'static str {
+1215:         "commands"
+1216:     }
+1217: 
+1218:     async fn apply(&self, ctx: &Context) -> Result<()> {
+1219:         ctx.provide("commands", self.runtime.clone())?;
+1220:         let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+1221:             CommandRuntimeMirror::new(self.runtime.clone());
+1222:         ctx.provide(
+1223:             dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+1224:             Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+1225:         )?;
+1226:         Ok(())
+1227:     }
+1228: }
+1229: 
+1230: struct CommandsFactory;
+1231: 
+1232: impl NativeFactory for CommandsFactory {
+1233:     fn required_services(&self) -> &[String] {
+1234:         &[]
+1235:     }
+1236: 
+1237:     fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+1238:         Ok(Arc::new(CommandsPlugin {
+1239:             runtime: Arc::new(CommandRuntime::new()),
+1240:         }))
+1241:     }
+1242: }

@@ -1,0 +1,81 @@
+   160	        Err(code) => return Ok(code),
+   161	    };
+   162	    for warning in &runtime.warnings {
+   163	        tracing::warn!("{warning}");
+   164	    }
+   165	    runtime.log_composition_diff();
+   166	
+   167	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+   168	    let mut router = RpcRouter::new(Arc::new(admission));
+   169	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+   170	    let default_model = runtime
+   171	        .booted
+   172	        .runtime
+   173	        .get::<AgentDefaultModelConfig>("agentDefaultModel");
+   174	    let agent_presets =
+   175	        runtime
+   176	            .booted
+   177	            .runtime
+   178	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+   179	    let permission_presets = runtime.permission_presets.clone();
+   180	    let plugin_manager = runtime
+   181	        .booted
+   182	        .runtime
+   183	        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+   184	        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+   185	    );
+   186	    let gateway = match async {
+   187	        let tools = runtime
+   188	            .booted
+   189	            .runtime
+   190	            .get::<ToolRegistry>("tools")
+   191	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+   192	        let agents = runtime
+   193	            .booted
+   194	            .runtime
+   195	            .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+   196	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+   197	        let commands = runtime.booted.runtime
+   198	            .get::<dsh_interaction_commands::units::u007c::CommandRuntime>("commands")
+   199	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide commands"))?;
+   200	        let approval = runtime.booted.runtime.get("approval");
+   201	        let event_broker = runtime
+   202	            .booted
+   203	            .runtime
+   204	            .get::<dsh_api_gateway::TypertGateway>("typertGateway")
+   205	            .map(|gateway| gateway.remote_event_broker());
+   206	        install_desktop_remote(
+   207	            &mut router,
+   208	            &backend_state_root,
+   209	            llm_runtime,
+   210	            default_model,
+   211	            agent_presets,
+   212	            permission_presets,
+   213	            plugin_manager,
+   214	            Some(crate::desktop_remote::DesktopProfileRuntime {
+   215	                tools,
+   216	                agents: (*agents).clone(),
+   217	                commands,
+   218	                approval,
+   219	                event_broker,
+   220	                provider_settings: runtime.provider_settings.clone(),
+   221	            }),
+   222	        )
+   223	        .await
+   224	    }
+   225	    .await
+   226	    {
+   227	        Ok(gateway) => gateway,
+   228	        Err(error) => {
+   229	            runtime.mark_transport_failed();
+   230	            let message = format!("dsh desktop host Remote composition failed: {error:#}");
+   231	            runtime.shutdown().await;
+   232	            events
+   233	                .send(HostEvent::Fatal {
+   234	                    message,
+   235	                    diagnostic: None,
+   236	                })
+   237	                .await?;
+   238	            return Ok(ExitCode::FAILURE);
+   239	        }
+   240	    };

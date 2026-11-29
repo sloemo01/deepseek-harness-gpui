@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-11-29T12:20:14.622210Z",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "candidate_subject": "Render answered Ask questions in a separate native reply bubble",
+  "candidate_commit_time": "2026-11-29T04:09:52-08:00",
+  "rust_mutable_head_not_used": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_subject": "Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2",
+  "oracle_commit_time": "2026-11-22T16:50:28+08:00",
+  "method": "exact candidate files were materialized only with git show into /tmp/dsh55-wsl-src/candidate; mutable Rust HEAD was not inspected for candidate evidence",
+  "fleet54_baseline_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057"
+}

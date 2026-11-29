@@ -1,0 +1,185 @@
+## JS activation mirrors captured command registrations into native service
+  1519	        // 7. Mirror captured native-service registrations. In the oracle the
+  1520	        //    registration commits inside `apply` itself, so a mirror failure
+  1521	        //    must fail the activation and roll the JS side back through the
+  1522	        //    effect installed above. When no mirror is mounted the captures
+  1523	        //    stay inside the worker and tools remain unreachable natively;
+  1524	        //    that composition gap is loud in boot diagnostics rather than here.
+  1525	        if !activation.tool_captures.is_empty()
+  1526	            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+  1527	        {
+  1528	            for capture in &activation.tool_captures {
+  1529	                let dispose = mirror
+  1530	                    .0
+  1531	                    .mirror_tool(capture, facade.bridge().clone())
+  1532	                    .map_err(anyhow::Error::msg)?;
+  1533	                ctx.effect(move || async move { dispose() })?;
+  1534	            }
+  1535	        }
+  1536	        if !activation.command_captures.is_empty()
+  1537	            && let Some(mirror) =
+  1538	                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+  1539	        {
+  1540	            for capture in &activation.command_captures {
+  1541	                let dispose = mirror
+  1542	                    .0
+  1543	                    .mirror_command(capture, facade.bridge().clone())
+  1544	                    .map_err(anyhow::Error::msg)?;
+  1545	                ctx.effect(move || async move { dispose() })?;
+  1546	            }
+  1547	        }
+  1548	        if let Some(mirror) =
+## command mirror implementation
+     1	//! Mirror of captured legacy-JS command registrations into the canonical
+     2	//! native [`CommandRuntime`].
+     3	//!
+     4	//! In the TypeScript oracle a command plugin registers its handler against the
+     5	//! live `commands` service inside `apply`. Hybrid execution keeps that handler
+     6	//! closure inside the Node compatibility worker; this module is the native
+     7	//! half of the seam. Registration metadata commits to the one canonical
+     8	//! registry, while execution dispatches back to the exact JavaScript closure.
+     9	//!
+    10	//! Memory/lifetime: one registration handle is retained per captured command
+    11	//! for the activating fiber's lifetime. No per-invocation state is retained after the
+    12	//! invocation settles; cancellation only sends the worker the invocation
+    13	//! correlation id. The bounded registration set is therefore the set of
+    14	//! commands the composed profile actually registers.
+    15	
+    16	use std::error::Error;
+    17	use std::fmt;
+    18	use std::sync::Arc;
+    19	
+    20	use dsh_cordis::js_bridge::{
+    21	    JsBridge, JsCommandCapture, JsCommandInvocationFacts, JsCommandMirror,
+    22	};
+    23	use dsh_prelude::async_trait;
+    24	use dsh_prelude::serde_json::{self, Value};
+    25	
+    26	use super::{
+    27	    CommandDefinition, CommandDefinitionId, CommandHandler, CommandInputDescriptor,
+    28	    CommandInvocation, CommandResult, CommandRuntime, ScopeKey,
+    29	};
+    30	
+    31	/// Native mirror sink bound to one [`CommandRuntime`].
+    32	pub struct CommandRuntimeMirror {
+    33	    runtime: Arc<CommandRuntime>,
+    34	}
+    35	
+    36	impl CommandRuntimeMirror {
+    37	    pub fn new(runtime: Arc<CommandRuntime>) -> Arc<Self> {
+    38	        Arc::new(Self { runtime })
+    39	    }
+    40	}
+    41	
+    42	#[derive(Debug)]
+    43	struct BridgeCommandError(String);
+    44	
+    45	impl fmt::Display for BridgeCommandError {
+    46	    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    47	        f.write_str(&self.0)
+    48	    }
+    49	}
+    50	
+    51	impl Error for BridgeCommandError {}
+    52	
+    53	fn command_error(message: impl Into<String>) -> Box<dyn Error + Send + Sync> {
+    54	    Box::new(BridgeCommandError(message.into()))
+    55	}
+    56	
+    57	struct MirroredCommandHandler {
+    58	    callback_id: String,
+    59	    bridge: Arc<dyn JsBridge>,
+    60	}
+    61	
+    62	#[async_trait]
+    63	impl CommandHandler for MirroredCommandHandler {
+    64	    async fn invoke(
+    65	        &self,
+    66	        invocation: CommandInvocation,
+    67	    ) -> Result<CommandResult, Box<dyn Error + Send + Sync>> {
+    68	        if let Some(message) = invocation.signal.cancellation() {
+    69	            return Err(command_error(message));
+    70	        }
+    71	        let scope_identity = invocation.agent.scope_key().as_str().to_owned();
+    72	        // `CommandAgent` deliberately exposes only scoped identity and the log
+    73	        // sink across migration lanes. The identity string is the session-scoped
+    74	        // identity used by production adapters, so project it in every oracle
+    75	        // position legacy plugins read (`agent.sessionId` and `agent.session.id`).
+    76	        let agent = Value::Object(serde_json::Map::from_iter([
+    77	            ("id".to_owned(), Value::String(scope_identity.clone())),
+    78	            (
+    79	                "sessionId".to_owned(),
+    80	                Value::String(scope_identity.clone()),
+    81	            ),
+    82	            (
+    83	                "session".to_owned(),
+    84	                Value::Object(serde_json::Map::from_iter([(
+    85	                    "id".to_owned(),
+    86	                    Value::String(scope_identity),
+    87	                )])),
+    88	            ),
+    89	        ]));
+    90	        let attachments = serde_json::to_value(&invocation.attachments).map_err(|error| {
+    91	            command_error(format!("command attachments cannot serialize: {error}"))
+    92	        })?;
+    93	        let facts = JsCommandInvocationFacts {
+    94	            command_id: invocation.command_id.as_str().to_owned(),
+    95	            raw_input: invocation.raw_input.clone(),
+    96	            attachments,
+    97	            agent,
+    98	        };
+    99	        let invocation_id = dsh_prelude::uuid::Uuid::new_v4().to_string();
+   100	        let invoke = self
+   101	            .bridge
+   102	            .invoke_command(&self.callback_id, &invocation_id, facts);
+   103	        let outcome = tokio::select! {
+   104	            outcome = invoke => outcome.map_err(|error| command_error(error.to_string()))?,
+   105	            _ = invocation.signal.wait() => {
+   106	                let bridge = self.bridge.clone();
+   107	                let invocation_id = invocation_id.clone();
+   108	                tokio::spawn(async move {
+   109	                    let _ = bridge.abort_invocation(&invocation_id, None).await;
+   110	                });
+   111	                return Err(command_error(
+   112	                    invocation.signal.cancellation().unwrap_or_else(|| "command aborted".to_owned()),
+   113	                ));
+   114	            }
+   115	        };
+   116	        serde_json::from_value::<CommandResult>(outcome)
+   117	            .map_err(|error| command_error(format!("malformed command result: {error}")))
+   118	    }
+   119	}
+   120	
+   121	impl JsCommandMirror for CommandRuntimeMirror {
+   122	    fn mirror_command(
+   123	        &self,
+   124	        capture: &JsCommandCapture,
+   125	        bridge: Arc<dyn JsBridge>,
+   126	    ) -> Result<Box<dyn FnOnce() + Send>, String> {
+   127	        let input = capture
+   128	            .input
+   129	            .clone()
+   130	            .filter(|value| !value.is_null())
+   131	            .map(|value| {
+   132	                serde_json::from_value::<CommandInputDescriptor>(value)
+   133	                    .map_err(|error| format!("malformed command input descriptor: {error}"))
+   134	            })
+   135	            .transpose()?;
+   136	        let definition = CommandDefinition {
+   137	            definition_id: capture.definition_id.clone().map(CommandDefinitionId::new),
+   138	            name: capture.name.clone(),
+   139	            description: capture.description.clone(),
+   140	            input,
+   141	            record_input: capture.record_input,
+   142	            handler: Arc::new(MirroredCommandHandler {
+   143	                callback_id: capture.callback_id.clone(),
+   144	                bridge,
+   145	            }),
+   146	        };
+   147	        let registration = self
+   148	            .runtime
+   149	            .register(definition, capture.routing_key.map(ScopeKey::preset))
+   150	            .map_err(|error| error.to_string())?;
+   151	        Ok(Box::new(move || drop(registration)))
+   152	    }
+   153	}

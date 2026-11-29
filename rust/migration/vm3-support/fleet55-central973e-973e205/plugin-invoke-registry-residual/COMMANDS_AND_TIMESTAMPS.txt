@@ -1,0 +1,8 @@
+2026-11-29T12:23:28.033735Z started exact static extraction
+2026-11-29T12:23:28.868458Z python3 driver/validate_current_static.py
+2026-11-29T12:23:28.868463Z git show exact candidate 973e20525b92dc7cd03d9f693c4dac30531dc9eb blobs (commands embedded in extractor)
+2026-11-29T12:23:28.868464Z git grep exact candidate; exact commands in mechanical-grep.txt
+2026-11-29T12:23:28.868465Z oracle files read at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+2026-11-29T12:23:28.868466Z sha256/stat verification of /tmp/dshcentralrel-target/release/dsh and dsh-gpui; see static-analysis.json binary_verification
+
+2026-11-29T12:40:28.182508+00:00 finalized evidence.md/result.json/defects.json/pass-fail-matrix.json; stopped pending second re-list wrapper before lock acquisition; lane temp runtime dirs absent.

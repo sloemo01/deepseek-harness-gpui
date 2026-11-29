@@ -1,0 +1,3 @@
+{"action": "binary_verified", "candidate_commit_matches": true, "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a", "utc": "2026-11-29T12:17:41.810055Z"}
+{"action": "runtime_probe_terminated_before_lock_acquisition", "app_launched": false, "lock": "/tmp/dsh55-runtime-lock", "lock_owned": false, "utc": "2026-11-29T12:23:30Z"}
+{"action": "temporary_profile_removed", "path": "/tmp/dsh55-composer-icons-geometry-runtime", "utc": "2026-11-29T12:23:39Z"}

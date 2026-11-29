@@ -1,0 +1,7 @@
+{
+  "status": "cancelled-before-lock-acquisition",
+  "cancelled_utc": "2026-11-29T12:41:20Z",
+  "pid_observed": 49657,
+  "note": "The optional retry of synthetic Finder drag never acquired /tmp/dsh55-runtime-lock, never launched a product process, never drove the GUI, and was killed while still waiting. No lock was stolen. The first completed serialized runtime probe remains the runtime evidence. Because the retry truncated logs/runtime-actions.jsonl before waiting, the original runtime-actions.jsonl was lost and later reconstructed only from verifiable runtime-results.json fields; exact first-run action timestamps are preserved in runtime-results.json/runtime-results-firstrun-drag-inconclusive.json and screenshot metadata. The retry had recreated only its isolated /tmp/dsh55-attachment-picker-runtime seed/test-file directory before waiting; that directory was removed after cancellation.",
+  "temp_cleanup_utc": "2026-11-29T12:45:10Z"
+}

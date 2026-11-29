@@ -1,0 +1,41 @@
+# Exact command/evidence transcript. Python helper bodies are preserved in this artifact directory.
+ART=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-session-multiclient-residual
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-session-multiclient-residual
+ls -la /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50 -maxdepth 1 -type d -iname '*session*' -o -iname '*multi*' -o -iname '*sync*'
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+ls -la /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+ls -ld /tmp/dsh55-runtime-lock
+cat /tmp/dsh55-runtime-lock/owner
+cat /tmp/dsh55-runtime-lock/pid
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %m %Sm %z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+stat -f '%N|%Sm|%z' /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%cI%n%s' 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e '973e20525b92dc7cd03d9f693c4dac30531dc9eb^{commit}'
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/web/src/backend.rs rust/apps/web/src/title_plane.rs rust/apps/dsh-gpui/src/remote.rs rust/apps/dsh-gpui/src/main.rs rust/crates/api/session-controller/src/units/u003/manager.rs rust/crates/api/session-controller/src/units/u003/projections.rs rust/crates/api/session-controller/src/units/u003/service.rs rust/crates/session/session-projection/src/integration.rs rust/crates/session/session-projection/src/units/u038a/mod.rs rust/crates/session/session-persistence/src/runtime.rs rust/crates/session/session-title/src/units/u037c/mod.rs rust/crates/api/session-controller/src/units/u002/commands.rs
+
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'forward_live_session_events|Do not echo the caller|session follow stream lagged|let mut receiver = self\.session_events\.subscribe|async fn session_rename|normalize_session_title\(&request\.title|backend\.session_rename\(request\)|allocate_facade_token|session_id_for_token|fn projection_token' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'failed: StreamFailureListener|\(self\.failed\)|let task = tokio::spawn\(Self::follow|carrier disconnected|send_replace\(true\)|self\.stop\.subscribe\(\)|fn restart' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/remote.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'for store in state\.projection_stores|pub fn clear|for listener in listeners|fn build_list_snapshot|list_snapshot' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/api/session-controller/src/units/u003/manager.rs rust/crates/api/session-controller/src/units/u003/projections.rs rust/crates/api/session-controller/src/units/u003/service.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'NativeSessionControl|native_session_remotes|ClientSessions|NativeSessionEventStreamFactory' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/remote.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'register_unary\(&mut dispatcher, "session", "events"|"session/events"|fn read_page|SessionPageRequest' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/web/src/backend.rs rust/apps/dsh-gpui/src/remote.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E '\.restart\(\)|restart\(\)' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/api/session-controller/src rust/apps/dsh-gpui/src
+
+# Exact-source mechanical extraction and oracle comparison; helper content is artifacted.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-session-multiclient-residual/static_validate.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-session-multiclient-residual/static-validate.stdout 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-session-multiclient-residual/static-validate.stderr
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/web/src/backend.rs rust/apps/web/src/title_plane.rs rust/apps/dsh-gpui/src/remote.rs rust/apps/dsh-gpui/src/main.rs rust/crates/api/session-controller/src/units/u003/manager.rs rust/crates/api/session-controller/src/units/u003/projections.rs rust/crates/api/session-controller/src/units/u003/service.rs rust/crates/session/session-projection/src/integration.rs rust/crates/session/session-projection/src/units/u038a/mod.rs rust/crates/session/session-persistence/src/runtime.rs rust/crates/session/session-title/src/units/u037c/mod.rs rust/crates/api/session-controller/src/units/u002/commands.rs > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-session-multiclient-residual/fleet54-to-candidate-implicated.diff
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='commit=%H%ncommitter_date=%cI%nsubject=%s' 973e20525b92dc7cd03d9f693c4dac30531dc9eb > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-session-multiclient-residual/candidate-commit.txt
+
+# Runtime serialization attempt. The helper used atomic os.mkdir('/tmp/dsh55-runtime-lock') only.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-session-multiclient-residual/run_runtime_locked.py
+# The background probe was terminated before acquisition; no runtime_validate.py child for this lane ran.
+
+# Validation of generated artifact JSON.
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-session-multiclient-residual/result.json
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-session-multiclient-residual/static-results.json

@@ -1,0 +1,10 @@
+$ git grep -n -E dsh\.sessions\.current|client-local-storage 973e... -- rust/apps rust/crates
+exit 1
+
+$ git grep navigator/restoration
+exit 0
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/workspace/navigation.rs:327:    pub fn restoration_plan(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(

@@ -1,0 +1,21 @@
+{
+  "followup_interpretation": "The initially observed dead-owner lock directory was later replaced/acquired by another fleet lane; the lock remained unavailable to this lane. This lane still did not delete or steal it.",
+  "followup_observation_utc": "2026-11-29T12:23:19.294373Z",
+  "followup_owner_file": "lane=stop-click-cancel-residual\npid=60989\nacquired_at=2026-11-29T12:23:09.939727Z\n",
+  "followup_owner_process_lines": [
+    "60989 SN   02:51 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python run-runtime.py"
+  ],
+  "followup_owner_process_running": true,
+  "generated_utc": "2026-11-29T12:19:59.547558Z",
+  "interesting_process_lines": [
+    "51921   655    00:54 bash -c ART=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/hero-session-list-visual; printf '%s python3 runtime_validate.py (waits for /tmp/dsh55-runtime-lock)\\n' \"$(date -u +%FT%TZ)\" >> \"$ART/commands.log\"; cd \"$ART\" && python3 runtime_validate.py > logs/runtime-runner.stdout.log 2> logs/runtime-runner.stderr.log; echo $? > logs/runtime-runner.exit"
+  ],
+  "lane_action": "did not remove or steal the lock; runtime validation blocked before launch",
+  "lock_path": "/tmp/dsh55-runtime-lock",
+  "lock_present": true,
+  "owner_file": "lane=bash-jobs-lifecycle-residual\npid=40072\nacquired_at=2026-11-29T12:17:04Z\n",
+  "owner_process_lines": [],
+  "owner_process_running": false,
+  "pid_file": "",
+  "reason": "shared runtime lock was already present and no active owner process was visible, but the lane treated it as another lane\u2019s lock under the no-steal rule"
+}

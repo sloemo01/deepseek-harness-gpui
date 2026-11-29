@@ -1,0 +1,20 @@
+{
+  "pass": 4,
+  "fail": 10,
+  "ids": {
+    "icon-artwork-folder-chevron-actions": "pass",
+    "folder-open-close-selection": "pass",
+    "row-height-leading-slot": "pass",
+    "session-resting-time-pending-pin": "pass",
+    "folder-active-color-rule": "fail",
+    "workspace-action-glyph-geometry": "fail",
+    "expanded-chevron-size-color-rotation-motion": "fail",
+    "tree-indentation-first-section-spacing": "fail",
+    "session-row-base-paint-padding-geometry": "fail",
+    "oracle-row-slot-composition": "fail",
+    "session-hover-action-strip-display": "fail",
+    "workspace-hover-folder-chevron-action-reveal": "fail",
+    "search-result-row-geometry": "fail",
+    "drag-insert-marker-chevrons": "fail"
+  }
+}

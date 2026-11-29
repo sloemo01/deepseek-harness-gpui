@@ -1,0 +1,123 @@
+{
+ "generated_at": "2026-11-29T12:40:00Z",
+ "candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+ "rows": [
+  {
+   "id": "BIN-001",
+   "area": "runtime-freshness",
+   "status": "pass",
+   "summary": "Manifest candidate exactly matches 973e2052 and dsh/dsh-gpui sha256+size match manifest.",
+   "evidence": "runtime/binary-verification.json"
+  },
+  {
+   "id": "RUN-001",
+   "area": "runtime-serialization",
+   "status": "pass",
+   "summary": "Runtime serialization satisfied: lock acquired 12:33:34Z, exact binary launched 12:35:40Z, lightweight Settings GUI probe completed, process killed, temp profile removed, lock released. Screenshots corroborate group/order and Enter keyboard findings.",
+   "evidence": "runtime/runtime-observations.json"
+  },
+  {
+   "id": "COPY-001",
+   "area": "settings-copy",
+   "status": "fail",
+   "summary": "Settings General has 40 direct copy diffs: five rust-only group keys in each of 8 locales.",
+   "evidence": "locale-diff.json; copy-diff-summary.json; F55-SCE-D18"
+  },
+  {
+   "id": "COPY-002",
+   "area": "settings-copy",
+   "status": "pass",
+   "summary": "Chat settings, theme, shortcuts, action cards, session log, permission settings/access popup, and Enter behavior copy have zero direct diffs across 8 locales.",
+   "evidence": "copy-diff-summary.json"
+  },
+  {
+   "id": "ORDER-001",
+   "area": "settings-order",
+   "status": "fail",
+   "summary": "Settings General uses five non-oracle groups and permutes oracle slot order.",
+   "evidence": "row-order.json; F55-SCE-D19"
+  },
+  {
+   "id": "CHAT-001",
+   "area": "chat-effects",
+   "status": "fail",
+   "summary": "Transcript view/collapse timing/folded replies remain settings-row state only; production transcript does not consume policy.",
+   "evidence": "static/defect-probes.json; F55-SCE-D1..D3"
+  },
+  {
+   "id": "CHAT-002",
+   "area": "chat-effects",
+   "status": "fail",
+   "summary": "Assistant Markdown is still constructed with a None link handler, so linkOpening cannot control links.",
+   "evidence": "excerpts/rust-transcript-current.txt; F55-SCE-D7"
+  },
+  {
+   "id": "APPEAR-001",
+   "area": "appearance-effects",
+   "status": "fail",
+   "summary": "User bubble and assistant outer rows still use fixed 14px typography despite content font setting.",
+   "evidence": "excerpts/rust-transcript-current.txt; F55-SCE-D4"
+  },
+  {
+   "id": "APPEAR-002",
+   "area": "appearance-effects",
+   "status": "fail",
+   "summary": "Inline Markdown code typography remains incomplete; fallback families collapse to first family; font family rows are read-only.",
+   "evidence": "excerpts/rust-markdown-current.txt; excerpts/rust-theme-font-rows-current.txt; F55-SCE-D5/D6/D17"
+  },
+  {
+   "id": "PERSIST-001",
+   "area": "settings-persistence",
+   "status": "fail",
+   "summary": "Transcript/Enter writes bypass expectedRevision and scoped settings lack oracle-optimistic shared-value publication.",
+   "evidence": "excerpts/rust-main-supporting-current.txt; F55-SCE-D8/D9"
+  },
+  {
+   "id": "PERSIST-002",
+   "area": "settings-persistence",
+   "status": "pass",
+   "summary": "Theme/font persistence helper is revisioned and applies the local theme snapshot.",
+   "evidence": "excerpts/rust-main-supporting-current.txt:7683-7701,7905-7942"
+  },
+  {
+   "id": "PERM-001",
+   "area": "permission-popovers",
+   "status": "fail",
+   "summary": "/permission popupSelect command decoration is absent; compact mode unreachable; modal focus semantics incomplete; errors appended below row.",
+   "evidence": "logs/exact-git-grep.json; excerpts/rust-permission-view-current.txt; F55-SCE-D10..D13"
+  },
+  {
+   "id": "PERM-002",
+   "area": "permission-popovers",
+   "status": "pass",
+   "summary": "Permission picker glyph/menu-row structural parity and menu outside-dismissal remain statically present.",
+   "evidence": "excerpts/rust-permission-view-current.txt:396-540"
+  },
+  {
+   "id": "POP-001",
+   "area": "settings-popovers",
+   "status": "fail",
+   "summary": "Link/performance are cycle-only buttons; language/transcript/Enter menus lack oracle keyboard/focus semantics; Enter lacks outside dismissal.",
+   "evidence": "excerpts/rust-main-scoped-current.txt; excerpts/rust-enter-row-current.txt; excerpts/rust-transcript-row-current.txt; F55-SCE-D14..D16"
+  },
+  {
+   "id": "POP-002",
+   "area": "settings-popovers",
+   "status": "pass",
+   "summary": "Verbose mode omits the folded-replies selector as in the oracle.",
+   "evidence": "excerpts/rust-transcript-row-current.txt plus exact source lines 291-318"
+  },
+  {
+   "id": "CHANGE-001",
+   "area": "fleet54-delta",
+   "status": "pass",
+   "summary": "Scoped delta re-verified: most relevant crate files are byte-identical to fleet54; main.rs changed for host events/questions/model surfaces and transcript.rs changed for separate question reply bubbles, without repairing scoped defects.",
+   "evidence": "static/fleet54-scoped-blob-equality.json; static/main-fleet54-to-candidate.diff; static/transcript-fleet54-to-candidate.diff"
+  }
+ ],
+ "counts": {
+  "pass": 7,
+  "fail": 9,
+  "blocked": 0
+ }
+}

@@ -1,0 +1,12 @@
+runtime_lock_status_captured_at=2026-11-29T12:22:40Z
+lock_present=true
+owner_file:
+lane=prompt-error-cancel-surface
+pid=42632
+acquired_at=2026-11-29T12:22:38.773628Z
+owner_pid=42632
+owner_process=alive
+42632 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/prompt-error-cancel-surface/run-runtime.py
+lock_mtime=2026-11-29T04:22:38-0800 lock_path=/tmp/dsh55-runtime-lock
+prior_observations: stale bash-jobs pid 40072 at 12:19; live memory-base-light pid 48601 at 12:20-12:21; live double-escape-cancel-residual pid 49249 at 12:21:56; live prompt-error-cancel-surface pid 42632 at capture time above
+action=no lock removal or steal attempted; no dsh/dsh-gpui process launched

@@ -1,0 +1,105 @@
+   186	    let gateway = match async {
+   187	        let tools = runtime
+   188	            .booted
+   189	            .runtime
+   190	            .get::<ToolRegistry>("tools")
+   191	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+   192	        let agents = runtime
+   193	            .booted
+   194	            .runtime
+   195	            .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+   196	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+   197	        let commands = runtime.booted.runtime
+   198	            .get::<dsh_interaction_commands::units::u007c::CommandRuntime>("commands")
+   199	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide commands"))?;
+   200	        let approval = runtime.booted.runtime.get("approval");
+   201	        let event_broker = runtime
+   202	            .booted
+   203	            .runtime
+   204	            .get::<dsh_api_gateway::TypertGateway>("typertGateway")
+   205	            .map(|gateway| gateway.remote_event_broker());
+   206	        install_desktop_remote(
+   207	            &mut router,
+   208	            &backend_state_root,
+   209	            llm_runtime,
+   210	            default_model,
+   211	            agent_presets,
+   212	            permission_presets,
+   213	            plugin_manager,
+   214	            Some(crate::desktop_remote::DesktopProfileRuntime {
+   215	                tools,
+   216	                agents: (*agents).clone(),
+   217	                commands,
+   218	                approval,
+   219	                event_broker,
+   220	                provider_settings: runtime.provider_settings.clone(),
+   221	            }),
+   222	        )
+   223	        .await
+   224	    }
+   225	    .await
+   226	    {
+   227	        Ok(gateway) => gateway,
+   228	        Err(error) => {
+   229	            runtime.mark_transport_failed();
+   230	            let message = format!("dsh desktop host Remote composition failed: {error:#}");
+   231	            runtime.shutdown().await;
+   232	            events
+   233	                .send(HostEvent::Fatal {
+   234	                    message,
+   235	                    diagnostic: None,
+   236	                })
+   237	                .await?;
+   238	            return Ok(ExitCode::FAILURE);
+   239	        }
+   240	    };
+   241	    if let Some(authorization) = runtime
+   242	        .booted
+   243	        .runtime
+   244	        .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+   245	        "authorization",
+   246	    ) && let Err(error) = install_authorization_remote(&mut router, authorization)
+   247	    {
+   248	        runtime.mark_transport_failed();
+   249	        let message = format!("dsh desktop host authorization composition failed: {error:#}");
+   250	        runtime.shutdown().await;
+   251	        events
+   252	            .send(HostEvent::Fatal {
+   253	                message,
+   254	                diagnostic: None,
+   255	            })
+   256	            .await?;
+   257	        return Ok(ExitCode::FAILURE);
+   258	    }
+   259	    // The booted profile owns the plugin-manager service; the Host exposes its
+   260	    // exact oracle Remote namespace and forwards its Cordis lifecycle events to
+   261	    // subscribed clients before the transport opens.
+   262	    let plugin_composition =
+   263	        compose_plugin_manager_surface(&mut router, &mut runtime, &gateway).await;
+   264	    if let Err(error) = plugin_composition {
+   265	        runtime.mark_transport_failed();
+   266	        let message = format!("dsh desktop host plugin-manager composition failed: {error:#}");
+   267	        runtime.shutdown().await;
+   268	        events
+   269	            .send(HostEvent::Fatal {
+   270	                message,
+   271	                diagnostic: None,
+   272	            })
+   273	            .await?;
+   274	        return Ok(ExitCode::FAILURE);
+   275	    }
+   276	    let router = router.with_gateway(gateway);
+   277	    // Plugin routes registered on the composition's `webServer` service serve
+   278	    // through the same listener, exactly as the oracle's single node server.
+   279	    let host_webserver = runtime
+   280	        .booted
+   281	        .runtime
+   282	        .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
+   283	    let state = Arc::new(match host_webserver.clone() {
+   284	        Some(webserver) => HostState::new(router).with_webserver(webserver),
+   285	        None => HostState::new(router),
+   286	    });
+   287	    let (stop, stopped) = oneshot::channel::<()>();
+   288	    let server = tokio::spawn(serve_until(
+   289	        HostOptions::desktop(),
+   290	        state.clone(),

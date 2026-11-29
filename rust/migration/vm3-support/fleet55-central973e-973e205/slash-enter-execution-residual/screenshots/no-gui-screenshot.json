@@ -1,0 +1,5 @@
+{
+  "recorded_at": "2026-11-29T12:28:02.130440Z",
+  "reason": "This lane uses exact-source mechanical comparison plus a serialized backend unary probe; it does not drive the GPUI window, so there is no GUI screenshot. Keyboard/menu evidence is exact source/control-flow evidence.",
+  "screenshot_time": null
+}

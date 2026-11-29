@@ -1,0 +1,98 @@
+--- exact candidate rust/apps/web/src/backend.rs lines 2608-2620
+ 2608	                .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+ 2609	            reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+ 2610	        };
+ 2611	        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+ 2612	            credentials.provider.clone(),
+ 2613	        ));
+ 2614	        let attachments = crate::command_plane::open_attachment_store(state_root);
+ 2615	        let standalone_tooling = profile.as_ref().map(|(profile, _)| {
+ 2616	            Ok::<_, String>(ProfileTooling {
+ 2617	                tools: profile.get::<ToolRegistry>("tools").ok_or("web profile has no tools service")?,
+ 2618	                presets: profile.get("agentPresets").ok_or("web profile has no agentPresets service")?,
+ 2619	                agents: runtime.agents(),
+ 2620	            })
+--- exact candidate rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 575-598
+  575	                global: Layer {
+  576	                    commands: HashMap::new(),
+  577	                },
+  578	                scoped: HashMap::new(),
+  579	                file_receipt_resolver: None,
+  580	                attachment_store: None,
+  581	            })),
+  582	            command_seq: AtomicU64::new(0),
+  583	            instance_token,
+  584	            listeners: Arc::new(Mutex::new(Vec::new())),
+  585	            next_listener_id: AtomicU64::new(0),
+  586	        }
+  587	    }
+  588	
+  589	    /// Install or remove the deployment attachment store, mirroring the
+  590	    /// optional `attachments` service composition.
+  591	    pub fn set_attachment_store(&self, store: Option<Arc<dyn CommandAttachmentStore>>) {
+  592	        self.state
+  593	            .write()
+  594	            .expect("commands registry poisoned")
+  595	            .attachment_store = store;
+  596	    }
+  597	
+  598	    /// Observe registry mutations. Observer failures are contained and cannot
+--- exact candidate rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 810-850
+  810	        let mut attachments: Vec<CommandAttachmentBlock> = Vec::new();
+  811	        if !submitted_attachments.is_empty() {
+  812	            let accepts = command
+  813	                .descriptor
+  814	                .input
+  815	                .as_ref()
+  816	                .and_then(|input| input.attachments)
+  817	                == Some(true);
+  818	            if !accepts {
+  819	                return settle(CommandResult::Error {
+  820	                    text: format!("/{} does not accept attachments", parsed.name),
+  821	                })
+  822	                .map(Some);
+  823	            }
+  824	            let store = {
+  825	                self.state
+  826	                    .read()
+  827	                    .expect("commands registry poisoned")
+  828	                    .attachment_store
+  829	                    .clone()
+  830	            };
+  831	            let Some(store) = store else {
+  832	                return settle(CommandResult::Error {
+  833	                    text: format!(
+  834	                        "/{}: attachments are unavailable because no attachment store is composed",
+  835	                        parsed.name
+  836	                    ),
+  837	                })
+  838	                .map(Some);
+  839	            };
+  840	            let resolver = {
+  841	                self.state
+  842	                    .read()
+  843	                    .expect("commands registry poisoned")
+  844	                    .file_receipt_resolver
+  845	                    .clone()
+  846	            };
+  847	            match admit_command_attachments(&*store, submitted_attachments, |receipt_id| {
+  848	                resolver.as_ref().and_then(|r| r(&*agent, receipt_id))
+  849	            })
+  850	            .await
+--- exact candidate rust/apps/web/src/command_plane.rs lines 840-855
+  840	// ---------------------------------------------------------------------------
+  841	
+  842	/// Open the canonical local attachment store below the harness state root,
+  843	/// exactly as the oracle's attachment-local plugin roots at `DSH_HOME`.
+  844	pub fn open_attachment_store(state_root: &std::path::Path) -> Arc<dyn AttachmentStore> {
+  845	    Arc::new(
+  846	        dsh_attachment_attachment_local::units::u009b::canonical_store::LocalAttachmentStore::open(
+  847	            state_root,
+  848	        ),
+  849	    )
+  850	}
+  851	
+  852	/// Production services shared between the backend and the command plane: one
+  853	/// late-bound host handle plus the composed model route.
+  854	pub struct CommandPlaneShared {
+  855	    pub host: Arc<OnceLock<LiveAgentHost>>,

@@ -1,0 +1,23 @@
+# exact validation commands (repository paths abbreviated only in comments; execution used absolute paths where shown)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/bash-foreground-env-cwd
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh
+stat -f '%Sm %z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet55-runtime/dsh
+cd /Users/devin/repos/deepseek-harness-gpui && git rev-parse 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+cd /Users/devin/repos/deepseek-harness-gpui && git log -1 --format='%H %ci %s' 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+cd /Users/devin/repos/deepseek-harness-gpui && git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs | grep -nE 'workingDirectory|profile: None|node_executable: None|stdout_spill: None|stderr_spill: None|kills the command on expiry|exitCode|run_in_background|spill'
+cd /Users/devin/repos/deepseek-harness-gpui && git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<relevant-path> && git rev-parse 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<relevant-path>
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/bash-foreground-env-cwd && ./extract_static.py > static-extract.stdout.json 2> static-extract.stderr.log
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/bash-foreground-env-cwd && ./runtime_probe.py > runtime-logs/driver.stdout.log 2> runtime-logs/driver.stderr.log
+# runtime probe child command, launched only after mkdir /tmp/dsh55-runtime-lock acquisition:
+/Users/devin/dsh-fleet55-runtime/dsh headless --patch /tmp/dsh55-bash-foreground-env-cwd-runtime/bash-probe.patch.yml --json '<exact probe task recorded in runtime-logs/probe-task.txt>'
+# probe task command inside bash tool:
+python3 -c 'print("X"*2100,end="")'; printf '
+MARKERS
+PWD='; pwd; printf '
+DSH_ENV_BEGIN
+'; env | grep '^DSH_' | sort; printf 'DSH_ENV_END
+'
+# read-only oracle inspection used /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+# No product source edit, commit, push, PR, branch switch, cargo build, broad suite, dependency install, or extra worktree was performed.
+# internal runtime wait was terminated after foreign-lock observation; no lock owner file was created by this lane and no product process launched

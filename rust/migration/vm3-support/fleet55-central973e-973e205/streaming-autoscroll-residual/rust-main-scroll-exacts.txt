@@ -1,0 +1,98 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs | nl -ba
+
+--- rust/apps/dsh-gpui/src/main.rs:6224-6230 ---
+  6224	            usage_open_turns: BTreeSet::new(),
+  6225	            copied_turn: None,
+  6226	            backend_revision: initial_backend_revision,
+  6227	            transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+  6228	            transcript_scrolled_up: false,
+  6229	            transcript_limits: ResidencyLimits::default(),
+  6230	            compaction_interactions: RefCell::new(BTreeMap::new()),
+
+--- rust/apps/dsh-gpui/src/main.rs:19920-19966 ---
+ 19920	                .iter()
+ 19921	                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())
+ 19922	                .collect();
+ 19923	            let chat_row_count = transcript_rows.len();
+ 19924	            let workflow_row_count = workflow_rows.len();
+ 19925	            // The session-level running indicator is already the final
+ 19926	            // transcript row above, so it participates in tail retention and
+ 19927	            // memory budgeting. Do not add a second copy outside that window.
+ 19928	            let row_count = chat_row_count + workflow_row_count;
+ 19929	            if self.transcript_list.item_count() != row_count {
+ 19930	                self.transcript_list.reset(row_count);
+ 19931	            }
+ 19932	            let detailed_usage = self
+ 19933	                .setting("ui-chat", "performanceUsage")
+ 19934	                .and_then(Value::as_str)
+ 19935	                .and_then(PerformanceUsageMode::parse)
+ 19936	                .unwrap_or_default()
+ 19937	                == PerformanceUsageMode::Detailed;
+ 19938	            let usage_open_turns = self.usage_open_turns.clone();
+ 19939	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+ 19940	            let shell_entity = cx.entity();
+ 19941	            let transcript_session_key = compaction_session
+ 19942	                .as_ref()
+ 19943	                .map(|session| session.as_str().to_owned())
+ 19944	                .unwrap_or_else(|| "offline".to_owned());
+ 19945	            let now_ms = chrono::Utc::now().timestamp_millis();
+ 19946	            let latest_tail_turn = transcript_rows
+ 19947	                .iter()
+ 19948	                .filter_map(|row| match row {
+ 19949	                    Row::TurnTail { data, .. } => Some(data.turn),
+ 19950	                    _ => None,
+ 19951	                })
+ 19952	                .max();
+ 19953	            let transcript_scroll_entity = cx.entity();
+ 19954	            self.transcript_list
+ 19955	                .set_scroll_handler(move |event, _, cx| {
+ 19956	                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+ 19957	                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+ 19958	                        if this.transcript_scrolled_up != scrolled_up {
+ 19959	                            this.transcript_scrolled_up = scrolled_up;
+ 19960	                            cx.notify();
+ 19961	                        }
+ 19962	                    });
+ 19963	                });
+ 19964	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+ 19965	                let turn_tail_interaction;
+ 19966	                let system_prompt_interaction;
+
+--- rust/apps/dsh-gpui/src/main.rs:20196-20232 ---
+ 20196	                        .min_h_0()
+ 20197	                        .child(list_scroll_area(
+ 20198	                            &self.transcript_list,
+ 20199	                            Elevation::L1,
+ 20200	                            transcript_list,
+ 20201	                            cx,
+ 20202	                        ))
+ 20203	                        .when(self.transcript_scrolled_up, |container| {
+ 20204	                            container.child(
+ 20205	                                div()
+ 20206	                                    .id("conversation-scroll-to-bottom")
+ 20207	                                    .absolute()
+ 20208	                                    .right(px(24.0))
+ 20209	                                    .bottom(px(16.0))
+ 20210	                                    .flex()
+ 20211	                                    .items_center()
+ 20212	                                    .justify_center()
+ 20213	                                    .size(px(34.0))
+ 20214	                                    .rounded(px(17.0))
+ 20215	                                    .bg(p.alias_button_floating_fill)
+ 20216	                                    .shadow_lg()
+ 20217	                                    .cursor_pointer()
+ 20218	                                    .hover(move |style| style.bg(p.alias_button_floating_hover))
+ 20219	                                    .on_click(cx.listener(move |this, _, _, cx| {
+ 20220	                                        if row_count > 0 {
+ 20221	                                            this.transcript_list
+ 20222	                                                .scroll_to_reveal_item(row_count - 1);
+ 20223	                                        }
+ 20224	                                        this.transcript_scrolled_up = false;
+ 20225	                                        cx.stop_propagation();
+ 20226	                                        cx.notify();
+ 20227	                                    }))
+ 20228	                                    .child(
+ 20229	                                        icon("chevron-down-outline")
+ 20230	                                            .size(16.0)
+ 20231	                                            .color(p.alias_label_primary),
+ 20232	                                    ),

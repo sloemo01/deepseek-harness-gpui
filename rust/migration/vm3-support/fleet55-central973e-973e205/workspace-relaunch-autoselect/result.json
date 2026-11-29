@@ -1,0 +1,74 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/workspace-relaunch-autoselect",
+  "artifacts": {
+    "binary_verification": "binary-verification.txt",
+    "commands": "commands.txt",
+    "evidence": "evidence.md",
+    "key_screenshots": [
+      "screenshots/11-round1-unseeded-settled.png",
+      "screenshots/15-round2-seeded-settled.png",
+      "screenshots/16-round2-manual-nonblank-hydration.png"
+    ],
+    "matrix": "pass-fail-matrix.json",
+    "runtime_actions": "logs/runtime-rpc-actions.jsonl",
+    "runtime_key_events": "logs/runtime-rpc-key-events.json",
+    "runtime_observations": "runtime-observations.json",
+    "runtime_summary": "runtime-rpc-summary.json",
+    "static_analysis": "static-analysis.json"
+  },
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "binary_verified": true,
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "classifications": {
+    "cancellation_retry_subagent_affinity_projection_default_failure": "residual-static-oracle-mismatches",
+    "forced_blank_loading_phase": "residual-latent-static-fail",
+    "persisted_selection_restore": "residual-critical-regression-fail",
+    "persisted_selection_write": "residual-critical-regression-fail",
+    "ungrouped_history_unrequested_create": "residual-static-oracle-mismatch",
+    "visible_hydration": "fixed-pass-for-seeded-user-message",
+    "workspace_blank_reuse": "changed-partial-nondefect"
+  },
+  "created_blank_session": "session-a36f20d9-ebac-42db-b523-9809f2f7e92c",
+  "defect_count": 10,
+  "generated_at": "2026-11-29T12:30:28.803955Z",
+  "key_findings": [
+    "Exact oracle-shaped dsh.sessions.current selecting session-3fb14cd5-865e-4a32-9c87-84951cc894f9 existed before round2, but screenshots 14/15 at +1.741s/+9.252s are byte-identical sha256 3c304dd4911b52bc90022cf95d79fd20eb0be120dabf14ba0d5d45bef29b225c and show hero New Session rather than the saved row.",
+    "Round1 ended with selection.exists=false; exact production grep confirms no dsh.sessions.current/client-local-storage write/read path exists under rust/apps or rust/crates. Broader scan shows FileKeyValueStorage is instantiated only for terminal-client.json, not workspace selection.",
+    "Visible hydration changed versus fleet54: target log had 15 events, contains_probe=true, sha256 64fece49490748bba43d1b6832d0731f73b9f48fba8c60596d328fa80098e40f; screenshot 16 at +7.892s after correct click visibly contains the persisted user bubble fleet55 relaunch hydration probe alpha.",
+    "Round1 produced blank session-a36f20d9-ebac-42db-b523-9809f2f7e92c; round2 reused it (session count stayed 2), confirming blank reuse but not selection restoration.",
+    "Exact static inspection found no production use of dsh.sessions.current/client-local-storage and no shipped caller of ui-core restoration_plan/UiWorkspaceNavigator; relevant navigation/startup/install functions are byte-identical to fleet54."
+  ],
+  "lane": "workspace-relaunch-autoselect",
+  "notes": [
+    "Round1 click did not select the nonblank row and is not used as proof of a nonblank selection write; write absence is proven statically and corroborated by selection.exists=false.",
+    "The driver waited for the shared lock behind other lanes and released it before exit; no lock was stolen and runtime state was removed.",
+    "Visible hydration pass is scoped to the deterministic seeded persisted user-message probe; it does not imply selection restoration or all transcript projections are correct."
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_state_removed": true,
+  "runtime_status": "runtime-complete",
+  "runtime_timestamps": {
+    "finished_at": "2026-11-29T12:24:42.225606Z",
+    "lock_acquired_at": "2026-11-29T12:23:46.143590Z",
+    "lock_released_at": "2026-11-29T12:24:42.226232Z",
+    "round1_backend_ready_at": "2026-11-29T12:24:12.404435Z",
+    "round1_launched_at": "2026-11-29T12:24:09.121691Z",
+    "round2_backend_ready_at": "2026-11-29T12:24:21.244264Z",
+    "round2_launched_at": "2026-11-29T12:24:19.258156Z",
+    "screenshots": {
+      "screenshots/10-round1-unseeded-ready.png": "2026-11-29T12:24:12.675057Z",
+      "screenshots/11-round1-unseeded-settled.png": "2026-11-29T12:24:14.957941Z",
+      "screenshots/12-round1-manual-nonblank-hydration.png": "2026-11-29T12:24:18.834075Z",
+      "screenshots/13-round2-seeded-at-ready.png": "2026-11-29T12:24:21.504328Z",
+      "screenshots/14-round2-seeded-early.png": "2026-11-29T12:24:22.985311Z",
+      "screenshots/15-round2-seeded-settled.png": "2026-11-29T12:24:30.496156Z",
+      "screenshots/16-round2-manual-nonblank-hydration.png": "2026-11-29T12:24:38.595521Z"
+    },
+    "started_at": "2026-11-29T12:22:27.094144Z"
+  },
+  "status": "fail",
+  "summary": "FAIL at exact central 973e2052. Fresh hash-matched runtime proves the exact oracle-shaped dsh.sessions.current file is still ignored on relaunch: screenshots at backend-ready +1.741s/+9.252s are byte-identical hero New Session frames with the saved nonblank row unselected. No production Rust selection persistence exists; round1 ended without client-local-storage.json. The fleet54 visible-hydration defect is fixed/changed in this probe: the durable target log had 15 events and contained the probe, and 7.892s after correct manual row selection the UI visibly showed the persisted user bubble fleet55 relaunch hydration probe alpha plus a Failed row. Exact mechanical source comparison shows install_session_runtime, recent_workspace_id, connect_workspace_session, the startup selection block, and ui-core navigation are byte-identical to fleet54; no shipped caller uses restoration_plan/UiWorkspaceNavigator. 10 counted residual defects remain, including selection write/read and static restoration semantics. Round2 reused the round1 blank, a partial non-fix.",
+  "target_session": "session-3fb14cd5-865e-4a32-9c87-84951cc894f9",
+  "workspace": "bf1e483c-9789-4f32-9ccb-9311597f3952"
+}

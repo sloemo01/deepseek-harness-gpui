@@ -1,0 +1,2 @@
+{"action":"seeded_runtime","output":"{\"session_id\": \"session-11111111-2222-4333-8444-555555555555\", \"session_file\": \"/tmp/dsh55-stats-pills-runtime/home/profiles/desktop/desktop-backend/sessions/--private-tmp-dsh55-stats-pills-runtime-workspace--/session-11111111-2222-4333-8444-555555555555/session.v4.jsonl.zstd\", \"workspace\": \"/private/tmp/dsh55-stats-pills-runtime/workspace\"}","utc":"2026-11-29T12:18:58.636174Z"}
+{"action":"runtime_lock_timeout","utc":"2026-11-29T12:23:58.975720Z"}

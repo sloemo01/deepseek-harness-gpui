@@ -1,0 +1,59 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/tool-rows-residual",
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "binary_sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "critical_defects": [
+    "TOOLROWS-010",
+    "TOOLROWS-014"
+  ],
+  "defect_count": 14,
+  "defect_ids": [
+    "TOOLROWS-002",
+    "TOOLROWS-003",
+    "TOOLROWS-004",
+    "TOOLROWS-005",
+    "TOOLROWS-008",
+    "TOOLROWS-009",
+    "TOOLROWS-010",
+    "TOOLROWS-011",
+    "TOOLROWS-012",
+    "TOOLROWS-013",
+    "TOOLROWS-014",
+    "TOOLROWS-015",
+    "TOOLROWS-016",
+    "TOOLROWS-017"
+  ],
+  "evidence": "evidence.md",
+  "generated_at": "2026-11-29T12:29:48.607032Z",
+  "lane": "tool-rows-residual",
+  "launch_time": "2026-11-29T12:28:14.847085Z",
+  "major_defects": [
+    "TOOLROWS-002",
+    "TOOLROWS-003",
+    "TOOLROWS-004",
+    "TOOLROWS-005",
+    "TOOLROWS-008",
+    "TOOLROWS-009",
+    "TOOLROWS-011",
+    "TOOLROWS-012",
+    "TOOLROWS-013",
+    "TOOLROWS-015",
+    "TOOLROWS-016"
+  ],
+  "matrix": "pass-fail-matrix.json",
+  "minor_defects": [
+    "TOOLROWS-017"
+  ],
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_count": 6,
+  "runtime_status": "fresh-binary-launch-completed-interaction-inconclusive; transcript hydration/selection inconclusive",
+  "screenshot_times": [
+    "2026-11-29T12:28:32.124796Z",
+    "2026-11-29T12:28:37.904819Z",
+    "2026-11-29T12:28:42.144051Z"
+  ],
+  "status": "fail",
+  "summary": "14 oracle-parity defects at exact 973e2052. Production still has zero render_chat/process-group integration; nested identity/geometry, disclosure affordance/color, expansion persistence/reset, terminal-null, single-file suppression, Auto Review denial, terminal failure promotion, ask_user_question projection/actions, and running shimmer remain non-oracle. TOOLROWS-016 improved materially: answered Ask calls now project separate native reply bubbles and answered cards, but the full oracle row state machine/panel actions remain absent. Fresh exact binary launched under the serialized lock; click probe was hydration/selection-inconclusive, so verdict is exact-source mechanical."
+}

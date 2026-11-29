@@ -1,0 +1,36 @@
+{
+  "endpoint": "session/create",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "cef55-create-1",
+    "method": "session/create",
+    "payload": {
+      "args": {
+        "request": {
+          "cwd": "/tmp/dsh55-cef-residual-hkr24b4_/workspace"
+        }
+      }
+    }
+  },
+  "started_at": "2026-11-29T12:32:09.350624Z",
+  "finished_at": "2026-11-29T12:32:09.357039Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "166",
+    "date": "Sun, 29 Nov 2026 12:32:09 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"cef55-create-1\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"session-faa05975-6fc4-43f0-9fb0-34f6342a82f5\",\"agentPreset\":\"standard\"}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "cef55-create-1",
+    "result": {
+      "ok": true,
+      "value": {
+        "sessionId": "session-faa05975-6fc4-43f0-9fb0-34f6342a82f5",
+        "agentPreset": "standard"
+      }
+    }
+  }
+}

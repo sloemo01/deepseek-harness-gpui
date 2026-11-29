@@ -1,0 +1,191 @@
+## input trigger slash guard
+   472	pub fn detect_trigger(draft: &str, caret: usize, guard: TriggerGuard) -> Option<TriggerHit> {
+   473	    if guard.tier == GuardTier::Frozen {
+   474	        return None;
+   475	    }
+   476	    let caret = floor_char_boundary(draft, caret);
+   477	    if let Some((start, query, quoted)) = active_at_token(draft, caret) {
+   478	        return Some(TriggerHit {
+   479	            trigger: TriggerChar::At,
+   480	            query,
+   481	            quoted,
+   482	            position: token_position(draft, start),
+   483	            span: TokenSpan {
+   484	                start,
+   485	                end: caret,
+   486	                draft_rev: 0,
+   487	            },
+   488	        });
+   489	    }
+   490	    let mut index = caret;
+   491	    while let Some((slash_index, ch)) = prev_char(draft, index) {
+   492	        if ch.is_whitespace() {
+   493	            return None;
+   494	        }
+   495	        if ch != '/' {
+   496	            index = slash_index;
+   497	            continue;
+   498	        }
+   499	        if guard.tier != GuardTier::Claimed && boundary_ok(draft, slash_index) {
+   500	            return Some(TriggerHit {
+   501	                trigger: TriggerChar::Slash,
+   502	                query: draft.get(slash_index + 1..caret)?.to_string(),
+   503	                quoted: false,
+   504	                position: token_position(draft, slash_index),
+   505	                span: TokenSpan {
+   506	                    start: slash_index,
+   507	                    end: caret,
+   508	                    draft_rev: 0,
+   509	                },
+   510	            });
+   511	        }
+   512	        index = slash_index;
+   513	    }
+   514	    None
+   515	}
+   516	
+## command menu overlay query/loading behavior
+ 12745	    fn command_menu_overlay(
+ 12746	        &self,
+ 12747	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12748	        commands: Vec<NativeCommandDescriptor>,
+ 12749	        loading: bool,
+ 12750	        shell: Entity<Self>,
+ 12751	        cx: &mut Context<Self>,
+ 12752	    ) -> AnyElement {
+ 12753	        let p = cx.theme().palette;
+ 12754	        let mut rows: Vec<(NativeCommandDescriptor, String, String, Option<String>)> = commands
+ 12755	            .into_iter()
+ 12756	            .filter(|command| {
+ 12757	                hit.position == dsh_client_ui_input_trigger::units::u141b::TriggerPosition::Leading
+ 12758	                    || command.input.is_none()
+ 12759	            })
+ 12760	            .map(|command| {
+ 12761	                let localized = matches!(
+ 12762	                    command.name.as_str(),
+ 12763	                    "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12764	                );
+ 12765	                let label = if localized {
+ 12766	                    cx.t("command", &format!("label.{}", command.name))
+ 12767	                        .to_string()
+ 12768	                } else {
+ 12769	                    command.name.clone()
+ 12770	                };
+ 12771	                let description = if localized {
+ 12772	                    cx.t("command", &format!("description.{}", command.name))
+ 12773	                        .to_string()
+ 12774	                } else {
+ 12775	                    command.description.clone()
+ 12776	                };
+ 12777	                let section = if hit.query.is_empty() {
+ 12778	                    Some(
+ 12779	                        if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+ 12780	                            cx.t("command", "section.add").to_string()
+ 12781	                        } else {
+ 12782	                            cx.t("command", "section.commands").to_string()
+ 12783	                        },
+ 12784	                    )
+ 12785	                } else {
+ 12786	                    None
+ 12787	                };
+ 12788	                (command, label, description, section)
+ 12789	            })
+ 12790	            .collect();
+ 12791	        if !hit.query.is_empty() {
+ 12792	            let index = dsh_util_text_search::units::u078a::TextSearchIndex::new(
+ 12793	                rows,
+ 12794	                |(command, label, _, _)| dsh_util_text_search::units::u078a::SearchKeys {
+ 12795	                    fuzzy: vec![Some(command.name.clone()), Some(label.clone())],
+ 12796	                    substring: Vec::new(),
+ 12797	                },
+ 12798	            );
+ 12799	            rows = index.search(&hit.query).into_iter().cloned().collect();
+ 12800	        }
+ 12801	        rows.sort_by_key(|(command, _, _, _)| {
+ 12802	            if hit.query.is_empty() {
+ 12803	                match command.name.as_str() {
+ 12804	                    "file" => 0,
+ 12805	                    "goal" => 1,
+ 12806	                    "plan" => 2,
+ 12807	                    "feedback" => 3,
+ 12808	                    "compact" => 10,
+ 12809	                    "permission" => 11,
+ 12810	                    "model" => 12,
+ 12811	                    "export" => 13,
+ 12812	                    _ => 20,
+ 12813	                }
+ 12814	            } else {
+ 12815	                0
+ 12816	            }
+ 12817	        });
+ 12818	        *self.command_menu_candidates.borrow_mut() = rows
+ 12819	            .iter()
+ 12820	            .map(|(command, _, _, _)| (command.clone(), hit.clone()))
+ 12821	            .collect();
+ 12822	        if self.command_menu_highlight >= rows.len() {
+ 12823	            // Rendering is immutable here; the next key/render normalizes this
+ 12824	            // value. Keeping the stored index monotonic mirrors the oracle's
+ 12825	            // clamped active row without mutating during layout.
+ 12826	        }
+ 12827	        let mut list = div()
+ 12828	            .flex()
+ 12829	            .flex_col()
+ 12830	            .min_h_0()
+ 12831	            .overflow_hidden()
+ 12832	            .max_h(px(400.0));
+ 12833	        let mut last_section: Option<String> = None;
+ 12834	        if loading && rows.is_empty() {
+ 12835	            for width in [0.32_f32, 0.48] {
+ 12836	                list = list.child(
+ 12837	                    div().min_h(px(34.0)).px(px(8.0)).py(px(6.0)).child(
+ 12838	                        div()
+ 12839	                            .h(px(18.0))
+ 12840	                            .w(relative(width))
+ 12841	                            .rounded(px(radius::XS))
+ 12842	                            .bg(p.alias_bg_skeleton),
+ 12843	                    ),
+ 12844	                );
+ 12845	            }
+ 12846	        }
+ 12847	        let active_index = self.command_menu_highlight;
+ 12848	        for (row_index, (command, label, description, section)) in rows.into_iter().enumerate() {
+## command menu construction loading/nonempty behavior
+ 18945	                })
+ 18946	                .and_then(|hit| {
+ 18947	                    let session_id = self.runtime.read(cx).active_session_id.clone()?;
+ 18948	                    let key = session_id.as_str();
+ 18949	                    let loading = self.command_catalog_loading.contains(key)
+ 18950	                        || self.skill_catalog_loading.contains(key);
+ 18951	                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+ 18952	                    if let Some(skills) = self.skill_catalog.get(key) {
+ 18953	                        for skill in skills {
+ 18954	                            if commands.iter().any(|command| command.name == skill.name) {
+ 18955	                                continue;
+ 18956	                            }
+ 18957	                            let description = if skill.model_invocable {
+ 18958	                                skill.description.clone()
+ 18959	                            } else {
+ 18960	                                format!(
+ 18961	                                    "{} · {}",
+ 18962	                                    skill_message(locale, SkillKey::UserOnly),
+ 18963	                                    skill.description
+ 18964	                                )
+ 18965	                            };
+ 18966	                            commands.push(NativeCommandDescriptor {
+ 18967	                                name: skill.name.clone(),
+ 18968	                                description,
+ 18969	                                input: Some(NativeCommandInputDescriptor {
+ 18970	                                    hint: String::new(),
+ 18971	                                    attachments: false,
+ 18972	                                }),
+ 18973	                            });
+ 18974	                        }
+ 18975	                    }
+ 18976	                    if !loading && commands.is_empty() {
+ 18977	                        return None;
+ 18978	                    }
+ 18979	                    Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+ 18980	                })
+ 18981	        } else {
+ 18982	            None
+ 18983	        };

@@ -1,0 +1,356 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 7d6195230..ace45401c 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -5,6 +5,7 @@ mod model_picker;
+ mod models_settings;
+ mod plugin_manager;
+ mod qr;
++mod questions;
+ mod remote;
+ mod resilience;
+ mod settings_integrations;
+@@ -3198,110 +3199,6 @@ impl HostBridge {
+         .boxed_local()
+     }
+ 
+-    /// Subscribe to the Host `$events` stream and republish each emit frame on
+-    /// the shell's local event channel. The stream reconnects with bounded
+-    /// backoff so restart/sync notices survive Host reloads.
+-    pub(crate) fn spawn_events_stream(&self, events: mpsc::Sender<HostEvent>) {
+-        let Some(backend) = self.backend.clone() else {
+-            return;
+-        };
+-        self.runtime.spawn(async move {
+-            let mut failures = 0_u32;
+-            loop {
+-                let connected: Result<(), String> = async {
+-                    let Some((_, process_backend)) = backend.host() else {
+-                        return Err("desktop backend is not ready".to_owned());
+-                    };
+-                    let process = process_backend
+-                        .process()
+-                        .ok_or_else(|| "desktop host process is not ready".to_owned())?;
+-                    let mut ready_receiver = process.ready_receiver();
+-                    let ready = ready_receiver
+-                        .wait_for(Option::is_some)
+-                        .await
+-                        .map_err(|_| "desktop host readiness channel closed".to_owned())?
+-                        .clone()
+-                        .expect("ready receiver settled")
+-                        .map_err(|error| error.to_string())?;
+-                    let request = remote::mux_request(&ready.url, &ready.authentication_cookie)
+-                        .map_err(|error| error.to_string())?;
+-                    let (socket, _) = tokio_tungstenite::connect_async(request)
+-                        .await
+-                        .map_err(|error| error.to_string())?;
+-                    let (mut writer, mut reader) = socket.split();
+-                    let open = json!({
+-                        "type": "open",
+-                        "streamId": uuid::Uuid::new_v4().to_string(),
+-                        "endpoint": "$events",
+-                        "payload": { "args": {} },
+-                    });
+-                    writer
+-                        .send(tokio_tungstenite::tungstenite::Message::Text(
+-                            open.to_string().into(),
+-                        ))
+-                        .await
+-                        .map_err(|error| error.to_string())?;
+-                    // A replacement generation cannot replay notifications missed while
+-                    // the socket was down. Ask lifecycle subscribers to reconcile their
+-                    // baseline once the new logical stream is open.
+-                    let _ = events.send(HostEvent {
+-                        method: "$events",
+-                        result: Ok(json!({
+-                            "event": "plugin-manager/changed",
+-                            "args": [{ "reason": "connection-replaced" }],
+-                        })),
+-                    });
+-                    let _ = events.send(HostEvent {
+-                        method: "$events",
+-                        result: Ok(json!({
+-                            "event": "connection/reset",
+-                            "args": [],
+-                        })),
+-                    });
+-                    while let Some(message) = reader.next().await {
+-                        let Ok(tokio_tungstenite::tungstenite::Message::Text(text)) = message
+-                        else {
+-                            continue;
+-                        };
+-                        let Ok(frame) = serde_json::from_str::<Value>(&text) else {
+-                            continue;
+-                        };
+-                        if frame.get("type").and_then(Value::as_str) != Some("item") {
+-                            continue;
+-                        }
+-                        let value = frame.get("value").cloned().unwrap_or(Value::Null);
+-                        if value.get("type").and_then(Value::as_str) != Some("emit") {
+-                            continue;
+-                        }
+-                        if events
+-                            .send(HostEvent {
+-                                method: "$events",
+-                                result: Ok(json!({
+-                                    "event": value.get("event").cloned().unwrap_or(Value::Null),
+-                                    "args": value.get("args").cloned().unwrap_or(Value::Null),
+-                                })),
+-                            })
+-                            .is_err()
+-                        {
+-                            return Err("shell event receiver closed".to_owned());
+-                        }
+-                    }
+-                    Err("Host events stream closed".to_owned())
+-                }
+-                .await;
+-                if connected
+-                    .as_ref()
+-                    .err()
+-                    .is_some_and(|error| error == "shell event receiver closed")
+-                {
+-                    break;
+-                }
+-                failures = failures.saturating_add(1).min(6);
+-                tokio::time::sleep(Duration::from_millis(250 * u64::from(failures))).await;
+-            }
+-        });
+-    }
+-
+     /// Probe the served Host index for its published boot release and report
+     /// it as a `shell/hostBootProbe` event: the decoded release JSON, null
+     /// when the Host publishes none, or an Err when the probe never read the
+@@ -3429,7 +3326,7 @@ fn permission_mutation_args(mutation: &PermissionMutation) -> Value {
+     )
+ }
+ 
+-async fn permission_event_generation(
++async fn host_event_generation(
+     bridge: &HostBridge,
+     events: &mpsc::Sender<HostEvent>,
+     invalidation_pending: &Arc<AtomicBool>,
+@@ -3461,7 +3358,7 @@ async fn permission_event_generation(
+     let stream_id = uuid::Uuid::new_v4().to_string();
+     let open = json!({
+         "type": "open",
+-        "streamId": stream_id.clone(),
++        "streamId": stream_id,
+         "endpoint": "$events",
+         "payload": { "args": {} },
+     });
+@@ -3489,28 +3386,61 @@ async fn permission_event_generation(
+         match frame.get("type").and_then(Value::as_str) {
+             Some("item") => {
+                 let value = frame.get("value").cloned().unwrap_or(Value::Null);
+-                if !ready {
+-                    if value.get("type").and_then(Value::as_str) != Some("ready") {
+-                        return Err(HostRpcError::transport(
+-                            "Remote event stream did not begin with ready",
+-                        ));
+-                    }
++                use dsh_client_ui_core::interaction::{
++                    RemoteEventDownlink, parse_remote_event_downlink,
++                };
++                let Ok(downlink) = parse_remote_event_downlink(&value) else {
++                    continue;
++                };
++                if matches!(downlink, RemoteEventDownlink::Ready { .. }) {
+                     ready = true;
++                    let _ = events.send(HostEvent {
++                        method: "questions/events",
++                        result: Ok(value),
++                    });
++                    for (name, args) in [
++                        ("plugin-manager/changed", json!([{ "reason": "connection-replaced" }])),
++                        ("connection/reset", json!([])),
++                    ] {
++                        let _ = events.send(HostEvent {
++                            method: "$events",
++                            result: Ok(json!({ "event": name, "args": args })),
++                        });
++                    }
+                     let _ = events.send(HostEvent {
+                         method: "permissionPresets/events-ready",
+                         result: Ok(Value::Null),
+                     });
+                     continue;
+                 }
+-                if value.get("type").and_then(Value::as_str) == Some("emit") {
+-                    let (method, pending) = match value.get("event").and_then(Value::as_str) {
+-                        Some("permission-presets/catalog-changed") => {
++                if !ready {
++                    return Err(HostRpcError::transport(
++                        "Remote event stream did not begin with ready",
++                    ));
++                }
++                if matches!(
++                    downlink,
++                    RemoteEventDownlink::Waterfall(_) | RemoteEventDownlink::Cancel { .. }
++                ) {
++                    let _ = events.send(HostEvent {
++                        method: "questions/events",
++                        result: Ok(value),
++                    });
++                } else if let RemoteEventDownlink::Emit { event, args } = downlink {
++                    let (method, pending) = match event.as_str() {
++                        "permission-presets/catalog-changed" => {
+                             ("permission-presets/catalog-changed", invalidation_pending)
+                         }
+-                        Some("settings/document-updated") => {
++                        "settings/document-updated" => {
+                             ("settings/document-updated", settings_invalidation_pending)
+                         }
+-                        _ => continue,
++                        _ => {
++                            let _ = events.send(HostEvent {
++                                method: "$events",
++                                result: Ok(json!({ "event": event, "args": args })),
++                            });
++                            continue;
++                        }
+                     };
+                     if !pending.swap(true, Ordering::SeqCst)
+                         && events
+@@ -3548,7 +3478,7 @@ async fn permission_event_generation(
+     ))
+ }
+ 
+-fn start_permission_event_listener(
++fn start_host_event_listener(
+     bridge: HostBridge,
+     events: mpsc::Sender<HostEvent>,
+     invalidation_pending: Arc<AtomicBool>,
+@@ -3557,13 +3487,22 @@ fn start_permission_event_listener(
+     let runtime = bridge.runtime.clone();
+     runtime.spawn(async move {
+         loop {
+-            let _ = permission_event_generation(
++            let _ = host_event_generation(
+                 &bridge,
+                 &events,
+                 &invalidation_pending,
+                 &settings_invalidation_pending,
+             )
+             .await;
++            if events
++                .send(HostEvent {
++                    method: "questions/events",
++                    result: Ok(Value::Null),
++                })
++                .is_err()
++            {
++                break;
++            }
+             tokio::time::sleep(Duration::from_millis(500)).await;
+         }
+     });
+@@ -4497,6 +4436,7 @@ struct HarnessShell {
+     permission_refresh_after_pending: bool,
+     permission_invalidation_pending: Arc<AtomicBool>,
+     settings_invalidation_pending: Arc<AtomicBool>,
++    questions: questions::Questions,
+     models_store: Arc<ModelsSettingsStore>,
+     settings_account_section: Option<SettingsSectionRegistration>,
+     _browser_settings_report: BrowserActivationReport,
+@@ -5963,7 +5903,7 @@ impl HarnessShell {
+         let default_code_family = cx.theme().typography.code_family.to_string();
+         let permission_invalidation_pending = Arc::new(AtomicBool::new(false));
+         let settings_invalidation_pending = Arc::new(AtomicBool::new(false));
+-        start_permission_event_listener(
++        start_host_event_listener(
+             host_bridge.clone(),
+             host_events.clone(),
+             permission_invalidation_pending.clone(),
+@@ -6129,6 +6069,7 @@ impl HarnessShell {
+             permission_refresh_after_pending: false,
+             permission_invalidation_pending,
+             settings_invalidation_pending,
++            questions: questions::Questions::default(),
+             models_store,
+             settings_account_section: None,
+             _browser_settings_report: browser_settings_report,
+@@ -6413,8 +6354,6 @@ impl HarnessShell {
+         this.start_host_listener(host_rx, cx);
+         this.start_running_clock(cx);
+         this.start_account_stream(cx);
+-        this.host_bridge
+-            .spawn_events_stream(this.host_events.clone());
+         let initial_backend_state = this.runtime.read(cx).backend_state.clone();
+         this.apply_backend_state(initial_backend_state, cx);
+         this
+@@ -7136,6 +7075,12 @@ impl HarnessShell {
+     }
+ 
+     fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
++        if event.method == "questions/events" {
++            if let Ok(value) = event.result {
++                questions::apply(self, value, cx);
++            }
++            return;
++        }
+         if event.method == "$events" {
+             if let Ok(value) = event.result {
+                 let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+@@ -8928,7 +8873,10 @@ impl HarnessShell {
+     fn request_section_data(&mut self, section: &str, cx: &mut Context<Self>) {
+         match section {
+             "account" => self.refresh_account_data(cx),
+-            "models" => self.ensure_models_loaded(cx),
++            "models" => {
++                self.ensure_models_loaded(cx);
++                self.models_section.update(cx, |section, cx| section.ensure_loaded(cx));
++            }
+             "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc_named(
+                 "agentPresets/list",
+                 json!({}),
+@@ -9257,6 +9205,9 @@ impl HarnessShell {
+         match gesture {
+             G::Open => {
+                 self.settings_state.open();
++                if self.settings_state.active_id.as_deref() == Some("models") {
++                    self.request_section_data("models", cx);
++                }
+                 self.ensure_remote_connection_probe(cx);
+                 self.request_settings_describe(cx);
+             }
+@@ -17817,8 +17768,7 @@ impl HarnessShell {
+         section
+     }
+ 
+-    fn models_settings_body(&mut self, cx: &mut Context<Self>) -> Div {
+-        self.ensure_models_loaded(cx);
++    fn models_settings_body(&mut self, _cx: &mut Context<Self>) -> Div {
+         div().w_full().child(self.models_section.clone())
+     }
+ 
+@@ -18711,7 +18661,7 @@ impl HarnessShell {
+         transcript: &BrowserTranscriptSnapshot,
+         _window: &mut Window,
+         cx: &mut Context<Self>,
+-    ) -> impl IntoElement {
++    ) -> gpui::AnyElement {
+         let performance_mode = self
+             .setting("ui-chat", "performanceUsage")
+             .and_then(Value::as_str)
+@@ -18727,6 +18677,11 @@ impl HarnessShell {
+         self.ensure_skill_catalog(cx);
+         self.reconcile_composer_attachment_session(cx);
+         self.sync_goal_surface(column, cx);
++        if let Some(active) = self.runtime.read(cx).active_session_id.as_ref()
++            && let Some(question) = self.questions.composer(active.as_str())
++        {
++            return question.into_any_element();
++        }
+         let composer_attachment_count = self.composer_attachments.len();
+         let composer_uploads_pending = self.composer_uploads_pending();
+         let draft = self.composer_draft_text(cx);
+@@ -19089,7 +19044,7 @@ impl HarnessShell {
+                 cx,
+             );
+         });
+-        self.composer.clone()
++        self.composer.clone().into_any_element()
+     }
+ 
+     fn terminal_header_button(&self, cx: &mut Context<Self>) -> gpui::AnyElement {

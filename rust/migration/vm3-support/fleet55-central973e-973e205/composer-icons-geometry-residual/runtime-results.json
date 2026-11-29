@@ -1,0 +1,31 @@
+{
+  "app_launched_by_this_lane": false,
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "manifest_sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+    "mtime_epoch": 1795954479.5672264,
+    "mtime_utc": "2026-11-29T12:14:39.567226Z",
+    "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+    "sha256_matches": true,
+    "verified_at": "2026-11-29T12:17:41.810055Z"
+  },
+  "corroborating_runtime_evidence": "corroborating-runtime-provenance.json",
+  "finished_utc": "2026-11-29T12:25:18.514061Z",
+  "lock": "/tmp/dsh55-runtime-lock",
+  "lock_owned_by_this_lane": false,
+  "primary_corroborating_runtime": {
+    "crop": "corroborating-crops/exact-candidate-hero-composer-row-hero-lane-crop.png",
+    "launch_at": "2026-11-29T12:24:48.288783Z",
+    "lock_acquired_at": "2026-11-29T12:24:42.228274Z",
+    "lock_released_at": "2026-11-29T12:25:09.698964Z",
+    "screenshot_at": "2026-11-29T12:25:00.013089Z",
+    "source_lane": "hero-session-list-visual"
+  },
+  "runtime_status": "not-run-lock-contention-probe-terminated-before-acquisition",
+  "started_utc": "2026-11-29T12:17:41Z",
+  "temporary_profile_removed": true,
+  "termination_reason": "shared runtime lock remained continuously owned by other fleet55 lanes; lane chose exact corroborating runtime evidence rather than stealing the lock or queueing behind contending probes",
+  "termination_utc": "2026-11-29T12:23:30Z"
+}

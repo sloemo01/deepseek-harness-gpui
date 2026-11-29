@@ -1,0 +1,25 @@
+$ git show candidate:main.rs | rg relevant identifiers
+13891:    fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+13927:        self.open_dock_page("files", "Files".into())
+13931:        self.open_dock_page("browser", "Browser".into())
+16178:                .id("terminal-guide-scroll")
+16377:                vec!["⌥", "⌘", "P"]
+16387:                        .id("guide-entry-files-workspace")
+16446:                    .id("terminal-guide-entry")
+16478:                .id("guide-entry-more-tools")
+16530:                let menu_entries: [SidebarMenuEntry<'_>; 0] = [];
+16567:                    &menu_entries,
+21178:            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+21235:            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+
+$ git grep browser guide entries at candidate
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4589:    right_unpinned_guide_entries: BTreeSet<String>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:6215:            right_unpinned_guide_entries: BTreeSet::new(),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:16382:                .right_unpinned_guide_entries
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:16545:                                    this.right_unpinned_guide_entries.remove(id);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/locale/generated.rs:76751:    ("sidebarBrowser", "en", "guide.title", "Browser"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/locale/generated.rs:77256:    ("sidebarBrowser", "de", "guide.title", "Browser"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-browser/src/units/u169b/locales.rs:48:    ("guide.title", "Browser"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-browser/src/units/u169b/locales.rs:272:    ("guide.title", "Browser"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:12999:            <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarBrowser:guide.description")}</span></span>
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/migration/ts2rust/V5-native-right-sidebar-dockkit/evidence/comparison-notes.md:76:- the More tools root-action popover and unpinned guide-entry lifecycle are only partially represented by state (`right_more_menu_open`, `right_unpinned_guide_entries`) and are not yet a complete portal popover;

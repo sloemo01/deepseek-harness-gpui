@@ -1,0 +1,18 @@
+captured_at=2026-11-29T12:20:05Z
+--- rust clone HEAD
+57a22bc1c9747bb065bf72aa8a7435697f503641
+--- rust clone status porcelain
+--- oracle HEAD
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- oracle status porcelain
+--- temp extraction
+/tmp/dsh55-wsl-src/candidate/rust/apps/dsh-gpui/src/main.rs
+/tmp/dsh55-wsl-src/candidate/rust/apps/dsh-gpui/src/workspace_files.rs
+/tmp/dsh55-wsl-src/candidate/rust/crates/api/workspace-files/src/units/u008b/mod.rs
+/tmp/dsh55-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs
+/tmp/dsh55-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs
+/tmp/dsh55-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs
+/tmp/dsh55-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs
+cleanup_at=2026-11-29T12:22:18Z
+removed_tmp_dsh55_wsl_src=true
+runtime_temp_present=false (never created; no launch)

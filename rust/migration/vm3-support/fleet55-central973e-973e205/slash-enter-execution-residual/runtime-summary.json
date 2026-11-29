@@ -1,0 +1,26 @@
+{
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "binary_verified_at": "2026-11-29T12:22:37.907169Z",
+  "exact_files": [
+    "runtime-results.json",
+    "logs/runtime-actions.jsonl",
+    "logs/build-manifest.json",
+    "logs/binary-verification.json",
+    "logs/runtime-backend-probe.stdout.json",
+    "logs/runtime-backend-probe.stderr.txt"
+  ],
+  "finished_utc": "2026-11-29T12:30:21.587621Z",
+  "generated_at": "2026-11-29T12:31:26.619594Z",
+  "host_url_present": null,
+  "interpretation": [
+    "Runtime probe waited the full 600 seconds for /tmp/dsh55-runtime-lock but never acquired it; no candidate process launched and no old binary was used. Static exact-source evidence is decisive for all reported pass/fail rows."
+  ],
+  "launch_utc": "",
+  "lock_acquired_utc": "",
+  "lock_observation_count": 14,
+  "observations": {},
+  "probe": "serialized desktop-host unary command-plane probe; no GUI interaction or screenshot",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "screenshot_utc": "",
+  "started_utc": "2026-11-29T12:20:21.073909Z"
+}

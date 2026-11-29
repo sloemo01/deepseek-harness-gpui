@@ -1,0 +1,26 @@
+# Commands run for fleet55 double-escape-cancel-residual
+# Secrets were bound only in the process environment; no secret values were written.
+
+2026-11-29T12:16Z-ish
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/double-escape-cancel-residual
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+ls -la /Users/devin/dsh-fleet55-runtime
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+
+Exact-source static inspection:
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'StopSequence|EscapeShortcut|stop_sequence|cancel_active_session|fixed_stop_shortcut|observeFixedInput|observe_fixed_input|response\.stop|prompt_error|escape_key_down|close_drawer_surface' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps rust/crates/client rust/crates/api
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/shortcuts.rs rust/crates/client/ui-conversation/src/units/u121c rust/crates/client/ui-conversation/src/units/u121a/apply.rs rust/crates/client/ui-shortcuts/src/units/u142c rust/crates/client/shortcuts/src/units/u144a rust/crates/api/session-controller/src/units/u003/session.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/double-escape-cancel-residual/static_validate.py
+
+Serialized runtime probe:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/double-escape-cancel-residual/run-runtime.py
+# environment included NVIDIA_NIM_API_KEY as a secret reference; the script acquired /tmp/dsh55-runtime-lock with owner lane=double-escape-cancel-residual pid=49249, launched /Users/devin/dsh-fleet55-runtime/dsh-gpui, killed its process tree, removed the lock, and removed /tmp/dsh55-double-escape-cancel-residual
+
+Analysis:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/double-escape-cancel-residual/analyze_runtime.py
+
+Oracle inspection:
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+grep/nl/sed inspections of packages/client/ui-conversation/src/client/{apply.ts,stop-shortcut.ts,stop-sequence.ts}, packages/client/shortcuts/src/{index.ts,client/index.ts}, packages/api/session-controller/src/client/sessions/session.ts, packages/client/ui-conversation/src/client/skeleton/InputBar.tsx

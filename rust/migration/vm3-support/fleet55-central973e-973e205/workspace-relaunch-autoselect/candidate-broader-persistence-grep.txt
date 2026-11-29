@@ -1,0 +1,503 @@
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:174:    developer_tools: u154b::SnapshotStore<bool>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:184:        developer_tools: u154b::SnapshotStore<bool>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:249:    developer_tools: u154b::SnapshotStore<bool>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:258:        developer_tools: u154b::SnapshotStore<bool>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:326:    pub coding_tools: u154b::SnapshotStore<Option<bool>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:327:    pub developer_tools: u154b::SnapshotStore<bool>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:328:    pub preset_form: Rc<u154b::SnapshotStore<u154b::PresetFormSnapshot>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:345:        let coding_tools = u154b::SnapshotStore::new(None::<bool>);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:346:        let developer_tools = u154b::SnapshotStore::new(true);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:347:        let preset_form = Rc::new(u154b::SnapshotStore::new(u154b::PresetFormSnapshot {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:80:    PresetFormSnapshot, SnapshotStore as AgentPresetSnapshotStore,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4463:    agent_preset_developer_tools: AgentPresetSnapshotStore<bool>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4464:    agent_preset_form: AgentPresetSnapshotStore<PresetFormSnapshot>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5311:        let agent_preset_form = AgentPresetSnapshotStore::new(PresetFormSnapshot {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5327:        let agent_preset_developer_tools = AgentPresetSnapshotStore::new(false);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/terminal.rs:32:/// JSON-file implementation of the browser `localStorage` seam used by the
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/locale/Cargo.toml:2:name = "dsh-client-locale"
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/locale/src/lib.rs:1://! Rust migration crate for `packages/client/locale`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/remote-connection/src/units/u134c/approval.rs:5:use dsh_client_store::units::u139b::{FlushMode, ObservableSnapshot, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/remote-connection/src/units/u134c/approval.rs:21:    pub state: Arc<SnapshotStore<ApprovalState>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/remote-connection/src/units/u134c/approval.rs:35:            state: Arc::new(SnapshotStore::new(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/remote-connection/src/units/u134c/connection_controller.rs:9:use dsh_client_store::units::u139b::{FlushMode, ObservableSnapshot, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/remote-connection/src/units/u134c/connection_controller.rs:50:    pub store: Arc<SnapshotStore<RemoteConnectionState>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/remote-connection/src/units/u134c/connection_controller.rs:62:            store: Arc::new(SnapshotStore::new(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/remote-connection/src/units/u134c/login_link.rs:8:use dsh_client_store::units::u139b::{FlushMode, ObservableSnapshot, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/remote-connection/src/units/u134c/login_link.rs:24:    pub store: Arc<SnapshotStore<LoginLinkState>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/remote-connection/src/units/u134c/login_link.rs:47:            store: Arc::new(SnapshotStore::new(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/shortcuts/src/units/u144a/registry.rs:6:use dsh_client_store::units::u139b::{FlushMode, ObservableSnapshot, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/shortcuts/src/units/u144a/registry.rs:37:    state: Arc<SnapshotStore<RegistryState>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/shortcuts/src/units/u144a/registry.rs:39:    pub fixed_catalog: Arc<SnapshotStore<Vec<ShortcutFixedCatalogEntry>>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/shortcuts/src/units/u144a/registry.rs:60:            state: Arc::new(SnapshotStore::new(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/shortcuts/src/units/u144a/registry.rs:68:            fixed_catalog: Arc::new(SnapshotStore::new(Vec::new(), FlushMode::Sync, None)),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/cell.rs:31:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/cell.rs:35:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/cell.rs:43:impl<T: Clone + 'static> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/cell.rs:94:        let store = SnapshotStore::new(Rc::new(vec![1, 2, 3]));
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/cell.rs:105:        let store = SnapshotStore::new(0u32);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/cell.rs:124:        let store = SnapshotStore::new(0u32);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:1://! React-free snapshot store engine ported from `packages/client/store`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:4://! localStorage persistence, and one-notification-per-frame batching. Rust has
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:38:/// Key/value backing store corresponding to browser `localStorage`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:209:/// Writable bare snapshot store. Render machinery binds selector hooks outside this crate.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:210:pub struct SnapshotStore<T>
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:223:impl<T> fmt::Debug for SnapshotStore<T>
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:228:        f.debug_struct("SnapshotStore")
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:235:impl<T> SnapshotStore<T>
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:239:    /// Create a snapshot store. `flush` defaults to synchronous in TypeScript;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:252:                        "snapshot store rehydration failed"
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:259:                    "snapshot store rehydration failed"
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:307:                    tracing::error!(store = key, %error, "snapshot store persistence failed");
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:311:                tracing::error!(store = key, %error, "snapshot store serialization failed")
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:343:            // Storage teardown races have the same non-fatal contract as browser localStorage.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:344:            tracing::error!(store = key, %error, "snapshot store persistence cleanup failed");
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:349:impl<T> ObservableSnapshot<T> for SnapshotStore<T>
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:402:    pub store: Arc<SnapshotStore<T>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:476:            store: Arc::new(SnapshotStore::new(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:512:        let store = SnapshotStore::new(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:541:        let store = SnapshotStore::new(serde_json::json!({"count": 0}), FlushMode::Frame, None);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:563:        let store = SnapshotStore::new(serde_json::json!({"count": 0}), FlushMode::Sync, None);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:580:        let store = SnapshotStore::new(serde_json::json!({"count": 0}), FlushMode::Sync, None);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/store/src/units/u139b/mod.rs:593:        let store = SnapshotStore::new(serde_json::json!({"count": 0}), FlushMode::Sync, None);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/README.md:13:| `store` | `dsh-client-store` | `SnapshotStore` (sync flush, `Rc` snapshot identity), `Observable`, completion helper. |
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/gpui_bind.rs:1://! GPUI binding for the snapshot stores: re-render a view whenever a store it
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/gpui_bind.rs:10:use super::store::{SnapshotStore, Subscription};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/gpui_bind.rs:29:    store: &SnapshotStore<T>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/mod.rs:37:pub use store::SnapshotStore;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/plugin.rs:27:use super::store::{Observable, SnapshotStore, Subscription};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/plugin.rs:156:    pub store: SnapshotStore<AgentPresetSeatState>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/plugin.rs:170:    pub store: SnapshotStore<AgentPresetSettingsState>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/plugin.rs:180:    pub store: SnapshotStore<AgentPresetSectionState>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:14:use super::store::{SnapshotStore, completion};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:94:    store: SnapshotStore<AgentPresetSeatState>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:122:                store: SnapshotStore::new(AgentPresetSeatState::default()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/seat_store.rs:134:    pub fn store(&self) -> &SnapshotStore<AgentPresetSeatState> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/section_store.rs:12:use super::store::{Observable, SnapshotStore, completion};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/section_store.rs:63:    store: SnapshotStore<AgentPresetSectionState>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/section_store.rs:90:                store: SnapshotStore::new(AgentPresetSectionState::default()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/section_store.rs:103:    pub fn store(&self) -> &SnapshotStore<AgentPresetSectionState> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/settings_store.rs:13:use super::store::SnapshotStore;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/settings_store.rs:108:    pub store: SnapshotStore<AgentPresetSettingsState>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/settings_store.rs:116:            store: SnapshotStore::new(AgentPresetSettingsState::default()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/store.rs:1://! Snapshot store facade (`dsh-client-store` `createSnapshotStore`, sync flush).
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/store.rs:22:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/store.rs:26:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/store.rs:34:impl<T: 'static> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/store.rs:98:impl<T: Clone + 'static> Observable<T> for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/store.rs:103:        SnapshotStore::subscribe(self, listener)
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/tests.rs:15:use super::store::SnapshotStore;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-preset/src/units/u154b/tests.rs:217:    let form = SnapshotStore::new(PresetFormSnapshot {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/copy.rs:3://! Dictionary lookup follows `dsh-client-locale`: active language, then the
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/mod.rs:32:pub use store::{SnapshotStore, TeamBoardState, TeamBoardStore, create_disable_request_store};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/store.rs:1://! Snapshot-store facade and the per-Session shared-task fold store.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/store.rs:22:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/store.rs:26:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/store.rs:34:impl<T: 'static> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/store.rs:102:    state: SnapshotStore<TeamBoardState>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/store.rs:115:            state: SnapshotStore::new(TeamBoardState { unfolded: false }),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/store.rs:132:    pub fn observable(&self) -> SnapshotStore<TeamBoardState> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/store.rs:138:pub type TeamDisableRequestStore = SnapshotStore<Option<super::types::TeamDisableRequest>>;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/store.rs:140:/// `createSnapshotStore<TeamDisableRequest | null>(null)`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/store.rs:142:    SnapshotStore::new(None)
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-agent-team/src/units/u157a/store.rs:161:        let store = SnapshotStore::new(0);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-approval/src/units/u124a/panel.rs:6:/// Resolve requester-owned localized copy through the client locale fallback
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-attachment/src/browser.rs:670:type TooltipTimer = StoredValue<Option<TimeoutHandle>, leptos::reactive::owner::LocalStorage>;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:81:    use dsh_client_store::units::u139b::{FlushMode, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:84:    fn store<T>(value: T) -> Arc<SnapshotStore<T>>
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:93:        Arc::new(SnapshotStore::new(value, FlushMode::Sync, None))
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/transcript_view.rs:6:use dsh_client_store::units::u139b::{FlushMode, ObservableSnapshot, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/transcript_view.rs:29:type Store<T> = SnapshotStore<T>;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/transcript_view.rs:31:fn snapshot_store<T>(initial: T) -> Store<T>
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/transcript_view.rs:40:    SnapshotStore::new(initial, FlushMode::Sync, None)
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/transcript_view.rs:54:            mode: snapshot_store(default_mode),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/transcript_view.rs:55:            collapse_timing: snapshot_store(DEFAULT_COLLAPSE_TIMING),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/transcript_view.rs:56:            folded_replies: snapshot_store(DEFAULT_FOLDED_REPLIES),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u122a/mod.rs:5://! translation of `packages/client/ui-chat/src/client/locale.ts`): zh is the
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/performance.rs:6:use crate::units::u126a::state::{ObservableValue, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/performance.rs:20:    pub mode: Arc<SnapshotStore<PerformanceUsageMode>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/performance.rs:27:        let mode = Arc::new(SnapshotStore::new(host.snapshot().performance_usage));
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/state.rs:22:/// Minimal snapshot store used by Chat-owned live preferences and hook tests.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/state.rs:26:pub struct SnapshotStore<T: Clone + Send + Sync + 'static> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/state.rs:32:impl<T: Clone + Send + Sync + 'static> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/state.rs:43:            *self.state.write().expect("snapshot store poisoned") = next;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/state.rs:59:            let mut state = self.state.write().expect("snapshot store poisoned");
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/state.rs:75:impl<T: Clone + Send + Sync + 'static> ObservableValue<T> for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/state.rs:77:        self.state.read().expect("snapshot store poisoned").clone()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/state.rs:347:    fn snapshot_store_publishes_and_unsubscribes() {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/state.rs:348:        let store = SnapshotStore::new(1_u64);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-connector-account/src/units/u139c/locales.rs:14:/// Exact dictionary lookup. English is the built-in fallback, matching the client locale runtime.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/button.rs:8:    store::{SnapshotStore, Subscription as StoreSubscription},
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/button.rs:178:        opener: SnapshotStore<Option<String>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/button.rs:179:        kinds: SnapshotStore<Vec<String>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/controller.rs:20:        MenuStore, Notice, NoticeAction, SnapshotStore, Subscription,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/controller.rs:53:    active_target: SnapshotStore<Option<ContextMenuTarget>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/controller.rs:54:    opener: SnapshotStore<Option<String>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/controller.rs:87:    fn active(&self) -> SnapshotStore<Option<ContextMenuTarget>>;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/controller.rs:88:    fn registered_kinds(&self) -> SnapshotStore<Vec<String>>;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/controller.rs:100:    fn active(&self) -> SnapshotStore<Option<ContextMenuTarget>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/controller.rs:104:    fn registered_kinds(&self) -> SnapshotStore<Vec<String>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/controller.rs:152:                active_target: SnapshotStore::new(None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/controller.rs:153:                opener: SnapshotStore::new(None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/controller.rs:171:    pub fn active(&self) -> SnapshotStore<Option<ContextMenuTarget>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/controller.rs:176:    pub fn opener(&self) -> SnapshotStore<Option<String>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/controller.rs:181:    pub fn registered_kinds(&self) -> SnapshotStore<Vec<String>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/mod.rs:33:    SnapshotStore, Subscription, TOAST_FADE_MS, TOAST_HOLD_MS, create_menu_store,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/registry.rs:23:    store::{Observable, SnapshotStore, Subscription},
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/registry.rs:209:    kinds: SnapshotStore<Vec<String>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/registry.rs:269:                kinds: SnapshotStore::new(Vec::new()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/registry.rs:279:    pub fn registered_kinds(&self) -> SnapshotStore<Vec<String>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/registry.rs:394:    source: SnapshotStore<Vec<MenuActionView>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/registry.rs:416:            source: SnapshotStore::new(Vec::new()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/registry.rs:452:    pub fn source(&self) -> SnapshotStore<Vec<MenuActionView>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/registry.rs:961:        let input = SnapshotStore::new("first".to_string());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/store.rs:49:/// snapshot identities, matching `createSnapshotStore` used by the source.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/store.rs:50:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/store.rs:54:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/store.rs:62:impl<T: 'static> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/store.rs:107:impl<T: 'static> Observable for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/store.rs:109:        SnapshotStore::subscribe(self, listener)
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/store.rs:166:    source: SnapshotStore<MenuState>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/store.rs:172:            source: SnapshotStore::new(MenuState::default()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/store.rs:176:    pub fn source(&self) -> SnapshotStore<MenuState> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-context-menu/src/units/u138a/store.rs:245:        let store = SnapshotStore::new(vec![1]);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:1://! `conversation` locale dictionaries generated from `packages/client/ui-conversation/src/client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u117c/width.rs:5:/// localStorage key for the dragged transcript width preference (px).
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u117c/width.rs:11:/// Key/value backing store corresponding to browser `localStorage`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u118a/mod.rs:1://! `conversation` namespace dictionaries ported from `packages/client/ui-conversation/src/client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/mod.rs:9:    PromptContent, QueueAction, RemoteFailure, ScopedConversation, SnapshotStore,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/service.rs:98:/// Snapshot store with the same publication shape as `client/store`: reads are
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/service.rs:101:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/service.rs:107:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/service.rs:117:impl<T> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/service.rs:130:        self.value.read().expect("snapshot store lock").clone()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/service.rs:134:        *self.value.write().expect("snapshot store lock") = value;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/service.rs:139:        mutate(&mut self.value.write().expect("snapshot store lock"));
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/service.rs:329:    file_uploads: SnapshotStore<DraftFileUploads>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/service.rs:333:    max_concurrent_file_uploads: SnapshotStore<Option<usize>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/service.rs:393:        max_concurrent_file_uploads: SnapshotStore<Option<usize>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/service.rs:398:            file_uploads: SnapshotStore::new(DraftFileUploads::new()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119a/service.rs:426:    pub fn file_uploads(&self) -> SnapshotStore<DraftFileUploads> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:41:/// Writable snapshot store with synchronous publication, matching the client's
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:42:/// default `createSnapshotStore` flush mode.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:43:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:48:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:57:impl<T> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:69:        self.value.read().expect("snapshot store poisoned").clone()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:74:            *self.value.write().expect("snapshot store poisoned") = next;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:95:            let mut value = self.value.write().expect("snapshot store poisoned");
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:115:/// Drop guard for a snapshot-store subscription.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:714:    state: SnapshotStore<InputState>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:715:    notices: SnapshotStore<Option<InputNotice>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:786:            state: SnapshotStore::new(InputState::default()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:787:            notices: SnapshotStore::new(None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:808:    pub fn state(&self) -> SnapshotStore<InputState> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:816:    pub fn notices(&self) -> SnapshotStore<Option<InputNotice>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/mod.rs:12:    RecallDirection, SessionInputDeps, SessionInputShell, SnapshotStore, SnapshotSubscription,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:13:use super::snapshot::{SnapshotStore, StaticSnapshot};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:652:pub fn replace_view_tabs_if_changed(store: &SnapshotStore<Vec<ViewTab>>, next: Vec<ViewTab>) {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/contract_conversation.rs:13:use super::snapshot::{ObservableSnapshot, SnapshotStore, Subscription};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/contract_conversation.rs:95:    inner: SnapshotStore<Arc<HashMap<String, Value>>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/contract_conversation.rs:107:            inner: SnapshotStore::new(Arc::new(HashMap::new())),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/contract_conversation.rs:204:pub trait ConversationViewSnapshotStore: Send + Sync {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/snapshot.rs:2://! conversation contracts. This mirrors the small `createSnapshotStore`
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/snapshot.rs:36:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/snapshot.rs:42:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/snapshot.rs:52:impl<T> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/snapshot.rs:128:impl<T> ObservableSnapshot<T> for SnapshotStore<T>
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/snapshot.rs:133:        SnapshotStore::get_snapshot(self)
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/snapshot.rs:137:        SnapshotStore::subscribe_boxed(self, listener)
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/snapshot.rs:163:        SnapshotStore::new(()).subscribe_boxed(Box::new(|| {}))
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/snapshot.rs:174:        let store = SnapshotStore::new(1usize);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/assembly.rs:19:use crate::units::u121a::snapshot::{ObservableSnapshot, SnapshotStore, Subscription};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/assembly.rs:120:    snapshot: SnapshotStore<ConversationAssemblySnapshot>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/assembly.rs:121:    open_turn: SnapshotStore<Option<u64>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/assembly.rs:325:                snapshot: SnapshotStore::new(ConversationAssemblySnapshot::default()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/assembly.rs:326:                open_turn: SnapshotStore::new(open_turn),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/assembly.rs:370:    pub fn snapshot_store(&self) -> SnapshotStore<ConversationAssemblySnapshot> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/assembly.rs:378:    pub fn open_turn_store(&self) -> SnapshotStore<Option<u64>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/assembly.rs:458:        let store = self.binding.snapshot_store();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:30:/// Persistence seam for page/session unload markers. Browser localStorage is
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121c/input.rs:6:use dsh_client_store::units::u139b::{FlushMode, ObservableSnapshot, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121c/input.rs:31:    stores: HashMap<String, Arc<SnapshotStore<Option<ComposerBlock>>>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121c/input.rs:48:    pub fn store_for(&mut self, session_id: &str) -> Arc<SnapshotStore<Option<ComposerBlock>>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121c/input.rs:51:            .or_insert_with(|| Arc::new(SnapshotStore::new(None, FlushMode::Sync, None)))
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121c/input.rs:144:    pub busy_enter: Arc<SnapshotStore<InputSubmitMode>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121c/input.rs:151:        let busy_enter = Arc::new(SnapshotStore::new(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u125a/stores.rs:1://! Per-session Conversation store, draft persistence, pins, and view selection.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u125a/stores.rs:57:/// Declare per-session draft persistence and View selection.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u125a/stores.rs:158:use dsh_client_store::units::u139b::{FlushMode, ObservableSnapshot, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u125a/stores.rs:168:    store: Arc<SnapshotStore<ViewPinState>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u125a/stores.rs:197:/// Create the in-memory View pin list. No legacy localStorage value is restored.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u125a/stores.rs:200:        store: Arc::new(SnapshotStore::new(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/chat/locale_data.rs:1://! Generated from `packages/client/ui-chat/src/client/locale.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/locale/dictionaries.rs:1://! Generated from `packages/client/locale/src/locales`; keys and copy are verbatim.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/locale/generated.rs:3:/// Every registered client locale namespace, in sorted order.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/locale/generated.rs:75242:        "this site’s localStorage entry dsh.keybindings.v1",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/locale/generated.rs:75604:        "このサイトの localStorage エントリ dsh.keybindings.v1",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/locale/generated.rs:76046:        "l'entrée localStorage de ce site dsh.keybindings.v1",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/locale/generated.rs:76262:        "Der localStorage-Eintrag dieser Site dsh.keybindings.v1",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/locale/generated.rs:76493:        "запись localStorage этого сайта dsh.keybindings.v1",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/locale/generated.rs:76694:        "a entrada localStorage deste site dsh.keybindings.v1",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/locale/mod.rs:759:    /// Translate; exactly like the client locale runtime, a missing key renders
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/locale/mod.rs:782:/// Interpolate `{name}` placeholders using the client locale runtime semantics.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-creation-recommendations/src/units/u141a/info_store.rs:1://! Browser-preference snapshot store for the creation cost notice.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-deliverables/src/units/u167b/host_read_store.rs:4://! The oracle publishes through the client snapshot-store engine with an
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-deliverables/src/units/u167b/locales.rs:1://! The `deliverables` locale namespace, ported from `client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-deliverables/src/units/u167c/review_store.rs:3://! The oracle declares one snapshot store per session through the client
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/mod.rs:13:pub use store::{Disposer, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/plugin.rs:15:use super::store::{Disposer, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/plugin.rs:111:    pub plugin_navigation: SnapshotStore<bool>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/plugin.rs:166:    navigation_presence: SnapshotStore<bool>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/plugin.rs:173:        let navigation_presence = SnapshotStore::new(false);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/plugin.rs:221:    pub fn navigation_presence(&self) -> SnapshotStore<bool> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/plugin.rs:245:    presence: SnapshotStore<bool>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/store.rs:1://! Synchronous snapshot store facade (`createSnapshotStore`) used by the menu registrations.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/store.rs:18:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/store.rs:22:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/store.rs:30:impl<T: PartialEq + 'static> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/store.rs:47:    /// snapshot store's `update(mutator)` face for value-shaped state.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-entry-customization/src/units/u139c/store.rs:99:        let store = SnapshotStore::new(false);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:948:/// A tiny thread-local snapshot store matching the client-store publication
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:951:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:957:impl<T: Clone + Eq> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:967:impl<T: Clone + Eq> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1112:    menu: SnapshotStore<MenuState>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1113:    launcher: SnapshotStore<Option<String>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1114:    headers: SnapshotStore<BTreeMap<String, Vec<InputTriggerCrumb>>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1115:    lexicon: SnapshotStore<BTreeMap<TriggerChar, Vec<String>>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1165:                menu: SnapshotStore::new(MENU_CLOSED),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1166:                launcher: SnapshotStore::new(None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1167:                headers: SnapshotStore::new(BTreeMap::new()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1168:                lexicon: SnapshotStore::new(BTreeMap::new()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1187:    pub fn menu(&self) -> SnapshotStore<MenuState> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1192:    pub fn launcher(&self) -> SnapshotStore<Option<String>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1197:    pub fn headers(&self) -> SnapshotStore<BTreeMap<String, Vec<InputTriggerCrumb>>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1202:    pub fn lexicon_store(&self) -> SnapshotStore<BTreeMap<TriggerChar, Vec<String>>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-leptos/src/shell/mod.rs:180:type ResizeSlot = StoredValue<Option<ResizeObservation>, LocalStorage>;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:356:/// Persisted fold-state version of the oracle `modelSelection` registration.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/browser.rs:6://! `fetch` carrier, localStorage persistence, Leptos signals, and DOM portal.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/browser.rs:61:        let remembered = local_storage()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/browser.rs:110:        if let Some(storage) = local_storage() {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/browser.rs:166:fn local_storage() -> Option<web_sys::Storage> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/browser.rs:167:    web_sys::window()?.local_storage().ok()?
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/controller.rs:5:use dsh_client_store::cell::SnapshotStore;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/controller.rs:67:/// Availability and choice publish through snapshot stores so observers share
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/controller.rs:73:    pub apps: SnapshotStore<Option<Rc<Vec<String>>>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/controller.rs:75:    pub choice: SnapshotStore<String>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/controller.rs:77:    pub operation: SnapshotStore<OpenInAppLaunchState>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/controller.rs:86:            apps: SnapshotStore::new(None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/controller.rs:87:            choice: SnapshotStore::new(String::new()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/controller.rs:88:            operation: SnapshotStore::new(OpenInAppLaunchState {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/mod.rs:22://! - `SnapshotStore` is `dsh-client-store`'s crate-owned single-threaded cell
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/mod.rs:24://!   `createSnapshotStore` uSES contract; the stores here intern `Rc` payloads
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/open_path.rs:13:use dsh_client_store::cell::SnapshotStore;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/open_path.rs:150:    pub desktop: SnapshotStore<Option<bool>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/open_path.rs:153:    pub associations: SnapshotStore<Rc<HashMap<String, Applications>>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/open_path.rs:169:            desktop: SnapshotStore::new(None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/open_path.rs:170:            associations: SnapshotStore::new(Rc::new(HashMap::new())),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/open_toast.rs:6:use dsh_client_store::cell::SnapshotStore;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/open_toast.rs:25:    pub toast: SnapshotStore<Option<OpenInAppToastState>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-open-in-app/src/units/u169a/open_toast.rs:33:            toast: SnapshotStore::new(None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u153b/README.md:65:The eight static dictionaries come from `src/client/locales.ts`, not the
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u153b/locale_de.rs:1:// Message values from packages/client/ui-plugin-manager/src/client/locales.ts.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u153b/locale_en.rs:1:// Message values from packages/client/ui-plugin-manager/src/client/locales.ts.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u153b/locale_es.rs:1:// Message values from packages/client/ui-plugin-manager/src/client/locales.ts.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u153b/locale_fr.rs:1:// Message values from packages/client/ui-plugin-manager/src/client/locales.ts.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u153b/locale_ja.rs:1:// Message values from packages/client/ui-plugin-manager/src/client/locales.ts.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u153b/locale_pt.rs:1:// Message values from packages/client/ui-plugin-manager/src/client/locales.ts.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u153b/locale_ru.rs:1:// Message values from packages/client/ui-plugin-manager/src/client/locales.ts.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u153b/locale_zh.rs:1:// Message values from packages/client/ui-plugin-manager/src/client/locales.ts.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u153c/locales.rs:1://! Source dictionaries from `packages/client/ui-plugin-manager/src/client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u159a/README.md:3:Native Rust port of `packages/client/ui-plugin-manager/src/client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u159a/dictionaries.rs:1:// @generated from packages/client/ui-plugin-manager/src/client/locales.ts; do not edit by hand.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u159a/keys.rs:1:// @generated from packages/client/ui-plugin-manager/src/client/locales.ts; do not edit by hand.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u159a/mod.rs:2://! (`packages/client/ui-plugin-manager/src/client/locales.ts`).
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:7:snapshot-store reads and source edits, the pure presentation helpers, the
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:31:     snapshot-store subscription fan-out).
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157a/locale_de.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (de).
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157a/locale_en.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (en).
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157a/locale_es.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (es).
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157a/locale_fr.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (fr).
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157a/locale_ja.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (ja).
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157a/locale_pt.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (pt).
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157a/locale_ru.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (ru).
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157a/locale_zh.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (zh).
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:71:/// Cross-lane facade: the client locale lane owns the real service. Rows are
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:143:     * seam of the client locale lane (`useLocale(snapshot => snapshot.active)`
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-recommendations/src/units/u153c/locales.rs:1://! Source dictionaries from `packages/client/ui-plugin-recommendations/src/client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-primitives/src/units/u129c/mod.rs:26:    SettingsFormShell, SettingsFormStatus, SettingsSecretSpec, SnapshotStore,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-primitives/src/units/u129c/settings_form.rs:197:/// Minimal native snapshot store matching the client-store read/publish contract.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-primitives/src/units/u129c/settings_form.rs:198:pub struct SnapshotStore<S> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-primitives/src/units/u129c/settings_form.rs:203:impl<S: Clone> SnapshotStore<S> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-primitives/src/units/u129c/settings_form.rs:281:    ) -> Rc<RefCell<SnapshotStore<S>>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-primitives/src/units/u129c/settings_form.rs:282:        let store = Rc::new(RefCell::new(SnapshotStore::new(project())));
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-reference/src/units/u147c/dict.rs:2://! navigation, ported verbatim from `packages/client/ui-reference/src/client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-reference/src/units/u147c/dict.rs:5://! mirroring the client locale Catalog.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-renderer/src/units/u124a/mod.rs:17:pub use store::{Observable, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-renderer/src/units/u124a/registry.rs:5:use super::store::SnapshotStore;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-renderer/src/units/u124a/registry.rs:107:    pub root_binding: SnapshotStore<RootBinding>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-renderer/src/units/u124a/registry.rs:110:    scope_revision: SnapshotStore<u64>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-renderer/src/units/u124a/registry.rs:148:            root_binding: SnapshotStore::new(RootBinding::default()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-renderer/src/units/u124a/registry.rs:151:            scope_revision: SnapshotStore::new(0),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-renderer/src/units/u124a/store.rs:10:/// Synchronous, identity-stable snapshot store. Publication happens only at
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-renderer/src/units/u124a/store.rs:12:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-renderer/src/units/u124a/store.rs:17:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-renderer/src/units/u124a/store.rs:26:impl<T> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-renderer/src/units/u124a/store.rs:62:impl<T: Clone> Observable<T> for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-schedule/src/units/u149b/copy.rs:12://! missing key as `namespace:key`, matching the Web client locale service.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-schedule/src/units/u149b/copy.rs:94:/// matched by their primary subtag like the client locale service.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-schedule/src/units/u149c/mod.rs:15://! `task-tab-bindings.client.spec.ts`. The browser's `localStorage` is the
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-schedule/src/units/u149c/task_tab_bindings.rs:7://! browser original writes `localStorage`; the native port stores through the
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-schedule/src/units/u149c/task_tab_bindings.rs:50:/// The oracle reads and writes `localStorage` and treats every failure as
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-schedule/src/units/u149c/task_tab_bindings.rs:57:    /// caught `localStorage` write.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-schedule/src/units/u149c/task_tab_bindings.rs:76:    /// Keys present, for assertions mirroring the oracle's `localStorage.length`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-schedule/src/units/u160b/recent_time_zones.rs:82:/// use the same first-run seed as browser `localStorage` unavailability.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-schedule/src/units/u160c/task_tab_target.rs:5://! `localStorage` is represented by [`TaskTabStorage`]; the window memory copy
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-schedule/src/units/u160c/task_tab_target.rs:85:/// Native equivalent of the tiny `localStorage` surface the bindings use.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-secret-mask/src/units/u140a/locales.rs:3://! Ported from `packages/client/ui-secret-mask/src/client/locales.ts`. The zh
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/locales.rs:1://! `sessionPanel` locale dictionaries generated from `packages/client/ui-session-panel/src/client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/sections.rs:7:use dsh_client_store::cell::SnapshotStore;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/sections.rs:12:/// localStorage key of the section order the reader chose: section ids, first to last.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/sections.rs:163:    stored: SnapshotStore<Rc<Vec<String>>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/sections.rs:176:            stored: SnapshotStore::new(Rc::new(preferred_ids(stored))),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs:8:use dsh_client_store::cell::SnapshotStore;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs:11:/// localStorage key of the docking preference.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs:86:    pinned: SnapshotStore<bool>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs:87:    overlay: SnapshotStore<Option<String>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs:125:    pinned: SnapshotStore<bool>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs:126:    overlay: SnapshotStore<Option<String>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs:127:    room: SnapshotStore<Rc<BTreeMap<String, bool>>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs:128:    fits: SnapshotStore<Rc<BTreeMap<String, bool>>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs:152:            pinned: SnapshotStore::new(pinned),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs:153:            overlay: SnapshotStore::new(None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs:154:            room: SnapshotStore::new(Rc::new(BTreeMap::new())),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs:155:            fits: SnapshotStore::new(Rc::new(BTreeMap::new())),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-status/src/units/u145c/mod.rs:21:pub use observable::{Observable, SnapshotStore, notify_listeners};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-status/src/units/u145c/model.rs:6:use super::observable::SnapshotStore;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-status/src/units/u145c/model.rs:27:    pub state: SnapshotStore<SessionReadSnapshot>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-status/src/units/u145c/model.rs:43:            state: SnapshotStore::new(SessionReadSnapshot::default()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-status/src/units/u145c/observable.rs:36:/// Identity-stable synchronous snapshot store. The snapshot reference is
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-status/src/units/u145c/observable.rs:39:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-status/src/units/u145c/observable.rs:45:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-status/src/units/u145c/observable.rs:55:impl<T> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-status/src/units/u145c/observable.rs:67:            notify_listeners(&self.listeners, "[snapshot-store]");
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-status/src/units/u145c/observable.rs:74:            notify_listeners(&self.listeners, "[snapshot-store]");
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-status/src/units/u145c/observable.rs:83:impl<T: Clone> Observable<T> for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session-status/src/units/u145c/observable.rs:112:/// A small owned listener set for value types that cannot use SnapshotStore
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/controller.rs:11:use super::observable::SnapshotStore;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/controller.rs:73:    ) -> Result<SnapshotStore<StandardSourceBinding>, String> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/mod.rs:24:pub use observable::{Listeners, Observable, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/observable.rs:50:/// Identity-stable synchronous snapshot store. `set` is the only commit point;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/observable.rs:52:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/observable.rs:57:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/observable.rs:66:impl<T> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/observable.rs:89:impl<T: Clone> Observable<T> for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:8:use super::observable::SnapshotStore;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:49:    bindings: RefCell<HashMap<String, SnapshotStore<StandardSourceBinding>>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:51:    absent: SnapshotStore<StandardSourceBinding>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:53:    pub current: SnapshotStore<StandardSourceBinding>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:57:    pub pending_interactions: SnapshotStore<PendingInteractionSnapshot>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:63:        let absent = SnapshotStore::new(StandardSourceBinding {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:70:        let current = SnapshotStore::new(absent.with_snapshot(Clone::clone));
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:78:            pending_interactions: SnapshotStore::new(HashMap::new()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:87:    ) -> Result<SnapshotStore<StandardSourceBinding>, UiSessionError> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:113:    ) -> SnapshotStore<StandardSourceBinding> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:251:    fn source_for(&self, binding: &SessionBinding) -> SnapshotStore<StandardSourceBinding> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:257:        let source = SnapshotStore::new(value);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-session/src/units/u123a/service.rs:289:    target: &SnapshotStore<PendingInteractionSnapshot>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings-agent-loop/src/units/u153c/locales.rs:1://! Source dictionaries from `packages/client/ui-settings-agent-loop/src/client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings-general/src/units/u158b/snapshot.rs:30:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings-general/src/units/u158b/snapshot.rs:34:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings-general/src/units/u158b/snapshot.rs:42:impl<T> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings-general/src/units/u158b/snapshot.rs:84:impl<T: Clone> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings-general/src/units/u158b/snapshot.rs:117:        let store = SnapshotStore::new(0usize);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings-general/src/units/u158c/settings_document_store.rs:14:use dsh_client_store::units::u139b::{FlushMode, ObservableSnapshot, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings-general/src/units/u158c/settings_document_store.rs:88:    pub store: Arc<SnapshotStore<SettingsDocumentState>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings-general/src/units/u158c/settings_document_store.rs:100:            store: Arc::new(SnapshotStore::new(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings-general/src/units/u158c/settings_document_store.rs:181:        store: &Arc<SnapshotStore<SettingsDocumentState>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings-models/src/units/u155b/copy_data.rs:1:// Generated from packages/client/ui-settings-models/src/client/locales.ts, in Locale::ALL order.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:1://! Localized Models and onboarding copy from ui-settings-models/client/locales.ts.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings/src/units/u155a/composition.rs:10:    observable::SnapshotStore,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings/src/units/u155a/composition.rs:467:    store: SnapshotStore<SettingsModalState>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings/src/units/u155a/composition.rs:479:            store: SnapshotStore::new(SettingsModalState::default()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings/src/units/u155a/config_form.rs:4:    SettingsRemote, Spawn, Subscription, observable::SnapshotStore, schema::SettingsSchemaService,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings/src/units/u155a/config_form.rs:47:    store: SnapshotStore<ConfigFormSnapshot>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings/src/units/u155a/config_form.rs:77:            store: SnapshotStore::new(ConfigFormSnapshot {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings/src/units/u155a/observable.rs:37:pub(crate) struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings/src/units/u155a/observable.rs:42:impl<T> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings/src/units/u155a/settings_mirror.rs:3:    Subscription, observable::SnapshotStore,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings/src/units/u155a/settings_mirror.rs:68:    store: SnapshotStore<SettingsMirrorSnapshot>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-settings/src/units/u155a/settings_mirror.rs:103:            store: SnapshotStore::new(SettingsMirrorSnapshot {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-shortcuts/src/units/u142c/copy.rs:316:            "this site’s localStorage entry dsh.keybindings.v1",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-shortcuts/src/units/u142c/copy.rs:318:            "このサイトの localStorage エントリ dsh.keybindings.v1",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-shortcuts/src/units/u142c/copy.rs:320:            "l'entrée localStorage de ce site dsh.keybindings.v1",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-shortcuts/src/units/u142c/copy.rs:321:            "Der localStorage-Eintrag dieser Site dsh.keybindings.v1",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-shortcuts/src/units/u142c/copy.rs:322:            "запись localStorage этого сайта dsh.keybindings.v1",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-shortcuts/src/units/u142c/copy.rs:323:            "a entrada localStorage deste site dsh.keybindings.v1",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162b/face.rs:115:    width: Arc<dsh_client_store::units::u139b::SnapshotStore<Option<f64>>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162b/face.rs:145:            width: Arc::new(dsh_client_store::units::u139b::SnapshotStore::new(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162b/face.rs:331:    ) -> Arc<dsh_client_store::units::u139b::SnapshotStore<Option<f64>>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162b/search_preferences.rs:8:use dsh_client_store::units::u139b::{ObservableSnapshot, SnapshotStore};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162b/search_preferences.rs:16:/// The localStorage key the preferences of every workspace are stored under.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162b/search_preferences.rs:47:    store: Arc<SnapshotStore<Value>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162b/search_preferences.rs:80:    store: Arc<SnapshotStore<Value>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162b/search_preferences.rs:85:    pub fn new(store: Arc<SnapshotStore<Value>>) -> Self {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162b/search_preferences.rs:145:    store: Arc<SnapshotStore<Value>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162b/search_preferences.rs:157:    fn store(value: Value) -> Arc<SnapshotStore<Value>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162b/search_preferences.rs:158:        Arc::new(SnapshotStore::new(value, FlushMode::Sync, None))
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162c/store.rs:4://! Rust snapshot-store engine. Mutation method names mirror the TypeScript
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162c/store.rs:10:use dsh_client_store::units::u139b::{FlushMode, ObservableSnapshot, SnapshotStore, shallow_equal};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162c/store.rs:419:    inner: Arc<SnapshotStore<FilesState>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162c/store.rs:425:            inner: Arc::new(SnapshotStore::new(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-files/src/units/u162c/store.rs:441:    pub fn raw_store(&self) -> Arc<SnapshotStore<FilesState>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/persistence.rs:3://! The browser oracle stores whole-session JSON in localStorage. Native hosts
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/persistence.rs:22:/// Key/value backing store corresponding to browser localStorage.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/session_views.rs:9:use super::snapshot::{SnapshotStore, create_snapshot_store};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/session_views.rs:219:    source: SnapshotStore<Vec<SidebarSessionViewSnapshot>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/session_views.rs:289:                source: create_snapshot_store(Vec::new()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/session_views.rs:297:    pub fn source(&self) -> SnapshotStore<Vec<SidebarSessionViewSnapshot>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/snapshot.rs:3://! The TypeScript implementation uses `createSnapshotStore`; native render
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/snapshot.rs:20:pub struct SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/snapshot.rs:24:impl<T> Clone for SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/snapshot.rs:32:impl<T> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/snapshot.rs:43:impl<T: Clone> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/snapshot.rs:94:pub fn create_snapshot_store<T>(value: T) -> SnapshotStore<T> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/snapshot.rs:95:    SnapshotStore::new(value)
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/snapshot.rs:105:        let store = create_snapshot_store(0);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:21:use super::snapshot::{SnapshotStore, create_snapshot_store};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:154:    navigation: SnapshotStore<SidebarRightTabNavigation>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:181:    pub fn navigation(&self) -> SnapshotStore<SidebarRightTabNavigation> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:339:            navigation: create_snapshot_store(navigation),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/tab_inventory.rs:7:use super::snapshot::{SnapshotStore, create_snapshot_store};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/tab_inventory.rs:32:    snapshot: SnapshotStore<Vec<SidebarRightOpenTab>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/tab_inventory.rs:57:            snapshot: create_snapshot_store(Vec::new()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161b/tab_inventory.rs:62:    pub fn source(&self) -> SnapshotStore<Vec<SidebarRightOpenTab>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161c/guide_pins.rs:4:use crate::units::u161b::snapshot::{Listener, SnapshotStore, create_snapshot_store};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161c/guide_pins.rs:18:    unpinned: SnapshotStore<Vec<String>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161c/guide_pins.rs:24:            unpinned: create_snapshot_store(Vec::new()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar-right/src/units/u161c/guide_pins.rs:29:    pub fn unpinned_source(&self) -> SnapshotStore<Vec<String>> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar/src/units/u168b/pins.rs:146:/// No local-storage or settings restoration occurs; the TypeScript migration
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-sidebar/src/units/u168b/plugin.rs:36:/// Snapshot identity is stable between changes, matching `createSnapshotStore`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-theme/src/units/u138a/locales.rs:1://! Generated verbatim from `packages/client/ui-theme/src/client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-theme/src/units/u138b/settings_store.rs:10:    /// Persisted preference (selection state reads this, never the resolved
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-trajectory/src/units/u132a/locales.rs:2://! `packages/client/ui-trajectory/src/client/locales.ts`. Simplified Chinese is
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-trajectory/src/units/u132a/stores.rs:14:/// A minimal snapshot store: one boolean fact plus change listeners, the
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-trajectory/src/units/u132a/stores.rs:15:/// shape `createSnapshotStore` exposes for these two preferences.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-trajectory/src/units/u135c/mod.rs:3://! Native port of `packages/client/ui-trajectory/src/client/locales.ts`. The
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-user-questions/src/units/u123b/draft_store.rs:76:/// mirror localStorage's failure-containment contract: storage errors disable
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-user-questions/src/units/u123b/draft_store.rs:84:/// In-memory storage with localStorage semantics, primarily for tests.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-user-questions/src/units/u123c/locales.rs:1://! Exact `question` namespace dictionaries migrated from `client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-workflow-run/src/units/u156c/locales.rs:1://! Exact `workflowRun` namespace dictionaries from `src/client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-workspace/src/units/u163a/locales.rs:1://! Generated verbatim from `packages/client/ui-workspace/src/client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-workspace/src/units/u165a/locales.rs:1://! Generated verbatim from `packages/client/ui-workspace/src/client/locales.ts`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-workspace/src/units/u165a/mod.rs:3://! This unit owns the Rust counterpart of `client/locales.ts` and
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:719:fn browser_local_storage() -> Option<web_sys::Storage> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:720:    web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:724:    browser_local_storage()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:730:    if let Some(storage) = browser_local_storage() {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:736:    let Some(text) = browser_local_storage()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:755:    let Some(storage) = browser_local_storage() else {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:1297:type BrowserResizeSlot = StoredValue<Vec<BrowserResizeObservation>, LocalStorage>;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:1484:    settings_controller: StoredValue<BrowserWebSettingsController, LocalStorage>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_settings.rs:201:/// oracle snapshot-store contract.
+exit=0

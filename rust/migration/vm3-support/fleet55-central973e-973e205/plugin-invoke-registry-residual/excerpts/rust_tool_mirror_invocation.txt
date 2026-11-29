@@ -1,0 +1,61 @@
+--- exact candidate rust/crates/core/tools/src/units/u022a/js_mirror.rs lines 215-250
+  215	                        "callback_id": callback_id.clone(),
+  216	                        "invocation_id": invocation_id.clone(),
+  217	                        "call_id": exec.call_id.clone(),
+  218	                        "args": args.clone(),
+  219	                    }),
+  220	                );
+  221	                let signal = exec.signal();
+  222	                let invoke =
+  223	                    bridge.invoke_tool(&callback_id, &invocation_id, args, facts, invocation_host);
+  224	                tokio::select! {
+  225	                    outcome = invoke => {
+  226	                        let outcome = outcome.map_err(|error| execute_error(error.to_string()));
+  227	                        crate::trace::tool_chain_trace(
+  228	                            "mirror_invoke_outcome",
+  229	                            dsh_prelude::serde_json::json!({
+  230	                                "callback_id": callback_id.clone(),
+  231	                                "invocation_id": invocation_id.clone(),
+  232	                                "ok": outcome.is_ok(),
+  233	                                "value": outcome.as_ref().ok().map(|outcome| outcome.value.clone()),
+  234	                                "error": outcome.as_ref().err().map(|error| error.message.clone()),
+  235	                            }),
+  236	                        );
+  237	                        Ok(outcome?.value)
+  238	                    }
+  239	                    _ = signal.wait() => {
+  240	                        let abort_bridge = bridge.clone();
+  241	                        let abort_id = invocation_id.clone();
+  242	                        tokio::spawn(async move {
+  243	                            let _ = abort_bridge.abort_invocation(&abort_id, None).await;
+  244	                        });
+  245	                        Err(HarnessError::abort("tool call aborted", TOOL_ABORTED))
+  246	                    }
+  247	                }
+  248	            }) as crate::units::u022b::BoxFuture<'static, Result<Value, HarnessError>>
+  249	        };
+  250	
+--- exact candidate rust/crates/core/tools/src/units/u022a/js_mirror.rs lines 296-318
+  296	        let definition = ToolDefinition {
+  297	            name: capture.name.clone(),
+  298	            description: capture.description.clone(),
+  299	            parameters: capture.parameters.clone(),
+  300	            defer_loading: capture.defer_loading,
+  301	            timeout_ms: capture.timeout_ms,
+  302	            output: ToolOutputDefinition {
+  303	                schema: capture.output_schema.clone(),
+  304	                render: Arc::new(render),
+  305	                presentation_meta: None,
+  306	            },
+  307	            execute: Arc::new(execute),
+  308	            project_content: None,
+  309	            finalize_content: None,
+  310	            is_concurrency_safe: None,
+  311	            present_call: None,
+  312	            present_result: None,
+  313	        };
+  314	        let definition = Arc::new(definition);
+  315	        let registration = match capture.routing_key {
+  316	            Some(id) => self.registry.register_scoped(ScopeKey::from_routing_id(id), definition),
+  317	            None => self.registry.register(definition),
+  318	        }

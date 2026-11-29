@@ -1,0 +1,20 @@
+{
+  "binary_verified_at": "2026-11-29T12:20:35.611558Z",
+  "binary_verified_before_wait": true,
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "finished_at": "2026-11-29T12:26:23.785771Z",
+  "lane": "upload-gates-retry-residual",
+  "launched_at": null,
+  "lock": "/tmp/dsh55-runtime-lock",
+  "lock_acquired": false,
+  "lock_stolen": false,
+  "manifest_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "note": "Runtime GUI probe blocked by continuous external ownership of /tmp/dsh55-runtime-lock. Static exact-candidate control-flow evidence is decisive for all defect determinations.",
+  "product_process_launched": false,
+  "runtime_state_removed": true,
+  "screenshot_times": [],
+  "screenshots": [],
+  "status": "blocked-lock-contention",
+  "wait_ended_at": "2026-11-29T12:26:02.463024Z",
+  "wait_started_at": "2026-11-29T12:21:23.297890Z"
+}

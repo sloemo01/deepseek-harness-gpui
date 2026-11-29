@@ -1,0 +1,61 @@
+1422:async fn upload_composer_path(
+1423:    backend: Arc<BackendController<ProcessBackend>>,
+1424:    session_id: String,
+1425:    path: std::path::PathBuf,
+1426:    name: String,
+1427:    image: Option<UploadImageMediaType>,
+1428:    progress: dsh_client_file_upload::units::u167a::client::ProgressCallback,
+1429:) -> Result<Value, String> {
+1430:    let (base_url, cookie) = host_ready_metadata(&backend)
+1431:        .await
+1432:        .map_err(|error| error.describe())?;
+1433:    let base_url = reqwest::Url::parse(&format!("{}/", base_url.trim_end_matches('/')))
+1434:        .map_err(|error| format!("invalid Host URL: {error}"))?;
+1435:    let mut headers = reqwest::header::HeaderMap::new();
+1436:    headers.insert(
+1437:        reqwest::header::COOKIE,
+1438:        reqwest::header::HeaderValue::from_str(&cookie)
+1439:            .map_err(|error| format!("invalid Host authentication cookie: {error}"))?,
+1440:    );
+1441:    let client = reqwest::Client::builder()
+1442:        .default_headers(headers)
+1443:        .build()
+1444:        .map_err(|error| format!("file upload client construction failed: {error}"))?;
+1445:    let runtime = FileUploadRuntime::new(
+1446:        Arc::new(UnusableUploadRemote),
+1447:        Arc::new(ReqwestUploadTransport::from_client(client, base_url)),
+1448:    );
+1449:    let bytes = tokio::fs::read(&path)
+1450:        .await
+1451:        .map_err(|error| format!("File read failed: {error}"))?;
+1452:    let session_id = UploadSessionId::new(session_id);
+1453:    let result = if let Some(media_type) = image {
+1454:        runtime
+1455:            .upload_image(
+1456:                session_id,
+1457:                bytes::Bytes::from(bytes),
+1458:                media_type,
+1459:                Some(name),
+1460:                None,
+1461:                Some(progress),
+1462:            )
+1463:            .await
+1464:            .map(|receipt| receipt.map(|value| serde_json::to_value(value).unwrap_or(Value::Null)))
+1465:    } else {
+1466:        runtime
+1467:            .upload(
+1468:                session_id,
+1469:                UploadData::Blob(bytes::Bytes::from(bytes)),
+1470:                Some(name),
+1471:                None,
+1472:                Some(progress),
+1473:            )
+1474:            .await
+1475:            .map(|receipt| receipt.map(|value| serde_json::to_value(value).unwrap_or(Value::Null)))
+1476:    };
+1477:    match result {
+1478:        Ok(Ok(value)) => Ok(value),
+1479:        Ok(Err(error)) => Err(error.message),
+1480:        Err(error) => Err(error.to_string()),
+1481:    }
+1482:}

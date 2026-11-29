@@ -1,0 +1,11 @@
+{"action": "probe_started", "pid": 60571, "utc": "2026-11-29T12:20:23.864008Z"}
+{"action": "lock_busy", "owner": "lane=memory-base-light\npid=48601\nacquired=2026-11-29T12:20:13Z\n", "utc": "2026-11-29T12:20:23.864671Z"}
+{"action": "lock_busy", "owner": "lane=double-escape-cancel-residual\npid=49249\nacquired_at=2026-11-29T12:21:56.468185Z\n", "utc": "2026-11-29T12:21:56.546452Z"}
+{"action": "lock_busy", "owner": "lane=workspace-ownership-race\npid=47716\nacquired=2026-11-29T12:22:31Z\n", "utc": "2026-11-29T12:22:31.226291Z"}
+{"action": "lock_busy", "owner": "lane=prompt-error-cancel-surface\npid=42632\nacquired_at=2026-11-29T12:22:38.773628Z\n", "utc": "2026-11-29T12:22:38.850355Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual\npid=60989\nacquired_at=2026-11-29T12:23:09.939727Z\n", "utc": "2026-11-29T12:23:10.014642Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect-rpc\npid=77843\nacquired=2026-11-29T12:23:46.143239Z\n", "utc": "2026-11-29T12:23:46.203681Z"}
+{"action": "lock_busy", "owner": "lane=hero-session-list-visual pid=51928 token=1795954745248651000\nacquired=2026-11-29T12:24:42.228058Z\n", "utc": "2026-11-29T12:24:42.261713Z"}
+{"action": "lock_busy", "owner": "lane=plugin-invoke-registry-residual\npid=64714\nacquired=2026-11-29T12:25:09Z\ntoken=64714-plugin-invoke-registry\n", "utc": "2026-11-29T12:25:09.781560Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual fleet55\npid=9801\nacquired_at=2026-11-29T12:25:19Z\n", "utc": "2026-11-29T12:25:19.766994Z"}
+{"action": "lock_unavailable_after_seconds", "seconds": 300, "utc": "2026-11-29T12:25:23.945826Z"}

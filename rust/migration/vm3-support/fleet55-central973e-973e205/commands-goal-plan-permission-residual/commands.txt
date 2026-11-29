@@ -1,0 +1,16 @@
+# Exact command/evidence log; read-only except assigned artifact writes and lane-owned /tmp scope
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/commands-goal-plan-permission-residual/{logs,src}
+2. cat /Users/devin/dsh-fleet55-runtime/build-manifest.json; cp it to logs/build-manifest.json
+3. shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui; stat both binaries; output logs/binary-verification.log
+4. git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+5. git grep -n -E 'commands/execute|commands/list|permissionPresets/set|permissionPresets/catalog|CommandRuntime::new' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/**
+6. git diff --name-status 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- <lane-relevant Rust paths>
+7. git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<lane Rust paths> | nl -ba | sed -n <documented ranges> > src/*.txt excerpts
+8. nl -ba oracle files in /Users/devin/repos/deepseek-harness at HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 > src/oracle*.txt
+9. Python sha256 comparison of git-show candidate TS payloads with oracle git-show payloads > src/oracle-equality.json
+10. Python sha256 comparison of fleet54 vs candidate lane-decisive Rust blobs > src/fleet54-to-candidate-file-equality.json
+11. node -e JavaScript U+FEFF trim/regex probe; rustc tiny /tmp probe for char::is_whitespace/str::trim behavior; output logs/js-whitespace-check.log; temporary probe files removed
+12. mkdir /tmp/dsh55-runtime-lock attempts only through lane waiter scripts; owner/pid written on acquisition; foreign locks never removed or overwritten
+13. python3 -m py_compile logs/desktop_probe.py
+14. First lock acquisition 2026-11-29T12:32:59Z exited before any dsh spawn due the lane script string/path bug; corrected script and restarted waiter
+15. python3 -m json.tool result.json >/dev/null (final validation)

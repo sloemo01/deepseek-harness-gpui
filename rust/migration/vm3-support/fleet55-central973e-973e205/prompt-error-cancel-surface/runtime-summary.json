@@ -1,0 +1,166 @@
+{
+  "app_pid": 80973,
+  "attempted": true,
+  "backend_ready": true,
+  "backend_ready_at": "2026-11-29T12:22:56.922860Z",
+  "binary": {
+    "dsh": {
+      "manifest": {
+        "mtime": "2026-11-29T12:16:25.071842+00:00",
+        "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+        "size": 60532864
+      },
+      "mtime_epoch": 1795954585.0718417,
+      "path": "/Users/devin/dsh-fleet55-runtime/dsh",
+      "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+      "sha256_matches": true,
+      "size": 60532864,
+      "size_matches": true
+    },
+    "dsh-gpui": {
+      "manifest": {
+        "mtime": "2026-11-29T12:16:25.150272+00:00",
+        "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+        "size": 60422256
+      },
+      "mtime_epoch": 1795954585.150272,
+      "path": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+      "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+      "sha256_matches": true,
+      "size": 60422256,
+      "size_matches": true
+    },
+    "exact_commit_matches": true,
+    "manifest_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "manifest_candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "verified_at": "2026-11-29T12:17:43.884812Z"
+  },
+  "cancel_specific_result": "inconclusive-corroborating",
+  "cancel_trace_lines": [],
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "cleanup": {
+    "process_tree_killed": true,
+    "tmp_removed": true
+  },
+  "driver_exit_code": 0,
+  "generated_at": "2026-11-29T12:24:18.991967Z",
+  "host_child_candidates": [
+    {
+      "command": "/Users/devin/dsh-fleet55-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh55-prompt-error-cancel-surface/project",
+      "pid": 81010
+    }
+  ],
+  "host_child_killed": 81010,
+  "lane": "prompt-error-cancel-surface",
+  "launched_at": "2026-11-29T12:22:38.775324Z",
+  "lock": {
+    "acquired": true,
+    "acquired_at": "2026-11-29T12:22:38.774147Z",
+    "owner_pid": 42632,
+    "path": "/tmp/dsh55-runtime-lock",
+    "released_at": "2026-11-29T12:23:09.936579Z",
+    "waited_after_binary_verification": "2026-11-29T12:17:43.885111Z to 2026-11-29T12:22:38.774147Z"
+  },
+  "post_failure_identical": true,
+  "reason": "session log proves turn_start=1, but no turn/end or cancel trace; saturated-blue stop detection found no active stop control and the pre-injection screenshot shows the pale upward send affordance. Therefore the fallback click cannot be proven to have invoked session.cancel. The post-failure screenshots nevertheless corroborate the exact-source runtime.error transcript-row surface and show no composer toast; the row is dominated by host startup/transport diagnostics rather than a proven cancel failure.",
+  "screenshot_times": [
+    "2026-11-29T12:23:00.843368Z",
+    "2026-11-29T12:23:01.941102Z",
+    "2026-11-29T12:23:03.683517Z",
+    "2026-11-29T12:23:08.687112Z"
+  ],
+  "screenshots": [
+    {
+      "action": "screenshot",
+      "bytes": 78433,
+      "file": "01-initial.png",
+      "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651",
+      "utc": "2026-11-29T12:23:00.843368Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "2040"
+    },
+    {
+      "action": "screenshot",
+      "bytes": 89450,
+      "file": "02-streaming-before-host-kill.png",
+      "sha256": "4f6d09629fa7c1e092343de265ed2415a14000ed84a48ec48efb66fd23a37d17",
+      "utc": "2026-11-29T12:23:01.941102Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "2040"
+    },
+    {
+      "action": "screenshot",
+      "bytes": 256256,
+      "file": "03-immediately-after-failed-stop.png",
+      "sha256": "e02385f375cd0218761fa4fc1c7a66fae5e7961e1ba8d3dfae03f724b43fc2b7",
+      "utc": "2026-11-29T12:23:03.683517Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "2040"
+    },
+    {
+      "action": "screenshot",
+      "bytes": 256256,
+      "file": "04-after-toast-window.png",
+      "sha256": "e02385f375cd0218761fa4fc1c7a66fae5e7961e1ba8d3dfae03f724b43fc2b7",
+      "utc": "2026-11-29T12:23:08.687112Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "2040"
+    }
+  ],
+  "session_analysis": {
+    "assistant_interrupted": false,
+    "collected_at": "2026-11-29T12:23:09.935931Z",
+    "collected_files": [
+      {
+        "chars": 41890,
+        "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-10e4feba-8b98-407a-a004-173ffde23f8d/session.v4.jsonl.zstd"
+      }
+    ],
+    "files": [
+      {
+        "bytes": 41890,
+        "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-10e4feba-8b98-407a-a004-173ffde23f8d/session.v4.jsonl.zstd"
+      }
+    ],
+    "first_turn_end_seq": null,
+    "primary_inserted": true,
+    "queue_insert_seq": null,
+    "queue_remove_seq": null,
+    "queued_inserted": false,
+    "queued_removed": false,
+    "queued_user_message": false,
+    "turn1_end_before_queue_insert": null,
+    "turn2_start": false,
+    "turn_end_reasons": [],
+    "turn_start": 1
+  },
+  "stop_click": {
+    "action": "click",
+    "label": "stop-after-host-kill-fallback",
+    "rx": 0.858,
+    "ry": 0.939,
+    "utc": "2026-11-29T12:23:02.572515Z",
+    "x": 1258,
+    "y": 960
+  }
+}

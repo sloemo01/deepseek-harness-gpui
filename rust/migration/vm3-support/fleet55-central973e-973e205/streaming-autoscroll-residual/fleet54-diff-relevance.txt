@@ -1,0 +1,14 @@
+command: git diff --stat 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- lane files
+ rust/apps/dsh-gpui/src/main.rs                     | 209 ++++++++-------------
+ .../client/ui-chat/src/units/u115a/transcript.rs   | 131 +++++++++++++
+ 2 files changed, 213 insertions(+), 127 deletions(-)
+
+Mechanical decisive-operation comparison:
+reasoning_projection_lacks_running: identical_operation_text=True
+reasoning_render_hardcodes_not_running: identical_operation_text=True
+assistant_render_discards_streaming: identical_operation_text=True
+list_reset_on_count_change: identical_operation_text=True
+visibility_uses_visible_end: identical_operation_text=True
+click_reveal_then_hide: identical_operation_text=True
+bottom_aligned_list: identical_operation_text=True
+Candidate transcript.rs changes add QuestionReply projection/budget/tests but do not alter the decisive streaming/reasoning row operations; main.rs changes do not alter the decisive scroll operations.

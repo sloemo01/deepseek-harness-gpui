@@ -1,0 +1,6 @@
+ rust/apps/dsh-gpui/Cargo.toml                      |   2 +
+ rust/apps/dsh/src/desktop_remote.rs                | 281 +++++++++++++++++++--
+ rust/apps/dsh/src/runtime_boot.rs                  |  54 +++-
+ .../boot/app-boot/src/units/u093a/factories.rs     |  12 +
+ .../boot/plugin-manager/src/units/u094b/manager.rs |  23 +-
+ 5 files changed, 343 insertions(+), 29 deletions(-)

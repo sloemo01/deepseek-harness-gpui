@@ -1,0 +1,228 @@
+## oracle question-reply
+   123	/** Validate a late reply source at the persisted conversation boundary. */
+   124	function replySource(
+   125	  event: Pick<SessionEvent<'user/message'>, 'data'>,
+   126	): { callId: string; outcome: QuestionReplyData['outcome'] } | null {
+   127	  const source: unknown = event.data.source
+   128	  return isRecord(source) && source.kind === 'user-question-reply'
+   129	    && typeof source.callId === 'string' && source.outcome === 'answered'
+   130	    ? { callId: source.callId, outcome: 'answered' }
+   131	    : null
+   132	}
+   133	
+   134	/** Reply data retained until a matching tool result records a complete answer batch. */
+   135	interface AnsweredQuestionState {
+   136	  readonly questions: readonly QuestionReplyQuestion[] | null
+   137	  readonly reply: QuestionReplyState | undefined
+   138	}
+   139	
+   140	function jsonRecord(text: string): Record<string, unknown> | null {
+   141	  try {
+   142	    const value: unknown = JSON.parse(text)
+   143	    return isRecord(value) ? value : null
+   144	  } catch (error) {
+   145	    // Malformed tool JSON remains visible through the generic Tool node.
+   146	    void error
+   147	    return null
+   148	  }
+   149	}
+   150	
+   151	function callQuestions(value: unknown): readonly QuestionReplyQuestion[] | null {
+   152	  if (!isRecord(value) || !Array.isArray(value.questions) || value.questions.length === 0) return null
+   153	  const ids = new Set<string>()
+   154	  const questions: QuestionReplyQuestion[] = []
+   155	  for (const question of value.questions) {
+   156	    if (!isRecord(question) || typeof question.id !== 'string' || typeof question.question !== 'string'
+   157	      || ids.has(question.id) || (isRecord(question.intent) && question.intent.kind === 'plan-review')) return null
+   158	    ids.add(question.id)
+   159	    questions.push({
+   160	      id: question.id,
+   161	      question: question.question,
+   162	      ...(typeof question.header === 'string' ? { header: question.header } : {}),
+   163	    })
+   164	  }
+   165	  return questions
+   166	}
+   167	
+   168	function resultReply(
+   169	  questions: readonly QuestionReplyQuestion[],
+   170	  event: SessionEvent<'tool/result' | 'tool/ptc-dispatch'>,
+   171	): QuestionReplyState | undefined {
+   172	  const result = event.type === 'tool/result' ? event.data.message : event.data
+   173	  if (result.isError === true) return undefined
+   174	  const content = result.content
+   175	  if (content.length !== 1 || content[0]?.type !== 'text') return undefined
+   176	  const text = content[0].text
+   177	  const value = jsonRecord(text)
+   178	  if (value === null || value.pending === true || !Array.isArray(value.answers)
+   179	    || value.answers.length !== questions.length) return undefined
+   180	  const ids = new Set(questions.map(question => question.id))
+   181	  const answers: QuestionReplyAnswer[] = []
+   182	  for (const answer of value.answers) {
+   183	    if (!isRecord(answer) || typeof answer.id !== 'string' || !ids.delete(answer.id)
+   184	      || !Array.isArray(answer.selected) || !answer.selected.every(item => typeof item === 'string')
+   185	      || (answer.custom !== undefined && typeof answer.custom !== 'string')) return undefined
+   186	    answers.push({ id: answer.id, selected: answer.selected,
+   187	      ...(answer.custom === undefined ? {} : { custom: answer.custom }) })
+   188	  }
+   189	  return { seq: event.seq, time: event.time, callId: String(event.type === 'tool/result' ? event.data.message.source.callId : event.data.subCallId),
+   190	    outcome: 'answered', questions, answers, text }
+   191	}
+   192	
+   193	/**
+   194	 * In-time ask-user answers paired by native callId or PTC subCallId. Pending, failed, and
+   195	 * malformed results retain their generic Tool presentation; late answers are
+   196	 * owned by questionReplyDefinition. Work is bounded by this call's answer batch.
+   197	 */
+   198	export const answeredQuestionDefinition: ConversationNodeDefinition<AnsweredQuestionState> = {
+   199	  kind: 'answered-user-question',
+   200	  target: 'chat',
+   201	  match: (event) => {
+   202	    if (event.type === 'tool/call' && event.data.name === 'ask_user_question') {
+   203	      return { id: String(event.data.callId), role: 'start' }
+   204	    }
+   205	    if (event.type === 'tool/ptc-dispatch-start' && event.data.name === 'ask_user_question') {
+   206	      return { id: String(event.data.subCallId), role: 'start' }
+   207	    }
+   208	    if (event.type === 'tool/ptc-dispatch' && event.data.name === 'ask_user_question') {
+   209	      return { id: String(event.data.subCallId), role: 'update' }
+   210	    }
+   211	    // Native results omit the tool name; retain update-only matches for history prepends.
+   212	    if (event.type === 'tool/result' && isAppendSurfaceEvent(event)) {
+   213	      return { id: String(event.data.message.source.callId), role: 'update' }
+   214	    }
+   215	    return null
+   216	  },
+   217	  start: (_context, match) => {
+   218	    const event = match.event
+   219	    if (event.type !== 'tool/call' && event.type !== 'tool/ptc-dispatch-start') {
+   220	      throw new Error('answered-user-question requires tool/call or tool/ptc-dispatch-start')
+   221	    }
+   222	    return { questions: callQuestions(event.type === 'tool/call' ? jsonRecord(event.data.arguments) : event.data.arguments), reply: undefined }
+   223	  },
+   224	  update: (context, match) => {
+   225	    if ((match.event.type !== 'tool/result' && match.event.type !== 'tool/ptc-dispatch') || context.state.questions === null) return context.state
+   226	    return { ...context.state, reply: resultReply(context.state.questions, match.event) }
+   227	  },
+   228	  buildViewNode: (context) => {
+   229	    const reply = context.state?.reply
+   230	    if (reply === undefined) {
+   231	      const current = context.current.get('chat')
+   232	      return current == null ? null : { ...current, visibility: 'hidden' }
+   233	    }
+   234	    const { seq, ...data } = reply
+   235	    return {
+   236	      key: context.key, id: context.id, kind: 'question-reply', target: 'chat',
+   237	      anchorSeq: seq, location: context.start?.location ?? { kind: 'unresolved' },
+   238	      groupTree: 'turn', visibility: 'visible', data,
+   239	    }
+   240	  },
+   241	}
+   242	
+   243	/**
+   244	 * Late-reply projection owned by the questions UI. It claims the reply message
+   245	 * on the Chat target, so the generic message Definition never presents it.
+   246	 */
+   247	export const questionReplyDefinition: ConversationNodeDefinition<QuestionReplyState> = {
+   248	  kind: 'user-question-reply',
+   249	  target: 'chat',
+   250	  match: (event) => {
+   251	    if (event.type !== 'user/message' || !isAppendSurfaceEvent(event)) return null
+   252	    return replySource(event) === null ? null : { id: String(event.data.id), role: 'start', exclusive: true }
+   253	  },
+   254	  start: (_context, match) => {
+   255	    if (match.event.type !== 'user/message') throw new Error('user-question-reply start requires user/message')
+   256	    const event = match.event
+   257	    const block = event.data.content.find(item => item.type === 'text')
+   258	    const text = block?.text ?? ''
+   259	    const source = replySource(event)
+   260	    if (source === null) throw new Error('user-question-reply start requires a reply source')
+   261	    return {
+   262	      seq: event.seq,
+   263	      time: event.time,
+   264	      callId: source.callId,
+   265	      outcome: source.outcome,
+   266	      text,
+   267	      ...replyPairsOf(text),
+   268	    }
+   269	  },
+   270	  update: context => context.state,
+   271	  buildViewNode: (context) => {
+   272	    if (context.state === undefined) return null
+   273	    const { seq, ...data } = context.state
+   274	    const location: ConversationLocation = context.start?.location ?? { kind: 'unresolved' }
+   275	    return {
+   276	      key: context.key,
+   277	      kind: 'question-reply',
+   278	      id: context.id,
+   279	      target: 'chat',
+   280	      anchorSeq: seq,
+   281	      location,
+   282	      groupTree: location.kind === 'step' && location.step.step === 1 ? 'exchange' : 'input',
+   283	      visibility: 'visible',
+   284	      data,
+   285	    }
+   286	  },
+## oracle QuestionReplyView
+     1	/** Settled question batches rendered with the shared user-message surface. */
+     2	import { memo } from 'react'
+     3	import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
+     4	import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+     5	import {
+     6	  IconCheckOutlineRegular, IconCopyOutlineRegular, Tooltip, UserMessageBubble, useClipboardCopy,
+     7	} from '@deepseek-ai/dsh-client-ui-primitives'
+     8	import type { QuestionReplyData } from './question-reply.ts'
+     9	import { replyAnswerValues, replyClipboardText } from './question-reply.ts'
+    10	import css from './QuestionReplyView.module.css'
+    11	
+    12	type QuestionReplyViewProps =
+    13	  PropsRuntime<'conversation.chat.node', 'question-reply'>
+    14	  & PropsLocale<'question'>
+    15	
+    16	/** Render recorded questions and answers without an expandable process row. */
+    17	export const QuestionReplyView = memo(function QuestionReplyView({ node, t }: QuestionReplyViewProps) {
+    18	  return <QuestionReplyBubble data={node.data} t={t} />
+    19	})
+    20	
+    21	/**
+    22	 * Render one answered batch with questions above their corresponding answers.
+    23	 * @param props - Reply data and the question locale translator.
+    24	 * @returns The right-aligned, fully visible question-and-answer bubble.
+    25	 */
+    26	export function QuestionReplyBubble({ data, t }: { data: QuestionReplyData; t: PropsLocale<'question'>['t'] }) {
+    27	  const copyText = replyClipboardText(data, t)
+    28	  const { copied, onCopy } = useClipboardCopy(copyText)
+    29	  return (
+    30	    <div className={css.row} data-question-reply={data.callId} data-reply-outcome={data.outcome}
+    31	      role="group" aria-label={t('reply.label')}>
+    32	      <div className={css.bubbleWidth}>
+    33	        <UserMessageBubble className={css.bubble}>
+    34	          {data.questions.length === 0
+    35	            ? <p className={css.text}>{data.text}</p>
+    36	            : <dl className={css.details}>
+    37	              {data.questions.map((question) => {
+    38	                const values = replyAnswerValues(data, question.id)
+    39	                return <div key={question.id}>
+    40	                  <dt className={css.question}>
+    41	                    {question.header && question.header !== question.question && <span className={css.header}>{question.header}</span>}
+    42	                    <span>{question.question}</span>
+    43	                  </dt>
+    44	                  <dd className={css.answer}>{values.length === 0 ? t('reply.skipped') : values.join(', ')}</dd>
+    45	                </div>
+    46	              })}
+    47	            </dl>}
+    48	        </UserMessageBubble>
+    49	      </div>
+    50	      <div className={css.actions}>
+    51	        <span className={css.time}>
+    52	          {new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }).format(data.time)}
+    53	        </span>
+    54	        <Tooltip label={copied ? t('copied') : t('copy')} side="bottom">
+    55	          <button type="button" className={css.action} aria-label={copied ? t('copied') : t('copy')} onClick={onCopy}>
+    56	            {copied ? <IconCheckOutlineRegular /> : <IconCopyOutlineRegular />}
+    57	          </button>
+    58	        </Tooltip>
+    59	      </div>
+    60	    </div>
+    61	  )
+    62	}

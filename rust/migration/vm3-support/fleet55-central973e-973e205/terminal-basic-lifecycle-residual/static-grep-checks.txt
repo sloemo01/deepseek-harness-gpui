@@ -1,0 +1,137 @@
+exact candidate grep checks 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+
+## rust/apps/dsh-gpui/src/main.rs
+missingTerminal count 0 lines []
+terminal-new-missing count 0 lines []
+TerminalBodyView count 0 lines []
+evaluate_terminal_key count 0 lines []
+terminal_paste_data count 0 lines []
+terminal_selection_text count 0 lines []
+terminal_cell_in_selection count 0 lines []
+terminal_word_selection count 0 lines []
+terminal_copy count 20 lines [281, 13962, 15391, 15392, 15605, 15617, 15810, 15812, 15818, 15834, 15865, 15995, 16005, 16167, 16168, 16239, 16262, 16276, 16290, 19052]
+  281: status_locale_key, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+  13962: .unwrap_or_else(|| terminal_copy(cx, "title", &[]).to_string());
+  15391: let title = terminal_copy(cx, "title", &[]);
+  15392: let new_label = terminal_copy(cx, "new", &[]);
+  15605: .child(terminal_copy(cx, "badge.agent", &[])),
+cursor_fill count 2 lines [15915, 15980]
+  15915: let (cursor_fill, _) =
+  15980: .bg(cursor_fill)
+presentation.unmount count 2 lines [5174, 13798]
+  5174: presentation.unmount();
+  13798: presentation.unmount();
+pub fn unmount count 0 lines []
+pub async fn dispose count 0 lines []
+operation_lock count 0 lines []
+
+## rust/apps/dsh-gpui/src/terminal.rs
+missingTerminal count 0 lines []
+terminal-new-missing count 0 lines []
+TerminalBodyView count 0 lines []
+evaluate_terminal_key count 0 lines []
+terminal_paste_data count 0 lines []
+terminal_selection_text count 0 lines []
+terminal_cell_in_selection count 0 lines []
+terminal_word_selection count 0 lines []
+terminal_copy count 0 lines []
+cursor_fill count 0 lines []
+presentation.unmount count 0 lines []
+pub fn unmount count 1 lines [262]
+  262: pub fn unmount(&mut self) {
+pub async fn dispose count 0 lines []
+operation_lock count 0 lines []
+
+## rust/crates/api/terminal-controller/src/units/u004c/model.rs
+missingTerminal count 3 lines [232, 233, 949]
+  232: self.fail_issue(TerminalViewIssue::MissingTerminal, "missingTerminal");
+  233: return Err("missingTerminal".into());
+  949: } else if error.contains("terminal/unavailable") || error == "missingTerminal" {
+terminal-new-missing count 0 lines []
+TerminalBodyView count 0 lines []
+evaluate_terminal_key count 0 lines []
+terminal_paste_data count 0 lines []
+terminal_selection_text count 0 lines []
+terminal_cell_in_selection count 0 lines []
+terminal_word_selection count 0 lines []
+terminal_copy count 0 lines []
+cursor_fill count 0 lines []
+presentation.unmount count 0 lines []
+pub fn unmount count 0 lines []
+pub async fn dispose count 1 lines [728]
+  728: pub async fn dispose(&self) {
+operation_lock count 4 lines [124, 158, 190, 709]
+  124: operation_lock: dsh_prelude::tokio::sync::Mutex<()>,
+  158: operation_lock: dsh_prelude::tokio::sync::Mutex::new(()),
+  190: let _operation = self.operation_lock.lock().await;
+  709: let _creation = self.operation_lock.lock().await;
+
+## rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs
+missingTerminal count 0 lines []
+terminal-new-missing count 0 lines []
+TerminalBodyView count 1 lines [38]
+  38: TerminalBodyView, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+evaluate_terminal_key count 1 lines [18]
+  18: evaluate_terminal_key, prepare_terminal_paste_text, terminal_paste_data,
+terminal_paste_data count 1 lines [18]
+  18: evaluate_terminal_key, prepare_terminal_paste_text, terminal_paste_data,
+terminal_selection_text count 1 lines [30]
+  30: terminal_row_text, terminal_row_trimmed_len, terminal_selection_text, terminal_word_selection,
+terminal_cell_in_selection count 1 lines [29]
+  29: selection_end_for_length, terminal_cell_in_selection, terminal_line_selection,
+terminal_word_selection count 1 lines [30]
+  30: terminal_row_text, terminal_row_trimmed_len, terminal_selection_text, terminal_word_selection,
+terminal_copy count 1 lines [38]
+  38: TerminalBodyView, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+cursor_fill count 0 lines []
+presentation.unmount count 0 lines []
+pub fn unmount count 0 lines []
+pub async fn dispose count 0 lines []
+operation_lock count 0 lines []
+
+## rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs
+missingTerminal count 0 lines []
+terminal-new-missing count 0 lines []
+TerminalBodyView count 0 lines []
+evaluate_terminal_key count 4 lines [187, 377, 443, 463]
+  187: pub fn evaluate_terminal_key(input: TerminalKeyInput<'_>) -> TerminalKeyAction {
+  377: evaluate_terminal_key(TerminalKeyInput {
+  443: evaluate_terminal_key(TerminalKeyInput {
+  463: evaluate_terminal_key(TerminalKeyInput {
+terminal_paste_data count 3 lines [362, 483, 484]
+  362: pub fn terminal_paste_data(text: &str, bracketed_paste_mode: bool) -> String {
+  483: assert_eq!(terminal_paste_data("a\nb", true), "\x1b[200~a\rb\x1b[201~");
+  484: assert_eq!(terminal_paste_data("a\nb", false), "a\rb");
+terminal_selection_text count 0 lines []
+terminal_cell_in_selection count 0 lines []
+terminal_word_selection count 0 lines []
+terminal_copy count 0 lines []
+cursor_fill count 0 lines []
+presentation.unmount count 0 lines []
+pub fn unmount count 0 lines []
+pub async fn dispose count 0 lines []
+operation_lock count 0 lines []
+
+## rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs
+missingTerminal count 0 lines []
+terminal-new-missing count 0 lines []
+TerminalBodyView count 0 lines []
+evaluate_terminal_key count 0 lines []
+terminal_paste_data count 0 lines []
+terminal_selection_text count 7 lines [140, 440, 568, 579, 597, 608, 628]
+  140: pub fn terminal_selection_text(
+  440: /// terminal columns, so copying it through `terminal_selection_text` reproduces
+  568: terminal_selection_text(
+  579: terminal_selection_text(
+  597: terminal_selection_text(
+terminal_cell_in_selection count 1 lines [209]
+  209: pub fn terminal_cell_in_selection(
+terminal_word_selection count 2 lines [442, 624]
+  442: pub fn terminal_word_selection(
+  624: terminal_word_selection(&screen, 30, TerminalGridPosition::new(0, 7), false)
+terminal_copy count 0 lines []
+cursor_fill count 0 lines []
+presentation.unmount count 0 lines []
+pub fn unmount count 0 lines []
+pub async fn dispose count 0 lines []
+operation_lock count 0 lines []

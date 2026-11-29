@@ -1,0 +1,27 @@
+    35	    /// Sets the display type of the element to `block`.
+    36	    /// [Docs](https://tailwindcss.com/docs/display)
+    37	    fn block(mut self) -> Self {
+    38	        self.style().display = Some(Display::Block);
+    39	        self
+    40	    }
+    41	
+    42	    /// Sets the display type of the element to `flex`.
+    43	    /// [Docs](https://tailwindcss.com/docs/display)
+    44	    fn flex(mut self) -> Self {
+    45	        self.style().display = Some(Display::Flex);
+    46	        self
+    47	    }
+    48	
+    49	    /// Sets the display type of the element to `grid`.
+    50	    /// [Docs](https://tailwindcss.com/docs/display)
+    51	    fn grid(mut self) -> Self {
+    52	        self.style().display = Some(Display::Grid);
+    53	        self
+    54	    }
+    55	
+    56	    /// Sets the display type of the element to `none`.
+    57	    /// [Docs](https://tailwindcss.com/docs/display)
+    58	    fn hidden(mut self) -> Self {
+    59	        self.style().display = Some(Display::None);
+    60	        self
+    61	    }

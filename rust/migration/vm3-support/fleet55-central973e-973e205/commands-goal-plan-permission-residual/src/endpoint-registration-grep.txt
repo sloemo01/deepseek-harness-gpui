@@ -1,0 +1,43 @@
+## production registration grep exact candidate
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:185:        register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:197:fn register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:203:        .register(endpoint, target)
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:573:    register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:580:    register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:588:    register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:595:    register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:602:    register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:832:        register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:839:        register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:862:        register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:888:        register(router, &endpoint, target)?;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:1231:            register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/runtime_boot.rs:953:                .register(&host_context, definition)
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:694:    dispatcher.register(RegisteredRemoteMethod {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:708:    dispatcher.register(RegisteredRemoteMethod {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:724:    dispatcher.register(RegisteredRemoteMethod {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:740:    dispatcher.register(RegisteredRemoteMethod {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:754:    dispatcher.register(RegisteredRemoteMethod {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2201:        .register(Arc::new(definition))
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:6499:                    .register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/permission_plane.rs:193:            .register(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/title_plane.rs:504:        .register(title_projection_definition())
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/title_plane.rs:507:        .register(title_input_projection_definition())
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/title_plane.rs:533:        .register(Arc::new(FirstPromptTitleProvider {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/title_plane.rs:761:            .register(Arc::new(FixedProvider))
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/webhost/unary_api.rs:270:        dispatcher.register(RegisteredRemoteMethod {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/webhost/unary_api.rs:288:        dispatcher.register(RegisteredRemoteMethod {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service.rs:697:    pub fn set_preset(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:867:        .set_preset(&PermissionPresetSetRequest {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:886:        .set_preset(&PermissionPresetSetRequest {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:904:        .set_preset(&PermissionPresetSetRequest {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:917:        .set_preset(&PermissionPresetSetRequest {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:938:        .set_preset(&PermissionPresetSetRequest {
+
+## commands endpoint registration grep
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:1802:            "commands/execute",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2935:                if error.is_abort() { "gateway/cancelled" } else { "commands/execute-failed" },
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:5666:    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:5697:                    let id: String = decode(&args, 0, "commands/execute agentId")?;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:5698:                    let line: String = decode(&args, 1, "commands/execute line")?;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:5700:                        decode(&args, 2, "commands/execute submittedAttachments")?;

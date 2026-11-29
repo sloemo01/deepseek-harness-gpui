@@ -1,0 +1,68 @@
+{
+  "lane": "bash-foreground-env-cwd",
+  "started_at": "2026-11-29T12:19:08Z",
+  "finished_at": "2026-11-29T12:24:38.901226Z",
+  "runtime_status": "blocked-runtime-lock-before-launch",
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet55-runtime/dsh",
+    "manifest": "/Users/devin/dsh-fleet55-runtime/build-manifest.json",
+    "verified_at": "2026-11-29T12:19:08.876605Z",
+    "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "commit_matches": true,
+    "built_at": "2026-11-29T12:16:25.255056+00:00",
+    "mtime_epoch": 1795954585.0718417,
+    "mtime_utc": "2026-11-29T12:16:25.071842Z",
+    "size": 60532864,
+    "manifest_size": 60532864,
+    "size_matches": true,
+    "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+    "manifest_sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+    "sha256_matches": true
+  },
+  "runtime_lock": {
+    "path": "/tmp/dsh55-runtime-lock",
+    "acquired": false,
+    "waited_seconds": 330,
+    "observations": [
+      {
+        "at": "2026-11-29T12:19:08Z",
+        "owner": "lane=bash-jobs-lifecycle-residual pid=40072 acquired_at=2026-11-29T12:17:04Z"
+      },
+      {
+        "at": "2026-11-29T12:20:13Z",
+        "owner": "lane=memory-base-light pid=48601 acquired=2026-11-29T12:20:13Z"
+      },
+      {
+        "at": "2026-11-29T12:21:56Z",
+        "owner": "lane=double-escape-cancel-residual pid=49249 acquired_at=2026-11-29T12:21:56.468185Z"
+      },
+      {
+        "at": "2026-11-29T12:23:09Z",
+        "owner": "lane=stop-click-cancel-residual pid=60989 acquired_at=2026-11-29T12:23:09.939727Z"
+      },
+      {
+        "at": "2026-11-29T12:23:46Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc pid=77843 acquired=2026-11-29T12:23:46.143239Z"
+      },
+      {
+        "at": "2026-11-29T12:24:42Z",
+        "owner": "lane=hero-session-list-visual pid=51928 acquired=2026-11-29T12:24:42.228058Z"
+      }
+    ],
+    "note": "the probe never wrote an owner file and never acquired the mkdir lock; no foreign lock was stolen or removed"
+  },
+  "launch": null,
+  "process": null,
+  "tool_events": {
+    "tool_call_count": 0,
+    "bash_call_count": 0,
+    "tool_result_count": 0,
+    "bash_inputs": []
+  },
+  "checks": {},
+  "defect_evidence": {},
+  "errors": [
+    "runtime lock remained occupied by other fleet55 lanes; lane terminated the waiting probe before any product process launch"
+  ],
+  "result": "no dsh process launched; runtime blockage is not counted as a product defect and does not weaken decisive exact-source static findings"
+}

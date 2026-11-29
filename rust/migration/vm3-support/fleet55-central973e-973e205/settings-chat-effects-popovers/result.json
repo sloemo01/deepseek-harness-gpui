@@ -1,0 +1,43 @@
+{
+ "lane": "settings-chat-effects-popovers",
+ "status": "fail",
+ "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+ "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "generated_at": "2026-11-29T12:40:00Z",
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/settings-chat-effects-popovers",
+ "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+ "binary": {
+  "manifest_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "dsh_sha256_matches": true,
+  "dsh_gpui_sha256_matches": true,
+  "dsh_size_matches": true,
+  "dsh_gpui_size_matches": true,
+  "verified_at": "2026-11-29T12:17:41Z",
+  "launch_at": "2026-11-29T12:35:40Z",
+  "screenshot_time": "2026-11-29T12:35:55Z through 2026-11-29T12:38Z approximately",
+  "lock_window": "acquired 2026-11-29T12:33:34Z; released after process cleanup at about 2026-11-29T12:39:50Z"
+ },
+ "defect_count": 19,
+ "defects_file": "defects.json",
+ "matrix_file": "pass-fail-matrix.json",
+ "evidence_file": "evidence.md",
+ "runtime": "completed lightweight GUI probe: exact binary launched under the shared lock; screenshots captured Settings General order/headings and Enter selector keyboard behavior; process tree killed, temp profile removed, lock released",
+ "fleet_overlap": {
+  "fleet54_candidate": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "classification": "no scoped fleet45/fleet50/fleet51/fleet54 defect fixed at 973e2052; D1-D3/D6/D8-D10/D12-D19 residual, D4/D5/D7/D11 changed-but-residual; no new scoped static regression found"
+ },
+ "passing_or_clean_checks": [
+  "exact manifest candidate and binary sha256/size verification",
+  "0 direct copy diffs for chat settings, theme, shortcuts, action cards, session log, permission settings, permission access popup, and Enter behavior across 8 locales",
+  "appearance/theme/font persistence helper is revisioned and applies theme snapshot locally",
+  "permission picker glyph/menu-row structural parity and menu outside-dismissal implementation remain present statically",
+  "verbose mode omits folded-replies selector as in oracle"
+ ],
+ "summary": "FAIL: exact-candidate static validation at 973e2052 reconfirms 19 open parity defects. Mechanical oracle comparison still shows 40 rust-only Settings General group-copy diffs and wrong grouped row order. The policy-aware u115a/view.rs renderer exists but remains unwired in production; transcript/collapse/folded-replies are row-only settings, font/link effects remain incomplete, transcript/Enter writes still bypass revision fencing and dependent settings lack oracle-optimistic publication, /permission popupSelect is absent, permission modal/compact/error gaps remain, settings popovers lack oracle semantics, and font families are read-only. Post-fleet54 host-event/question-reply changes were re-inspected and do not fix these defects. A lightweight exact-binary GUI probe also corroborated the non-oracle Settings grouping/order and the Enter selector keyboard gap; remaining findings are exact-static.",
+ "temp_cleanup": [
+  "/tmp/genprobes55.py removed",
+  "/tmp/mkdefects55.py removed",
+  "no lane temp extraction tree created; runtime lock never acquired, so no lock cleanup was needed or performed by this lane"
+ ]
+}

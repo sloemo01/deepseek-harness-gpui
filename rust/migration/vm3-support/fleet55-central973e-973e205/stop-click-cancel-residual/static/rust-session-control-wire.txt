@@ -1,0 +1,16 @@
+# exact source: 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/wire.rs
+   966	    tag = "type",
+   967	    rename_all = "camelCase",
+   968	    rename_all_fields = "camelCase"
+   969	)]
+   970	pub enum SessionControlFrame {
+   971	    Baseline {
+   972	        value: SessionControlBaseline,
+   973	    },
+   974	    Projection {
+   975	        session_id: SessionId,
+   976	        seq: i64,
+   977	        #[serde(default)]
+   978	        changes: Vec<SessionProjectionChangeValue>,
+   979	    },
+   980	}

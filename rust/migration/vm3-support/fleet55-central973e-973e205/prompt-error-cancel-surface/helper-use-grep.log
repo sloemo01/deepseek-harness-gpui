@@ -1,0 +1,23 @@
+prompt_error_text uses
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:22:pub use prompt_error::{PromptErrorSurface, PromptOperation, prompt_error_text};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55:pub fn prompt_error_text(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:84:            prompt_error_text("en", &error, None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:97:            prompt_error_text("en", &error, None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:106:            prompt_error_text("en", &error, None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:111:            prompt_error_text("en", &stop, None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/migration/ts2rust/V7-composer-input-crates/evidence/2026-03-05-composer-chip-enter-prompt-error.md:109:neutral `PromptErrorSurface`/`PromptOperation` model and `prompt_error_text`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/migration/ts2rust/V7-composer-input-crates/evidence/2026-03-05-composer-chip-enter-prompt-error.md:165:- `prompt_error_text` is the reusable exact copy mapper. App/session wiring that
+prompt_error_toast_text uses
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/states.rs:439:pub fn prompt_error_toast_text(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/states.rs:1015:            prompt_error_toast_text(&catalog, "session/writer-held", "held", None, None),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-core/src/states.rs:1019:            prompt_error_toast_text(&catalog, "provider/failure", "boom", None, None),
+PromptErrorSurface uses
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:22:pub use prompt_error::{PromptErrorSurface, PromptOperation, prompt_error_text};
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:20:pub struct PromptErrorSurface {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:28:impl PromptErrorSurface {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57:    error: &PromptErrorSurface,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:82:        let error = PromptErrorSurface::send("session/writer-held", "held", None);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:91:        let error = PromptErrorSurface::send(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:104:        let error = PromptErrorSurface::send("session/internal", "boom", None);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:109:        let stop = PromptErrorSurface::stop("session/not-running", "nothing running");
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/migration/ts2rust/V7-composer-input-crates/evidence/2026-03-05-composer-chip-enter-prompt-error.md:109:neutral `PromptErrorSurface`/`PromptOperation` model and `prompt_error_text`.

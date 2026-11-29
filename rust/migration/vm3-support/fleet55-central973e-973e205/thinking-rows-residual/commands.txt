@@ -1,0 +1,18 @@
+# fleet55 thinking-rows-residual exact command log (representative commands; all read-only against product repos)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/thinking-rows-residual
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --name-only 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/client/ui-chat rust/crates/client/ui-core rust/apps/dsh-gpui rust/crates/client/ui-primitives
+cd /Users/devin/repos/deepseek-harness-gpui && git diff 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n reasoning_row_model 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat rust/crates/client/ui-primitives
+cd /Users/devin/repos/deepseek-harness-gpui && git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/running.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/thinking-rows-residual/mechanical_compare.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/thinking-rows-residual/static_validate.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/thinking-rows-residual/generate_production_wiring_check.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/thinking-rows-residual/run-runtime.py

@@ -1,0 +1,129 @@
+# exact candidate 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs
+
+# lines 1-126
+     1	use std::collections::BTreeMap;
+     2	
+     3	use dsh_client_ui_core::interaction::{
+     4	    RemoteEventDownlink, parse_remote_event_downlink, remote_event_rejection_args,
+     5	    remote_event_result_args,
+     6	};
+     7	use dsh_client_ui_user_questions::units::{
+     8	    u123b::{QuestionComposerEntity, create_question_draft_store},
+     9	    u123c::{PendingQuestion, QuestionItem, QuestionWaterfallRejection, create_waterfall_request},
+    10	};
+    11	use dsh_ui_prelude::gpui::{AppContext, Context, Entity};
+    12	use serde_json::{Value, json};
+    13	
+    14	use crate::HarnessShell;
+    15	
+    16	#[derive(Default)]
+    17	pub(super) struct Questions {
+    18	    client_id: Option<String>,
+    19	    pending: BTreeMap<String, (PendingQuestion, Entity<QuestionComposerEntity>)>,
+    20	}
+    21	
+    22	impl Questions {
+    23	    pub(super) fn composer(&self, session_id: &str) -> Option<Entity<QuestionComposerEntity>> {
+    24	        self.pending
+    25	            .values()
+    26	            .find(|(card, _)| card.session_id == session_id)
+    27	            .map(|(_, composer)| composer.clone())
+    28	    }
+    29	
+    30	    fn remove(&mut self, event_id: &str) {
+    31	        if let Some((card, _)) = self.pending.remove(event_id) {
+    32	            card.close();
+    33	            card.delegate();
+    34	        }
+    35	    }
+    36	
+    37	    fn reset(&mut self, client_id: Option<String>) {
+    38	        for (_, (card, _)) in std::mem::take(&mut self.pending) {
+    39	            card.close();
+    40	            card.delegate();
+    41	        }
+    42	        self.client_id = client_id;
+    43	    }
+    44	}
+    45	
+    46	pub(super) fn apply(shell: &mut HarnessShell, value: Value, cx: &mut Context<HarnessShell>) {
+    47	    let frame = parse_remote_event_downlink(&value);
+    48	    match frame {
+    49	        Err(_) if value.is_null() => shell.questions.reset(None),
+    50	        Ok(RemoteEventDownlink::Ready { client_id }) => shell.questions.reset(Some(client_id)),
+    51	        Ok(RemoteEventDownlink::Cancel { event_id }) => shell.questions.remove(&event_id),
+    52	        Ok(RemoteEventDownlink::Waterfall(event)) => {
+    53	            let Some(client_id) = shell.questions.client_id.clone() else {
+    54	                return;
+    55	            };
+    56	            let event_id = event.event_id;
+    57	            if shell.questions.pending.contains_key(&event_id) {
+    58	                return;
+    59	            }
+    60	            let bridge = shell.host_bridge.clone();
+    61	            let questions =
+    62	                serde_json::from_value::<Vec<QuestionItem>>(event.request["questions"].clone());
+    63	            let next = json!({ "clientId": client_id, "eventId": event_id, "outcome": { "kind": "next" } });
+    64	            if event.event != "user-questions/request"
+    65	                || !matches!(&questions, Ok(items) if !items.is_empty())
+    66	            {
+    67	                cx.spawn(async move |_, _| {
+    68	                    let _ = bridge.rpc_local_object("$events/result", next).await;
+    69	                })
+    70	                .detach();
+    71	                return;
+    72	            }
+    73	            let mut card = PendingQuestion::new(
+    74	                &event.agent_id,
+    75	                questions.expect("valid questions"),
+    76	                event.request["callId"].as_str().map(str::to_owned),
+    77	                None,
+    78	                None,
+    79	            );
+    80	            card.dismissal = dsh_client_ui_user_questions::units::u123c::QuestionDismissal::Cancel;
+    81	            let detached = card.clone();
+    82	            let request = create_waterfall_request(None, None, move |channel| {
+    83	                detached.detach_waterfall(&channel);
+    84	            });
+    85	            card.attach_waterfall(request.channel);
+    86	            let store = create_question_draft_store().create(Some(&card.session_id));
+    87	            let locale = cx.global::<crate::Catalog>().locale();
+    88	            let composer =
+    89	                cx.new(|cx| QuestionComposerEntity::new(card.clone(), store, locale, cx));
+    90	            shell
+    91	                .questions
+    92	                .pending
+    93	                .insert(event_id.clone(), (card, composer));
+    94	            cx.spawn(async move |shell, cx| {
+    95	                let result = request.result.await;
+    96	                let current = shell
+    97	                    .update(cx, |shell, _| {
+    98	                        shell.questions.client_id.as_deref() == Some(client_id.as_str())
+    99	                            && shell.questions.pending.contains_key(&event_id)
+   100	                    })
+   101	                    .unwrap_or(false);
+   102	                if !current {
+   103	                    return;
+   104	                }
+   105	                let args = match result {
+   106	                    Ok(answer) => remote_event_result_args(&client_id, &event_id, json!(answer)),
+   107	                    Err(error) => match error.as_ref() {
+   108	                        QuestionWaterfallRejection::Delegated => next,
+   109	                        QuestionWaterfallRejection::UserQuestion(error) => {
+   110	                            remote_event_rejection_args(
+   111	                                &client_id,
+   112	                                &event_id,
+   113	                                error.code.as_str(),
+   114	                                &error.message,
+   115	                            )
+   116	                        }
+   117	                    },
+   118	                };
+   119	                if let Err(error) = bridge.rpc_local_object("$events/result", args).await {
+   120	                    eprintln!("desktop question settlement failed: {}", error.message);
+   121	                }
+   122	                let _ = shell.update(cx, |shell, cx| {
+   123	                    shell.questions.remove(&event_id);
+   124	                    cx.notify();
+   125	                });
+   126	            })

@@ -1,0 +1,24 @@
+candidate commit metadata
+commit=973e20525b92dc7cd03d9f693c4dac30531dc9eb
+committer_date=2026-11-29 04:09:52 -0800
+subject=Render answered Ask questions in a separate native reply bubble
+
+oracle commit
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+candidate integration grep
+--- use dsh_client_ui_workspace::units::u165c
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:333:use dsh_client_ui_workspace::units::u165c::ordering::{
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:337:use dsh_client_ui_workspace::units::u165c::{
+--- workspace_browser: Entity<WorkspaceBrowser>
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4538:    workspace_browser: Entity<WorkspaceBrowser>,
+--- WorkspaceBrowser::new
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5131:        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+--- cx.subscribe(&workspace_browser
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5185:        let workspace_events = cx.subscribe(&workspace_browser, |this, _, event, cx| {
+--- fn handle_workspace_browser_event
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:11658:    fn handle_workspace_browser_event(
+--- .child(self.workspace_browser.clone())
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:14994:                                .child(self.workspace_browser.clone()),
+--- self.workspace_browser.update
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:20498:            self.workspace_browser.update(cx, |browser, cx| {

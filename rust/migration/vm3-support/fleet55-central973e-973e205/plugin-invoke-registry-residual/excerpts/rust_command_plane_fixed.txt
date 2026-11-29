@@ -1,0 +1,122 @@
+--- exact candidate rust/apps/web/src/backend.rs lines 2663-2675
+ 2663	        ));
+ 2664	        let mut turn_composition = TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+ 2665	            tool_registry,
+ 2666	            api_key_resolver.clone(),
+ 2667	        );
+ 2668	        let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
+ 2669	        let profile_llm = profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm"));
+ 2670	        let profile_plugin_manager = profile
+ 2671	            .as_ref()
+ 2672	            .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
+ 2673	        let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
+ 2674	            let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
+ 2675	            turn_composition = turn_composition.with_system_prompt(system_prompt);
+--- exact candidate rust/apps/web/src/backend.rs lines 2745-2759
+ 2745	            projection_tokens: SyncMutex::new(HashMap::new()),
+ 2746	            projection_session_ids,
+ 2747	            session_create_lock: AsyncMutex::new(()),
+ 2748	            command_serving: SyncMutex::new(None),
+ 2749	            skills: crate::skills::BrowserSkills::new()?,
+ 2750	            command_runtime: options
+ 2751	                .command_runtime
+ 2752	                .or(profile_commands)
+ 2753	                .unwrap_or_default(),
+ 2754	            plugin_manager: SyncMutex::new(plugin_manager),
+ 2755	            agent_host,
+ 2756	            agent_presets: live_presets,
+ 2757	            profile_llm,
+ 2758	            default_model,
+ 2759	            default_model_service,
+--- exact candidate rust/apps/web/src/backend.rs lines 2896-2939
+ 2896	    async fn execute_slash_command(
+ 2897	        &self,
+ 2898	        agent_id: &str,
+ 2899	        line: &str,
+ 2900	        attachments: &[CommandSubmitAttachment],
+ 2901	        invocation: &GatewayInvocation,
+ 2902	    ) -> Result<Value, RemoteFailure> {
+ 2903	        self.agent_host.resolve_agent(agent_id).await.map_err(|error| {
+ 2904	            failure_with_details(&error.code, error.message, error.details)
+ 2905	        })?;
+ 2906	        let agent = self
+ 2907	            .agent_host
+ 2908	            .live_registry()
+ 2909	            .get(&CoreSessionId::from(agent_id))
+ 2910	            .ok_or_else(|| failure("session/not-found", "command target is no longer live"))?;
+ 2911	        self.forward_live_session_events(agent_id);
+ 2912	        let preset = self.command_preset_scope(&agent);
+ 2913	        let (controller, signal) = AbortController::new();
+ 2914	        let cancellation = invocation.signal.clone();
+ 2915	        if cancellation.is_cancelled() {
+ 2916	            controller.abort(cancellation.reason());
+ 2917	        }
+ 2918	        let forward = async {
+ 2919	            cancellation.wait().await;
+ 2920	            controller.abort(cancellation.reason());
+ 2921	        };
+ 2922	        let execution = self.command_runtime.execute(
+ 2923	            Arc::new(LiveSlashCommandAgent { agent, preset }),
+ 2924	            line,
+ 2925	            attachments,
+ 2926	            &signal,
+ 2927	        );
+ 2928	        tokio::pin!(execution);
+ 2929	        let result = tokio::select! {
+ 2930	            result = &mut execution => result,
+ 2931	            _ = forward => execution.await,
+ 2932	        };
+ 2933	        encode(result.map_err(|error| {
+ 2934	            failure(
+ 2935	                if error.is_abort() { "gateway/cancelled" } else { "commands/execute-failed" },
+ 2936	                error.message,
+ 2937	            )
+ 2938	        })?)
+ 2939	    }
+--- exact candidate rust/apps/web/src/backend.rs lines 5664-5683
+ 5664	    // name-sorted effective descriptors of the receiving agent's scope after
+ 5665	    // scoped shadowing, read live from the one backend-owned registry.
+ 5666	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+ 5667	        let backend = backend.clone();
+ 5668	        Arc::new(move |args, _invocation| {
+ 5669	            let backend = backend.clone();
+ 5670	            Box::pin(async move {
+ 5671	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+ 5672	                let scope = ScopeKey::new(agent_id.as_str());
+ 5673	                let preset = backend
+ 5674	                    .agent_host
+ 5675	                    .live_registry()
+ 5676	                    .get(&CoreSessionId::from(agent_id.as_str()))
+ 5677	                    .and_then(|agent| backend.command_preset_scope(&agent));
+ 5678	                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+ 5679	            })
+ 5680	        })
+ 5681	    });
+ 5682	    register_unary_cancellable(
+ 5683	        &mut dispatcher,
+--- exact candidate rust/apps/web/src/backend.rs lines 731-755
+  731	fn register_unary_cancellable(
+  732	    dispatcher: &mut TypertGatewayDispatcher,
+  733	    namespace: &str,
+  734	    method: &str,
+  735	    parameters: Vec<&str>,
+  736	    function: UnitHandlerFn,
+  737	) {
+  738	    let mut descriptor = descriptor(namespace, method, parameters, false);
+  739	    descriptor.cancellation = true;
+  740	    dispatcher.register(RegisteredRemoteMethod {
+  741	        descriptor,
+  742	        resources: Vec::new(),
+  743	        handler: Arc::new(UnaryHandler { function }),
+  744	    });
+  745	}
+  746	
+  747	fn register_stream(
+  748	    dispatcher: &mut TypertGatewayDispatcher,
+  749	    namespace: &str,
+  750	    method: &str,
+  751	    parameters: Vec<&str>,
+  752	    function: StreamHandlerFn,
+  753	) {
+  754	    dispatcher.register(RegisteredRemoteMethod {
+  755	        descriptor: descriptor(namespace, method, parameters, true),

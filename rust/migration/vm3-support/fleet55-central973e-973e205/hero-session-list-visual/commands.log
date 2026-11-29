@@ -1,0 +1,20 @@
+2026-11-29T12:17:00Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/hero-session-list-visual/{logs,screenshots,sources}
+2026-11-29T12:17:20Z cp fleet54-central4e9c-4e9cc50/hero-session-list-visual/{extract-static.py,runtime_validate.py,macgui.py,compare-icons.py,seed-settings.json} . && python3 - <<'PY' # rewrite fleet54 paths/commit/lock/tmp/binary paths to fleet55/973e205 values
+2026-11-29T12:18:00Z python3 extract-static.py > logs/static-extraction.log 2>&1
+2026-11-29T12:18:07Z python3 compare-icons.py > logs/icon-comparison.json 2> logs/icon-comparison.stderr
+2026-11-29T12:19:05Z python3 runtime_validate.py > logs/runtime-runner.stdout.log 2> logs/runtime-runner.stderr.log
+2026-11-29T12:19:18Z python3 - <<'PY' # copy oracle reference screenshots from fleet54 baseline and write logs/oracle-reference-provenance.json
+2026-11-29T12:20:00Z git diff --stat 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace/src/units/u165c/view.rs rust/crates/client/ui-conversation/src/units/u117c rust/crates/client/ui-agent-preset/src/units/u154a rust/crates/ui-prelude/assets/icons > logs/relevant-diffstat.log
+2026-11-29T12:20:30Z git diff --stat 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb > logs/full-diffstat-fleet54-to-candidate.log
+2026-11-29T12:21:48Z python3 - <<'PY' # git rev-parse blob evolution across fleet45/fleet53/fleet54/candidate -> logs/relevant-source-blob-evolution.json
+2026-11-29T12:22:00Z python3 - <<'PY' # exact hero integration block comparison -> logs/hero-block-evolution.json
+2026-11-29T12:22:30Z python3 - <<'PY' # exact git show oracle/candidate context-menu source excerpts -> sources/*context*.txt
+2026-11-29T12:23:14Z python3 static_mechanical.py > logs/static-mechanical.stdout 2>&1 # writes logs/static-mechanical-checks.json
+2026-11-29T12:24:42Z python3 runtime_validate.py acquired /tmp/dsh55-runtime-lock; seeded host through dsh desktop-host; launched /Users/devin/dsh-fleet55-runtime/dsh-gpui
+2026-11-29T12:25:09Z python3 runtime_validate.py released /tmp/dsh55-runtime-lock; runtime temp removed; runner exit 0
+2026-11-29T12:27:30Z python3 - <<'PY' # defect-pattern evolution across fleet45/fleet53/fleet54/candidate -> logs/defect-pattern-evolution.json
+2026-11-29T12:28:10Z ffmpeg -y -loglevel error -i screenshots/<capture>.png -vf crop=...,scale=...:flags=neighbor screenshots/zoom-<capture>.png
+2026-11-29T12:29:00Z python3 - <<'PY' # runtime visual hash/observation analysis -> logs/runtime-visual-analysis.json
+2026-11-29T12:30:00Z python3 - <<'PY' # write logs/pass-fail-matrix.json and logs/defects.json
+2026-11-29T12:31:00Z cat > evidence.md <<'EOF' # final evidence write
+2026-11-29T12:38:31Z python3 - <<'PY' # refresh result.json artifact hashes and validate JSON outputs

@@ -1,0 +1,13 @@
+{
+  "binaries_verified": true,
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "finished_utc": "2026-11-29T12:22:40.887825Z",
+  "launch_timestamp": "",
+  "lock_status_file": "runtime-lock-status.txt",
+  "manifest_candidate_matches": true,
+  "reason": "/tmp/dsh55-runtime-lock was continuously/contendedly owned by other fleet55 lanes during the prelaunch window (observed owners included memory-base-light, double-escape-cancel-residual, and prompt-error-cancel-surface). This lane never acquired the lock, never launched dsh/dsh-gpui, and never drove the GUI.",
+  "screenshot_timestamp": "",
+  "started_utc": "2026-11-29T12:20:56.443027Z",
+  "status": "blocked-before-launch-serialization-lock-owned"
+}

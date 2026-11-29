@@ -1,0 +1,19 @@
+# Commands used for this lane (no cargo builds, no product-source edits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/composer-submit-draft-paste
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/composer-submit-draft-paste/static_validate55.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/composer-submit-draft-paste/runtime_validate55.py   # verifies manifest hash, waits for mkdir /tmp/dsh55-runtime-lock, launches only /Users/devin/dsh-fleet55-runtime/dsh-gpui if acquired
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/composer-submit-draft-paste/finalize_results55.py
+# static_validate55.py internally uses exact-commit commands of these forms:
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<candidate-path>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+git -C /Users/devin/repos/deepseek-harness-gpui diff 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'u125a|create_conversation_store|read_conversation_draft' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui rust/crates/client/ui-conversation/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n sanitize_external_text 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- 'rust/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# Additional exact lane operations:
+if [ -d /tmp/dsh55-runtime-lock ]; then ls -la /tmp/dsh55-runtime-lock; cat /tmp/dsh55-runtime-lock/owner; fi
+ps -p 40072 -o pid=,stat=,etime=,command=
+ps -axo pid=,ppid=,etime=,command= | grep -E 'dsh-gpui|fleet55|bash-jobs-lifecycle|dsh55' | grep -v grep
+# runtime_validate55.py was started but terminated before its wait expired after the pre-existing lock was classified as blocking; no dsh/dsh-gpui process was ever launched.
+# JSON post-processing wrote runtime-lock-blocker.json, runtime-results.json, runtime-input-assessment.json, result.json summary fields, and artifact-hashes.json.

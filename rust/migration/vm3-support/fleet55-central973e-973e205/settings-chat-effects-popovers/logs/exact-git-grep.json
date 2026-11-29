@@ -1,0 +1,93 @@
+{
+ "generated_at": "2026-11-29T12:23:04Z",
+ "candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+ "greps": {
+  "popupSelect_or_command_decorate": {
+   "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E popupSelect|command[.]decorate 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui rust/crates/client/ui-chat rust/crates/client/ui-conversation rust/crates/client/ui-permission-presets rust/crates/client/ui-theme rust/crates/client/ui-settings-general",
+   "returncode": 1,
+   "matches": [],
+   "stderr": ""
+  },
+  "production_policy_wiring": {
+   "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E render_chat|ChatChrome|ChatPresentationPolicy|presentation_policy_for|derivePresentationPolicy 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui rust/crates/client/ui-chat rust/crates/client/ui-conversation rust/crates/client/ui-permission-presets rust/crates/client/ui-theme rust/crates/client/ui-settings-general",
+   "returncode": 0,
+   "matches": [
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:29:    ChatPresentationPolicy, CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:30:    StepGrouping, TranscriptViewMode, presentation_policy_for,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:151:pub struct ChatChrome {",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:160:    pub presentation: ChatPresentationPolicy,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:164:impl Default for ChatChrome {",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:175:            presentation: presentation_policy_for(",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:569:    policy: &ChatPresentationPolicy,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1023:    policy: &ChatPresentationPolicy,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1093:    policy: &ChatPresentationPolicy,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1312:fn turn_process_state(projection: &ChatProjection, chrome: &ChatChrome, turn: u32) -> Option<bool> {",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1326:    chrome: &ChatChrome,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1382:    chrome: &ChatChrome,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1389:        render_chat_node_with_process(",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1404:fn render_chat_node_with_process(",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1407:    policy: &ChatPresentationPolicy,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1445:pub fn render_chat_node_with_state(",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1448:    policy: &ChatPresentationPolicy,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1453:    render_chat_node_with_process(node, group_part, policy, store, None, None, dispatch, cx)",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1457:pub fn render_chat_node(node: &ChatNode, dispatch: &ChatDispatch, cx: &App) -> AnyElement {",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1458:    render_chat_node_with_state(",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1461:        &presentation_policy_for(",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1514:fn running_status(chrome: &ChatChrome, cx: &App) -> AnyElement {",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1803:pub fn render_chat(",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:1805:    chrome: &ChatChrome,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:2205:        let policy = presentation_policy_for(",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/view.rs:2233:        let policy = presentation_policy_for(",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/client_index.rs:31:pub use crate::units::u116a::presentation_policy::ChatPresentationPolicy;",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:9:    ChatPresentationPolicy, StepGrouping, presentation_policy_for,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:16:/// `derivePresentationPolicy`; stores remain owned by their callers.",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:37:impl ObservableSnapshot<ChatPresentationPolicy> for DerivedPresentationPolicy {",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:38:    fn get_snapshot(&self) -> ChatPresentationPolicy {",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:39:        presentation_policy_for(",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs:19:    ChatFeedbackEntry, feedback_entry_available, render_chat_feedback_entry,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs:194:        extra_actions.insert(0, render_chat_feedback_entry(entry, locale, cx));",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u120c/slots.rs:21:use crate::units::u115a::settings::{ChatPresentationPolicy, PerformanceUsageMode};",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u120c/slots.rs:509:    pub presentation: ObservableSnapshot<ChatPresentationPolicy>,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u120c/slots.rs:559:    pub presentation: ObservableSnapshot<ChatPresentationPolicy>,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u120c/slots.rs:576:    pub presentation: ObservableSnapshot<ChatPresentationPolicy>,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u125d/feedback.rs:42:pub fn render_chat_feedback_entry(",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u126a/aside.rs:9:pub fn render_chat_aside(occupant: Option<AnyElement>, _cx: &App) -> AnyElement {"
+   ],
+   "stderr": ""
+  },
+  "transcript_settings_names_in_main": {
+   "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E transcriptView|collapseTiming|foldedReplies 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs",
+   "returncode": 0,
+   "matches": [
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5855:                    TranscriptPreferenceSelection::Mode(mode) => (\"transcriptView\", mode.as_str()),",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5857:                        (\"collapseTiming\", timing.as_str())",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5860:                        (\"foldedReplies\", replies.as_str())",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:7546:            self.setting(\"ui-chat\", \"transcriptView\")",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:7551:            .setting(\"ui-chat\", \"collapseTiming\")",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:7556:            .setting(\"ui-chat\", \"foldedReplies\")",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:7659:            self.setting(\"ui-chat\", \"transcriptView\")",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:7664:            .setting(\"ui-chat\", \"collapseTiming\")",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:7669:            .setting(\"ui-chat\", \"foldedReplies\")",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:8541:                    json!({\"op\": \"set\", \"path\": [\"transcriptView\"], \"value\": process}),"
+   ],
+   "stderr": ""
+  },
+  "permission_compact_false": {
+   "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E compact: false 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-permission-presets",
+   "returncode": 0,
+   "matches": [
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5931:                    compact: false,",
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:6748:                    compact: false,"
+   ],
+   "stderr": ""
+  },
+  "key_handlers_in_scoped_popovers": {
+   "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E on_key_down|on_mouse_down_out 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+   "returncode": 0,
+   "matches": [
+    "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:259:                .on_mouse_down_out(cx.listener(|this, _, _, cx| {"
+   ],
+   "stderr": ""
+  }
+ }
+}

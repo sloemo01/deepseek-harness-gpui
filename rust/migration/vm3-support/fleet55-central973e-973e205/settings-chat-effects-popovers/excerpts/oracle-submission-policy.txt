@@ -1,0 +1,43 @@
+-- packages/client/ui-conversation/src/client/input/submission-policy.ts:45-90 at oracle HEAD
+    45	 */
+    46	export class ComposerSubmissionPolicy {
+    47	  /** Reactive preference source for the composer bar and the Settings row. */
+    48	  readonly busyEnter: SnapshotStore<BusyEnterBehavior> = createSnapshotStore(DEFAULT_BUSY_ENTER_BEHAVIOR)
+    49	  private readonly unsubscribe: (() => void) | undefined
+    50	  private readonly host: ConfigForm<ConversationSettings> | undefined
+    51	
+    52	  /**
+    53	   * @param host Shared configuration form; omitted keeps the browser-local default.
+    54	   */
+    55	  constructor(host?: ConfigForm<ConversationSettings>) {
+    56	    this.host = host
+    57	    if (host !== undefined) {
+    58	      this.unsubscribe = host.subscribe(() => { this.adopt(host) })
+    59	      this.adopt(host)
+    60	    }
+    61	  }
+    62	
+    63	  /** Release the preference subscription. */
+    64	  dispose(): void { this.unsubscribe?.() }
+    65	
+    66	  /**
+    67	   * Change the busy-state submission behavior; the live value publishes
+    68	   * before the durable write starts.
+    69	   * @param behavior - Queue or Steer.
+    70	   */
+    71	  setBusyEnter(behavior: BusyEnterBehavior): void {
+    72	    if (this.busyEnter.getSnapshot() === behavior) return
+    73	    this.busyEnter.set(behavior)
+    74	    void this.host?.set(BUSY_ENTER_FIELD, behavior)
+    75	  }
+    76	
+    77	  /**
+    78	   * Adopt the scope's accepted durable behavior without writing it back.
+    79	   * @param host - the constructor-narrowed scope driving this adoption.
+    80	   */
+    81	  private adopt(host: ConfigForm<ConversationSettings>): void {
+    82	    const section = host.getSnapshot().value
+    83	    if (section === undefined || this.busyEnter.getSnapshot() === section.busyEnter) return
+    84	    this.busyEnter.set(section.busyEnter)
+    85	  }
+    86	}

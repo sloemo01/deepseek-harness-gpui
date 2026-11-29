@@ -1,0 +1,38 @@
+--- launcher eval scope supplies profileContext name/dir lines 436-450 ---
+   436	    );
+   437	    let (environment, mut warnings) = launch_environment(&options)?;
+   438	    let scope = EvalScope {
+   439	        env: environment.values(),
+   440	        cwd: Some(options.cwd.clone()),
+   441	        dsh_home: Some(options.home.clone()),
+   442	        ..EvalScope::default()
+   443	    }
+   444	    .with_service(
+   445	        "profileContext",
+   446	        serde_json::json!({
+   447	            "name": composition.name.clone(),
+   448	            "dir": composition.directory.clone(),
+   449	        }),
+   450	    );
+
+--- plugin-manager profile facts provider includes install anchor lines 518-536 ---
+   518	    let profile_context_provider = PluginManagerProfileContextProvider {
+   519	        context: PluginManagerProfileContext {
+   520	            name: options.profile_name.clone(),
+   521	            dir: composition.directory.clone(),
+   522	            patch_path: resolution_profile.patch_path.clone(),
+   523	            install_anchor: install_anchor.clone(),
+   524	            started_bundles: resolution_profile
+   525	                .layers
+   526	                .iter()
+   527	                .map(|layer| layer.package_name.clone())
+   528	                .collect(),
+   529	            cwd: options.cwd.clone(),
+   530	            home: options.home.clone(),
+   531	            overlay_paths: options
+   532	                .overlays
+   533	                .iter()
+   534	                .map(|path| options.cwd.join(path))
+   535	                .collect(),
+   536	            telemetry_disabled_env: std::env::var("DSH_TELEMETRY_DISABLED").ok(),
+

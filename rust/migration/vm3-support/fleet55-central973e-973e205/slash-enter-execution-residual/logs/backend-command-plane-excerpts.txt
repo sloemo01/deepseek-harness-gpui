@@ -1,0 +1,196 @@
+## backend command runtime ownership
+  2320	    session_cwds: TerminalSessionCwdMap,
+  2321	    terminals: Arc<TerminalController<LocalTerminalRuntime>>,
+  2322	    workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
+  2323	    session_events: broadcast::Sender<(String, SessionWireEvent)>,
+  2324	    control_events: broadcast::Sender<SessionControlFrame>,
+  2325	    workspace_mutations: Mutex<()>,
+  2326	    directory_picker: ComposedDirectoryPicker,
+  2327	    documents_directory: Option<String>,
+  2328	    documents_lookup_timeout: Duration,
+  2329	    workspace_file_max_entries: usize,
+  2330	    projections: Arc<SessionProjectionRuntime>,
+  2331	    permissions: SyncMutex<Option<crate::permission_plane::PermissionPlane>>,
+  2332	    projection_tokens: SyncMutex<HashMap<String, u64>>,
+  2333	    projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
+  2334	    session_create_lock: AsyncMutex<()>,
+  2335	    command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+  2336	    /// Canonical slash-command registry owning the `commands/list` Remote
+  2337	    /// surface. Command plugins register into this one runtime as their
+  2338	    /// migration units land; the endpoint reads the live registry, so the
+  2339	    /// catalog is never a second handwritten copy.
+  2340	    command_runtime: Arc<CommandRuntime>,
+  2341	    skills: crate::skills::BrowserSkills,
+  2342	    /// Late-bound profile manager. One Arc cell only; inventory is read live on
+  2343	    /// every Remote call, never cached into a second growing authority.
+  2344	    plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
+  2345	    agent_host: LiveAgentHost,
+  2346	    agent_presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>>,
+  2347	    profile_llm: Option<Arc<LlmRuntime>>,
+  2348	    default_model: AgentModelSelection,
+  2349	    default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
+  2350	    model_registry: Arc<dyn LlmRegistryFacade>,
+  2351	    session_event_objects: SyncMutex<HashMap<String, (u64, CoreSessionStatusConnector)>>,
+  2352	    reading: SessionStatusService,
+  2353	    feedback_mutations: AsyncMutex<()>,
+  2354	    account: AccountBackend,
+  2355	    settings: SettingsBackend,
+  2356	    profile_settings: Option<(
+  2357	        &'static [&'static str],
+  2358	        Arc<dyn settings_controller::SettingsFormsPort>,
+  2359	    )>,
+  2360	    shortcuts: BrowserShortcutsBackend,
+  2361	    credentials: CredentialsBackend,
+  2362	    home: String,
+  2363	    cwd: String,
+  2364	    _builtin_tool_registrations: Vec<ToolRegistration>,
+  2365	    _legacy_runtime: Option<LegacyToolingRuntime>,
+## backend command execution implementation
+  2895	
+  2896	    async fn execute_slash_command(
+  2897	        &self,
+  2898	        agent_id: &str,
+  2899	        line: &str,
+  2900	        attachments: &[CommandSubmitAttachment],
+  2901	        invocation: &GatewayInvocation,
+  2902	    ) -> Result<Value, RemoteFailure> {
+  2903	        self.agent_host.resolve_agent(agent_id).await.map_err(|error| {
+  2904	            failure_with_details(&error.code, error.message, error.details)
+  2905	        })?;
+  2906	        let agent = self
+  2907	            .agent_host
+  2908	            .live_registry()
+  2909	            .get(&CoreSessionId::from(agent_id))
+  2910	            .ok_or_else(|| failure("session/not-found", "command target is no longer live"))?;
+  2911	        self.forward_live_session_events(agent_id);
+  2912	        let preset = self.command_preset_scope(&agent);
+  2913	        let (controller, signal) = AbortController::new();
+  2914	        let cancellation = invocation.signal.clone();
+  2915	        if cancellation.is_cancelled() {
+  2916	            controller.abort(cancellation.reason());
+  2917	        }
+  2918	        let forward = async {
+  2919	            cancellation.wait().await;
+  2920	            controller.abort(cancellation.reason());
+  2921	        };
+  2922	        let execution = self.command_runtime.execute(
+  2923	            Arc::new(LiveSlashCommandAgent { agent, preset }),
+  2924	            line,
+  2925	            attachments,
+  2926	            &signal,
+  2927	        );
+  2928	        tokio::pin!(execution);
+  2929	        let result = tokio::select! {
+  2930	            result = &mut execution => result,
+  2931	            _ = forward => execution.await,
+  2932	        };
+  2933	        encode(result.map_err(|error| {
+  2934	            failure(
+  2935	                if error.is_abort() { "gateway/cancelled" } else { "commands/execute-failed" },
+  2936	                error.message,
+  2937	            )
+  2938	        })?)
+  2939	    }
+  2940	
+  2941	    /// Stable runtime token for one session id. Tokens are never reused across
+  2942	    /// distinct sessions, so watermark cells of different sessions cannot
+  2943	    /// alias; the maps grow only with the number of distinct sessions served,
+  2944	    /// which the durable session set already bounds.
+  2945	    fn projection_token(&self, session_id: &str) -> u64 {
+  2946	        let mut tokens = self.projection_tokens.lock().expect("poisoned");
+  2947	        if let Some(token) = tokens.get(session_id) {
+  2948	            return *token;
+  2949	        }
+  2950	        let token = self.projections.allocate_facade_token();
+  2951	        tokens.insert(session_id.to_owned(), token);
+  2952	        self.projection_session_ids
+  2953	            .lock()
+  2954	            .expect("poisoned")
+  2955	            .insert(token, session_id.to_owned());
+## backend command routes
+  5650	            Box::pin(async move { backend.session_list().await })
+  5651	        })
+  5652	    });
+  5653	    register_unary(&mut dispatcher, "session", "search", vec!["request"], {
+  5654	        let backend = backend.clone();
+  5655	        Arc::new(move |args, _invocation| {
+  5656	            let backend = backend.clone();
+  5657	            Box::pin(async move {
+  5658	                let request = decode(&args, 0, "session/search request")?;
+  5659	                backend.session_search(request).await
+  5660	            })
+  5661	        })
+  5662	    });
+  5663	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5664	    // name-sorted effective descriptors of the receiving agent's scope after
+  5665	    // scoped shadowing, read live from the one backend-owned registry.
+  5666	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5667	        let backend = backend.clone();
+  5668	        Arc::new(move |args, _invocation| {
+  5669	            let backend = backend.clone();
+  5670	            Box::pin(async move {
+  5671	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5672	                let scope = ScopeKey::new(agent_id.as_str());
+  5673	                let preset = backend
+  5674	                    .agent_host
+  5675	                    .live_registry()
+  5676	                    .get(&CoreSessionId::from(agent_id.as_str()))
+  5677	                    .and_then(|agent| backend.command_preset_scope(&agent));
+  5678	                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+  5679	            })
+  5680	        })
+  5681	    });
+  5682	    register_unary_cancellable(
+  5683	        &mut dispatcher,
+  5684	        "commands",
+  5685	        "execute",
+  5686	        vec!["agentId", "line", "submittedAttachments"],
+  5687	        {
+  5688	            let backend = backend.clone();
+  5689	            Arc::new(move |args, invocation| {
+  5690	                let backend = backend.clone();
+  5691	                Box::pin(async move {
+  5692	                    if invocation.peer.principal.kind
+  5693	                        != dsh_api_gateway::units::u001::types::PrincipalKind::Owner
+  5694	                    {
+  5695	                        return Err(failure("remote-access/denied", "Command execution requires owner access"));
+  5696	                    }
+  5697	                    let id: String = decode(&args, 0, "commands/execute agentId")?;
+  5698	                    let line: String = decode(&args, 1, "commands/execute line")?;
+  5699	                    let attachments: Vec<CommandSubmitAttachment> =
+  5700	                        decode(&args, 2, "commands/execute submittedAttachments")?;
+  5701	                    backend.execute_slash_command(&id, &line, &attachments, &invocation).await
+  5702	                })
+  5703	            })
+  5704	        },
+  5705	    );
+  5706	    register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+  5707	        let backend = backend.clone();
+  5708	        Arc::new(move |args, _invocation| {
+  5709	            let backend = backend.clone();
+  5710	            Box::pin(async move {
+  5711	                let request = decode(&args, 0, "session/create request")?;
+  5712	                backend.session_create(request).await
+  5713	            })
+  5714	        })
+  5715	    });
+  5716	    register_unary(
+  5717	        &mut dispatcher,
+  5718	        "session",
+  5719	        "selectModel",
+  5720	        vec!["request"],
+  5721	        {
+  5722	            let backend = backend.clone();
+  5723	            Arc::new(move |args, _invocation| {
+  5724	                let backend = backend.clone();
+  5725	                Box::pin(async move {
+  5726	                    let request = decode(&args, 0, "session/selectModel request")?;
+  5727	                    backend.session_select_model(request).await
+  5728	                })
+  5729	            })
+  5730	        },
+  5731	    );
+  5732	    register_unary(&mut dispatcher, "session", "rename", vec!["request"], {
+  5733	        let backend = backend.clone();
+  5734	        Arc::new(move |args, _invocation| {
+  5735	            let backend = backend.clone();

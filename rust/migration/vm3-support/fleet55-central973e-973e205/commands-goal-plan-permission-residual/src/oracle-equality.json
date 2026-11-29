@@ -1,0 +1,63 @@
+{
+  "generated_at": "2026-11-29T12:20:01.731038Z",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "files": [
+    {
+      "path": "packages/interaction/commands/src/index.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "8d61a004286427b8e91e0b3a01a8e703205ee759151635d4d23cf29eb4233381",
+      "oracle_sha256": "8d61a004286427b8e91e0b3a01a8e703205ee759151635d4d23cf29eb4233381",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/goal/command-goal/src/index.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "cc5b2ce4021429dec2014a5e39f49365af8f62c21552e684311ec7116f82eda0",
+      "oracle_sha256": "cc5b2ce4021429dec2014a5e39f49365af8f62c21552e684311ec7116f82eda0",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/goal/goal/src/index.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "7e8a3fa89fa6977803ac511038f2d13f11f4633d985e3b2b2b9e460475f0cb65",
+      "oracle_sha256": "7e8a3fa89fa6977803ac511038f2d13f11f4633d985e3b2b2b9e460475f0cb65",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/plan/plan-mode/src/index.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "fda0f72463d0095ce39e4ca53f4938e4d692672a4ec49a13a673d87d623f83ad",
+      "oracle_sha256": "fda0f72463d0095ce39e4ca53f4938e4d692672a4ec49a13a673d87d623f83ad",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/interaction/permission-presets/src/index.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "20132e8f0aa8c0bee6525a16b8d8c386d72f937b0a54b15fe6d2174aa4047be0",
+      "oracle_sha256": "20132e8f0aa8c0bee6525a16b8d8c386d72f937b0a54b15fe6d2174aa4047be0",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/bundle/base/cordis.patch.yml",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+      "oracle_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/bundle/web-app/cordis.patch.yml",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "7835b643a3baf505fa3ed05b8f1baf3a5bc8d30829b439c58dd1c3a8f0097eb5",
+      "oracle_sha256": "7835b643a3baf505fa3ed05b8f1baf3a5bc8d30829b439c58dd1c3a8f0097eb5",
+      "byte_identical": true
+    }
+  ]
+}

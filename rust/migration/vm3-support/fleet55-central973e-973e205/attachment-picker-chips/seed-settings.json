@@ -1,0 +1,32 @@
+{
+  "ui-conversation": {
+    "revision": 0,
+    "value": {
+      "busyEnter": "queue"
+    }
+  },
+  "ui-settings-general": {
+    "revision": 0,
+    "value": {
+      "welcomeNoticeVersion": "2026-09-28.1"
+    }
+  },
+  "ui-settings-models": {
+    "revision": 0,
+    "value": {
+      "credentialOnboarding": false
+    }
+  },
+  "ui-theme": {
+    "revision": 0,
+    "value": {
+      "codeFontFamily": "",
+      "codeFontSize": 11,
+      "fontSize": 14,
+      "preference": "light",
+      "terminalFontFamily": "",
+      "terminalFontSize": 13,
+      "textFontFamily": ""
+    }
+  }
+}

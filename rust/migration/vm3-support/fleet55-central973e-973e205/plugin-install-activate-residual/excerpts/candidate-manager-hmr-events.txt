@@ -1,0 +1,231 @@
+  352	    /// Apply the saved composition through the lifecycle owner. Startup-only
+  353	    /// profiles still validate the saved composition and truthfully report
+  354	    /// `restart-required`; HMR-capable profiles reconcile before the result is
+  355	    /// called applied.
+  356	    async fn apply_reload(&self, result: &mut ChangeResult, required_ids: &[String]) {
+  357	        if let Some(hmr) = &self.hmr {
+  358	            match hmr.reconcile_profile(required_ids).await {
+  359	                Ok((warnings, restart)) => {
+  360	                    if !warnings.is_empty() {
+  361	                        result.warnings = Some(warnings);
+  362	                    }
+  363	                    if let Some(reason) = restart {
+  364	                        result.application = ChangeApplication::RestartRequired;
+  365	                        result.restart_reason = Some(reason);
+  366	                    }
+  367	                }
+  368	                Err(error) => {
+  369	                    result.application = ChangeApplication::Failed;
+  370	                    result.restart_reason = None;
+  371	                    result.error = Some(ManagementError::operation(error));
+  372	                }
+  373	            }
+  374	        } else if let Err(error) = self.composed_profile_rows() {
+  375	            result.application = ChangeApplication::Failed;
+  376	            result.restart_reason = None;
+  377	            result.error = Some(ManagementError::operation(error));
+  378	        }
+  379	    }
+
+ 1904	/// Exact forwarded Host event names owned by the plugin manager.
+ 1905	pub const PLUGIN_MANAGER_CHANGED_EVENT: &str = "plugin-manager/changed";
+ 1906	pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+ 1907	pub const PLUGIN_MANAGER_INSTALL_STATE_EVENT: &str = "plugin-manager/install-state";
+ 1908	pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+ 1909	pub const PLUGIN_MANAGER_SERVICE_KEY: &str = "pluginManager";
+ 1910	pub const PROFILE_CONTEXT_SERVICE_KEY: &str = "profileContext";
+ 1911	
+ 1912	/// Event publication seam. Implementations are owned by the Cordis remote/event
+ 1913	/// plane; the manager itself keeps no subscriber list and therefore no
+ 1914	/// unbounded subscriber or replay growth.
+ 1915	pub trait PluginManagerEventSink: Send + Sync {
+ 1916	    fn emit(&self, event: &'static str, payload: Value);
+ 1917	}
+ 1918	
+ 1919	pub struct NullPluginManagerEvents;
+ 1920	
+ 1921	impl PluginManagerEventSink for NullPluginManagerEvents {
+ 1922	    fn emit(&self, _: &'static str, _: Value) {}
+ 1923	}
+ 1924	
+ 1925	/// Native event-plane adapter. Payloads are serialized values because the
+ 1926	/// wire allowlist, not this business service, owns their transport typing.
+ 1927	pub struct CordisPluginManagerEvents {
+ 1928	    plane: Arc<EventPlane>,
+ 1929	}
+ 1930	
+ 1931	impl CordisPluginManagerEvents {
+ 1932	    pub fn new(plane: Arc<EventPlane>) -> Self {
+ 1933	        Self { plane }
+ 1934	    }
+ 1935	}
+ 1936	
+ 1937	impl PluginManagerEventSink for CordisPluginManagerEvents {
+ 1938	    fn emit(&self, event: &'static str, payload: Value) {
+ 1939	        // Listener failures are deliberately non-fatal for the management
+ 1940	        // operation, matching fire-and-forget `ctx.emit` publication. The
+ 1941	        // oracle's variadic `ctx.emit(event, payload)` carries its arguments
+ 1942	        // as one array on the plane, which is the typing the forwarded-event
+ 1943	        // allowlist and every other native emitter share.
+ 1944	        let args = vec![payload];
+ 1945	        let _ = self.plane.event::<Vec<Value>>(event).emit(&args);
+ 1946	    }
+ 1947	}
+ 1948	
+ 1949	/// Profile facts the oracle reads from `profileContext`. The composition root
+ 1950	/// owns construction; the manager never rediscoveres a different profile.
+ 1951	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+ 1952	#[serde(rename_all = "camelCase")]
+ 1953	pub struct PluginManagerProfileContext {
+ 1954	    pub name: String,
+ 1955	    pub dir: PathBuf,
+ 1956	    pub patch_path: PathBuf,
+ 1957	    pub install_anchor: PathBuf,
+ 1958	    pub started_bundles: Vec<String>,
+ 1959	    pub cwd: PathBuf,
+ 1960	    pub home: PathBuf,
+ 1961	    pub overlay_paths: Vec<PathBuf>,
+ 1962	    #[serde(default, skip_serializing_if = "Option::is_none")]
+ 1963	    pub telemetry_disabled_env: Option<String>,
+ 1964	}
+ 1965	
+ 1966	/// Live inventory facade supplied by the host plugin-inventory service. The
+ 1967	/// manager reads a snapshot for every list call rather than retaining a second
+ 1968	/// authority.
+ 1969	pub trait PluginInventoryFacade: Send + Sync {
+ 1970	    fn plugin_inventory(&self) -> Vec<PluginInfo>;
+ 1971	}
+ 1972	
+ 1973	/// Loader-backed inventory projection. The Loader service already owns the
+ 1974	/// bounded entry table; this facade translates it at each read and retains no
+ 1975	/// snapshot cache of its own.
+ 1976	struct LoaderPluginInventoryFacade {
+ 1977	    loader: dsh_vendor_loader::units::u101b::LoaderService,
+ 1978	    packages: Option<Arc<dsh_boot_app_boot::units::u093d::PluginPackages>>,
+ 1979	    parent_url: Option<String>,
+ 1980	}
+ 1981	
+ 1982	impl PluginInventoryFacade for LoaderPluginInventoryFacade {
+ 1983	    fn plugin_inventory(&self) -> Vec<PluginInfo> {
+ 1984	        let entries = self.loader.entries();
+ 1985	        let disabled_groups = entries
+ 1986	            .iter()
+ 1987	            .filter(|entry| entry.is_tree && entry.disabled)
+ 1988	            .map(|entry| format!("{}:", entry.id))
+ 1989	            .collect::<Vec<_>>();
+ 1990	        entries
+ 1991	            .into_iter()
+ 1992	            .filter(|entry| !entry.is_tree)
+ 1993	            .map(|entry| {
+ 1994	                let group_disabled = disabled_groups
+ 1995	                    .iter()
+ 1996	                    .any(|prefix| entry.id.starts_with(prefix));
+ 1997	                let meta = self
+ 1998	                    .packages
+ 1999	                    .as_ref()
+ 2000	                    .zip(self.parent_url.as_deref())
+ 2001	                    .and_then(|(packages, parent)| packages.meta_of(&entry.name, parent))
+ 2002	                    .and_then(|meta| serde_json::to_value(meta).ok());
+ 2003	                PluginInfo {
+ 2004	                    entry_id: entry.id,
+ 2005	                    module_name: entry.name,
+ 2006	                    meta,
+ 2007	                    enabled: !entry.disabled && !group_disabled,
+ 2008	                    fiber_phase: entry.fiber_live.then_some(PluginFiberPhase::Active),
+ 2009	                    diagnostic: None,
+ 2010	                    patch_id: None,
+ 2011	                    read_only_reason: None,
+ 2012	                }
+ 2013	            })
+ 2014	            .collect()
+ 2015	    }
+ 2016	}
+ 2017	
+ 2018	/// HMR facade seam. The concrete native implementation is `dsh_boot_hmr::Hmr`;
+ 2019	/// this narrow interface lets production construction prove presence while test
+ 2020	/// or embedding owners supply the exact runtime they own.
+ 2021	#[async_trait]
+ 2022	pub trait PluginHmrFacade: Send + Sync {
+ 2023	    async fn reconcile_profile(
+ 2024	        &self,
+ 2025	        required: &[String],
+ 2026	    ) -> Result<(Vec<String>, Option<RestartReason>), String>;
+ 2027	}
+ 2028	
+ 2029	#[async_trait]
+ 2030	impl PluginHmrFacade for dsh_boot_hmr::units::u100a::Hmr {
+ 2031	    async fn reconcile_profile(
+ 2032	        &self,
+ 2033	        required: &[String],
+ 2034	    ) -> Result<(Vec<String>, Option<RestartReason>), String> {
+ 2035	        let result = dsh_boot_hmr::units::u100a::Hmr::reconcile_profile(self, required)
+ 2036	            .await
+ 2037	            .map_err(|error| error.to_string())?;
+ 2038	        let restart = result
+ 2039	            .restart_reason
+ 2040	            .map(|reason| match reason {
+ 2041	                dsh_boot_hmr::units::u100a::RestartReason::PackageMoved => {
+ 2042	                    RestartReason::PackageMoved
+ 2043	                }
+ 2044	                dsh_boot_hmr::units::u100a::RestartReason::ModuleComparison => {
+ 2045	                    RestartReason::ModuleComparison
+ 2046	                }
+ 2047	            })
+ 2048	            .or_else(|| {
+ 2049	                result.pending.first().map(|pending| match pending.reason {
+ 2050	                    dsh_boot_hmr::units::u100a::PendingReason::HostModule => {
+ 2051	                        RestartReason::HostModule
+ 2052	                    }
+ 2053	                    dsh_boot_hmr::units::u100a::PendingReason::UnmanagedPlugin => {
+ 2054	                        RestartReason::UnmanagedPlugin
+ 2055	                    }
+ 2056	                    dsh_boot_hmr::units::u100a::PendingReason::ModuleComparison => {
+ 2057	                        RestartReason::ModuleComparison
+ 2058	                    }
+
+ 2279	
+ 2280	    async fn apply(&self, ctx: &CordisContext) -> dsh_prelude::anyhow::Result<()> {
+ 2281	        let profile = ctx
+ 2282	            .get::<JsServiceValue>(PROFILE_CONTEXT_SERVICE_KEY)
+ 2283	            .ok_or_else(|| {
+ 2284	                dsh_prelude::anyhow::anyhow!("plugin-manager requires the `profileContext` service")
+ 2285	            })?;
+ 2286	        let profile: PluginManagerProfileContext = serde_json::from_value(profile.0.clone())?;
+ 2287	        let hmr =
+ 2288	            ctx.get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE);
+ 2289	        let events: Arc<dyn PluginManagerEventSink> = ctx
+ 2290	            .get::<EventPlane>(EVENT_PLANE_SERVICE_KEY)
+ 2291	            .map(|plane| {
+ 2292	                Arc::new(CordisPluginManagerEvents::new(plane)) as Arc<dyn PluginManagerEventSink>
+ 2293	            })
+ 2294	            .unwrap_or_else(|| Arc::new(NullPluginManagerEvents));
+ 2295	        let mut manager = PluginManager::new(self.config.manager_config(
+ 2296	            &profile,
+ 2297	            hmr.is_some(),
+ 2298	            self.catalog.as_ref(),
+ 2299	        ))
+ 2300	        .with_events(events);
+ 2301	        if let Some(hmr) = hmr {
+ 2302	            manager = manager.with_hmr(hmr);
+ 2303	        }
+ 2304	        if let Some(loader) = ctx.get::<dsh_vendor_loader::units::u101b::LoaderService>("loader") {
+ 2305	            let packages =
+ 2306	                ctx.get::<dsh_boot_app_boot::units::u093d::PluginPackages>("pluginPackages");
+ 2307	            let parent_url = url::Url::from_directory_path(&profile.dir)
+ 2308	                .ok()
+ 2309	                .map(|url| url.to_string());
+ 2310	            manager = manager.with_inventory_facade(Arc::new(LoaderPluginInventoryFacade {
+ 2311	                loader: (*loader).clone(),
+ 2312	                packages,
+ 2313	                parent_url,
+ 2314	            }));
+ 2315	        } else if let Some(inventory) = ctx.get::<Arc<dyn PluginInventoryFacade>>("pluginInventory")
+ 2316	        {
+ 2317	            manager = manager.with_inventory_facade(inventory.as_ref().clone());
+ 2318	        }
+ 2319	        let manager = Arc::new(manager);
+ 2320	        ctx.provide(PLUGIN_MANAGER_SERVICE_KEY, manager.clone())?;
+ 2321	        ctx.effect(move || async move {
+ 2322	            manager.cancel_all_installs();
+ 2323	        })?;
+ 2324	        Ok(())

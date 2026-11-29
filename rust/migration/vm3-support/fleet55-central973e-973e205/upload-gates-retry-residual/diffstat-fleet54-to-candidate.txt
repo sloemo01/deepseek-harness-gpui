@@ -1,0 +1,25 @@
+ rust/apps/dsh/src/runtime_boot.rs                  |  54 ++-
+ rust/apps/dsh/src/settings_profile.rs              | 302 ++++++++++++++++
+ rust/apps/web/Cargo.toml                           |   2 +
+ rust/apps/web/src/backend.rs                       | 329 ++++++++++++++++-
+ rust/apps/web/src/lib.rs                           |   1 +
+ rust/apps/web/src/permission_plane.rs              | 227 ++++++++++++
+ rust/crates/api/gateway/src/gateway.rs             |   5 +
+ .../api/gateway/src/units/u001/host_events.rs      |   7 +
+ .../src/units/u006b/settings_service.rs            |  38 +-
+ .../boot/app-boot/src/units/u093a/factories.rs     |  12 +
+ .../boot/plugin-manager/src/units/u094b/manager.rs |  23 +-
+ rust/crates/client/ui-chat/Cargo.toml              |   1 +
+ .../client/ui-chat/src/units/u115a/transcript.rs   | 131 +++++++
+ .../client/ui-tool/src/units/u127a/assembly.rs     |  65 +++-
+ .../ui-user-questions/src/units/u123b/view.rs      |  13 +-
+ .../ui-user-questions/src/units/u123c/reply.rs     |  39 ++-
+ rust/crates/client/web/src/browser_app.rs          | 390 ++++++++++++++++++---
+ rust/crates/client/web/src/browser_shell.css       |  44 ++-
+ rust/crates/client/web/src/shell_copy.json         |  12 +
+ rust/crates/cordis/src/lib.rs                      |  24 +-
+ .../commands/src/units/u007c/runtime.rs            |  34 +-
+ .../llm/llm-deepseek/src/units/u087b/host.rs       |  20 ++
+ rust/crates/llm/llm/src/units/u085c/runtime.rs     |  13 +
+ .../vendor/loader/src/units/u101b/activation.rs    | 234 ++++++++++++-
+ 34 files changed, 2506 insertions(+), 335 deletions(-)

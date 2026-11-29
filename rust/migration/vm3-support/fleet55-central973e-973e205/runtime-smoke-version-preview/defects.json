@@ -1,0 +1,127 @@
+[
+  {
+    "actual": "Fresh exact-candidate unacknowledged boot reached backend Ready at 2026-11-29T12:50:35.061545Z, 2.121008s after GUI launch. Every 1280x820 window capture through the 45s budget still showed the ordinary blank hero with \u201cNo sessions yet\u201d; no modal mask/dialog was detected, and no Preview Notice content or Continue control ever appeared. The backend had initialized the default Workspace at 12:50:34.430Z, but the sessions directory still had zero files and startup never installed the session runtime. Exact static source shows coordinate_settings_onboarding first requires runtime.sessions to be Some, while runtime.sessions is installed only after workspace selection and sessions.create complete.",
+    "classification_note": "Newly observed at fleet55. fleet54 runtime did mount the modal, so fleet54 artifacts are prior baseline only; this fleet55 failure is current proof from the exact candidate binary.",
+    "evidence": [
+      "screenshots/04w-45s-waiting-preview-modal.png",
+      "screenshots/04-settled-preview-modal.png",
+      "screenshots/11-after-composer-probe.png",
+      "modal-button-detection.json",
+      "runtime-capture-analysis.json",
+      "runtime-state-excerpts/workspace-global-after-autoinit.json",
+      "runtime-state-excerpts/workspace-record-after-autoinit.json",
+      "runtime-state-excerpts/session-file-count.txt",
+      "logs/runtime-actions.jsonl",
+      "excerpts/rust-main-onboarding-gating.txt",
+      "excerpts/rust-main-startup-session-gating.txt",
+      "excerpts/oracle-SettingsRoot-onboarding.txt",
+      "static-analysis.json"
+    ],
+    "expected": "Oracle activation depends only on session-list readiness and the retained main Session being absent or blank (`main === undefined || main.blank`); it is not gated on successful creation/adoption of a startup Session. Once unacknowledged welcome settings resolve, the Preview Notice should mount atomically as the blocking onboarding layer.",
+    "fleet45_overlap": "new",
+    "id": "RSVP-005",
+    "oracle_refs": [
+      "packages/client/ui-settings-general/src/client/SettingsRoot.tsx:145-153",
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:52-75",
+      "packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50"
+    ],
+    "reproduction": [
+      "Use only manifest binaries whose sha256 match build-manifest.json; acquire /tmp/dsh55-runtime-lock.",
+      "Launch /Users/devin/dsh-fleet55-runtime/dsh-gpui with a fresh isolated unacknowledged profile/home/project at 2026-11-29T12:50:32.940537Z.",
+      "Wait for backend Ready, then observe the 1280x820 window for 45 seconds. Result: default Workspace initialization occurs, but the hero remains \u201cNo sessions yet\u201d; no Preview Notice ever mounts."
+    ],
+    "rust_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:8793-8804",
+      "rust/apps/dsh-gpui/src/main.rs:21335-21440",
+      "rust/apps/dsh-gpui/src/main.rs:8628-8668"
+    ],
+    "severity": "critical",
+    "title": "Preview Notice never mounts on first boot because onboarding is gated behind startup Session creation"
+  },
+  {
+    "actual": "Latent residual. The exact candidate welcome_view.rs and copy.rs blobs are byte-identical to fleet54, including the same max-width/scroll layout and copy; no relevant diff exists. fleet54 fresh runtime at the same 1280x820 geometry showed the second paragraph/Continue initially clipped. In fleet55 the defect cannot be visually re-reached because RSVP-005 prevents the modal from mounting, so this classification is exact static/continuity evidence rather than a new runtime visual observation.",
+    "evidence": [
+      "static-analysis.json",
+      "relevant-diff-fleet54-to-candidate.txt",
+      "excerpts/rust-welcome-view-110-330.txt",
+      "excerpts/oracle-WelcomeNotice.tsx.txt",
+      "fleet54-baseline-excerpt.json"
+    ],
+    "expected": "Oracle renders both newline-separated welcomeBody paragraphs and the primary Continue button inside width min(600px,100%); at 1280x820 the complete notice is initially visible without scrolling.",
+    "fleet45_overlap": "residual",
+    "id": "RSVP-001",
+    "oracle_refs": [
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:57-75",
+      "packages/client/ui-settings-models/src/client/locales.ts:168-171",
+      "packages/client/ui-settings-models/src/client/OnboardingModal.module.css:1-14"
+    ],
+    "reproduction": [
+      "Fix or bypass RSVP-005 so the unacknowledged Preview Notice mounts at 1280x820.",
+      "Inspect the initial settled modal before scrolling; compare visibility of both paragraphs and Continue."
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:241-293",
+      "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:316-325"
+    ],
+    "severity": "high",
+    "title": "Preview notice initially clips the second paragraph and Continue button at the oracle default 1280x820 geometry"
+  },
+  {
+    "actual": "Latent residual. Exact candidate welcome_view.rs is byte-identical to fleet54. The shell still has zero uses of WelcomeNotice.is_visible(), shortcut_modal reports only account overlay/settings and omits the welcome notice, and the overlay handles keys locally instead of the oracle document modal layer/root-inert contract. fleet55 runtime cannot execute Tab/Enter inside the modal because RSVP-005 prevents it from mounting; the static mismatch is nevertheless exact and mechanical.",
+    "evidence": [
+      "static-analysis.json",
+      "rust-refs.txt",
+      "excerpts/rust-main-shortcut-modal.txt",
+      "excerpts/rust-welcome-view-110-330.txt",
+      "excerpts/oracle-OnboardingModal.tsx.txt",
+      "excerpts/oracle-useModalLayer.ts.txt",
+      "relevant-diff-fleet54-to-candidate.txt"
+    ],
+    "expected": "Oracle OnboardingModal marks the application root inert while mounted and useModalLayer owns Escape/Tab traversal, keeping keyboard interaction inside the blocking dialog until Continue is activated.",
+    "fleet45_overlap": "residual",
+    "id": "RSVP-002",
+    "oracle_refs": [
+      "packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50",
+      "packages/client/ui-primitives/src/useModalLayer.ts:73-95",
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:59-75"
+    ],
+    "reproduction": [
+      "Fix or bypass RSVP-005 so the modal mounts.",
+      "Press Tab then Enter and observe whether focus remains in the dialog and whether Continue, rather than shell UI, receives activation."
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:95-101",
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:150-190",
+      "rust/apps/dsh-gpui/src/main.rs:9340-9345"
+    ],
+    "severity": "high",
+    "title": "Blocking preview modal does not implement the oracle keyboard-focus/inert-underlay contract"
+  },
+  {
+    "actual": "Exact candidate rust/apps/dsh-gpui/src/main.rs:8650 constructs WelcomeOverlay with reduce_motion: false unconditionally; welcome_view.rs:300-314 therefore always takes the opacity animation path. This is independent of whether the modal currently mounts.",
+    "evidence": [
+      "rust-refs.txt",
+      "excerpts/rust-main-welcome-mount.txt",
+      "excerpts/rust-welcome-view-110-330.txt",
+      "excerpts/oracle-Modal-reduced-motion.css.txt",
+      "static-analysis.json"
+    ],
+    "expected": "Oracle ui-primitives Modal.module.css:55-57 removes mask/dialog animation under prefers-reduced-motion: reduce. The Rust unit integration contract requires the system reduced-motion setting.",
+    "fleet45_overlap": "residual",
+    "id": "RSVP-003",
+    "oracle_refs": [
+      "packages/client/ui-primitives/src/Modal.module.css:55-57"
+    ],
+    "reproduction": [
+      "Enable the operating-system Reduce Motion preference.",
+      "Launch an unacknowledged first-run profile and open the Preview Notice after RSVP-005 is fixed or bypassed."
+    ],
+    "rust_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:8650",
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:300-314",
+      "rust/crates/client/ui-settings-models/src/units/u155c/README.md:10"
+    ],
+    "severity": "medium",
+    "title": "Reduced-motion users still get the preview notice opacity animation because the shell hardcodes reduce_motion=false"
+  }
+]

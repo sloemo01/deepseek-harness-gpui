@@ -1,0 +1,37 @@
+{
+  "if slot == InputBarSlot::Attachments": {
+    "candidate_line": 19012,
+    "candidate_text": "                        }\n                        if slot == InputBarSlot::Attachments {\n                            return Some(attachment_seat.clone().into_any_element());\n                        }\n                        if slot == InputBarSlot::Permission && permission_current.is_some() {\n                            return Some(permission_seat.clone().into_any_element());\n                        }",
+    "fleet54_line": 19057,
+    "fleet54_text": "                        }\n                        if slot == InputBarSlot::Attachments {\n                            return Some(attachment_seat.clone().into_any_element());\n                        }\n                        if slot == InputBarSlot::Permission && permission_current.is_some() {\n                            return Some(permission_seat.clone().into_any_element());\n                        }",
+    "identical_focused_text": true
+  },
+  "if slot == InputBarSlot::Dock": {
+    "candidate_line": 19021,
+    "candidate_text": "                        }\n                        if slot == InputBarSlot::Dock {\n                            let stats = stats_renderer(slot, locked, viewport, cx);\n                            if !goal_visible && stats.is_none() {\n                                return None;\n                            }\n                            let dock = div().flex().flex_col().w_full().gap(px(6.0));",
+    "fleet54_line": 19066,
+    "fleet54_text": "                        }\n                        if slot == InputBarSlot::Dock {\n                            let stats = stats_renderer(slot, locked, viewport, cx);\n                            if !goal_visible && stats.is_none() {\n                                return None;\n                            }\n                            let dock = div().flex().flex_col().w_full().gap(px(6.0));",
+    "identical_focused_text": true
+  },
+  "if slot == InputBarSlot::Model": {
+    "candidate_line": 19018,
+    "candidate_text": "                        }\n                        if slot == InputBarSlot::Model {\n                            return Some(model_seat.clone().into_any_element());\n                        }\n                        if slot == InputBarSlot::Dock {\n                            let stats = stats_renderer(slot, locked, viewport, cx);\n                            if !goal_visible && stats.is_none() {",
+    "fleet54_line": 19063,
+    "fleet54_text": "                        }\n                        if slot == InputBarSlot::Model {\n                            return Some(model_seat.clone().into_any_element());\n                        }\n                        if slot == InputBarSlot::Dock {\n                            let stats = stats_renderer(slot, locked, viewport, cx);\n                            if !goal_visible && stats.is_none() {",
+    "identical_focused_text": true
+  },
+  "if slot == InputBarSlot::Overlay": {
+    "candidate_line": 19007,
+    "candidate_text": "                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {\n                        if slot == InputBarSlot::Overlay && !locked {\n                            if let Some(menu) = command_menu.borrow_mut().take() {\n                                return Some(menu);\n                            }\n                        }\n                        if slot == InputBarSlot::Attachments {",
+    "fleet54_line": 19052,
+    "fleet54_text": "                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {\n                        if slot == InputBarSlot::Overlay && !locked {\n                            if let Some(menu) = command_menu.borrow_mut().take() {\n                                return Some(menu);\n                            }\n                        }\n                        if slot == InputBarSlot::Attachments {",
+    "identical_focused_text": true
+  },
+  "if slot == InputBarSlot::Permission": {
+    "candidate_line": 19015,
+    "candidate_text": "                        }\n                        if slot == InputBarSlot::Permission && permission_current.is_some() {\n                            return Some(permission_seat.clone().into_any_element());\n                        }\n                        if slot == InputBarSlot::Model {\n                            return Some(model_seat.clone().into_any_element());\n                        }",
+    "fleet54_line": 19060,
+    "fleet54_text": "                        }\n                        if slot == InputBarSlot::Permission && permission_current.is_some() {\n                            return Some(permission_seat.clone().into_any_element());\n                        }\n                        if slot == InputBarSlot::Model {\n                            return Some(model_seat.clone().into_any_element());\n                        }",
+    "identical_focused_text": true
+  }
+}

@@ -1,0 +1,191 @@
+   339	/// Apply the full pending/answered/cancelled/interrupted question state machine.
+   340	///
+   341	/// Projection subscriptions and panel callbacks remain outside this pure model;
+   342	/// `inputs` carries their current facts exactly as the React component received
+   343	/// them through hooks.
+   344	pub fn ask_question_row_model(
+   345	    call_id: &str,
+   346	    tool_name: &str,
+   347	    block: &ToolCallBlock,
+   348	    inputs: &AskQuestionInputs,
+   349	    t: &TranslateFn<'_>,
+   350	) -> AskQuestionRowModel {
+   351	    let model = tool_row_model(tool_name, block, None, None, None);
+   352	    let code = block
+   353	        .result()
+   354	        .and_then(|result| result.error.as_ref())
+   355	        .map(|error| error.code.as_str());
+   356	    let args_raw = model.body_raw.clone().unwrap_or_default();
+   357	    let mut summary = model.summary.clone();
+   358	    let mut state = model.state;
+   359	    let mut transcript = None;
+   360	    let mut action = None;
+   361	    let mut action_label = tr(t, "ask.reopen");
+   362	    if code == Some("ASK_CANCELLED") {
+   363	        summary = tr(t, "ask.cancelled");
+   364	        state = ToolRowState::Ok;
+   365	        transcript =
+   366	            unanswered_transcript(question_entries(&args_raw), tr(t, "ask.cancelledDetail"));
+   367	    } else if code == Some("ASK_ABORTED") {
+   368	        summary = tr(t, "ask.interrupted");
+   369	        state = ToolRowState::Stopped;
+   370	        transcript =
+   371	            unanswered_transcript(question_entries(&args_raw), tr(t, "ask.interruptedDetail"));
+   372	    } else if model.state == ToolRowState::Running {
+   373	        summary = tr(t, "ask.waiting");
+   374	        if inputs.answerable {
+   375	            action = Some(AskRowAction::Reopen);
+   376	        }
+   377	    } else if code == Some("TOOL_OUTCOME_UNKNOWN")
+   378	        && (inputs.answerable || inputs.settled_answers.is_some())
+   379	    {
+   380	        state = ToolRowState::Ok;
+   381	        let questions = question_entries(&args_raw);
+   382	        if inputs.answerable {
+   383	            summary = tr(t, "ask.pending");
+   384	            transcript = unanswered_transcript(questions, tr(t, "ask.pendingDetail"));
+   385	            action = Some(AskRowAction::Reopen);
+   386	        } else if inputs.settled_answers.as_ref().is_some_and(Vec::is_empty) {
+   387	            summary = tr(t, "ask.closed");
+   388	            transcript = unanswered_transcript(questions, tr(t, "ask.closedDetail"));
+   389	        } else if let Some(answers) = &inputs.settled_answers {
+   390	            let presentation = answered_presentation(questions.as_deref(), answers, t);
+   391	            summary = presentation.summary;
+   392	            transcript = presentation.transcript;
+   393	            if presentation.record.is_some() {
+   394	                action = Some(AskRowAction::Review);
+   395	                action_label = tr(t, "ask.review");
+   396	            }
+   397	        }
+   398	    } else if block.is_result() && model.state == ToolRowState::Ok {
+   399	        if let Some(result) = block.result() {
+   400	            if let Some(text) = single_result_text(result) {
+   401	                let questions = question_entries(&args_raw);
+   402	                let pending = is_pending_result(text);
+   403	                if pending && inputs.answerable {
+   404	                    summary = tr(t, "ask.pending");
+   405	                    transcript = unanswered_transcript(questions, tr(t, "ask.pendingDetail"));
+   406	                    action = Some(AskRowAction::Reopen);
+   407	                } else if pending && inputs.settled_answers.as_ref().is_none_or(Vec::is_empty) {
+   408	                    summary = tr(t, "ask.closed");
+   409	                    transcript = unanswered_transcript(questions, tr(t, "ask.closedDetail"));
+   410	                } else {
+   411	                    let answers = inputs
+   412	                        .settled_answers
+   413	                        .clone()
+   414	                        .or_else(|| answer_entries(text));
+   415	                    let presentation = answers
+   416	                        .as_deref()
+   417	                        .map(|answers| answered_presentation(questions.as_deref(), answers, t));
+   418	                    summary = presentation
+   419	                        .as_ref()
+   420	                        .map(|presentation| presentation.summary.clone())
+   421	                        .or_else(|| answered_summary(text, t))
+   422	                        .unwrap_or(summary);
+   423	                    transcript = presentation
+   424	                        .as_ref()
+   425	                        .and_then(|presentation| presentation.transcript.clone());
+   426	                    if inputs.settled_answers.is_some() {
+   427	                        if presentation
+   428	                            .as_ref()
+   429	                            .and_then(|presentation| presentation.record.clone())
+   430	                            .is_some()
+   431	                        {
+   432	                            action = Some(AskRowAction::Review);
+   433	                            action_label = tr(t, "ask.review");
+   434	                        }
+   435	                    }
+   436	                }
+   437	            }
+   438	        }
+   439	    }
+   440	    if inputs.answerable && inputs.queued_reply.is_some() && action == Some(AskRowAction::Reopen) {
+   441	        if let Some(queued) = &inputs.queued_reply {
+   442	            if let Some(answers) = queued_answer_entries(queued, call_id) {
+   443	                let presentation =
+   444	                    answered_presentation(question_entries(&args_raw).as_deref(), &answers, t);
+   445	                if presentation.record.is_some() {
+   446	                    summary = presentation.summary;
+   447	                    transcript = presentation.transcript;
+   448	                    action = Some(AskRowAction::DisabledReview);
+   449	                    action_label = tr(t, "ask.review");
+   450	                }
+   451	            }
+   452	        }
+   453	    }
+   454	    let has_transcript = transcript.is_some();
+   455	    AskQuestionRowModel {
+
+   180	    pub file_targets: Option<Vec<ToolRowFileTarget>>,
+   181	    pub body_raw: Option<String>,
+   182	    pub output: Option<String>,
+   183	    pub error_summary: Option<String>,
+   184	    pub auto_review_denial: Option<AutoReviewDenial>,
+   185	    pub state: ToolRowState,
+   186	}
+   187	
+   188	fn derive_auto_review_denial(block: &ToolCallBlock) -> Option<AutoReviewDenial> {
+   189	    let result = block.result()?;
+   190	    if !result.is_error {
+   191	        return None;
+   192	    }
+   193	    let error = result.error.as_ref()?;
+   194	    if error.name != "AutoReviewDeniedError" || error.code != "AUTO_REVIEW_DENIED" {
+   195	        return None;
+   196	    }
+   197	    Some(AutoReviewDenial {
+   198	        reason: error.reason(),
+   199	    })
+   200	}
+   201	
+   202	/// Flatten a settled result's content blocks to display text.
+   203	pub fn result_text(
+   204	    node: &ToolResultNode,
+   205	    format_image: Option<&dyn Fn(&Value) -> Option<String>>,
+
+   700	        summary,
+   701	        file_path,
+   702	        file_targets,
+   703	        body_raw,
+   704	        output,
+   705	        error_summary,
+   706	        auto_review_denial: derive_auto_review_denial(block),
+   707	        state,
+   708	    }
+   709	}
+   710	
+   711	/// Normalize only the user-visible copy; the durable error keeps the raw reason.
+   712	pub fn normalize_auto_review_reason(reason: Option<&str>) -> Option<String> {
+   713	    let reason = reason?;
+   714	    let normalized = reason
+   715	        .split(|ch| matches!(ch, '\r' | '\n' | '\u{2028}' | '\u{2029}'))
+   716	        .collect::<Vec<_>>()
+   717	        .join(" ")
+   718	        .trim()
+   719	        .to_string();
+   720	    (!normalized.is_empty()).then_some(normalized)
+   721	}
+   722	
+   723	/// Localized copy that replaces ordinary failed-call output for an Auto denial.
+   724	#[derive(Clone, Debug, PartialEq, Eq)]
+   725	pub struct AutoReviewDenialPresentation {
+   726	    pub summary: String,
+   727	    pub output: String,
+   728	}
+   729	
+   730	/// Resolve the collapsed identity and the single expanded OUT line.
+   731	pub fn localize_auto_review_denial(
+   732	    denial: &AutoReviewDenial,
+   733	    t: &crate::units::u127a::types::TranslateFn<'_>,
+   734	) -> AutoReviewDenialPresentation {
+   735	    let reason = normalize_auto_review_reason(denial.reason.as_deref())
+   736	        .unwrap_or_else(|| crate::units::u127a::types::tr(t, "tool.autoReviewReasonFallback"));
+   737	    AutoReviewDenialPresentation {
+   738	        summary: crate::units::u127a::types::tr(t, "tool.autoReviewRejected"),
+   739	        output: crate::units::u127a::types::trp(
+   740	            t,
+   741	            "tool.autoReviewNotExecuted",
+   742	            &[("reason", reason)],
+   743	        ),
+   744	    }
+   745	}

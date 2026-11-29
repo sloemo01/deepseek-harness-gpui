@@ -1,0 +1,39 @@
+--- candidate manager optional wire and catalog set
+   588	        names.extend(installation_dependencies.keys().cloned());
+   589	        names.extend(catalog.keys().cloned());
+   590	        let exemptions = read_profile_version_exemptions(&self.config.profile_dir);
+   591	        let mut bundles = Vec::new();
+   592	        for name in names {
+   593	            let installed = recorded.contains_key(&name);
+   594	            let optional = self.config.optional_bundles.contains(&name);
+   595	            let enabled = selected.contains(&name);
+   596	            let shipped = installation_dependencies.contains_key(&name);
+   597	            let offered = catalog.get(&name);
+   598	            let official = optional || offered.is_some();
+   599	            let owned = installed && !shipped;
+   600	            let removable = owned || (enabled && !installed && !shipped);
+   601	            let mut error = None;
+   602	            let mut install_target = None;
+  2092	    }
+  2093	
+  2094	    fn optional_bundles(&self) -> BTreeSet<String> {
+  2095	        dsh_util_official_bundles::units::u072b::OPTIONAL_BUNDLES
+  2096	            .iter()
+  2097	            .chain(dsh_util_official_bundles::units::u072b::ON_DEMAND_BUNDLES)
+  2098	            .map(|name| (*name).to_owned())
+  2099	            .collect()
+  2100	    }
+  2101	
+--- oracle readBundles optional/catalog separation
+   525	    const bundles: Omit<BundleInfo, 'update'>[] = []
+   526	    const runtimeVersion = getDshRuntimeVersion()
+   527	    for (const name of names) {
+   528	      const installed = dependencies.includes(name)
+   529	      const optional = OPTIONAL_BUNDLES.includes(name)
+   530	      const enabled = selected.includes(name)
+   531	      const shipped = Object.hasOwn(installation.dependencies ?? {}, name)
+   532	      const offered = catalog.get(name)
+   533	      const official = optional || offered !== undefined
+   534	      let target: Pick<BundleInfo, 'installTarget'> = {}
+   535	      let targetError: ManagementError | undefined
+   536	      if (offered !== undefined) {

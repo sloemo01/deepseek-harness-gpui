@@ -1,0 +1,36 @@
+   65	pub const INSTALLATION_OWNED_PROFILE_TUPLES: &[(&str, &[&str])] = &[(
+   66	    "headless",
+   67	    &[
+   68	        "@deepseek-ai/dsh-base",
+   69	        "@deepseek-ai/dsh-web-app",
+   70	        "@deepseek-ai/dsh-headless",
+   71	    ],
+   72	)];
+   73	
+   74	/// Bundles an earlier release shipped and the installation no longer carries.
+   75	pub const RETIRED_BUNDLES: &[&str] = &[
+   76	    "@deepseek-ai/dsh-experimental-schedule-bundle",
+   77	    "@deepseek-ai/dsh-experimental-agent-team-profile",
+   78	    "@deepseek-ai/dsh-personalized-recommendations",
+   79	];
+   80	
+   81	/// The bundle list a `dsh plugin` init uses for a name with no shipped template.
+   82	pub const DEFAULT_PROFILE_BUNDLES: &[&str] = &["@deepseek-ai/dsh-base"];
+   83	
+   84	/// Bundles shipped for a person to switch on.
+   85	pub const OPTIONAL_BUNDLES: &[&str] = &[
+   86	    "@deepseek-ai/dsh-cua-bundle",
+   87	    "@deepseek-ai/dsh-cua-mcp",
+   88	    "@deepseek-ai/dsh-timeline",
+   89	    "@deepseek-ai/dsh-experimental-session-search",
+   90	    "@deepseek-ai/dsh-experimental-ralph-bundle",
+   91	    "@deepseek-ai/dsh-experimental-terminal-bundle",
+   92	    "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+   93	    "@deepseek-ai/dsh-experimental-session-titles-bundle",
+   94	    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+   95	    "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+   96	    "@deepseek-ai/dsh-experimental-auto-review",
+   97	    "@deepseek-ai/dsh-experimental-inspector-profile",
+   98	    "@deepseek-ai/dsh-experimental-liveshare",
+   99	    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+  100	    "@deepseek-ai/dsh-experimental-tool-worktree",

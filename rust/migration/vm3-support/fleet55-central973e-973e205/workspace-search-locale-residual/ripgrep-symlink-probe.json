@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-11-29T12:18:47.389472Z",
+  "probe": "oracle rg --files omits symlink leaves while candidate workspace_files.rs presents FsEntryKind::Symlink as a file leaf",
+  "rg_returncode": 0,
+  "rg_files_output": [
+    "real.txt"
+  ],
+  "symlink_present_in_rg": false,
+  "oracle_refs": [
+    "packages/api/workspace-files/src/search.ts:72-120"
+  ],
+  "candidate_refs": [
+    "rust/apps/dsh-gpui/src/workspace_files.rs:426-441"
+  ],
+  "temp_cleanup": "removed in finally"
+}

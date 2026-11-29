@@ -1,0 +1,233 @@
+   35	dsh-client-ui-account-notifications = { path = "../../crates/client/ui-account-notifications" }
+   36	dsh-client-ui-settings-models = { path = "../../crates/client/ui-settings-models" }
+   37	dsh-client-ui-settings-session-log = { path = "../../crates/client/ui-settings-session-log" }
+   38	dsh-client-ui-action-cards = { path = "../../crates/client/ui-action-cards" }
+   39	dsh-client-ui-theme = { path = "../../crates/client/ui-theme" }
+   40	dsh-client-ui-primitives = { path = "../../crates/client/ui-primitives" }
+   41	dsh-client-ui-permission-presets = { path = "../../crates/client/ui-permission-presets" }
+   42	dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset" }
+   43	dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
+   44	dsh-client-ui-settings-agent-loop = { path = "../../crates/client/ui-settings-agent-loop" }
+   45	dsh-client-ui-settings-shell = { path = "../../crates/client/ui-settings-shell" }
+   46	dsh-client-ui-settings-subagent = { path = "../../crates/client/ui-settings-subagent" }
+   47	dsh-client-ui-settings-web-search = { path = "../../crates/client/ui-settings-web-search" }
+   48	dsh-client-ui-schedule = { path = "../../crates/client/ui-schedule" }
+
+   13	use dsh_client_ui_plugin_manager::units::{
+   14	    u151a::{
+   15	        Dispatch, PageGesture, PageInput, SlotContent, page_model::toast_hold_ms,
+   16	        render_plugin_manager_page,
+   17	    },
+   18	    u153a::{
+   19	        config_ledger::{ConfigLedger, OfficialItem},
+   20	        view::RefreshToast,
+   21	    },
+   22	    u153b::{
+   23	        effects::{Action, Analytics, Effect, Event},
+   24	        manager::Manager,
+   25	        navigation::Navigation,
+   26	        presentation::{notice_text, translate},
+   27	        protocol::{RequestId, TransportError},
+   28	        state::{Notice, NoticeKind, RegistryChoice},
+   29	        wire,
+   30	    },
+   31	    u153c::{slots::Tab, versions::Disclosure},
+   32	};
+   33	use dsh_client_ui_settings_agent_loop::units::u153c as agent_loop_card;
+   34	use dsh_client_ui_settings_shell::units::u159b as shell_card;
+   35	use dsh_client_ui_settings_subagent::units::u159b as subagent_card;
+   36	use dsh_client_ui_settings_web_search::units::u160c as web_search_card;
+
+  480	        let mut this = Self {
+  481	            host_bridge,
+  482	            host_events,
+  483	            manager,
+  484	            navigation: Navigation::default(),
+  485	            ledger: ConfigLedger::default(),
+  486	            tabs: Vec::new(),
+  487	            locale,
+  488	            dispatch,
+  489	            settings_writable: false,
+  490	            settings_served: BTreeSet::new(),
+
+  777	    fn rebuild_official_items(&mut self) {
+  778	        let locale = self.locale;
+  779	        let label = |lookup: fn(Locale, &str) -> Option<&'static str>, key| {
+  780	            lookup(locale, key).unwrap_or(key).to_owned()
+  781	        };
+  782	        let mut items = Vec::new();
+  783	        if self.settings_served.contains(subagent_card::SUBAGENT_NS)
+  784	            || self
+  785	                .settings_served
+  786	                .contains(subagent_card::SUBAGENT_MODEL_SELECTION_NS)
+  787	        {
+  788	            items.push((
+  789	                10,
+  790	                OfficialItem {
+  791	                    id: subagent_card::ENTRY_ID.into(),
+  792	                    label: label(subagent_card::locales::lookup, "subagentTitle"),
+  793	                },
+  794	            ));
+  795	        }
+  796	        if self.settings_served.contains(web_search_card::WEB_NS) {
+  797	            items.push((
+  798	                20,
+  799	                OfficialItem {
+  800	                    id: web_search_card::ENTRY_ID.into(),
+  801	                    label: label(web_search_card::locales::lookup, "title"),
+  802	                },
+  803	            ));
+  804	        }
+  805	        if self.settings_served.contains(agent_loop_card::NAMESPACE) {
+  806	            items.push((
+  807	                30,
+  808	                OfficialItem {
+  809	                    id: agent_loop_card::NAMESPACE.into(),
+  810	                    label: label(agent_loop_card::locales::lookup, "title"),
+  811	                },
+  812	            ));
+  813	        }
+  814	        if self.settings_served.contains(shell_card::BASH_NS)
+  815	            || self.settings_served.contains(shell_card::PWSH_NS)
+  816	        {
+  817	            items.push((
+  818	                40,
+  819	                OfficialItem {
+  820	                    id: shell_card::ENTRY_ID.into(),
+  821	                    label: label(shell_card::locales::lookup, "title"),
+  822	                },
+  823	            ));
+  824	        }
+  825	        items.sort_by_key(|(order, _)| *order);
+  826	        self.ledger.items = items.into_iter().map(|(_, item)| item).collect();
+  827	    }
+
+ 1406	    /// Render the four official plugin configuration cards through the same
+ 1407	    /// slot content boundary the native page consumes. The page remains
+ 1408	    /// feature-isolated: it receives elements, never the cards' controllers.
+ 1409	    fn render_config_slots(&self, window: &mut Window, cx: &mut Context<Self>) -> SlotContent {
+ 1410	        let mut slots = SlotContent::default();
+ 1411	        let input = self.settings_input_seat();
+ 1412	        let locale = self.locale;
+ 1413	        let summary =
+ 1414	            |text: &'static str| vec![dsh_ui_prelude::div().child(text).into_any_element()];
+ 1415	        let entity = cx.entity();
+ 1416	
+ 1417	        for item in &self.ledger.items {
+ 1418	            match item.id.as_str() {
+ 1419	                subagent_card::ENTRY_ID => {
+ 1420	                    slots.item_summaries.insert(
+ 1421	                        item.id.clone(),
+ 1422	                        summary(subagent_card::render_summary(locale)),
+ 1423	                    );
+ 1424	                    let limits = self.subagent_limits.state();
+ 1425	                    let models = self.subagent_models.state();
+ 1426	                    let surface = entity.clone();
+ 1427	                    let dispatch: subagent_card::Dispatch = Rc::new(move |gesture, _window, cx| {
+ 1428	                        let _ = surface.update(cx, |surface, cx| {
+ 1429	                            surface.subagent_gesture(gesture, cx);
+ 1430	                        });
+ 1431	                    });
+ 1432	                    slots.item_pages.insert(
+ 1433	                        item.id.clone(),
+ 1434	                        vec![
+ 1435	                            subagent_card::render_page(
+ 1436	                                &limits, &models, locale, &input, &dispatch, window, cx,
+ 1437	                            )
+ 1438	                            .into_any_element(),
+ 1439	                        ],
+ 1440	                    );
+ 1441	                }
+ 1442	                web_search_card::ENTRY_ID => {
+ 1443	                    slots.item_summaries.insert(
+ 1444	                        item.id.clone(),
+ 1445	                        summary(web_search_card::render_summary(locale)),
+ 1446	                    );
+ 1447	                    let state = self.web_search.state();
+ 1448	                    let surface = entity.clone();
+ 1449	                    let dispatch: web_search_card::Dispatch =
+ 1450	                        Rc::new(move |gesture, _window, cx| {
+ 1451	                            let _ = surface.update(cx, |surface, cx| {
+ 1452	                                surface.web_search_gesture(gesture, cx);
+ 1453	                            });
+ 1454	                        });
+ 1455	                    slots.item_pages.insert(
+ 1456	                        item.id.clone(),
+ 1457	                        vec![
+ 1458	                            web_search_card::render_page(
+ 1459	                                &state, locale, &input, &dispatch, window, cx,
+ 1460	                            )
+ 1461	                            .into_any_element(),
+ 1462	                        ],
+ 1463	                    );
+ 1464	                }
+ 1465	                agent_loop_card::NAMESPACE => {
+ 1466	                    slots.item_summaries.insert(
+ 1467	                        item.id.clone(),
+ 1468	                        summary(agent_loop_card::render_summary(locale)),
+ 1469	                    );
+ 1470	                    let state = self.agent_loop.state();
+ 1471	                    let surface = entity.clone();
+ 1472	                    let dispatch: agent_loop_card::Dispatch =
+ 1473	                        Rc::new(move |gesture, _window, cx| {
+ 1474	                            let _ = surface.update(cx, |surface, cx| {
+ 1475	                                surface.agent_loop_gesture(gesture, cx);
+ 1476	                            });
+ 1477	                        });
+ 1478	                    slots.item_pages.insert(
+ 1479	                        item.id.clone(),
+ 1480	                        vec![
+ 1481	                            agent_loop_card::render_page(
+ 1482	                                &state, locale, &input, &dispatch, window, cx,
+ 1483	                            )
+ 1484	                            .into_any_element(),
+ 1485	                        ],
+ 1486	                    );
+ 1487	                }
+ 1488	                shell_card::ENTRY_ID => {
+ 1489	                    slots
+ 1490	                        .item_summaries
+ 1491	                        .insert(item.id.clone(), summary(shell_card::render_summary(locale)));
+ 1492	                    let state = self.shell.state();
+ 1493	                    let surface = entity.clone();
+ 1494	                    let dispatch: shell_card::Dispatch = Rc::new(move |gesture, _window, cx| {
+ 1495	                        let _ = surface.update(cx, |surface, cx| {
+ 1496	                            surface.shell_gesture(gesture, cx);
+ 1497	                        });
+ 1498	                    });
+ 1499	                    slots.item_pages.insert(
+ 1500	                        item.id.clone(),
+ 1501	                        vec![
+ 1502	                            shell_card::render_page(&state, locale, &input, &dispatch, window, cx)
+ 1503	                                .into_any_element(),
+ 1504	                        ],
+ 1505	                    );
+ 1506	                }
+ 1507	                _ => {}
+ 1508	            }
+ 1509	        }
+ 1510	        slots
+
+ 2160	impl Render for PluginManagerSurface {
+ 2161	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+ 2162	        self.viewport_width = f32::from(window.viewport_size().width);
+ 2163	        self.ensure_inputs(cx);
+ 2164	        self.ensure_settings_inputs(cx);
+ 2165	        let slots = self.render_config_slots(window, cx);
+ 2166	        let input = PageInput {
+ 2167	            snapshot: self.manager.snapshot(),
+ 2168	            navigation: &self.navigation,
+ 2169	            ledger: &self.ledger,
+ 2170	            tabs: &self.tabs,
+ 2171	            locale: self.locale,
+ 2172	            viewport_width: self.viewport_width,
+ 2173	            slots,
+ 2174	            row_filters: &self.row_filters,
+ 2175	            version_disclosures: &self.version_disclosures,
+ 2176	            install_guide_open: self.install_guide_open,
+ 2177	            install_spec_editor: self.install_spec_editor.clone(),
+ 2178	            install_registry_editor: self.install_registry_editor.clone(),
+ 2179	            row_filter_editors: &self.row_filter_editors,
+ 2180	            activated: self.activated.as_deref(),
+ 2181	        };
+ 2182	        let refresh_sequence = self

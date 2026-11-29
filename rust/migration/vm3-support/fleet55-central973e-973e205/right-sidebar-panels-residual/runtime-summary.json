@@ -1,0 +1,105 @@
+{
+  "backend_ready": true,
+  "backend_ready_at": "2026-11-29T12:30:47Z",
+  "binary": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "binary_verification": {
+    "binaries": {
+      "dsh": {
+        "manifest": {
+          "mtime": "2026-11-29T12:16:25.071842+00:00",
+          "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+          "size": 60532864
+        },
+        "mtime_utc": "2026-11-29T12:16:25Z",
+        "path": "/Users/devin/dsh-fleet55-runtime/dsh",
+        "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+        "size": 60532864
+      },
+      "dsh-gpui": {
+        "manifest": {
+          "mtime": "2026-11-29T12:16:25.150272+00:00",
+          "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+          "size": 60422256
+        },
+        "mtime_utc": "2026-11-29T12:16:25Z",
+        "path": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+        "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+        "size": 60422256
+      }
+    },
+    "fresh": true,
+    "manifest": "/Users/devin/dsh-fleet55-runtime/build-manifest.json",
+    "manifest_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "manifest_candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "mismatches": [],
+    "verified_at": "2026-11-29T12:29:20Z"
+  },
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "finished_at": "2026-11-29T12:31:32Z",
+  "lane": "right-sidebar-panels-residual",
+  "launched_at": "2026-11-29T12:30:16Z",
+  "lock": {
+    "acquired_at": "2026-11-29T12:30:16Z",
+    "owner_pid": 12636,
+    "path": "/tmp/dsh55-runtime-lock"
+  },
+  "lock_released_at": "2026-11-29T12:31:32Z",
+  "observed_right_sidebar_track": "x=864..1440 in screenshot coordinates for x=160,width=1280",
+  "observed_right_sidebar_width_css_px": 576,
+  "pid": 20805,
+  "process_exit": 0,
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "attempt": 1,
+      "bytes": 1524400,
+      "captured_at": "2026-11-29T12:31:07Z",
+      "file": "screenshots/01-start-guide.png",
+      "sha256": "eb8becb78ab9bce162bb1fc507443ac839c9462e42a7e848988e2b3ff360c181"
+    },
+    {
+      "bytes": 36574,
+      "captured_at": "2026-11-29T12:31:07Z",
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "file": "screenshots/01a-start-guide-right576.png",
+      "sha256": "b63c9928774320992c6cbd873f91f0cd0f22b9369357f73c04bc2ea2da4ddc73"
+    },
+    {
+      "bytes": 21362,
+      "captured_at": "2026-11-29T12:31:07Z",
+      "crop": [
+        940,
+        469,
+        1420,
+        846
+      ],
+      "file": "screenshots/01b-guide-cards-zoom.png",
+      "sha256": "241d62b5638edabcc54a22dedbec42f27db8dfd793dd2578141e6ca7003fd61f"
+    }
+  ],
+  "session_opened": true,
+  "shared_legacy_payload_cache_symlinked": true,
+  "terminal_opened": true,
+  "visual_inspection": {
+    "cmd_t": "08a shows a third bash tab after Cmd-T rather than Browser. It also shows a read-only banner with a Take control button; unlike fleet54, that ownership banner did reproduce in this exact-candidate run. The third surface shows a bash prompt at capture, so the blank symptom is specific to the fresh second-tab startup path rather than every terminal creation path.",
+    "inspected_at": "2026-11-29T12:35:18Z",
+    "method": "direct visual inspection of exact-candidate screenshots in this artifact",
+    "more_menu": "02a shows only Browse other plugins and Create your plugin; no terminal/browser/custom entries or pin rows.",
+    "shell_echo": "07a shows output RSP55_SHELL_OK and a bash-5.3 prompt, but not the typed echo command line or initial prompt history.",
+    "shell_menu": "03a shows bash and zsh rows with bash checked.",
+    "start_guide": "01a shows exactly three vertically adjacent cards: Workspace files, New terminal, More tools. No Browser card exists. Workspace files chip visibly shows option+command+P.",
+    "terminal_blank": "06a shows two bash tabs and an entirely blank terminal surface five seconds after Ctrl-backquote created the second tab."
+  },
+  "window_metrics_after_open": {
+    "height": 820,
+    "width": 1280,
+    "x": 160,
+    "y": 190
+  }
+}

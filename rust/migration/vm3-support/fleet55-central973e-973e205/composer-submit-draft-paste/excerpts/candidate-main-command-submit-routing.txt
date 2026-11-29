@@ -1,0 +1,37 @@
+5038	                                            ) && cx
+5039	                                                .t("command", &format!("token.{}", command.name))
+5040	                                                == name)
+5041	                                    })
+5042	                                })
+5043	                                .cloned()
+5044	                        });
+5045	                    if let Some(command) = command {
+5046	                        let canonical = format!("/{}", command.name);
+5047	                        let bare = trimmed == canonical
+5048	                            || (matches!(
+5049	                                command.name.as_str(),
+5050	                                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+5051	                            ) && trimmed
+5052	                                == format!(
+5053	                                    "/{}",
+5054	                                    cx.t("command", &format!("token.{}", command.name))
+5055	                                ));
+5056	                        if bare || command.input.is_some() {
+5057	                            let separator = trimmed.find(char::is_whitespace);
+5058	                            let args = separator
+5059	                                .map(|index| trimmed[index..].trim_start())
+5060	                                .unwrap_or("");
+5061	                            let line = if args.is_empty() {
+5062	                                canonical
+5063	                            } else {
+5064	                                format!("{canonical} {args}")
+5065	                            };
+5066	                            this.execute_command_line(line, true, cx);
+5067	                            return;
+5068	                        }
+5069	                    }
+5070	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+5071	                }
+5072	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+5073	                InputBarEvent::UploadsHeld(text) => {
+5074	                    let text = text.to_string();

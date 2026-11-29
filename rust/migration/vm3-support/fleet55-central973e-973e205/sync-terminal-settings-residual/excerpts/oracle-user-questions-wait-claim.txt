@@ -1,0 +1,72 @@
+# oracle /Users/devin/repos/deepseek-harness/packages/client/ui-user-questions/src/client/index.ts
+
+# lines 213-281
+   213	  cards: QuestionCards,
+   214	): Promise<ClientQuestionAnswer> {
+   215	  const sessionId = ctx.sessions.scopeOf(owner)
+   216	  if (sessionId === undefined) return next()
+   217	  const callId = request.wait?.callId
+   218	  const card = cards.ensure(sessionId, request.questions, callId)
+   219	  const claimLifetime = new AbortController()
+   220	  const claimSignal = request.signal === undefined ? claimLifetime.signal
+   221	    : AbortSignal.any([claimLifetime.signal, request.signal])
+   222	  let claim: ReturnType<typeof ctx.remote.userQuestions.attachWait> | undefined
+   223	  let claimEnded: Promise<never> | undefined
+   224	  let delegateRequest: (() => void) | undefined
+   225	  const releaseClaim = request.wait?.timed === true && callId !== undefined
+   226	    ? ctx.effect(() => {
+   227	      claim = ctx.remote.userQuestions.attachWait(sessionId, callId, claimSignal)
+   228	      return async () => {
+   229	        delegateRequest?.()
+   230	        claimLifetime.abort()
+   231	        claim?.dispose()
+   232	        if (claimEnded !== undefined) await Promise.allSettled([claimEnded])
+   233	      }
+   234	    }, 'ui-user-questions: foreground claim')
+   235	    : undefined
+   236	  const completed = Promise.withResolvers<void>()
+   237	  const finishRequest = card.trackRequest(completed.promise)
+   238	  try {
+   239	    const iterator = claim?.[Symbol.asyncIterator]()
+   240	    const opening = iterator === undefined ? undefined : await iterator.next()
+   241	    if (opening?.done === true) return await next()
+   242	    const waterfall = createWaterfallRequest(
+   243	      opening === undefined ? undefined : Date.now() + opening.value.remainingMs,
+   244	      claimSignal,
+   245	      (channel) => { card.pending.detachWaterfall(channel) },
+   246	    )
+   247	    // Cancellation may win between the first claim frame and this continuation.
+   248	    // The request has already settled, so its channel must never reach the card.
+   249	    if (claimSignal.aborted) return await waterfall.result
+   250	    delegateRequest = () => { waterfall.channel.delegate() }
+   251	    card.pending.attachWaterfall(waterfall.channel)
+   252	    if (iterator !== undefined) {
+   253	      claimEnded = (async () => {
+   254	        await iterator.next()
+   255	        throw new Error('the foreground question wait ended')
+   256	      })()
+   257	    }
+   258	    try {
+   259	      return await (claimEnded === undefined ? waterfall.result : Promise.race([waterfall.result, claimEnded]))
+   260	    } catch (error) {
+   261	      if (waterfall.isDelegation(error)) {
+   262	        await releaseClaim?.()
+   263	        return await next()
+   264	      }
+   265	      throw error
+   266	    }
+   267	  } finally {
+   268	    if (releaseClaim === undefined) claimLifetime.abort()
+   269	    else if (claimEnded === undefined) await releaseClaim()
+   270	    else {
+   271	      // The Host closes the claim after accepting the waterfall outcome.
+   272	      // A local return precedes transmission and cannot release that claim.
+   273	      void Promise.allSettled([claimEnded]).then(() => { void releaseClaim() })
+   274	    }
+   275	    // A blocking request without a call id is not in the projection; its card ends with its waterfall.
+   276	    if (callId === undefined) card.remove()
+   277	    completed.resolve()
+   278	    finishRequest()
+   279	  }
+   280	}
+   281	

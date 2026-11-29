@@ -1,0 +1,20 @@
+{
+  "close_stats_popover_on_escape": {
+    "unchanged": true,
+    "fleet54_line": 7690,
+    "candidate_line": 7635,
+    "candidate_sha256": "a88b95084996569b08a956d84df7c78a89cac603969b303ec8efc35447e0fb05"
+  },
+  "escape_key_down": {
+    "unchanged": true,
+    "fleet54_line": 9610,
+    "candidate_line": 9561,
+    "candidate_sha256": "cb173b799531fd2a6ab9c0a3c7ef28413c21f74b1551a92309fea5964f193d01"
+  },
+  "composer_stats_fallback": {
+    "unchanged": true,
+    "fleet54_line": 18884,
+    "candidate_line": 18839,
+    "candidate_sha256": "bc2e76eb9608e3c0fee11f73916dbb244c7999407e073a1c97dc3c2f765c1944"
+  }
+}

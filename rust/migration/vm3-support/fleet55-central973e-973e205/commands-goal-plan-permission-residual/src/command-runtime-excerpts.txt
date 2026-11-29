@@ -1,0 +1,335 @@
+--- LiveSlashCommandAgent
+  1860	            workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+  1861	        }
+  1862	    }
+  1863	}
+  1864	
+  1865	pub struct ProfileTooling {
+  1866	    pub tools: Arc<ToolRegistry>,
+  1867	    pub presets: Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>,
+  1868	    pub agents: dsh_core_agent::LiveAgentRegistry,
+  1869	}
+  1870	
+  1871	struct LiveSlashCommandAgent {
+  1872	    agent: Arc<dsh_core_agent::Agent>,
+  1873	    preset: Option<ScopeKey>,
+  1874	}
+  1875	
+  1876	impl CommandAgent for LiveSlashCommandAgent {
+  1877	    fn scope_key(&self) -> ScopeKey {
+  1878	        ScopeKey::new(self.agent.id().as_str())
+  1879	    }
+  1880	
+  1881	    fn preset_scope_key(&self) -> Option<ScopeKey> {
+  1882	        self.preset.clone()
+  1883	    }
+  1884	
+  1885	    fn session_log(&self) -> Arc<dyn CommandSessionLog> {
+  1886	        Arc::new(LiveSlashCommandLog(self.agent.session()))
+  1887	    }
+  1888	}
+  1889	
+  1890	struct LiveSlashCommandLog(LiveSession);
+  1891	
+  1892	impl LiveSlashCommandLog {
+  1893	    fn append(&self, kind: &str, event: impl serde::Serialize) -> Result<(), CommandLogError> {
+  1894	        self.0
+  1895	            .append(SessionEventInput {
+  1896	                kind: kind.to_owned(),
+  1897	                data: serde_json::to_value(event).map_err(|error| CommandLogError(error.to_string()))?,
+  1898	                surface_op: None,
+  1899	                source_event_seqs: None,
+  1900	                ignorable: None,
+  1901	                time: None,
+  1902	            })
+  1903	            .map(|_| ())
+  1904	            .map_err(|error| CommandLogError(error.to_string()))
+  1905	    }
+  1906	}
+  1907	
+  1908	impl CommandSessionLog for LiveSlashCommandLog {
+  1909	    fn append_command_run(&self, event: CommandRunEvent) -> Result<(), CommandLogError> {
+  1910	        self.append("command/run", event)
+  1911	    }
+  1912	
+  1913	    fn append_command_done(&self, event: CommandDoneEvent) -> Result<(), CommandLogError> {
+  1914	        self.append("command/done", event)
+  1915	    }
+  1916	}
+  1917	
+  1918	/// Oracle legacy-tooling composition for the command plane.
+  1919	///
+  1920	/// In the TypeScript oracle the builtin tools activate as Cordis plugins
+  1921	/// against the live runtime. In the hybrid composition they execute inside
+  1922	/// the isolated Node compatibility worker; `entries` activate in order
+  1923	/// (service providers before consumers, exactly like the oracle tree) and
+  1924	/// their `ctx.tools.register` calls mirror into the command plane's native
+  1925	/// registry. `payload_root` is a materialized legacy payload directory
+  1926	/// containing `node_modules` (see `apps/dsh/src/assets/
+  1927	/// legacy-payload-materializer.mjs`).
+  1928	#[derive(Debug, Clone)]
+  1929	pub struct LegacyToolingConfig {
+  1930	    pub payload_root: PathBuf,
+  1931	    pub entries: Vec<LegacyToolingEntry>,
+  1932	}
+  1933	
+  1934	#[derive(Debug, Clone)]
+  1935	pub struct LegacyToolingEntry {
+--- permission plane
+     1	use std::sync::Arc;
+     2	
+     3	use dsh_core::ids::SessionId;
+     4	use dsh_core_agent::LiveAgentRegistry;
+     5	use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
+     6	use dsh_interaction_commands::units::u007c::{
+     7	    CommandDefinition, CommandDefinitionId, CommandHandler, CommandInputDescriptor,
+     8	    CommandInvocation, CommandRegistration, CommandResult, CommandRuntime,
+     9	};
+    10	use dsh_interaction_permission_presets::units::u006b::types::{
+    11	    PERMISSION_COMMAND_DEFINITION_ID, PERMISSION_COMMAND_NAME, PERMISSIONS_PROJECTION_KEY,
+    12	    PERMISSIONS_STATE_VERSION,
+    13	};
+    14	use dsh_interaction_permission_presets::units::u006b::{
+    15	    ApprovalPolicy, CommandOutcome, MemorySession, PermissionPresetService,
+    16	    PermissionProjectionState, PermissionSession, SessionEventView, apply_permission_event,
+    17	    wire_view,
+    18	};
+    19	use dsh_interaction_user_approval::units::u009c::{
+    20	    ApprovalAgent, ApprovalPolicy as LiveApprovalPolicy, ApprovalService,
+    21	};
+    22	use dsh_prelude::async_trait;
+    23	use dsh_prelude::serde_json::{self, Value};
+    24	use dsh_session_session_projection::integration::SessionProjectionRuntime;
+    25	use dsh_session_session_projection::units::u038a::{ProjectionEvent, SessionProjection};
+    26	
+    27	pub(crate) struct LivePermissionSession {
+    28	    session: LiveSession,
+    29	    projections: Arc<SessionProjectionRuntime>,
+    30	}
+    31	
+    32	impl LivePermissionSession {
+    33	    pub(crate) fn new(session: LiveSession, projections: Arc<SessionProjectionRuntime>) -> Self {
+    34	        Self {
+    35	            session,
+    36	            projections,
+    37	        }
+    38	    }
+    39	}
+    40	
+    41	impl PermissionSession for LivePermissionSession {
+    42	    fn id(&self) -> SessionId {
+    43	        self.session.id()
+    44	    }
+    45	
+    46	    fn append(&self, kind: &str, data: Value) {
+    47	        self.session
+    48	            .append(SessionEventInput {
+    49	                kind: kind.to_owned(),
+    50	                data,
+    51	                time: None,
+    52	                surface_op: None,
+    53	                ignorable: None,
+    54	                source_event_seqs: None,
+    55	            })
+    56	            .expect("live permission session is writable");
+    57	    }
+    58	
+    59	    fn events(&self) -> Vec<SessionEventView> {
+    60	        self.session
+    61	            .events()
+    62	            .into_iter()
+    63	            .map(|event| SessionEventView {
+    64	                kind: event.kind,
+    65	                data: event.data,
+    66	            })
+    67	            .collect()
+    68	    }
+    69	
+    70	    fn permission_state(&self) -> PermissionProjectionState {
+    71	        let facade = self
+    72	            .projections
+    73	            .facade_of(&self.session.id())
+    74	            .expect("live permission session is attached");
+    75	        let value = self
+    76	            .projections
+    77	            .registry()
+    78	            .state_of(PERMISSIONS_PROJECTION_KEY, facade.as_ref())
+    79	            .expect("permissions projection is registered");
+    80	        serde_json::from_value(value).expect("validated permissions state")
+    81	    }
+    82	}
+    83	
+    84	struct PermissionProjection(Arc<PermissionPresetService>);
+    85	
+    86	impl SessionProjection for PermissionProjection {
+    87	    fn id(&self) -> &str {
+    88	        PERMISSIONS_PROJECTION_KEY
+    89	    }
+    90	
+    91	    fn version(&self) -> u32 {
+    92	        PERMISSIONS_STATE_VERSION
+    93	    }
+    94	
+    95	    fn initial_state(&self) -> Value {
+    96	        serde_json::to_value(PermissionProjectionState::init())
+    97	            .expect("serializable permission state")
+    98	    }
+    99	
+   100	    fn validate_state(&self, state: &Value) -> bool {
+   101	        serde_json::from_value::<PermissionProjectionState>(state.clone()).is_ok()
+   102	    }
+   103	
+   104	    fn apply(&self, state: &Value, event: &ProjectionEvent) -> Value {
+   105	        let state = serde_json::from_value(state.clone()).expect("validated permissions state");
+   106	        serde_json::to_value(apply_permission_event(&state, &event.kind, &event.data))
+   107	            .expect("serializable permission state")
+   108	    }
+   109	
+   110	    fn has_wire_view(&self) -> bool {
+   111	        true
+   112	    }
+   113	
+   114	    fn wire_view(&self, state: &Value) -> Option<Value> {
+   115	        let state: PermissionProjectionState =
+   116	            serde_json::from_value(state.clone()).expect("validated permissions state");
+   117	        Some(
+   118	            serde_json::to_value(wire_view(self.0.derive(&state.knobs())))
+   119	                .expect("serializable permission view"),
+   120	        )
+   121	    }
+   122	}
+   123	
+   124	struct PermissionCommand {
+   125	    service: Arc<PermissionPresetService>,
+   126	    approval: Arc<ApprovalService>,
+   127	    projections: Arc<SessionProjectionRuntime>,
+   128	    agents: LiveAgentRegistry,
+   129	}
+   130	
+   131	#[async_trait]
+   132	impl CommandHandler for PermissionCommand {
+   133	    async fn invoke(
+   134	        &self,
+   135	        invocation: CommandInvocation,
+   136	    ) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>> {
+   137	        let id = SessionId::from(invocation.agent.scope_key().as_str());
+   138	        let agent = self
+   139	            .agents
+   140	            .get(&id)
+   141	            .ok_or_else(|| std::io::Error::other("permission command target is not live"))?;
+   142	        let session = LivePermissionSession::new(agent.session(), self.projections.clone());
+   143	        let agent: Arc<dyn ApprovalAgent> = agent;
+   144	        let mut approval_result = Ok(());
+   145	        let outcome =
+   146	            self.service
+   147	                .handle_permission_command(&session, &invocation.raw_input, |policy| {
+   148	                    let policy = match policy {
+   149	                        ApprovalPolicy::Ask => LiveApprovalPolicy::Ask,
+   150	                        ApprovalPolicy::Never => LiveApprovalPolicy::Never,
+   151	                    };
+   152	                    approval_result = self.approval.set_policy(&agent, policy);
+   153	                })?;
+   154	        approval_result.map_err(|error| std::io::Error::other(error.to_string()))?;
+   155	        Ok(match outcome {
+   156	            CommandOutcome::Success(text) => CommandResult::Success {
+   157	                text: Some(text),
+   158	                source_event_seq: None,
+   159	            },
+   160	            CommandOutcome::Error(text) => CommandResult::Error { text },
+   161	        })
+   162	    }
+   163	}
+   164	
+   165	pub(crate) struct PermissionPlane {
+   166	    service: Arc<PermissionPresetService>,
+   167	    _command: CommandRegistration,
+   168	}
+   169	
+   170	impl PermissionPlane {
+   171	    pub(crate) fn install(
+   172	        service: Arc<PermissionPresetService>,
+   173	        approval: Arc<ApprovalService>,
+   174	        projections: &Arc<SessionProjectionRuntime>,
+   175	        commands: &Arc<CommandRuntime>,
+   176	        agents: LiveAgentRegistry,
+   177	    ) -> Result<Self, String> {
+   178	        projections.register_projection(Arc::new(PermissionProjection(service.clone())))?;
+   179	        let existing = agents
+   180	            .list()
+   181	            .into_iter()
+   182	            .map(|agent| {
+   183	                Arc::new(LivePermissionSession::new(
+   184	                    agent.session(),
+   185	                    projections.clone(),
+   186	                )) as Arc<dyn PermissionSession>
+   187	            })
+   188	            .collect::<Vec<_>>();
+   189	        service
+   190	            .activate(&existing)
+   191	            .map_err(|error| error.to_string())?;
+   192	        let command = commands
+   193	            .register(
+   194	                CommandDefinition {
+   195	                    definition_id: Some(CommandDefinitionId::new(PERMISSION_COMMAND_DEFINITION_ID)),
+   196	                    name: PERMISSION_COMMAND_NAME.to_owned(),
+   197	                    description: "Switch the permission preset (sandbox mode + approval policy)"
+   198	                        .to_owned(),
+   199	                    input: Some(CommandInputDescriptor {
+   200	                        hint: "<preset>".to_owned(),
+   201	                        attachments: None,
+   202	                    }),
+   203	                    record_input: None,
+   204	                    handler: Arc::new(PermissionCommand {
+   205	                        service: service.clone(),
+   206	                        approval,
+   207	                        projections: projections.clone(),
+   208	                        agents,
+   209	                    }),
+   210	                },
+   211	                None,
+   212	            )
+   213	            .map_err(|error| error.to_string())?;
+   214	        Ok(Self {
+   215	            service,
+   216	            _command: command,
+   217	        })
+   218	    }
+   219	
+   220	    pub(crate) fn seed(&self, id: &SessionId) -> Result<Vec<SessionEventView>, String> {
+   221	        let session = MemorySession::new(id.clone());
+   222	        self.service
+   223	            .pin_initial_permission(&session)
+   224	            .map_err(|error| error.to_string())?;
+   225	        Ok(session.events())
+   226	    }
+   227	}
+--- command runtime execute
+     1	//! Migration unit `u007c`: the human-command registry of
+     2	//! `packages/interaction/commands` — parse, validation, scoped registration,
+     3	//! lifecycle-logged execution, and attachment admission.
+     4	
+     5	mod brand;
+     6	mod builtin;
+     7	pub mod js_mirror;
+     8	mod runtime;
+     9	mod types;
+    10	
+    11	pub use brand::{CommandDefinitionId, CommandId};
+    12	pub use builtin::{BuiltinCommandName, builtin_command_name, builtin_token_alias, resolve_command};
+    13	pub use runtime::{
+    14	    AbortController, AbortSignal, AttachmentError, AttachmentErrorCode, CommandAgent,
+    15	    CommandAttachmentStore, CommandDefinition, CommandDefinitionError, CommandExecuteError,
+    16	    CommandFileReceiptResolver, CommandHandler, CommandInvocation, CommandLogError,
+    17	    CommandRegistration, CommandRuntime, CommandSessionLog, FileReceiptResolverRegistration,
+    18	    SaveImageAttachment, ScopeKey, admit_encoded_images, normalize_result, parse_command,
+    19	};
+    20	pub use runtime::{ChangeListenerRegistration, MAX_SAFE_INTEGER};
+    21	pub use types::{
+    22	    CommandAttachmentBlock, CommandDescriptor, CommandDoneEvent, CommandDoneKind, CommandExecution,
+    23	    CommandInputDescriptor, CommandResult, CommandRunEvent, CommandSource, CommandSubmitAttachment,
+    24	    EncodedImageAttachment, FileAttachmentRef, ImageAttachmentRef, ImageMediaType,
+    25	    OriginalDimensions, ParsedCommand, SessionSeq,
+    26	};
+    27	
+    28	#[cfg(test)]
+    29	mod tests;

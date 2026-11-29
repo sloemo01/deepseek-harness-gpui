@@ -1,0 +1,26 @@
+{
+  "candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "baseline": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "files": [
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "rust/apps/dsh-gpui/src/main.rs"
+  ],
+  "keywords": [
+    "reasoning_row_model",
+    "render_running_status",
+    "process_open_rows",
+    "completed_process_rows",
+    "Utc::now",
+    "session_running",
+    "RUNNING_WHALE",
+    "text_shimmer",
+    "presentation_policy",
+    "disclosure_reset",
+    "disclosureReset",
+    "collapseTiming",
+    "foldedReplies",
+    "transcriptView"
+  ],
+  "changed_keyword_lines": [],
+  "conclusion": "No added/removed line in the fleet54..973e205 diff for these files contains a lane-critical keyword; transcript changes are the separate answered-question bubble surface and main changes are unrelated permission/model/workspace surfaces. Exact structural checks confirm lane defect shapes persist."
+}

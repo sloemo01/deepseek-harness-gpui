@@ -1,0 +1,5 @@
+verified_at=2026-11-29T12:21:45Z
+candidate_exact=True
+manifest_built_at=2026-11-29T12:16:25.255056+00:00
+dsh sha256=df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b size=60532864 sha_matches=True size_matches=True
+dsh-gpui sha256=4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a size=60422256 sha_matches=True size_matches=True

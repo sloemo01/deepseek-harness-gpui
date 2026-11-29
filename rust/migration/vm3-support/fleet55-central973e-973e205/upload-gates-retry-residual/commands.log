@@ -1,0 +1,19 @@
+# Exact command/evidence chronology (all timestamps UTC; shell commands run from lane artifacts unless noted)
+2026-11-29T12:16Z  mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/upload-gates-retry-residual
+2026-11-29T12:16Z  ls -la /Users/devin/dsh-fleet55-runtime && cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+2026-11-29T12:16Z  find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/upload-gates-retry-residual -maxdepth 2 -type f
+2026-11-29T12:17Z  git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 973e20525b92dc7cd03d9f693c4dac30531dc9eb^{commit}
+2026-11-29T12:17Z  git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format='%H%n%ci%n%s' 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+2026-11-29T12:17Z  git -C /Users/devin/repos/deepseek-harness rev-parse HEAD && git -C /Users/devin/repos/deepseek-harness status --short
+2026-11-29T12:17Z  mkdir /tmp/dsh55-runtime-lock    # atomic probe only; failed because another lane owned it; no product process launched and no lock stolen
+2026-11-29T12:20Z  python3 collect_static.py       # exact git-show mechanical comparison, binary verification, oracle needles, excerpts; see script for every embedded git show/diff/grep command
+2026-11-29T12:21Z  cp fleet54 driver/{runtime_smoke.py,macgui.py,find-window.swift,seed-settings.json,lock_waiter.py}; adapted fleet54->fleet55, lock path, runtime root, temp root, and exact candidate only
+2026-11-29T12:21Z  nohup python3 driver/lock_waiter.py > lock-waiter.nohup.log 2>&1 &    # atomic mkdir waiter; it never removes another owner
+2026-11-29T12:22Z  git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'FilePicker|pick_files|prompt_for_paths|bindFilePicker|bind_file_picker|rfd|file_dialog|dialog\(' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src rust/crates/client/ui-conversation/src rust/crates/client/ui-input*
+2026-11-29T12:23Z  python3 defects/matrix generator snippets embedded in commands; outputs defects.json and pass-fail-matrix.json
+2026-11-29T12:24Z  git diff --stat 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb > diffstat-fleet54-to-candidate.txt
+2026-11-29T12:26Z  kill <lock-waiter.pid> after continuous contention; waiter had never acquired the lock, so no product process existed and no temp runtime tree needed cleanup
+2026-11-29T12:26Z  python3 finalization snippet wrote lock-contention-summary.json, runtime-summary.json, finalized pass-fail-matrix.json
+2026-11-29T12:29Z  python3 collect_static.py    # rerun only to correct service needle metadata; reproduced identical exact-candidate/static/binary hashes. Original pre-wait binary verification timestamp preserved in binary-verification.json; no product process was launched before or after.
+2026-11-29T12:30Z  rm -f /tmp/main-fleet54-to-973e.patch    # lane-created temporary diff scratch only; artifact copy is main-diff-fleet54-to-candidate.patch. Verified no /tmp/dsh55-upload-gates-runtime tree and no lane process remains.
+2026-11-29T12:31Z  git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs | awk 'NR>=17010 && NR<=17049' > excerpts/rust-main-remote-connection-local-host-composition-17010-17049.txt; owner evidence JSON/MD updated

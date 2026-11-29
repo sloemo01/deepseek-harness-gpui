@@ -1,0 +1,6 @@
+runtime lock was continuously occupied by other fleet55 lanes during validation window
+first observed: lane=bash-jobs-lifecycle-residual pid=40072 acquired_at=2026-11-29T12:17:04Z
+later observed: lane=workspace-relaunch-autoselect-rpc pid=77843 acquired=2026-11-29T12:23:46.143239Z
+later observed: lane=right-sidebar-start-cards-residual fleet55 pid=9801 acquired_at=2026-11-29T12:25:19Z
+final observed before stopping acquisition: lane=memory-payload-node-attribution pid=37017 acquired=2026-11-29T12:26:09Z
+this lane never acquired the lock, never launched dsh/dsh-gpui, and terminated its own waiting shell at validation finalization

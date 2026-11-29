@@ -1,0 +1,8 @@
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:4:pub const API_SESSION_ACTIVITY: &str = "api-session/activity";
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:6:pub const API_SESSION_ADDED: &str = "api-session/added";
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:10:pub const API_SESSION_REMOVED: &str = "api-session/removed";
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:12:pub const API_SESSION_STATUS: &str = "api-session/status";
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:16:    API_SESSION_ACTIVITY,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:17:    API_SESSION_ADDED,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:19:    API_SESSION_REMOVED,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:20:    API_SESSION_STATUS,

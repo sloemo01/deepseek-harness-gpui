@@ -1,0 +1,26 @@
+6449: async function handleInvokeCommand(params) {
+6450:   const { callbackId, invocationId, facts } = params;
+6451:   const record = commandCallbacks.get(callbackId);
+6452:   if (!record || record.activation?.active === false) {
+6453:     throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+6454:   }
+6455:   const { definition } = record;
+6456:   if (typeof definition.handler !== 'function') {
+6457:     throw new Error(`command callback ${callbackId} has no handler`);
+6458:   }
+6459:   const controller = new AbortController();
+6460:   if (invocationId) activeInvocations.set(invocationId, controller);
+6461:   try {
+6462:     const commandFacts = facts ?? {};
+6463:     const invocation = {
+6464:       commandId: commandFacts.commandId,
+6465:       agent: commandFacts.agent,
+6466:       rawInput: commandFacts.rawInput ?? '',
+6467:       attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
+6468:       signal: controller.signal,
+6469:     };
+6470:     const result = await activationContext.run(record.activation, () => definition.handler(invocation));
+6471:     return sanitizeJson(result);
+6472:   } finally {
+6473:     if (invocationId) activeInvocations.delete(invocationId);
+6474:   }

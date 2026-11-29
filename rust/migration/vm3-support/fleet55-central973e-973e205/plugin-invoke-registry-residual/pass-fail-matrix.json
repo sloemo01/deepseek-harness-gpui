@@ -1,0 +1,121 @@
+[
+  {
+    "surface": "booted-profile JS ctx.tools.register mirroring into production model registry",
+    "result": "pass",
+    "fleet54": "pass retained",
+    "evidence": "factories.rs mounts JS_TOOL_MIRROR; desktop extracts booted ToolRegistry and backend profile tooling consumes it"
+  },
+  {
+    "surface": "mirrored tool live Agent projection",
+    "result": "pass",
+    "fleet54": "pass retained",
+    "evidence": "node_worker.rs resolves agents/resolveToolAgent and uses mirrorAgent for scoped live tool invocations"
+  },
+  {
+    "surface": "mirrored tool deferContext/concludeTurn effects",
+    "result": "fail",
+    "fleet54": "residual",
+    "defect": "F55-PIR-D5",
+    "evidence": "worker returns deferredContexts/concludesTurn; native mirror returns only outcome.value"
+  },
+  {
+    "surface": "mirrored tool registration options/function facets",
+    "result": "fail",
+    "fleet54": "residual",
+    "defect": "F55-PIR-D6",
+    "evidence": "capture omits options.when; native mirror hard-codes presentation/project/finalize/concurrency/present facets None"
+  },
+  {
+    "surface": "commands/list production catalog reflects booted registry",
+    "result": "pass-static",
+    "fleet54": "fixed F54-PIR-D2",
+    "evidence": "desktop extracts booted commands service; backend uses options/profile command_runtime rather than constructing a detached registry"
+  },
+  {
+    "surface": "commands/execute production endpoint",
+    "result": "pass-registration-static",
+    "fleet54": "fixed F54-PIR-D1",
+    "evidence": "backend registers cancellable commands/execute and execute_slash_command resolves the live agent"
+  },
+  {
+    "surface": "mirrored command live Agent authority",
+    "result": "fail",
+    "fleet54": "residual",
+    "defect": "F55-PIR-D2",
+    "evidence": "mirror synthesizes plain id/session object; worker passes it directly; no resolveCommandAgent/mirrorAgent path"
+  },
+  {
+    "surface": "plugin_manager model tool registration",
+    "result": "pass-registration",
+    "fleet54": "pass retained",
+    "evidence": "desktop runtime_boot.rs and web dsh-web.rs register PluginManagerToolNativeFactory"
+  },
+  {
+    "surface": "plugin_manager authorization/approval behavior",
+    "result": "fail",
+    "fleet54": "residual",
+    "defect": "F55-PIR-D1",
+    "evidence": "PluginManagerAuthorization grep confined to tools.rs; missing service returns APPROVAL_UNAVAILABLE before even list actions"
+  },
+  {
+    "surface": "pluginManager/* UI remote namespace",
+    "result": "pass",
+    "fleet54": "pass retained",
+    "evidence": "15 Rust METHODS exactly match oracle @Remote order"
+  },
+  {
+    "surface": "Standard profile command/plugin composition source",
+    "result": "fail",
+    "fleet54": "residual",
+    "defect": "F55-PIR-D4",
+    "evidence": "candidate embedded standard.patch.yml sets applyPatch true unlike oracle false"
+  },
+  {
+    "surface": "chat command lifecycle state mapping",
+    "result": "partial-pass",
+    "fleet54": "partial pass retained",
+    "evidence": "u115a maps running/ok/error and extracts multiline body"
+  },
+  {
+    "surface": "chat command multiline body disclosure/visual parity",
+    "result": "fail",
+    "fleet54": "residual",
+    "defect": "F55-PIR-D3",
+    "evidence": "u126a oracle-shaped renderer is unreferenced; live u115a always prints body without disclosure/icon/shimmer semantics"
+  },
+  {
+    "surface": "command attachment admission composition",
+    "result": "fail",
+    "fleet54": "newly unmasked downstream gap",
+    "defect": "F55-PIR-D7",
+    "evidence": "production never wires attachment_store/file receipt resolver into CommandRuntime despite commands/execute now being reachable"
+  },
+  {
+    "surface": "post-activation JS tool/command registration mirroring",
+    "result": "fail",
+    "fleet54": "newly identified",
+    "defect": "F55-PIR-D8",
+    "evidence": "worker only serializes activation captures once; no live host registration call exists"
+  },
+  {
+    "surface": "runtime commands/list exact oracle catalog at first query after session/create",
+    "result": "fail",
+    "fleet54": "changed residual/new incomplete-catalog manifestation",
+    "defect": "F55-PIR-D9",
+    "evidence": "probe1 exact runtime catalog actual_names=export,feedback,permission expected=compact,export,feedback,goal,permission,plan"
+  },
+  {
+    "surface": "runtime commands/execute bare /goal behavior",
+    "result": "fail",
+    "fleet54": "residual exact-live-Agent defect now unmasked",
+    "defect": "F55-PIR-D2",
+    "evidence": "HTTP 200 endpoint exists, but result text is generic invalid state instead of oracle no-goal success; see probe1-commands-execute-response.json"
+  },
+  {
+    "surface": "runtime command attachment admission",
+    "result": "fail",
+    "fleet54": "newly unmasked downstream gap",
+    "defect": "F55-PIR-D7",
+    "evidence": "image attachment probe returns no attachment store is composed; see probe1-commands-execute-attachment-response.json"
+  }
+]

@@ -1,0 +1,30 @@
+--- lines 19007-19034 ---
+19007	                        if slot == InputBarSlot::Overlay && !locked {
+19008	                            if let Some(menu) = command_menu.borrow_mut().take() {
+19009	                                return Some(menu);
+19010	                            }
+19011	                        }
+19012	                        if slot == InputBarSlot::Attachments {
+19013	                            return Some(attachment_seat.clone().into_any_element());
+19014	                        }
+19015	                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+19016	                            return Some(permission_seat.clone().into_any_element());
+19017	                        }
+19018	                        if slot == InputBarSlot::Model {
+19019	                            return Some(model_seat.clone().into_any_element());
+19020	                        }
+19021	                        if slot == InputBarSlot::Dock {
+19022	                            let stats = stats_renderer(slot, locked, viewport, cx);
+19023	                            if !goal_visible && stats.is_none() {
+19024	                                return None;
+19025	                            }
+19026	                            let dock = div().flex().flex_col().w_full().gap(px(6.0));
+19027	                            let dock = if goal_visible {
+19028	                                dock.child(goal_seat.clone())
+19029	                            } else {
+19030	                                dock
+19031	                            };
+19032	                            return Some(
+19033	                                if let Some(stats) = stats {
+19034	                                    dock.child(stats)
+

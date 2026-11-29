@@ -1,0 +1,100 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs | nl -ba
+
+--- rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:108-132 ---
+   108	pub fn reasoning_row_model(
+   109	    raw_text: impl Into<String>,
+   110	    running: bool,
+   111	    expanded: bool,
+   112	    settled_reasoning_preview: bool,
+   113	) -> ReasoningRowModel {
+   114	    let raw_text = raw_text.into();
+   115	    let text = reasoning_text(&raw_text).to_owned();
+   116	    let hidden = text != raw_text && text.trim().is_empty();
+   117	    let summary_text = if running {
+   118	        latest_completed_paragraph_first_line(&text)
+   119	    } else {
+   120	        first_line(&text).to_owned()
+   121	    };
+   122	    let summary = summary_text.replace("**", "");
+   123	    let preview = !expanded && !summary.is_empty() && (running || settled_reasoning_preview);
+   124	    ReasoningRowModel {
+   125	        raw_text,
+   126	        text,
+   127	        running,
+   128	        expanded,
+   129	        hidden,
+   130	        summary,
+   131	        preview,
+   132	    }
+
+--- rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:136-205 ---
+   136	/// reasoning body slot; when absent and the row is expanded, the unit falls
+   137	/// back to the package's native Markdown projection of the prepared text.
+   138	pub fn render_reasoning_row(
+   139	    key: &str,
+   140	    model: &ReasoningRowModel,
+   141	    _text_interaction_source: bool,
+   142	    expanded_body: Option<AnyElement>,
+   143	    toggle: RowCallback,
+   144	    locale: Locale,
+   145	    cx: &App,
+   146	) -> AnyElement {
+   147	    if model.hidden {
+   148	        return div().into_any_element();
+   149	    }
+   150	    let palette = cx.theme().palette;
+   151	    // `DisclosureRow.module.css` keeps one tertiary row color in every state;
+   152	    // the running state reads through the shimmer rather than a hue change.
+   153	    let header_color = palette.alias_label_tertiary;
+   154	    // DisclosureRow chrome: 24px+delta row, secondary-tier title at 24px+delta
+   155	    // line height (`DisclosureRow.module.css` `.row`/`.title`).
+   156	    let delta = cx.theme().typography.delta();
+   157	    let mut header = div()
+   158	        .flex()
+   159	        .flex_row()
+   160	        .items_center()
+   161	        .gap(px(6.0))
+   162	        .h(px(24.0 + delta))
+   163	        .overflow_hidden()
+   164	        .text_size(px(cx.theme().typography.secondary_size()))
+   165	        .line_height(px(24.0 + delta))
+   166	        .text_color(header_color)
+   167	        .child(div().flex_none().child(icon("think-outline").size(14.0)))
+   168	        .child(t(locale, "message.think"));
+   169	    if model.preview {
+   170	        header = header
+   171	            .child(
+   172	                div()
+   173	                    .flex_none()
+   174	                    .size(px(2.0))
+   175	                    .mx(px(8.0))
+   176	                    .rounded(px(1.0))
+   177	                    .bg(palette.alias_label_caption),
+   178	            )
+   179	            .child(
+   180	                div()
+   181	                    .flex_1()
+   182	                    .min_w_0()
+   183	                    .overflow_hidden()
+   184	                    .whitespace_nowrap()
+   185	                    .text_color(palette.alias_label_tertiary)
+   186	                    .child(
+   187	                        div()
+   188	                            .overflow_hidden()
+   189	                            .text_ellipsis()
+   190	                            .when(model.running, |element| {
+   191	                                element.text_color(palette.alias_label_shimmer)
+   192	                            })
+   193	                            .child(model.summary.clone()),
+   194	                    ),
+   195	            );
+   196	    }
+   197	    let header = action_control(
+   198	        ElementId::Name(format!("reasoning-row-{key}").into()),
+   199	        header,
+   200	        toggle,
+   201	        cx,
+   202	    );
+   203	    let mut root = div().flex().flex_col().min_w_0().child(header);
+   204	    if !model.expanded {
+   205	        root = root.h(px(24.0 + delta));

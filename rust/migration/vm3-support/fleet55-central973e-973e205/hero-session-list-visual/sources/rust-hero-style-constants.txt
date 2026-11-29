@@ -1,0 +1,9 @@
+   120	    pub const BADGE_FONT_SIZE: f32 = 12.0;
+   121	    pub const BADGE_LINE_HEIGHT: f32 = 18.0;
+   122	    pub const BADGE_PADDING_X: f32 = 7.0;
+   123	    pub const BADGE_RADIUS: f32 = 999.0;
+   124	    pub const WORKSPACE_ROW_GAP: f32 = 0.0;
+   125	    pub const WORKSPACE_ROW_MARGIN_TOP: f32 = 0.0;
+   126	    pub const WORKSPACE_ROW_PADDING_LEFT: f32 = 8.0;
+   127	    pub const WORKSPACE_ROW_PADDING_RIGHT: f32 = 0.0;
+   128	    pub const COMPOSER_HERO_GAP: f32 = 8.0;

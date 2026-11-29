@@ -1,0 +1,31 @@
+{
+  "lane": "stats-pills-elapsed-residual",
+  "status": "fail",
+  "summary": "FAIL: exact candidate 973e2052 still has 6 counted StatsPills/ContextMeter defects (2 residual fallback accounting, 2 residual ContextMeter popover, 2 post-fleet45 StatsPill popover regressions). Matrix 12 pass / 6 fail / 4 warning. Runtime GUI interaction was blocked twice by the serialized fleet lock before launch, but exact binary verification passed and the defects are proven by exact candidate source plus executable oracle comparisons.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/stats-pills-elapsed-residual",
+  "defect_count": 6,
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "runtime_status": "blocked-runtime-lock-no-process-launched",
+  "binary_sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+  "binary_verified_at": "2026-11-29T12:24:23.198588Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "matrix_summary": {
+    "pass": 12,
+    "fail": 6,
+    "warning": 4,
+    "counted_defects": 6
+  },
+  "runtime_attempts": [
+    {
+      "started_verify_at": "2026-11-29T12:18:58.554952Z",
+      "lock_timeout_at": "2026-11-29T12:23:58.975720Z",
+      "launched": false
+    },
+    {
+      "started_verify_at": "2026-11-29T12:24:23.198588Z",
+      "lock_timeout_at": "2026-11-29T12:27:23.246694Z",
+      "launched": false
+    }
+  ]
+}

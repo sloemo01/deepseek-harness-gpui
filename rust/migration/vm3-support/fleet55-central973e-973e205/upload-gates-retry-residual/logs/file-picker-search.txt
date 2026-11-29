@@ -1,0 +1,16 @@
+command: git grep -n -E prompt_for_paths\|pick_files\|bind_file_picker\|bindFilePicker\|FilePickerFace <candidate> -- rust/apps/dsh-gpui/src rust/crates/client/ui-conversation/src
+exit: 0
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:253:pub trait FilePickerFace: Send + Sync {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:723:    file_picker: Option<Arc<dyn FilePickerFace>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:1519:    pub fn bind_file_picker(&self, picker: Arc<dyn FilePickerFace>) -> impl FnOnce() {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:1535:    pub fn can_pick_files(&self) -> bool {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:1542:    pub fn pick_files(&self) -> bool {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119b/mod.rs:10:    ExecutableCommandClaim, ExecutablePickOutcome, FilePickerFace, GuardTier, InputNotice,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:214:    fn can_pick_files(&self) -> bool;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:215:    fn pick_files(&mut self);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:469:    pub fn can_pick_files(&self, session_id: &str) -> bool {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:477:            .is_some_and(|shell| shell.lock().expect("input shell poisoned").can_pick_files())
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:481:    pub fn pick_files(&self, session_id: &str) {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:492:            shell.lock().expect("input shell poisoned").pick_files();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:643:        fn can_pick_files(&self) -> bool {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:646:        fn pick_files(&mut self) {}

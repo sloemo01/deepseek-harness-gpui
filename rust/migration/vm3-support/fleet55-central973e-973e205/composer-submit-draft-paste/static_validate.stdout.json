@@ -1,0 +1,20 @@
+{
+  "checks": 14,
+  "ok": true,
+  "positions": {
+    "clear_previous_draft": 10803,
+    "command_preclear": 12136,
+    "command_remote_call": 12142,
+    "command_submit_call": 5066,
+    "composer_paste": 203,
+    "draft_insert": 174,
+    "draft_rev_zero": 18885,
+    "execute_command_line": 12129,
+    "install_session_runtime": 1785,
+    "ordinary_begin": 13441,
+    "ordinary_clear": 13515,
+    "ordinary_exact_equality": 13510,
+    "reset_session": 10732,
+    "select_workspace_session": 11938
+  }
+}

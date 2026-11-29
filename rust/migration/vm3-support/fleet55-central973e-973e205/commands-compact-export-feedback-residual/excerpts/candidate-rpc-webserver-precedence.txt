@@ -1,0 +1,44 @@
+181: pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request) -> Response {
+182:     // Oracle `/api` is one webserver prefix route whose exact Fetch routes and
+183:     // longer plugin prefixes win inside the webserver table. The Rust host keeps
+184:     // a native unary adapter for endpoints that have no webserver owner, but it
+185:     // must not shadow an explicitly registered plugin route such as
+186:     // `/api/bili-duty` or `/api/dsh-free-search-settings/describe`.
+187:     if state
+188:         .webserver()
+189:         .is_some_and(|webserver| webserver.has_named_route(request.uri().path()))
+190:     {
+191:         return crate::serve_webserver_route(state, request).await;
+192:     }
+193:     let (parts, body) = request.into_parts();
+194:     let uri = parts.uri.clone();
+195:     let content_type = parts
+196:         .headers
+197:         .get(header::CONTENT_TYPE)
+198:         .and_then(|value| value.to_str().ok());
+199:     // Oracle order: the webserver authorizes the route before its handler runs,
+200:     // so admission precedes every endpoint, media-type, and body check; denials
+201:     // carry `Cache-Control: no-store` and the oracle's reason-specific body.
+202:     let peer = match &state.remote.admission {
+203:         Some(admission) => admission.admit(&parts.headers, &parts.method, &parts.uri),
+204:         None => Err(Rejection::Unauthorized),
+205:     };
+206:     let no_store = [(header::CACHE_CONTROL, "no-store")];
+207:     let peer = match peer {
+208:         Ok(peer) => peer,
+209:         Err(Rejection::Unauthorized) => {
+210:             return (StatusCode::UNAUTHORIZED, no_store, "unauthorized").into_response();
+211:         }
+212:         Err(Rejection::Forbidden) => {
+213:             return (StatusCode::FORBIDDEN, no_store, "forbidden").into_response();
+214:         }
+215:         Err(Rejection::Unavailable) => {
+216:             return (
+217:                 StatusCode::SERVICE_UNAVAILABLE,
+218:                 no_store,
+219:                 "authentication unavailable",
+220:             )
+221:                 .into_response();
+222:         }
+223:     };
+224:     // Oracle order: the bridge refuses an over-cap Content-Length before the

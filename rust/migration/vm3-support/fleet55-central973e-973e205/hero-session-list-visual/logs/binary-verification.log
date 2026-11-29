@@ -1,0 +1,14 @@
+Manifest /Users/devin/dsh-fleet55-runtime/build-manifest.json
+candidate_commit=973e20525b92dc7cd03d9f693c4dac30531dc9eb (matches)
+built_at=2026-11-29T12:16:25.255056+00:00
+dsh path=/Users/devin/dsh-fleet55-runtime/dsh
+dsh sha256=df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b (matches)
+dsh mtime=2026-11-29T12:16:25.071842+00:00 size=60532864
+dsh-gpui path=/Users/devin/dsh-fleet55-runtime/dsh-gpui
+dsh-gpui sha256=4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a (matches)
+dsh-gpui mtime=2026-11-29T12:16:25.150272+00:00 size=60422256
+runtime launch=2026-11-29T12:24:48.288783Z
+runtime first screenshot=2026-11-29T12:25:00.013089Z
+runtime last screenshot=2026-11-29T12:25:09.128795Z
+runtime finished=2026-11-29T12:25:09.699081Z
+temp_removed=true

@@ -1,0 +1,6 @@
+observed_at=2026-11-29T12:21:44.364897Z
+lock_present=True
+owner_file=lane=memory-base-light
+pid=48601
+acquired=2026-11-29T12:20:13Z
+no lock acquisition attempted because another lane owns the serialized runtime lock; static oracle mismatches are decisive

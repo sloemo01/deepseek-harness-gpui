@@ -1,0 +1,27 @@
+{
+  "lock": "/tmp/dsh55-runtime-lock",
+  "observations": [
+    {
+      "label": "initial",
+      "at": "2026-11-29T12:21:15.231886Z",
+      "exists": true,
+      "entries": [
+        "owner",
+        "pid"
+      ],
+      "owner": "lane=memory-base-light\npid=48601\nacquired=2026-11-29T12:20:13Z",
+      "pid": "48601"
+    },
+    {
+      "label": "final",
+      "at": "2026-11-29T12:27:12.701147Z",
+      "exists": true,
+      "entries": [
+        "owner",
+        "pid"
+      ],
+      "owner": "lane=memory-payload-node-attribution\npid=37017\nacquired=2026-11-29T12:26:09Z",
+      "pid": "37017"
+    }
+  ]
+}

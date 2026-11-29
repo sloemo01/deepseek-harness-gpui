@@ -1,0 +1,55 @@
+# exact source: 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs
+  1728	                Some(false),
+  1729	                None,
+  1730	            )
+  1731	            .expect("retain offline session");
+  1732	        let session = reference.binding().expect("offline binding").session;
+  1733	        assert!(!session.snapshot().running);
+  1734	
+  1735	        apply_api_session_host_event(
+  1736	            &sessions,
+  1737	            "api-session/status",
+  1738	            &[json!(session_id.as_str()), json!(true)],
+  1739	        )
+  1740	        .expect("true status frame");
+  1741	        assert!(session.snapshot().running);
+  1742	
+  1743	        apply_api_session_host_event(
+  1744	            &sessions,
+  1745	            "api-session/status",
+  1746	            &[json!(session_id.as_str()), json!(false)],
+  1747	        )
+  1748	        .expect("false status frame");
+  1749	        assert!(!session.snapshot().running);
+  1750	
+  1751	        apply_api_session_host_event(
+  1752	            &sessions,
+  1753	            "api-session/status",
+  1754	            &[json!(session_id.as_str()), json!(true)],
+  1755	        )
+  1756	        .expect("subagent true status frame");
+  1757	        assert!(session.snapshot().running);
+  1758	        apply_api_session_host_event(
+  1759	            &sessions,
+  1760	            "api-session/removed",
+
+  1826	                    .ok_or_else(|| invalid("missing api-session/removed id"))?,
+  1827	            )
+  1828	            .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1829	            sessions.handle_session_removed(&session_id);
+  1830	        }
+  1831	        "api-session/status" => {
+  1832	            if args.len() != 2 {
+  1833	                return Err(invalid("api-session/status expects exactly two arguments"));
+  1834	            }
+  1835	            let session_id: SessionId = serde_json::from_value(args[0].clone())
+  1836	                .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1837	            let running = args[1]
+  1838	                .as_bool()
+  1839	                .ok_or_else(|| invalid("api-session/status running argument is not boolean"))?;
+  1840	            sessions.handle_session_status(&session_id, running);
+  1841	        }
+  1842	        "api-session/activity" => {
+  1843	            if args.len() != 2 {
+  1844	                return Err(invalid(
+  1845	                    "api-session/activity expects exactly two arguments",

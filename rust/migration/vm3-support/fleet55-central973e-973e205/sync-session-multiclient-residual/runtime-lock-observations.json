@@ -1,0 +1,52 @@
+{
+  "created_at": "2026-11-29T12:25:47Z",
+  "lock": "/tmp/dsh55-runtime-lock",
+  "policy": "atomic mkdir only; never steal/remove another lane owner; hold for entire measurement if acquired",
+  "probe": "run_runtime_locked.py queued with os.mkdir retry every 50 ms from approximately 2026-11-29T12:20:59Z until terminated before acquisition at approximately 2026-11-29T12:24:43Z",
+  "acquired": false,
+  "termination": "probe shell terminated before acquisition; post-kill owner was hero-session-list-visual pid=51928, not this lane; no runtime_validate child or temp runtime tree existed for this lane",
+  "observations": [
+    {
+      "time": "2026-11-29T12:17:04Z",
+      "owner": "bash-jobs-lifecycle-residual",
+      "pid": 40072,
+      "note": "initial inspection"
+    },
+    {
+      "time": "2026-11-29T12:20:13Z",
+      "owner": "memory-base-light",
+      "pid": 48601,
+      "note": "busy before probe launch"
+    },
+    {
+      "time": "2026-11-29T12:21:56Z",
+      "owner": "double-escape-cancel-residual",
+      "pid": 49249,
+      "note": "busy during probe"
+    },
+    {
+      "time": "2026-11-29T12:22:38Z",
+      "owner": "prompt-error-cancel-surface",
+      "pid": 42632,
+      "note": "busy during probe"
+    },
+    {
+      "time": "2026-11-29T12:23:09Z",
+      "owner": "stop-click-cancel-residual",
+      "pid": 60989,
+      "note": "busy during probe"
+    },
+    {
+      "time": "2026-11-29T12:23:46Z",
+      "owner": "workspace-relaunch-autoselect-rpc",
+      "pid": 77843,
+      "note": "busy during probe"
+    },
+    {
+      "time": "2026-11-29T12:24:42Z",
+      "owner": "hero-session-list-visual",
+      "pid": 51928,
+      "note": "busy when probe was stopped before acquisition"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "endpoint": "session/prompt",
+  "rpcId": "rwe55-prompt-1",
+  "started_at": "2026-11-29T12:40:27.166211Z",
+  "finished_at": "2026-11-29T12:40:27.166913Z",
+  "http_status": 200,
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"rwe55-prompt-1\",\"result\":{\"ok\":true,\"value\":{\"accepted\":true}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "rwe55-prompt-1",
+    "result": {
+      "ok": true,
+      "value": {
+        "accepted": true
+      }
+    }
+  }
+}

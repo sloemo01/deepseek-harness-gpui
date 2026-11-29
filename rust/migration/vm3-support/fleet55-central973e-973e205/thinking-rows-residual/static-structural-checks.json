@@ -1,0 +1,33 @@
+{
+  "all_expected_defect_shapes_present": true,
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "checks": {
+    "D1_browser_reasoning_block_has_no_status_or_running": true,
+    "D1_production_hardcodes_running_false": true,
+    "D1_projection_emits_reasoning_without_row_status": true,
+    "D1_row_reasoning_has_no_running_field": true,
+    "D1_running_capable_helper_has_no_gpui_shell_caller": true,
+    "D2_fixed_expanded_body_geometry": true,
+    "D2_reasoning_renderer_has_no_text_shimmer_call": true,
+    "D2_static_think_icon_no_hover_chevron": true,
+    "D2_summary_still_text_ellipsis_when_running": true,
+    "D3_nested_reasoning_key_is_plain_seq": true,
+    "D3_no_disclosure_reset_symbol_in_shell": true,
+    "D4_terminal_always_open_present": true,
+    "D5_divider_is_unconditional_static_alias": true,
+    "D5_no_tabular_numeric_feature_in_running_renderer": true,
+    "D5_running_renderer_has_no_text_shimmer": true,
+    "D5_running_renderer_plain_label": true,
+    "D6_clock_predicate_only_session_running": true,
+    "D6_no_paused_parameter_or_freeze": true,
+    "D7_direct_static_img_asset": true,
+    "D7_whale_rest_path_unused_outside_declaration": true,
+    "D8_flat_pipeline_policy_free_filter": true,
+    "D8_no_presentation_policy_in_gpui_shell": true,
+    "D8_settings_are_only_synced_to_settings_row": true,
+    "D9_shimmer_primitive_is_opacity_pulse": true,
+    "D9_turn_chevron_has_no_animation_transition": true
+  },
+  "generated_at": "2026-11-29T12:21:01.538852Z",
+  "notes": "Boolean true means the exact source shape supporting the matrix row was found; D4 true is the fixed always-open shape."
+}

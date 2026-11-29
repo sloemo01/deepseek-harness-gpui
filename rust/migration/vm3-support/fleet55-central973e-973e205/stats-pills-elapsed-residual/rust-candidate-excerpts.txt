@@ -1,0 +1,551 @@
+===== rust/apps/dsh-gpui/src/main.rs at 973e20525b92dc7cd03d9f693c4dac30531dc9eb =====
+--- lines 4485-4540
+4485:     _remote_connection_unsubscribers: Vec<Box<dyn Fn() + Send + Sync>>,
+4486:     connection_indicator: Option<ConnectionIndicatorState>,
+4487:     developer_tools: bool,
+4488:     session_log_upload: bool,
+4489:     action_cards_enabled: bool,
+4490:     sidebar_width: f32,
+4491:     sidebar_drag: Option<(f32, f32)>,
+4492:     right_split_drag: Option<(f32, f32)>,
+4493:     right_float_drag: Option<RightFloatDrag>,
+4494:     right_tab_drag: Option<RightTabDrag>,
+4495:     right_strip_scrolls: HashMap<String, ScrollHandle>,
+4496:     last_viewport: f32,
+4497:     composer: Entity<InputBar>,
+4498:     goal_strip: Entity<GoalStrip>,
+4499:     goal_projection: Rc<RefCell<Option<GoalProjection>>>,
+4500:     goal_projection_slot: Rc<RefCell<SlotSnapshot<GoalProjection>>>,
+4501:     goal_current_ref: Rc<RefCell<Option<GoalRef>>>,
+4502:     goal_running: Rc<Cell<bool>>,
+4503:     goal_session_id: Rc<RefCell<String>>,
+4504:     goal_activation_bus: Rc<GoalActivationBus>,
+4505:     goal_activation_source: goal_ui::GoalActivationSource,
+4506:     _goal_activation_subscription: Box<dyn FnOnce()>,
+4507:     composer_placeholder_mode: ComposerPlaceholderMode,
+4508:     composer_submitting: bool,
+4509:     composer_submit_gate: Rc<Cell<bool>>,
+4510:     composer_stats_open: ComposerStatsOpen,
+4511:     composer_stats_mode: PerformanceUsageMode,
+4512:     composer_stats_dispatch: StatsPillDispatch,
+4513:     composer_attachments: Vec<NativeComposerAttachment>,
+4514:     composer_attachment_view: Entity<AttachmentView>,
+4515:     composer_attachment_session: Option<String>,
+4516:     command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
+4517:     command_catalog_loading: BTreeSet<String>,
+4518:     skill_catalog: BTreeMap<String, Vec<NativeSkillEntry>>,
+4519:     skill_catalog_loading: BTreeSet<String>,
+4520:     command_menu_candidates: Rc<
+4521:         RefCell<
+4522:             Vec<(
+4523:                 NativeCommandDescriptor,
+4524:                 dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+4525:             )>,
+4526:         >,
+4527:     >,
+4528:     command_menu_highlight: usize,
+4529:     command_menu_dismissed: Option<(usize, String)>,
+4530:     reference_menu: Rc<RefCell<Option<NativeReferenceMenu>>>,
+4531:     reference_menu_highlight: usize,
+4532:     reference_menu_dismissed: Option<(usize, String)>,
+4533:     reference_menu_drilled: Option<(usize, String)>,
+4534:     reference_menu_generation: u64,
+4535:     context_meter: ContextMeterState,
+4536:     context_meter_dispatch: ContextMeterDispatch,
+4537:     running_clock_active: Cell<bool>,
+4538:     workspace_browser: Entity<WorkspaceBrowser>,
+4539:     workspace_picker: Option<Entity<WorkspacePicker>>,
+4540:     workspace_picker_subscription: Option<Subscription>,
+--- lines 7600-7665
+7600:             .and_then(Value::as_bool)
+7601:         {
+7602:             self.session_log_upload = enabled;
+7603:         }
+7604:         self.sync_account_onboarding(cx);
+7605:         if let Some(enabled) = self
+7606:             .setting("action-cards", "enabled")
+7607:             .and_then(Value::as_bool)
+7608:         {
+7609:             self.action_cards_enabled = enabled;
+7610:         }
+7611:         let revision = self
+7612:             .settings_values
+7613:             .get("agent-preset-registry")
+7614:             .and_then(|namespace| namespace.get("revision"))
+7615:             .and_then(Value::as_u64);
+7616:         self.agent_preset_form.set(PresetFormSnapshot {
+7617:             status: ConfigFormStatus::Ready,
+7618:             writable: self.settings_writable,
+7619:             revision,
+7620:         });
+7621:         self.reload_agent_preset_surfaces(cx);
+7622:         if previous_performance_mode != self.performance_usage_mode() {
+7623:             apply_stats_pill_gesture(
+7624:                 &mut self.composer_stats_open,
+7625:                 dsh_client_ui_chat::units::u115a::stats_pills::StatsPillGesture::CloseAll,
+7626:             );
+7627:         }
+7628:         self.sync_chat_preference_rows(cx);
+7629:     }
+7630: 
+7631:     fn setting(&self, ns: &str, key: &str) -> Option<&Value> {
+7632:         self.settings_values.get(ns)?.get("value")?.get(key)
+7633:     }
+7634: 
+7635:     fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+7636:         if event.keystroke.key == "escape"
+7637:             && self.composer_stats_open != ComposerStatsOpen::default()
+7638:         {
+7639:             self.composer_stats_open = ComposerStatsOpen::default();
+7640:             cx.notify();
+7641:         }
+7642:     }
+7643: 
+7644:     fn performance_usage_mode(&self) -> PerformanceUsageMode {
+7645:         match self
+7646:             .setting("ui-chat", "performanceUsage")
+7647:             .and_then(Value::as_str)
+7648:         {
+7649:             Some("compact") => PerformanceUsageMode::Compact,
+7650:             _ => PerformanceUsageMode::Detailed,
+7651:         }
+7652:     }
+7653: 
+7654:     /// Mirror the Chat-owned General settings rows from the authoritative Host
+7655:     /// section. GPUI is the desktop composition, so an absent transcript-mode
+7656:     /// preference uses Standard rather than the Web client's Detailed default.
+7657:     fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+7658:         let mode = TranscriptViewMode::parse_saved(
+7659:             self.setting("ui-chat", "transcriptView")
+7660:                 .and_then(Value::as_str),
+7661:             TranscriptViewMode::Standard,
+7662:         );
+7663:         let timing = self
+7664:             .setting("ui-chat", "collapseTiming")
+7665:             .and_then(Value::as_str)
+--- lines 9345-9405
+9345:     }
+9346: 
+9347:     fn shortcut_region(&self, window: &Window, cx: &App) -> ShortcutRegion {
+9348:         if self.terminal_focus.contains_focused(window, cx) {
+9349:             return ShortcutRegion::Terminal;
+9350:         }
+9351:         let composer_focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+9352:         if composer_focus.contains_focused(window, cx)
+9353:             || self.operation_focus.contains_focused(window, cx)
+9354:         {
+9355:             return ShortcutRegion::Editable;
+9356:         }
+9357:         ShortcutRegion::Page
+9358:     }
+9359: 
+9360:     fn shortcut_context(
+9361:         &self,
+9362:         source: ShortcutSource,
+9363:         window: &Window,
+9364:         cx: &App,
+9365:     ) -> ShortcutContext {
+9366:         ShortcutContext {
+9367:             source: Some(source),
+9368:             region: self.shortcut_region(window, cx),
+9369:             modal: self.shortcut_modal(cx),
+9370:             target: None,
+9371:         }
+9372:     }
+9373: 
+9374:     fn shortcut_key_down(
+9375:         &mut self,
+9376:         event: &KeyDownEvent,
+9377:         window: &mut Window,
+9378:         cx: &mut Context<Self>,
+9379:     ) {
+9380:         let identity = gpui_key_identity(&event.keystroke);
+9381:         if self.shortcut_recording_active
+9382:             || identity.code.is_empty()
+9383:             || identity.composition
+9384:             || identity.alt_graph
+9385:         {
+9386:             return;
+9387:         }
+9388:         if matches!(
+9389:             identity.code.as_str(),
+9390:             "ControlLeft"
+9391:                 | "ControlRight"
+9392:                 | "AltLeft"
+9393:                 | "AltRight"
+9394:                 | "ShiftLeft"
+9395:                 | "ShiftRight"
+9396:                 | "MetaLeft"
+9397:                 | "MetaRight"
+9398:         ) {
+9399:             return;
+9400:         }
+9401:         if !event.is_held {
+9402:             self.shortcut_held.insert(identity.code.clone());
+9403:         }
+9404:         let second_code = self
+9405:             .shortcut_held
+--- lines 9535-9595
+9535:         if self.shortcut_recording_acknowledge {
+9536:             self.shortcut_recording_acknowledge = false;
+9537:             self.shortcut_reference.update(cx, |reference, cx| {
+9538:                 reference.recording_acknowledged(true, window, cx);
+9539:             });
+9540:         }
+9541:         if self.shortcut_open_requested {
+9542:             self.shortcut_open_requested = false;
+9543:             self.open_shortcut_reference(window, cx);
+9544:         }
+9545:         let snapshot = shortcuts::snapshot(&self.shortcut_system.registry);
+9546:         let fingerprint = shortcuts::fingerprint(&snapshot, locale);
+9547:         if self.shortcut_projection != Some(fingerprint) {
+9548:             self.shortcut_projection = Some(fingerprint);
+9549:             self.shortcut_reference.update(cx, |reference, cx| {
+9550:                 reference.project(snapshot, locale, window, cx);
+9551:             });
+9552:         }
+9553:         let settlements = std::mem::take(&mut self.shortcut_settlements);
+9554:         for (write, result) in settlements {
+9555:             self.shortcut_reference.update(cx, |reference, cx| {
+9556:                 reference.settle(&write, result, window, cx);
+9557:             });
+9558:         }
+9559:     }
+9560: 
+9561:     fn escape_key_down(
+9562:         &mut self,
+9563:         event: &KeyDownEvent,
+9564:         window: &mut Window,
+9565:         cx: &mut Context<Self>,
+9566:     ) {
+9567:         if gpui_key_identity(&event.keystroke).code == "Escape" {
+9568:             self.close_drawer_surface(window, cx);
+9569:             cx.stop_propagation();
+9570:         }
+9571:     }
+9572: 
+9573:     fn begin_settings_open(&mut self, cx: &mut Context<Self>) {
+9574:         if !self.settings_state.open {
+9575:             self.settings_focus_pending = true;
+9576:             InputModality::set(cx, InputModality::Pointer);
+9577:         }
+9578:         self.settings_state.open();
+9579:     }
+9580: 
+9581:     fn open_settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+9582:         if !self.settings_state.open {
+9583:             self.settings_previous_focus = window.focused(cx);
+9584:         }
+9585:         self.begin_settings_open(cx);
+9586:     }
+9587: 
+9588:     fn close_settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+9589:         if self.settings_panel_focus.panel.contains_focused(window, cx) {
+9590:             if let Some(previous) = &self.settings_previous_focus {
+9591:                 previous.focus(window);
+9592:             } else {
+9593:                 window.blur();
+9594:             }
+9595:         }
+--- lines 18820-18860
+18820:                     false,
+18821:                     None,
+18822:                     false,
+18823:                     None,
+18824:                     false,
+18825:                     0,
+18826:                     false,
+18827:                     false,
+18828:                     false,
+18829:                     false,
+18830:                 ),
+18831:             }
+18832:         };
+18833:         let continuable_subagent = subagent
+18834:             .as_ref()
+18835:             .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+18836:         let stats: WindowStats = projections
+18837:             .session_stats
+18838:             .map(Into::into)
+18839:             .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+18840:         let activity = (!hero && session_present)
+18841:             .then(|| activity_pill_model(stats, performance_mode, locale))
+18842:             .flatten();
+18843:         let usage = (!hero && session_present)
+18844:             .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+18845:             .flatten();
+18846:         let placeholder_key = match self.composer_placeholder_mode {
+18847:             ComposerPlaceholderMode::Hero => "placeholder.hero",
+18848:             ComposerPlaceholderMode::Session => "placeholder.default",
+18849:         };
+18850:         let command_claim = if draft.starts_with('/') {
+18851:             self.runtime
+18852:                 .read(cx)
+18853:                 .active_session_id
+18854:                 .as_ref()
+18855:                 .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+18856:                 .and_then(|commands| {
+18857:                     commands.iter().find_map(|command| {
+18858:                         let input = command.input.as_ref()?;
+18859:                         let shown = if matches!(
+18860:                             command.name.as_str(),
+===== rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs at 973e20525b92dc7cd03d9f693c4dac30531dc9eb =====
+--- lines 190-240
+190:     }
+191: }
+192: 
+193: /// Browser-shell fallback over the same settled window rows the shell renders.
+194: /// Live rows are excluded because the oracle fold reads the settled legacy
+195: /// node window; durable whole-log values still come from `sessionStats`.
+196: pub fn derive_stats_from_browser_rows(rows: &[BrowserTranscriptRow]) -> WindowStats {
+197:     fn tool_wall_ms(call: &crate::browser::BrowserToolCall) -> u64 {
+198:         let mut total = 0u64;
+199:         if let (Some(result_time), Some(call_time)) = (call.result_time, call.call_time) {
+200:             total += nonnegative_ms(result_time - call_time);
+201:         }
+202:         for child in &call.sub_calls {
+203:             total += tool_wall_ms(child);
+204:         }
+205:         total
+206:     }
+207: 
+208:     let mut turns = BTreeSet::new();
+209:     let mut stats = WindowStats::default();
+210:     for row in rows {
+211:         match row {
+212:             BrowserTranscriptRow::Assistant(row) if row.status != "running" => {
+213:                 turns.insert(row.turn);
+214:                 stats.steps += 1;
+215:                 if let Some(timing) = row.timing {
+216:                     if let Some(start) = timing.step_start_time {
+217:                         stats.llm_ms += nonnegative_ms(timing.completed_time - start);
+218:                     }
+219:                     if let (Some(start), Some(first)) =
+220:                         (timing.step_start_time, timing.first_token_time)
+221:                     {
+222:                         stats.ttft_ms += nonnegative_ms(first - start);
+223:                         stats.ttft_steps += 1;
+224:                         if let Some(output_tokens) = usage_output_tokens(row.usage.as_ref()) {
+225:                             stats.decode_ms += nonnegative_ms(timing.completed_time - first);
+226:                             stats.decode_tokens += output_tokens;
+227:                         }
+228:                     }
+229:                 }
+230:             }
+231:             BrowserTranscriptRow::Tool(row) => {
+232:                 stats.tool_ms += tool_wall_ms(&row.call);
+233:             }
+234:             _ => {}
+235:         }
+236:     }
+237:     stats.turns = turns.len() as u64;
+238:     stats
+239: }
+240: 
+--- lines 550-575
+550:     pub activity: bool,
+551:     pub usage: bool,
+552: }
+553: 
+554: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+555: pub enum StatsPillGesture {
+556:     Toggle(StatId),
+557:     Close(StatId),
+558:     CloseAll,
+559: }
+560: 
+561: /// Shell reducer for click, outside-pointer, Escape, and mode transitions.
+562: pub fn apply_stats_pill_gesture(state: &mut ComposerStatsOpen, gesture: StatsPillGesture) {
+563:     match gesture {
+564:         StatsPillGesture::Toggle(stat) => {
+565:             let next = !match stat {
+566:                 StatId::Activity => state.activity,
+567:                 StatId::Usage => state.usage,
+568:             };
+569:             state.activity = false;
+570:             state.usage = false;
+571:             match stat {
+572:                 StatId::Activity => state.activity = next,
+573:                 StatId::Usage => state.usage = next,
+574:             }
+575:         }
+--- lines 695-715
+695:         .bg(p.specific_menu)
+696:         .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+697:         .text_size(px(12.0))
+698:         .line_height(px(18.0))
+699:         .text_color(p.alias_label_secondary)
+700:         .child(title)
+701:         .child(div().h(px(0.5)).mb(px(10.0)).bg(p.alias_border_l1))
+702:         .child(div().flex().flex_col().children(rows))
+703:         .on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx))
+704:         .into_any_element();
+705:     deferred(panel).into_any_element()
+706: }
+707: 
+708: fn pinned_stat_tooltip(
+709:     text: &str,
+710:     stat: StatId,
+711:     dispatch: &StatsPillDispatch,
+712:     cx: &App,
+713: ) -> AnyElement {
+714:     let palette = cx.theme().palette;
+715:     let close = dispatch.clone();
+--- lines 780-795
+780:             .focus_ring(cx)
+781:             .hover(move |style| {
+782:                 style
+783:                     .bg(p.alias_interactive_bg_hover)
+784:                     .text_color(p.alias_label_secondary)
+785:             })
+786:             .on_click(move |_, window, cx| click(StatsPillGesture::Toggle(stat), window, cx))
+787:             .on_key_down(move |event, window, cx| {
+788:                 if event.keystroke.key == "escape" {
+789:                     escape(StatsPillGesture::Close(stat), window, cx);
+790:                 }
+791:             });
+792:     } else {
+793:         pill = pill
+794:             .cursor_pointer()
+795:             .on_click(move |_, window, cx| pin(StatsPillGesture::Toggle(stat), window, cx));
+===== rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs at 973e20525b92dc7cd03d9f693c4dac30531dc9eb =====
+--- lines 315-335
+315:         } else {
+316:             palette.alias_label_tertiary
+317:         })
+318:         .when(state.open, |style| {
+319:             style.bg(palette.alias_interactive_bg_hover)
+320:         })
+321:         .text_size(px(metrics::TRIGGER_FONT_SIZE))
+322:         .line_height(px(metrics::TRIGGER_LINE_HEIGHT))
+323:         .whitespace_nowrap()
+324:         .on_click(move |_, window, cx| toggle(ContextMeterGesture::Toggle, window, cx))
+325:         .on_key_down(move |event, window, cx| {
+326:             if event.keystroke.key == "escape" {
+327:                 close(ContextMeterGesture::Close, window, cx);
+328:             }
+329:         })
+330:         .child(occupancy_ring(
+331:             occupancy.percent,
+332:             palette.alias_border_l3.into(),
+333:             palette.alias_label_tertiary.into(),
+334:         ))
+335:         .child(reading.clone());
+--- lines 470-490
+470:             .rounded(px(metrics::PANEL_RADIUS))
+471:             .border(px(0.5))
+472:             .border_color(palette.alias_border_l2)
+473:             .bg(palette.specific_menu)
+474:             .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))
+475:             .text_size(px(metrics::PANEL_FONT_SIZE))
+476:             .line_height(px(metrics::PANEL_LINE_HEIGHT))
+477:             .text_color(palette.alias_label_secondary)
+478:             .children(panel_children)
+479:             .on_mouse_down_out(move |_, window, cx| close(ContextMeterGesture::Close, window, cx));
+480:         root = root.child(deferred(panel));
+481:     }
+482:     Some(root.into_any_element())
+483: }
+484: 
+485: #[cfg(test)]
+486: mod tests {
+487:     use super::*;
+488: 
+489:     #[test]
+490:     fn occupancy_requires_numerator_and_capacity() {
+===== rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs at 973e20525b92dc7cd03d9f693c4dac30531dc9eb =====
+--- lines 1188-1205
+1188:             .min_h(px(22.0));
+1189:         if let Some(dock) = dock {
+1190:             dock_row = dock_row.child(dock);
+1191:         }
+1192:         if !facts.activity_expanded {
+1193:             let entity = cx.entity();
+1194:             let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+1195:                 let _ = entity.update(cx, |this, cx| {
+1196:                     match gesture {
+1197:                         ContextMeterGesture::Toggle => this.context_meter.toggle(),
+1198:                         ContextMeterGesture::Close => this.context_meter.close(),
+1199:                     }
+1200:                     cx.notify();
+1201:                 });
+1202:             });
+1203:             if let Some(meter) = render_context_meter(
+1204:                 &self.context_meter,
+1205:                 &language,
+===== rust/crates/client/ui-chat/src/units/u116b/controls.rs at 973e20525b92dc7cd03d9f693c4dac30531dc9eb =====
+--- lines 1-80
+1: //! Small native control adapters shared by this unit's rows.
+2: 
+3: use dsh_ui_prelude::gpui::prelude::*;
+4: use std::rc::Rc;
+5: 
+6: use dsh_ui_prelude::gpui::{
+7:     AnyElement, App, Div, ElementId, IntoElement, Render, SharedString, Stateful, Window, div, px,
+8: };
+9: use dsh_ui_prelude::{ActiveTheme, FluentBuilder, FocusRing};
+10: 
+11: /// Callback used by row-local disclosure and action controls.
+12: pub type RowCallback = Rc<dyn Fn(&mut Window, &mut App)>;
+13: 
+14: /// Keyboard- and pointer-operable row control. Enter and Space activate once;
+15: /// held key repeats do not, matching the browser button activation shape.
+16: pub fn action_control(
+17:     id: impl Into<ElementId>,
+18:     element: Div,
+19:     action: RowCallback,
+20:     cx: &App,
+21: ) -> Stateful<Div> {
+22:     let click = action.clone();
+23:     element
+24:         .id(id)
+25:         .focusable()
+26:         .tab_index(0)
+27:         .focus_ring(cx)
+28:         .cursor_pointer()
+29:         .on_click(move |_, window, cx| click(window, cx))
+30:         .on_key_down(move |event, window, cx| {
+31:             if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+32:                 cx.stop_propagation();
+33:                 action(window, cx);
+34:             }
+35:         })
+36: }
+37: 
+38: /// Non-interactive container used when a source row is explicitly not expandable.
+39: pub fn static_control(element: Div) -> Div {
+40:     element
+41: }
+42: 
+43: /// Compact product tooltip matching the shared primitive surface.
+44: pub struct TextTooltip(pub SharedString);
+45: 
+46: impl Render for TextTooltip {
+47:     fn render(
+48:         &mut self,
+49:         _: &mut Window,
+50:         cx: &mut dsh_ui_prelude::gpui::Context<Self>,
+51:     ) -> impl IntoElement {
+52:         let palette = cx.theme().palette;
+53:         div()
+54:             .rounded(px(8.0))
+55:             .max_w(px(360.0))
+56:             .px(px(8.0))
+57:             .py(px(4.0))
+58:             .text_size(px(12.0))
+59:             .bg(palette.alias_tooltip_bg)
+60:             .text_color(palette.alias_tooltip_label)
+61:             .child(self.0.clone())
+62:     }
+63: }
+64: 
+65: /// Attach a plain text tooltip whose copy is resolved when GPUI requests it.
+66: pub fn with_tooltip(element: Stateful<Div>, label: impl Into<SharedString>) -> Stateful<Div> {
+67:     let label = label.into();
+68:     element.tooltip(move |_, cx| cx.new(|_| TextTooltip(label.clone())).into())
+69: }
+70: 
+71: /// Render optional inline content without forcing callers to know GPUI's builder type.
+72: pub fn optional_children(element: Div, children: Vec<AnyElement>) -> Div {
+73:     element.when(!children.is_empty(), |element| element.children(children))
+74: }

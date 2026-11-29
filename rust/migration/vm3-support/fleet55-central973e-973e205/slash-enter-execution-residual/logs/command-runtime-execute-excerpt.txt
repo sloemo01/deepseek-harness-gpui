@@ -1,0 +1,88 @@
+   748	    /// A resolved command's lifecycle is logged: `command/run` is appended
+   749	    /// before the handler is invoked and `command/done` after settlement (a
+   750	    /// thrown or aborted handler settles as `kind: 'error'`). Admission
+   751	    /// misses (syntax or unknown name) log nothing. A `command/run` append
+   752	    /// failure fails the execution loud; a `command/done` append failure on
+   753	    /// the handler-failure path is contained so the handler's own error stays
+   754	    /// the reported failure.
+   755	    ///
+   756	    /// Returns `Ok(None)` when syntax or name does not resolve.
+   757	    pub async fn execute(
+   758	        &self,
+   759	        agent: Arc<dyn CommandAgent>,
+   760	        line: &str,
+   761	        submitted_attachments: &[CommandSubmitAttachment],
+   762	        signal: &AbortSignal,
+   763	    ) -> Result<Option<CommandExecution>, CommandExecuteError> {
+   764	        let Some(parsed) = parse_command(line) else {
+   765	            return Ok(None);
+   766	        };
+   767	        let scope = agent.scope_key();
+   768	        let preset = agent.preset_scope_key();
+   769	        let Some(command) = self.view(Some(&scope), preset.as_ref()).get(&parsed.name).cloned() else {
+   770	            return Ok(None);
+   771	        };
+   772	        if let Some(message) = signal.cancellation() {
+   773	            return Err(CommandExecuteError::aborted(message));
+   774	        }
+   775	        let command_id = self.mint_command_id();
+   776	        let log = agent.session_log();
+   777	        log.append_command_run(CommandRunEvent {
+   778	            command_id: command_id.clone(),
+   779	            name: parsed.name.clone(),
+   780	            args: match command.record_input {
+   781	                Some(false) => None,
+   782	                _ => Some(parsed.raw_input.clone()),
+   783	            },
+   784	            source: CommandSource::User,
+   785	        })
+   786	        .map_err(CommandExecuteError::log)?;
+   787	        let settle = |result: CommandResult| -> Result<CommandExecution, CommandExecuteError> {
+   788	            let (kind, text, source_event_seq) = match &result {
+   789	                CommandResult::Success {
+   790	                    text,
+   791	                    source_event_seq,
+   792	                } => (CommandDoneKind::Success, text.clone(), *source_event_seq),
+   793	                CommandResult::Error { text } => (CommandDoneKind::Error, Some(text.clone()), None),
+   794	            };
+   795	            log.append_command_done(CommandDoneEvent {
+   796	                command_id: command_id.clone(),
+   797	                kind,
+   798	                text,
+   799	                source_event_seq: match kind {
+   800	                    CommandDoneKind::Success => source_event_seq,
+   801	                    CommandDoneKind::Error => None,
+   802	                },
+   803	            })
+   804	            .map_err(CommandExecuteError::log)?;
+   805	            Ok(CommandExecution {
+   806	                command_id: command_id.clone(),
+   807	                result,
+   808	            })
+   809	        };
+   810	        let mut attachments: Vec<CommandAttachmentBlock> = Vec::new();
+   811	        if !submitted_attachments.is_empty() {
+   812	            let accepts = command
+   813	                .descriptor
+   814	                .input
+   815	                .as_ref()
+   816	                .and_then(|input| input.attachments)
+   817	                == Some(true);
+   818	            if !accepts {
+   819	                return settle(CommandResult::Error {
+   820	                    text: format!("/{} does not accept attachments", parsed.name),
+   821	                })
+   822	                .map(Some);
+   823	            }
+   824	            let store = {
+   825	                self.state
+   826	                    .read()
+   827	                    .expect("commands registry poisoned")
+   828	                    .attachment_store
+   829	                    .clone()
+   830	            };
+   831	            let Some(store) = store else {
+   832	                return settle(CommandResult::Error {
+   833	                    text: format!(
+   834	                        "/{}: attachments are unavailable because no attachment store is composed",
+   835	                        parsed.name

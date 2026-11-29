@@ -1,0 +1,151 @@
+{
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "files": {
+    "binary-verification.json": {
+      "sha256": "e65d1b63d943282292f2d199f4db8aaf59d89fc702d10dfaf2cdc9984651eba2",
+      "size": 712
+    },
+    "candidate-negative-grep.txt": {
+      "sha256": "0104d8456a3d810387e0aea12c41baa58034eccd58f8238e7687e4e9e31eb0e0",
+      "size": 334
+    },
+    "commands.txt": {
+      "sha256": "6178d404d525dadbff1d733b3ae573144d01b4146f44948a06b152c8e92c994a",
+      "size": 1304
+    },
+    "defects.json": {
+      "sha256": "bf78dc19894639bcbf3231e514b3f7173017a6afa0f3e1223915ba46f04630b4",
+      "size": 18624
+    },
+    "evidence.md": {
+      "sha256": "e5db825dbe542e1bf76b2e7d2f0f548af116f0c898b776fbc1402dc21f99150c",
+      "size": 10897
+    },
+    "exact-source-identity.json": {
+      "sha256": "e1e2d46902e16142ebd58e85f4888d74d81e4cb74ad6739751418697aab35c34",
+      "size": 3190
+    },
+    "extract_exact_sources.sh": {
+      "sha256": "1a37254c2eb25946ba64ff1cfe3b47695548e38d1d2dcda281ee06b7794d52e0",
+      "size": 4110
+    },
+    "find-window.swift": {
+      "sha256": "bacf32470e4ba270bb519e26be1f3d951c0b5212ae0bb337e10ae97436db1285",
+      "size": 734
+    },
+    "logs/dsh-gpui.stderr.log": {
+      "sha256": "8683cce8aa2cc782d455a76290eb2d0fb32bbdd712f52b76773bcbba911a69a1",
+      "size": 51
+    },
+    "logs/dsh-gpui.stdout.log": {
+      "sha256": "ebd30b00f65e51e770068056789251df119ed7142cd959c6c4b4deeb0abcd1b7",
+      "size": 83
+    },
+    "logs/runtime-actions.jsonl": {
+      "sha256": "3fe050f0364de0d3da889b188fe9111dda223c95f3765fe732abe6c5a783271a",
+      "size": 1989
+    },
+    "macgui.py": {
+      "sha256": "a52b022338f25909941d6645b89a493269e7379e55cdebdb79acff1faf839b71",
+      "size": 3508
+    },
+    "main-diff-fleet54-to-candidate.patch": {
+      "sha256": "3dd22ab985ceab2ccbe71c218ce37109c8a7214c08f7981dc1627af5b28b7034",
+      "size": 15911
+    },
+    "mechanical-comparison.json": {
+      "sha256": "ef218b1679e8d16e8e411859d2e75c2b884c626b4dabcbde742de1f26eb3db42",
+      "size": 7712
+    },
+    "oracle-attachment-excerpts.txt": {
+      "sha256": "b0ac392ca51824ef185eee67b051c3a878d91ac292f13da393713f9707f72613",
+      "size": 28245
+    },
+    "pass-fail-matrix.json": {
+      "sha256": "f5b608312a563340a7f368cb89d36b5115181eca8351c3ae1fdec0c5362f3b94",
+      "size": 5003
+    },
+    "run_runtime.py": {
+      "sha256": "04913f90dc88c3abe9abd745f9b660a6780eb1697b4ae087d294df467b11d583",
+      "size": 17964
+    },
+    "runtime-results-firstrun-drag-inconclusive.json": {
+      "sha256": "c9049c0e86db7fdf1073925e3c1c37aed436ab18d7cbee472eade4afebc43a69",
+      "size": 3644
+    },
+    "runtime-results.json": {
+      "sha256": "c9049c0e86db7fdf1073925e3c1c37aed436ab18d7cbee472eade4afebc43a69",
+      "size": 3644
+    },
+    "runtime-second-attempt.json": {
+      "sha256": "b242916bc54db2258c84bb14880412f67bb1298c84f0123ff0107e245acfbb2c",
+      "size": 950
+    },
+    "rust-file-upload-client-excerpt.txt": {
+      "sha256": "c9ccbf92e8f407fdc52fa02af74f1ace768aa28a685e75f7883c56ba2f02e706",
+      "size": 4623
+    },
+    "rust-input-bar-excerpt.txt": {
+      "sha256": "cc0906e67d7dfa142bc1c81bcabf7a9fa3d96ad1b33fdf608b99c7fa90d925f7",
+      "size": 6108
+    },
+    "rust-main-attachment-excerpt.txt": {
+      "sha256": "ede7f0e1c27e45a2cf1d6e79d99c2cc932fb3076375d18097ee6f5979232e697",
+      "size": 37848
+    },
+    "rust-service-queue-excerpt.txt": {
+      "sha256": "5035fde555171a20ce7cf767002a8a0146f87c67795675f4b4bf8befd262db3c",
+      "size": 6255
+    },
+    "rust-ui-attachment-excerpt.txt": {
+      "sha256": "e8a435294d47809119a2cd791f2c184807002a0e182ee01c8b45578265e4f1e3",
+      "size": 10106
+    },
+    "rust-upload-admission-excerpt.txt": {
+      "sha256": "05c87bc70462819bbd1fdfb3d77af1718fe88f49d7db85e7fd1cda97db85a052",
+      "size": 4506
+    },
+    "rust-upload-host-excerpt.txt": {
+      "sha256": "aaf9e9e09f5cff4f0e3142a82a33ed9d64839aebbeb151aa24e1e91035b12dd1",
+      "size": 3123
+    },
+    "screenshots/00-initial-hero.png": {
+      "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651",
+      "size": 78433
+    },
+    "screenshots/01-plus-slash-menu.png": {
+      "sha256": "d7e65a96d7079223ab6f2a9a3cec8f96d9d8daa72906f8e9b1ecf6978672251a",
+      "size": 114628
+    },
+    "screenshots/02-file-filtered-menu.png": {
+      "sha256": "acd195ba388340ad0d650925f679ae623836918e296ba68445bdbfe7ea56b2df",
+      "size": 76773
+    },
+    "screenshots/03-after-image-drop.png": {
+      "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651",
+      "size": 78433
+    },
+    "screenshots/07-after-pdf-drop.png": {
+      "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651",
+      "size": 78433
+    },
+    "screenshots/evidence-file-filter-empty.png": {
+      "sha256": "acd195ba388340ad0d650925f679ae623836918e296ba68445bdbfe7ea56b2df",
+      "size": 76773
+    },
+    "screenshots/evidence-menu-file-absent.png": {
+      "sha256": "d7e65a96d7079223ab6f2a9a3cec8f96d9d8daa72906f8e9b1ecf6978672251a",
+      "size": 114628
+    },
+    "seed-settings.json": {
+      "sha256": "2317dd36b45efd2b7ab88d3f1154785fcdc1716175a1b73c83eaf4fb0334c3fc",
+      "size": 577
+    },
+    "static_compare.py": {
+      "sha256": "b0bfabf6e9196acd544350ff25ab707fb10780a853dda0d3d18057ee11b49ec6",
+      "size": 6874
+    }
+  },
+  "generated_utc": "2026-11-29T12:45:30Z",
+  "lane": "attachment-picker-chips"
+}

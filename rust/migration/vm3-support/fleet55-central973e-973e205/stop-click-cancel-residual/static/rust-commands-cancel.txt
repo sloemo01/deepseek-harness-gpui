@@ -1,0 +1,16 @@
+# exact source: 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u002/commands.rs
+   846	                json!({ "sessionId": request.session_id }),
+   847	            ));
+   848	        };
+   849	        if has_api_session_subagent_owner(&agent.header()) {
+   850	            return Err(api_session_subagent_ownership_error(&request.session_id));
+   851	        }
+   852	        agent.cancel_user_keep_inbox().map_err(|reason| {
+   853	            RemoteError::new(
+   854	                "session/agent-busy",
+   855	                "prompt rejected",
+   856	                json!({ "reason": reason }),
+   857	            )
+   858	        })?;
+   859	        Ok(SessionCancelValue { accepted: true })
+   860	    }

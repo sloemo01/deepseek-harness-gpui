@@ -1,0 +1,41 @@
+8628:         window: &mut Window,
+8629:         cx: &mut Context<Self>,
+8630:     ) -> Option<SettingsOnboardingMount> {
+8631:         match id {
+8632:             "welcome-notice" => {
+8633:                 let controller = WelcomeNoticeStore::new(NativeWelcomeSettingsScope::new(
+8634:                     self.host_bridge.clone(),
+8635:                     self.host_events.clone(),
+8636:                 ));
+8637:                 let platform = Platform::current();
+8638:                 let fullscreen = window.is_fullscreen();
+8639:                 let shell = cx.weak_entity();
+8640:                 let entity = cx.new(|cx| {
+8641:                     WelcomeNotice::new(
+8642:                         controller,
+8643:                         WelcomeOverlay {
+8644:                             frame_overlay_top: px(desktop_shell::views::frame_overlay_top(
+8645:                                 platform, fullscreen,
+8646:                             )),
+8647:                             frame_chrome_top: px(desktop_shell::views::frame_chrome_top(
+8648:                                 platform, fullscreen,
+8649:                             )),
+8650:                             reduce_motion: false,
+8651:                         },
+8652:                         move |_, cx| {
+8653:                             let _ = shell.update(cx, |this, cx| {
+8654:                                 this.complete_settings_onboarding("welcome-notice", cx);
+8655:                             });
+8656:                         },
+8657:                         |error| {
+8658:                             eprintln!("dsh-gpui: preview notice acknowledgement failed: {error}")
+8659:                         },
+8660:                         window,
+8661:                         cx,
+8662:                     )
+8663:                 });
+8664:                 Some(SettingsOnboardingMount::Welcome { entity })
+8665:             }
+8666:             "deepseek-official" => {
+8667:                 let host = Rc::new(NativeCredentialOnboardingHost {
+8668:                     bridge: self.host_bridge.clone(),

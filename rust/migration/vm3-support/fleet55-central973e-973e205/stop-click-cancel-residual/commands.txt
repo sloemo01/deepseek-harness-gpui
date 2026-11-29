@@ -1,0 +1,33 @@
+# Exact validation commands/operations for fleet55 stop-click-cancel-residual
+# Rust candidate evidence used git show/git grep at exact commit 973e20525b92dc7cd03d9f693c4dac30531dc9eb only.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/stop-click-cancel-residual
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%Sm %N' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -e 973e20525b92dc7cd03d9f693c4dac30531dc9eb^{commit}
+git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/session.rs
+git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/manager.rs
+git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/wire.rs
+git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u002/commands.rs
+git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u002/live.rs
+git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/core/agent/src/live.rs
+git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs
+git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs
+git grep -n -E 'prompt_error|promptError|PromptErrorToastMachine|prompt_error_text' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps
+git grep -n -E 'api-session/status|handle_session_status' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src
+git grep -n -E 'handle_session_(added|removed|status|activity)' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src
+git grep -n -E 'API_SESSION_(STATUS|ADDED|REMOVED|ACTIVITY)' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+# oracle excerpts were read with git show <oracle-head>:path, not mutable working-tree bytes
+
+NVIDIA_NIM_API_KEY=<secret-injected-by-tool-not-written> python3 run-runtime.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log
+python3 generate-report.py
+# Runtime lock was exactly /tmp/dsh55-runtime-lock via atomic mkdir, held for the whole interaction, and removed after process-tree kill.

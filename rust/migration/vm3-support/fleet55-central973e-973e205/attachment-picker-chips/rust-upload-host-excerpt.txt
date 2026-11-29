@@ -1,0 +1,70 @@
+Exact candidate 973e20525b92dc7cd03d9f693c4dac30531dc9eb excerpt: rust/crates/client/file-upload/src/units/u167a/host.rs
+
+### agent/session-scoped receipt resolve bind retire lines 395-460
+   395	    /// Resolve one staged receipt for the receiving Agent's exact Session.
+   396	    pub fn resolve(
+   397	        &self,
+   398	        agent: &Arc<dyn AgentFacade>,
+   399	        receipt_id: &FileUploadReceiptId,
+   400	    ) -> Option<StagedAttachment> {
+   401	        self.staged_files
+   402	            .lock()
+   403	            .ok()?
+   404	            .get(&agent.session_key())?
+   405	            .get(receipt_id)
+   406	            .map(|upload| upload.attachment.clone())
+   407	    }
+   408	
+   409	    /// Bind receipts while one prompt enters an Agent inbox.  All receipts are
+   410	    /// validated before any binding mutates, matching the oracle's two-phase map.
+   411	    pub fn bind_prompt(
+   412	        &self,
+   413	        agent: &Arc<dyn AgentFacade>,
+   414	        receipt_ids: &[FileUploadReceiptId],
+   415	        request_id: impl Into<String>,
+   416	    ) -> RemoteResult<PromptFileBinding> {
+   417	        let request_id = request_id.into();
+   418	        let session_key = agent.session_key();
+   419	        let mut all = self
+   420	            .staged_files
+   421	            .lock()
+   422	            .map_err(|_| RemoteError::internal("file upload staged state is poisoned"))?;
+   423	        let staged = all.get_mut(&session_key);
+   424	        let mut bound = Vec::with_capacity(receipt_ids.len());
+   425	        for receipt_id in receipt_ids {
+   426	            let upload = staged
+   427	                .as_ref()
+   428	                .and_then(|staged| staged.get(receipt_id))
+   429	                .ok_or_else(file_not_staged)?;
+   430	            bound.push((receipt_id.clone(), upload.request_id.clone()));
+   431	        }
+   432	        if let Some(staged) = staged {
+   433	            for (receipt_id, _) in &bound {
+   434	                if let Some(upload) = staged.get_mut(receipt_id) {
+   435	                    upload.request_id = Some(request_id.clone());
+   436	                }
+   437	            }
+   438	        }
+   439	        drop(all);
+   440	        Ok(PromptFileBinding {
+   441	            staged_files: self.staged_files.clone(),
+   442	            session_key,
+   443	            bound,
+   444	            settled: false,
+   445	        })
+   446	    }
+   447	
+   448	    /// Retire every receipt accepted by one removed queue occurrence.
+   449	    pub fn retire_prompt(&self, agent: &Arc<dyn AgentFacade>, request_id: &str) {
+   450	        self.retire(&agent.session_key(), request_id);
+   451	    }
+   452	
+   453	    /// Observation hook for a `user/message` Session event.  Numeric or absent
+   454	    /// rpc identities must be passed as `None`; only strings retire receipts.
+   455	    pub fn observe_user_message_source(&self, session_key: &SessionKey, rpc_id: Option<&str>) {
+   456	        if let Some(request_id) = rpc_id {
+   457	            self.retire(session_key, request_id);
+   458	        }
+   459	    }
+   460	
+

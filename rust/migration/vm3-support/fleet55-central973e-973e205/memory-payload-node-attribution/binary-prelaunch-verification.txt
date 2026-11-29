@@ -1,0 +1,7 @@
+verification_at=2026-11-29T12:17:49Z
+manifest_candidate=973e20525b92dc7cd03d9f693c4dac30531dc9eb
+manifest_built_at=2026-11-29T12:16:25.255056+00:00
+df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b  /Users/devin/dsh-fleet55-runtime/dsh
+4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a  /Users/devin/dsh-fleet55-runtime/dsh-gpui
+/Users/devin/dsh-fleet55-runtime/dsh size=60532864 mtime=2026-11-29T04:16:25-0800
+/Users/devin/dsh-fleet55-runtime/dsh-gpui size=60422256 mtime=2026-11-29T04:16:25-0800

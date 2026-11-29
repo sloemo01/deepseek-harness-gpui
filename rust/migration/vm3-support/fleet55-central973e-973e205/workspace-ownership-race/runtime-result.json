@@ -1,0 +1,588 @@
+{
+  "artifacts": {},
+  "binary_verification": {
+    "binary": "dsh",
+    "built_at": "2026-11-29T12:16:25.255056+00:00",
+    "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "commit_matches": true,
+    "manifest_path": "/Users/devin/dsh-fleet55-runtime/build-manifest.json",
+    "manifest_sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+    "manifest_size": 60532864,
+    "mtime_epoch": 1795954585.0718417,
+    "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+    "sha256_matches": true,
+    "size": 60532864,
+    "size_matches": true,
+    "verified_at": "2026-11-29T12:18:25Z"
+  },
+  "calls": [
+    {
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-64f34697a546bcbc\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795954951\",\"agentPreset\":\"standard\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "wo-held-1795954951"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:34Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-f1c8b4945c7637d6\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795954951\",\"agentPreset\":\"standard\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "wo-held-1795954951"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:34Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-b259a83988290938\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795954951\",\"agentPreset\":\"standard\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "wo-held-1795954951"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:34Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-4fd9d41cf922bdf1\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795954951\",\"agentPreset\":\"standard\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "wo-held-1795954951"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:34Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-dca0ee14134d12c9\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795954951\",\"agentPreset\":\"standard\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "wo-held-1795954951"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:34Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-b15f152f43d28d08\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795954951\",\"agentPreset\":\"standard\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "wo-held-1795954951"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:34Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-bdada0b8077be0b6\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795954951\",\"agentPreset\":\"standard\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "wo-held-1795954951"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:34Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-6123659f452ead18\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795954951\",\"agentPreset\":\"standard\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "wo-held-1795954951"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:34Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-0c5f27ddbfb98ac7\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795954951\",\"agentPreset\":\"standard\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "wo-held-1795954951"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:34Z"
+    },
+    {
+      "endpoint": "session/create",
+      "host": "host-b",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-1052467d543c2b88\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"session-2ef631c6-3279-49c0-b34a-58d4ad445a08\",\"agentPreset\":\"standard\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "session-2ef631c6-3279-49c0-b34a-58d4ad445a08"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:36Z"
+    },
+    {
+      "endpoint": "session/rename",
+      "host": "host-b",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-49036353474f3b35\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/unavailable\",\"message\":\"session \\\"wo-held-1795954951\\\" is already owned by an active write handle\",\"details\":{}}}}",
+      "result": {
+        "error": {
+          "code": "session/unavailable",
+          "details": {},
+          "message": "session \"wo-held-1795954951\" is already owned by an active write handle"
+        },
+        "ok": false
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:36Z"
+    },
+    {
+      "endpoint": "session/rename",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-f53da026794ff225\",\"result\":{\"ok\":true,\"value\":{\"title\":\"owner rename\",\"seq\":3}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "seq": 3,
+          "title": "owner rename"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:36Z"
+    },
+    {
+      "endpoint": "session/create",
+      "host": "host-c",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-9fe10273179bbeda\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795954951\",\"agentPreset\":\"standard\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "wo-held-1795954951"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:38Z"
+    },
+    {
+      "endpoint": "session/events",
+      "host": "host-c",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-b758236763628063\",\"result\":{\"ok\":true,\"value\":{\"records\":[{\"event\":{\"type\":\"permission/preset\",\"seq\":0,\"time\":1795954954682,\"data\":{\"preset\":\"workspace-write\"}}},{\"event\":{\"type\":\"sandbox/mode\",\"seq\":1,\"time\":1795954954682,\"data\":{\"mode\":\"workspace-write\"}}},{\"event\":{\"type\":\"approval/policy\",\"seq\":2,\"time\":1795954954682,\"data\":{\"policy\":\"ask\"}}},{\"event\":{\"type\":\"session/title\",\"seq\":3,\"time\":1795954956592,\"data\":{\"title\":\"owner rename\",\"messageSeqs\":[],\"source\":{\"kind\":\"user\"}}}}]}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "records": [
+            {
+              "event": {
+                "data": {
+                  "preset": "workspace-write"
+                },
+                "seq": 0,
+                "time": 1795954954682,
+                "type": "permission/preset"
+              }
+            },
+            {
+              "event": {
+                "data": {
+                  "mode": "workspace-write"
+                },
+                "seq": 1,
+                "time": 1795954954682,
+                "type": "sandbox/mode"
+              }
+            },
+            {
+              "event": {
+                "data": {
+                  "policy": "ask"
+                },
+                "seq": 2,
+                "time": 1795954954682,
+                "type": "approval/policy"
+              }
+            },
+            {
+              "event": {
+                "data": {
+                  "messageSeqs": [],
+                  "source": {
+                    "kind": "user"
+                  },
+                  "title": "owner rename"
+                },
+                "seq": 3,
+                "time": 1795954956592,
+                "type": "session/title"
+              }
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:38Z"
+    },
+    {
+      "endpoint": "session/list",
+      "host": "host-c",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-9dcabd115878b437\",\"result\":{\"ok\":true,\"value\":{\"items\":[{\"agentAvailable\":true,\"sessionId\":\"wo-held-1795954951\",\"updatedAt\":1795954956592,\"running\":false,\"blank\":true,\"cwd\":\"/private/tmp/dsh55-workspace-ownership-race-runtime/work\",\"projections\":{\"kind\":\"sequenced\",\"asOfSeq\":3,\"values\":{\"agentPreset\":\"standard\",\"modelSelection\":{\"lastUsed\":null,\"next\":null},\"permissions\":{\"currentValue\":\"workspace-write\"},\"sessionListMetadata\":{\"blank\":true,\"lastPromptAt\":null},\"title\":\"owner rename\",\"tokenUsage\":{\"uncachedInputTokens\":0,\"outputTokens\":0,\"cacheReadTokens\":0,\"cacheWriteTokens\":0},\"workingDirectory\":\"/private/tmp/dsh55-workspace-ownership-race-runtime/work\"}}},{\"agentAvailable\":false,\"sessionId\":\"session-2ef631c6-3279-49c0-b34a-58d4ad445a08\",\"updatedAt\":1795954956577,\"running\":false,\"blank\":true,\"cwd\":\"/private/tmp/dsh55-workspace-ownership-race-runtime/work\",\"projections\":{\"kind\":\"sequenced\",\"asOfSeq\":2,\"values\":{\"agentPreset\":\"standard\",\"modelSelection\":{\"lastUsed\":null,\"next\":null},\"permissions\":{\"currentValue\":\"workspace-write\"},\"sessionListMetadata\":{\"blank\":true,\"lastPromptAt\":null},\"title\":null,\"tokenUsage\":{\"uncachedInputTokens\":0,\"outputTokens\":0,\"cacheReadTokens\":0,\"cacheWriteTokens\":0},\"workingDirectory\":\"/private/tmp/dsh55-workspace-ownership-race-runtime/work\"}}}]}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "items": [
+            {
+              "agentAvailable": true,
+              "blank": true,
+              "cwd": "/private/tmp/dsh55-workspace-ownership-race-runtime/work",
+              "projections": {
+                "asOfSeq": 3,
+                "kind": "sequenced",
+                "values": {
+                  "agentPreset": "standard",
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "permissions": {
+                    "currentValue": "workspace-write"
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "title": "owner rename",
+                  "tokenUsage": {
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0,
+                    "outputTokens": 0,
+                    "uncachedInputTokens": 0
+                  },
+                  "workingDirectory": "/private/tmp/dsh55-workspace-ownership-race-runtime/work"
+                }
+              },
+              "running": false,
+              "sessionId": "wo-held-1795954951",
+              "updatedAt": 1795954956592
+            },
+            {
+              "agentAvailable": false,
+              "blank": true,
+              "cwd": "/private/tmp/dsh55-workspace-ownership-race-runtime/work",
+              "projections": {
+                "asOfSeq": 2,
+                "kind": "sequenced",
+                "values": {
+                  "agentPreset": "standard",
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "permissions": {
+                    "currentValue": "workspace-write"
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "title": null,
+                  "tokenUsage": {
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0,
+                    "outputTokens": 0,
+                    "uncachedInputTokens": 0
+                  },
+                  "workingDirectory": "/private/tmp/dsh55-workspace-ownership-race-runtime/work"
+                }
+              },
+              "running": false,
+              "sessionId": "session-2ef631c6-3279-49c0-b34a-58d4ad445a08",
+              "updatedAt": 1795954956577
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T12:22:38Z"
+    }
+  ],
+  "checks": {
+    "cross_process_create_assessment": {
+      "error_code": null,
+      "is_error": false,
+      "minted_replacement_expected": true,
+      "returned_session_id": "session-2ef631c6-3279-49c0-b34a-58d4ad445a08",
+      "reused_held_session": false
+    },
+    "cross_process_create_while_writer_held": {
+      "agentPreset": "standard",
+      "sessionId": "session-2ef631c6-3279-49c0-b34a-58d4ad445a08"
+    },
+    "cross_process_rename_assessment": {
+      "error_code": "session/unavailable",
+      "oracle_expected_error_code": "session/writer-held",
+      "succeeded": false
+    },
+    "cross_process_rename_while_writer_held": {
+      "__remote_error__": {
+        "code": "session/unavailable",
+        "details": {},
+        "message": "session \"wo-held-1795954951\" is already owned by an active write handle"
+      }
+    },
+    "events_after_relaunch": {
+      "records": [
+        {
+          "event": {
+            "data": {
+              "preset": "workspace-write"
+            },
+            "seq": 0,
+            "time": 1795954954682,
+            "type": "permission/preset"
+          }
+        },
+        {
+          "event": {
+            "data": {
+              "mode": "workspace-write"
+            },
+            "seq": 1,
+            "time": 1795954954682,
+            "type": "sandbox/mode"
+          }
+        },
+        {
+          "event": {
+            "data": {
+              "policy": "ask"
+            },
+            "seq": 2,
+            "time": 1795954954682,
+            "type": "approval/policy"
+          }
+        },
+        {
+          "event": {
+            "data": {
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              },
+              "title": "owner rename"
+            },
+            "seq": 3,
+            "time": 1795954956592,
+            "type": "session/title"
+          }
+        }
+      ]
+    },
+    "events_assessment": {
+      "cross_process_rename_occurrences": 0,
+      "owner_rename_occurrences": 1,
+      "turn_start_occurrences": 0
+    },
+    "host_a_killed_at": "2026-11-29T12:22:36Z",
+    "initial_create": {
+      "agentPreset": "standard",
+      "sessionId": "wo-held-1795954951"
+    },
+    "launch_a": {
+      "launched_at": "2026-11-29T12:22:31Z",
+      "ready_at": "2026-11-29T12:22:34Z",
+      "url": "http://127.0.0.1:49990"
+    },
+    "launch_b": {
+      "launched_at": "2026-11-29T12:22:34Z",
+      "ready_at": "2026-11-29T12:22:36Z",
+      "url": "http://127.0.0.1:50000"
+    },
+    "launch_c": {
+      "launched_at": "2026-11-29T12:22:36Z",
+      "ready_at": "2026-11-29T12:22:38Z",
+      "url": "http://127.0.0.1:50004"
+    },
+    "owner_rename": {
+      "seq": 3,
+      "title": "owner rename"
+    },
+    "relaunch_create_prior_blank": {
+      "agentPreset": "standard",
+      "sessionId": "wo-held-1795954951"
+    },
+    "relaunch_reclaim_assessment": {
+      "error_code": null,
+      "is_error": false,
+      "returned_session_id": "wo-held-1795954951",
+      "reused_prior_blank": true
+    },
+    "same_process_concurrent_create": {
+      "all_initial_id": true,
+      "distinct_ids": [
+        "wo-held-1795954951"
+      ],
+      "errors": [],
+      "ids": [
+        "wo-held-1795954951",
+        "wo-held-1795954951",
+        "wo-held-1795954951",
+        "wo-held-1795954951",
+        "wo-held-1795954951",
+        "wo-held-1795954951",
+        "wo-held-1795954951",
+        "wo-held-1795954951"
+      ],
+      "response_count": 8
+    },
+    "session_files_while_owned": [
+      {
+        "path": "--private-tmp-dsh55-workspace-ownership-race-runtime-work--/session-2ef631c6-3279-49c0-b34a-58d4ad445a08/session.v4.jsonl.zstd",
+        "size": 343
+      },
+      {
+        "path": "--private-tmp-dsh55-workspace-ownership-race-runtime-work--/session-2ef631c6-3279-49c0-b34a-58d4ad445a08/session.lock",
+        "size": 0
+      },
+      {
+        "path": "--private-tmp-dsh55-workspace-ownership-race-runtime-work--/wo-held-1795954951/session.v4.jsonl.zstd",
+        "size": 444
+      },
+      {
+        "path": "--private-tmp-dsh55-workspace-ownership-race-runtime-work--/wo-held-1795954951/session.lock",
+        "size": 0
+      }
+    ],
+    "session_list_after_relaunch": {
+      "items": [
+        {
+          "agentAvailable": true,
+          "blank": true,
+          "cwd": "/private/tmp/dsh55-workspace-ownership-race-runtime/work",
+          "projections": {
+            "asOfSeq": 3,
+            "kind": "sequenced",
+            "values": {
+              "agentPreset": "standard",
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "permissions": {
+                "currentValue": "workspace-write"
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "title": "owner rename",
+              "tokenUsage": {
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0,
+                "outputTokens": 0,
+                "uncachedInputTokens": 0
+              },
+              "workingDirectory": "/private/tmp/dsh55-workspace-ownership-race-runtime/work"
+            }
+          },
+          "running": false,
+          "sessionId": "wo-held-1795954951",
+          "updatedAt": 1795954956592
+        },
+        {
+          "agentAvailable": false,
+          "blank": true,
+          "cwd": "/private/tmp/dsh55-workspace-ownership-race-runtime/work",
+          "projections": {
+            "asOfSeq": 2,
+            "kind": "sequenced",
+            "values": {
+              "agentPreset": "standard",
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "permissions": {
+                "currentValue": "workspace-write"
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "title": null,
+              "tokenUsage": {
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0,
+                "outputTokens": 0,
+                "uncachedInputTokens": 0
+              },
+              "workingDirectory": "/private/tmp/dsh55-workspace-ownership-race-runtime/work"
+            }
+          },
+          "running": false,
+          "sessionId": "session-2ef631c6-3279-49c0-b34a-58d4ad445a08",
+          "updatedAt": 1795954956577
+        }
+      ]
+    },
+    "session_list_assessment": {
+      "held_occurrences": 1,
+      "ids_containing_suffix": [
+        "wo-held-1795954951"
+      ]
+    }
+  },
+  "errors": [],
+  "finished_at": "2026-11-29T12:22:38Z",
+  "runtime_lock": {
+    "acquired": true,
+    "checked_at": "2026-11-29T12:22:31Z",
+    "owner_observed_or_written": "lane=workspace-ownership-race\npid=47716\nacquired=2026-11-29T12:22:31Z\n",
+    "path": "/tmp/dsh55-runtime-lock",
+    "waited_seconds": 245.38304901123047
+  },
+  "started_at": "2026-11-29T12:18:25Z",
+  "status": "completed"
+}

@@ -1,0 +1,161 @@
+{
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_files": [
+    {
+      "path": "packages/fs/tool-fs-search/src/index.ts",
+      "sha256": "5193d396dcc769e5e79b5a9a3bdbd81a6709df6988d7e3fffa020add75b401b5",
+      "bytes": 7604
+    },
+    {
+      "path": "packages/fs/tool-fs-search/src/glob.ts",
+      "sha256": "374a95e8005f2dd15dcfd7b39838a918c7c3c78067299799594376e1b356c9d2",
+      "bytes": 18314
+    },
+    {
+      "path": "packages/fs/tool-fs-search/src/grep.ts",
+      "sha256": "c0407eeb7d550c9b63d579ab7ace86768b70597ed1734ec6f33f30c3813527e5",
+      "bytes": 16921
+    },
+    {
+      "path": "packages/fs/tool-fs-search/src/search-core.ts",
+      "sha256": "61b2711ecd5ee9cc07f7d851dbea6b28001fc2266148ffa7f46c3f70940765f8",
+      "bytes": 18145
+    },
+    {
+      "path": "packages/util/ripgrep/src/index.ts",
+      "sha256": "d913ed68b9dd77a4c7308510bfc9b87a810d34c1793225337a9fcfaded00e2bb",
+      "bytes": 4420
+    },
+    {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "sha256": "9ae322a5771cac6f5badad9b66d02b157543659858df630bfb0fb4236ad4667e",
+      "bytes": 36142
+    },
+    {
+      "path": "packages/core/tool-executor-native/src/index.ts",
+      "sha256": "a4a1094d63e6580b6255a05c466d1391ff17156fe3a9debc404e4b057c5a0881",
+      "bytes": 1423
+    },
+    {
+      "path": "packages/session/working-directory/src/index.ts",
+      "sha256": "784c40add692e01f83ea3d520a974ffecf5819fb900c97cf2adcb1c008ae6054",
+      "bytes": 12042
+    },
+    {
+      "path": "packages/experimental/worktree/src/archive.ts",
+      "sha256": "d7b163ef50235f148ef83118cdc704c1ee00f218894f74f9b6acf3ba71ebf6bd",
+      "bytes": 12726
+    },
+    {
+      "path": "packages/client/ui-primitives/src/SearchBlock.tsx",
+      "sha256": "c4ba2eb4c5a7ed086cd8ae0d2f03e52b9e80d7dddfc4866ba07a8219162bffca",
+      "bytes": 11311
+    }
+  ],
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "generated_at": "2026-11-29T12:22:41.503057Z",
+  "lane_relevant_file_comparison": [
+    {
+      "path": "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs",
+      "fleet54_blob": "071b0beaf00a7d29a86fc021cf8fe7856546860f",
+      "candidate_blob": "071b0beaf00a7d29a86fc021cf8fe7856546860f",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/client/ui-tool/src/units/u127a/render.rs",
+      "fleet54_blob": "8404ff2b6bb341f859d0077da33a8e22e4cbf93e",
+      "candidate_blob": "8404ff2b6bb341f859d0077da33a8e22e4cbf93e",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/client/ui-tool/src/units/u127a/cards.rs",
+      "fleet54_blob": "f76c2a1e617f1fbacaa08d06a2d1231bfa0c32f6",
+      "candidate_blob": "f76c2a1e617f1fbacaa08d06a2d1231bfa0c32f6",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/client/ui-tool/src/units/u127a/assembly.rs",
+      "fleet54_blob": "a9a6ea55af0629fdbdf1a06a409c2f8b13be7310",
+      "candidate_blob": "095eefffe2e5087b6c9212a4e26bfdccfe6ed0f4",
+      "status": "changed"
+    },
+    {
+      "path": "rust/crates/client/ui-tool/src/units/u127b/cards.rs",
+      "fleet54_blob": "fac520b523a6c3317226fc3d45f445a97db8e94b",
+      "candidate_blob": "fac520b523a6c3317226fc3d45f445a97db8e94b",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/client/ui-tool/src/units/u127d/rows.rs",
+      "fleet54_blob": "b6162603209cc755f1feca893e5905a01ecdc18a",
+      "candidate_blob": "b6162603209cc755f1feca893e5905a01ecdc18a",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/core/tools/src/units/u022a/js_mirror.rs",
+      "fleet54_blob": "8aa82fb88fca020b1e3113b00d0467c0b8fa6b2d",
+      "candidate_blob": "8aa82fb88fca020b1e3113b00d0467c0b8fa6b2d",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "fleet54_blob": "54c746ff45311e2ea0d4e1385c83c83dd10d91a8",
+      "candidate_blob": "54c746ff45311e2ea0d4e1385c83c83dd10d91a8",
+      "status": "same"
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet54_blob": "59b7b43c678bae0e00a693ad51a2b95bd452bc44",
+      "candidate_blob": "590bd2b88cae5052115cab179a56dd4e4ded67b9",
+      "status": "changed"
+    },
+    {
+      "path": "rust/crates/session/working-directory/src/units/u030c/service.rs",
+      "fleet54_blob": "7f28005ca24b1ee04ea4405f5af4606e76723aad",
+      "candidate_blob": "7f28005ca24b1ee04ea4405f5af4606e76723aad",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "fleet54_blob": "2307406065f3c67cf7d2aed4ed15ab0b96faaa41",
+      "candidate_blob": "2307406065f3c67cf7d2aed4ed15ab0b96faaa41",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+      "fleet54_blob": "98fbe2b386c7f07d91a2304f1412169eece7fb67",
+      "candidate_blob": "98fbe2b386c7f07d91a2304f1412169eece7fb67",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs",
+      "fleet54_blob": "537129127a5c78b5f43a40808021286872fd3ab0",
+      "candidate_blob": "537129127a5c78b5f43a40808021286872fd3ab0",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/core/tools/src/units/u022b/pipeline.rs",
+      "fleet54_blob": "68bd60e5fa7cf8b1e4b2df02fb8e4a513a06cd97",
+      "candidate_blob": "68bd60e5fa7cf8b1e4b2df02fb8e4a513a06cd97",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/core/tool-executor-native/src/units/u024a/mod.rs",
+      "fleet54_blob": "dc328fd34526ae0fbfb555960a3826f2b4ffd0dc",
+      "candidate_blob": "dc328fd34526ae0fbfb555960a3826f2b4ffd0dc",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/core/tools/src/units/u022a/mod.rs",
+      "fleet54_blob": "fce939b3c17d68548419ad6584c8d078be431bec",
+      "candidate_blob": "fce939b3c17d68548419ad6584c8d078be431bec",
+      "status": "same"
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "fleet54_blob": "ff5e4dc050d96842acc34d8d171497e39ce09329",
+      "candidate_blob": "ff5e4dc050d96842acc34d8d171497e39ce09329",
+      "status": "same"
+    }
+  ]
+}

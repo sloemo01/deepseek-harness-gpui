@@ -1,0 +1,57 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "status": "fail",
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "fleet54_baseline_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/bash-jobs-lifecycle-residual",
+  "generated_at": "2026-11-29T12:30:45.058581Z",
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "binary_verification": {
+    "manifest_match": true,
+    "dsh_sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+    "dsh_gpui_sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a"
+  },
+  "defect_count": 12,
+  "defect_ids": [
+    "HEADLESS-PROFILE-TOOLS-ABSENT",
+    "JOBS-OWNER-REGISTRY-CAPTURE",
+    "BASH-SCHEMA-BACKGROUND",
+    "BASH-BG-ACK-TEXT",
+    "BASH-CWD-PROJECTION",
+    "BASH-ENV-BUILTINS",
+    "BASH-SPILL-LOSS",
+    "JOBS-OUTPUT-CONCURRENCY",
+    "JOBS-WAITER-LEAK",
+    "JOBS-ERROR-IDENTITY",
+    "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+    "PROC-KILL-ESCALATION"
+  ],
+  "classifications": {
+    "HEADLESS-PROFILE-TOOLS-ABSENT": "residual",
+    "JOBS-OWNER-REGISTRY-CAPTURE": "residual-newly-identified",
+    "BASH-SCHEMA-BACKGROUND": "residual",
+    "BASH-BG-ACK-TEXT": "residual",
+    "BASH-CWD-PROJECTION": "residual",
+    "BASH-ENV-BUILTINS": "residual",
+    "BASH-SPILL-LOSS": "residual",
+    "JOBS-OUTPUT-CONCURRENCY": "residual",
+    "JOBS-WAITER-LEAK": "residual",
+    "JOBS-ERROR-IDENTITY": "residual",
+    "JOBS-COMPLETION-BUSY-CLASSIFICATION": "residual",
+    "PROC-KILL-ESCALATION": "residual"
+  },
+  "runtime": {
+    "headless_production": "failed tool admission: durable request/header lacked tools and zero tool events; final output honestly reported bash unavailable",
+    "desktop_controlled": "passed tool admission (41 tools including bash/job_output/job_list/job_kill), but both run_in_background bash calls failed JOB_OWNER_NOT_LIVE; no jobs/output/wait/kill/notices/process tree were created",
+    "gpui": "not separately launched; lane scope used exact dsh headless and desktop-host runtime probes rather than GUI pixel validation",
+    "foreground_desktop_admission_probe": "not run: after the completed lifecycle probe the cooperative lock had been taken by another lane, and this lane refused to steal it"
+  },
+  "matrix_file": "matrix.json",
+  "evidence_file": "evidence.md",
+  "matrix_rows": 20,
+  "validation_only": true,
+  "product_source_modified": false,
+  "commits_or_pushes": 0,
+  "summary": "Fail: 12 counted background-jobs lifecycle defects at exact candidate 973e2052. Controlled desktop-host runtime admits bash/jobs tools but both background bash starts fail JOB_OWNER_NOT_LIVE, preventing output/wait/kill/notice/process-tree lifecycle. Production headless still has no model-visible tools. Schema/ack/cwd/env/spill/concurrency/wait/error/completion/termination residual mechanisms remain exact-source confirmed and mostly byte-unchanged from fleet54."
+}

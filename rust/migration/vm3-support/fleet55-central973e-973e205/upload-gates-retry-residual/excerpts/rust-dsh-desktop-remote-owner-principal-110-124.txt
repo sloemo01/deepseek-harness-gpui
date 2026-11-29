@@ -1,0 +1,15 @@
+110:        let cancellation_task = tokio::spawn(async move {
+111:            invocation.cancelled().await;
+112:            cancellation.cancel("Host RPC invocation was cancelled");
+113:        });
+114:        let peer = PeerScope::with_id(
+115:            peer_id,
+116:            Principal {
+117:                kind: PrincipalKind::Owner,
+118:                id: None,
+119:            },
+120:            Interactions::Answer,
+121:            CancelToken::new(),
+122:        );
+123:        let result = self
+124:            .gateway

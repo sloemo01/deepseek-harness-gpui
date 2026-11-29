@@ -1,0 +1,12 @@
+{
+  "checked_at": "2026-11-29T12:23:28.707556Z",
+  "decision": "runtime GUI/app probe not launched; lock directory is owned by another lane and this lane never steals it",
+  "entries": [
+    "owner"
+  ],
+  "owner_raw_utf8": "lane=stop-click-cancel-residual\npid=60989\nacquired_at=2026-11-29T12:23:09.939727Z\n",
+  "path": "/tmp/dsh55-runtime-lock",
+  "pid_process_alive": true,
+  "pid_raw_utf8": "60989\n",
+  "present": true
+}

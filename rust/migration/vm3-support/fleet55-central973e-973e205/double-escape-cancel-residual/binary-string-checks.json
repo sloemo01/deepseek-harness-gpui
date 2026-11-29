@@ -1,0 +1,17 @@
+{
+  "built_at": "2026-11-29T12:16:25.255056+00:00",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "checked_at": "2026-11-29T12:22:45.053896Z",
+  "contains_double_escape_doc": false,
+  "contains_dsh_gpui_stop_trace": false,
+  "contains_response_stop": false,
+  "manifest_mtime": "2026-11-29T12:16:25.150272+00:00",
+  "manifest_sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+  "manifest_size": 60422256,
+  "mtime_epoch": 1795954585.150272,
+  "path": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+  "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+  "sha256_matches": true,
+  "size": 60422256,
+  "size_matches": true
+}

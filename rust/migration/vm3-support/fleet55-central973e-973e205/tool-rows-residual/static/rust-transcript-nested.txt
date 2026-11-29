@@ -1,0 +1,84 @@
+   449	fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: usize) {
+   450	    let flattened_result_text = call
+   451	        .result_content
+   452	        .iter()
+   453	        .map(|part| {
+   454	            part.get("text")
+   455	                .and_then(serde_json::Value::as_str)
+   456	                .map(str::to_owned)
+   457	                .unwrap_or_else(|| compact_json(part))
+   458	        })
+   459	        .collect::<Vec<_>>()
+   460	        .join("\n");
+   461	    let result_text = if flattened_result_text.is_empty() {
+   462	        call.error
+   463	            .as_ref()
+   464	            .map(|error| format!("{}: {}", error.name, error.code))
+   465	            .unwrap_or_default()
+   466	    } else {
+   467	        flattened_result_text
+   468	    };
+   469	    let mut metadata = serde_json::Map::new();
+   470	    if let Some(seq) = call.result_seq {
+   471	        metadata.insert("resultSeq".into(), seq.into());
+   472	    }
+   473	    if let Some(time) = call.result_time {
+   474	        metadata.insert("resultTime".into(), time.into());
+   475	    }
+   476	    if let Some(error) = &call.error {
+   477	        metadata.insert(
+   478	            "error".into(),
+   479	            serde_json::json!({"name": error.name, "code": error.code, "reason": error.reason}),
+   480	        );
+   481	    }
+   482	    if let Some(meta) = &call.meta {
+   483	        metadata.insert("meta".into(), meta.clone());
+   484	    }
+   485	    let metadata = if metadata.is_empty() {
+   486	        None
+   487	    } else {
+   488	        Some(compact_json(&serde_json::Value::Object(metadata)))
+   489	    };
+   490	    rows(Row::Tool {
+   491	        seq: browser_seq(call.result_seq.unwrap_or(call.time)),
+   492	        call_id: call.call_id.clone(),
+   493	        name: call.name.clone(),
+   494	        phase: call.phase.clone(),
+   495	        depth,
+   496	        args_raw: call.args_raw.clone(),
+   497	        result_text,
+   498	        result_content: call.result_content.clone(),
+   499	        is_error: call.is_error,
+   500	        metadata,
+   501	    });
+   502	    if let Some((seq, data)) = browser_tool_question_reply(call) {
+   503	        rows(Row::QuestionReply {
+   504	            seq,
+   505	            data: Box::new(data),
+   506	        });
+   507	    }
+   508	    for child in &call.sub_calls {
+   509	        push_browser_tool(rows, child, depth + 1);
+   510	    }
+   511	}
+   512	
+   513	fn browser_tool_question_reply(call: &BrowserToolCall) -> Option<(u64, QuestionReplyData)> {
+   514	    let head = call.call.as_ref()?;
+   515	    if head.name != "ask_user_question" || call.is_error {
+   516	        return None;
+   517	    }
+   518	    let [content] = call.result_content.as_slice() else {
+   519	        return None;
+   520	    };
+   521	    if content["type"] != "text" {
+   522	        return None;
+   523	    }
+   524	    let questions = call_questions(&serde_json::from_str(&head.args_raw).ok()?)?;
+   525	    let data = settled_reply_data(
+   526	        &questions,
+   527	        content["text"].as_str()?,
+   528	        &call.call_id,
+   529	        call.result_time? as u64,
+   530	    )?;
+   531	    Some((browser_seq(call.result_seq?), data))
+   532	}

@@ -1,0 +1,97 @@
+[
+  {
+    "check": "manifest candidate exact",
+    "evidence": "candidate_match=True built_at=2026-11-29T12:16:25.255056+00:00",
+    "result": "pass"
+  },
+  {
+    "check": "binary sha256/size freshness",
+    "evidence": "both exact hashes/sizes match; see runtime-summary.json binaries and binary-sha256.txt",
+    "result": "pass"
+  },
+  {
+    "check": "runtime serialization lock discipline",
+    "evidence": "logs/lock-owner.txt acquired=2026-11-29T12:50:32.862629Z; lock_released_at=2026-11-29T12:51:36.020989Z",
+    "result": "pass"
+  },
+  {
+    "check": "dsh --version exact oracle output",
+    "evidence": "exit=0 stdout exactly 0.2.3-alpha.2\\n stderr empty at 2026-11-29T12:50:32.927855Z",
+    "result": "pass"
+  },
+  {
+    "check": "dsh -V exact oracle output",
+    "evidence": "exit=0 stdout exactly 0.2.3-alpha.2\\n stderr empty",
+    "result": "pass"
+  },
+  {
+    "check": "profile-shorthand launcher-position --version",
+    "evidence": "argv custom --version exits 0 with exact launcher version",
+    "result": "pass"
+  },
+  {
+    "check": "--version does not load project .env",
+    "evidence": "project cwd containing conflicting .env still exits 0 with exact launcher version",
+    "result": "pass"
+  },
+  {
+    "check": "GPUI launch/no crash/backend ready",
+    "evidence": "launched 2026-11-29T12:50:32.940537Z; backend Ready 2026-11-29T12:50:35.061545Z; panic=False; alive until controlled termination",
+    "result": "pass"
+  },
+  {
+    "check": "window geometry",
+    "evidence": "1280x820 at x=160 y=190; window-2268 captures",
+    "result": "pass"
+  },
+  {
+    "check": "clean boot/first observable paint",
+    "evidence": "screenshots/00a-03 paint the hero without black frames/panic; separate modal-presence failure is RSVP-005",
+    "result": "pass"
+  },
+  {
+    "check": "preview modal presence/mount",
+    "evidence": "RSVP-005: all 04w captures through 45s lack mask/dialog; hero says No sessions yet",
+    "result": "fail"
+  },
+  {
+    "check": "preview modal atomicity/compositing",
+    "evidence": "RSVP-005: modal never composited, so atomic modal layer requirement is not met",
+    "result": "fail"
+  },
+  {
+    "check": "preview copy exactness in source",
+    "evidence": "static-analysis.json copy_compare exact literal matches",
+    "result": "pass-static"
+  },
+  {
+    "check": "preview modal initial content completeness",
+    "evidence": "RSVP-001 latent residual; byte-identical layout/copy to fleet54 clipping implementation, currently masked by RSVP-005",
+    "result": "fail"
+  },
+  {
+    "check": "implicit dismissal blocked (Escape/backdrop)",
+    "evidence": "RSVP-005: no modal exists to test; positive dismissal requirement cannot be satisfied",
+    "result": "fail"
+  },
+  {
+    "check": "keyboard containment/inert underlay",
+    "evidence": "RSVP-002 exact static residual: zero shell WelcomeNotice.is_visible uses and shortcut_modal omits welcome",
+    "result": "fail"
+  },
+  {
+    "check": "positive acknowledgement/dismissal path",
+    "evidence": "RSVP-005: Continue never appears; click probe cannot acknowledge",
+    "result": "fail"
+  },
+  {
+    "check": "reduced-motion modal behavior",
+    "evidence": "RSVP-003 exact static residual: reduce_motion:false hardcoded",
+    "result": "fail"
+  },
+  {
+    "check": "runtime cleanup",
+    "evidence": "runtime_state_removed=True; controlled final exit -15 after evidence collection",
+    "result": "pass"
+  }
+]

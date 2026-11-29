@@ -1,0 +1,31 @@
+-- packages/client/ui-chat/src/client/chat/AssistantMarkdown.module.css:1-30 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+     1	/* Assistant flow body: full-width narration (figma 16/28 scaled 0.875 → 14/24
+     2	   with the markdown token ladder), block gap 16. The Settings font-size
+     3	   preference rides the body-published axis: size follows
+     4	   --dsh-content-font-size and the line height keeps the 10px leading via the
+     5	   shared px delta. IconActions sit below the body with an explicit 16px top
+     6	   margin (figma 43:32997) — separate from the body's internal gap so the
+     7	   footer spacing stays fixed when the body is a single block. */
+     8	
+     9	.root {
+    10	  display: flex;
+    11	  flex-direction: column;
+    12	  font-size: var(--dsh-content-font-size, 14px);
+    13	  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+    14	  color: var(--dsw-alias-label-primary);
+    15	}
+    16	
+    17	.body {
+    18	  --dsh-assistant-block-gap: 16px;
+    19	  display: flex;
+    20	  flex-direction: column;
+    21	  gap: var(--dsh-assistant-block-gap);
+    22	}
+    23	
+    24	/* A step-group reasoning part (its Chat seat carries data-chat-group-part)
+    25	   holds only reasoning rows, which are process rows: they sit 4px apart, like
+    26	   rows of different steps. */
+    27	:global([data-chat-group-part="reasoning"]) .body {
+    28	  --dsh-assistant-block-gap: 4px;
+    29	}
+    30	

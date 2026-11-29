@@ -1,0 +1,19 @@
+# Exact command/operation log (timestamps UTC)
+
+2026-11-29T12:16Z  ls -la /Users/devin/dsh-fleet55-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50
+2026-11-29T12:16Z  cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+2026-11-29T12:17Z  find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/commands-compact-export-feedback-residual -maxdepth 2 -type f -print
+2026-11-29T12:17Z  cat fleet54/.../result.json; sed -n '1,260p' fleet54/.../evidence.md
+2026-11-29T12:18Z  git -C /Users/devin/repos/deepseek-harness-gpui grep -n <patterns> 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/**
+2026-11-29T12:18Z  python3 exact-commit extraction snippets using: git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path>
+2026-11-29T12:21Z  python3 collect_static.py  (artifact-local; exact commands embedded in static-analysis.json)
+2026-11-29T12:21Z  python3 binary verification hashing /Users/devin/dsh-fleet55-runtime/dsh and dsh-gpui with hashlib.sha256; wrote binary-verification.json
+2026-11-29T12:23Z  python3 -m py_compile validate_runtime.py
+2026-11-29T12:23Z  nohup ./run_when_lock_free.sh > runner.out 2>&1 &  (atomic mkdir /tmp/dsh55-runtime-lock waiter; never steals an existing lock)
+2026-11-29T12:24Z  grep/sed oracle files under /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+2026-11-29T12:26Z  inspected current fleet55 sibling host stderr only as launch diagnostics; no conclusions copied
+2026-11-29T12:29Z  python3 collect_static.py  (regenerated after adding native export client excerpt)
+
+No cargo build, dependency install, broad test suite, product-source edit, branch switch, commit, push, or PR was performed. Runtime launch/probe commands will be appended by validate_runtime.py artifacts when the serialized lock is acquired.
+2026-11-29T12:32Z validate_runtime.py under atomic lock /tmp/dsh55-runtime-lock (pid 24603); runtime completed rc2 because status fail; artifacts cef55-*.json, runtime-*.json, host logs
+2026-11-29T12:33Z python3 finalize.py generated defects.json pass-fail-matrix.json result.json evidence.md

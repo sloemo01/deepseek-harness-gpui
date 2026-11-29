@@ -1,0 +1,334 @@
+## CommandsPlugin factories exact
+  1188	        let prompt = ctx
+  1189	            .get::<SystemPrompt>("systemPrompt")
+  1190	            .ok_or_else(|| anyhow!("tools requires the systemPrompt service"))?;
+  1191	        let registry = ToolRegistry::with_scope_graph(prompt.scope_graph());
+  1192	        ctx.provide("tools", Arc::new(registry.clone()))?;
+  1193	        // Captured legacy-JS tool registrations commit into this exact native
+  1194	        // registry, just as the oracle's `ctx.tools.register` commits inside
+  1195	        // plugin apply. The mirror owns no per-invocation state after settlement.
+  1196	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> =
+  1197	            dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new(
+  1198	                registry,
+  1199	            );
+  1200	        ctx.provide(
+  1201	            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+  1202	            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+  1203	        )?;
+  1204	        Ok(())
+  1205	    }
+  1206	}
+  1207	
+  1208	struct CommandsPlugin {
+  1209	    runtime: Arc<CommandRuntime>,
+  1210	}
+  1211	
+  1212	#[async_trait]
+  1213	impl Plugin for CommandsPlugin {
+  1214	    fn name(&self) -> &'static str {
+  1215	        "commands"
+  1216	    }
+  1217	
+  1218	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  1219	        ctx.provide("commands", self.runtime.clone())?;
+  1220	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+  1221	            CommandRuntimeMirror::new(self.runtime.clone());
+  1222	        ctx.provide(
+  1223	            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+  1224	            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+  1225	        )?;
+  1226	        Ok(())
+  1227	    }
+  1228	}
+  1229	
+  1230	struct CommandsFactory;
+  1231	
+  1232	impl NativeFactory for CommandsFactory {
+  1233	    fn required_services(&self) -> &[String] {
+  1234	        &[]
+  1235	    }
+  1236	
+  1237	    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+  1238	        Ok(Arc::new(CommandsPlugin {
+  1239	            runtime: Arc::new(CommandRuntime::new()),
+  1240	        }))
+  1241	    }
+  1242	}
+  1243	
+  1244	/// Native execution plugin for the mounting scope, ported from
+  1245	/// `packages/core/tool-executor-native`. The oracle `apply` selects the native
+  1246	/// executor on the `tools` service; the Rust `ToolRegistry` owns execution
+  1247	/// through `execution_pipeline` directly, so the scope-selection indirection
+  1248	/// has no slot to reproduce. The plugin still requires `tools` so activation
+  1249	/// ordering matches the oracle inject contract, and verifies the service is
+  1250	/// the canonical registry before mounting.
+  1251	struct NativeToolExecutorPlugin;
+  1252	
+  1253	#[async_trait]
+  1254	impl Plugin for NativeToolExecutorPlugin {
+  1255	    fn name(&self) -> &'static str {
+  1256	        "native-tool-executor"
+  1257	    }
+  1258	
+  1259	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  1260	        let registry = ctx
+  1261	            .get::<ToolRegistry>("tools")
+  1262	            .ok_or_else(|| anyhow!("native-tool-executor requires the tools service"))?;
+  1263	        if let Some(approval) = ctx.get::<UserApprovalService>("approval") {
+  1264	            registry.set_approval(Some(Arc::new(ToolPipelineApprovalService::new(approval))));
+  1265	            let registry = registry.clone();
+## Backend options/constructor and serving
+  1828	
+  1829	/// Explicit backend-composition choices that the oracle exposes as Workspace
+  1830	/// controller and directory-picker configuration.
+  1831	pub struct BrowserBackendOptions {
+  1832	    pub documents_directory: Option<String>,
+  1833	    pub documents_lookup_timeout: Duration,
+  1834	    pub directory_picker: DirectoryPickerBackendKind,
+  1835	    pub legacy_tools: Option<LegacyToolingConfig>,
+  1836	    pub profile_tooling: Option<ProfileTooling>,
+  1837	    pub command_runtime: Option<Arc<CommandRuntime>>,
+  1838	    pub profile_settings: Option<(
+  1839	        &'static [&'static str],
+  1840	        Arc<dyn settings_controller::SettingsFormsPort>,
+  1841	    )>,
+  1842	    /// Compose the standalone Web profile's persistent manager. Desktop Hosts
+  1843	    /// set this false and inject the booted profile's manager instead.
+  1844	    pub compose_plugin_manager: bool,
+  1845	    /// Deployment cap matching the oracle workspace-files `maxEntries` config.
+  1846	    pub workspace_file_max_entries: usize,
+  1847	}
+  1848	
+  1849	impl Default for BrowserBackendOptions {
+  1850	    fn default() -> Self {
+  1851	        Self {
+  1852	            documents_directory: None,
+  1853	            documents_lookup_timeout: Duration::from_secs(10),
+  1854	            directory_picker: DirectoryPickerBackendKind::Browse,
+  1855	            legacy_tools: None,
+  1856	            profile_tooling: None,
+  1857	            command_runtime: None,
+  1858	            profile_settings: None,
+  1859	            compose_plugin_manager: true,
+  1860	            workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+  1861	        }
+  1862	    }
+  1863	}
+  1864	
+  1865	pub struct ProfileTooling {
+  1866	    pub tools: Arc<ToolRegistry>,
+  1867	    pub presets: Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>,
+  1868	    pub agents: dsh_core_agent::LiveAgentRegistry,
+  1869	}
+  1870	
+  1871	struct LiveSlashCommandAgent {
+  1872	    agent: Arc<dsh_core_agent::Agent>,
+  1873	    preset: Option<ScopeKey>,
+  1874	}
+  1875	
+  1876	impl CommandAgent for LiveSlashCommandAgent {
+  1877	    fn scope_key(&self) -> ScopeKey {
+  1878	        ScopeKey::new(self.agent.id().as_str())
+  1879	    }
+  1880	
+  1881	    fn preset_scope_key(&self) -> Option<ScopeKey> {
+  1882	        self.preset.clone()
+  1883	    }
+  1884	
+  1885	    fn session_log(&self) -> Arc<dyn CommandSessionLog> {
+  1886	        Arc::new(LiveSlashCommandLog(self.agent.session()))
+  1887	    }
+  1888	}
+  1889	
+  1890	struct LiveSlashCommandLog(LiveSession);
+  1891	
+  1892	impl LiveSlashCommandLog {
+  1893	    fn append(&self, kind: &str, event: impl serde::Serialize) -> Result<(), CommandLogError> {
+  1894	        self.0
+  1895	            .append(SessionEventInput {
+  1896	                kind: kind.to_owned(),
+  1897	                data: serde_json::to_value(event).map_err(|error| CommandLogError(error.to_string()))?,
+  1898	                surface_op: None,
+  1899	                source_event_seqs: None,
+  1900	                ignorable: None,
+  1901	                time: None,
+  1902	            })
+  1903	            .map(|_| ())
+  1904	            .map_err(|error| CommandLogError(error.to_string()))
+  1905	    }
+  2738	            workspace_mutations: Mutex::new(()),
+  2739	            directory_picker,
+  2740	            documents_directory: options.documents_directory,
+  2741	            documents_lookup_timeout: options.documents_lookup_timeout,
+  2742	            workspace_file_max_entries: options.workspace_file_max_entries,
+  2743	            projections,
+  2744	            permissions: SyncMutex::new(None),
+  2745	            projection_tokens: SyncMutex::new(HashMap::new()),
+  2746	            projection_session_ids,
+  2747	            session_create_lock: AsyncMutex::new(()),
+  2748	            command_serving: SyncMutex::new(None),
+  2749	            skills: crate::skills::BrowserSkills::new()?,
+  2750	            command_runtime: options
+  2751	                .command_runtime
+  2752	                .or(profile_commands)
+  2753	                .unwrap_or_default(),
+  2754	            plugin_manager: SyncMutex::new(plugin_manager),
+  2755	            agent_host,
+  2756	            agent_presets: live_presets,
+  2757	            profile_llm,
+  2758	            default_model,
+  2759	            default_model_service,
+  2760	            model_registry,
+  2761	            session_event_objects: SyncMutex::new(HashMap::new()),
+  2762	            reading: SessionStatusService::new(),
+  2763	            feedback_mutations: AsyncMutex::new(()),
+  2764	            account,
+  2765	            settings,
+  2766	            profile_settings: options.profile_settings,
+  2767	            shortcuts,
+  2768	            credentials,
+  2769	            home,
+  2770	            cwd,
+  2771	            _builtin_tool_registrations: builtin_tool_registrations,
+  2772	            _legacy_runtime: legacy_runtime,
+  2773	            _title_plane: title_plane,
+  2774	        });
+  2775	        backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+  2776	        let weak = Arc::downgrade(&backend);
+  2777	        backend.agent_host.live_registry().observe_lifecycle(move |agent, edge| {
+  2778	            if edge == dsh_core_agent::AgentLifecycleEdge::Created
+  2779	                && let Some(backend) = weak.upgrade()
+  2780	            {
+  2781	                backend.observe_live_session(agent.session());
+  2782	            }
+  2783	        });
+  2784	        Ok(backend)
+  2785	    }
+  2786	
+  2787	    /// Install the production Session command-plane serving adapter. When a
+  2788	    /// full command plane is present it owns the oracle command semantics;
+  2789	    /// otherwise this backend still executes prompt and cancel through the
+  2790	    /// directly composed live agent host while fork, attachment, and queued
+  2791	    /// update operations fail loudly rather than fabricating those writes.
+  2792	    pub fn install_command_serving(&self, serving: Arc<SessionCommandServing>) {
+  2793	        *self.command_serving.lock().expect("poisoned") = Some(serving);
+  2794	    }
+  2795	
+  2796	    /// Bind the authoritative profile plugin manager before dispatcher
+  2797	    /// composition. Replacing the cell is bounded to one Arc and is intended for
+  2798	    /// the desktop Host, whose booted Cordis profile owns the real manager.
+  2799	    pub fn install_plugin_manager(&self, manager: Arc<PluginManager>) {
+  2800	        *self.plugin_manager.lock().expect("poisoned") = Some(manager);
+  2801	    }
+  2802	
+  2803	    fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
+  2804	        self.plugin_manager.lock().expect("poisoned").clone()
+  2805	    }
+  2806	
+  2807	    /// Oracle `pluginInventory/list`: project the manager's live Loader-derived
+  2808	    /// rows on every call. No inventory cache is retained by this backend.
+  2809	    async fn plugin_inventory_list(&self) -> Result<Value, RemoteFailure> {
+  2810	        let manager = self.plugin_manager().ok_or_else(|| {
+  2811	            failure(
+  2812	                "plugin-inventory/unavailable",
+  2813	                "plugin inventory is unavailable",
+  2814	            )
+  2815	        })?;
+  2816	        let entries = manager
+  2817	            .inventory_entries()
+  2818	            .into_iter()
+  2819	            .map(
+  2820	                |row| dsh_host_plugin_inventory::units::u008c::PluginInventoryEntry {
+  2821	                    entry_id: dsh_host_plugin_inventory::units::u008c::plugin_entry_id(
+  2822	                        row.entry_id,
+  2823	                    ),
+  2824	                    module_name: row.module_name,
+  2825	                    meta: row.meta,
+  2826	                    enabled: row.enabled,
+  2827	                    fiber_phase: inventory_fiber_phase(row.fiber_phase),
+  2828	                    diagnostic: row.diagnostic,
+  2829	                },
+  2830	            )
+  2831	            .collect();
+  2832	        encode(
+  2833	            dsh_host_plugin_inventory::units::u008c::PluginInventorySnapshot {
+  2834	                management_available: Some(true),
+  2835	                entries,
+  2836	                agent_presets: None,
+  2837	            },
+  2838	        )
+  2839	    }
+  2840	
+  2841	    /// Forward committed settings and credential revisions through the Host's
+  2842	    /// Remote event owner. Both projections keep no subscriber task or cache:
+  2843	    /// settings publishes at its commit point, while credential writes forward
+  2844	    /// the store events observed by their serialized write generation.
+  2845	    pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
+  2846	        self.settings.set_event_broker(broker.clone());
+  2847	        self.credentials.set_event_broker(broker);
+  2848	    }
+  2849	
+  2850	    fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
+  2851	        self.command_serving.lock().expect("poisoned").clone()
+  2852	    }
+  2853	
+  2854	    /// The backend-owned slash-command registry. Mirrors the oracle
+  2855	    /// `commands` service: one runtime every command plugin registers into.
+  2856	    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+  2857	        self.command_runtime.clone()
+  2858	    }
+  2859	
+  2860	    pub fn install_session_permissions(
+  2861	        self: &Arc<Self>,
+  2862	        service: Arc<dsh_interaction_permission_presets::units::u006b::PermissionPresetService>,
+  2863	        approval: Arc<dsh_interaction_user_approval::units::u009c::ApprovalService>,
+  2864	    ) -> Result<(), String> {
+  2865	        let mut slot = self.permissions.lock().expect("permission plane poisoned");
+  2866	        if slot.is_some() {
+  2867	            return Err("session permissions already installed".into());
+  2868	        }
+  2869	        *slot = Some(crate::permission_plane::PermissionPlane::install(
+  2870	            service,
+  2871	            approval,
+  2872	            &self.projections,
+  2873	            &self.command_runtime,
+  2874	            self.agent_host.live_registry(),
+  2875	        )?);
+  2876	        Ok(())
+  2877	    }
+  2878	
+  2879	    pub fn live_permission_session(
+  2880	        &self,
+  2881	        id: &CoreSessionId,
+  2882	    ) -> Option<Arc<dyn dsh_interaction_permission_presets::units::u006b::PermissionSession>> {
+  2883	        Some(Arc::new(crate::permission_plane::LivePermissionSession::new(
+  2884	            self.runtime.materialized_session(id)?,
+  2885	            self.projections.clone(),
+  2886	        )))
+  2887	    }
+  2888	
+  2889	    fn command_preset_scope(&self, agent: &dsh_core_agent::Agent) -> Option<ScopeKey> {
+  2890	        self.agent_presets
+## option command runtime production injection
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:794:        dsh_app_web::backend::BrowserBackendOptions {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:797:            command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:810:            ..dsh_app_web::backend::BrowserBackendOptions::default()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:1209:            dsh_app_web::backend::BrowserBackendOptions {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:2734:            dsh_app_web::backend::BrowserBackendOptions {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs:2736:                ..dsh_app_web::backend::BrowserBackendOptions::default()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:1831:pub struct BrowserBackendOptions {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:1837:    pub command_runtime: Option<Arc<CommandRuntime>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:1849:impl Default for BrowserBackendOptions {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:1857:            command_runtime: None,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2340:    command_runtime: Arc<CommandRuntime>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2457:        Self::open_with_options(state_root, BrowserBackendOptions::default()).await
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2462:        options: BrowserBackendOptions,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2469:        options: BrowserBackendOptions,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2750:            command_runtime: options
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:5108:        BrowserBackendOptions {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:5110:            ..BrowserBackendOptions::default()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:6519:            BrowserBackendOptions {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:6525:                ..BrowserBackendOptions::default()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:7371:            BrowserBackendOptions {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:9136:            BrowserBackendOptions {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:9139:                ..BrowserBackendOptions::default()

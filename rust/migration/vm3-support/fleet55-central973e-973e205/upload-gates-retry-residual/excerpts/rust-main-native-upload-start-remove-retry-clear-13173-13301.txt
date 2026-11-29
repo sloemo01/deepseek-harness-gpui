@@ -1,0 +1,129 @@
+13173:    fn start_composer_attachment_upload(
+13174:        &self,
+13175:        id: String,
+13176:        path: std::path::PathBuf,
+13177:        name: String,
+13178:        media: Option<UploadImageMediaType>,
+13179:        session_id: String,
+13180:        backend: Arc<BackendController<ProcessBackend>>,
+13181:    ) {
+13182:        let events = self.host_events.clone();
+13183:        let progress_id = id.clone();
+13184:        let progress_events = events.clone();
+13185:        let progress: dsh_client_file_upload::units::u167a::client::ProgressCallback =
+13186:            Arc::new(move |progress| {
+13187:                let value = json!({
+13188:                    "id": progress_id,
+13189:                    "loaded": progress.loaded,
+13190:                    "total": progress.total,
+13191:                });
+13192:                let _ = progress_events.send(HostEvent {
+13193:                    method: "composer-attachment/progress",
+13194:                    result: Ok(value),
+13195:                });
+13196:            });
+13197:        self.host_bridge.runtime.spawn(async move {
+13198:            let result =
+13199:                upload_composer_path(backend, session_id, path, name, media, progress).await;
+13200:            let value = match result {
+13201:                Ok(receipt) => json!({
+13202:                    "id": id,
+13203:                    "receiptId": receipt.get("receiptId").cloned().unwrap_or(Value::Null),
+13204:                    "receipt": receipt,
+13205:                }),
+13206:                Err(error) => json!({ "id": id, "error": error }),
+13207:            };
+13208:            let _ = events.send(HostEvent {
+13209:                method: "composer-attachment/settled",
+13210:                result: Ok(value),
+13211:            });
+13212:        });
+13213:    }
+13214:
+13215:    fn remove_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+13216:        self.composer_attachments
+13217:            .retain(|attachment| attachment.id != id);
+13218:        self.sync_composer_attachment_view(cx);
+13219:        cx.notify();
+13220:    }
+13221:
+13222:    fn retry_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+13223:        self.reconcile_composer_attachment_session(cx);
+13224:        let Some(session_id) = self
+13225:            .runtime
+13226:            .read(cx)
+13227:            .active_session_id
+13228:            .as_ref()
+13229:            .map(|session| session.as_str().to_owned())
+13230:        else {
+13231:            return;
+13232:        };
+13233:        let Some(backend) = self.host_bridge.backend.clone() else {
+13234:            return;
+13235:        };
+13236:        let Some(index) = self
+13237:            .composer_attachments
+13238:            .iter()
+13239:            .position(|attachment| attachment.id == id)
+13240:        else {
+13241:            return;
+13242:        };
+13243:        let attachment = self.composer_attachments[index].clone();
+13244:        self.composer_attachments[index].uploading = true;
+13245:        self.composer_attachments[index].failure = None;
+13246:        self.composer_attachments[index].progress = Some(0.0);
+13247:        self.start_composer_attachment_upload(
+13248:            id.to_owned(),
+13249:            attachment.path,
+13250:            attachment.name,
+13251:            attachment
+13252:                .media_type
+13253:                .as_deref()
+13254:                .and_then(UploadImageMediaType::parse),
+13255:            session_id,
+13256:            backend,
+13257:        );
+13258:        self.sync_composer_attachment_view(cx);
+13259:        cx.notify();
+13260:    }
+13261:
+13262:    fn clear_ready_composer_attachments(&mut self, cx: &mut Context<Self>) {
+13263:        let before = self.composer_attachments.len();
+13264:        self.composer_attachments
+13265:            .retain(|attachment| !attachment.ready());
+13266:        if self.composer_attachments.len() != before {
+13267:            self.sync_composer_attachment_view(cx);
+13268:        }
+13269:    }
+13270:
+13271:    fn composer_uploads_pending(&self) -> bool {
+13272:        self.composer_attachments.iter().any(|attachment| {
+13273:            attachment.uploading
+13274:                || (!attachment.inline
+13275:                    && attachment.receipt_id.is_none()
+13276:                    && attachment.failure.is_some())
+13277:        })
+13278:    }
+13279:
+13280:    fn composer_prompt_attachment_parts(&self) -> Vec<NativePromptAttachmentPart> {
+13281:        self.composer_attachments
+13282:            .iter()
+13283:            .filter(|attachment| attachment.ready())
+13284:            .map(|attachment| {
+13285:                if attachment.inline {
+13286:                    NativePromptAttachmentPart::InlineImage {
+13287:                        path: attachment.path.clone(),
+13288:                        media_type: attachment
+13289:                            .media_type
+13290:                            .clone()
+13291:                            .unwrap_or_else(|| "image/png".to_owned()),
+13292:                        name: Some(attachment.name.clone()),
+13293:                    }
+13294:                } else {
+13295:                    NativePromptAttachmentPart::Receipt(
+13296:                        attachment.receipt_id.clone().unwrap_or_default(),
+13297:                    )
+13298:                }
+13299:            })
+13300:            .collect()
+13301:    }

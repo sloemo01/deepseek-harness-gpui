@@ -1,0 +1,312 @@
+{
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "defect_count": 10,
+  "defects": [
+    {
+      "evidence": [
+        "excerpts/rust-main-native-upload-intake-13047-13171.txt",
+        "excerpts/rust-inputbar-derived-drop-gate-152-248.txt",
+        "excerpts/rust-main-hero-external-drop-19710-19720.txt",
+        "excerpts/rust-main-session-external-drop-20245-20255.txt",
+        "excerpts/oracle-inputbar-intake-gates-240-305.tsx"
+      ],
+      "fleet45_overlap": "D7 residual/changed; non-continuable-subagent half remains fixed. The upload-access half of older reports remains stale for owner-local GPUI; locked/machineBusy remains residual.",
+      "id": "UPG55-01",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:248-249",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:277"
+      ],
+      "reproduction_steps": [
+        "Make the composer locked or machineBusy (for example while admission/input-machine state freezes attachment mutation).",
+        "Drop a file onto either GPUI composer surface.",
+        "Oracle intakeFiles/canAcceptDrop returns before insertion for locked or machineBusy. GPUI outer ExternalPaths handlers always call intake_composer_paths; intake checks only session/backend/non-continuable-subagent and image batch limits, never locked or machineBusy, so the attachment enters and starts uploading."
+      ],
+      "revalidation_basis": "At exact candidate 973e2052 every decisive upload/composer function body and drop/progress/settled segment is byte-identical to fleet54; the fleet54\u2192candidate main.rs diff contains zero changed upload-lifecycle token lines. Most supporting service/input/apply/host/http/session files are byte-identical. Conclusions were mechanically revalidated against the exact commit, not copied. input_bar.rs is byte-identical to fleet54.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:13047-13171",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:152-248",
+        "rust/apps/dsh-gpui/src/main.rs:19710-19720",
+        "rust/apps/dsh-gpui/src/main.rs:20245-20255"
+      ],
+      "severity": "major",
+      "status": "residual",
+      "surface": "outer drop intake gates for locked composer and machine-busy composer"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-command-catalog-execution-12124-12152.txt",
+        "excerpts/rust-main-command-pick-candidate-12222-12243.txt",
+        "excerpts/oracle-apply-file-action-296-315.ts",
+        "excerpts/oracle-input-facade-picker-730-765.ts",
+        "excerpts/oracle-inputbar-intake-gates-240-305.tsx",
+        "static-mechanical-checks.json",
+        "logs/file-picker-search.txt"
+      ],
+      "fleet45_overlap": "D7 changed/new native regression; fleet45 picker existed but was under-gated",
+      "id": "UPG55-02",
+      "notes": "The reusable u119b/u121b Rust input facade still contains FilePickerFace/pick_files seams, but exact-commit git grep shows no apps/dsh-gpui/src hit for those seams; the active native shell neither binds nor invokes them. The scoped @ file-reference menu remains a mention/reference surface, not the oracle /file upload picker.",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/apply.ts:302-310",
+        "packages/client/ui-conversation/src/client/input/facade.ts:738-760",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:279-301"
+      ],
+      "reproduction_steps": [
+        "Open slash commands and choose /file in the oracle: the client contribution runs inputHub.pickFiles, whose availability is the live canAcceptDrop gate, then a native file input supplies intakeFiles.",
+        "In GPUI, command rows come from commands/list. Selecting an inputless command executes session.command(line); an input-taking command only rewrites the draft. There is still no prompt_for_paths or bindFilePicker equivalent and no local file-dialog action wired to intake_composer_paths."
+      ],
+      "revalidation_basis": "main.rs at 973e2052 has zero prompt_for_paths/bindFilePicker/pick_files/maxConcurrent markers; execute_command_line is byte-identical to fleet54.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:12129-12150",
+        "rust/apps/dsh-gpui/src/main.rs:12222-12243"
+      ],
+      "severity": "major",
+      "status": "residual-new-native-shell-regression",
+      "surface": "/file picker action and picker intake lifecycle"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-native-upload-intake-13047-13171.txt",
+        "excerpts/rust-main-native-upload-start-remove-retry-clear-13173-13301.txt",
+        "excerpts/rust-service-create-dispose-queue-680-798.txt",
+        "excerpts/oracle-service-upload-progress-queue-382-460.ts",
+        "static-mechanical-checks.json"
+      ],
+      "fleet45_overlap": "fixed surface regression introduced by native shell",
+      "id": "UPG55-03",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:448-460",
+        "packages/client/ui-conversation/src/client/service.ts:186-193"
+      ],
+      "reproduction_steps": [
+        "Set or project maxConcurrentFileUploads=1, then add several non-image files to one composer.",
+        "Oracle and the reusable Rust controller enqueue FIFO upload tasks and keep only the configured number active.",
+        "Native GPUI calls start_composer_attachment_upload for every accepted path immediately and spawns one unbounded task per path; main.rs contains no maxConcurrentFileUploads marker."
+      ],
+      "revalidation_basis": "intake_composer_paths and start_composer_attachment_upload are byte-identical to fleet54; maxConcurrentFileUploads remains absent from main.rs.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:13047-13171",
+        "rust/apps/dsh-gpui/src/main.rs:13173-13213",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:704-798"
+      ],
+      "severity": "major",
+      "status": "residual-native-shell-bypass",
+      "surface": "FIFO upload queue and Host-projected maxConcurrentFileUploads"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-progress-settled-id-only-7150-7200.txt",
+        "excerpts/rust-main-native-upload-start-remove-retry-clear-13173-13301.txt",
+        "excerpts/rust-main-upload-cancellation-none-1422-1482.txt",
+        "excerpts/rust-service-upload-progress-settlement-800-905.txt",
+        "excerpts/oracle-service-upload-progress-queue-382-460.ts"
+      ],
+      "fleet45_overlap": "D3 residual and expanded in native shell",
+      "id": "UPG55-04",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:382-396",
+        "packages/client/ui-conversation/src/client/service.ts:405-441"
+      ],
+      "reproduction_steps": [
+        "Start an upload and let it fail so the attachment rail exposes retry.",
+        "Activate retry twice in rapid succession or otherwise invoke retry_composer_attachment while earlier work is active. The function has no uploading/error-state guard and starts another uncancelable task for the same id.",
+        "Oracle aborts the old controller and ignores progress/settlement unless the current operation controller identity matches. Native GPUI progress/settled events are matched only by attachment id, so either duplicate task can overwrite retry percentage or incorrectly mark the retry failed/ready. The reusable Rust service still has the id-only progress hole even though final settlement is token-guarded."
+      ],
+      "revalidation_basis": "retry_composer_attachment, start_composer_attachment_upload, and both native event arms are byte-identical to fleet54.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:7155-7198",
+        "rust/apps/dsh-gpui/src/main.rs:13222-13260",
+        "rust/apps/dsh-gpui/src/main.rs:1422-1482",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:827-839"
+      ],
+      "severity": "major",
+      "status": "residual-expanded",
+      "surface": "retry supersession and stale upload progress/settlement identity"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-upload-cancellation-none-1422-1482.txt",
+        "excerpts/rust-main-reconcile-session-clears-attachments-12965-12980.txt",
+        "excerpts/rust-main-native-upload-start-remove-retry-clear-13173-13301.txt",
+        "excerpts/rust-service-create-dispose-queue-680-798.txt",
+        "excerpts/oracle-service-dispose-185-205.ts",
+        "excerpts/oracle-service-release-drop-rebind-512-545.ts"
+      ],
+      "fleet45_overlap": "D5 residual in reusable service and expanded by native shell",
+      "id": "UPG55-05",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:194-205",
+        "packages/client/ui-conversation/src/client/service.ts:517-541"
+      ],
+      "reproduction_steps": [
+        "Drop a large file, then remove its row, retry it, switch Session, or dispose the controller while upload is active.",
+        "Oracle removing/dropping a draft aborts its controller and disposal awaits pending uploads before clearing state.",
+        "GPUI remove/reconcile only drops rows; upload_composer_path passes None instead of a cancellation token, retry does not cancel old work, and no abort/join exists. The reusable Rust controller aborts but never awaits spawned tasks during dispose."
+      ],
+      "revalidation_basis": "upload_composer_path, remove_composer_attachment, and reconcile_composer_attachment_session are byte-identical to fleet54; service.rs is byte-identical as a whole file.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:1422-1482",
+        "rust/apps/dsh-gpui/src/main.rs:12965-12980",
+        "rust/apps/dsh-gpui/src/main.rs:13215-13220",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:687-702"
+      ],
+      "severity": "major",
+      "status": "residual-expanded",
+      "surface": "upload cancellation/removal/session-switch/disposal quiescence"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-submission-registration-serialization-1654-1755.txt",
+        "excerpts/rust-main-submit-acceptance-13380-13543.txt",
+        "excerpts/rust-session-begin-submission-410-455.txt",
+        "excerpts/rust-session-on-retire-callback-1660-1685.txt",
+        "excerpts/oracle-service-upload-acceptance-245-320.ts"
+      ],
+      "fleet45_overlap": "D4 residual",
+      "id": "UPG55-06",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:285-319"
+      ],
+      "reproduction_steps": [
+        "Submit a prompt with attachments and let the Host accept it.",
+        "Oracle keeps draft ownership until the pending echo retires, using onRetire to distinguish observed and unobserved retirement before release.",
+        "GPUI passes on_retire: None and clear_ready_composer_attachments immediately after admission, so no observed/unobserved retirement transaction exists."
+      ],
+      "revalidation_basis": "begin_text_submission and submit_composer_admission are byte-identical to fleet54; u003 session.rs is byte-identical.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:1658-1685",
+        "rust/apps/dsh-gpui/src/main.rs:13388-13523",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:410-455",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:1660-1685"
+      ],
+      "severity": "minor-major",
+      "status": "residual",
+      "surface": "echo-retirement attachment ownership after prompt acceptance"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-submission-registration-serialization-1654-1755.txt",
+        "excerpts/rust-session-submission-handle-abandon-140-180.txt",
+        "excerpts/oracle-service-upload-acceptance-245-320.ts"
+      ],
+      "fleet45_overlap": "not observed in fleet45; new in native shell and still present",
+      "id": "UPG55-07",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:303-310"
+      ],
+      "reproduction_steps": [
+        "In a continuable subagent session, drop an image, then move/delete the source file before pressing Send.",
+        "begin_text_submission registers a local echo; submit_composer_prompt later fails tokio::fs::read(path) before session.prompt is invoked.",
+        "Oracle catches serialization failure and calls submission.abandon(), retiring the echo. GPUI has no submission.abandon() call on this failure path, so the pending echo can remain phantom state even though the composer reports failure."
+      ],
+      "revalidation_basis": "main.rs at exact candidate has zero .abandon()/submission.abandon occurrences; u003 exposes the same abandon handle as fleet54.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:1658-1685",
+        "rust/apps/dsh-gpui/src/main.rs:1711-1753",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:148-163"
+      ],
+      "severity": "major",
+      "status": "residual-new-native-shell",
+      "surface": "prompt acceptance lifecycle when inline-image serialization fails"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-submit-acceptance-13380-13543.txt",
+        "excerpts/rust-main-native-upload-start-remove-retry-clear-13173-13301.txt",
+        "excerpts/oracle-service-upload-acceptance-245-320.ts",
+        "excerpts/oracle-service-release-drop-rebind-512-545.ts"
+      ],
+      "fleet45_overlap": "not observed in fleet45; new in native shell and still present",
+      "id": "UPG55-08",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:240-319",
+        "packages/client/ui-conversation/src/client/service.ts:536-538"
+      ],
+      "reproduction_steps": [
+        "Upload attachment A, type a prompt, and press Send.",
+        "While Host admission is still pending, drop small attachment B (possible because outer drop bypasses locked/busy gates) and let B become ready before the original prompt is accepted.",
+        "Oracle captures submitted attachment ids/content and releases only those attachments after acceptance. GPUI stores no submitted attachment id set; on acceptance clear_ready_composer_attachments deletes every ready row, including B, even though B was never part of the accepted prompt."
+      ],
+      "revalidation_basis": "composer_prompt_attachment_parts, clear_ready_composer_attachments, and submit_composer_admission are byte-identical to fleet54.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:13388-13523",
+        "rust/apps/dsh-gpui/src/main.rs:13262-13269",
+        "rust/apps/dsh-gpui/src/main.rs:13280-13301"
+      ],
+      "severity": "major",
+      "status": "residual-new-native-shell",
+      "surface": "prompt acceptance attachment capture/supersession"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-reconcile-session-clears-attachments-12965-12980.txt",
+        "excerpts/oracle-apply-move-draft-365-392.ts",
+        "excerpts/oracle-service-release-drop-rebind-512-545.ts",
+        "excerpts/rust-apply-cross-session-move-rebind-464-510.txt"
+      ],
+      "fleet45_overlap": "fixed surface regression introduced by native shell",
+      "id": "UPG55-09",
+      "notes": "The reusable u121a apply.rs move/rebind implementation remains byte-identical and correct, but the active native GPUI shell does not use it for this native attachment vector.",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/apply.ts:367-389",
+        "packages/client/ui-conversation/src/client/service.ts:326-329",
+        "packages/client/ui-conversation/src/client/service.ts:373-379"
+      ],
+      "reproduction_steps": [
+        "In Session A, attach a file or image without starting submission.",
+        "Navigate to Session B.",
+        "Oracle moveDraft transfers idle draft attachment ids to the next input shell and rebinds upload ownership to the destination Session. GPUI reconcile_composer_attachment_session compares the active Session id and simply clears composer_attachments, losing the attachment and upload state rather than moving/rebinding it."
+      ],
+      "revalidation_basis": "reconcile_composer_attachment_session is byte-identical to fleet54; apply.rs is byte-identical as a whole file.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:12965-12980",
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:464-510"
+      ],
+      "severity": "major",
+      "status": "residual-new-native-shell-regression",
+      "surface": "cross-session draft attachment movement/rebind"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-service-send-nonready-image-483-520.txt",
+        "excerpts/rust-main-native-upload-start-remove-retry-clear-13173-13301.txt",
+        "excerpts/rust-hub-picker-and-send-session-controller-468-520.txt",
+        "excerpts/oracle-service-upload-acceptance-245-320.ts"
+      ],
+      "fleet45_overlap": "D2 residual; native shell duplicate is mitigated but reusable service remains divergent",
+      "id": "UPG55-10",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:252-264",
+        "packages/client/ui-conversation/src/client/service.ts:276-283"
+      ],
+      "reproduction_steps": [
+        "Call ConversationController send_session directly or through the reusable u121b hub with an ordinary-session image draft whose upload row exists and is Uploading or Error.",
+        "Oracle uploadFor throws whenever an existing image upload row is absent from the ready set; only an image with no upload row may inline.",
+        "Rust service treats missing or non-ready identically and falls through to encode_image, sending bytes inline. The native GPUI shell separately filters only ready attachments, so the GPUI click path is mitigated, but the public/reusable controller path remains divergent."
+      ],
+      "revalidation_basis": "service.rs and hub.rs are byte-identical to fleet54; composer_prompt_attachment_parts is byte-identical.",
+      "rust_reference": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:483-494",
+        "rust/crates/client/ui-conversation/src/units/u121b/hub.rs:496-520",
+        "rust/apps/dsh-gpui/src/main.rs:13280-13301"
+      ],
+      "severity": "major",
+      "status": "residual-in-library-mitigated-in-native-shell",
+      "surface": "image draft failure/uploading state must reject service submission, not inline"
+    }
+  ],
+  "exact_candidate_revalidation": "At exact candidate 973e2052 every decisive upload/composer function body and drop/progress/settled segment is byte-identical to fleet54; the fleet54\u2192candidate main.rs diff contains zero changed upload-lifecycle token lines. Most supporting service/input/apply/host/http/session files are byte-identical. Conclusions were mechanically revalidated against the exact commit, not copied. The new live desktop permission presets, configured browser models, native-manager browser plugin controls, browser shortcut dialog, live-profile event-broker questions, oracle Plugins bundle eligibility, browser theme surfaces, desktop model provider settings, and Ask reply bubbles do not touch these upload/composer functions.",
+  "generated_at": "2026-11-29T12:22:40.190174Z",
+  "immediate_baseline_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "owner_permission_reclassification": {
+    "evidence": [
+      "excerpts/rust-dsh-desktop-remote-owner-principal-110-124.txt",
+      "excerpts/rust-gpui-launch-local-desktop-host-180-210.txt",
+      "excerpts/rust-remote-access-owner-bypass-264-314.txt",
+      "excerpts/rust-main-remote-connection-local-host-composition-17010-17049.txt",
+      "excerpts/oracle-remote-access-owner-allow-195-205.ts",
+      "static-mechanical-checks.json"
+    ],
+    "fleet45_D1": "stale/invalid for owner-local GPUI at exact candidate 973e2052",
+    "reason": "dsh-gpui still launches a local sibling dsh desktop-host (launch.rs byte-identical; desktop-host line 201); desktop_remote wraps gateway invocation in PrincipalKind::Owner at exact candidate lines 114-122 with PrincipalKind::Owner at line 117; remote-access owner bypass allows owner at lines 269 and 309. Although desktop_remote.rs changed for live permission presets/provider plumbing, the exact owner PeerScope construction segment is byte-identical to fleet54. Hardcoded denied:false composer facts are therefore semantically correct for this owner-local product path even though browser oracle must read useAccess for potentially non-owner peers. The Remote connection settings composition at main.rs:17010-17049 is still constructed around the same local host_bridge; it does not create a non-owner GPUI backend peer."
+  }
+}

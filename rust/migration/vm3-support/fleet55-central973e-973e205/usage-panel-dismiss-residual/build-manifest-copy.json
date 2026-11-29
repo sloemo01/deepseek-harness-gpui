@@ -1,0 +1,22 @@
+{
+  "build_exit": 0,
+  "build_log": "/Users/devin/dsh-central973e-release.log",
+  "built_at": "2026-11-29T12:16:25.255056+00:00",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "central_branch": "gpui-rust-rewrite",
+  "files": {
+    "dsh": {
+      "mtime": "2026-11-29T12:16:25.071842+00:00",
+      "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+      "size": 60532864
+    },
+    "dsh-gpui": {
+      "mtime": "2026-11-29T12:16:25.150272+00:00",
+      "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+      "size": 60422256
+    }
+  },
+  "post_candidate_central_at_copy": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "source_worktree": "/Users/devin/dsh-central-baea",
+  "target_dir": "/tmp/dshcentralrel-target"
+}

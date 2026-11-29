@@ -1,0 +1,47 @@
+   321	  private async matchEnter(
+   322	    session: ClientSessionContext,
+   323	    line: string,
+   324	    signal: AbortSignal,
+   325	    envelope: SubmitEnvelope,
+   326	  ): Promise<PickOutcome> {
+   327	    const trimmed = line.trim()
+   328	    if (!trimmed.startsWith('/')) return undefined
+   329	    const ws = trimmed.search(/\s/)
+   330	    const token = ws === -1 ? trimmed : trimmed.slice(0, ws)
+   331	    const bare = ws === -1
+   332	    const typedName = token.slice(1)
+   333	    if (typedName === '') return undefined
+   334	    const refuseAttachments = (): never => {
+   335	      throw new Error(this.t('notice.attachmentsUnsupported', { command: typedName }))
+   336	    }
+   337	    const contribution = this.live.contributions.get(typedName)
+   338	    if (contribution !== undefined && contribution.available(session)) {
+   339	      if (!bare) return undefined
+   340	      if (envelope.attachments > 0 && contribution.ui.kind !== 'action') refuseAttachments()
+   341	      this.invoke(typedName, contribution.ui, session, { via: 'enter', token })
+   342	      return 'handled'
+   343	    }
+   344	    await this.directory.ensureReady(session.sessionId, signal)
+   345	    const desc = this.directory.resolve(session.sessionId, typedName)
+   346	    if (desc === undefined) return undefined
+   347	    const name = desc.name
+   348	    const canonical = `/${name}${trimmed.slice(token.length)}`
+   349	    // Bare enter on a decorated host command opens its popup; an argued line
+   350	    // never consults the decoration (the claim/detached paths below own it).
+   351	    if (bare) {
+   352	      const decoration = this.live.decorations.get(name)
+   353	      if (decoration !== undefined && decoration.available(session)) {
+   354	        if (envelope.attachments > 0 && decoration.ui.kind !== 'action') refuseAttachments()
+   355	        this.invoke(name, decoration.ui, session, { via: 'enter', token })
+   356	        return 'handled'
+   357	      }
+   358	    }
+   359	    if (desc.input !== undefined) {
+   360	      if (envelope.attachments > 0 && desc.input.attachments !== true) refuseAttachments()
+   361	      return { claim: this.leadingClaim(desc, session, token.slice(1)) }
+   362	    }
+   363	    if (!bare) return undefined
+   364	    if (envelope.attachments > 0) refuseAttachments()
+   365	    this.consumeVia(session.sessionId, { via: 'enter', token })
+   366	    this.runDetached(desc, session, canonical)
+   367	    return 'handled'

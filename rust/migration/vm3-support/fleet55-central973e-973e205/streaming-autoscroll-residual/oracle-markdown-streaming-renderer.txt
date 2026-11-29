@@ -1,0 +1,62 @@
+command: cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-primitives/src/markdown/MarkdownText.tsx
+
+--- packages/client/ui-primitives/src/markdown/MarkdownText.tsx:63-90 ---
+    63	/**
+    64	 * Streaming render state for one growing message: the incremental parser,
+    65	 * the frozen blocks' cached elements, and the reference/footnote state their
+    66	 * rendering consumed (footnote numbering assigned to frozen references is
+    67	 * final, so the tail continues from a copy of it each frame).
+    68	 */
+    69	class StreamingRenderer {
+    70	  private readonly parser = new IncrementalMarkdownParser(parseGfm)
+    71	  private generation = -1
+    72	  private frozenCount = 0
+    73	  private frozenElements: ReactNode[] = []
+    74	  private frozenTargets: ReferenceTargets = createReferenceTargets()
+    75	  private frozenFootnoteOrder: string[] = []
+    76	  private frozenFootnoteCounts = new Map<string, number>()
+    77	  private lastText: string | null = null
+    78	  private lastRendered: ReactNode[] = []
+    79	
+    80	  /**
+    81	   * @param labels - Localized Markdown chrome baked into cached elements; the owner replaces the renderer when it changes.
+    82	   * @param omitHtml - Whether raw HTML renders nothing; the owner replaces the renderer when it changes.
+    83	   */
+    84	  constructor(private readonly labels: MarkdownLabels, readonly omitHtml: boolean) {}
+    85	
+    86	  /**
+    87	   * Render the current accumulated text. Idempotent per text value, so React
+    88	   * may re-execute the calling render freely.
+    89	   * @param text - The full accumulated markdown source.
+    90	   * @returns Frozen elements, re-rendered tail, and the footnote section.
+
+--- packages/client/ui-primitives/src/markdown/MarkdownText.tsx:189-217 ---
+   189	export const MarkdownText = memo(function MarkdownText({
+   190	  text, streaming = false, labels, fileMentions, pathImages, variant = 'body', omitHtml = false, textInteractionSource = false,
+   191	}: {
+   192	  text: string
+   193	  streaming?: boolean
+   194	  labels: MarkdownLabels
+   195	  fileMentions?: MarkdownFileMentions | undefined
+   196	  pathImages?: MarkdownPathImages | undefined
+   197	  variant?: 'body' | 'compact'
+   198	  omitHtml?: boolean
+   199	  textInteractionSource?: boolean
+   200	}) {
+   201	  const streamRef = useRef<StreamingRenderer | null>(null)
+   202	  const streamLabelsRef = useRef<MarkdownLabels>(labels)
+   203	  const children = useMemo(() => {
+   204	    if (!streaming) {
+   205	      streamRef.current = null
+   206	      return renderSettled(text, labels, fileMentions, pathImages, omitHtml)
+   207	    }
+   208	    if (streamRef.current === null || streamLabelsRef.current !== labels || streamRef.current.omitHtml !== omitHtml) {
+   209	      streamRef.current = new StreamingRenderer(labels, omitHtml)
+   210	      streamLabelsRef.current = labels
+   211	    }
+   212	    return streamRef.current.render(text)
+   213	  }, [text, streaming, labels, fileMentions, pathImages, omitHtml])
+   214	  return <div className={clsx(css.markdown, variant === 'compact' && css.compact)}
+   215	    data-text-interaction-source={textInteractionSource ? '' : undefined}
+   216	    data-markdown-variant={variant === 'compact' ? variant : undefined}
+   217	    onCopy={(event) => { copyKatexAsTex(event.nativeEvent, event.currentTarget) }}>{children}</div>

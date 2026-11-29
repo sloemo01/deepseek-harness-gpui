@@ -1,0 +1,6 @@
+2026-11-29T12:19:27Z lock unavailable; owner:
+lane=bash-jobs-lifecycle-residual
+pid=40072
+acquired_at=2026-11-29T12:17:04Z
+
+2026-11-29T12:21:00Z second observation: lock still owned by lane=memory-base-light pid=48601 acquired=2026-11-29T12:20:13Z; no launch attempted/lock stolen.

@@ -1,0 +1,11 @@
+binary built_at (manifest): 2026-11-29T12:16:25.255056+00:00
+binary sha256/mtime verification: 2026-11-29T12:18:39.929121Z
+runtime lock acquired by this lane: 2026-11-29T12:17:04Z (owner pid 40072)
+headless admission probe launch: 2026-11-29T12:17:18Z
+headless admission probe exit: 2026-11-29T12:19:05Z code=0
+desktop lifecycle probe launch: 2026-11-29T12:18:30Z
+desktop lifecycle host ready: 2026-11-29T12:18:45Z (see desktop-lifecycle-result.json)
+desktop lifecycle probe exit: 2026-11-29T12:19:02Z code=0
+runtime lock loss observed before desktop admission probe: 2026-11-29T12:22:38.773628Z foreign owner lane=prompt-error-cancel-surface pid=42632; this lane did not remove or steal it back
+desktop admission probe attempted: 2026-11-29T12:22:38Z
+desktop admission probe refused before launch: 2026-11-29T12:22:38Z code=1

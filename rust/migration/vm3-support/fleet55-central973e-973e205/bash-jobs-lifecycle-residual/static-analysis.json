@@ -1,0 +1,129 @@
+{
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "fleet54_baseline_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "candidate_file_sha256": {
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs": "fbb588ae2ecac4ee9445d11f0e2e249139db38f25ebe70437d1a6f038090fdb0",
+    "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs": "e8c78bb537c0844ec21e073d99ae3ee02a7300f1a3b85030b0957458c4169f8f",
+    "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs": "fb70fc3fd3b2a664dcf759e62d67556351e73abe53584c245ec85f0f6afad4e6",
+    "rust/crates/jobs/tool-jobs/src/units/u037b/schema.rs": "2c89172ffbff4dea1216b5ac2123884418c11d5952f9f7f907acee89ebedbf0b",
+    "rust/crates/jobs/tool-jobs/src/units/u037b/render.rs": "20de98514332ca0287a873b8ed54ca46a5ac4c069431ab0c33e8ad3588a946f2",
+    "rust/crates/jobs/tool-jobs/src/units/u037b/controller.rs": "e222582780aa92264f34e1d1be34c7d478d70a184f3da434d3dd87998d38eb23",
+    "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs": "54bea31308ee1ff168c807061fa0615bfd1229fd0800f9ff7d0c61328dfdd763",
+    "rust/crates/subprocess/subprocess-local/src/local.rs": "df247ed15ebcda642cdcf3fdd9764680d16e957489ce667d1044b2fcc01c29a1",
+    "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs": "c027f193adda3744b08251285e11b18c7d2ce9f1467e95a5bc99c197aa72d717",
+    "rust/crates/api/session-controller/src/units/u002/composer.rs": "d4d69b6b5a3032bf13271d2c3ba53d0198a8c5af1fb41b8e72a25f6dce6815ad",
+    "rust/crates/bundle/headless/src/units/u103a/runner.rs": "69e33aee8aef2ef00862a9b75f8854e768f9feaf3baa77b034fe14d3acc2ec2b",
+    "rust/apps/dsh/src/desktop.rs": "664aa1b5a6b32d61bdffccb40b99c15be30052211973c19f88d5768f50e29faf",
+    "rust/apps/dsh/src/desktop_remote.rs": "33dd662dbc89f277913d5908e78cbf47c31deeff6c84c1e0481ba24e865d941a",
+    "rust/apps/web/src/backend.rs": "26d65a432777d598127a1d3acf325ccb9b2df2e89999da31450a8c5e604c5cda"
+  },
+  "fleet54_comparison": {
+    "unchanged_relevant_files": [
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs",
+      "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs",
+      "rust/crates/jobs/tool-jobs/src/units/u037b/schema.rs",
+      "rust/crates/jobs/tool-jobs/src/units/u037b/render.rs",
+      "rust/crates/jobs/tool-jobs/src/units/u037b/controller.rs",
+      "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs",
+      "rust/crates/subprocess/subprocess-local/src/local.rs",
+      "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs",
+      "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "rust/crates/bundle/headless/src/units/u103a/runner.rs"
+    ],
+    "changed_relevant_files": [
+      "rust/apps/dsh/src/desktop.rs",
+      "rust/apps/dsh/src/desktop_remote.rs",
+      "rust/apps/web/src/backend.rs"
+    ],
+    "missing_in_baseline": []
+  },
+  "oracle_file_sha256": {
+    "packages/shell/tool-bash/src/index.ts": "fbdcf11f255dc912e4132296c3a20872c851fc919adc73cd5114448be1bc3a1c",
+    "packages/jobs/tool-jobs/src/index.ts": "403713ac32bda2dd5b6621d72b14983f8ec99498e05b58871515456347455241",
+    "packages/jobs/jobs-local/src/index.ts": "13376688026f3374a5eb7bfdc72a23d81e3a781b265cfa618c168879021e41f4",
+    "packages/subprocess/subprocess-local/src/spawn.ts": "ef1c1fef64d473bb7ab6424fe580b0c314dbdf1264ab3153012544a22c900200",
+    "packages/subprocess/subprocess/src/types.ts": "e65166444ff791994a7198a86ac4a821e8329120bd551f342913623c87e5a715",
+    "packages/shell/bash-local/src/index.ts": "571a5c23a17ab2b0dfe34eb2184096969a89450ad20bf2ff0362fba0ca7523ea",
+    "packages/shell/shell-env/src/index.ts": "c0baaaeee14dbd450ce14ebe300e6b0493dbc12abbff04e5b25b3754a058cb94",
+    "packages/session/working-directory/src/index.ts": "784c40add692e01f83ea3d520a974ffecf5819fb900c97cf2adcb1c008ae6054"
+  },
+  "checks": {
+    "BASH-SCHEMA-BACKGROUND": {
+      "bad_timeout_copy": true,
+      "oracle_timeout_copy_absent": true,
+      "bad_background_copy": true,
+      "oracle_background_copy_absent": true,
+      "exitcode_number_not_integer": true
+    },
+    "BASH-BG-ACK-TEXT": {
+      "candidate_nonoracle_ack": true,
+      "oracle_ack_absent": true
+    },
+    "BASH-CWD-PROJECTION": {
+      "uses_header_cwd": true,
+      "workspace_fallback": true,
+      "no_working_directory_ensure": true
+    },
+    "BASH-ENV-BUILTINS": {
+      "profile_none": true,
+      "node_executable_none": true
+    },
+    "BASH-SPILL-LOSS": {
+      "collected_output_no_spill_field": true,
+      "foreground_stdout_spill_none": true,
+      "foreground_stderr_spill_none": true,
+      "background_spill_none": true
+    },
+    "JOBS-OUTPUT-CONCURRENCY": {
+      "job_output_marked_concurrency_safe": true
+    },
+    "JOBS-WAITER-LEAK": {
+      "wait_pinned": true,
+      "user_steered_returns_before_wait_cleanup": true,
+      "registry_cleanup_inside_wait_future": true,
+      "facade_wait_has_no_cancellation_argument": true
+    },
+    "JOBS-ERROR-IDENTITY": {
+      "read_error_message_only": true,
+      "all_nonrequested_kill_mapped_already_finished": true
+    },
+    "JOBS-COMPLETION-BUSY-CLASSIFICATION": {
+      "idle_from_empty_inboxes": true
+    },
+    "PROC-KILL-ESCALATION": {
+      "immediate_process_group_sigkill": true,
+      "no_sigterm_in_file": true
+    },
+    "JOBS-OWNER-REGISTRY-CAPTURE": {
+      "agents_captured_once_at_apply": true,
+      "required_services_returns_empty": true,
+      "lazy_oracle_style_lookup_absent": true
+    }
+  },
+  "static_defects_confirmed": [
+    "BASH-SCHEMA-BACKGROUND",
+    "BASH-BG-ACK-TEXT",
+    "BASH-CWD-PROJECTION",
+    "BASH-ENV-BUILTINS",
+    "BASH-SPILL-LOSS",
+    "JOBS-OUTPUT-CONCURRENCY",
+    "JOBS-WAITER-LEAK",
+    "JOBS-ERROR-IDENTITY",
+    "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+    "PROC-KILL-ESCALATION",
+    "JOBS-OWNER-REGISTRY-CAPTURE"
+  ],
+  "desktop_composition_files_changed": [
+    "rust/apps/dsh/src/desktop.rs",
+    "rust/apps/dsh/src/desktop_remote.rs",
+    "rust/apps/web/src/backend.rs"
+  ],
+  "positive_static_rows": {
+    "timeout_promotion": true,
+    "process_group_signaled": true,
+    "terminal_outcome_detail": true,
+    "desktop_profile_tooling_still_wired": true
+  }
+}

@@ -1,0 +1,15 @@
+-- packages/client/ui-primitives/src/markdown/MarkdownText.module.css:173-186 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   173	.markdown :not(pre) > code {
+   174	  display: inline-flex;
+   175	  align-items: center;
+   176	  box-sizing: border-box;
+   177	  font: var(--dsw-font-markdown-code);
+   178	  font-family: var(--ds-font-family-code);
+   179	  font-size: 0.875em !important;
+   180	  background-color: var(--dsw-alias-markdown-inline-code);
+   181	  border: 0.5px solid var(--dsw-alias-border-l1);
+   182	  border-radius: var(--dsw-radius-sm);
+   183	  padding: 0 5px;
+   184	}
+   185	
+   186	.markdown :where(h1, h2, h3, h4, h5, h6) code {

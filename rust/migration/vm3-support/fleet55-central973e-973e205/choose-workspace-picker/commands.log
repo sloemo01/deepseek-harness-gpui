@@ -1,0 +1,17 @@
+# Exact command evidence (all paths literal)
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/choose-workspace-picker
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=0 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/choose-workspace-picker/extract_static.py
+python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/choose-workspace-picker/runtime_validate.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/choose-workspace-picker/runtime_validate.py
+```
+
+Exact grep invocations and outputs are embedded in `static-grep-evidence.txt` / `mechanical-diff.json`. The runtime driver internally performs manifest hash verification before attempting `/tmp/dsh55-runtime-lock` acquisition, and only then seeds/launches `/Users/devin/dsh-fleet55-runtime/dsh` or `dsh-gpui`.

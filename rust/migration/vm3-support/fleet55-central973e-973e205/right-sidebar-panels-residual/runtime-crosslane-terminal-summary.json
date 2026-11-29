@@ -1,0 +1,39 @@
+{
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "generated_at": "2026-11-29T12:30:39Z",
+  "lock_acquired_at": "2026-11-29T12:28:42Z",
+  "lock_released_at": "2026-11-29T12:29:07Z",
+  "provenance": "small extracted summary from sibling lane terminal-basic-lifecycle-residual result.json; no large runtime payload copied",
+  "runtime_status": "completed",
+  "source": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/terminal-basic-lifecycle-residual/result.json",
+  "terminal_e2e": {
+    "created_id": "lane-e2e-terminal",
+    "created_shell_name": "zsh",
+    "created_shell_path": "/bin/zsh",
+    "environment": {
+      "cwd": "/private/tmp/dsh55-terminal-basic-lifecycle-host/workspace",
+      "maxBufferedBytes": 2097152,
+      "maxCols": 500,
+      "maxInputBytes": 65536,
+      "maxRows": 200,
+      "scrollback": 1000
+    },
+    "gap_error_frame_count": 1,
+    "idempotent_equal": true,
+    "input_ack_sequence": 1,
+    "list_after_close_count": 0,
+    "output_marker_seen": true,
+    "output_marker_sequence": 9,
+    "resize_ack_sequence": 2,
+    "shell_names": [
+      "bash",
+      "zsh"
+    ],
+    "shell_paths": [
+      "/opt/homebrew/bin/bash",
+      "/bin/zsh"
+    ],
+    "snapshot_writable": true
+  }
+}

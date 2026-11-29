@@ -1,0 +1,15 @@
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:290:pub fn parse_goal_command(raw_input: &str) -> GoalCommand {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:423:    let command = parse_goal_command(&invocation.raw_input);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:629:        assert_eq!(parse_goal_command(""), GoalCommand::Show);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:630:        assert_eq!(parse_goal_command("  \n "), GoalCommand::Show);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:631:        assert_eq!(parse_goal_command("clear"), GoalCommand::Clear);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:632:        assert_eq!(parse_goal_command(" CLEAR "), GoalCommand::Clear);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:633:        assert_eq!(parse_goal_command("pause"), GoalCommand::Pause);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:634:        assert_eq!(parse_goal_command("RESUME"), GoalCommand::Resume);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:635:        assert_eq!(parse_goal_command("edit"), GoalCommand::InvalidEdit);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:636:        assert_eq!(parse_goal_command(" Edit\t"), GoalCommand::InvalidEdit);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:639:            parse_goal_command(" pause everything only after verification"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:645:            parse_goal_command("clearly finish it"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:651:            parse_goal_command("EDIT\n  second  "),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:657:            parse_goal_command("edit\ttabbed"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:664:            parse_goal_command("editorial review"),

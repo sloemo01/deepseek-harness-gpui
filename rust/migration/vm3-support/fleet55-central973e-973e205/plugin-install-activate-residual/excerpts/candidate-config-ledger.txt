@@ -1,0 +1,122 @@
+    1	//! Versioned projection of the four configuration slots in registry order.
+    2	
+    3	use std::{cell::RefCell, collections::HashSet, rc::Rc};
+    4	
+    5	use super::integration::Subscription;
+    6	
+    7	pub const CONFIG_SLOTS: [&str; 4] = [
+    8	    "plugins.item",
+    9	    "plugins.bundle.config",
+   10	    "plugins.row.config",
+   11	    "settings.section",
+   12	];
+   13	
+   14	/// One entry as seen through the native slot registry, with its active locale label resolved.
+   15	#[derive(Clone, Debug, Default, PartialEq, Eq)]
+   16	pub struct SlotEntry {
+   17	    pub id: Option<String>,
+   18	    pub key: Option<String>,
+   19	    pub label: Option<String>,
+   20	    pub module: Option<String>,
+   21	}
+   22	
+   23	/// The slot/locale reads and change subscriptions used by the configuration projection.
+   24	pub trait ConfigSlots {
+   25	    fn version(&self, slot: &'static str) -> u64;
+   26	    fn locale_revision(&self) -> u64;
+   27	    fn entries(&self, slot: &'static str) -> Vec<SlotEntry>;
+   28	    fn observe_slot(&self, slot: &'static str, listener: Rc<dyn Fn()>) -> Subscription;
+   29	    fn observe_locale(&self, listener: Rc<dyn Fn()>) -> Subscription;
+   30	}
+   31	
+   32	#[derive(Clone, Debug, PartialEq, Eq)]
+   33	pub struct OfficialItem {
+   34	    pub id: String,
+   35	    pub label: String,
+   36	}
+   37	
+   38	#[derive(Clone, Debug, PartialEq, Eq)]
+   39	pub struct SettingsSectionItem {
+   40	    pub id: String,
+   41	    pub label: String,
+   42	    pub module: Option<String>,
+   43	}
+   44	
+   45	#[derive(Debug, Default, PartialEq, Eq)]
+   46	pub struct ConfigLedger {
+   47	    pub items: Vec<OfficialItem>,
+   48	    pub bundles: HashSet<String>,
+   49	    pub rows: HashSet<String>,
+   50	    pub sections: Vec<SettingsSectionItem>,
+   51	}
+   52	
+   53	/// The keyed configuration slot for a row of a bundle's patch.
+   54	pub fn row_config_key(bundle: &str, row_id: &str) -> String {
+   55	    format!("{bundle}#{row_id}")
+   56	}
+   57	
+   58	type Revision = ([u64; 4], u64);
+   59	
+   60	/// A shared snapshot changes identity when any source revision changes.
+   61	pub struct ConfigLedgerSource {
+   62	    slots: Rc<dyn ConfigSlots>,
+   63	    cached: RefCell<Option<(Revision, Rc<ConfigLedger>)>>,
+   64	}
+   65	
+   66	impl ConfigLedgerSource {
+   67	    pub fn new(slots: Rc<dyn ConfigSlots>) -> Self {
+   68	        Self {
+   69	            slots,
+   70	            cached: RefCell::new(None),
+   71	        }
+   72	    }
+   73	
+   74	    pub fn snapshot(&self) -> Rc<ConfigLedger> {
+   75	        let revision = (
+   76	            CONFIG_SLOTS.map(|slot| self.slots.version(slot)),
+   77	            self.slots.locale_revision(),
+   78	        );
+   79	        if let Some((seen, ledger)) = self.cached.borrow().as_ref()
+   80	            && *seen == revision
+   81	        {
+   82	            return ledger.clone();
+   83	        }
+   84	        let [items, bundles, rows, sections] = CONFIG_SLOTS.map(|slot| self.slots.entries(slot));
+   85	        let keys =
+   86	            |entries: Vec<SlotEntry>| entries.into_iter().filter_map(|entry| entry.key).collect();
+   87	        let ledger = Rc::new(ConfigLedger {
+   88	            items: items
+   89	                .into_iter()
+   90	                .map(|entry| OfficialItem {
+   91	                    id: entry.id.unwrap_or_default(),
+   92	                    label: entry.label.unwrap_or_default(),
+   93	                })
+   94	                .collect(),
+   95	            bundles: keys(bundles),
+   96	            rows: keys(rows),
+   97	            sections: sections
+   98	                .into_iter()
+   99	                .map(|entry| {
+  100	                    let id = entry.id.unwrap_or_default();
+  101	                    SettingsSectionItem {
+  102	                        label: entry.label.unwrap_or_else(|| id.clone()),
+  103	                        id,
+  104	                        module: entry.module,
+  105	                    }
+  106	                })
+  107	                .collect(),
+  108	        });
+  109	        self.cached.replace(Some((revision, ledger.clone())));
+  110	        ledger
+  111	    }
+  112	
+  113	    /// Subscribe the same listener to all four ledgers and the active locale.
+  114	    pub fn subscribe(&self, listener: Rc<dyn Fn()>) -> Subscription {
+  115	        let mut subscriptions: Vec<_> = CONFIG_SLOTS
+  116	            .into_iter()
+  117	            .map(|slot| self.slots.observe_slot(slot, listener.clone()))
+  118	            .collect();
+  119	        subscriptions.push(self.slots.observe_locale(listener));
+  120	        Subscription::new(move || drop(subscriptions))
+  121	    }
+  122	}

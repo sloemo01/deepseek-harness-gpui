@@ -1,0 +1,26 @@
+# Commands/evidence collection for lane file-glob-grep-tools-residual (times UTC; shell quoting normalized; no product files edited)
+2026-11-29T12:16Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/file-glob-grep-tools-residual
+2026-11-29T12:16Z cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+2026-11-29T12:17-12:18Z ls/cat /tmp/dsh55-runtime-lock/owner (lock held by other lanes; no mutation)
+2026-11-29T12:18Z git -C /Users/devin/repos/deepseek-harness rev-parse HEAD; git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %cI %s' HEAD
+2026-11-29T12:18Z git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 973e20525b92dc7cd03d9f693c4dac30531dc9eb; git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %cI %s' 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+2026-11-29T12:18-12:20Z git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<lane-relevant-path> | nl -ba | sed -n '<target ranges>' (inspection; excerpts later written mechanically)
+2026-11-29T12:18-12:20Z git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'tool_fs_search|execute_glob|execute_grep|presentationMeta|presentation_meta|GrepMatch|present_glob|present_grep' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust
+2026-11-29T12:19Z for each lane-relevant file: git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path>; git rev-parse 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path> (blob equality comparison)
+2026-11-29T12:19Z git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust | grep -E '(tool-fs-search|ui-tool|js_mirror|node_worker|desktop_remote|working-directory|tool-executor-native|core/tools|sandbox_factories|inventory|agent_plane_bridge)' > changed-relevant-files.txt
+2026-11-29T12:19Z git -C /Users/devin/repos/deepseek-harness-gpui diff 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh/src/desktop_remote.rs rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+2026-11-29T12:20Z cp fleet54 probe scripts probe-oracle.ts/probe-rust-static-model.py into this artifact directory (test/probe scripts only, no product source)
+2026-11-29T12:20Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/file-glob-grep-tools-residual/probe-oracle.ts > oracle-probe-output.json 2> oracle-probe-stderr.txt (exit 0)
+2026-11-29T12:20Z python3 probe-rust-static-model.py > rust-static-model-output.json 2> rust-static-probe-stderr.txt (exit 0)
+2026-11-29T12:20Z python3 <inline manifest/binary verifier> (wrote binary-verification.json; sha256 and size matched exact manifest for dsh and dsh-gpui)
+2026-11-29T12:21Z python3 <inline lock observer> (wrote runtime-lock-observations.json; lock held by lane=memory-base-light pid=48601)
+2026-11-29T12:22Z python3 <inline exact-source extractor> using only git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path> for candidate excerpts and reading oracle files at oracle HEAD 4b399c39 (wrote candidate-excerpts.txt, oracle-excerpts.txt, candidate-file-hashes.txt, source-identity-and-hashes.json)
+2026-11-29T12:22Z git -C /Users/devin/repos/deepseek-harness-gpui grep -n '<targeted patterns>' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- <paths> (wrote static-grep-proofs.txt)
+2026-11-29T12:23Z python3 <inline comparison assembler> (wrote mechanical-comparison.json; five oracle/candidate mismatches)
+2026-11-29T12:23Z python3 <inline adapter> copied fleet54 runtime_probe.py and replaced candidate/artifact/runtime/lock/temp constants for fleet55 (wrote runtime_probe.py)
+2026-11-29T12:23:16Z python3 runtime_probe.py > runtime-probe-first.stdout.log 2> runtime-probe-first.stderr.log (exit 3; did not launch because /tmp/dsh55-runtime-lock was held by lane=stop-click-cancel-residual pid=60989)
+2026-11-29T12:23Z cp runtime-evidence.jsonl runtime-evidence-blocked-first-attempt.jsonl; cp runtime-summary.json runtime-summary-blocked-first-attempt.json
+2026-11-29T12:24:03Z ls/cat /tmp/dsh55-runtime-lock/owner (held by lane=workspace-relaunch-autoselect-rpc pid=77843; runtime remained blocked, no lock stolen)
+2026-11-29T12:24-12:25Z wrote evidence.md, result.json, commands.log under the assigned artifact directory only
+2026-11-29T12:27:12Z final inspection of /tmp/dsh55-runtime-lock: still held by lane=memory-payload-node-attribution pid=37017 acquired=2026-11-29T12:26:09Z; reported runtime blocked rather than waiting/stealing
+2026-11-29T12:28Z python3 <inline supplemental extractor> added exact js_mirror constructor, subprocess factory, built-in factory inventory, and base bundle tool-fs-search config excerpts to candidate-excerpts.txt

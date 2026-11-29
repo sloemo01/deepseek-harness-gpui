@@ -1,0 +1,18 @@
+20908:                 &self.settings_dispatch,
+20909:                 cx,
+20910:             ));
+20911:         }
+20912:         if let Some(mount) = &self.onboarding_mount {
+20913:             match mount {
+20914:                 SettingsOnboardingMount::Welcome { entity, .. } => {
+20915:                     root = root.child(entity.clone());
+20916:                 }
+20917:                 SettingsOnboardingMount::DeepSeek { entity, .. } => {
+20918:                     root = root.child(entity.clone());
+20919:                 }
+20920:             }
+20921:         }
+20922:         root = root.child(
+20923:             self.account_ui
+20924:                 .update(cx, |ui, cx| ui.render_shell_overlay(window, cx)),
+20925:         );

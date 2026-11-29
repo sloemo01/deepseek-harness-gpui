@@ -1,0 +1,15 @@
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light\npid=48601\nacquired=2026-11-29T12:20:13Z\n", "utc": "2026-11-29T12:20:21.103225Z"}
+{"action": "runtime_lock_observed", "owner": "lane=double-escape-cancel-residual\npid=49249\nacquired_at=2026-11-29T12:21:56.468185Z\n", "utc": "2026-11-29T12:21:56.745827Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race\npid=47716\nacquired=2026-11-29T12:22:31Z\n", "utc": "2026-11-29T12:22:31.531771Z"}
+{"action": "runtime_lock_observed", "owner": "lane=prompt-error-cancel-surface\npid=42632\nacquired_at=2026-11-29T12:22:38.773628Z\n", "utc": "2026-11-29T12:22:39.108205Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual\npid=60989\nacquired_at=2026-11-29T12:23:09.939727Z\n", "utc": "2026-11-29T12:23:10.432478Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc\npid=77843\nacquired=2026-11-29T12:23:46.143239Z\n", "utc": "2026-11-29T12:23:46.262480Z"}
+{"action": "runtime_lock_observed", "owner": "lane=hero-session-list-visual pid=51928 token=1795954745248651000\nacquired=2026-11-29T12:24:42.228058Z\n", "utc": "2026-11-29T12:24:42.235781Z"}
+{"action": "runtime_lock_observed", "owner": "lane=plugin-invoke-registry-residual\npid=64714\nacquired=2026-11-29T12:25:09Z\ntoken=64714-plugin-invoke-registry\n", "utc": "2026-11-29T12:25:09.998407Z"}
+{"action": "runtime_lock_observed", "owner": "lane=right-sidebar-start-cards-residual fleet55\npid=9801\nacquired_at=2026-11-29T12:25:19Z\n", "utc": "2026-11-29T12:25:20.093213Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution\npid=37017\nacquired=2026-11-29T12:26:09Z\n", "utc": "2026-11-29T12:26:09.534953Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual\npid=90252\nacquired=2026-11-29T12:28:14.846544Z\n", "utc": "2026-11-29T12:28:15.287985Z"}
+{"action": "runtime_lock_observed", "owner": "lane=terminal-basic-lifecycle-residual\npid=73362\nacquired=2026-11-29T12:28:42Z\n", "utc": "2026-11-29T12:28:42.530613Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview\npid=7621\nacquired=2026-11-29T12:29:07.328571Z\n", "utc": "2026-11-29T12:29:07.364130Z"}
+{"action": "runtime_lock_observed", "owner": "lane=right-sidebar-panels-residual\npid=12636\nacquired_at=2026-11-29T12:30:16Z\n", "utc": "2026-11-29T12:30:17.018752Z"}
+{"action": "runtime_lock_timeout", "observation_count": 14, "utc": "2026-11-29T12:30:21.587395Z"}

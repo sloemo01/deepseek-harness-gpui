@@ -1,0 +1,106 @@
+--- rust/crates/session/session-persistence-jsonl/src/units/u020c/storage.rs:674-731
+674:     async fn close_body(&self) -> Result<(), SessionPersistenceError> {
+675:         let mut drain_failure = None;
+676:         // Producers on other tasks may still publish while close waits for
+677:         // in-flight mutations, so drain until a full pass leaves the buffer empty.
+678:         loop {
+679:             match self.drain_live().await {
+680:                 Ok(()) => {
+681:                     if self
+682:                         .buffered
+683:                         .lock()
+684:                         .expect("jsonl live buffer poisoned")
+685:                         .is_empty()
+686:                     {
+687:                         break;
+688:                     }
+689:                 }
+690:                 Err(error) => {
+691:                     drain_failure = Some(error);
+692:                     break;
+693:                 }
+694:             }
+695:         }
+696: 
+697:         let materialized = self
+698:             .state
+699:             .lock()
+700:             .expect("jsonl handle state poisoned")
+701:             .materialized;
+702:         let release_result = {
+703:             let lease = self.lease.lock().await.take();
+704:             match lease {
+705:                 Some(lease) => lease.release().await,
+706:                 None => Ok(()),
+707:             }
+708:         };
+709:         // Free the in-process claim no matter how lock release fares.
+710:         self.storage.release_handle(self, materialized);
+711: 
+712:         match (drain_failure, release_result) {
+713:             (Some(drain), Err(release)) => Err(SessionPersistenceError::storage(
+714:                 "SESSION_STORAGE_CLOSE",
+715:                 format!(
+716:                     "session \"{}\": close failed to drain and to release its write lock: {drain}; {release}",
+717:                     self.id
+718:                 ),
+719:             )),
+720:             (Some(drain), Ok(())) => Err(drain),
+721:             (None, Err(release)) => Err(release),
+722:             (None, Ok(())) => Ok(()),
+723:         }
+724:     }
+725: 
+726:     /// Release the handle. Idempotent and uncancellable; write handles first
+727:     /// drain their routed live buffer through still-open storage.
+728:     pub async fn close_handle(&self) -> Result<(), SessionPersistenceError> {
+729:         match self.begin_close() {
+730:             CloseStart::Wait(rx) => {
+731:                 return match rx.await {
+
+--- rust/crates/session/session-persistence-jsonl/src/units/u020c/storage.rs:865-880
+865:     pub fn claim_write(&self, id: &SessionId) -> Result<(), SessionPersistenceError> {
+866:         let mut writers = self.writers.lock().expect("jsonl writers poisoned");
+867:         if writers.contains_key(id.as_str()) {
+868:             return Err(SessionPersistenceError::AlreadyOwned {
+869:                 session_id: id.clone(),
+870:             });
+871:         }
+872:         writers.insert(id.as_str().to_owned(), None);
+873:         Ok(())
+874:     }
+875: 
+876:     /// Roll a failed write open back.
+877:     pub fn release_claim(&self, id: &SessionId) {
+878:         self.writers
+879:             .lock()
+880:             .expect("jsonl writers poisoned")
+
+--- rust/crates/session/session-persistence-jsonl/src/units/u020c/storage.rs:931-956
+931:     pub fn adopt(&self, handle: &Arc<JsonlSessionHandle>) -> Arc<JsonlSessionHandle> {
+932:         self.open_handles
+933:             .lock()
+934:             .expect("jsonl open handles poisoned")
+935:             .insert(Arc::as_ptr(handle) as usize, handle.clone());
+936:         if handle.access() == SessionAccess::Write {
+937:             self.writers
+938:                 .lock()
+939:                 .expect("jsonl writers poisoned")
+940:                 .insert(handle.id().as_str().to_owned(), Some(handle.clone()));
+941:         }
+942:         handle.clone()
+943:     }
+944: 
+945:     /// Release one handle's bookkeeping on close.
+946:     pub fn release(&self, handle: &JsonlSessionHandle, materialized: bool) {
+947:         self.open_handles
+948:             .lock()
+949:             .expect("jsonl open handles poisoned")
+950:             .remove(&(std::ptr::from_ref(handle) as usize));
+951:         if handle.access() != SessionAccess::Write {
+952:             return;
+953:         }
+954:         self.writers
+955:             .lock()
+956:             .expect("jsonl writers poisoned")
+

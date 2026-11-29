@@ -1,0 +1,39 @@
+# Exact command/evidence classes used by fleet55 settings-chat-effects-popovers
+# All Rust candidate source reads used immutable git objects; neither product checkout was mutated.
+
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+python3 <binary verification script>  # sha256/size/mtime comparison of /tmp/dshcentralrel-target/release/dsh and dsh-gpui against the manifest
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path>
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E <pattern> 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- <scoped paths>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- <scoped paths>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=20 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=25 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+
+python3 generate_static.py
+python3 <excerpt generation scripts embedded in logs/artifact generation>
+python3 /tmp/genprobes55.py   # temporary generator; removed after writing static/defect-probes.json
+python3 /tmp/mkdefects55.py   # temporary generator; removed after writing defects.json
+
+# Runtime serialization checks (no launch because mkdir lock was never available):
+test -d /tmp/dsh55-runtime-lock && cat /tmp/dsh55-runtime-lock/owner
+ps -p <owner-pid> -o pid,etime,command
+
+# Runtime probe actually performed after the lock became free:
+mkdir /tmp/dsh55-runtime-lock  # atomic acquire at 2026-11-29T12:33:34Z
+env DSH_HOME=/tmp/dsh55-settings-chat-effects-runtime/home HOME=/tmp/dsh55-settings-chat-effects-runtime/home DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh55-settings-chat-effects-runtime/instance DSH_DESKTOP_PROJECT_DIR=/tmp/dsh55-settings-chat-effects-runtime/project DSH_DESKTOP_USER_DATA_DIR=/tmp/dsh55-settings-chat-effects-runtime/user-data DSH_RUNTIME_DIR=/tmp/dsh55-settings-chat-effects-runtime/runtime /Users/devin/dsh-fleet55-runtime/dsh-gpui
+python3 runtime/macgui.py activate 51443
+python3 runtime/macgui.py metrics 51443
+python3 runtime/macgui.py click 800 600
+python3 runtime/macgui.py key 43 "command down"   # Cmd+comma, Settings
+python3 runtime/macgui.py scroll 900 700 -120     # repeated Settings scrolling
+python3 runtime/macgui.py click 995 788           # Performance & usage probe
+python3 runtime/macgui.py click 1114 586          # Send behavior while busy selector
+python3 runtime/macgui.py key 125                 # ArrowDown over open menu
+python3 runtime/macgui.py key 36                  # Enter over open menu
+/usr/sbin/screencapture -x screenshots/00-initial.png ... screenshots/08-enter-menu-after-enter.png
+kill -TERM 51443; kill -KILL 51443
+rm -rf /tmp/dsh55-settings-chat-effects-runtime
+rm -f /tmp/dsh55-runtime-lock/owner; rmdir /tmp/dsh55-runtime-lock

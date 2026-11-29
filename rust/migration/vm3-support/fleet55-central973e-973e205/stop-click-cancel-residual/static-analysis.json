@@ -1,0 +1,144 @@
+{
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "file_identity": [
+    {
+      "candidate_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "fleet45_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "fleet54_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet54": true
+    },
+    {
+      "candidate_sha256": "892db0681a68dd3ccb3f5e097bb3a03d56addc1b182568b4d3f25d1af111d313",
+      "fleet45_sha256": "d68367a3b2b465bdb062a91079bc1661dd515a40415072169a857b439a2d6d6d",
+      "fleet54_sha256": "892db0681a68dd3ccb3f5e097bb3a03d56addc1b182568b4d3f25d1af111d313",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet54": true
+    },
+    {
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "fleet45_sha256": "a9d696a36492a613500a46d8525491cab3e5e1fffda7c385d776c8eaea966914",
+      "fleet54_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet54": true
+    },
+    {
+      "candidate_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "fleet45_sha256": "c27d38ef4a95c48640e13533dcad5ffc6dc8b32a8f18faf84e5993cf0e9c3f9e",
+      "fleet54_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "path": "rust/crates/api/session-controller/src/units/u002/commands.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet54": true
+    },
+    {
+      "candidate_sha256": "6b172a56d661c8221db51a32bfb4ccc6edde811b5536c9bff6b6e809235ef6fb",
+      "fleet45_sha256": "ef2f7f618d844b23c1642fb2dc9a2e5c0d01d1db248979515ee19c7cab8446b5",
+      "fleet54_sha256": "6b172a56d661c8221db51a32bfb4ccc6edde811b5536c9bff6b6e809235ef6fb",
+      "path": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet54": true
+    },
+    {
+      "candidate_sha256": "be5e9eae00fda384734abdd029d4c6b038513b6cba17c7c153beaf14a51b5931",
+      "fleet45_sha256": "ed78e93f6858e55d1d36aacbb8438dd7967b0095bb7573f2371597133819618c",
+      "fleet54_sha256": "be5e9eae00fda384734abdd029d4c6b038513b6cba17c7c153beaf14a51b5931",
+      "path": "rust/crates/core/agent/src/live.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet54": true
+    },
+    {
+      "candidate_sha256": "89617a1f5202334f35f2f95d1fb1ffc6883fee0e8ba3b44cbf2198b2a665f4a9",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "fleet54_sha256": "70f3a28b810165f33cfed46efe314c299cf9878a08771c2b6946bd0bc1d200a2",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet54": false
+    },
+    {
+      "candidate_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "fleet45_sha256": "80f00d8c55dee3840f04165b90e8ac741e8c61bda13dbf40826913c294f66810",
+      "fleet54_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "path": "rust/apps/dsh-gpui/src/remote.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet54": true
+    },
+    {
+      "candidate_sha256": "1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a",
+      "fleet45_sha256": "7d3a5ef6c55ebc0f89325e65b1233fb0088c49e6a475f4d804d920b4f3c1e47e",
+      "fleet54_sha256": "1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a",
+      "path": "rust/crates/api/session-controller/src/units/u003/manager.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet54": true
+    },
+    {
+      "candidate_sha256": "06b217146521aa80231e77edae567925fdd762e97573559e68b16f711cb12a0f",
+      "fleet45_sha256": "55ac1562b0c2196da121782842bf86894c5ceceb6f5a187a01aafb9638c39434",
+      "fleet54_sha256": "06b217146521aa80231e77edae567925fdd762e97573559e68b16f711cb12a0f",
+      "path": "rust/crates/api/session-controller/src/units/u003/wire.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet54": true
+    }
+  ],
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet54_candidate": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "generated_at": "2026-11-29T12:22:33.272281Z",
+  "mechanical_checks": [
+    {
+      "candidate": "input_bar.rs:175 exactly implements facts.running && !facts.subagent && !sending && (empty || facts.blocked); independent stop is additionally rendered only when interruptible at input_bar.rs:192-193,1100-1111",
+      "check": "primary stop derivation parity",
+      "oracle": "InputBar.tsx:376 primaryStops and :383 interruptible are the same logical shape",
+      "result": "pass-static"
+    },
+    {
+      "candidate": "input_bar.rs:640-642 emits InputBarEvent::Stop; main.rs:5080 routes it to stop_composer",
+      "check": "primary click dispatches Stop",
+      "oracle": "InputBar.tsx:395-398 invokes stopAction when primaryStops",
+      "result": "pass-static"
+    },
+    {
+      "candidate": "session.rs:625-631 stores PromptError op Stop and marks dirty",
+      "check": "object cancellation stores promptError on failure",
+      "oracle": "session.ts:383-386 stores promptError and marks dirty",
+      "result": "pass-static"
+    },
+    {
+      "candidate": "commands.rs:852-859 -> live.rs:268-272 -> core agent live.rs:995-1023 with keep_inbox true",
+      "check": "host cancellation preserves inbox",
+      "oracle": "commands.ts:523-542 uses keepInbox true",
+      "result": "pass-static"
+    },
+    {
+      "candidate": "exact-commit git grep over rust/apps/dsh-gpui/src has no api-session/status or handle_session_status production consumer; remote.rs:1678-1800 consumes only session/control projection frames; manager.rs:847-862 receiver exists but is not invoked by the app",
+      "check": "Host api-session/status running updates reach ClientSessions in GPUI",
+      "oracle": "client/index.ts:127-128 subscribes api-session/status and calls sessions.handleSessionStatus",
+      "result": "fail"
+    },
+    {
+      "candidate": "wire SessionControlFrame is only Baseline or Projection key/value changes (wire.rs:970-980); manager.handle_control_frame only seeds/applies projection values (manager.rs:742-762) and never calls handle_running",
+      "check": "session/control projection stream provides an alternate running-bit relay",
+      "result": "fail-negative"
+    },
+    {
+      "candidate": "manager.rs:573-580 applies summary.running only after a session.list refresh; handle_connected starts one refresh at manager.rs:901-902. It does not subscribe to later agent/status transitions.",
+      "check": "refresh_list can seed running but is not a live status relay",
+      "result": "pass-static-insufficient"
+    },
+    {
+      "candidate": "exact-commit git grep over rust/apps has no prompt_error/promptError consumer; main.rs:18920-18921 hardcodes InputBarFacts notice/toast to None despite prompt_error.rs implementing oracle copy",
+      "check": "GPUI consumes session prompt_error for composer toast",
+      "oracle": "InputBar.tsx:71 reads promptError, 131-141 derives copy, 439-447 renders Toast",
+      "result": "fail"
+    },
+    {
+      "candidate": "main.rs:13531-13535 writes cancel failure into runtime.error; main.rs:19912-19917 appends runtime_error as transcript Row::Error",
+      "check": "cancellation failure does not become shell transcript row",
+      "oracle": "apply.ts:262-266 swallows cancellation rejection because promptError is the surface; service.ts:553-558 documents promptError failure surfacing",
+      "result": "fail"
+    }
+  ],
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "static_conclusion": "At exact candidate 973e2052, SCC-1 remains residual: cancellation failure is routed to runtime.error/Row::Error and InputBarFacts.toast remains None. SCC-2 remains structurally residual: GPUI has no api-session/status consumer or alternate live running-bit relay. The candidate main.rs differs from fleet54 because of unrelated post-fleet54 surfaces, but every relevant controller/remote/input file is byte-identical to fleet54; no evidence supports a fix."
+}

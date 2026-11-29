@@ -1,0 +1,461 @@
+{
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "comparison_basis": "exact git show blobs at candidate 973e2052 and immediate fleet54 candidate 4e9cc501; oracle pinned to clean HEAD",
+  "excerpts": {
+    "rust-main-access-facts": "excerpts/rust-main-access-facts-18906-18922.txt",
+    "rust-main-command-catalog-execution": "excerpts/rust-main-command-catalog-execution-12124-12152.txt",
+    "rust-main-command-pick-candidate": "excerpts/rust-main-command-pick-candidate-12222-12243.txt",
+    "rust-main-hero-external-drop": "excerpts/rust-main-hero-external-drop-19710-19720.txt",
+    "rust-main-native-upload-intake": "excerpts/rust-main-native-upload-intake-13047-13171.txt",
+    "rust-main-native-upload-start-remove-retry-clear": "excerpts/rust-main-native-upload-start-remove-retry-clear-13173-13301.txt",
+    "rust-main-progress-settled-id-only": "excerpts/rust-main-progress-settled-id-only-7150-7200.txt",
+    "rust-main-reconcile-session-clears-attachments": "excerpts/rust-main-reconcile-session-clears-attachments-12965-12980.txt",
+    "rust-main-session-external-drop": "excerpts/rust-main-session-external-drop-20245-20255.txt",
+    "rust-main-submission-registration-serialization": "excerpts/rust-main-submission-registration-serialization-1654-1755.txt",
+    "rust-main-submit-acceptance": "excerpts/rust-main-submit-acceptance-13380-13543.txt",
+    "rust-main-upload-cancellation-none": "excerpts/rust-main-upload-cancellation-none-1422-1482.txt"
+  },
+  "files": [
+    {
+      "byte_identical_to_fleet54": false,
+      "candidate_lines": 23103,
+      "candidate_object": "ace45401c19e312fb6f11c087deeafd9d7addb59",
+      "candidate_sha256": "89617a1f5202334f35f2f95d1fb1ffc6883fee0e8ba3b44cbf2198b2a665f4a9",
+      "fleet54_lines": 23148,
+      "fleet54_sha256": "70f3a28b810165f33cfed46efe314c299cf9878a08771c2b6946bd0bc1d200a2",
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical_to_fleet54": true,
+      "candidate_lines": 1085,
+      "candidate_object": "f64547fe47df69fbe27aa234d7d50b41ec8b6a2c",
+      "candidate_sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "fleet54_lines": 1085,
+      "fleet54_sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "path": "rust/crates/client/ui-conversation/src/units/u119a/service.rs"
+    },
+    {
+      "byte_identical_to_fleet54": true,
+      "candidate_lines": 1451,
+      "candidate_object": "a3e09020d2877d028e9ae078e1d9ee4ad473c92f",
+      "candidate_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "fleet54_lines": 1451,
+      "fleet54_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs"
+    },
+    {
+      "byte_identical_to_fleet54": true,
+      "candidate_lines": 726,
+      "candidate_object": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+      "candidate_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "fleet54_lines": 726,
+      "fleet54_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs"
+    },
+    {
+      "byte_identical_to_fleet54": true,
+      "candidate_lines": 687,
+      "candidate_object": "e2d55a926114102e88f70de9378b58c2ccc2b7a6",
+      "candidate_sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+      "fleet54_lines": 687,
+      "fleet54_sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+      "path": "rust/crates/client/file-upload/src/units/u167a/host.rs"
+    },
+    {
+      "byte_identical_to_fleet54": true,
+      "candidate_lines": 173,
+      "candidate_object": "5b40667caa894b584b7787ee5e731699c41fdbe9",
+      "candidate_sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+      "fleet54_lines": 173,
+      "fleet54_sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+      "path": "rust/crates/client/file-upload/src/units/u167a/http.rs"
+    },
+    {
+      "byte_identical_to_fleet54": false,
+      "candidate_lines": 2906,
+      "candidate_object": "590bd2b88cae5052115cab179a56dd4e4ded67b9",
+      "candidate_sha256": "33dd662dbc89f277913d5908e78cbf47c31deeff6c84c1e0481ba24e865d941a",
+      "fleet54_lines": 2667,
+      "fleet54_sha256": "584039d1bbd36a53a7f1b9c6c0a02daa924e190c566543a24cb02d5978d5de16",
+      "path": "rust/apps/dsh/src/desktop_remote.rs"
+    },
+    {
+      "byte_identical_to_fleet54": true,
+      "candidate_lines": 227,
+      "candidate_object": "4168a37d60dcf7de0535da3c309b5704b2114383",
+      "candidate_sha256": "f46df6772d3a439af64487c2419013df242c31568eed8d8c65480f8ce5c47feb",
+      "fleet54_lines": 227,
+      "fleet54_sha256": "f46df6772d3a439af64487c2419013df242c31568eed8d8c65480f8ce5c47feb",
+      "path": "rust/apps/dsh-gpui/src/launch.rs"
+    },
+    {
+      "byte_identical_to_fleet54": true,
+      "candidate_lines": 833,
+      "candidate_object": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea",
+      "candidate_sha256": "6d299ccf433221a4d724c8a79f1718cff083bab2f0b9c7a5b6909f880cfaad08",
+      "fleet54_lines": 833,
+      "fleet54_sha256": "6d299ccf433221a4d724c8a79f1718cff083bab2f0b9c7a5b6909f880cfaad08",
+      "path": "rust/crates/api/remote-access/src/units/u009a/mod.rs"
+    },
+    {
+      "byte_identical_to_fleet54": true,
+      "candidate_lines": 772,
+      "candidate_object": "e118ccdb192e0e3476f3509d074ad8066394811d",
+      "candidate_sha256": "5475cda66784aa4baae0d4f67aef2dc15749a6cec7eb8fc8c3c4bc363328e407",
+      "fleet54_lines": 772,
+      "fleet54_sha256": "5475cda66784aa4baae0d4f67aef2dc15749a6cec7eb8fc8c3c4bc363328e407",
+      "path": "rust/crates/client/ui-conversation/src/units/u121b/hub.rs"
+    },
+    {
+      "byte_identical_to_fleet54": true,
+      "candidate_lines": 1468,
+      "candidate_object": "8b04ab44b44a5c838bb02fdd8bd04e6603f4426a",
+      "candidate_sha256": "d9816a4c59ec595bfee91b3152aaaf007f21136d19285332c21bc615cac2f3ab",
+      "fleet54_lines": 1468,
+      "fleet54_sha256": "d9816a4c59ec595bfee91b3152aaaf007f21136d19285332c21bc615cac2f3ab",
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs"
+    },
+    {
+      "byte_identical_to_fleet54": true,
+      "candidate_lines": 1998,
+      "candidate_object": "dfd57c353bd19342c9e35c36e1d3ac628546c486",
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "fleet54_lines": 1998,
+      "fleet54_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs"
+    },
+    {
+      "byte_identical_to_fleet54": true,
+      "candidate_lines": 49,
+      "candidate_object": "15e10969da452f89071ee518cd63e3fc27192fbc",
+      "candidate_sha256": "546dbeaa56c4d86271501d8f75e826f7743df39f8222399aae84a31d7d3a6872",
+      "fleet54_lines": 49,
+      "fleet54_sha256": "546dbeaa56c4d86271501d8f75e826f7743df39f8222399aae84a31d7d3a6872",
+      "path": "rust/crates/api/session-controller/src/units/u003/mod.rs"
+    },
+    {
+      "byte_identical_to_fleet54": true,
+      "candidate_lines": 1111,
+      "candidate_object": "06c8415936b14c02f23e9d08ae3ff0d5debd22fe",
+      "candidate_sha256": "06b217146521aa80231e77edae567925fdd762e97573559e68b16f711cb12a0f",
+      "fleet54_lines": 1111,
+      "fleet54_sha256": "06b217146521aa80231e77edae567925fdd762e97573559e68b16f711cb12a0f",
+      "path": "rust/crates/api/session-controller/src/units/u003/wire.rs"
+    }
+  ],
+  "focused_diff_stat_fleet54_to_candidate": " rust/apps/dsh-gpui/src/main.rs | 209 ++++++++++++++++-------------------------\n 1 file changed, 82 insertions(+), 127 deletions(-)\n",
+  "generated_at": "2026-11-29T12:29:07.172536Z",
+  "immediate_baseline_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "interpretation": "Every decisive upload/composer function body and drop/progress/settled segment is byte-identical to fleet54. The fleet54-to-candidate main.rs diff contains zero changed lines matching upload lifecycle tokens; post-fleet54 changes are unrelated live settings/browser/Ask surfaces. Most supporting reusable upload/service/host/http/permission files are byte-identical. desktop_remote.rs changes live permission presets/provider plumbing but preserves the exact PrincipalKind::Owner invocation peer segment.",
+  "lane": "upload-gates-retry-residual",
+  "main_functions": {
+    "begin_text_submission": {
+      "end_line": 1685,
+      "fleet54_end_line": 1684,
+      "fleet54_start_line": 1657,
+      "identical_to_fleet54": true,
+      "lines": 28,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "b62b7a1d04f27d02a7bf04c95637c347657256bf9472089647d459c55066e4f9",
+      "start_line": 1658
+    },
+    "clear_ready_composer_attachments": {
+      "end_line": 13269,
+      "fleet54_end_line": 13318,
+      "fleet54_start_line": 13311,
+      "identical_to_fleet54": true,
+      "lines": 8,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "976bfcb33b3fdcc1c25a7a7682329f572a28e7b4750f1dc0feb78f75850bf78a",
+      "start_line": 13262
+    },
+    "composer_prompt_attachment_parts": {
+      "end_line": 13301,
+      "fleet54_end_line": 13350,
+      "fleet54_start_line": 13329,
+      "identical_to_fleet54": true,
+      "lines": 22,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "2dc83f369c784fe5a18c5352887e6012d84beb9cbe8b3f04502614e8e559d0e1",
+      "start_line": 13280
+    },
+    "composer_uploads_pending": {
+      "end_line": 13278,
+      "fleet54_end_line": 13327,
+      "fleet54_start_line": 13320,
+      "identical_to_fleet54": true,
+      "lines": 8,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "e4a347eddd8f79c5565f0afb9496627f3eb77ecd2a517acc870a26658ceacc1f",
+      "start_line": 13271
+    },
+    "execute_command_line": {
+      "end_line": 12150,
+      "fleet54_end_line": 12199,
+      "fleet54_start_line": 12178,
+      "identical_to_fleet54": true,
+      "lines": 22,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "39aebbf358dc7bb96a8cb8aa21318dab93d93d36b41dc98fec7601fc9dcae5e1",
+      "start_line": 12129
+    },
+    "intake_composer_paths": {
+      "end_line": 13171,
+      "fleet54_end_line": 13220,
+      "fleet54_start_line": 13096,
+      "identical_to_fleet54": true,
+      "lines": 125,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "f91db1f8c51bef3f624e27fe1adf17d85d59a32fc5838bcb92724df878ca04d9",
+      "start_line": 13047
+    },
+    "reconcile_composer_attachment_session": {
+      "end_line": 12980,
+      "fleet54_end_line": 13029,
+      "fleet54_start_line": 13014,
+      "identical_to_fleet54": true,
+      "lines": 16,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "571e2e86d28e00267a24f8feae23724f7e5e87615d4839e015419f780d3d71d7",
+      "start_line": 12965
+    },
+    "remove_composer_attachment": {
+      "end_line": 13220,
+      "fleet54_end_line": 13269,
+      "fleet54_start_line": 13264,
+      "identical_to_fleet54": true,
+      "lines": 6,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "5e85d313f4853a8df0978aaeebf33ba21154c4b4f3915c1c0c19b12b2ecdefd6",
+      "start_line": 13215
+    },
+    "retry_composer_attachment": {
+      "end_line": 13260,
+      "fleet54_end_line": 13309,
+      "fleet54_start_line": 13271,
+      "identical_to_fleet54": true,
+      "lines": 39,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "3574be7841120fabc5a70718bdcf803344af17fb184dd46cb2fc49add3b3bae4",
+      "start_line": 13222
+    },
+    "start_composer_attachment_upload": {
+      "end_line": 13213,
+      "fleet54_end_line": 13262,
+      "fleet54_start_line": 13222,
+      "identical_to_fleet54": true,
+      "lines": 41,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "c521e1ea8fd8e611f168aa1494a7b6927aac7bcb04ba0034a78f3614a43269f7",
+      "start_line": 13173
+    },
+    "submit_composer_admission": {
+      "end_line": 13523,
+      "fleet54_end_line": 13572,
+      "fleet54_start_line": 13437,
+      "identical_to_fleet54": true,
+      "lines": 136,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "8f8ef8f4760e7bf5310d787175c6399ec8a3480d8d7e435460f1b54fe52ce1be",
+      "start_line": 13388
+    },
+    "submit_composer_prompt": {
+      "end_line": 1753,
+      "fleet54_end_line": 1752,
+      "fleet54_start_line": 1710,
+      "identical_to_fleet54": true,
+      "lines": 43,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "88775d715958125721a21c54e6b4ba0e0e9ad160fa150801aa1227ef14108216",
+      "start_line": 1711
+    },
+    "upload_composer_path": {
+      "end_line": 1482,
+      "fleet54_end_line": 1481,
+      "fleet54_start_line": 1421,
+      "identical_to_fleet54": true,
+      "lines": 61,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "16572e8dfadab8b41c88fb06b9187389eca01c00ce9392ee33b899ee44754831",
+      "start_line": 1422
+    }
+  },
+  "main_needles": {
+    ".abandon()": [],
+    "bindFilePicker": [],
+    "cancel_denied: false": [
+      18915
+    ],
+    "commands/list": [
+      12050
+    ],
+    "composer-attachment/progress": [
+      7155,
+      13193
+    ],
+    "composer-attachment/settled": [
+      7175,
+      13209
+    ],
+    "maxConcurrentFileUploads": [],
+    "max_concurrent_file_uploads": [],
+    "on_retire: None,": [
+      1675
+    ],
+    "outer ExternalPaths on_drop": [
+      19713,
+      20248
+    ],
+    "pick_files": [],
+    "prompt_denied: false": [
+      18914
+    ],
+    "prompt_for_paths": [],
+    "session.command(line": [
+      12142
+    ],
+    "submission.abandon": [],
+    "upload_denied:": [
+      18916
+    ]
+  },
+  "main_segments": {
+    "hero_external_drop": {
+      "end_line": 19720,
+      "fleet54_end_line": 19765,
+      "fleet54_start_line": 19755,
+      "identical_to_fleet54": true,
+      "lines": 11,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "c4edf2ee35e7c0c3947c2b8d918fc02636c3ba83260a9c4d3ee20feda1e8f32e",
+      "start_line": 19710
+    },
+    "progress_event_arm": {
+      "end_line": 7174,
+      "fleet54_end_line": 7229,
+      "fleet54_start_line": 7210,
+      "identical_to_fleet54": true,
+      "lines": 20,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "297c08a4e736332031876238aa0b250641c1f9e96f8c5c11cb6275828228f419",
+      "start_line": 7155
+    },
+    "session_external_drop": {
+      "end_line": 20255,
+      "fleet54_end_line": 20300,
+      "fleet54_start_line": 20290,
+      "identical_to_fleet54": true,
+      "lines": 11,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "25c23de56f931054831ed3ec273f62d180a7dff8bab050a987a244add9a75780",
+      "start_line": 20245
+    },
+    "settled_event_arm": {
+      "end_line": 7198,
+      "fleet54_end_line": 7253,
+      "fleet54_start_line": 7230,
+      "identical_to_fleet54": true,
+      "lines": 24,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "3de2173bdd793ea7e1d24bbac321b06136c9051a1cf6ca532a0d26b954d84f27",
+      "start_line": 7175
+    }
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "owner_principal_evidence": {
+    "desktop_remote_owner_peer_scope": {
+      "end_line": 122,
+      "fleet54_end_line": 120,
+      "fleet54_start_line": 112,
+      "identical_to_fleet54": true,
+      "lines": 9,
+      "new_present": true,
+      "old_present": true,
+      "sha256": "3b1af31170a596ef5599e1d4109f044de475e42ff61383caf89bb175411c669c",
+      "start_line": 114
+    },
+    "desktop_remote_principal_kind_owner_lines": [
+      117
+    ],
+    "launch_desktop_host_arg_lines": [
+      201
+    ],
+    "remote_access_owner_allows_lines": [
+      269,
+      309,
+      323,
+      337,
+      403
+    ],
+    "remote_access_owner_decide_lines": [
+      269
+    ]
+  },
+  "service_needles": {
+    "abort calls": [
+      690,
+      715,
+      758
+    ],
+    "dispose_body_contains_await": false,
+    "dispose_method_lines": [
+      687
+    ],
+    "encode_image fallback": [
+      492,
+      611
+    ],
+    "progress_callback_lines": [
+      829
+    ],
+    "progress_uploading_insert_lines": [
+      835
+    ],
+    "pump_file_uploads": [
+      350,
+      413,
+      742,
+      746,
+      747,
+      771
+    ],
+    "ready_receipt image branch": [
+      486
+    ],
+    "still_current same_token settlement": [
+      877,
+      883
+    ]
+  },
+  "session_controller_prompt_lifecycle": {
+    "begin_submission_lines": [],
+    "on_retire_invocation_lines": [
+      153,
+      173,
+      442,
+      1672
+    ],
+    "session_rs_byte_identical_to_fleet54": true,
+    "submission_handle_abandon_lines": [
+      162
+    ]
+  },
+  "upload_lifecycle_token_lines_changed_in_main_diff": []
+}

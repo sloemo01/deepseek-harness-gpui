@@ -1,0 +1,9 @@
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format=%H%n%ci%n%s 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path>  # exact static source reads only
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+python3 static_validate.py > static-validate.stdout.json 2> static-validate.stderr.log
+python3 run_validation.py > run-validation.stdout.log 2> run-validation.stderr.log &  # final serialized exact runtime, pid 67321, lock acquired 2026-11-29T12:50:32.862629Z
+python3 analyze_runtime.py > analyze-runtime.stdout.json 2> analyze-runtime.stderr.log
+python3 postprocess.py > postprocess.stdout.log 2> postprocess.stderr.log  # intermediate only; final matrix/defects/result manually corrected for modal-absence semantics

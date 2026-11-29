@@ -1,0 +1,36 @@
+Artifact setup:
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-payload-node-attribution
+cp /Users/devin/dsh-fleet55-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-payload-node-attribution/build-manifest.copy.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+
+Runtime measurement (outer invocation; run_measurement_locked.sh waits for mkdir /tmp/dsh55-runtime-lock without stealing):
+nohup /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-payload-node-attribution/run_measurement_locked.sh > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-payload-node-attribution/runner-stdout.log 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-payload-node-attribution/runner-stderr.log &
+
+Commands inside run_measurement_locked.sh:
+rm -rf /tmp/dsh55-memory-payload-node-attribution-profile
+mkdir -p /tmp/dsh55-memory-payload-node-attribution-profile
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-payload-node-attribution/measure_memory.py --shell /Users/devin/dsh-fleet55-runtime/dsh-gpui --artifact /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-payload-node-attribution --isolated /tmp/dsh55-memory-payload-node-attribution-profile --duration 105 --interval 1
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-payload-node-attribution/analyze_memory.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-payload-node-attribution
+
+measure_memory.py exact launch environment:
+HOME=/tmp/dsh55-memory-payload-node-attribution-profile/os-home
+DSH_HOME=/tmp/dsh55-memory-payload-node-attribution-profile/dsh-home
+DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh55-memory-payload-node-attribution-profile/instance
+NPM_CONFIG_CACHE=/tmp/dsh55-memory-payload-node-attribution-profile/npm-cache
+DSH_REPORT_JS_RESIDENCY=1
+RUST_LOG=info
+cwd=/tmp
+argv=[/Users/devin/dsh-fleet55-runtime/dsh-gpui]
+
+Static exact-source inspection:
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/cli/src/legacy-payload-materializer.mjs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/cli/src/profile_resolution.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/runtime_boot.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/cordis/src/js_bridge/node_worker.rs
+
+Oracle references read:
+sed -n '120,132p' /Users/devin/repos/deepseek-harness/apps/desktop/README.md
+sed -n '40,52p' /Users/devin/repos/deepseek-harness/apps/cli/README.md
+sed -n '42,56p' /Users/devin/repos/deepseek-harness/packages/boot/plugin-manager/src/official-install-target.ts

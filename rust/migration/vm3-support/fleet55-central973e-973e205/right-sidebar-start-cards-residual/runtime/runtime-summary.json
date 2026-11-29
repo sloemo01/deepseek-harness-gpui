@@ -1,0 +1,116 @@
+{
+  "backend_stderr": "dsh-gpui: backend Starting\ndsh-gpui: backend Ready\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: WebSocket protocol error: Connection reset without closing handshake\n",
+  "binary_verification": {
+    "files": {
+      "dsh": {
+        "manifest_mtime": "2026-11-29T12:16:25.071842+00:00",
+        "manifest_sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+        "manifest_size": 60532864,
+        "mtime_epoch": 1795954585.0718417,
+        "path": "/Users/devin/dsh-fleet55-runtime/dsh",
+        "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+        "sha256_matches": true,
+        "size": 60532864,
+        "size_matches": true
+      },
+      "dsh-gpui": {
+        "manifest_mtime": "2026-11-29T12:16:25.150272+00:00",
+        "manifest_sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+        "manifest_size": 60422256,
+        "mtime_epoch": 1795954585.150272,
+        "path": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+        "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+        "sha256_matches": true,
+        "size": 60422256,
+        "size_matches": true
+      }
+    },
+    "manifest_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "manifest_candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "match": true,
+    "verified_at": "2026-11-29T12:25:19Z"
+  },
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "dock_probe_changed_attempt_1": true,
+  "files": [
+    {
+      "bytes": 1502305,
+      "path": "runtime/10-pre-session.png",
+      "sha256": "cc48882346f7af64372d6275a0a4d8c55ff0e16214b4b4ac2fa5f7f2ba5c8084"
+    },
+    {
+      "bytes": 1449032,
+      "path": "runtime/11-start-guide.png",
+      "sha256": "d67089507122747a0533aea23fbbcad52343a7960889483864085bd10c949f3c"
+    },
+    {
+      "bytes": 86847,
+      "path": "runtime/11-cards-zoom.png",
+      "sha256": "b7b2e9e56c87eb6289cffffcf6a155b33c9e9fbf6bf486b6a6e7aa66cedb46a1"
+    },
+    {
+      "bytes": 14692,
+      "path": "runtime/11-files-chip-zoom.png",
+      "sha256": "ae0bd1880da011c9d68d1619424a588c5069f9b6c1da3c3526e1bc9997317f8f"
+    },
+    {
+      "bytes": 1448842,
+      "path": "runtime/12-more-click.png",
+      "sha256": "754be015e36b9fac91b439c553be5319b252a2c43c5ddcd617e5ab05d24ddb9b"
+    }
+  ],
+  "generated_at": "2026-11-29T12:27:43Z",
+  "isolated_runtime_state_removed": true,
+  "launch": {
+    "action": "launch",
+    "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "launch_at": "2026-11-29T12:25:19Z",
+    "pid": 30489,
+    "utc": "2026-11-29T12:25:19Z"
+  },
+  "lock_acquired": {
+    "action": "ui_lock_acquired",
+    "prior_owner": "lane=plugin-invoke-registry-residual | pid=64714 | acquired=2026-11-29T12:25:09Z | token=64714-plugin-invoke-registry",
+    "utc": "2026-11-29T12:25:19Z",
+    "wait_wall_seconds": 56.543
+  },
+  "lock_released": {
+    "action": "ui_lock_released",
+    "utc": "2026-11-29T12:26:09Z"
+  },
+  "process_tree_terminated": true,
+  "runner_exit": "0",
+  "runner_output": "{\"status\": \"done\", \"opened\": true}",
+  "runtime_complete": {
+    "action": "runtime_complete",
+    "opened": true,
+    "utc": "2026-11-29T12:26:08Z"
+  },
+  "runtime_lock": "/tmp/dsh55-runtime-lock",
+  "start_guide_screenshot": {
+    "action": "start_guide_screenshot",
+    "bytes": 1449032,
+    "file": "11-start-guide.png",
+    "screenshot_at": "2026-11-29T12:26:06Z",
+    "sha256": "d67089507122747a0533aea23fbbcad52343a7960889483864085bd10c949f3c",
+    "utc": "2026-11-29T12:26:06Z"
+  },
+  "visual_observation": {
+    "browser_card_visible": false,
+    "cards_visible_in_order": [
+      "Workspace files",
+      "New terminal",
+      "More tools"
+    ],
+    "notes": "The first-run Preview Notice overlays the left side of the card column, but the card capsules, vertical order, right-side shortcut chips, and direct New-terminal\u2192More-tools adjacency remain visible. Exactly three card capsules appear; no fourth Browser capsule appears between New terminal and More tools. The files chip visibly contains option, command, P.",
+    "workspace_files_chip_visible": "\u2325 \u2318 P"
+  },
+  "window_metrics": {
+    "action": "window_metrics",
+    "h": 820,
+    "utc": "2026-11-29T12:25:27Z",
+    "w": 1280,
+    "x": 160,
+    "y": 190
+  }
+}

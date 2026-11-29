@@ -1,0 +1,749 @@
+diff --git a/rust/apps/dsh-gpui/Cargo.toml b/rust/apps/dsh-gpui/Cargo.toml
+index b83341eec..d67a6755d 100644
+--- a/rust/apps/dsh-gpui/Cargo.toml
++++ b/rust/apps/dsh-gpui/Cargo.toml
+@@ -1,99 +1,101 @@
+ [package]
+ name = "dsh-gpui"
+ version = "0.0.0"
+ edition = "2024"
+ license = "MIT"
+ publish = false
+ 
+ [[bin]]
+ name = "dsh-gpui"
+ path = "src/main.rs"
+ 
+ [dependencies]
+ dsh-client-web = { path = "../../crates/client/web" }
+ dsh-client-ui-settings = { path = "../../crates/client/ui-settings" }
+ dsh-ui-prelude = { path = "../../crates/ui-prelude" }
+ dsh-prelude = { path = "../../crates/prelude" }
+ dsh-client-central-workflows = { path = "../../crates/client/central-workflows" }
+ dsh-client-ui-workflow-run = { path = "../../crates/client/ui-workflow-run" }
+ dsh-client-ui-chat = { path = "../../crates/client/ui-chat" }
++dsh-client-ui-core = { path = "../../crates/client/ui-core" }
++dsh-client-ui-user-questions = { path = "../../crates/client/ui-user-questions" }
+ dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
+ dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
+ dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+ dsh-util-text-search = { path = "../../crates/util/text-search" }
+ dsh-util-workspace-path = { path = "../../crates/util/workspace-path" }
+ dsh-client-ui-skill = { path = "../../crates/client/ui-skill" }
+ dsh-client-ui-workspace = { path = "../../crates/client/ui-workspace" }
+ dsh-client-ui-directory-picker-native = { path = "../../crates/client/ui-directory-picker-native" }
+ dsh-client-ui-sidebar-right = { path = "../../crates/client/ui-sidebar-right" }
+ dsh-client-ui-sidebar = { path = "../../crates/client/ui-sidebar" }
+ dsh-client-ui-entry-customization = { path = "../../crates/client/ui-entry-customization" }
+ dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-general" }
+ dsh-client-ui-settings-account = { path = "../../crates/client/ui-settings-account" }
+ dsh-client-ui-account-notifications = { path = "../../crates/client/ui-account-notifications" }
+ dsh-client-ui-settings-models = { path = "../../crates/client/ui-settings-models" }
+ dsh-client-ui-settings-session-log = { path = "../../crates/client/ui-settings-session-log" }
+ dsh-client-ui-action-cards = { path = "../../crates/client/ui-action-cards" }
+ dsh-client-ui-theme = { path = "../../crates/client/ui-theme" }
+ dsh-client-ui-primitives = { path = "../../crates/client/ui-primitives" }
+ dsh-client-ui-permission-presets = { path = "../../crates/client/ui-permission-presets" }
+ dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset" }
+ dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
+ dsh-client-ui-settings-agent-loop = { path = "../../crates/client/ui-settings-agent-loop" }
+ dsh-client-ui-settings-shell = { path = "../../crates/client/ui-settings-shell" }
+ dsh-client-ui-settings-subagent = { path = "../../crates/client/ui-settings-subagent" }
+ dsh-client-ui-settings-web-search = { path = "../../crates/client/ui-settings-web-search" }
+ dsh-client-ui-schedule = { path = "../../crates/client/ui-schedule" }
+ gpui = { workspace = true }
+ dsh-host = { path = "../../crates/host", default-features = false }
+ tokio = { workspace = true }
+ dsh-api-session-controller = { path = "../../crates/api/session-controller" }
+ dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
+ dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
+ serde = { workspace = true }
+ serde_json = { workspace = true }
+ async-trait = { workspace = true }
+ futures = { workspace = true }
+ reqwest = { workspace = true }
+ tokio-tungstenite = { workspace = true }
+ uuid = { workspace = true }
+ chrono = { workspace = true }
+ dsh-api-workspace-files = { path = "../../crates/api/workspace-files" }
+ dsh-client-ui-sidebar-files = { path = "../../crates/client/ui-sidebar-files" }
+ dsh-client-ui-sidebar-documentpreview = { path = "../../crates/client/ui-sidebar-documentpreview" }
+ dsh-client-ui-open-in-app = { path = "../../crates/client/ui-open-in-app" }
+ dsh-client-ui-reference = { path = "../../crates/client/ui-reference" }
+ dsh-client-ui-file-drag = { path = "../../crates/client/ui-file-drag" }
+ dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
+ dsh-fs-fs = { path = "../../crates/fs/fs" }
+ dsh-fs-fs-local = { path = "../../crates/fs/fs-local" }
+ dsh-host-open-in-app = { path = "../../crates/host/open-in-app" }
+ vt100 = "0.18.1"
+ dsh-client-ui-sidebar-terminal = { path = "../../crates/client/ui-sidebar-terminal" }
+ dsh-client-ui-sidebar-browser = { path = "../../crates/client/ui-sidebar-browser" }
+ dsh-client-shortcuts = { path = "../../crates/client/shortcuts" }
+ dsh-client-ui-shortcuts = { path = "../../crates/client/ui-shortcuts" }
+ dsh-client-store = { path = "../../crates/client/store" }
+ dsh-client-remote-connection = { path = "../../crates/client/remote-connection" }
+ dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory" }
+ dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
+ dsh-client-ui-subagent = { path = "../../crates/client/ui-subagent" }
+ dsh-client-ui-goal = { path = "../../crates/client/ui-goal" }
+ dsh-client-ui-dockkit = { path = "../../crates/client/ui-dockkit" }
+ dsh-client-ui-context-menu = { path = "../../crates/client/ui-context-menu" }
+ notify = "8"
+ dsh-client-ui-attachment = { path = "../../crates/client/ui-attachment" }
+ dsh-client-file-upload = { path = "../../crates/client/file-upload" }
+ bytes = { workspace = true }
+ base64 = "0.22"
+ 
+ [target.'cfg(unix)'.dependencies]
+ libc = "0.2"
+ 
+ [target.'cfg(target_os = "macos")'.dependencies]
+ cocoa = "0.26.0"
+ objc = "0.2"
+ 
+ [dev-dependencies]
+ gpui = { workspace = true, features = ["test-support"] }
+ tempfile = "3"
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/factories.rs b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+index c3eb55360..765706086 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+@@ -140,276 +140,288 @@ impl NativeFactory for AuthorizationFactory {
+     }
+ }
+ 
+ struct AuthorizationPlugin;
+ 
+ #[async_trait]
+ impl Plugin for AuthorizationPlugin {
+     fn name(&self) -> &'static str {
+         "authorization"
+     }
+ 
+     async fn apply(&self, ctx: &Context) -> Result<()> {
+         let credentials = ctx
+             .get::<dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService>("credentials")
+             .ok_or_else(|| anyhow!("authorization: missing required service credentials"))?;
+         ctx.provide(
+             "authorization",
+             Arc::new(
+                 dsh_credentials_authorization::units::u005b::AuthorizationService::new(
+                     credentials.0.clone(),
+                 ),
+             ),
+         )?;
+         Ok(())
+     }
+ }
+ 
+ struct LlmFactory;
+ 
+ struct AgentDefaultModelFactory;
+ 
+ #[derive(serde::Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ struct AgentDefaultModelRowConfig {
+     provider: String,
+     model: String,
+     reasoning_effort: Option<String>,
+ }
+ 
+ impl NativeFactory for AgentDefaultModelFactory {
+     fn required_services(&self) -> &[String] {
+         &[]
+     }
+ 
+     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+         let config: AgentDefaultModelRowConfig = serde_json::from_value(config)?;
+         Ok(Arc::new(AgentDefaultModelPlugin {
+             service: AgentDefaultModelConfig::new(
+                 config.provider,
+                 config.model,
+                 config.reasoning_effort,
+                 None,
+             )
+             .map_err(|error| anyhow!(error.to_string()))?,
+         }))
+     }
+ }
+ 
+ struct AgentDefaultModelPlugin {
+     service: AgentDefaultModelConfig,
+ }
+ 
+ #[async_trait]
+ impl Plugin for AgentDefaultModelPlugin {
+     fn name(&self) -> &'static str {
+         "agent-default-model"
+     }
+ 
+     async fn apply(&self, ctx: &Context) -> Result<()> {
+         ctx.provide("agentDefaultModel", Arc::new(self.service.clone()))?;
+         Ok(())
+     }
+ }
+ 
+ struct PiAiFactory([String; 1]);
+ struct DeepSeekAuthFactory;
+ struct DeepSeekApiKeyFactory([String; 2]);
+ struct DeepSeekAccountFactory([String; 2]);
+ 
+ impl NativeFactory for PiAiFactory {
++    fn supports_live_config(&self) -> bool {
++        true
++    }
++
+     fn required_services(&self) -> &[String] {
+         &self.0
+     }
+ 
+     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+         let config: dsh_llm_llm_pi_ai::units::u084b::config::Config =
+             serde_json::from_value(config)?;
+         Ok(Arc::new(
+             PiAiPlugin::new(config).map_err(dsh_prelude::anyhow::Error::msg)?,
+         ))
+     }
+ }
+ 
+ struct EnvironmentCredentialResolver;
+ 
+ impl CredentialRefResolver for EnvironmentCredentialResolver {
+     fn resolve<'a>(&'a self, reference: &'a CredentialRef) -> BoxedResultFuture<Option<String>> {
+         let value = std::env::var(reference.as_str())
+             .ok()
+             .filter(|value| !value.is_empty());
+         Box::pin(async move { Ok(value) })
+     }
+ 
+     fn configured<'a>(&'a self, reference: &'a CredentialRef) -> BoxedResultFuture<bool> {
+         let configured = std::env::var(reference.as_str())
+             .ok()
+             .is_some_and(|value| !value.is_empty());
+         Box::pin(async move { Ok(configured) })
+     }
+ }
+ 
+ struct ProcessLaunchEnvironment;
+ 
+ impl LaunchEnvironment for ProcessLaunchEnvironment {
+     fn get(&self, name: &str) -> Option<String> {
+         std::env::var(name).ok()
+     }
+ }
+ 
+ struct DeepSeekAuthPlugin;
+ 
+ #[async_trait]
+ impl Plugin for DeepSeekAuthPlugin {
+     fn name(&self) -> &'static str {
+         "deepseek-auth"
+     }
+ 
+     async fn apply(&self, ctx: &Context) -> Result<()> {
+         ctx.provide(
+             "deepseekAuth",
+             Arc::new(DeepSeekAuth::new(
+                 Arc::new(EnvironmentCredentialResolver),
+                 Arc::new(ProcessLaunchEnvironment),
+                 None,
+             )),
+         )?;
+         Ok(())
+     }
+ }
+ 
+ impl NativeFactory for DeepSeekAuthFactory {
+     fn required_services(&self) -> &[String] {
+         &[]
+     }
+ 
+     fn create(&self, _config: Value) -> Result<Arc<dyn Plugin>> {
+         Ok(Arc::new(DeepSeekAuthPlugin))
+     }
+ }
+ 
+ #[derive(serde::Deserialize)]
+ struct DeepSeekApiKeyRowConfig {
+     #[serde(flatten)]
+     options: DeepSeekOptions,
+     #[serde(rename = "modelsTimeoutMs")]
+     models_timeout_ms: Option<f64>,
+     #[serde(rename = "modelsMaxAgeMs")]
+     models_max_age_ms: Option<f64>,
+     #[serde(rename = "apiKeyEnv")]
+     api_key_env: Option<String>,
+ }
+ 
+ impl NativeFactory for DeepSeekApiKeyFactory {
++    fn supports_live_config(&self) -> bool {
++        true
++    }
++
+     fn required_services(&self) -> &[String] {
+         &self.0
+     }
+ 
+     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+         let config: DeepSeekApiKeyRowConfig = serde_json::from_value(config)?;
+         Ok(Arc::new(
+             DeepSeekApiKeyPlugin::new(
+                 config.options,
+                 config.models_timeout_ms,
+                 config.models_max_age_ms,
+                 config.api_key_env,
+                 Some(process_launch_environment_snapshot()),
+             )
+             .map_err(dsh_prelude::anyhow::Error::msg)?,
+         ))
+     }
+ }
+ 
+ #[derive(serde::Deserialize)]
+ struct DeepSeekAccountRowConfig {
+     #[serde(flatten)]
+     options: DeepSeekOptions,
+     #[serde(rename = "modelOverrides", default)]
+     model_overrides:
+         HashMap<String, dsh_llm_llm_deepseek::units::u087b::listed_catalog::ModelOverride>,
+     #[serde(rename = "modelsTimeoutMs")]
+     models_timeout_ms: Option<f64>,
+     #[serde(rename = "modelsMaxAgeMs")]
+     models_max_age_ms: Option<f64>,
+ }
+ 
+ impl NativeFactory for DeepSeekAccountFactory {
++    fn supports_live_config(&self) -> bool {
++        true
++    }
++
+     fn required_services(&self) -> &[String] {
+         &self.0
+     }
+ 
+     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+         let config: DeepSeekAccountRowConfig = serde_json::from_value(config)?;
+         Ok(Arc::new(
+             DeepSeekAccountPlugin::new(
+                 config.options,
+                 config.model_overrides,
+                 config.models_timeout_ms,
+                 config.models_max_age_ms,
+                 Some(process_launch_environment_snapshot()),
+                 None,
+             )
+             .map_err(dsh_prelude::anyhow::Error::msg)?,
+         ))
+     }
+ }
+ 
+ struct WebServerFactory;
+ 
+ impl NativeFactory for WebServerFactory {
+     fn required_services(&self) -> &[String] {
+         &[]
+     }
+ 
+     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+         let config: WebServerConfig = serde_json::from_value(config)?;
+         Ok(Arc::new(WebServerPlugin { config }))
+     }
+ }
+ 
+ struct WebServerPlugin {
+     config: WebServerConfig,
+ }
+ 
+ #[async_trait]
+ impl Plugin for WebServerPlugin {
+     fn name(&self) -> &'static str {
+         "webserver"
+     }
+ 
+     async fn apply(&self, ctx: &Context) -> Result<()> {
+         let server = WebServer::new(self.config.clone())?;
+         // The JS reverse-route plane is part of the webserver composition:
+         // captured legacy-JS route registrations mirror into this exact
+         // service instance's tables, exactly where the oracle's
+         // `ctx.webServer.register` commits inside the plugin's apply.
+         let mirror: Arc<dyn dsh_cordis::js_bridge::JsWebRouteMirror> =
+             dsh_host_webserver::units::u007c::js_mirror::WebServerRouteMirror::new(server.clone());
+         ctx.provide("webServer", server)?;
+         ctx.provide(
+             dsh_cordis::js_bridge::JS_WEB_ROUTE_MIRROR_SERVICE_KEY,
+             Arc::new(dsh_cordis::js_bridge::JsWebRouteMirrorService(mirror)),
+         )?;
+         Ok(())
+     }
+ }
+ 
+ /// Native `webApp` projection. The socket owner records its bound port on the
+ /// `webServer` service after listen; URL consumers therefore read a live fact
+ /// rather than an activation-time guess. The retained startup config is one
+ /// small immutable row value, not a cache; it carries the exact print/open
+ /// decisions made by composition for the transport owner.
+ pub struct WebAppService {
+     server: Arc<WebServer>,
+     config: dsh_bundle_web_app::units::u099c::WebAppConfig,
+ }
+ 
+ impl WebAppService {
+     pub fn advertised_url(&self) -> std::result::Result<String, String> {
+         if let Some(public_url) = &self.config.public_url {
+             return Ok(public_url.clone());
+         }
+         self.server.origin().map_err(|error| error.to_string())
+     }
+ 
+     /// Effective `web-runtime` row configuration after composition and patch
+     /// evaluation. The clone is bounded by the row's single optional URL.
+diff --git a/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs b/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+index 4a2276f6f..48e730408 100644
+--- a/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
++++ b/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+@@ -2015,162 +2015,163 @@ impl PluginInventoryFacade for LoaderPluginInventoryFacade {
+     }
+ }
+ 
+ /// HMR facade seam. The concrete native implementation is `dsh_boot_hmr::Hmr`;
+ /// this narrow interface lets production construction prove presence while test
+ /// or embedding owners supply the exact runtime they own.
+ #[async_trait]
+ pub trait PluginHmrFacade: Send + Sync {
+     async fn reconcile_profile(
+         &self,
+         required: &[String],
+     ) -> Result<(Vec<String>, Option<RestartReason>), String>;
+ }
+ 
+ #[async_trait]
+ impl PluginHmrFacade for dsh_boot_hmr::units::u100a::Hmr {
+     async fn reconcile_profile(
+         &self,
+         required: &[String],
+     ) -> Result<(Vec<String>, Option<RestartReason>), String> {
+         let result = dsh_boot_hmr::units::u100a::Hmr::reconcile_profile(self, required)
+             .await
+             .map_err(|error| error.to_string())?;
+         let restart = result
+             .restart_reason
+             .map(|reason| match reason {
+                 dsh_boot_hmr::units::u100a::RestartReason::PackageMoved => {
+                     RestartReason::PackageMoved
+                 }
+                 dsh_boot_hmr::units::u100a::RestartReason::ModuleComparison => {
+                     RestartReason::ModuleComparison
+                 }
+             })
+             .or_else(|| {
+                 result.pending.first().map(|pending| match pending.reason {
+                     dsh_boot_hmr::units::u100a::PendingReason::HostModule => {
+                         RestartReason::HostModule
+                     }
+                     dsh_boot_hmr::units::u100a::PendingReason::UnmanagedPlugin => {
+                         RestartReason::UnmanagedPlugin
+                     }
+                     dsh_boot_hmr::units::u100a::PendingReason::ModuleComparison => {
+                         RestartReason::ModuleComparison
+                     }
+                 })
+             });
+         Ok((result.warnings, restart))
+     }
+ }
+ 
+ /// Official catalog facade. Entries are value snapshots at construction time;
+ /// detail payloads stay in their owning files/CDN reads rather than being
+ /// eagerly copied into the manager.
+ pub trait OfficialCatalogFacade: Send + Sync {
+     fn entries(&self) -> Vec<OfficialCatalogEntry>;
+     fn optional_bundles(&self) -> BTreeSet<String>;
+     fn protected_plugins(&self) -> BTreeSet<String>;
+ }
+ 
+ pub struct RustOfficialCatalog;
+ 
+ impl OfficialCatalogFacade for RustOfficialCatalog {
+     fn entries(&self) -> Vec<OfficialCatalogEntry> {
+         dsh_util_official_bundles::units::u072b::official_on_demand_catalog()
+             .into_iter()
+             .map(|entry| OfficialCatalogEntry {
+                 package_name: entry.package_name.to_owned(),
+                 meta: Some(serde_json::json!({
+                     "title": entry.title,
+                     "description": entry.description,
+                     "icon": entry.icon,
+                 })),
+                 platforms: entry
+                     .platforms
+                     .map(|platforms| serde_json::json!(platforms)),
+             })
+             .collect()
+     }
+ 
+     fn optional_bundles(&self) -> BTreeSet<String> {
+-        dsh_util_official_bundles::units::u072b::ON_DEMAND_BUNDLES
++        dsh_util_official_bundles::units::u072b::OPTIONAL_BUNDLES
+             .iter()
++            .chain(dsh_util_official_bundles::units::u072b::ON_DEMAND_BUNDLES)
+             .map(|name| (*name).to_owned())
+             .collect()
+     }
+ 
+     fn protected_plugins(&self) -> BTreeSet<String> {
+         dsh_util_official_bundles::units::u072b::PROTECTED_PLUGINS
+             .iter()
+             .map(|name| (*name).to_owned())
+             .collect()
+     }
+ }
+ 
+ /// Validated service configuration after oracle defaults are applied.
+ #[derive(Debug, Clone)]
+ pub struct PluginManagerServiceConfig {
+     pub pnpm_command: String,
+     pub output_bytes: usize,
+     pub lock_wait_ms: u64,
+     pub inspect_timeout_ms: u64,
+     pub idle_timeout_ms: u64,
+     pub registry: RegistryValue,
+     pub fallback_registries: Vec<String>,
+     pub version_list_limit: usize,
+     pub runtime_version: String,
+ }
+ 
+ impl Default for PluginManagerServiceConfig {
+     fn default() -> Self {
+         Self {
+             pnpm_command: "pnpm".into(),
+             output_bytes: 16_384,
+             lock_wait_ms: 120_000,
+             inspect_timeout_ms: 20_000,
+             idle_timeout_ms: 600_000,
+             registry: None,
+             fallback_registries: vec![NPMMIRROR_REGISTRY.into()],
+             version_list_limit: 20,
+             runtime_version: dsh_boot_app_boot::units::u093a::dsh_runtime_version(),
+         }
+     }
+ }
+ 
+ impl PluginManagerServiceConfig {
+     pub fn from_value(value: &Value) -> Result<Self, String> {
+         let mut config = Self::default();
+         let Some(object) = value.as_object() else {
+             if value.is_null() {
+                 return Ok(config);
+             }
+             return Err("plugin-manager config must be an object".into());
+         };
+         fn integer(
+             object: &serde_json::Map<String, Value>,
+             key: &str,
+             target: &mut u64,
+             minimum: u64,
+         ) -> Result<(), String> {
+             if let Some(value) = object.get(key) {
+                 let number = value
+                     .as_u64()
+                     .ok_or_else(|| format!("plugin-manager {key} must be an integer"))?;
+                 if number < minimum {
+                     return Err(format!("plugin-manager {key} must be at least {minimum}"));
+                 }
+                 *target = number;
+             }
+             Ok(())
+         }
+         if let Some(value) = object.get("pnpmCommand") {
+             config.pnpm_command = value
+                 .as_str()
+                 .filter(|value| !value.is_empty())
+                 .ok_or_else(|| "plugin-manager pnpmCommand must be a non-empty string".to_owned())?
+                 .to_owned();
+         }
+         integer(object, "lockWaitMs", &mut config.lock_wait_ms, 0)?;
+         integer(
+             object,
+             "inspectTimeoutMs",
+             &mut config.inspect_timeout_ms,
+@@ -2575,160 +2576,180 @@ impl Plugin for PluginManagerProfileContextProvider {
+         Ok(())
+     }
+ }
+ 
+ /// Native Loader factory for `@deepseek-ai/dsh-plugin-manager`.
+ pub struct PluginManagerNativeFactory {
+     required: Vec<String>,
+ }
+ 
+ impl Default for PluginManagerNativeFactory {
+     fn default() -> Self {
+         Self {
+             required: vec!["profileContext".into()],
+         }
+     }
+ }
+ 
+ impl dsh_vendor_loader::units::u101b::NativeFactory for PluginManagerNativeFactory {
+     fn required_services(&self) -> &[String] {
+         &self.required
+     }
+ 
+     fn create(&self, config: Value) -> dsh_prelude::anyhow::Result<Arc<dyn Plugin>> {
+         let config = PluginManagerServiceConfig::from_value(&config)
+             .map_err(|message| dsh_prelude::anyhow::anyhow!(message))?;
+         Ok(Arc::new(PluginManagerPlugin::production(config)))
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
+     fn fixture() -> (tempfile::TempDir, PluginManagerConfig) {
+         let root = tempfile::tempdir().expect("temporary profile");
+         let profile = root.path().join("profile");
+         fs::create_dir_all(&profile).expect("profile directory");
+         fs::write(
+             profile.join("package.json"),
+             r#"{"name":"test-profile","dsh":{"profile":{"bundles":[]}}}"#,
+         )
+         .expect("profile manifest");
+         fs::write(
+             profile.join(PATCH_FILENAME),
+             "- insert:\n  - id: row\n    name: module\n",
+         )
+         .expect("profile patch");
+         let anchor = root.path().join("installation.json");
+         fs::write(&anchor, r#"{"name":"installation","dependencies":{}}"#)
+             .expect("installation anchor");
+         let config = PluginManagerConfig::new("test", profile, anchor);
+         (root, config)
+     }
+ 
+     fn write_bundle(root: &tempfile::TempDir, name: &str) {
+         let package = root.path().join("node_modules").join(name);
+         fs::create_dir_all(&package).expect("bundle directory");
+         fs::write(
+             package.join("package.json"),
+             format!(
+                 r#"{{"name":"{name}","version":"0.1.0","dsh":{{"bundle":{{"patch":"cordis.yml"}}}}}}"#
+             ),
+         )
+         .expect("bundle manifest");
+         fs::write(
+             package.join("cordis.yml"),
+             "- insert:\n  - id: bundle-row\n    name: bundle-module\n",
+         )
+         .expect("bundle patch");
+     }
+ 
+     fn write_profile_payload(root: &tempfile::TempDir, name: &str) {
+         let source = root.path().join("node_modules").join(name);
+         let target = root.path().join("profile").join("node_modules").join(name);
+         fs::create_dir_all(&target).expect("profile bundle directory");
+         for file in ["package.json", "cordis.yml"] {
+             fs::copy(source.join(file), target.join(file)).expect("copy profile bundle payload");
+         }
+     }
+ 
++    #[tokio::test]
++    async fn shipped_official_optional_bundle_can_be_enabled_without_installing() {
++        let (root, mut config) = fixture();
++        let name = "@deepseek-ai/dsh-experimental-voice-input-bundle";
++        write_bundle(&root, name);
++        fs::write(
++            &config.install_anchor,
++            serde_json::json!({"dependencies": { (name): "0.1.0" }}).to_string(),
++        )
++        .unwrap();
++        config.optional_bundles = RustOfficialCatalog.optional_bundles();
++        let manager = PluginManager::new(config);
++        let row = manager.list_bundles().unwrap().into_iter().find(|row| row.name == name).unwrap();
++        assert!(row.official && row.optional && !row.installed && !row.enabled);
++        assert_eq!(row.availability, BundleAvailability::Installation);
++        manager.set_bundle_enabled(name, true).await.unwrap();
++        let row = manager.list_bundles().unwrap().into_iter().find(|row| row.name == name).unwrap();
++        assert!(row.enabled && !row.installed);
++    }
++
+     fn select_bundle(root: &tempfile::TempDir, name: &str, installed: bool) {
+         let path = root.path().join("profile").join("package.json");
+         let mut manifest: Value =
+             serde_json::from_str(&fs::read_to_string(&path).expect("profile manifest text"))
+                 .expect("profile manifest json");
+         if installed {
+             if manifest.get("dependencies").is_none() {
+                 manifest["dependencies"] = Value::Object(Default::default());
+             }
+             manifest["dependencies"][name] = Value::String("0.1.0".into());
+         }
+         manifest["dsh"]["profile"]["bundles"] = Value::Array(vec![Value::String(name.into())]);
+         fs::write(
+             path,
+             serde_json::to_string(&manifest).expect("profile manifest serialization"),
+         )
+         .expect("write selected profile manifest");
+     }
+ 
+     #[cfg(unix)]
+     fn write_remove_pnpm(root: &tempfile::TempDir) -> PathBuf {
+         use std::os::unix::fs::PermissionsExt;
+ 
+         let script = root.path().join("fake-pnpm");
+         let root_literal =
+             serde_json::to_string(&root.path().display().to_string()).expect("root path json");
+         fs::write(
+             &script,
+             format!(
+                 r#"#!/usr/bin/env python3
+ import json
+ import os
+ import shutil
+ import sys
+ 
+ if len(sys.argv) < 3 or sys.argv[1] != "remove":
+     sys.exit(2)
+ name = sys.argv[2]
+ with open("package.json", encoding="utf-8") as source:
+     manifest = json.load(source)
+ for section in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies"):
+     if isinstance(manifest.get(section), dict):
+         manifest[section].pop(name, None)
+ with open("package.json", "w", encoding="utf-8") as target:
+     json.dump(manifest, target)
+ shutil.rmtree(os.path.join({root_literal}, "profile", "node_modules", name), ignore_errors=True)
+ print("removed")
+ "#,
+             ),
+         )
+         .expect("fake pnpm");
+         let mut permissions = fs::metadata(&script)
+             .expect("fake pnpm metadata")
+             .permissions();
+         permissions.set_mode(0o755);
+         fs::set_permissions(&script, permissions).expect("fake pnpm executable");
+         script
+     }
+ 
+     fn recording_hmr(restart: bool) -> Arc<RecordingHmr> {
+         Arc::new(RecordingHmr {
+             calls: Mutex::new(Vec::new()),
+             restart,
+         })
+     }
+ 
+     fn plugin_info() -> PluginInfo {
+         PluginInfo {
+             entry_id: "row".into(),
+             module_name: "module".into(),
+             meta: None,
+             enabled: true,
+             fiber_phase: Some(PluginFiberPhase::Active),
+             diagnostic: None,
+             patch_id: None,
+             read_only_reason: None,
+         }
+     }
+ 
+     struct DynamicInventory(Mutex<Vec<PluginInfo>>);

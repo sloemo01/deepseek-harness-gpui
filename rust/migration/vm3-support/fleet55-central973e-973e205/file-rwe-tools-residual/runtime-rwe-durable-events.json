@@ -1,0 +1,1669 @@
+[
+  {
+    "type": "turn/start",
+    "seq": 4,
+    "time": 1795956027166,
+    "data": {
+      "turn": 1
+    }
+  },
+  {
+    "type": "system/message",
+    "seq": 7,
+    "time": 1795956027167,
+    "data": {
+      "turn": 1,
+      "step": 1,
+      "message": {
+        "id": "1ec2973e-7166-4c20-a4df-59daf5dcf94b",
+        "role": "system",
+        "content": [],
+        "source": {
+          "kind": "system-prompt",
+          "sections": []
+        }
+      }
+    },
+    "surfaceOp": "append"
+  },
+  {
+    "type": "request/header",
+    "seq": 10,
+    "time": 1795956027168,
+    "data": {
+      "header": {
+        "config": {
+          "provider": "nvidia-nim",
+          "model": "nvidia/nemotron-3.5-bolt-e4b"
+        },
+        "tools": [
+          {
+            "name": "team_task_create",
+            "description": "Create one unowned pending task on the shared Team task board.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "subject": {
+                  "type": "string",
+                  "description": "Concise task title."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Complete task details and acceptance criteria."
+                },
+                "blocked_by": {
+                  "type": "array",
+                  "description": "Task ids that must complete first.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "write_scopes": {
+                  "type": "array",
+                  "description": "Advisory file or directory prefixes relative to the workspace root; no absolute paths or \"..\" segments. Omit or pass [] if no workspace files will be modified.",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "subject",
+                "description"
+              ]
+            }
+          },
+          {
+            "name": "team_task_list",
+            "description": "List shared tasks, including readiness, owner, revision, blockers, and write-scope warnings.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "description": "Optional exact status filter.",
+                  "enum": [
+                    "pending",
+                    "in_progress",
+                    "completed"
+                  ]
+                },
+                "owner": {
+                  "type": "string",
+                  "description": "Optional owner agent name filter; cannot be combined with unowned."
+                },
+                "unowned": {
+                  "type": "boolean",
+                  "description": "Filter tasks by whether they have no owner; cannot be combined with owner."
+                },
+                "ready": {
+                  "type": "boolean",
+                  "description": "Optional readiness filter."
+                },
+                "cursor": {
+                  "type": "integer",
+                  "description": "Zero-based result offset. Defaults to 0."
+                },
+                "limit": {
+                  "type": "integer",
+                  "description": "Number of rows, 1 through 100. Defaults to 50."
+                }
+              }
+            }
+          },
+          {
+            "name": "team_task_get",
+            "description": "Read the complete latest value of one shared task before changing or executing it.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "task_id": {
+                  "type": "string",
+                  "description": "Shared task id."
+                }
+              },
+              "required": [
+                "task_id"
+              ]
+            }
+          },
+          {
+            "name": "team_task_update",
+            "description": "Compare-and-set a shared task action using the latest revision from team_task_get or team_task_list.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "task_id": {
+                  "type": "string",
+                  "description": "Shared task id."
+                },
+                "expected_revision": {
+                  "type": "integer",
+                  "description": "Current task revision used as the CAS precondition."
+                },
+                "action": {
+                  "type": "string",
+                  "description": "Task transition to apply.",
+                  "enum": [
+                    "claim",
+                    "release",
+                    "edit",
+                    "set_dependencies",
+                    "complete",
+                    "reopen",
+                    "reassign",
+                    "delete"
+                  ]
+                },
+                "subject": {
+                  "type": "string",
+                  "description": "Replacement title for edit."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Replacement details for edit."
+                },
+                "blocked_by": {
+                  "type": "array",
+                  "description": "Complete blocker list for set_dependencies.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "write_scopes": {
+                  "type": "array",
+                  "description": "Replacement workspace-relative write scopes for edit. Omit to keep current scopes; [] clears them.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "owner": {
+                  "type": "string",
+                  "description": "Agent name of the root or any continuable descendant for root-only reassign; omit to unassign."
+                }
+              },
+              "required": [
+                "task_id",
+                "expected_revision",
+                "action"
+              ]
+            }
+          },
+          {
+            "name": "bash",
+            "description": "Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. An unset variable expands to an empty string, so guard variables in such paths with `${VAR:?}`. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "description",
+                "command"
+              ],
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "description": "Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: \"ls\" → \"List files in current directory\"; \"git status\" → \"Show working tree status\"; \"npm install\" → \"Install package dependencies\"."
+                },
+                "command": {
+                  "type": "string",
+                  "description": "The bash command to execute."
+                },
+                "timeoutMs": {
+                  "type": "number",
+                  "description": "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
+                },
+                "workdir": {
+                  "type": "string",
+                  "description": "Working directory for this command. Defaults to the session workspace; a relative path is resolved against it."
+                },
+                "run_in_background": {
+                  "type": "boolean",
+                  "description": "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it."
+                },
+                "sandbox_permissions": {
+                  "type": "string",
+                  "enum": [
+                    "workspace-write",
+                    "danger-full-access"
+                  ],
+                  "description": "The narrowest wider sandbox mode for a one-shot retry of the exact command the sandbox just denied; the retry asks the user for approval."
+                },
+                "justification": {
+                  "type": "string",
+                  "description": "Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. Use the language of the user’s current request."
+                }
+              }
+            }
+          },
+          {
+            "name": "read",
+            "description": "Read a UTF-8 text file and return line-numbered content.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "file_path": {
+                  "type": "string",
+                  "description": "Path to read, resolved by the filesystem backend."
+                },
+                "offset": {
+                  "type": "number",
+                  "description": "1-based first line to return. Defaults to 1."
+                },
+                "limit": {
+                  "type": "number",
+                  "description": "Maximum number of lines to return. Defaults to 2000."
+                }
+              },
+              "required": [
+                "file_path"
+              ]
+            }
+          },
+          {
+            "name": "write",
+            "description": "Create or fully replace a UTF-8 text file.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "file_path": {
+                  "type": "string",
+                  "description": "Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Full UTF-8 text content to write."
+                }
+              },
+              "required": [
+                "file_path",
+                "content"
+              ]
+            }
+          },
+          {
+            "name": "edit",
+            "description": "Edit an existing UTF-8 text file by replacing literal text.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "file_path": {
+                  "type": "string",
+                  "description": "Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."
+                },
+                "old_string": {
+                  "type": "string",
+                  "description": "Literal text to replace."
+                },
+                "new_string": {
+                  "type": "string",
+                  "description": "Literal replacement text. Use an empty string to delete the match."
+                },
+                "replace_all": {
+                  "type": "boolean",
+                  "description": "Replace all matches. Defaults to false; when false, old_string must appear exactly once."
+                }
+              },
+              "required": [
+                "file_path",
+                "old_string",
+                "new_string"
+              ]
+            }
+          },
+          {
+            "name": "apply_patch",
+            "description": "Create, update, delete, or move UTF-8 text files with one patch; prefer it over multiple edit calls when a change spans several files or separated regions.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "input": {
+                  "type": "string",
+                  "description": "Patch text: start with *** Begin Patch and end with *** End Patch. Use *** Add File: path with + lines; *** Update File: path, optionally followed by *** Move to: path, with @@ or @@ context and space-prefixed context, + added, or - removed lines; *** End of File anchors the last hunk to the file end. Use *** Delete File: path to delete. Paths are relative to the Session working directory."
+                }
+              },
+              "required": [
+                "input"
+              ]
+            }
+          },
+          {
+            "name": "read_image",
+            "description": "Read a PNG/JPEG/WebP/GIF file and return the image itself. Large images are downscaled automatically; do not install image libraries or create thumbnails to inspect an image.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "file_path": {
+                  "type": "string",
+                  "description": "Path to the image file, resolved by the filesystem backend."
+                }
+              },
+              "required": [
+                "file_path"
+              ]
+            }
+          },
+          {
+            "name": "glob",
+            "description": "Find files, not directories, whose paths match a glob pattern, including hidden and ignored files. Returns up to 100 paths in modification-time order; a larger result keeps the first paths and reports where the complete list was saved.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "Glob pattern to match file paths against (e.g. \"**/*.ts\", \"src/**/*.test.js\"). A pattern with no \"/\" matches the basename at any depth, so \"*\" and \"*.ts\" both search the whole tree; include a separator to anchor the depth."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Directory to search in. Defaults to the session workspace; a relative path resolves against it."
+                }
+              },
+              "required": [
+                "pattern"
+              ]
+            }
+          },
+          {
+            "name": "grep",
+            "description": "Search file contents with a ripgrep regular expression. Returns matching lines with line numbers, grouped by file. Returns up to 250 matches; a larger result reports where the complete match list was saved.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "Regular expression to search for (ripgrep syntax)."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to search. Defaults to the session workspace; a relative path resolves against it."
+                },
+                "include": {
+                  "type": "string",
+                  "description": "One glob filter for which files to search (e.g. \"*.ts\", \"*.{js,jsx}\"). Not a list; negation is not supported."
+                }
+              },
+              "required": [
+                "pattern"
+              ]
+            }
+          },
+          {
+            "name": "job_output",
+            "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "job_id": {
+                  "type": "string",
+                  "description": "Job id returned by the tool that started the background work."
+                },
+                "wait": {
+                  "type": "boolean",
+                  "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
+                },
+                "timeout_ms": {
+                  "type": "number",
+                  "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
+                }
+              },
+              "required": [
+                "job_id"
+              ]
+            }
+          },
+          {
+            "name": "job_list",
+            "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+            "parameters": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          {
+            "name": "job_kill",
+            "description": "Request cancellation of a running background job.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "job_id": {
+                  "type": "string",
+                  "description": "Job id returned by the tool that started the background work."
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "Optional short reason, recorded in the log and forwarded to the job."
+                }
+              },
+              "required": [
+                "job_id"
+              ]
+            }
+          },
+          {
+            "name": "schedule_create",
+            "description": "Create a scheduled task. At each occurrence of rrule, prompt is delivered to the target session as a scheduled message from the user. The result includes the task id and the next occurrence as scheduledAt in UTC and scheduledAtLocal in the zone of rrule. After downtime, only the latest missed occurrence is delivered. Delivery can repeat after a crash.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "description": "Task name of at most 120 characters in the user's language: action plus object. Omit timing, status, ids, and bracketed suffixes."
+                },
+                "prompt": {
+                  "type": "string",
+                  "description": "Instruction delivered at each occurrence."
+                },
+                "rrule": {
+                  "type": "string",
+                  "description": "Supported RFC 5545 subset: one DTSTART line, a newline, and one RRULE line. DTSTART ends in Z for UTC or carries TZID with an IANA time zone; a fixed offset such as UTC+5 is Etc/GMT-5, with the sign reversed. DTSTART must name an existing local time. A TZID rule keeps local clock time across daylight-saving changes; generated nonexistent local times are skipped, and repeated ones occur once, at the earlier instant. DTSTART may be in the past; delivery starts with the first occurrence after creation. A one-time delivery is RRULE:FREQ=DAILY;COUNT=1. No SECONDLY; BYSECOND takes one value. COUNT is at most 1000; use UNTIL for longer rules. MINUTELY and HOURLY accept no BY parts, so select clock times with DAILY or WEEKLY plus BYHOUR and BYMINUTE. BYMONTHDAY and ordinal BYDAY require MONTHLY or YEARLY; BYYEARDAY and BYWEEKNO require YEARLY. Ordinal BYDAY cannot combine with BYWEEKNO. Each FREQ period allows at most 10080 candidates before BYSETPOS, which accepts at most 31 values. UNTIL is a UTC instant ending in Z. Example: \"DTSTART;TZID=Asia/Singapore:20260901T080000\\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1\""
+                },
+                "target": {
+                  "type": "string",
+                  "description": "this_session delivers to this session; new_once delivers to the same new session every time, opened at the first delivery; new opens a different new session for every delivery. New sessions use this session's working directory and preset. With this_session or new_once, a delivery waits until the previous one finishes, and only the latest occurrence that passed meanwhile is delivered. Use this_session for reminders and for follow-ups to this conversation; use new_once or new for independent work, such as a recurring report, and whenever the user asks for a new conversation.",
+                  "enum": [
+                    "this_session",
+                    "new_once",
+                    "new"
+                  ]
+                }
+              },
+              "required": [
+                "title",
+                "prompt",
+                "rrule",
+                "target"
+              ]
+            }
+          },
+          {
+            "name": "schedule_list",
+            "description": "List scheduled tasks, including tasks created from other sessions. Active tasks come first, ordered by scheduledAt.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "active": {
+                  "type": "boolean",
+                  "description": "true for active tasks only; false for paused and ended tasks only; omitted for all tasks."
+                },
+                "limit": {
+                  "type": "integer",
+                  "description": "Page size from 1 to 500; defaults to 100."
+                },
+                "offset": {
+                  "type": "integer",
+                  "description": "Number of tasks to skip; defaults to 0."
+                }
+              }
+            }
+          },
+          {
+            "name": "schedule_view",
+            "description": "View one scheduled task by id.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Task id."
+                }
+              },
+              "required": [
+                "id"
+              ]
+            }
+          },
+          {
+            "name": "schedule_edit",
+            "description": "Update, pause, resume, or delete one scheduled task by id. Deleting does not retract queued messages.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Task id."
+                },
+                "action": {
+                  "type": "string",
+                  "description": "update applies the provided fields, at least one; delete removes the task.",
+                  "enum": [
+                    "update",
+                    "delete"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Task name of at most 120 characters in the user's language: action plus object. Omit timing, status, ids, and bracketed suffixes."
+                },
+                "prompt": {
+                  "type": "string",
+                  "description": "New instruction delivered at each occurrence."
+                },
+                "rrule": {
+                  "type": "string",
+                  "description": "New recurrence in the schedule_create rrule format."
+                },
+                "target": {
+                  "type": "string",
+                  "description": "Omit to retain the destination and its creation settings. Providing target replaces them; new_once reserves a different Session. New targets capture this Session's working directory and preset. Choices are the same as schedule_create.",
+                  "enum": [
+                    "this_session",
+                    "new_once",
+                    "new"
+                  ]
+                },
+                "active": {
+                  "type": "boolean",
+                  "description": "false pauses the task; true resumes only if its timing has a future occurrence. Otherwise provide a new rrule."
+                },
+                "expectedUpdatedAt": {
+                  "type": "string",
+                  "description": "updatedAt from the latest result that returned this task; if the task changed after that result, the result is schedule_conflict and nothing changes."
+                }
+              },
+              "required": [
+                "id",
+                "action"
+              ]
+            }
+          },
+          {
+            "name": "skill",
+            "description": "Load the full instructions for a skill. Call it before acting on a task that names or clearly matches a skill in the session skill catalog.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The exact skill name from the available skills list."
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          {
+            "name": "get_goal",
+            "description": "Read the current session goal, including the id and revision that update_goal requires.",
+            "parameters": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          {
+            "name": "create_goal",
+            "description": "Create a persisted goal that keeps this session working across automatic continuation rounds. Use it when the direct human request is a long-running objective, even if the user did not say \"goal\"; not for single-turn work.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "objective": {
+                  "type": "string",
+                  "description": "The concrete completion objective inferred from the direct human request."
+                },
+                "max_goal_rounds": {
+                  "type": "number",
+                  "description": "Optional positive safe-integer limit on automatic continuation rounds."
+                }
+              },
+              "required": [
+                "objective"
+              ]
+            }
+          },
+          {
+            "name": "update_goal",
+            "description": "Update the current goal.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "goal_id": {
+                  "type": "string",
+                  "description": "Exact id returned by get_goal."
+                },
+                "revision": {
+                  "type": "number",
+                  "description": "Exact positive revision returned by get_goal."
+                },
+                "action": {
+                  "type": "string",
+                  "description": "edit, pause, and resume require a direct top-level human request. complete and blocked are also allowed during an automatic continuation of this goal; blocked is rejected before the configured minimum round count.",
+                  "enum": [
+                    "edit",
+                    "pause",
+                    "resume",
+                    "complete",
+                    "blocked"
+                  ]
+                },
+                "objective": {
+                  "type": "string",
+                  "description": "Replacement objective; valid only with action edit."
+                },
+                "max_goal_rounds": {
+                  "type": "number",
+                  "description": "Replacement cap; valid only with action edit."
+                },
+                "blocked_reason": {
+                  "type": "string",
+                  "description": "Required only with action blocked: the concrete condition that persisted across rounds and blocks progress."
+                }
+              },
+              "required": [
+                "goal_id",
+                "revision",
+                "action"
+              ]
+            }
+          },
+          {
+            "name": "ask_user_question",
+            "description": "Ask the user a concise question when you need confirmation, a choice, or missing information before proceeding. An answer item with empty selected and no custom means the user skipped that question: continue without it, do not ask it again, and do not treat the skip as permission.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "questions": {
+                  "type": "array",
+                  "description": "Questions to ask the user before continuing.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Stable id for this question; echoed in the answer."
+                      },
+                      "question": {
+                        "type": "string",
+                        "description": "The specific question to ask the user."
+                      },
+                      "header": {
+                        "type": "string",
+                        "description": "Optional short heading for the question, such as \"Confirm\" or \"Choose Mode\"."
+                      },
+                      "options": {
+                        "type": "array",
+                        "description": "Optional choices to show the user. If you recommend one, put it first and append \"(Recommended)\" to that label.",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "properties": {
+                            "label": {
+                              "type": "string",
+                              "description": "Short user-facing option label."
+                            },
+                            "description": {
+                              "type": "string",
+                              "description": "One sentence explaining the tradeoff or impact."
+                            }
+                          },
+                          "required": [
+                            "label"
+                          ]
+                        }
+                      },
+                      "multi_select": {
+                        "type": "boolean",
+                        "description": "Whether the user may select more than one option. Defaults to false."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "question"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "questions"
+              ]
+            }
+          },
+          {
+            "name": "todo_write",
+            "description": "Record and update a task list to plan multi-step work and show progress; skip it for trivial single-step tasks. Add one todo per concrete step before you start. While work remains, keep the todos being worked on `in_progress`, several only when work runs in parallel. Mark each todo `completed` as soon as it is done.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "todos": {
+                  "type": "array",
+                  "description": "The COMPLETE task list, replacing any previous list.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "content": {
+                        "type": "string",
+                        "description": "What the task is — a short imperative line."
+                      },
+                      "status": {
+                        "type": "string",
+                        "description": "pending (not started) | in_progress (now) | completed (done).",
+                        "enum": [
+                          "pending",
+                          "in_progress",
+                          "completed"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "content",
+                      "status"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "todos"
+              ]
+            }
+          },
+          {
+            "name": "web_search",
+            "description": "Search the web for current information. Returns an optional summary answer and a list of source URLs.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "queries": {
+                  "type": "array",
+                  "description": "1–10 search queries; their results are merged.",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "queries"
+              ]
+            }
+          },
+          {
+            "name": "web_fetch",
+            "description": "Fetch the content of a specific HTTP(S) URL and return it decoded to text.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "description": "The HTTP(S) URL to fetch."
+                }
+              },
+              "required": [
+                "url"
+              ]
+            }
+          },
+          {
+            "name": "cordis_inspect",
+            "description": "Inspect runtime APIs before writing or configuring plugins. Omit query to discover providers, methods, and input schemas; then query an exact entry from that directory. Read-only: cannot invoke business Service methods or modify the runtime. Client queries require a connected page.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "platform": {
+                      "type": "string",
+                      "description": "Provider platform.",
+                      "enum": [
+                        "host",
+                        "client"
+                      ]
+                    },
+                    "provider": {
+                      "type": "string",
+                      "description": "Provider ID from the directory."
+                    },
+                    "method": {
+                      "type": "string",
+                      "description": "Method name from the directory."
+                    },
+                    "input": {
+                      "description": "Arguments matching the method's input schema."
+                    }
+                  },
+                  "required": [
+                    "platform",
+                    "provider",
+                    "method"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "name": "present",
+            "description": "Declare existing files as final deliverables for the user. Hosts may show presented files only after your turn ends, so call it once the files are final. If the user needs to review files earlier, such as before a tool call that waits for their answer, link them in your message instead. Use it when the user needs a separate file, especially Office documents, spreadsheets, and slide decks; prefer your final response when that suffices. The user opens the current files; their contents are not copied.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "files": {
+                  "type": "array",
+                  "description": "Usually the 1-2 most important deliverables; at most 4 per call.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "description": "Path of an existing regular file. Relative paths use the Session working directory."
+                      },
+                      "description": {
+                        "type": "string",
+                        "description": "Brief description for the user."
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "files"
+              ]
+            }
+          },
+          {
+            "name": "office_render",
+            "description": "Render document pages, slides, or worksheet areas as images you can view.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "input": {
+                  "type": "string",
+                  "description": "Path to doc, docx, odt, xls, xlsx, ods, ppt, pptx, odp, or pdf; not modified."
+                },
+                "pages": {
+                  "type": "array",
+                  "description": "Distinct one-based pages or slides; omit for all. Spreadsheets use sheet and range instead.",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                "sheet": {
+                  "type": "string",
+                  "description": "Exact worksheet name; omit to render every visible sheet."
+                },
+                "range": {
+                  "type": "string",
+                  "description": "A1 range, such as A1:H40; requires sheet. Omit for the used area."
+                },
+                "dpi": {
+                  "type": "integer",
+                  "description": "Resolution from 24 to 600; default 144."
+                }
+              },
+              "required": [
+                "input"
+              ]
+            }
+          },
+          {
+            "name": "office_convert",
+            "description": "Convert a document to another format. Return a temporary file to copy to its destination with the shell.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "input": {
+                  "type": "string",
+                  "description": "Path to doc, docx, odt, xls, xlsx, ods, ppt, pptx, or odp; not modified."
+                },
+                "format": {
+                  "type": "string",
+                  "description": "Word: pdf, docx, odt, txt. Excel: pdf, xlsx, ods, csv. PowerPoint: pdf, pptx, odp.",
+                  "enum": [
+                    "pdf",
+                    "docx",
+                    "odt",
+                    "txt",
+                    "xlsx",
+                    "ods",
+                    "csv",
+                    "pptx",
+                    "odp"
+                  ]
+                },
+                "sheet": {
+                  "type": "string",
+                  "description": "Exact worksheet name for CSV only; required when the workbook has several sheets."
+                }
+              },
+              "required": [
+                "input",
+                "format"
+              ]
+            }
+          },
+          {
+            "name": "office_recalculate",
+            "description": "Recalculate spreadsheet formulas. Return a temporary workbook to copy to its destination with the shell.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "input": {
+                  "type": "string",
+                  "description": "Path to an xls, xlsx, or ods workbook; not modified."
+                },
+                "format": {
+                  "type": "string",
+                  "description": "Output workbook format.",
+                  "enum": [
+                    "xlsx",
+                    "ods"
+                  ]
+                }
+              },
+              "required": [
+                "input",
+                "format"
+              ]
+            }
+          },
+          {
+            "name": "plugin_manager",
+            "description": "List plugins or bundles in the current profile, enable or disable them, install a bundle, or remove an installed bundle. Every action requires danger-full-access permission or approval for this call. Approval does not change the session permission mode. Changes affect every session in this profile. List first to obtain exact identifiers. Package installation can execute allowed build scripts. The application field of a change result is authoritative: applied means the change is in effect and needs no restart; any other value carries nextStep, which says what to do or tell the user. Unmet DSH version requirements (engines.dsh, else DSH peer dependencies) block installation and activation. Version exemptions risk crashes and data loss: warn the user and obtain explicit permission for the exact plugin and runtime versions before granting one.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "description": "Management operation.",
+                  "enum": [
+                    "list_plugins",
+                    "list_bundles",
+                    "set_plugin",
+                    "set_bundle",
+                    "install_bundle",
+                    "remove_bundle",
+                    "list_version_exemptions",
+                    "set_version_exemption"
+                  ]
+                },
+                "target": {
+                  "type": "string",
+                  "description": "Plugin entry id, bundle package name, or installation spec, according to action. For an Official catalog entry, pass list_bundles installTarget.spec to install_bundle."
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Required for set operations; defaults to true for installation. For set_version_exemption, true grants and false revokes."
+                },
+                "runtimeVersion": {
+                  "type": "string",
+                  "description": "For set_version_exemption: exact DSH version from list_version_exemptions. Target must be the manifest package-name@version, not an alias or version range."
+                },
+                "acceptRisk": {
+                  "type": "boolean",
+                  "description": "For granting an exemption: true only after warning the user about possible crashes and data loss and receiving explicit permission for this exact plugin/runtime pair. General installation permission is not enough."
+                },
+                "approvedBuilds": {
+                  "type": "array",
+                  "description": "For install_bundle: pass names from pendingBuilds only after the user explicitly approves running their install scripts in the conversation. This grants persistent permission for this profile.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "registry": {
+                  "type": "string",
+                  "description": "For install_bundle: the npm registry URL asked first, when the user names one; otherwise the configured registry is asked, and its configured fallbacks while a registry is unreachable."
+                },
+                "offset": {
+                  "type": "number",
+                  "description": "Zero-based list offset; defaults to 0."
+                },
+                "limit": {
+                  "type": "number",
+                  "description": "List page size, from 1 to 100; defaults to 25."
+                }
+              },
+              "required": [
+                "action"
+              ]
+            }
+          },
+          {
+            "name": "exit_plan_mode",
+            "description": "Use only in plan mode. Present your plan for the user's review and, on approval, leave plan mode. The user may approve (carry out the plan from your next step) or keep planning — their feedback comes back in the tool result; revise and present again.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "plan": {
+                  "type": "string",
+                  "description": "The complete plan, as markdown, starting with a # heading that names it."
+                }
+              },
+              "required": [
+                "plan"
+              ]
+            }
+          },
+          {
+            "name": "list_agents",
+            "description": "List your entire subagent tree: the root agent and all reachable continuable descendants, including yourself. Shared capacity reports running/limit; do not spawn more agents when capacity is limited. Rows carry names, descriptions, and status. A descendant's name is its path from the root, such as reviewer/checker. You can message any other agent in the subagent tree. running means it is working; inactive means no turn is executing; it does not indicate task completion, success, or failure. corrupt, unsupported, or unavailable means this row's own descendants could not be read; the row itself is still a member you can message. While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. Use send_message to continue the conversation.",
+            "parameters": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          {
+            "name": "wait_agent",
+            "description": "Wait for input at your next step, including agent messages, completion notifications, and user steering. Returns immediately if new input is pending. `timedOut: false` means new input is pending. Pending input is delivered to the model after code execution finishes.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "timeout_ms": {
+                  "type": "integer",
+                  "description": "Wait duration in milliseconds, from 10000 through 3600000. Defaults to 30000."
+                }
+              }
+            }
+          },
+          {
+            "name": "send_message",
+            "description": "Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. Returns delivery confirmation.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "agent": {
+                  "type": "string",
+                  "description": "The name of another agent in your subagent tree, as shown by list_agents."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "The message to deliver to the agent."
+                }
+              },
+              "required": [
+                "agent",
+                "message"
+              ]
+            }
+          },
+          {
+            "name": "list_subagent_models",
+            "description": "Inspect the routes available for explicit subagent model selection. No arguments: authorized providers. `provider`: that provider's authorized models. `provider` + `model`: that model and its reasoning efforts.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "description": "Provider id from the no-argument listing."
+                },
+                "model": {
+                  "type": "string",
+                  "description": "Exact model id; requires provider."
+                }
+              }
+            }
+          },
+          {
+            "name": "subagent",
+            "description": "Delegate a self-contained task to a subagent (a separate agent that works in its own context) to offload focused, independent work — research, a scoped implementation, an analysis — so it does not consume this conversation's context. The subagent returns its result, not its intermediate steps. This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing. This backend does not accept follow-up messages.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "description": "A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Optional short name for the subagent, unique among the subagents you create: lower-case letters, digits, and hyphens, starting with a letter, at most 32 characters; lead is reserved for the root agent. Omitted names default to agent-1, agent-2, and so on."
+                },
+                "prompt": {
+                  "type": "string",
+                  "description": "The complete, self-contained task for the subagent. It does not share this conversation's context, so include everything it needs."
+                },
+                "provider": {
+                  "type": "string",
+                  "description": "LLM provider id for the subagent; requires `model`. Set only when the task needs a different model; omit `provider`, `model`, and `reasoning_effort` to run the subagent on your current model and reasoning effort. Use a provider id listed by `list_subagent_models`."
+                },
+                "model": {
+                  "type": "string",
+                  "description": "Model id within that provider; requires `provider`."
+                },
+                "reasoning_effort": {
+                  "type": "string",
+                  "description": "Reasoning effort id; requires `provider` and `model`. Omit to use that model's default effort."
+                }
+              },
+              "required": [
+                "description",
+                "prompt"
+              ]
+            }
+          },
+          {
+            "name": "subagent_fork",
+            "description": "Delegate a task to a subagent that inherits this conversation: a child agent seeded with all completed turns so far (it does not see the current in-flight turn). Use this when the subtask builds on this conversation's context — a follow-up analysis, a review, a continuation — without consuming this conversation's context for the work itself. You receive its result, not its intermediate steps. This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing. This backend does not accept follow-up messages.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "description": "A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Optional short name for the subagent, unique among the subagents you create: lower-case letters, digits, and hyphens, starting with a letter, at most 32 characters; lead is reserved for the root agent. Omitted names default to agent-1, agent-2, and so on."
+                },
+                "prompt": {
+                  "type": "string",
+                  "description": "The task for the subagent. It already sees this conversation's completed turns, so build on them freely and state only what is new."
+                }
+              },
+              "required": [
+                "description",
+                "prompt"
+              ]
+            }
+          },
+          {
+            "name": "workflow",
+            "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "script": {
+                  "type": "string",
+                  "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
+                },
+                "meta": {
+                  "type": "object",
+                  "description": "The workflow identity as plain JSON, not code.",
+                  "additionalProperties": true,
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Short kebab-case workflow name."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "One-line description of what the workflow does."
+                    },
+                    "whenToUse": {
+                      "type": "string",
+                      "description": "Optional guidance on when this workflow applies."
+                    },
+                    "phases": {
+                      "type": "array",
+                      "description": "Optional phase declarations matched by phase() calls.",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "description": "The phase title phase() calls match by exact string."
+                          },
+                          "detail": {
+                            "type": "string",
+                            "description": "Optional one-line description of the phase."
+                          },
+                          "provider": {
+                            "type": "string",
+                            "description": "Optional provider override this phase is expected to use."
+                          },
+                          "model": {
+                            "type": "string",
+                            "description": "Optional model override this phase is expected to use."
+                          }
+                        },
+                        "required": [
+                          "title"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "description"
+                  ]
+                },
+                "args": {
+                  "type": "object",
+                  "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                  "additionalProperties": true
+                },
+                "run_in_background": {
+                  "type": "boolean",
+                  "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice."
+                }
+              },
+              "required": [
+                "script",
+                "meta"
+              ]
+            }
+          }
+        ]
+      },
+      "reason": "initial"
+    }
+  },
+  {
+    "type": "tool/call",
+    "seq": 16,
+    "time": 1795956027953,
+    "data": {
+      "turn": 1,
+      "step": 1,
+      "callId": "call-fdce6806-192a-4c37-8091-4af4025a8b0e",
+      "name": "write",
+      "arguments": "{\"content\":\"alpha\\nbeta\\ngamma\\n\",\"file_path\":\"probe.py\"}"
+    }
+  },
+  {
+    "type": "tool/result",
+    "seq": 17,
+    "time": 1795956027966,
+    "data": {
+      "turn": 1,
+      "step": 1,
+      "message": {
+        "role": "tool",
+        "id": "0b5e536b-c805-4ca2-8f75-f84bdfaa9a03",
+        "content": [
+          {
+            "type": "text",
+            "text": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function"
+          }
+        ],
+        "source": {
+          "kind": "tool",
+          "callId": "call-fdce6806-192a-4c37-8091-4af4025a8b0e"
+        },
+        "toolCallId": "call-fdce6806-192a-4c37-8091-4af4025a8b0e",
+        "isError": true
+      },
+      "error": {
+        "name": "HarnessError",
+        "code": "JS_TOOL_INVOCATION_FAILED"
+      }
+    },
+    "sourceEventSeqs": [
+      16
+    ],
+    "surfaceOp": "append"
+  },
+  {
+    "type": "tool/call",
+    "seq": 21,
+    "time": 1795956029170,
+    "data": {
+      "turn": 1,
+      "step": 2,
+      "callId": "call-208235dc-b099-48b5-b9c5-98d4ae4ec34a",
+      "name": "read",
+      "arguments": "{\"file_path\":\"probe.py\"}"
+    }
+  },
+  {
+    "type": "tool/result",
+    "seq": 22,
+    "time": 1795956029182,
+    "data": {
+      "turn": 1,
+      "step": 2,
+      "message": {
+        "role": "tool",
+        "id": "790c0c13-33ef-4672-ab96-f0f175e1a28e",
+        "content": [
+          {
+            "type": "text",
+            "text": "Error: JS bridge transport error: tool invocation failed: cannot read \"/private/tmp/dsh55-rwe-dzsyjfon/workspace/probe.py\": not found"
+          }
+        ],
+        "source": {
+          "kind": "tool",
+          "callId": "call-208235dc-b099-48b5-b9c5-98d4ae4ec34a"
+        },
+        "toolCallId": "call-208235dc-b099-48b5-b9c5-98d4ae4ec34a",
+        "isError": true
+      },
+      "error": {
+        "name": "HarnessError",
+        "code": "JS_TOOL_INVOCATION_FAILED"
+      }
+    },
+    "sourceEventSeqs": [
+      21
+    ],
+    "surfaceOp": "append"
+  },
+  {
+    "type": "tool/call",
+    "seq": 26,
+    "time": 1795956030073,
+    "data": {
+      "turn": 1,
+      "step": 3,
+      "callId": "call-dc6e44dc-1d8b-43f9-85b0-6e19cfb96ad1",
+      "name": "edit",
+      "arguments": "{\"file_path\":\"probe.py\",\"new_string\":\"omega\",\"old_string\":\"alpha\",\"replace_all\":false}"
+    }
+  },
+  {
+    "type": "tool/result",
+    "seq": 27,
+    "time": 1795956030080,
+    "data": {
+      "turn": 1,
+      "step": 3,
+      "message": {
+        "role": "tool",
+        "id": "18c0a068-135f-4b3a-b462-fa4297d49a33",
+        "content": [
+          {
+            "type": "text",
+            "text": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function"
+          }
+        ],
+        "source": {
+          "kind": "tool",
+          "callId": "call-dc6e44dc-1d8b-43f9-85b0-6e19cfb96ad1"
+        },
+        "toolCallId": "call-dc6e44dc-1d8b-43f9-85b0-6e19cfb96ad1",
+        "isError": true
+      },
+      "error": {
+        "name": "HarnessError",
+        "code": "JS_TOOL_INVOCATION_FAILED"
+      }
+    },
+    "sourceEventSeqs": [
+      26
+    ],
+    "surfaceOp": "append"
+  },
+  {
+    "type": "tool/call",
+    "seq": 31,
+    "time": 1795956030858,
+    "data": {
+      "turn": 1,
+      "step": 4,
+      "callId": "call-999d0659-e1f3-46a6-96c9-0b8f5127d1b5",
+      "name": "write",
+      "arguments": "{\"content\":\"omega\\nbeta\\ndelta\\n\",\"file_path\":\"probe.py\"}"
+    }
+  },
+  {
+    "type": "tool/result",
+    "seq": 32,
+    "time": 1795956030865,
+    "data": {
+      "turn": 1,
+      "step": 4,
+      "message": {
+        "role": "tool",
+        "id": "b4c4bf31-d649-46c6-a32d-dd7de893c717",
+        "content": [
+          {
+            "type": "text",
+            "text": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function"
+          }
+        ],
+        "source": {
+          "kind": "tool",
+          "callId": "call-999d0659-e1f3-46a6-96c9-0b8f5127d1b5"
+        },
+        "toolCallId": "call-999d0659-e1f3-46a6-96c9-0b8f5127d1b5",
+        "isError": true
+      },
+      "error": {
+        "name": "HarnessError",
+        "code": "JS_TOOL_INVOCATION_FAILED"
+      }
+    },
+    "sourceEventSeqs": [
+      31
+    ],
+    "surfaceOp": "append"
+  },
+  {
+    "type": "tool/call",
+    "seq": 36,
+    "time": 1795956031593,
+    "data": {
+      "turn": 1,
+      "step": 5,
+      "callId": "call-0f5fb742-645a-48fd-aa9f-0d8ebd2eb6fe",
+      "name": "read",
+      "arguments": "{\"file_path\":\"probe.py\",\"limit\":2,\"offset\":2}"
+    }
+  },
+  {
+    "type": "tool/result",
+    "seq": 37,
+    "time": 1795956031602,
+    "data": {
+      "turn": 1,
+      "step": 5,
+      "message": {
+        "role": "tool",
+        "id": "4202004e-ef4c-41df-9950-9b231ef66f03",
+        "content": [
+          {
+            "type": "text",
+            "text": "Error: JS bridge transport error: tool invocation failed: cannot read \"/private/tmp/dsh55-rwe-dzsyjfon/workspace/probe.py\": not found"
+          }
+        ],
+        "source": {
+          "kind": "tool",
+          "callId": "call-0f5fb742-645a-48fd-aa9f-0d8ebd2eb6fe"
+        },
+        "toolCallId": "call-0f5fb742-645a-48fd-aa9f-0d8ebd2eb6fe",
+        "isError": true
+      },
+      "error": {
+        "name": "HarnessError",
+        "code": "JS_TOOL_INVOCATION_FAILED"
+      }
+    },
+    "sourceEventSeqs": [
+      36
+    ],
+    "surfaceOp": "append"
+  },
+  {
+    "type": "tool/call",
+    "seq": 41,
+    "time": 1795956032382,
+    "data": {
+      "turn": 1,
+      "step": 6,
+      "callId": "call-6ac9feb2-76c5-4bee-a082-e60daa9e8618",
+      "name": "read",
+      "arguments": "{\"file_path\":\"capped.txt\",\"limit\":2000,\"offset\":1}"
+    }
+  },
+  {
+    "type": "tool/result",
+    "seq": 42,
+    "time": 1795956032407,
+    "data": {
+      "turn": 1,
+      "step": 6,
+      "message": {
+        "role": "tool",
+        "id": "cc3e1651-2d26-4991-88e1-44155d96e5af",
+        "content": [
+          {
+            "type": "text",
+            "text": "<path>/private/tmp/dsh55-rwe-dzsyjfon/workspace/capped.txt</path>\n<type>file</type>\n<content>\n1: cap-line-0001-abcdefghijklmnopqrstuvwxyz\n2: cap-line-0002-abcdefghijklmnopqrstuvwxyz\n3: cap-line-0003-abcdefghijklmnopqrstuvwxyz\n4: cap-line-0004-abcdefghijklmnopqrstuvwxyz\n5: cap-line-0005-abcdefghijklmnopqrstuvwxyz\n6: cap-line-0006-abcdefghijklmnopqrstuvwxyz\n7: cap-line-0007-abcdefghijklmnopqrstuvwxyz\n8: cap-line-0008-abcdefghijklmnopqrstuvwxyz\n9: cap-line-0009-abcdefghijklmnopqrstuvwxyz\n10: cap-line-0010-abcdefghijklmnopqrstuvwxyz\n11: cap-line-0011-abcdefghijklmnopqrstuvwxyz\n12: cap-line-0012-abcdefghijklmnopqrstuvwxyz\n13: cap-line-0013-abcdefghijklmnopqrstuvwxyz\n14: cap-line-0014-abcdefghijklmnopqrstuvwxyz\n15: cap-line-0015-abcdefghijklmnopqrstuvwxyz\n16: cap-line-0016-abcdefghijklmnopqrstuvwxyz\n17: cap-line-0017-abcdefghijklmnopqrstuvwxyz\n18: cap-line-0018-abcdefghijklmnopqrstuvwxyz\n19: cap-line-0019-abcdefghijklmnopqrstuvwxyz\n20: cap-line-0020-abcdefghijklmnopqrstuvwxyz\n21: cap-line-0021-abcdefghijklmnopqrstuvwxyz\n22: cap-line-0022-abcdefghijklmnopqrstuvwxyz\n23: cap-line-0023-abcdefghijklmnopqrstuvwxyz\n24: cap-line-0024-abcdefghijklmnopqrstuvwxyz\n25: cap-line-0025-abcdefghijklmnopqrstuvwxyz\n26: cap-line-0026-abcdefghijklmnopqrstuvwxyz\n27: cap-line-0027-abcdefghijklmnopqrstuvwxyz\n28: cap-line-0028-abcdefghijklmnopqrstuvwxyz\n29: cap-line-0029-abcdefghijklmnopqrstuvwxyz\n30: cap-line-0030-abcdefghijklmnopqrstuvwxyz\n31: cap-line-0031-abcdefghijklmnopqrstuvwxyz\n32: cap-line-0032-abcdefghijklmnopqrstuvwxyz\n33: cap-line-0033-abcdefghijklmnopqrstuvwxyz\n34: cap-line-0034-abcdefghijklmnopqrstuvwxyz\n35: cap-line-0035-abcdefghijklmnopqrstuvwxyz\n36: cap-line-0036-abcdefghijklmnopqrstuvwxyz\n37: cap-line-0037-abcdefghijklmnopqrstuvwxyz\n38: cap-line-0038-abcdefghijklmnopqrstuvwxyz\n39: cap-line-0039-abcdefghijklmnopqrstuvwxyz\n40: cap-line-0040-abcdefghijklmnopqrstuvwxyz\n41: cap-line-0041-abcdefghijklmnopqrstuvwxyz\n42: cap-line-0042-abcdefghijklmnopqrstuvwxyz\n43: cap-line-0043-abcdefghijklmnopqrstuvwxyz\n44: cap-line-0044-abcdefghijklmnopqrstuvwxyz\n45: cap-line-0045-abcdefghijklmnopqrstuvwxyz\n46: cap-line-0046-abcdefghijklmnopqrstuvwxyz\n47: cap-line-0047-abcdefghijklmnopqrstuvwxyz\n48: cap-line-0048-abcdefghijklmnopqrstuvwxyz\n49: cap-line-0049-abcdefghijklmnopqrstuvwxyz\n50: cap-line-0050-abcdefghijklmnopqrstuvwxyz\n51: cap-line-0051-abcdefghijklmnopqrstuvwxyz\n52: cap-line-0052-abcdefghijklmnopqrstuvwxyz\n53: cap-line-0053-abcdefghijklmnopqrstuvwxyz\n54: cap-line-0054-abcdefghijklmnopqrstuvwxyz\n55: cap-line-0055-abcdefghijklmnopqrstuvwxyz\n56: cap-line-0056-abcdefghijklmnopqrstuvwxyz\n57: cap-line-0057-abcdefghijklmnopqrstuvwxyz\n58: cap-line-0058-abcdefghijklmnopqrstuvwxyz\n59: cap-line-0059-abcdefghijklmnopqrstuvwxyz\n60: cap-line-0060-abcdefghijklmnopqrstuvwxyz\n61: cap-line-0061-abcdefghijklmnopqrstuvwxyz\n62: cap-line-0062-abcdefghijklmnopqrstuvwxyz\n63: cap-line-0063-abcdefghijklmnopqrstuvwxyz\n64: cap-line-0064-abcdefghijklmnopqrstuvwxyz\n65: cap-line-0065-abcdefghijklmnopqrstuvwxyz\n66: cap-line-0066-abcdefghijklmnopqrstuvwxyz\n67: cap-line-0067-abcdefghijklmnopqrstuvwxyz\n68: cap-line-0068-abcdefghijklmnopqrstuvwxyz\n69: cap-line-0069-abcdefghijklmnopqrstuvwxyz\n70: cap-line-0070-abcdefghijklmnopqrstuvwxyz\n71: cap-line-0071-abcdefghijklmnopqrstuvwxyz\n72: cap-line-0072-abcdefghijklmnopqrstuvwxyz\n73: cap-line-0073-abcdefghijklmnopqrstuvwxyz\n74: cap-line-0074-abcdefghijklmnopqrstuvwxyz\n75: cap-line-0075-abcdefghijklmnopqrstuvwxyz\n76: cap-line-0076-abcdefghijklmnopqrstuvwxyz\n77: cap-line-0077-abcdefghijklmnopqrstuvwxyz\n78: cap-line-0078-abcdefghijklmnopqrstuvwxyz\n79: cap-line-0079-abcdefghijklmnopqrstuvwxyz\n80: cap-line-0080-abcdefghijklmnopqrstuvwxyz\n81: cap-line-0081-abcdefghijklmnopqrstuvwxyz\n82: cap-line-0082-abcdefghijklmnopqrstuvwxyz\n83: cap-line-0083-abcdefghijklmnopqrstuvwxyz\n84: cap-line-0084-abcdefghijklmnopqrstuvwxyz\n85: cap-line-0085-abcdefghijklmnopqrstuvwxyz\n86: cap-line-0086-abcdefghijklmnopqrstuvwxyz\n87: cap-line-0087-abcdefghijklmnopqrstuvwxyz\n88: cap-line-0088-abcdefghijklmnopqrstuvwxyz\n89: cap-line-0089-abcdefghijklmnopqrstuvwxyz\n90: cap-line-0090-abcdefghijklmnopqrstuvwxyz\n91: cap-line-0091-abcdefghijklmnopqrstuvwxyz\n92: cap-line-0092-abcdefghijklmnopqrstuvwxyz\n93: cap-line-0093-abcdefghijklmnopqrstuvwxyz\n94: cap-line-0094-abcdefghijklmnopqrstuvwxyz\n95: cap-line-0095-abcdefghijklmnopqrstuvwxyz\n96: cap-line-0096-abcdefghijklmnopqrstuvwxyz\n97: cap-line-0097-abcdefghijklmnopqrstuvwxyz\n98: cap-line-0098-abcdefghijklmnopqrstuvwxyz\n99: cap-line-0099-abcdefghijklmnopqrstuvwxyz\n100: cap-line-0100-abcdefghijklmnopqrstuvwxyz\n101: cap-line-0101-abcdefghijklmnopqrstuvwxyz\n102: cap-line-0102-abcdefghijklmnopqrstuvwxyz\n103: cap-line-0103-abcdefghijklmnopqrstuvwxyz\n104: cap-line-0104-abcdefghijklmnopqrstuvwxyz\n105: cap-line-0105-abcdefghijklmnopqrstuvwxyz\n106: cap-line-0106-abcdefghijklmnopqrstuvwxyz\n107: cap-line-0107-abcdefghijklmnopqrstuvwxyz\n108: cap-line-0108-abcdefghijklmnopqrstuvwxyz\n109: cap-line-0109-abcdefghijklmnopqrstuvwxyz\n110: cap-line-0110-abcdefghijklmnopqrstuvwxyz\n111: cap-line-0111-abcdefghijklmnopqrstuvwxyz\n112: cap-line-0112-abcdefghijklmnopqrstuvwxyz\n113: cap-line-0113-abcdefghijklmnopqrstuvwxyz\n114: cap-line-0114-abcdefghijklmnopqrstuvwxyz\n115: cap-line-0115-abcdefghijklmnopqrstuvwxyz\n116: cap-line-0116-abcdefghijklmnopqrstuvwxyz\n117: cap-line-0117-abcdefghijklmnopqrstuvwxyz\n118: cap-line-0118-abcdefghijklmnopqrstuvwxyz\n119: cap-line-0119-abcdefghijklmnopqrstuvwxyz\n120: cap-line-0120-abcdefghijklmnopqrstuvwxyz\n121: cap-line-0121-abcdefghijklmnopqrstuvwxyz\n122: cap-line-0122-abcdefghijklmnopqrstuvwxyz\n123: cap-line-0123-abcdefghijklmnopqrstuvwxyz\n124: cap-line-0124-abcdefghijklmnopqrstuvwxyz\n125: cap-line-0125-abcdefghijklmnopqrstuvwxyz\n126: cap-line-0126-abcdefghijklmnopqrstuvwxyz\n127: cap-line-0127-abcdefghijklmnopqrstuvwxyz\n128: cap-line-0128-abcdefghijklmnopqrstuvwxyz\n129: cap-line-0129-abcdefghijklmnopqrstuvwxyz\n130: cap-line-0130-abcdefghijklmnopqrstuvwxyz\n131: cap-line-0131-abcdefghijklmnopqrstuvwxyz\n132: cap-line-0132-abcdefghijklmnopqrstuvwxyz\n133: cap-line-0133-abcdefghijklmnopqrstuvwxyz\n134: cap-line-0134-abcdefghijklmnopqrstuvwxyz\n135: cap-line-0135-abcdefghijklmnopqrstuvwxyz\n136: cap-line-0136-abcdefghijklmnopqrstuvwxyz\n137: cap-line-0137-abcdefghijklmnopqrstuvwxyz\n138: cap-line-0138-abcdefghijklmnopqrstuvwxyz\n139: cap-line-0139-abcdefghijklmnopqrstuvwxyz\n140: cap-line-0140-abcdefghijklmnopqrstuvwxyz\n141: cap-line-0141-abcdefghijklmnopqrstuvwxyz\n142: cap-line-0142-abcdefghijklmnopqrstuvwxyz\n143: cap-line-0143-abcdefghijklmnopqrstuvwxyz\n144: cap-line-0144-abcdefghijklmnopqrstuvwxyz\n145: cap-line-0145-abcdefghijklmnopqrstuvwxyz\n146: cap-line-0146-abcdefghijklmnopqrstuvwxyz\n147: cap-line-0147-abcdefghijklmnopqrstuvwxyz\n148: cap-line-0148-abcdefghijklmnopqrstuvwxyz\n149: cap-line-0149-abcdefghijklmnopqrstuvwxyz\n150: cap-line-0150-abcdefghijklmnopqrstuvwxyz\n151: cap-line-0151-abcdefghijklmnopqrstuvwxyz\n152: cap-line-0152-abcdefghijklmnopqrstuvwxyz\n153: cap-line-0153-abcdefghijklmnopqrstuvwxyz\n154: cap-line-0154-abcdefghijklmnopqrstuvwxyz\n155: cap-line-0155-abcdefghijklmnopqrstuvwxyz\n156: cap-line-0156-abcdefghijklmnopqrstuvwxyz\n157: cap-line-0157-abcdefghijklmnopqrstuvwxyz\n158: cap-line-0158-abcdefghijklmnopqrstuvwxyz\n159: cap-line-0159-abcdefghijklmnopqrstuvwxyz\n160: cap-line-0160-abcdefghijklmnopqrstuvwxyz\n161: cap-line-0161-abcdefghijklmnopqrstuvwxyz\n162: cap-line-0162-abcdefghijklmnopqrstuvwxyz\n163: cap-line-0163-abcdefghijklmnopqrstuvwxyz\n164: cap-line-0164-abcdefghijklmnopqrstuvwxyz\n165: cap-line-0165-abcdefghijklmnopqrstuvwxyz\n166: cap-line-0166-abcdefghijklmnopqrstuvwxyz\n167: cap-line-0167-abcdefghijklmnopqrstuvwxyz\n168: cap-line-0168-abcdefghijklmnopqrstuvwxyz\n169: cap-line-0169-abcdefghijklmnopqrstuvwxyz\n170: cap-line-0170-abcdefghijklmnopqrstuvwxyz\n171: cap-line-0171-abcdefghijklmnopqrstuvwxyz\n172: cap-line-0172-abcdefghijklmnopqrstuvwxyz\n173: cap-line-0173-abcdefghijklmnopqrstuvwxyz\n174: cap-line-0174-abcdefghijklmnopqrstuvwxyz\n175: cap-line-0175-abcdefghijklmnopqrstuvwxyz\n176: cap-line-0176-abcdefghijklmnopqrstuvwxyz\n177: cap-line-0177-abcdefghijklmnopqrstuvwxyz\n178: cap-line-0178-abcdefghijklmnopqrstuvwxyz\n179: cap-line-0179-abcdefghijklmnopqrstuvwxyz\n180: cap-line-0180-abcdefghijklmnopqrstuvwxyz\n181: cap-line-0181-abcdefghijklmnopqrstuvwxyz\n182: cap-line-0182-abcdefghijklmnopqrstuvwxyz\n183: cap-line-0183-abcdefghijklmnopqrstuvwxyz\n184: cap-line-0184-abcdefghijklmnopqrstuvwxyz\n185: cap-line-0185-abcdefghijklmnopqrstuvwxyz\n186: cap-line-0186-abcdefghijklmnopqrstuvwxyz\n187: cap-line-0187-abcdefghijklmnopqrstuvwxyz\n188: cap-line-0188-abcdefghijklmnopqrstuvwxyz\n189: cap-line-0189-abcdefghijklmnopqrstuvwxyz\n190: cap-line-0190-abcdefghijklmnopqrstuvwxyz\n191: cap-line-0191-abcdefghijklmnopqrstuvwxyz\n192: cap-line-0192-abcdefghijklmnopqrstuvwxyz\n193: cap-line-0193-abcdefghijklmnopqrstuvwxyz\n194: cap-line-0194-abcdefghijklmnopqrstuvwxyz\n195: cap-line-0195-abcdefghijklmnopqrstuvwxyz\n196: cap-line-0196-abcdefghijklmnopqrstuvwxyz\n197: cap-line-0197-abcdefghijklmnopqrstuvwxyz\n198: cap-line-0198-abcdefghijklmnopqrstuvwxyz\n199: cap-line-0199-abcdefghijklmnopqrstuvwxyz\n200: cap-line-0200-abcdefghijklmnopqrstuvwxyz\n201: cap-line-0201-abcdefghijklmnopqrstuvwxyz\n202: cap-line-0202-abcdefghijklmnopqrstuvwxyz\n203: cap-line-0203-abcdefghijklmnopqrstuvwxyz\n204: cap-line-0204-abcdefghijklmnopqrstuvwxyz\n205: cap-line-0205-abcdefghijklmnopqrstuvwxyz\n206: cap-line-0206-abcdefghijklmnopqrstuvwxyz\n207: cap-line-0207-abcdefghijklmnopqrstuvwxyz\n208: cap-line-0208-abcdefghijklmnopqrstuvwxyz\n209: cap-line-0209-abcdefghijklmnopqrstuvwxyz\n210: cap-line-0210-abcdefghijklmnopqrstuvwxyz\n211: cap-line-0211-abcdefghijklmnopqrstuvwxyz\n212: cap-line-0212-abcdefghijklmnopqrstuvwxyz\n213: cap-line-0213-abcdefghijklmnopqrstuvwxyz\n214: cap-line-0214-abcdefghijklmnopqrstuvwxyz\n215: cap-line-0215-abcdefghijklmnopqrstuvwxyz\n216: cap-line-0216-abcdefghijklmnopqrstuvwxyz\n217: cap-line-0217-abcdefghijklmnopqrstuvwxyz\n218: cap-line-0218-abcdefghijklmnopqrstuvwxyz\n219: cap-line-0219-abcdefghijklmnopqrstuvwxyz\n220: cap-line-0220-abcdefghijklmnopqrstuvwxyz\n221: cap-line-0221-abcdefghijklmnopqrstuvwxyz\n222: cap-line-0222-abcdefghijklmnopqrstuvwxyz\n223: cap-line-0223-abcdefghijklmnopqrstuvwxyz\n224: cap-line-0224-abcdefghijklmnopqrstuvwxyz\n225: cap-line-0225-abcdefghijklmnopqrstuvwxyz\n226: cap-line-0226-abcdefghijklmnopqrstuvwxyz\n227: cap-line-0227-abcdefghijklmnopqrstuvwxyz\n228: cap-line-0228-abcdefghijklmnopqrstuvwxyz\n229: cap-line-0229-abcdefghijklmnopqrstuvwxyz\n230: cap-line-0230-abcdefghijklmnopqrstuvwxyz\n231: cap-line-0231-abcdefghijklmnopqrstuvwxyz\n232: cap-line-0232-abcdefghijklmnopqrstuvwxyz\n233: cap-line-0233-abcdefghijklmnopqrstuvwxyz\n234: cap-line-0234-abcdefghijklmnopqrstuvwxyz\n235: cap-line-0235-abcdefghijklmnopqrstuvwxyz\n236: cap-line-0236-abcdefghijklmnopqrstuvwxyz\n237: cap-line-0237-abcdefghijklmnopqrstuvwxyz\n238: cap-line-0238-abcdefghijklmnopqrstuvwxyz\n239: cap-line-0239-abcdefghijklmnopqrstuvwxyz\n240: cap-line-0240-abcdefghijklmnopqrstuvwxyz\n241: cap-line-0241-abcdefghijklmnopqrstuvwxyz\n242: cap-line-0242-abcdefghijklmnopqrstuvwxyz\n243: cap-line-0243-abcdefghijklmnopqrstuvwxyz\n244: cap-line-0244-abcdefghijklmnopqrstuvwxyz\n245: cap-line-0245-abcdefghijklmnopqrstuvwxyz\n246: cap-line-0246-abcdefghijklmnopqrstuvwxyz\n247: cap-line-0247-abcdefghijklmnopqrstuvwxyz\n248: cap-line-0248-abcdefghijklmnopqrstuvwxyz\n249: cap-line-0249-abcdefghijklmnopqrstuvwxyz\n250: cap-line-0250-abcdefghijklmnopqrstuvwxyz\n251: cap-line-0251-abcdefghijklmnopqrstuvwxyz\n252: cap-line-0252-abcdefghijklmnopqrstuvwxyz\n253: cap-line-0253-abcdefghijklmnopqrstuvwxyz\n254: cap-line-0254-abcdefghijklmnopqrstuvwxyz\n255: cap-line-0255-abcdefghijklmnopqrstuvwxyz\n256: cap-line-0256-abcdefghijklmnopqrstuvwxyz\n257: cap-line-0257-abcdefghijklmnopqrstuvwxyz\n258: cap-line-0258-abcdefghijklmnopqrstuvwxyz\n259: cap-line-0259-abcdefghijklmnopqrstuvwxyz\n260: cap-line-0260-abcdefghijklmnopqrstuvwxyz\n261: cap-line-0261-abcdefghijklmnopqrstuvwxyz\n262: cap-line-0262-abcdefghijklmnopqrstuvwxyz\n263: cap-line-0263-abcdefghijklmnopqrstuvwxyz\n264: cap-line-0264-abcdefghijklmnopqrstuvwxyz\n265: cap-line-0265-abcdefghijklmnopqrstuvwxyz\n266: cap-line-0266-abcdefghijklmnopqrstuvwxyz\n267: cap-line-0267-abcdefghijklmnopqrstuvwxyz\n268: cap-line-0268-abcdefghijklmnopqrstuvwxyz\n269: cap-line-0269-abcdefghijklmnopqrstuvwxyz\n270: cap-line-0270-abcdefghijklmnopqrstuvwxyz\n271: cap-line-0271-abcdefghijklmnopqrstuvwxyz\n272: cap-line-0272-abcdefghijklmnopqrstuvwxyz\n273: cap-line-0273-abcdefghijklmnopqrstuvwxyz\n274: cap-line-0274-abcdefghijklmnopqrstuvwxyz\n275: cap-line-0275-abcdefghijklmnopqrstuvwxyz\n276: cap-line-0276-abcdefghijklmnopqrstuvwxyz\n277: cap-line-0277-abcdefghijklmnopqrstuvwxyz\n278: cap-line-0278-abcdefghijklmnopqrstuvwxyz\n279: cap-line-0279-abcdefghijklmnopqrstuvwxyz\n280: cap-line-0280-abcdefghijklmnopqrstuvwxyz\n281: cap-line-0281-abcdefghijklmnopqrstuvwxyz\n282: cap-line-0282-abcdefghijklmnopqrstuvwxyz\n283: cap-line-0283-abcdefghijklmnopqrstuvwxyz\n284: cap-line-0284-abcdefghijklmnopqrstuvwxyz\n285: cap-line-0285-abcdefghijklmnopqrstuvwxyz\n286: cap-line-0286-abcdefghijklmnopqrstuvwxyz\n287: cap-line-0287-abcdefghijklmnopqrstuvwxyz\n288: cap-line-0288-abcdefghijklmnopqrstuvwxyz\n289: cap-line-0289-abcdefghijklmnopqrstuvwxyz\n290: cap-line-0290-abcdefghijklmnopqrstuvwxyz\n291: cap-line-0291-abcdefghijklmnopqrstuvwxyz\n292: cap-line-0292-abcdefghijklmnopqrstuvwxyz\n293: cap-line-0293-abcdefghijklmnopqrstuvwxyz\n294: cap-line-0294-abcdefghijklmnopqrstuvwxyz\n295: cap-line-0295-abcdefghijklmnopqrstuvwxyz\n296: cap-line-0296-abcdefghijklmnopqrstuvwxyz\n297: cap-line-0297-abcdefghijklmnopqrstuvwxyz\n298: cap-line-0298-abcdefghijklmnopqrstuvwxyz\n299: cap-line-0299-abcdefghijklmnopqrstuvwxyz\n300: cap-line-0300-abcdefghijklmnopqrstuvwxyz\n301: cap-line-0301-abcdefghijklmnopqrstuvwxyz\n302: cap-line-0302-abcdefghijklmnopqrstuvwxyz\n303: cap-line-0303-abcdefghijklmnopqrstuvwxyz\n304: cap-line-0304-abcdefghijklmnopqrstuvwxyz\n305: cap-line-0305-abcdefghijklmnopqrstuvwxyz\n306: cap-line-0306-abcdefghijklmnopqrstuvwxyz\n307: cap-line-0307-abcdefghijklmnopqrstuvwxyz\n308: cap-line-0308-abcdefghijklmnopqrstuvwxyz\n309: cap-line-0309-abcdefghijklmnopqrstuvwxyz\n310: cap-line-0310-abcdefghijklmnopqrstuvwxyz\n311: cap-line-0311-abcdefghijklmnopqrstuvwxyz\n312: cap-line-0312-abcdefghijklmnopqrstuvwxyz\n313: cap-line-0313-abcdefghijklmnopqrstuvwxyz\n314: cap-line-0314-abcdefghijklmnopqrstuvwxyz\n315: cap-line-0315-abcdefghijklmnopqrstuvwxyz\n316: cap-line-0316-abcdefghijklmnopqrstuvwxyz\n317: cap-line-0317-abcdefghijklmnopqrstuvwxyz\n318: cap-line-0318-abcdefghijklmnopqrstuvwxyz\n319: cap-line-0319-abcdefghijklmnopqrstuvwxyz\n320: cap-line-0320-abcdefghijklmnopqrstuvwxyz\n321: cap-line-0321-abcdefghijklmnopqrstuvwxyz\n322: cap-line-0322-abcdefghijklmnopqrstuvwxyz\n323: cap-line-0323-abcdefghijklmnopqrstuvwxyz\n324: cap-line-0324-abcdefghijklmnopqrstuvwxyz\n325: cap-line-0325-abcdefghijklmnopqrstuvwxyz\n326: cap-line-0326-abcdefghijklmnopqrstuvwxyz\n327: cap-line-0327-abcdefghijklmnopqrstuvwxyz\n328: cap-line-0328-abcdefghijklmnopqrstuvwxyz\n329: cap-line-0329-abcdefghijklmnopqrstuvwxyz\n330: cap-line-0330-abcdefghijklmnopqrstuvwxyz\n331: cap-line-0331-abcdefghijklmnopqrstuvwxyz\n332: cap-line-0332-abcdefghijklmnopqrstuvwxyz\n333: cap-line-0333-abcdefghijklmnopqrstuvwxyz\n334: cap-line-0334-abcdefghijklmnopqrstuvwxyz\n335: cap-line-0335-abcdefghijklmnopqrstuvwxyz\n336: cap-line-0336-abcdefghijklmnopqrstuvwxyz\n337: cap-line-0337-abcdefghijklmnopqrstuvwxyz\n338: cap-line-0338-abcdefghijklmnopqrstuvwxyz\n339: cap-line-0339-abcdefghijklmnopqrstuvwxyz\n340: cap-line-0340-abcdefghijklmnopqrstuvwxyz\n341: cap-line-0341-abcdefghijklmnopqrstuvwxyz\n342: cap-line-0342-abcdefghijklmnopqrstuvwxyz\n343: cap-line-0343-abcdefghijklmnopqrstuvwxyz\n344: cap-line-0344-abcdefghijklmnopqrstuvwxyz\n345: cap-line-0345-abcdefghijklmnopqrstuvwxyz\n346: cap-line-0346-abcdefghijklmnopqrstuvwxyz\n347: cap-line-0347-abcdefghijklmnopqrstuvwxyz\n348: cap-line-0348-abcdefghijklmnopqrstuvwxyz\n349: cap-line-0349-abcdefghijklmnopqrstuvwxyz\n350: cap-line-0350-abcdefghijklmnopqrstuvwxyz\n351: cap-line-0351-abcdefghijklmnopqrstuvwxyz\n352: cap-line-0352-abcdefghijklmnopqrstuvwxyz\n353: cap-line-0353-abcdefghijklmnopqrstuvwxyz\n354: cap-line-0354-abcdefghijklmnopqrstuvwxyz\n355: cap-line-0355-abcdefghijklmnopqrstuvwxyz\n356: cap-line-0356-abcdefghijklmnopqrstuvwxyz\n357: cap-line-0357-abcdefghijklmnopqrstuvwxyz\n358: cap-line-0358-abcdefghijklmnopqrstuvwxyz\n359: cap-line-0359-abcdefghijklmnopqrstuvwxyz\n360: cap-line-0360-abcdefghijklmnopqrstuvwxyz\n361: cap-line-0361-abcdefghijklmnopqrstuvwxyz\n362: cap-line-0362-abcdefghijklmnopqrstuvwxyz\n363: cap-line-0363-abcdefghijklmnopqrstuvwxyz\n364: cap-line-0364-abcdefghijklmnopqrstuvwxyz\n365: cap-line-0365-abcdefghijklmnopqrstuvwxyz\n366: cap-line-0366-abcdefghijklmnopqrstuvwxyz\n367: cap-line-0367-abcdefghijklmnopqrstuvwxyz\n368: cap-line-0368-abcdefghijklmnopqrstuvwxyz\n369: cap-line-0369-abcdefghijklmnopqrstuvwxyz\n370: cap-line-0370-abcdefghijklmnopqrstuvwxyz\n371: cap-line-0371-abcdefghijklmnopqrstuvwxyz\n372: cap-line-0372-abcdefghijklmnopqrstuvwxyz\n373: cap-line-0373-abcdefghijklmnopqrstuvwxyz\n374: cap-line-0374-abcdefghijklmnopqrstuvwxyz\n375: cap-line-0375-abcdefghijklmnopqrstuvwxyz\n376: cap-line-0376-abcdefghijklmnopqrstuvwxyz\n377: cap-line-0377-abcdefghijklmnopqrstuvwxyz\n378: cap-line-0378-abcdefghijklmnopqrstuvwxyz\n379: cap-line-0379-abcdefghijklmnopqrstuvwxyz\n380: cap-line-0380-abcdefghijklmnopqrstuvwxyz\n381: cap-line-0381-abcdefghijklmnopqrstuvwxyz\n382: cap-line-0382-abcdefghijklmnopqrstuvwxyz\n383: cap-line-0383-abcdefghijklmnopqrstuvwxyz\n384: cap-line-0384-abcdefghijklmnopqrstuvwxyz\n385: cap-line-0385-abcdefghijklmnopqrstuvwxyz\n386: cap-line-0386-abcdefghijklmnopqrstuvwxyz\n387: cap-line-0387-abcdefghijklmnopqrstuvwxyz\n388: cap-line-0388-abcdefghijklmnopqrstuvwxyz\n389: cap-line-0389-abcdefghijklmnopqrstuvwxyz\n390: cap-line-0390-abcdefghijklmnopqrstuvwxyz\n391: cap-line-0391-abcdefghijklmnopqrstuvwxyz\n392: cap-line-0392-abcdefghijklmnopqrstuvwxyz\n393: cap-line-0393-abcdefghijklmnopqrstuvwxyz\n394: cap-line-0394-abcdefghijklmnopqrstuvwxyz\n395: cap-line-0395-abcdefghijklmnopqrstuvwxyz\n396: cap-line-0396-abcdefghijklmnopqrstuvwxyz\n397: cap-line-0397-abcdefghijklmnopqrstuvwxyz\n398: cap-line-0398-abcdefghijklmnopqrstuvwxyz\n399: cap-line-0399-abcdefghijklmnopqrstuvwxyz\n400: cap-line-0400-abcdefghijklmnopqrstuvwxyz\n401: cap-line-0401-abcdefghijklmnopqrstuvwxyz\n402: cap-line-0402-abcdefghijklmnopqrstuvwxyz\n403: cap-line-0403-abcdefghijklmnopqrstuvwxyz\n404: cap-line-0404-abcdefghijklmnopqrstuvwxyz\n405: cap-line-0405-abcdefghijklmnopqrstuvwxyz\n406: cap-line-0406-abcdefghijklmnopqrstuvwxyz\n407: cap-line-0407-abcdefghijklmnopqrstuvwxyz\n408: cap-line-0408-abcdefghijklmnopqrstuvwxyz\n409: cap-line-0409-abcdefghijklmnopqrstuvwxyz\n410: cap-line-0410-abcdefghijklmnopqrstuvwxyz\n411: cap-line-0411-abcdefghijklmnopqrstuvwxyz\n412: cap-line-0412-abcdefghijklmnopqrstuvwxyz\n413: cap-line-0413-abcdefghijklmnopqrstuvwxyz\n414: cap-line-0414-abcdefghijklmnopqrstuvwxyz\n415: cap-line-0415-abcdefghijklmnopqrstuvwxyz\n416: cap-line-0416-abcdefghijklmnopqrstuvwxyz\n417: cap-line-0417-abcdefghijklmnopqrstuvwxyz\n418: cap-line-0418-abcdefghijklmnopqrstuvwxyz\n419: cap-line-0419-abcdefghijklmnopqrstuvwxyz\n420: cap-line-0420-abcdefghijklmnopqrstuvwxyz\n421: cap-line-0421-abcdefghijklmnopqrstuvwxyz\n422: cap-line-0422-abcdefghijklmnopqrstuvwxyz\n423: cap-line-0423-abcdefghijklmnopqrstuvwxyz\n424: cap-line-0424-abcdefghijklmnopqrstuvwxyz\n425: cap-line-0425-abcdefghijklmnopqrstuvwxyz\n426: cap-line-0426-abcdefghijklmnopqrstuvwxyz\n427: cap-line-0427-abcdefghijklmnopqrstuvwxyz\n428: cap-line-0428-abcdefghijklmnopqrstuvwxyz\n429: cap-line-0429-abcdefghijklmnopqrstuvwxyz\n430: cap-line-0430-abcdefghijklmnopqrstuvwxyz\n431: cap-line-0431-abcdefghijklmnopqrstuvwxyz\n432: cap-line-0432-abcdefghijklmnopqrstuvwxyz\n433: cap-line-0433-abcdefghijklmnopqrstuvwxyz\n434: cap-line-0434-abcdefghijklmnopqrstuvwxyz\n435: cap-line-0435-abcdefghijklmnopqrstuvwxyz\n436: cap-line-0436-abcdefghijklmnopqrstuvwxyz\n437: cap-line-0437-abcdefghijklmnopqrstuvwxyz\n438: cap-line-0438-abcdefghijklmnopqrstuvwxyz\n439: cap-line-0439-abcdefghijklmnopqrstuvwxyz\n440: cap-line-0440-abcdefghijklmnopqrstuvwxyz\n441: cap-line-0441-abcdefghijklmnopqrstuvwxyz\n442: cap-line-0442-abcdefghijklmnopqrstuvwxyz\n443: cap-line-0443-abcdefghijklmnopqrstuvwxyz\n444: cap-line-0444-abcdefghijklmnopqrstuvwxyz\n445: cap-line-0445-abcdefghijklmnopqrstuvwxyz\n446: cap-line-0446-abcdefghijklmnopqrstuvwxyz\n447: cap-line-0447-abcdefghijklmnopqrstuvwxyz\n448: cap-line-0448-abcdefghijklmnopqrstuvwxyz\n449: cap-line-0449-abcdefghijklmnopqrstuvwxyz\n450: cap-line-0450-abcdefghijklmnopqrstuvwxyz\n451: cap-line-0451-abcdefghijklmnopqrstuvwxyz\n452: cap-line-0452-abcdefghijklmnopqrstuvwxyz\n453: cap-line-0453-abcdefghijklmnopqrstuvwxyz\n454: cap-line-0454-abcdefghijklmnopqrstuvwxyz\n455: cap-line-0455-abcdefghijklmnopqrstuvwxyz\n456: cap-line-0456-abcdefghijklmnopqrstuvwxyz\n457: cap-line-0457-abcdefghijklmnopqrstuvwxyz\n458: cap-line-0458-abcdefghijklmnopqrstuvwxyz\n459: cap-line-0459-abcdefghijklmnopqrstuvwxyz\n460: cap-line-0460-abcdefghijklmnopqrstuvwxyz\n461: cap-line-0461-abcdefghijklmnopqrstuvwxyz\n462: cap-line-0462-abcdefghijklmnopqrstuvwxyz\n463: cap-line-0463-abcdefghijklmnopqrstuvwxyz\n464: cap-line-0464-abcdefghijklmnopqrstuvwxyz\n465: cap-line-0465-abcdefghijklmnopqrstuvwxyz\n466: cap-line-0466-abcdefghijklmnopqrstuvwxyz\n467: cap-line-0467-abcdefghijklmnopqrstuvwxyz\n468: cap-line-0468-abcdefghijklmnopqrstuvwxyz\n469: cap-line-0469-abcdefghijklmnopqrstuvwxyz\n470: cap-line-0470-abcdefghijklmnopqrstuvwxyz\n471: cap-line-0471-abcdefghijklmnopqrstuvwxyz\n472: cap-line-0472-abcdefghijklmnopqrstuvwxyz\n473: cap-line-0473-abcdefghijklmnopqrstuvwxyz\n474: cap-line-0474-abcdefghijklmnopqrstuvwxyz\n475: cap-line-0475-abcdefghijklmnopqrstuvwxyz\n476: cap-line-0476-abcdefghijklmnopqrstuvwxyz\n477: cap-line-0477-abcdefghijklmnopqrstuvwxyz\n478: cap-line-0478-abcdefghijklmnopqrstuvwxyz\n479: cap-line-0479-abcdefghijklmnopqrstuvwxyz\n480: cap-line-0480-abcdefghijklmnopqrstuvwxyz\n481: cap-line-0481-abcdefghijklmnopqrstuvwxyz\n482: cap-line-0482-abcdefghijklmnopqrstuvwxyz\n483: cap-line-0483-abcdefghijklmnopqrstuvwxyz\n484: cap-line-0484-abcdefghijklmnopqrstuvwxyz\n485: cap-line-0485-abcdefghijklmnopqrstuvwxyz\n486: cap-line-0486-abcdefghijklmnopqrstuvwxyz\n487: cap-line-0487-abcdefghijklmnopqrstuvwxyz\n488: cap-line-0488-abcdefghijklmnopqrstuvwxyz\n489: cap-line-0489-abcdefghijklmnopqrstuvwxyz\n490: cap-line-0490-abcdefghijklmnopqrstuvwxyz\n491: cap-line-0491-abcdefghijklmnopqrstuvwxyz\n492: cap-line-0492-abcdefghijklmnopqrstuvwxyz\n493: cap-line-0493-abcdefghijklmnopqrstuvwxyz\n494: cap-line-0494-abcdefghijklmnopqrstuvwxyz\n495: cap-line-0495-abcdefghijklmnopqrstuvwxyz\n496: cap-line-0496-abcdefghijklmnopqrstuvwxyz\n497: cap-line-0497-abcdefghijklmnopqrstuvwxyz\n498: cap-line-0498-abcdefghijklmnopqrstuvwxyz\n499: cap-line-0499-abcdefghijklmnopqrstuvwxyz\n500: cap-line-0500-abcdefghijklmnopqrstuvwxyz\n501: cap-line-0501-abcdefghijklmnopqrstuvwxyz\n502: cap-line-0502-abcdefghijklmnopqrstuvwxyz\n503: cap-line-0503-abcdefghijklmnopqrstuvwxyz\n504: cap-line-0504-abcdefghijklmnopqrstuvwxyz\n505: cap-line-0505-abcdefghijklmnopqrstuvwxyz\n506: cap-line-0506-abcdefghijklmnopqrstuvwxyz\n507: cap-line-0507-abcdefghijklmnopqrstuvwxyz\n508: cap-line-0508-abcdefghijklmnopqrstuvwxyz\n509: cap-line-0509-abcdefghijklmnopqrstuvwxyz\n510: cap-line-0510-abcdefghijklmnopqrstuvwxyz\n511: cap-line-0511-abcdefghijklmnopqrstuvwxyz\n512: cap-line-0512-abcdefghijklmnopqrstuvwxyz\n513: cap-line-0513-abcdefghijklmnopqrstuvwxyz\n514: cap-line-0514-abcdefghijklmnopqrstuvwxyz\n515: cap-line-0515-abcdefghijklmnopqrstuvwxyz\n516: cap-line-0516-abcdefghijklmnopqrstuvwxyz\n517: cap-line-0517-abcdefghijklmnopqrstuvwxyz\n518: cap-line-0518-abcdefghijklmnopqrstuvwxyz\n519: cap-line-0519-abcdefghijklmnopqrstuvwxyz\n520: cap-line-0520-abcdefghijklmnopqrstuvwxyz\n521: cap-line-0521-abcdefghijklmnopqrstuvwxyz\n522: cap-line-0522-abcdefghijklmnopqrstuvwxyz\n523: cap-line-0523-abcdefghijklmnopqrstuvwxyz\n524: cap-line-0524-abcdefghijklmnopqrstuvwxyz\n525: cap-line-0525-abcdefghijklmnopqrstuvwxyz\n526: cap-line-0526-abcdefghijklmnopqrstuvwxyz\n527: cap-line-0527-abcdefghijklmnopqrstuvwxyz\n528: cap-line-0528-abcdefghijklmnopqrstuvwxyz\n529: cap-line-0529-abcdefghijklmnopqrstuvwxyz\n530: cap-line-0530-abcdefghijklmnopqrstuvwxyz\n531: cap-line-0531-abcdefghijklmnopqrstuvwxyz\n532: cap-line-0532-abcdefghijklmnopqrstuvwxyz\n533: cap-line-0533-abcdefghijklmnopqrstuvwxyz\n534: cap-line-0534-abcdefghijklmnopqrstuvwxyz\n535: cap-line-0535-abcdefghijklmnopqrstuvwxyz\n536: cap-line-0536-abcdefghijklmnopqrstuvwxyz\n537: cap-line-0537-abcdefghijklmnopqrstuvwxyz\n538: cap-line-0538-abcdefghijklmnopqrstuvwxyz\n539: cap-line-0539-abcdefghijklmnopqrstuvwxyz\n540: cap-line-0540-abcdefghijklmnopqrstuvwxyz\n541: cap-line-0541-abcdefghijklmnopqrstuvwxyz\n542: cap-line-0542-abcdefghijklmnopqrstuvwxyz\n543: cap-line-0543-abcdefghijklmnopqrstuvwxyz\n544: cap-line-0544-abcdefghijklmnopqrstuvwxyz\n545: cap-line-0545-abcdefghijklmnopqrstuvwxyz\n546: cap-line-0546-abcdefghijklmnopqrstuvwxyz\n547: cap-line-0547-abcdefghijklmnopqrstuvwxyz\n548: cap-line-0548-abcdefghijklmnopqrstuvwxyz\n549: cap-line-0549-abcdefghijklmnopqrstuvwxyz\n550: cap-line-0550-abcdefghijklmnopqrstuvwxyz\n551: cap-line-0551-abcdefghijklmnopqrstuvwxyz\n552: cap-line-0552-abcdefghijklmnopqrstuvwxyz\n553: cap-line-0553-abcdefghijklmnopqrstuvwxyz\n554: cap-line-0554-abcdefghijklmnopqrstuvwxyz\n555: cap-line-0555-abcdefghijklmnopqrstuvwxyz\n556: cap-line-0556-abcdefghijklmnopqrstuvwxyz\n557: cap-line-0557-abcdefghijklmnopqrstuvwxyz\n558: cap-line-0558-abcdefghijklmnopqrstuvwxyz\n559: cap-line-0559-abcdefghijklmnopqrstuvwxyz\n560: cap-line-0560-abcdefghijklmnopqrstuvwxyz\n561: cap-line-0561-abcdefghijklmnopqrstuvwxyz\n562: cap-line-0562-abcdefghijklmnopqrstuvwxyz\n563: cap-line-0563-abcdefghijklmnopqrstuvwxyz\n564: cap-line-0564-abcdefghijklmnopqrstuvwxyz\n565: cap-line-0565-abcdefghijklmnopqrstuvwxyz\n566: cap-line-0566-abcdefghijklmnopqrstuvwxyz\n567: cap-line-0567-abcdefghijklmnopqrstuvwxyz\n568: cap-line-0568-abcdefghijklmnopqrstuvwxyz\n569: cap-line-0569-abcdefghijklmnopqrstuvwxyz\n570: cap-line-0570-abcdefghijklmnopqrstuvwxyz\n571: cap-line-0571-abcdefghijklmnopqrstuvwxyz\n572: cap-line-0572-abcdefghijklmnopqrstuvwxyz\n573: cap-line-0573-abcdefghijklmnopqrstuvwxyz\n574: cap-line-0574-abcdefghijklmnopqrstuvwxyz\n575: cap-line-0575-abcdefghijklmnopqrstuvwxyz\n576: cap-line-0576-abcdefghijklmnopqrstuvwxyz\n577: cap-line-0577-abcdefghijklmnopqrstuvwxyz\n578: cap-line-0578-abcdefghijklmnopqrstuvwxyz\n579: cap-line-0579-abcdefghijklmnopqrstuvwxyz\n580: cap-line-0580-abcdefghijklmnopqrstuvwxyz\n581: cap-line-0581-abcdefghijklmnopqrstuvwxyz\n582: cap-line-0582-abcdefghijklmnopqrstuvwxyz\n583: cap-line-0583-abcdefghijklmnopqrstuvwxyz\n584: cap-line-0584-abcdefghijklmnopqrstuvwxyz\n585: cap-line-0585-abcdefghijklmnopqrstuvwxyz\n586: cap-line-0586-abcdefghijklmnopqrstuvwxyz\n587: cap-line-0587-abcdefghijklmnopqrstuvwxyz\n588: cap-line-0588-abcdefghijklmnopqrstuvwxyz\n589: cap-line-0589-abcdefghijklmnopqrstuvwxyz\n590: cap-line-0590-abcdefghijklmnopqrstuvwxyz\n591: cap-line-0591-abcdefghijklmnopqrstuvwxyz\n592: cap-line-0592-abcdefghijklmnopqrstuvwxyz\n593: cap-line-0593-abcdefghijklmnopqrstuvwxyz\n594: cap-line-0594-abcdefghijklmnopqrstuvwxyz\n595: cap-line-0595-abcdefghijklmnopqrstuvwxyz\n596: cap-line-0596-abcdefghijklmnopqrstuvwxyz\n597: cap-line-0597-abcdefghijklmnopqrstuvwxyz\n598: cap-line-0598-abcdefghijklmnopqrstuvwxyz\n599: cap-line-0599-abcdefghijklmnopqrstuvwxyz\n600: cap-line-0600-abcdefghijklmnopqrstuvwxyz\n601: cap-line-0601-abcdefghijklmnopqrstuvwxyz\n602: cap-line-0602-abcdefghijklmnopqrstuvwxyz\n603: cap-line-0603-abcdefghijklmnopqrstuvwxyz\n604: cap-line-0604-abcdefghijklmnopqrstuvwxyz\n605: cap-line-0605-abcdefghijklmnopqrstuvwxyz\n606: cap-line-0606-abcdefghijklmnopqrstuvwxyz\n607: cap-line-0607-abcdefghijklmnopqrstuvwxyz\n608: cap-line-0608-abcdefghijklmnopqrstuvwxyz\n609: cap-line-0609-abcdefghijklmnopqrstuvwxyz\n610: cap-line-0610-abcdefghijklmnopqrstuvwxyz\n611: cap-line-0611-abcdefghijklmnopqrstuvwxyz\n612: cap-line-0612-abcdefghijklmnopqrstuvwxyz\n613: cap-line-0613-abcdefghijklmnopqrstuvwxyz\n614: cap-line-0614-abcdefghijklmnopqrstuvwxyz\n615: cap-line-0615-abcdefghijklmnopqrstuvwxyz\n616: cap-line-0616-abcdefghijklmnopqrstuvwxyz\n617: cap-line-0617-abcdefghijklmnopqrstuvwxyz\n618: cap-line-0618-abcdefghijklmnopqrstuvwxyz\n619: cap-line-0619-abcdefghijklmnopqrstuvwxyz\n620: cap-line-0620-abcdefghijklmnopqrstuvwxyz\n621: cap-line-0621-abcdefghijklmnopqrstuvwxyz\n622: cap-line-0622-abcdefghijklmnopqrstuvwxyz\n623: cap-line-0623-abcdefghijklmnopqrstuvwxyz\n624: cap-line-0624-abcdefghijklmnopqrstuvwxyz\n625: cap-line-0625-abcdefghijklmnopqrstuvwxyz\n626: cap-line-0626-abcdefghijklmnopqrstuvwxyz\n627: cap-line-0627-abcdefghijklmnopqrstuvwxyz\n628: cap-line-0628-abcdefghijklmnopqrstuvwxyz\n629: cap-line-0629-abcdefghijklmnopqrstuvwxyz\n630: cap-line-0630-abcdefghijklmnopqrstuvwxyz\n631: cap-line-0631-abcdefghijklmnopqrstuvwxyz\n632: cap-line-0632-abcdefghijklmnopqrstuvwxyz\n633: cap-line-0633-abcdefghijklmnopqrstuvwxyz\n634: cap-line-0634-abcdefghijklmnopqrstuvwxyz\n635: cap-line-0635-abcdefghijklmnopqrstuvwxyz\n636: cap-line-0636-abcdefghijklmnopqrstuvwxyz\n637: cap-line-0637-abcdefghijklmnopqrstuvwxyz\n638: cap-line-0638-abcdefghijklmnopqrstuvwxyz\n639: cap-line-0639-abcdefghijklmnopqrstuvwxyz\n640: cap-line-0640-abcdefghijklmnopqrstuvwxyz\n641: cap-line-0641-abcdefghijklmnopqrstuvwxyz\n642: cap-line-0642-abcdefghijklmnopqrstuvwxyz\n643: cap-line-0643-abcdefghijklmnopqrstuvwxyz\n644: cap-line-0644-abcdefghijklmnopqrstuvwxyz\n645: cap-line-0645-abcdefghijklmnopqrstuvwxyz\n646: cap-line-0646-abcdefghijklmnopqrstuvwxyz\n647: cap-line-0647-abcdefghijklmnopqrstuvwxyz\n648: cap-line-0648-abcdefghijklmnopqrstuvwxyz\n649: cap-line-0649-abcdefghijklmnopqrstuvwxyz\n650: cap-line-0650-abcdefghijklmnopqrstuvwxyz\n651: cap-line-0651-abcdefghijklmnopqrstuvwxyz\n652: cap-line-0652-abcdefghijklmnopqrstuvwxyz\n653: cap-line-0653-abcdefghijklmnopqrstuvwxyz\n654: cap-line-0654-abcdefghijklmnopqrstuvwxyz\n655: cap-line-0655-abcdefghijklmnopqrstuvwxyz\n656: cap-line-0656-abcdefghijklmnopqrstuvwxyz\n657: cap-line-0657-abcdefghijklmnopqrstuvwxyz\n658: cap-line-0658-abcdefghijklmnopqrstuvwxyz\n659: cap-line-0659-abcdefghijklmnopqrstuvwxyz\n660: cap-line-0660-abcdefghijklmnopqrstuvwxyz\n661: cap-line-0661-abcdefghijklmnopqrstuvwxyz\n662: cap-line-0662-abcdefghijklmnopqrstuvwxyz\n663: cap-line-0663-abcdefghijklmnopqrstuvwxyz\n664: cap-line-0664-abcdefghijklmnopqrstuvwxyz\n665: cap-line-0665-abcdefghijklmnopqrstuvwxyz\n666: cap-line-0666-abcdefghijklmnopqrstuvwxyz\n667: cap-line-0667-abcdefghijklmnopqrstuvwxyz\n668: cap-line-0668-abcdefghijklmnopqrstuvwxyz\n669: cap-line-0669-abcdefghijklmnopqrstuvwxyz\n670: cap-line-0670-abcdefghijklmnopqrstuvwxyz\n671: cap-line-0671-abcdefghijklmnopqrstuvwxyz\n672: cap-line-0672-abcdefghijklmnopqrstuvwxyz\n673: cap-line-0673-abcdefghijklmnopqrstuvwxyz\n674: cap-line-0674-abcdefghijklmnopqrstuvwxyz\n675: cap-line-0675-abcdefghijklmnopqrstuvwxyz\n676: cap-line-0676-abcdefghijklmnopqrstuvwxyz\n677: cap-line-0677-abcdefghijklmnopqrstuvwxyz\n678: cap-line-0678-abcdefghijklmnopqrstuvwxyz\n679: cap-line-0679-abcdefghijklmnopqrstuvwxyz\n680: cap-line-0680-abcdefghijklmnopqrstuvwxyz\n681: cap-line-0681-abcdefghijklmnopqrstuvwxyz\n682: cap-line-0682-abcdefghijklmnopqrstuvwxyz\n683: cap-line-0683-abcdefghijklmnopqrstuvwxyz\n684: cap-line-0684-abcdefghijklmnopqrstuvwxyz\n685: cap-line-0685-abcdefghijklmnopqrstuvwxyz\n686: cap-line-0686-abcdefghijklmnopqrstuvwxyz\n687: cap-line-0687-abcdefghijklmnopqrstuvwxyz\n688: cap-line-0688-abcdefghijklmnopqrstuvwxyz\n689: cap-line-0689-abcdefghijklmnopqrstuvwxyz\n690: cap-line-0690-abcdefghijklmnopqrstuvwxyz\n691: cap-line-0691-abcdefghijklmnopqrstuvwxyz\n692: cap-line-0692-abcdefghijklmnopqrstuvwxyz\n693: cap-line-0693-abcdefghijklmnopqrstuvwxyz\n694: cap-line-0694-abcdefghijklmnopqrstuvwxyz\n695: cap-line-0695-abcdefghijklmnopqrstuvwxyz\n696: cap-line-0696-abcdefghijklmnopqrstuvwxyz\n697: cap-line-0697-abcdefghijklmnopqrstuvwxyz\n698: cap-line-0698-abcdefghijklmnopqrstuvwxyz\n699: cap-line-0699-abcdefghijklmnopqrstuvwxyz\n700: cap-line-0700-abcdefghijklmnopqrstuvwxyz\n701: cap-line-0701-abcdefghijklmnopqrstuvwxyz\n702: cap-line-0702-abcdefghijklmnopqrstuvwxyz\n703: cap-line-0703-abcdefghijklmnopqrstuvwxyz\n704: cap-line-0704-abcdefghijklmnopqrstuvwxyz\n705: cap-line-0705-abcdefghijklmnopqrstuvwxyz\n706: cap-line-0706-abcdefghijklmnopqrstuvwxyz\n707: cap-line-0707-abcdefghijklmnopqrstuvwxyz\n708: cap-line-0708-abcdefghijklmnopqrstuvwxyz\n709: cap-line-0709-abcdefghijklmnopqrstuvwxyz\n710: cap-line-0710-abcdefghijklmnopqrstuvwxyz\n711: cap-line-0711-abcdefghijklmnopqrstuvwxyz\n712: cap-line-0712-abcdefghijklmnopqrstuvwxyz\n713: cap-line-0713-abcdefghijklmnopqrstuvwxyz\n714: cap-line-0714-abcdefghijklmnopqrstuvwxyz\n715: cap-line-0715-abcdefghijklmnopqrstuvwxyz\n716: cap-line-0716-abcdefghijklmnopqrstuvwxyz\n717: cap-line-0717-abcdefghijklmnopqrstuvwxyz\n718: cap-line-0718-abcdefghijklmnopqrstuvwxyz\n719: cap-line-0719-abcdefghijklmnopqrstuvwxyz\n720: cap-line-0720-abcdefghijklmnopqrstuvwxyz\n721: cap-line-0721-abcdefghijklmnopqrstuvwxyz\n722: cap-line-0722-abcdefghijklmnopqrstuvwxyz\n723: cap-line-0723-abcdefghijklmnopqrstuvwxyz\n724: cap-line-0724-abcdefghijklmnopqrstuvwxyz\n725: cap-line-0725-abcdefghijklmnopqrstuvwxyz\n726: cap-line-0726-abcdefghijklmnopqrstuvwxyz\n727: cap-line-0727-abcdefghijklmnopqrstuvwxyz\n728: cap-line-0728-abcdefghijklmnopqrstuvwxyz\n729: cap-line-0729-abcdefghijklmnopqrstuvwxyz\n730: cap-line-0730-abcdefghijklmnopqrstuvwxyz\n731: cap-line-0731-abcdefghijklmnopqrstuvwxyz\n732: cap-line-0732-abcdefghijklmnopqrstuvwxyz\n733: cap-line-0733-abcdefghijklmnopqrstuvwxyz\n734: cap-line-0734-abcdefghijklmnopqrstuvwxyz\n735: cap-line-0735-abcdefghijklmnopqrstuvwxyz\n736: cap-line-0736-abcdefghijklmnopqrstuvwxyz\n737: cap-line-0737-abcdefghijklmnopqrstuvwxyz\n738: cap-line-0738-abcdefghijklmnopqrstuvwxyz\n739: cap-line-0739-abcdefghijklmnopqrstuvwxyz\n740: cap-line-0740-abcdefghijklmnopqrstuvwxyz\n741: cap-line-0741-abcdefghijklmnopqrstuvwxyz\n742: cap-line-0742-abcdefghijklmnopqrstuvwxyz\n743: cap-line-0743-abcdefghijklmnopqrstuvwxyz\n744: cap-line-0744-abcdefghijklmnopqrstuvwxyz\n745: cap-line-0745-abcdefghijklmnopqrstuvwxyz\n746: cap-line-0746-abcdefghijklmnopqrstuvwxyz\n747: cap-line-0747-abcdefghijklmnopqrstuvwxyz\n748: cap-line-0748-abcdefghijklmnopqrstuvwxyz\n749: cap-line-0749-abcdefghijklmnopqrstuvwxyz\n750: cap-line-0750-abcdefghijklmnopqrstuvwxyz\n751: cap-line-0751-abcdefghijklmnopqrstuvwxyz\n752: cap-line-0752-abcdefghijklmnopqrstuvwxyz\n753: cap-line-0753-abcdefghijklmnopqrstuvwxyz\n754: cap-line-0754-abcdefghijklmnopqrstuvwxyz\n755: cap-line-0755-abcdefghijklmnopqrstuvwxyz\n756: cap-line-0756-abcdefghijklmnopqrstuvwxyz\n757: cap-line-0757-abcdefghijklmnopqrstuvwxyz\n758: cap-line-0758-abcdefghijklmnopqrstuvwxyz\n759: cap-line-0759-abcdefghijklmnopqrstuvwxyz\n760: cap-line-0760-abcdefghijklmnopqrstuvwxyz\n761: cap-line-0761-abcdefghijklmnopqrstuvwxyz\n762: cap-line-0762-abcdefghijklmnopqrstuvwxyz\n763: cap-line-0763-abcdefghijklmnopqrstuvwxyz\n764: cap-line-0764-abcdefghijklmnopqrstuvwxyz\n765: cap-line-0765-abcdefghijklmnopqrstuvwxyz\n766: cap-line-0766-abcdefghijklmnopqrstuvwxyz\n767: cap-line-0767-abcdefghijklmnopqrstuvwxyz\n768: cap-line-0768-abcdefghijklmnopqrstuvwxyz\n769: cap-line-0769-abcdefghijklmnopqrstuvwxyz\n770: cap-line-0770-abcdefghijklmnopqrstuvwxyz\n771: cap-line-0771-abcdefghijklmnopqrstuvwxyz\n772: cap-line-0772-abcdefghijklmnopqrstuvwxyz\n773: cap-line-0773-abcdefghijklmnopqrstuvwxyz\n774: cap-line-0774-abcdefghijklmnopqrstuvwxyz\n775: cap-line-0775-abcdefghijklmnopqrstuvwxyz\n776: cap-line-0776-abcdefghijklmnopqrstuvwxyz\n777: cap-line-0777-abcdefghijklmnopqrstuvwxyz\n778: cap-line-0778-abcdefghijklmnopqrstuvwxyz\n779: cap-line-0779-abcdefghijklmnopqrstuvwxyz\n780: cap-line-0780-abcdefghijklmnopqrstuvwxyz\n781: cap-line-0781-abcdefghijklmnopqrstuvwxyz\n782: cap-line-0782-abcdefghijklmnopqrstuvwxyz\n783: cap-line-0783-abcdefghijklmnopqrstuvwxyz\n784: cap-line-0784-abcdefghijklmnopqrstuvwxyz\n785: cap-line-0785-abcdefghijklmnopqrstuvwxyz\n786: cap-line-0786-abcdefghijklmnopqrstuvwxyz\n787: cap-line-0787-abcdefghijklmnopqrstuvwxyz\n788: cap-line-0788-abcdefghijklmnopqrstuvwxyz\n789: cap-line-0789-abcdefghijklmnopqrstuvwxyz\n790: cap-line-0790-abcdefghijklmnopqrstuvwxyz\n791: cap-line-0791-abcdefghijklmnopqrstuvwxyz\n792: cap-line-0792-abcdefghijklmnopqrstuvwxyz\n793: cap-line-0793-abcdefghijklmnopqrstuvwxyz\n794: cap-line-0794-abcdefghijklmnopqrstuvwxyz\n795: cap-line-0795-abcdefghijklmnopqrstuvwxyz\n796: cap-line-0796-abcdefghijklmnopqrstuvwxyz\n797: cap-line-0797-abcdefghijklmnopqrstuvwxyz\n798: cap-line-0798-abcdefghijklmnopqrstuvwxyz\n799: cap-line-0799-abcdefghijklmnopqrstuvwxyz\n800: cap-line-0800-abcdefghijklmnopqrstuvwxyz\n801: cap-line-0801-abcdefghijklmnopqrstuvwxyz\n802: cap-line-0802-abcdefghijklmnopqrstuvwxyz\n803: cap-line-0803-abcdefghijklmnopqrstuvwxyz\n804: cap-line-0804-abcdefghijklmnopqrstuvwxyz\n805: cap-line-0805-abcdefghijklmnopqrstuvwxyz\n806: cap-line-0806-abcdefghijklmnopqrstuvwxyz\n807: cap-line-0807-abcdefghijklmnopqrstuvwxyz\n808: cap-line-0808-abcdefghijklmnopqrstuvwxyz\n809: cap-line-0809-abcdefghijklmnopqrstuvwxyz\n810: cap-line-0810-abcdefghijklmnopqrstuvwxyz\n811: cap-line-0811-abcdefghijklmnopqrstuvwxyz\n812: cap-line-0812-abcdefghijklmnopqrstuvwxyz\n813: cap-line-0813-abcdefghijklmnopqrstuvwxyz\n814: cap-line-0814-abcdefghijklmnopqrstuvwxyz\n815: cap-line-0815-abcdefghijklmnopqrstuvwxyz\n816: cap-line-0816-abcdefghijklmnopqrstuvwxyz\n817: cap-line-0817-abcdefghijklmnopqrstuvwxyz\n818: cap-line-0818-abcdefghijklmnopqrstuvwxyz\n819: cap-line-0819-abcdefghijklmnopqrstuvwxyz\n820: cap-line-0820-abcdefghijklmnopqrstuvwxyz\n821: cap-line-0821-abcdefghijklmnopqrstuvwxyz\n822: cap-line-0822-abcdefghijklmnopqrstuvwxyz\n823: cap-line-0823-abcdefghijklmnopqrstuvwxyz\n824: cap-line-0824-abcdefghijklmnopqrstuvwxyz\n825: cap-line-0825-abcdefghijklmnopqrstuvwxyz\n826: cap-line-0826-abcdefghijklmnopqrstuvwxyz\n827: cap-line-0827-abcdefghijklmnopqrstuvwxyz\n828: cap-line-0828-abcdefghijklmnopqrstuvwxyz\n829: cap-line-0829-abcdefghijklmnopqrstuvwxyz\n830: cap-line-0830-abcdefghijklmnopqrstuvwxyz\n831: cap-line-0831-abcdefghijklmnopqrstuvwxyz\n832: cap-line-0832-abcdefghijklmnopqrstuvwxyz\n833: cap-line-0833-abcdefghijklmnopqrstuvwxyz\n834: cap-line-0834-abcdefghijklmnopqrstuvwxyz\n835: cap-line-0835-abcdefghijklmnopqrstuvwxyz\n836: cap-line-0836-abcdefghijklmnopqrstuvwxyz\n837: cap-line-0837-abcdefghijklmnopqrstuvwxyz\n838: cap-line-0838-abcdefghijklmnopqrstuvwxyz\n839: cap-line-0839-abcdefghijklmnopqrstuvwxyz\n840: cap-line-0840-abcdefghijklmnopqrstuvwxyz\n841: cap-line-0841-abcdefghijklmnopqrstuvwxyz\n842: cap-line-0842-abcdefghijklmnopqrstuvwxyz\n843: cap-line-0843-abcdefghijklmnopqrstuvwxyz\n844: cap-line-0844-abcdefghijklmnopqrstuvwxyz\n845: cap-line-0845-abcdefghijklmnopqrstuvwxyz\n846: cap-line-0846-abcdefghijklmnopqrstuvwxyz\n847: cap-line-0847-abcdefghijklmnopqrstuvwxyz\n848: cap-line-0848-abcdefghijklmnopqrstuvwxyz\n849: cap-line-0849-abcdefghijklmnopqrstuvwxyz\n850: cap-line-0850-abcdefghijklmnopqrstuvwxyz\n851: cap-line-0851-abcdefghijklmnopqrstuvwxyz\n852: cap-line-0852-abcdefghijklmnopqrstuvwxyz\n853: cap-line-0853-abcdefghijklmnopqrstuvwxyz\n854: cap-line-0854-abcdefghijklmnopqrstuvwxyz\n855: cap-line-0855-abcdefghijklmnopqrstuvwxyz\n856: cap-line-0856-abcdefghijklmnopqrstuvwxyz\n857: cap-line-0857-abcdefghijklmnopqrstuvwxyz\n858: cap-line-0858-abcdefghijklmnopqrstuvwxyz\n859: cap-line-0859-abcdefghijklmnopqrstuvwxyz\n860: cap-line-0860-abcdefghijklmnopqrstuvwxyz\n861: cap-line-0861-abcdefghijklmnopqrstuvwxyz\n862: cap-line-0862-abcdefghijklmnopqrstuvwxyz\n863: cap-line-0863-abcdefghijklmnopqrstuvwxyz\n864: cap-line-0864-abcdefghijklmnopqrstuvwxyz\n865: cap-line-0865-abcdefghijklmnopqrstuvwxyz\n866: cap-line-0866-abcdefghijklmnopqrstuvwxyz\n867: cap-line-0867-abcdefghijklmnopqrstuvwxyz\n868: cap-line-0868-abcdefghijklmnopqrstuvwxyz\n869: cap-line-0869-abcdefghijklmnopqrstuvwxyz\n870: cap-line-0870-abcdefghijklmnopqrstuvwxyz\n871: cap-line-0871-abcdefghijklmnopqrstuvwxyz\n872: cap-line-0872-abcdefghijklmnopqrstuvwxyz\n873: cap-line-0873-abcdefghijklmnopqrstuvwxyz\n874: cap-line-0874-abcdefghijklmnopqrstuvwxyz\n875: cap-line-0875-abcdefghijklmnopqrstuvwxyz\n876: cap-line-0876-abcdefghijklmnopqrstuvwxyz\n877: cap-line-0877-abcdefghijklmnopqrstuvwxyz\n878: cap-line-0878-abcdefghijklmnopqrstuvwxyz\n879: cap-line-0879-abcdefghijklmnopqrstuvwxyz\n880: cap-line-0880-abcdefghijklmnopqrstuvwxyz\n881: cap-line-0881-abcdefghijklmnopqrstuvwxyz\n882: cap-line-0882-abcdefghijklmnopqrstuvwxyz\n883: cap-line-0883-abcdefghijklmnopqrstuvwxyz\n884: cap-line-0884-abcdefghijklmnopqrstuvwxyz\n885: cap-line-0885-abcdefghijklmnopqrstuvwxyz\n886: cap-line-0886-abcdefghijklmnopqrstuvwxyz\n887: cap-line-0887-abcdefghijklmnopqrstuvwxyz\n888: cap-line-0888-abcdefghijklmnopqrstuvwxyz\n889: cap-line-0889-abcdefghijklmnopqrstuvwxyz\n890: cap-line-0890-abcdefghijklmnopqrstuvwxyz\n891: cap-line-0891-abcdefghijklmnopqrstuvwxyz\n892: cap-line-0892-abcdefghijklmnopqrstuvwxyz\n893: cap-line-0893-abcdefghijklmnopqrstuvwxyz\n894: cap-line-0894-abcdefghijklmnopqrstuvwxyz\n895: cap-line-0895-abcdefghijklmnopqrstuvwxyz\n896: cap-line-0896-abcdefghijklmnopqrstuvwxyz\n897: cap-line-0897-abcdefghijklmnopqrstuvwxyz\n898: cap-line-0898-abcdefghijklmnopqrstuvwxyz\n899: cap-line-0899-abcdefghijklmnopqrstuvwxyz\n900: cap-line-0900-abcdefghijklmnopqrstuvwxyz\n901: cap-line-0901-abcdefghijklmnopqrstuvwxyz\n902: cap-line-0902-abcdefghijklmnopqrstuvwxyz\n903: cap-line-0903-abcdefghijklmnopqrstuvwxyz\n904: cap-line-0904-abcdefghijklmnopqrstuvwxyz\n905: cap-line-0905-abcdefghijklmnopqrstuvwxyz\n906: cap-line-0906-abcdefghijklmnopqrstuvwxyz\n907: cap-line-0907-abcdefghijklmnopqrstuvwxyz\n908: cap-line-0908-abcdefghijklmnopqrstuvwxyz\n909: cap-line-0909-abcdefghijklmnopqrstuvwxyz\n910: cap-line-0910-abcdefghijklmnopqrstuvwxyz\n911: cap-line-0911-abcdefghijklmnopqrstuvwxyz\n912: cap-line-0912-abcdefghijklmnopqrstuvwxyz\n913: cap-line-0913-abcdefghijklmnopqrstuvwxyz\n914: cap-line-0914-abcdefghijklmnopqrstuvwxyz\n915: cap-line-0915-abcdefghijklmnopqrstuvwxyz\n916: cap-line-0916-abcdefghijklmnopqrstuvwxyz\n917: cap-line-0917-abcdefghijklmnopqrstuvwxyz\n918: cap-line-0918-abcdefghijklmnopqrstuvwxyz\n919: cap-line-0919-abcdefghijklmnopqrstuvwxyz\n920: cap-line-0920-abcdefghijklmnopqrstuvwxyz\n921: cap-line-0921-abcdefghijklmnopqrstuvwxyz\n922: cap-line-0922-abcdefghijklmnopqrstuvwxyz\n923: cap-line-0923-abcdefghijklmnopqrstuvwxyz\n924: cap-line-0924-abcdefghijklmnopqrstuvwxyz\n925: cap-line-0925-abcdefghijklmnopqrstuvwxyz\n926: cap-line-0926-abcdefghijklmnopqrstuvwxyz\n927: cap-line-0927-abcdefghijklmnopqrstuvwxyz\n928: cap-line-0928-abcdefghijklmnopqrstuvwxyz\n929: cap-line-0929-abcdefghijklmnopqrstuvwxyz\n930: cap-line-0930-abcdefghijklmnopqrstuvwxyz\n931: cap-line-0931-abcdefghijklmnopqrstuvwxyz\n932: cap-line-0932-abcdefghijklmnopqrstuvwxyz\n933: cap-line-0933-abcdefghijklmnopqrstuvwxyz\n934: cap-line-0934-abcdefghijklmnopqrstuvwxyz\n935: cap-line-0935-abcdefghijklmnopqrstuvwxyz\n936: cap-line-0936-abcdefghijklmnopqrstuvwxyz\n937: cap-line-0937-abcdefghijklmnopqrstuvwxyz\n938: cap-line-0938-abcdefghijklmnopqrstuvwxyz\n939: cap-line-0939-abcdefghijklmnopqrstuvwxyz\n940: cap-line-0940-abcdefghijklmnopqrstuvwxyz\n941: cap-line-0941-abcdefghijklmnopqrstuvwxyz\n942: cap-line-0942-abcdefghijklmnopqrstuvwxyz\n943: cap-line-0943-abcdefghijklmnopqrstuvwxyz\n944: cap-line-0944-abcdefghijklmnopqrstuvwxyz\n945: cap-line-0945-abcdefghijklmnopqrstuvwxyz\n946: cap-line-0946-abcdefghijklmnopqrstuvwxyz\n947: cap-line-0947-abcdefghijklmnopqrstuvwxyz\n948: cap-line-0948-abcdefghijklmnopqrstuvwxyz\n949: cap-line-0949-abcdefghijklmnopqrstuvwxyz\n950: cap-line-0950-abcdefghijklmnopqrstuvwxyz\n951: cap-line-0951-abcdefghijklmnopqrstuvwxyz\n952: cap-line-0952-abcdefghijklmnopqrstuvwxyz\n953: cap-line-0953-abcdefghijklmnopqrstuvwxyz\n954: cap-line-0954-abcdefghijklmnopqrstuvwxyz\n955: cap-line-0955-abcdefghijklmnopqrstuvwxyz\n956: cap-line-0956-abcdefghijklmnopqrstuvwxyz\n957: cap-line-0957-abcdefghijklmnopqrstuvwxyz\n958: cap-line-0958-abcdefghijklmnopqrstuvwxyz\n959: cap-line-0959-abcdefghijklmnopqrstuvwxyz\n960: cap-line-0960-abcdefghijklmnopqrstuvwxyz\n961: cap-line-0961-abcdefghijklmnopqrstuvwxyz\n962: cap-line-0962-abcdefghijklmnopqrstuvwxyz\n963: cap-line-0963-abcdefghijklmnopqrstuvwxyz\n964: cap-line-0964-abcdefghijklmnopqrstuvwxyz\n965: cap-line-0965-abcdefghijklmnopqrstuvwxyz\n966: cap-line-0966-abcdefghijklmnopqrstuvwxyz\n967: cap-line-0967-abcdefghijklmnopqrstuvwxyz\n968: cap-line-0968-abcdefghijklmnopqrstuvwxyz\n969: cap-line-0969-abcdefghijklmnopqrstuvwxyz\n970: cap-line-0970-abcdefghijklmnopqrstuvwxyz\n971: cap-line-0971-abcdefghijklmnopqrstuvwxyz\n972: cap-line-0972-abcdefghijklmnopqrstuvwxyz\n973: cap-line-0973-abcdefghijklmnopqrstuvwxyz\n974: cap-line-0974-abcdefghijklmnopqrstuvwxyz\n975: cap-line-0975-abcdefghijklmnopqrstuvwxyz\n976: cap-line-0976-abcdefghijklmnopqrstuvwxyz\n977: cap-line-0977-abcdefghijklmnopqrstuvwxyz\n978: cap-line-0978-abcdefghijklmnopqrstuvwxyz\n979: cap-line-0979-abcdefghijklmnopqrstuvwxyz\n980: cap-line-0980-abcdefghijklmnopqrstuvwxyz\n981: cap-line-0981-abcdefghijklmnopqrstuvwxyz\n982: cap-line-0982-abcdefghijklmnopqrstuvwxyz\n983: cap-line-0983-abcdefghijklmnopqrstuvwxyz\n984: cap-line-0984-abcdefghijklmnopqrstuvwxyz\n985: cap-line-0985-abcdefghijklmnopqrstuvwxyz\n986: cap-line-0986-abcdefghijklmnopqrstuvwxyz\n987: cap-line-0987-abcdefghijklmnopqrstuvwxyz\n988: cap-line-0988-abcdefghijklmnopqrstuvwxyz\n989: cap-line-0989-abcdefghijklmnopqrstuvwxyz\n990: cap-line-0990-abcdefghijklmnopqrstuvwxyz\n991: cap-line-0991-abcdefghijklmnopqrstuvwxyz\n992: cap-line-0992-abcdefghijklmnopqrstuvwxyz\n993: cap-line-0993-abcdefghijklmnopqrstuvwxyz\n994: cap-line-0994-abcdefghijklmnopqrstuvwxyz\n995: cap-line-0995-abcdefghijklmnopqrstuvwxyz\n996: cap-line-0996-abcdefghijklmnopqrstuvwxyz\n997: cap-line-0997-abcdefghijklmnopqrstuvwxyz\n998: cap-line-0998-abcdefghijklmnopqrstuvwxyz\n999: cap-line-0999-abcdefghijklmnopqrstuvwxyz\n1000: cap-line-1000-abcdefghijklmnopqrstuvwxyz\n1001: cap-line-1001-abcdefghijklmnopqrstuvwxyz\n1002: cap-line-1002-abcdefghijklmnopqrstuvwxyz\n1003: cap-line-1003-abcdefghijklmnopqrstuvwxyz\n1004: cap-line-1004-abcdefghijklmnopqrstuvwxyz\n1005: cap-line-1005-abcdefghijklmnopqrstuvwxyz\n1006: cap-line-1006-abcdefghijklmnopqrstuvwxyz\n1007: cap-line-1007-abcdefghijklmnopqrstuvwxyz\n1008: cap-line-1008-abcdefghijklmnopqrstuvwxyz\n1009: cap-line-1009-abcdefghijklmnopqrstuvwxyz\n1010: cap-line-1010-abcdefghijklmnopqrstuvwxyz\n1011: cap-line-1011-abcdefghijklmnopqrstuvwxyz\n1012: cap-line-1012-abcdefghijklmnopqrstuvwxyz\n1013: cap-line-1013-abcdefghijklmnopqrstuvwxyz\n1014: cap-line-1014-abcdefghijklmnopqrstuvwxyz\n1015: cap-line-1015-abcdefghijklmnopqrstuvwxyz\n1016: cap-line-1016-abcdefghijklmnopqrstuvwxyz\n1017: cap-line-1017-abcdefghijklmnopqrstuvwxyz\n1018: cap-line-1018-abcdefghijklmnopqrstuvwxyz\n1019: cap-line-1019-abcdefghijklmnopqrstuvwxyz\n1020: cap-line-1020-abcdefghijklmnopqrstuvwxyz\n1021: cap-line-1021-abcdefghijklmnopqrstuvwxyz\n1022: cap-line-1022-abcdefghijklmnopqrstuvwxyz\n1023: cap-line-1023-abcdefghijklmnopqrstuvwxyz\n1024: cap-line-1024-abcdefghijklmnopqrstuvwxyz\n1025: cap-line-1025-abcdefghijklmnopqrstuvwxyz\n1026: cap-line-1026-abcdefghijklmnopqrstuvwxyz\n1027: cap-line-1027-abcdefghijklmnopqrstuvwxyz\n1028: cap-line-1028-abcdefghijklmnopqrstuvwxyz\n1029: cap-line-1029-abcdefghijklmnopqrstuvwxyz\n1030: cap-line-1030-abcdefghijklmnopqrstuvwxyz\n1031: cap-line-1031-abcdefghijklmnopqrstuvwxyz\n1032: cap-line-1032-abcdefghijklmnopqrstuvwxyz\n1033: cap-line-1033-abcdefghijklmnopqrstuvwxyz\n1034: cap-line-1034-abcdefghijklmnopqrstuvwxyz\n1035: cap-line-1035-abcdefghijklmnopqrstuvwxyz\n1036: cap-line-1036-abcdefghijklmnopqrstuvwxyz\n1037: cap-line-1037-abcdefghijklmnopqrstuvwxyz\n1038: cap-line-1038-abcdefghijklmnopqrstuvwxyz\n1039: cap-line-1039-abcdefghijklmnopqrstuvwxyz\n1040: cap-line-1040-abcdefghijklmnopqrstuvwxyz\n1041: cap-line-1041-abcdefghijklmnopqrstuvwxyz\n1042: cap-line-1042-abcdefghijklmnopqrstuvwxyz\n1043: cap-line-1043-abcdefghijklmnopqrstuvwxyz\n1044: cap-line-1044-abcdefghijklmnopqrstuvwxyz\n1045: cap-line-1045-abcdefghijklmnopqrstuvwxyz\n1046: cap-line-1046-abcdefghijklmnopqrstuvwxyz\n1047: cap-line-1047-abcdefghijklmnopqrstuvwxyz\n1048: cap-line-1048-abcdefghijklmnopqrstuvwxyz\n1049: cap-line-1049-abcdefghijklmnopqrstuvwxyz\n1050: cap-line-1050-abcdefghijklmnopqrstuvwxyz\n1051: cap-line-1051-abcdefghijklmnopqrstuvwxyz\n1052: cap-line-1052-abcdefghijklmnopqrstuvwxyz\n1053: cap-line-1053-abcdefghijklmnopqrstuvwxyz\n1054: cap-line-1054-abcdefghijklmnopqrstuvwxyz\n1055: cap-line-1055-abcdefghijklmnopqrstuvwxyz\n1056: cap-line-1056-abcdefghijklmnopqrstuvwxyz\n1057: cap-line-1057-abcdefghijklmnopqrstuvwxyz\n1058: cap-line-1058-abcdefghijklmnopqrstuvwxyz\n1059: cap-line-1059-abcdefghijklmnopqrstuvwxyz\n1060: cap-line-1060-abcdefghijklmnopqrstuvwxyz\n1061: cap-line-1061-abcdefghijklmnopqrstuvwxyz\n1062: cap-line-1062-abcdefghijklmnopqrstuvwxyz\n1063: cap-line-1063-abcdefghijklmnopqrstuvwxyz\n1064: cap-line-1064-abcdefghijklmnopqrstuvwxyz\n1065: cap-line-1065-abcdefghijklmnopqrstuvwxyz\n1066: cap-line-1066-abcdefghijklmnopqrstuvwxyz\n1067: cap-line-1067-abcdefghijklmnopqrstuvwxyz\n1068: cap-line-1068-abcdefghijklmnopqrstuvwxyz\n1069: cap-line-1069-abcdefghijklmnopqrstuvwxyz\n1070: cap-line-1070-abcdefghijklmnopqrstuvwxyz\n1071: cap-line-1071-abcdefghijklmnopqrstuvwxyz\n1072: cap-line-1072-abcdefghijklmnopqrstuvwxyz\n1073: cap-line-1073-abcdefghijklmnopqrstuvwxyz\n1074: cap-line-1074-abcdefghijklmnopqrstuvwxyz\n1075: cap-line-1075-abcdefghijklmnopqrstuvwxyz\n1076: cap-line-1076-abcdefghijklmnopqrstuvwxyz\n1077: cap-line-1077-abcdefghijklmnopqrstuvwxyz\n1078: cap-line-1078-abcdefghijklmnopqrstuvwxyz\n1079: cap-line-1079-abcdefghijklmnopqrstuvwxyz\n1080: cap-line-1080-abcdefghijklmnopqrstuvwxyz\n1081: cap-line-1081-abcdefghijklmnopqrstuvwxyz\n1082: cap-line-1082-abcdefghijklmnopqrstuvwxyz\n1083: cap-line-1083-abcdefghijklmnopqrstuvwxyz\n1084: cap-line-1084-abcdefghijklmnopqrstuvwxyz\n1085: cap-line-1085-abcdefghijklmnopqrstuvwxyz\n1086: cap-line-1086-abcdefghijklmnopqrstuvwxyz\n1087: cap-line-1087-abcdefghijklmnopqrstuvwxyz\n1088: cap-line-1088-abcdefghijklmnopqrstuvwxyz\n1089: cap-line-1089-abcdefghijklmnopqrstuvwxyz\n1090: cap-line-1090-abcdefghijklmnopqrstuvwxyz\n1091: cap-line-1091-abcdefghijklmnopqrstuvwxyz\n1092: cap-line-1092-abcdefghijklmnopqrstuvwxyz\n1093: cap-line-1093-abcdefghijklmnopqrstuvwxyz\n1094: cap-line-1094-abcdefghijklmnopqrstuvwxyz\n1095: cap-line-1095-abcdefghijklmnopqrstuvwxyz\n1096: cap-line-1096-abcdefghijklmnopqrstuvwxyz\n1097: cap-line-1097-abcdefghijklmnopqrstuvwxyz\n1098: cap-line-1098-abcdefghijklmnopqrstuvwxyz\n1099: cap-line-1099-abcdefghijklmnopqrstuvwxyz\n1100: cap-line-1100-abcdefghijklmnopqrstuvwxyz\n1101: cap-line-1101-abcdefghijklmnopqrstuvwxyz\n1102: cap-line-1102-abcdefghijklmnopqrstuvwxyz\n1103: cap-line-1103-abcdefghijklmnopqrstuvwxyz\n1104: cap-line-1104-abcdefghijklmnopqrstuvwxyz\n1105: cap-line-1105-abcdefghijklmnopqrstuvwxyz\n1106: cap-line-1106-abcdefghijklmnopqrstuvwxyz\n1107: cap-line-1107-abcdefghijklmnopqrstuvwxyz\n1108: cap-line-1108-abcdefghijklmnopqrstuvwxyz\n1109: cap-line-1109-abcdefghijklmnopqrstuvwxyz\n1110: cap-line-1110-abcdefghijklmnopqrstuvwxyz\n1111: cap-line-1111-abcdefghijklmnopqrstuvwxyz\n1112: cap-line-1112-abcdefghijklmnopqrstuvwxyz\n1113: cap-line-1113-abcdefghijklmnopqrstuvwxyz\n1114: cap-line-1114-abcdefghijklmnopqrstuvwxyz\n1115: cap-line-1115-abcdefghijklmnopqrstuvwxyz\n1116: cap-line-1116-abcdefghijklmnopqrstuvwxyz\n1117: cap-line-1117-abcdefghijklmnopqrstuvwxyz\n1118: cap-line-1118-abcdefghijklmnopqrstuvwxyz\n1119: cap-line-1119-abcdefghijklmnopqrstuvwxyz\n1120: cap-line-1120-abcdefghijklmnopqrstuvwxyz\n1121: cap-line-1121-abcdefghijklmnopqrstuvwxyz\n1122: cap-line-1122-abcdefghijklmnopqrstuvwxyz\n1123: cap-line-1123-abcdefghijklmnopqrstuvwxyz\n1124: cap-line-1124-abcdefghijklmnopqrstuvwxyz\n1125: cap-line-1125-abcdefghijklmnopqrstuvwxyz\n1126: cap-line-1126-abcdefghijklmnopqrstuvwxyz\n1127: cap-line-1127-abcdefghijklmnopqrstuvwxyz\n1128: cap-line-1128-abcdefghijklmnopqrstuvwxyz\n1129: cap-line-1129-abcdefghijklmnopqrstuvwxyz\n1130: cap-line-1130-abcdefghijklmnopqrstuvwxyz\n1131: cap-line-1131-abcdefghijklmnopqrstuvwxyz\n1132: cap-line-1132-abcdefghijklmnopqrstuvwxyz\n1133: cap-line-1133-abcdefghijklmnopqrstuvwxyz\n1134: cap-line-1134-abcdefghijklmnopqrstuvwxyz\n1135: cap-line-1135-abcdefghijklmnopqrstuvwxyz\n1136: cap-line-1136-abcdefghijklmnopqrstuvwxyz\n1137: cap-line-1137-abcdefghijklmnopqrstuvwxyz\n1138: cap-line-1138-abcdefghijklmnopqrstuvwxyz\n1139: cap-line-1139-abcdefghijklmnopqrstuvwxyz\n1140: cap-line-1140-abcdefghijklmnopqrstuvwxyz\n1141: cap-line-1141-abcdefghijklmnopqrstuvwxyz\n1142: cap-line-1142-abcdefghijklmnopqrstuvwxyz\n1143: cap-line-1143-abcdefghijklmnopqrstuvwxyz\n1144: cap-line-1144-abcdefghijklmnopqrstuvwxyz\n1145: cap-line-1145-abcdefghijklmnopqrstuvwxyz\n1146: cap-line-1146-abcdefghijklmnopqrstuvwxyz\n1147: cap-line-1147-abcdefghijklmnopqrstuvwxyz\n1148: cap-line-1148-abcdefghijklmnopqrstuvwxyz\n1149: cap-line-1149-abcdefghijklmnopqrstuvwxyz\n1150: cap-line-1150-abcdefghijklmnopqrstuvwxyz\n1151: cap-line-1151-abcdefghijklmnopqrstuvwxyz\n1152: cap-line-1152-abcdefghijklmnopqrstuvwxyz\n1153: cap-line-1153-abcdefghijklmnopqrstuvwxyz\n1154: cap-line-1154-abcdefghijklmnopqrstuvwxyz\n1155: cap-line-1155-abcdefghijklmnopqrstuvwxyz\n1156: cap-line-1156-abcdefghijklmnopqrstuvwxyz\n1157: cap-line-1157-abcdefghijklmnopqrstuvwxyz\n1158: cap-line-1158-abcdefghijklmnopqrstuvwxyz\n1159: cap-line-1159-abcdefghijklmnopqrstuvwxyz\n1160: cap-line-1160-abcdefghijklmnopqrstuvwxyz\n1161: cap-line-1161-abcdefghijklmnopqrstuvwxyz\n1162: cap-line-1162-abcdefghijklmnopqrstuvwxyz\n1163: cap-line-1163-abcdefghijklmnopqrstuvwxyz\n1164: cap-line-1164-abcdefghijklmnopqrstuvwxyz\n1165: cap-line-1165-abcdefghijklmnopqrstuvwxyz\n1166: cap-line-1166-abcdefghijklmnopqrstuvwxyz\n1167: cap-line-1167-abcdefghijklmnopqrstuvwxyz\n1168: cap-line-1168-abcdefghijklmnopqrstuvwxyz\n1169: cap-line-1169-abcdefghijklmnopqrstuvwxyz\n1170: cap-line-1170-abcdefghijklmnopqrstuvwxyz\n1171: cap-line-1171-abcdefghijklmnopqrstuvwxyz\n1172: cap-line-1172-abcdefghijklmnopqrstuvwxyz\n1173: cap-line-1173-abcdefghijklmnopqrstuvwxyz\n1174: cap-line-1174-abcdefghijklmnopqrstuvwxyz\n1175: cap-line-1175-abcdefghijklmnopqrstuvwxyz\n1176: cap-line-1176-abcdefghijklmnopqrstuvwxyz\n1177: cap-line-1177-abcdefghijklmnopqrstuvwxyz\n1178: cap-line-1178-abcdefghijklmnopqrstuvwxyz\n1179: cap-line-1179-abcdefghijklmnopqrstuvwxyz\n1180: cap-line-1180-abcdefghijklmnopqrstuvwxyz\n1181: cap-line-1181-abcdefghijklmnopqrstuvwxyz\n1182: cap-line-1182-abcdefghijklmnopqrstuvwxyz\n1183: cap-line-1183-abcdefghijklmnopqrstuvwxyz\n1184: cap-line-1184-abcdefghijklmnopqrstuvwxyz\n1185: cap-line-1185-abcdefghijklmnopqrstuvwxyz\n1186: cap-line-1186-abcdefghijklmnopqrstuvwxyz\n1187: cap-line-1187-abcdefghijklmnopqrstuvwxyz\n1188: cap-line-1188-abcdefghijklmnopqrstuvwxyz\n1189: cap-line-1189-abcdefghijklmnopqrstuvwxyz\n1190: cap-line-1190-abcdefghijklmnopqrstuvwxyz\n1191: cap-line-1191-abcdefghijklmnopqrstuvwxyz\n1192: cap-line-1192-abcdefghijklmnopqrstuvwxyz\n1193: cap-line-1193-abcdefghijklmnopqrstuvwxyz\n1194: cap-line-1194-abcdefghijklmnopqrstuvwxyz\n1195: cap-line-1195-abcdefghijklmnopqrstuvwxyz\n1196: cap-line-1196-abcdefghijklmnopqrstuvwxyz\n1197: cap-line-1197-abcdefghijklmnopqrstuvwxyz\n1198: cap-line-1198-abcdefghijklmnopqrstuvwxyz\n1199: cap-line-1199-abcdefghijklmnopqrstuvwxyz\n1200: cap-line-1200-abcdefghijklmnopqrstuvwxyz\n1201: cap-line-1201-abcdefghijklmnopqrstuvwxyz\n1202: cap-line-1202-abcdefghijklmnopqrstuvwxyz\n1203: cap-line-1203-abcdefghijklmnopqrstuvwxyz\n1204: cap-line-1204-abcdefghijklmnopqrstuvwxyz\n1205: cap-line-1205-abcdefghijklmnopqrstuvwxyz\n1206: cap-line-1206-abcdefghijklmnopqrstuvwxyz\n1207: cap-line-1207-abcdefghijklmnopqrstuvwxyz\n1208: cap-line-1208-abcdefghijklmnopqrstuvwxyz\n1209: cap-line-1209-abcdefghijklmnopqrstuvwxyz\n1210: cap-line-1210-abcdefghijklmnopqrstuvwxyz\n1211: cap-line-1211-abcdefghijklmnopqrstuvwxyz\n1212: cap-line-1212-abcdefghijklmnopqrstuvwxyz\n1213: cap-line-1213-abcdefghijklmnopqrstuvwxyz\n1214: cap-line-1214-abcdefghijklmnopqrstuvwxyz\n1215: cap-line-1215-abcdefghijklmnopqrstuvwxyz\n1216: cap-line-1216-abcdefghijklmnopqrstuvwxyz\n1217: cap-line-1217-abcdefghijklmnopqrstuvwxyz\n1218: cap-line-1218-abcdefghijklmnopqrstuvwxyz\n1219: cap-line-1219-abcdefghijklmnopqrstuvwxyz\n1220: cap-line-1220-abcdefghijklmnopqrstuvwxyz\n1221: cap-line-1221-abcdefghijklmnopqrstuvwxyz\n1222: cap-line-1222-abcdefghijklmnopqrstuvwxyz\n1223: cap-line-1223-abcdefghijklmnopqrstuvwxyz\n1224: cap-line-1224-abcdefghijklmnopqrstuvwxyz\n1225: cap-line-1225-abcdefghijklmnopqrstuvwxyz\n1226: cap-line-1226-abcdefghijklmnopqrstuvwxyz\n1227: cap-line-1227-abcdefghijklmnopqrstuvwxyz\n1228: cap-line-1228-abcdefghijklmnopqrstuvwxyz\n1229: cap-line-1229-abcdefghijklmnopqrstuvwxyz\n1230: cap-line-1230-abcdefghijklmnopqrstuvwxyz\n1231: cap-line-1231-abcdefghijklmnopqrstuvwxyz\n1232: cap-line-1232-abcdefghijklmnopqrstuvwxyz\n1233: cap-line-1233-abcdefghijklmnopqrstuvwxyz\n1234: cap-line-1234-abcdefghijklmnopqrstuvwxyz\n1235: cap-line-1235-abcdefghijklmnopqrstuvwxyz\n1236: cap-line-1236-abcdefghijklmnopqrstuvwxyz\n1237: cap-line-1237-abcdefghijklmnopqrstuvwxyz\n1238: cap-line-1238-abcdefghijklmnopqrstuvwxyz\n1239: cap-line-1239-abcdefghijklmnopqrstuvwxyz\n1240: cap-line-1240-abcdefghijklmnopqrstuvwxyz\n1241: cap-line-1241-abcdefghijklmnopqrstuvwxyz\n1242: cap-line-1242-abcdefghijklmnopqrstuvwxyz\n1243: cap-line-1243-abcdefghijklmnopqrstuvwxyz\n1244: cap-line-1244-abcdefghijklmnopqrstuvwxyz\n1245: cap-line-1245-abcdefghijklmnopqrstuvwxyz\n1246: cap-line-1246-abcdefghijklmnopqrstuvwxyz\n1247: cap-line-1247-abcdefghijklmnopqrstuvwxyz\n1248: cap-line-1248-abcdefghijklmnopqrstuvwxyz\n\n(Output capped. Showing lines 1-1248. Use offset=1249 to continue.)\n</content>"
+          }
+        ],
+        "source": {
+          "kind": "tool",
+          "callId": "call-6ac9feb2-76c5-4bee-a082-e60daa9e8618"
+        },
+        "toolCallId": "call-6ac9feb2-76c5-4bee-a082-e60daa9e8618",
+        "isError": false
+      }
+    },
+    "sourceEventSeqs": [
+      41
+    ],
+    "surfaceOp": "append"
+  },
+  {
+    "type": "tool/call",
+    "seq": 46,
+    "time": 1795956035275,
+    "data": {
+      "turn": 1,
+      "step": 7,
+      "callId": "call-5260b6e6-fb00-4591-a202-027f51e44335",
+      "name": "read",
+      "arguments": "{\"file_path\":\"big.txt\",\"limit\":1,\"offset\":1}"
+    }
+  },
+  {
+    "type": "tool/result",
+    "seq": 47,
+    "time": 1795956035304,
+    "data": {
+      "turn": 1,
+      "step": 7,
+      "message": {
+        "role": "tool",
+        "id": "30c050d4-c54f-4fec-9177-c5d6be9b088b",
+        "content": [
+          {
+            "type": "text",
+            "text": "<path>/private/tmp/dsh55-rwe-dzsyjfon/workspace/big.txt</path>\n<type>file</type>\n<content>\n1: bigline\n\n(Showing lines 1-1 of 1310721. Use offset=2 to continue.)\n</content>"
+          }
+        ],
+        "source": {
+          "kind": "tool",
+          "callId": "call-5260b6e6-fb00-4591-a202-027f51e44335"
+        },
+        "toolCallId": "call-5260b6e6-fb00-4591-a202-027f51e44335",
+        "isError": false
+      }
+    },
+    "sourceEventSeqs": [
+      46
+    ],
+    "surfaceOp": "append"
+  },
+  {
+    "type": "tool/call",
+    "seq": 51,
+    "time": 1795956036440,
+    "data": {
+      "turn": 1,
+      "step": 8,
+      "callId": "call-f497c2c0-5942-48df-a107-060ab8eb46b9",
+      "name": "read",
+      "arguments": "{\"file_path\":\"astral.txt\",\"limit\":1,\"offset\":1}"
+    }
+  },
+  {
+    "type": "tool/result",
+    "seq": 53,
+    "time": 1795956336450,
+    "data": {
+      "turn": 1,
+      "step": 8,
+      "message": {
+        "role": "tool",
+        "id": "2664c021-8fee-4fcf-97a3-d06f927030e8",
+        "content": [
+          {
+            "type": "text",
+            "text": "Error: JS bridge transport error: node worker timed out after 300s during invoke"
+          }
+        ],
+        "source": {
+          "kind": "tool",
+          "callId": "call-f497c2c0-5942-48df-a107-060ab8eb46b9"
+        },
+        "toolCallId": "call-f497c2c0-5942-48df-a107-060ab8eb46b9",
+        "isError": true
+      },
+      "error": {
+        "name": "HarnessError",
+        "code": "JS_TOOL_INVOCATION_FAILED"
+      }
+    },
+    "sourceEventSeqs": [
+      51
+    ],
+    "surfaceOp": "append"
+  },
+  {
+    "type": "turn/end",
+    "seq": 58,
+    "time": 1795956337455,
+    "data": {
+      "turn": 1,
+      "reason": {
+        "kind": "completed"
+      }
+    }
+  },
+  {
+    "type": "turn/start",
+    "seq": 59,
+    "time": 1795956337458,
+    "data": {
+      "turn": 2
+    }
+  },
+  {
+    "type": "tool/call",
+    "seq": 64,
+    "time": 1795956338751,
+    "data": {
+      "turn": 2,
+      "step": 1,
+      "callId": "call-76c8e0cf-a6d4-4517-b924-dc728ffcf007",
+      "name": "write",
+      "arguments": "{\"content\":\"outside-probe\\n\",\"file_path\":\"/tmp/dsh55-rwe-dzsyjfon/outside-workspace.txt\"}"
+    }
+  },
+  {
+    "type": "tool/result",
+    "seq": 65,
+    "time": 1795956338761,
+    "data": {
+      "turn": 2,
+      "step": 1,
+      "message": {
+        "role": "tool",
+        "id": "b15a9d95-231e-4f44-bd96-09a41681f57c",
+        "content": [
+          {
+            "type": "text",
+            "text": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function"
+          }
+        ],
+        "source": {
+          "kind": "tool",
+          "callId": "call-76c8e0cf-a6d4-4517-b924-dc728ffcf007"
+        },
+        "toolCallId": "call-76c8e0cf-a6d4-4517-b924-dc728ffcf007",
+        "isError": true
+      },
+      "error": {
+        "name": "HarnessError",
+        "code": "JS_TOOL_INVOCATION_FAILED"
+      }
+    },
+    "sourceEventSeqs": [
+      64
+    ],
+    "surfaceOp": "append"
+  },
+  {
+    "type": "turn/end",
+    "seq": 70,
+    "time": 1795956339928,
+    "data": {
+      "turn": 2,
+      "reason": {
+        "kind": "completed"
+      }
+    }
+  }
+]

@@ -1,0 +1,130 @@
+{
+  "lane": "attachment-picker-chips",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "generated_utc": "2026-11-29T12:43:00Z",
+  "rows": [
+    {
+      "aspect": "plus/slash File row and native picker",
+      "status": "fail",
+      "defect": "APC-002",
+      "evidence": "No File registration/picker binding/pick_files/prompt_for_paths in exact GPUI tree; runtime evidence-menu-file-absent.png and evidence-file-filter-empty.png corroborate the absent row."
+    },
+    {
+      "aspect": "File row localized label and paperclip presentation",
+      "status": "fail",
+      "defect": "APC-009",
+      "evidence": "file is in Add ordering but absent from localized-label and glyph matches at main.rs:12761-12880."
+    },
+    {
+      "aspect": "pathful non-image desktop intake becomes @ file mention",
+      "status": "fail",
+      "defect": "APC-001",
+      "evidence": "intake_composer_paths constructs NativeComposerAttachment and starts upload; no ReferenceInsert in GPUI main."
+    },
+    {
+      "aspect": "directory intake produces folder mention or visible refusal",
+      "status": "fail",
+      "defect": "APC-001",
+      "evidence": "main.rs:13133 silently continues for path.is_dir()."
+    },
+    {
+      "aspect": "ordinary-session image/file chips project progress/ready/error",
+      "status": "pass-with-defects",
+      "defects": [
+        "APC-010"
+      ],
+      "evidence": "NativeComposerAttachment upload_state and ComposerAttachmentProjection exist; refusal detail/retryability projection is wrong."
+    },
+    {
+      "aspect": "image preview opens/closes and restores opener focus",
+      "status": "pass-with-defects",
+      "defects": [
+        "APC-011"
+      ],
+      "evidence": "u146a/view.rs:313-336,1391-1460 implement open/Escape/backdrop/close/restore but not close initial focus or Tab trap."
+    },
+    {
+      "aspect": "chip removal removes the visible row",
+      "status": "pass-with-defects",
+      "defects": [
+        "APC-005"
+      ],
+      "evidence": "remove_composer_attachment retains other ids at main.rs:13215-13220, but no upload cancellation token/task exists."
+    },
+    {
+      "aspect": "upload cancellation on removal",
+      "status": "fail",
+      "defect": "APC-005",
+      "evidence": "upload_composer_path passes cancellation None; no operation owner in GPUI shell."
+    },
+    {
+      "aspect": "host refusal reason reaches chip and is non-retryable/pinnable",
+      "status": "fail",
+      "defect": "APC-010",
+      "evidence": "failure collapsed to message, retryable true, projection.refusal=None."
+    },
+    {
+      "aspect": "failed upload hold copy names uploadFailed/refusal",
+      "status": "fail",
+      "defect": "APC-010",
+      "evidence": "submit_composer_admission always uses file.stillUploading at main.rs:13397-13404."
+    },
+    {
+      "aspect": "upload concurrency default/host limit",
+      "status": "fail",
+      "defect": "APC-015",
+      "evidence": "GPUI starts each upload immediately; implemented u119a pump_file_uploads queue unused."
+    },
+    {
+      "aspect": "locked/machine-busy/upload-denied intake gate",
+      "status": "fail",
+      "defect": "APC-014",
+      "evidence": "ExternalPaths handlers call intake unconditionally; intake lacks locked/machine/access checks and can_accept_drop is unused."
+    },
+    {
+      "aspect": "shared/free fileUploads/upload access projection",
+      "status": "fail",
+      "defect": "APC-012",
+      "evidence": "upload_denied uses only session presence/noncontinuable subagent at main.rs:18916; no fileUploads/upload reference in main."
+    },
+    {
+      "aspect": "shared/free session/prompt and session/cancel access chrome",
+      "status": "fail",
+      "defect": "APC-008",
+      "evidence": "prompt_denied/cancel_denied hardcoded false at main.rs:18914-18915."
+    },
+    {
+      "aspect": "continuable-subagent images inline",
+      "status": "pass",
+      "fixed_id": "APC-003",
+      "evidence": "main.rs:13142-13166 inline gate and prompt-part serialization."
+    },
+    {
+      "aspect": "non-continuable subagent intake refusal",
+      "status": "pass",
+      "fixed_id": "APC-013",
+      "evidence": "main.rs:13069-13083 plus input_bar.rs:339-345."
+    },
+    {
+      "aspect": "upload progress events wake GPUI composer",
+      "status": "pass",
+      "fixed_id": "APC-004",
+      "evidence": "main.rs:6451-6468 drain loop and 7155-7197 state application."
+    },
+    {
+      "aspect": "pending/failed uploads gate prompt without silent fallback",
+      "status": "pass-with-defects",
+      "fixed_id": "APC-006",
+      "defects": [
+        "APC-010"
+      ],
+      "evidence": "ready-only filtering and pending gate exist; user copy is wrong for failures."
+    },
+    {
+      "aspect": "submission next-paint/onRetire ownership and serialization abandon",
+      "status": "fail",
+      "defect": "APC-007",
+      "evidence": "on_retire None, SubmissionHandle dropped, no abandon around tokio::fs::read failure."
+    }
+  ]
+}

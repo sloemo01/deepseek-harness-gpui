@@ -1,0 +1,242 @@
+{
+  "generated_at": "2026-11-29T12:21:49.750127Z",
+  "facts": {
+    "generated_at": "2026-11-29T12:21:49.750127Z",
+    "candidate_commit_object_type": "commit",
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "oracle_commit_object_type": "commit",
+    "blob_hashes": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+        "candidate": "a3e09020d2877d028e9ae078e1d9ee4ad473c92f",
+        "fleet54": "a3e09020d2877d028e9ae078e1d9ee4ad473c92f",
+        "unchanged_from_fleet54": true
+      },
+      "rust/crates/ui-prelude/src/generated/icons.rs": {
+        "candidate": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+        "fleet54": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+        "unchanged_from_fleet54": true
+      },
+      "rust/apps/dsh-gpui/src/main.rs": {
+        "candidate": "ace45401c19e312fb6f11c087deeafd9d7addb59",
+        "fleet54": "7d61952304c5045d52e95c0dec5282f3979865ea",
+        "unchanged_from_fleet54": false
+      },
+      "rust/crates/client/ui-conversation/src/units/u121a/apply.rs": {
+        "candidate": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+        "fleet54": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+        "unchanged_from_fleet54": true
+      },
+      "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs": {
+        "candidate": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+        "fleet54": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+        "unchanged_from_fleet54": true
+      },
+      "rust/crates/client/ui-conversation/src/units/u121c/mod.rs": {
+        "candidate": "5f47b8913ff55c7815759afc2b836d6f3d37fdf2",
+        "fleet54": "5f47b8913ff55c7815759afc2b836d6f3d37fdf2",
+        "unchanged_from_fleet54": true
+      },
+      "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs": {
+        "candidate": "51e26b1e0c35df23a39aa596af458d489095f899",
+        "fleet54": "51e26b1e0c35df23a39aa596af458d489095f899",
+        "unchanged_from_fleet54": true
+      }
+    },
+    "input_bar": {
+      "facts_struct_lines": [
+        39
+      ],
+      "stop_keys_field_lines": [],
+      "stop_fill_icon_occurrences": 2,
+      "stop_fill_lines": [
+        1109,
+        1116
+      ],
+      "composer_stop_exact_occurrences": 0,
+      "composer_tooltip_struct_lines": [
+        520
+      ],
+      "composer_tooltip_keylike_terms": [],
+      "circular_button_lines": [
+        654,
+        705
+      ],
+      "circular_button_focus_terms": [],
+      "hidden_label_line": [
+        703
+      ],
+      "primary_stops_line": [
+        175
+      ],
+      "primary_disabled_line": [
+        187
+      ],
+      "interruptible_line": [
+        192
+      ],
+      "show_primary_line": [
+        123,
+        237
+      ],
+      "independent_stop_click_lines": [
+        641,
+        1110
+      ],
+      "primary_click_line": [
+        1155
+      ],
+      "on_mouse_down_occurrences": 1,
+      "on_mouse_down_lines": [
+        929
+      ],
+      "input_escape_variant_occurrences": 0
+    },
+    "icons": {
+      "stop_fill_exact_rect": false,
+      "stop_fill_lines": [
+        337
+      ],
+      "composer_stop_exact_lines": [
+        785
+      ],
+      "composer_stop_exact_svg_exact": true
+    },
+    "main": {
+      "facts_constructor_lines": [
+        18880
+      ],
+      "blocked_false_lines": [
+        18897
+      ],
+      "retry_available_false_lines": [
+        18901
+      ],
+      "prompt_denied_false_lines": [
+        18914
+      ],
+      "cancel_denied_false_lines": [
+        18915
+      ],
+      "escape_key_down_lines": [
+        9561
+      ],
+      "escape_close_drawer_lines": [
+        9568,
+        10659
+      ],
+      "escape_handler_registration_lines": [
+        20648
+      ],
+      "remote_access_type_mentions": [],
+      "session_access_projection_mentions": [],
+      "retry_unreachable_comment_lines": [
+        13544
+      ]
+    },
+    "shortcut_support": {
+      "fixed_stop_shortcut_definition_lines": [
+        395
+      ],
+      "fixed_stop_shortcut_esc_keys": true,
+      "escape_shortcut_definition_lines": [
+        75
+      ],
+      "u121c_mod_exports_shortcut": false,
+      "fixed_commands_contains_response_stop": false
+    },
+    "negative_grep": {
+      "composer_stop_exact_consumers": {
+        "count": 0,
+        "stdout": "",
+        "stderr": "",
+        "exit": 1
+      },
+      "fixed_stop_shortcut_references": {
+        "count": 1,
+        "stdout": "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {\n",
+        "stderr": "",
+        "exit": 0
+      },
+      "escape_shortcut_references": {
+        "count": 3,
+        "stdout": "973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75:pub struct EscapeShortcut {\n973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:80:impl EscapeShortcut {\n973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:162:        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));\n",
+        "stderr": "",
+        "exit": 0
+      },
+      "input_escape_event_references": {
+        "count": 0,
+        "stdout": "",
+        "stderr": "",
+        "exit": 1
+      },
+      "main_access_projection": {
+        "count": 0,
+        "stdout": "",
+        "stderr": "",
+        "exit": 1
+      },
+      "u121c_shortcut_module_export": {
+        "count": 0,
+        "stdout": "",
+        "stderr": "",
+        "exit": 1
+      }
+    },
+    "oracle": {
+      "stop_rect_lines": [
+        559,
+        578
+      ],
+      "prompt_access_lines": [
+        63
+      ],
+      "cancel_access_lines": [
+        64
+      ],
+      "upload_access_lines": [
+        65
+      ],
+      "shortcut_keys_lines": [
+        549,
+        565
+      ],
+      "aria_label_lines": [
+        512,
+        553,
+        569
+      ],
+      "aria_busy_lines": [
+        570
+      ],
+      "on_mouse_down_keep_focus_lines": [
+        328,
+        516,
+        555,
+        573
+      ],
+      "primary_stops_lines": [
+        376
+      ],
+      "primary_disabled_lines": [
+        381
+      ],
+      "interruptible_lines": [
+        383
+      ],
+      "apply_response_stop_lines": [
+        291
+      ],
+      "apply_install_stop_lines": [
+        51,
+        286
+      ],
+      "tooltip_joined_aria_lines": [
+        220
+      ],
+      "tests_access_hiding_lines": [
+        1419,
+        1442
+      ]
+    }
+  }
+}

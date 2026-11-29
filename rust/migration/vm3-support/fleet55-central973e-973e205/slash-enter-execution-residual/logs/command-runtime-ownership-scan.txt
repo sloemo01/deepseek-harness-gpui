@@ -1,0 +1,60 @@
+## command_runtime uses exact candidate
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:1837:    pub command_runtime: Option<Arc<CommandRuntime>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:1857:            command_runtime: None,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2340:    command_runtime: Arc<CommandRuntime>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2750:            command_runtime: options
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2751:                .command_runtime
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2856:    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2857:        self.command_runtime.clone()
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2873:            &self.command_runtime,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2922:        let execution = self.command_runtime.execute(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:5678:                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/connector/cli-account/src/units/u028a/runtime.rs:1187:            let no_command_runtime = runtime_with(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/connector/cli-account/src/units/u028a/runtime.rs:1192:            no_command_runtime.start("check").unwrap();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/connector/cli-account/src/units/u028a/runtime.rs:1193:            let view = settled(&no_command_runtime).await;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/connector/cli-account/src/units/u028a/runtime.rs:1200:            no_command_runtime.dispose().await;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:315:        let command_runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:316:        let mirror = CommandRuntimeMirror::new(command_runtime.clone());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:342:        let execution = command_runtime
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:369:            assert_eq!(command_runtime.list(Some(&ScopeKey::preset(key))).len(), 1);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:372:        assert!(command_runtime.list(None).is_empty());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:373:        assert!(command_runtime.list(Some(&ScopeKey::preset(1))).is_empty());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:374:        assert!(command_runtime.list(Some(&ScopeKey::preset(2))).is_empty());
+## LiveSlashCommandAgent
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:1871:struct LiveSlashCommandAgent {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:1876:impl CommandAgent for LiveSlashCommandAgent {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:2923:            Arc::new(LiveSlashCommandAgent { agent, preset }),
+## CommandsPlugin / command plane registration
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs:5678:                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1208:struct CommandsPlugin {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1213:impl Plugin for CommandsPlugin {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1238:        Ok(Arc::new(CommandsPlugin {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1239:            runtime: Arc::new(CommandRuntime::new()),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/cordis/src/js_bridge/mod.rs:445:/// `ctx.commands.register` call.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/cordis/src/js_bridge/node_worker.rs:3213:        throw new TypeError('commands.register expects a command definition object');
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/cordis/src/js_bridge/node_worker.rs:3272:        throw new TypeError('commands.registerFileReceiptResolver expects a function');
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/cordis/src/js_bridge/node_worker.rs:7728:      ctx.commands.register({
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/experimental/webworker-runtime/src/units/u060b/child_process.rs:313:pub fn register_command_executor(executor: Arc<dyn CommandExecutor>) {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/experimental/webworker-runtime/src/units/u060b/child_process.rs:964:        register_command_executor(Arc::new(EchoExecutor));
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/experimental/webworker-runtime/src/units/u060b/child_process.rs:989:        register_command_executor(Arc::new(EchoExecutor));
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/goal/command-goal/src/units/u035b/mod.rs:41:/// Registration metadata exactly as `apply()` passes it to `ctx.commands.register`.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:164:        let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:299:  ctx.commands.register({
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:315:        let command_runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:150:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:173:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:202:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:237:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:256:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:279:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:318:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:339:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:357:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:377:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:399:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:428:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:485:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:532:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:566:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:602:    let runtime = Arc::new(CommandRuntime::new());
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/tests.rs:632:    let runtime = Arc::new(CommandRuntime::new());

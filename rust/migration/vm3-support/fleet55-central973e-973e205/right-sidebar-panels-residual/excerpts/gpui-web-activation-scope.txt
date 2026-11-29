@@ -1,0 +1,26 @@
+--- rust/apps/dsh-gpui/src/main.rs:336-342 only dsh-client-web import in GPUI: static settings activation composition
+336: };
+337: use dsh_client_ui_workspace::units::u165c::{
+338:     BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
+339: };
+340: use dsh_client_web::units::u143c::{BrowserActivationReport, activate_static_settings_manifest};
+341: use dsh_host::supervisor::{BackendController, ProcessBackend};
+342: use dsh_prelude::anyhow;
+--- rust/apps/dsh-gpui/src/main.rs:5602-5610 activation call
+5602:         let settings_sections = SettingsSectionRegistry::new();
+5603:         let settings_section_registrations = register_product_settings_sections(&settings_sections);
+5604: 
+5605:         let models_section = cx.new(|cx| NativeModelsSection::new(host_bridge.clone(), window, cx));
+5606:         let browser_settings_report = activate_static_settings_manifest();
+5607:         let manual_workspace = WorkspaceBackend::current();
+5608:         let (workspace, workspace_error) = match &manual_workspace {
+5609:             Ok(workspace) => (Some(workspace.clone()), None),
+5610:             Err(error) => (None, Some(error.clone())),
+--- rust/apps/dsh-gpui/src/main.rs:6072-6078 report retained as settings composition artifact
+6072:             questions: questions::Questions::default(),
+6073:             models_store,
+6074:             settings_account_section: None,
+6075:             _browser_settings_report: browser_settings_report,
+6076:             models_section,
+6077:             account_ui,
+6078:             account_watch: None,

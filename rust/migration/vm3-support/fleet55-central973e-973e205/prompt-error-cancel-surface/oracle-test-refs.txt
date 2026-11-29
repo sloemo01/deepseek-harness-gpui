@@ -1,0 +1,33 @@
+session tests
+875:    expect(mock.log.calls('subagents/interruptByUser').map(call => call.args)).toEqual([[SID]])
+879:    expect(session.getSnapshot().promptError).toBeNull()
+915:    expect(session.getSnapshot().promptError).toBeNull()
+918:  it('lands an interrupt business failure in promptError with op=stop', async ({ mock, start }) => {
+920:    mock.remote.subagents.interruptByUser.mockResolvedValue(err(new RemoteError('remote-access/denied', 'nope', { action: 'subagents/interruptByUser', reason: 'no-allow' })))
+924:    expect(session.getSnapshot().promptError).toMatchObject({
+960:    expect(mock.log.calls('subagents/interruptByUser').map(call => call.args)).toEqual([[SID]])
+1037:    mock.remote.session.prompt.mockResolvedValue(err(new RemoteError('session/agent-busy', 'busy', { reason: 'x' })))
+1042:      promptError: { op: 'send', error: { code: 'session/agent-busy' } },
+1049:    mock.remote.session.prompt.mockResolvedValue(err(new RemoteError('session/agent-busy', 'busy', { reason: 'x' })))
+1052:    expect(session.getSnapshot().promptError).toMatchObject({ op: 'send', error: { code: 'session/agent-busy' } })
+1065:    expect(session.getSnapshot().promptError).toMatchObject({ op: 'stop', error: { code: 'gateway/internal' } })
+1148:    expect(session.getSnapshot().promptError).toMatchObject({ op: 'send', error: { code: 'gateway/internal' } })
+1151:  it('cancel business error also lands op=stop promptError', async ({ mock, start }) => {
+1153:    mock.remote.session.cancel.mockResolvedValue(err(new RemoteError('session/agent-busy', 'nope', { reason: 'r' })))
+1155:    expect(session.getSnapshot().promptError).toMatchObject({ op: 'stop', error: { code: 'session/agent-busy' } })
+1312:  it('successful cancel leaves no promptError', async ({ mock, start }) => {
+1318:    expect(session.getSnapshot().promptError).toBeNull()
+inputbar tests
+793:      promptError: { op: 'send', error: new RemoteError('gateway/internal', 'boom', {}) },
+795:    expect(other.view.getByRole('alert').textContent).toContain('boom (gateway/internal)')
+849:  it('announces an image-intake rejection as a fading toast, repeatable for the same reason', () => {
+864:      act(() => { vi.advanceTimersByTime(4000) })
+866:      // The identical rejection re-announces: the toast is keyed per show.
+891:  it('announces a rejected attachment-slot intake through the same toast', () => {
+2123:  it('announces promptError as a fading toast (ordinary failure — no transaction UI, no Retry)', () => {
+2127:        promptError: { op: 'send', error: new RemoteError('session/agent-busy', 'boom', { reason: 'boom' }) },
+2129:      // The toast body-portals (transformed ancestors must not trap it), so
+2131:      expect(send.view.getByRole('alert').textContent).toContain('boom (session/agent-busy)')
+2133:      act(() => { vi.advanceTimersByTime(4000) })
+2140:  it('announces an error notice from the machine store as a fading toast', () => {
+2147:      act(() => { vi.advanceTimersByTime(4000) })

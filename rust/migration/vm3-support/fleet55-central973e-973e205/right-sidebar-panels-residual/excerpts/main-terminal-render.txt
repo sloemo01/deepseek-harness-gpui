@@ -1,0 +1,249 @@
+--- rust/apps/dsh-gpui/src/main.rs:15760-16007 integrated terminal render and bottom error path
+15760:             );
+15761:         }
+15762: 
+15763:         let mut body = div()
+15764:             .flex()
+15765:             .flex_col()
+15766:             .flex_1()
+15767:             .min_h_0()
+15768:             .pt(px(8.0))
+15769:             .bg(p.alias_bg_base);
+15770:         if let Some((
+15771:             _key,
+15772:             view,
+15773:             state,
+15774:             (cursor_row, cursor_col, cursor_hidden),
+15775:             terminal_scroll,
+15776:             _,
+15777:         )) = active
+15778:         {
+15779:             let status = terminal_status(&state);
+15780:             let ended = matches!(
+15781:                 status,
+15782:                 Some(TerminalStatus::Exited(_)) | Some(TerminalStatus::Closed)
+15783:             );
+15784:             let retry = !ended
+15785:                 && matches!(
+15786:                     state.phase,
+15787:                     TerminalPhase::Failed | TerminalPhase::Disconnected
+15788:                 );
+15789:             let readonly = state.phase == TerminalPhase::Connected
+15790:                 && state.process_state == Some(TerminalProcessState::Running)
+15791:                 && !state.writable;
+15792:             if status.is_some() || retry || readonly {
+15793:                 let mut row = div()
+15794:                     .flex()
+15795:                     .flex_none()
+15796:                     .flex_wrap()
+15797:                     .items_center()
+15798:                     .min_h(px(28.0))
+15799:                     .px(px(12.0))
+15800:                     .py(px(5.0))
+15801:                     .gap(px(8.0))
+15802:                     .bg(p.alias_bg_layer_2)
+15803:                     .text_size(px(13.0))
+15804:                     .text_color(p.alias_label_primary);
+15805:                 if let Some(status) = status {
+15806:                     let code = state
+15807:                         .exit_code
+15808:                         .map_or_else(|| "—".into(), |code| code.to_string());
+15809:                     let text = if matches!(status, TerminalStatus::Exited(_)) {
+15810:                         terminal_copy(cx, status_locale_key(&status), &[("code", &code)])
+15811:                     } else {
+15812:                         terminal_copy(cx, status_locale_key(&status), &[])
+15813:                     };
+15814:                     row = row.child(text);
+15815:                 }
+15816:                 if readonly {
+15817:                     let control_view = view.clone();
+15818:                     row = row.child(terminal_copy(cx, "readonly", &[])).child(
+15819:                         div()
+15820:                             .id("terminal-take-control")
+15821:                             .px(px(8.0))
+15822:                             .h(px(22.0))
+15823:                             .flex()
+15824:                             .items_center()
+15825:                             .rounded(px(5.0))
+15826:                             .cursor_pointer()
+15827:                             .bg(p.alias_button_tool_bar_fill)
+15828:                             .text_color(p.alias_label_primary)
+15829:                             .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+15830:                             .on_click(cx.listener(move |_, _, _, cx| {
+15831:                                 control_view.connect();
+15832:                                 cx.notify();
+15833:                             }))
+15834:                             .child(terminal_copy(cx, "control", &[])),
+15835:                     );
+15836:                 }
+15837:                 if retry {
+15838:                     let reconnect_view = view.clone();
+15839:                     let refresh_view = view.clone();
+15840:                     let runtime = self.runtime_handle.clone();
+15841:                     let has_info = state.process_state.is_some();
+15842:                     row = row.child(
+15843:                         div()
+15844:                             .id("terminal-reconnect")
+15845:                             .px(px(8.0))
+15846:                             .h(px(22.0))
+15847:                             .flex()
+15848:                             .items_center()
+15849:                             .rounded(px(5.0))
+15850:                             .cursor_pointer()
+15851:                             .bg(p.alias_button_tool_bar_fill)
+15852:                             .text_color(p.alias_label_primary)
+15853:                             .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+15854:                             .on_click(cx.listener(move |_, _, _, cx| {
+15855:                                 if has_info {
+15856:                                     reconnect_view.connect();
+15857:                                 } else {
+15858:                                     let refresh_view = refresh_view.clone();
+15859:                                     runtime.spawn(async move {
+15860:                                         let _ = refresh_view.refresh().await;
+15861:                                     });
+15862:                                 }
+15863:                                 cx.notify();
+15864:                             }))
+15865:                             .child(terminal_copy(
+15866:                                 cx,
+15867:                                 if state.phase == TerminalPhase::Disconnected {
+15868:                                     "reconnect"
+15869:                                 } else {
+15870:                                     "retry"
+15871:                                 },
+15872:                                 &[],
+15873:                             )),
+15874:                     );
+15875:                 }
+15876:                 if ended {
+15877:                     row = row.child(
+15878:                         div()
+15879:                             .id("terminal-new-ended")
+15880:                             .px(px(8.0))
+15881:                             .h(px(22.0))
+15882:                             .flex()
+15883:                             .items_center()
+15884:                             .rounded(px(5.0))
+15885:                             .cursor_pointer()
+15886:                             .bg(p.alias_button_tool_bar_fill)
+15887:                             .text_color(p.alias_label_primary)
+15888:                             .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+15889:                             .on_click(cx.listener(|this, _, window, cx| {
+15890:                                 this.open_terminal(None, window, cx)
+15891:                             }))
+15892:                             .child(new_label.clone()),
+15893:                     );
+15894:                 }
+15895:                 body = body.child(row);
+15896:             }
+15897:             let row_height = terminal_line_height;
+15898:             const OVERSCAN_ROWS: usize = 4;
+15899:             let rows = terminal_visible_rows(&state.styled_screen);
+15900:             let row_count = rows.len();
+15901:             let total_rows = row_count.max(1);
+15902:             let scroll_top = (-f32::from(terminal_scroll.offset().y)).max(0.0);
+15903:             let viewport_height = f32::from(terminal_scroll.bounds().size.height).max(row_height);
+15904:             let (first, last) = terminal_row_window(
+15905:                 row_count,
+15906:                 scroll_top,
+15907:                 viewport_height,
+15908:                 row_height,
+15909:                 OVERSCAN_ROWS,
+15910:             );
+15911:             let trailing_rows = total_rows.saturating_sub(last);
+15912:             let cursor_screen_y = cursor_row as f32 * terminal_line_height - scroll_top;
+15913:             let cursor_visible = cursor_screen_y >= 0.0 && cursor_screen_y <= viewport_height;
+15914:             let focused = self.terminal_focus.is_focused(window);
+15915:             let (cursor_fill, _) =
+15916:                 terminal_cursor_colors(&state.theme, p.alias_label_primary, p.alias_bg_layer_1);
+15917:             let mut screen_rows = div()
+15918:                 .relative()
+15919:                 .flex()
+15920:                 .flex_col()
+15921:                 .min_w_0()
+15922:                 .h(px(total_rows as f32 * row_height))
+15923:                 .child(div().flex_none().h(px(first as f32 * row_height)))
+15924:                 .children(rows[first..last].iter().map(|row| {
+15925:                     div()
+15926:                         .h(px(row_height))
+15927:                         .whitespace_nowrap()
+15928:                         .child(terminal_row_styled_text(
+15929:                             row,
+15930:                             &state.theme,
+15931:                             p.alias_label_primary,
+15932:                             p.alias_bg_base,
+15933:                         ))
+15934:                         .into_any_element()
+15935:                 }))
+15936:                 .child(div().flex_none().h(px(trailing_rows as f32 * row_height)));
+15937:             body = body.child(
+15938:                 div()
+15939:                     .id("terminal-screen")
+15940:                     .flex()
+15941:                     .flex_col()
+15942:                     .flex_1()
+15943:                     .min_h_0()
+15944:                     .overflow_hidden()
+15945:                     .p(px(8.0))
+15946:                     .bg(p.alias_bg_base)
+15947:                     .text_color(if focused {
+15948:                         p.alias_label_primary
+15949:                     } else {
+15950:                         p.alias_label_secondary
+15951:                     })
+15952:                     .font_family(terminal_family.clone())
+15953:                     .text_size(px(terminal_size))
+15954:                     .line_height(px(terminal_line_height))
+15955:                     .track_focus(&self.terminal_focus)
+15956:                     .focus_ring(cx)
+15957:                     .on_key_down(cx.listener(Self::terminal_key))
+15958:                     .on_mouse_down(
+15959:                         MouseButton::Left,
+15960:                         cx.listener(|this, _, window, cx| {
+15961:                             window.focus(&this.terminal_focus);
+15962:                             cx.notify();
+15963:                         }),
+15964:                     )
+15965:                     .relative()
+15966:                     .when(
+15967:                         focused
+15968:                             && state.process_state == Some(TerminalProcessState::Running)
+15969:                             && !cursor_hidden
+15970:                             && cursor_visible,
+15971:                         |this| {
+15972:                             this.child(
+15973:                                 div()
+15974:                                     .absolute()
+15975:                                     .left(px(8.0 + cursor_col as f32 * terminal_cell_width))
+15976:                                     .top(px(8.0 + cursor_screen_y))
+15977:                                     .w(px(terminal_cell_width.max(4.0)))
+15978:                                     .h(px((terminal_line_height - 1.0).max(4.0)))
+15979:                                     .rounded(px(1.0))
+15980:                                     .bg(cursor_fill)
+15981:                                     .opacity(0.75),
+15982:                             )
+15983:                         },
+15984:                     )
+15985:                     .child(scroll_area(
+15986:                         "terminal-scroll",
+15987:                         &terminal_scroll,
+15988:                         Elevation::L1,
+15989:                         screen_rows,
+15990:                         cx,
+15991:                     )),
+15992:             );
+15993:             let issue_error = state
+15994:                 .issue
+15995:                 .map(|issue| terminal_copy(cx, issue.locale_key(), &[]).to_string());
+15996:             if let Some(error) = issue_error.or(state.error).or(self.terminal_error.clone()) {
+15997:                 body = body.child(
+15998:                     div()
+15999:                         .flex_none()
+16000:                         .px(px(12.0))
+16001:                         .py(px(10.0))
+16002:                         .bg(p.alias_bg_layer_2)
+16003:                         .text_size(px(13.0))
+16004:                         .text_color(p.alias_label_primary)
+16005:                         .child(terminal_copy(cx, "failed", &[("message", &error)])),
+16006:                 );
+16007:             }

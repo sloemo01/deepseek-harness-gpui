@@ -1,0 +1,15 @@
+--- rust/crates/client/web/src/browser_app.rs:12991-13004 separate web shell Browser guide row; not GPUI integration
+12991:               }
+12992:             }).collect_view().into_any()
+12993:           }}
+12994:         </div></Portal></Show>
+12995:         </Show>
+12996:         <Show when=move || !state.guide_unpinned.get().iter().any(|entry| entry == "browser:new")>
+12997:           <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="browser" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Browser)>
+12998:             <span class="rs-guideEntryIcon">{guide_browser_artwork(26)}</span>
+12999:             <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarBrowser:guide.description")}</span></span>
+13000:           </button></div>
+13001:         </Show>
+13002:         <div class="rs-guideMoreAnchor"><button type="button" class="rs-guideEntry" aria-label=move || copy_value(&locale.get(), "sidebarRight:tab.guide.more") aria-haspopup="menu" aria-expanded=move || state.rightbar_more_open.get().to_string() on:click=move |_| state.rightbar_more_open.update(|open| *open = !*open)>
+13003:           <span class="rs-guideEntryIcon">{guide_more_icon()}</span>
+13004:           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarRight:tab.guide.more")}</span></span>

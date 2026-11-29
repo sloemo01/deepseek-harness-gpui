@@ -1,0 +1,524 @@
+# Exact candidate static extraction — 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+
+## rust/crates/bundle/base/oracle/cordis.patch.yml lines 295-310
+   295	    - id: tool-jobs
+   296	      name: '@deepseek-ai/dsh-tool-jobs'
+   297	
+   298	    - id: fs-observation-policy
+   299	      name: '@deepseek-ai/dsh-fs-observation-policy'
+   300	      disabled: true
+   301	
+   302	    - id: tool-fs
+   303	      name: '@deepseek-ai/dsh-tool-fs'
+   304	      config:
+   305	        # Set false to drop the apply_patch tool beside edit.
+   306	        applyPatch: false
+   307	
+   308	    - id: tool-fs-search
+   309	      name: '@deepseek-ai/dsh-tool-fs-search'
+   310	      config:
+
+## rust/crates/bundle/base/oracle/cordis.patch.yml lines 545-558
+   545	    # agents, while Web creates sessions on client request.
+   546	    - id: agent-loop
+   547	      name: '@deepseek-ai/dsh-agent-loop'
+   548	      config:
+   549	        agents: []
+   550	
+   551	    # The sandboxed filesystem provider. `cwd` defaults to `process.cwd()`; an
+   552	    # overlay can pin another workspace.
+   553	    - id: fs-sandbox
+   554	      name: '@deepseek-ai/dsh-fs-sandbox'
+   555	
+   556	    # The native DeepSeek adapter. No key or endpoint is inlined: both resolve per
+   557	    # request from the `llm-deepseek:` settings section over this entry, with the
+   558	    # key coming from the credential store below. Thinking defaults are a deployment
+
+## rust/crates/boot/app-boot/src/units/u093a/inventory.rs lines 398-416
+   398	    LegacyAdmission {
+   399	        name: "@deepseek-ai/dsh-file-reference-local",
+   400	        reason: "first-party product compatibility admission pending native factory implementation",
+   401	    },
+   402	    LegacyAdmission {
+   403	        name: "@deepseek-ai/dsh-fs-local",
+   404	        reason: "first-party product compatibility admission pending native factory implementation",
+   405	    },
+   406	    LegacyAdmission {
+   407	        name: "@deepseek-ai/dsh-fs-observation-policy",
+   408	        reason: "first-party product compatibility admission pending native factory implementation",
+   409	    },
+   410	    LegacyAdmission {
+   411	        name: "@deepseek-ai/dsh-fs-sandbox",
+   412	        reason: "first-party product compatibility admission pending native factory implementation",
+   413	    },
+   414	    LegacyAdmission {
+   415	        name: "@deepseek-ai/dsh-goal",
+   416	        reason: "first-party product compatibility admission pending native factory implementation",
+
+## rust/crates/boot/app-boot/src/units/u093a/inventory.rs lines 614-625
+   614	    LegacyAdmission {
+   615	        name: "@deepseek-ai/dsh-tool-executor-ptc",
+   616	        reason: "first-party product compatibility admission pending native factory implementation",
+   617	    },
+   618	    LegacyAdmission {
+   619	        name: "@deepseek-ai/dsh-tool-fs",
+   620	        reason: "first-party product compatibility admission pending native factory implementation",
+   621	    },
+   622	    LegacyAdmission {
+   623	        name: "@deepseek-ai/dsh-tool-fs-search",
+   624	        reason: "first-party product compatibility admission pending native factory implementation",
+   625	    },
+
+## rust/crates/cordis/src/js_bridge/node_worker.rs lines 3120-3150
+  3120	      }
+  3121	      const callbackId = `tool-cb-${nextCallbackId++}`;
+  3122	      toolCallbacks.set(callbackId, definition);
+  3123	      registrations.set(definition.name, { definition, callbackId, when: options?.when });
+  3124	      if (key !== undefined) scoped.set(key, registrations);
+  3125	      const dispose = () => {
+  3126	        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+  3127	        toolCallbacks.delete(callbackId);
+  3128	        registrations.delete(definition.name);
+  3129	        if (key !== undefined && !registrations.size) scoped.delete(key);
+  3130	      };
+  3131	      if (activation) {
+  3132	        activation.toolCaptures.push({
+  3133	          callbackId,
+  3134	          routingKey: key,
+  3135	          name: definition.name,
+  3136	          description: typeof definition.description === 'string' ? definition.description : '',
+  3137	          parameters: sanitizeJson(definition.parameters ?? {}),
+  3138	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+  3139	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+  3140	          deferLoading: definition.deferLoading === true ? true : undefined,
+  3141	          hasRender: typeof definition.output?.render === 'function',
+  3142	        });
+  3143	        activation.disposers.push(dispose);
+  3144	      }
+  3145	      return dispose;
+  3146	    },
+  3147	    get(name, scope) {
+  3148	      return definitions(scope).get(name)?.definition;
+  3149	    },
+  3150	    has(name, scope) {
+
+## rust/crates/cordis/src/js_bridge/node_worker.rs lines 7180-7225
+  7180	      turn: params.turn,
+  7181	      step: params.step,
+  7182	      messages: params.messages ?? [],
+  7183	      signal: controller.signal,
+  7184	      modelSelection: params.modelSelection,
+  7185	    };
+  7186	    // The native loop owns the downstream fallback because runtime-context is
+  7187	    // projected there. This fallback is therefore the innermost waterfall
+  7188	    // callback exactly as the oracle's agent loop constructs it.
+  7189	    let fallbackMessages = [...(params.fallbackMessages ?? [])];
+  7190	    let promptSections = [];
+  7191	    if (serviceRegistry.systemPrompt !== undefined) {
+  7192	      const assembly = await invocationContext.run(invocation, () => serviceRegistry.systemPrompt.assemble({
+  7193	        agent,
+  7194	        session,
+  7195	        scope: agent,
+  7196	        signal: controller.signal,
+  7197	        modelSelection: params.modelSelection,
+  7198	        values: { model: params.modelSelection?.model, provider: params.modelSelection?.provider },
+  7199	      }));
+  7200	      await appends;
+  7201	      promptSections = assembly.sections;
+  7202	      if (!fallbackMessages.some((message) => message?.source?.kind === 'runtime-context')) {
+  7203	        const runtime = projectRuntimeContextMessage(session, runtimeContextSectionsFromAssembly(assembly));
+  7204	        if (runtime !== undefined) fallbackMessages.push(runtime);
+  7205	      }
+  7206	    }
+  7207	    const fallback = () => ({
+  7208	      kind: 'enter',
+  7209	      messages: fallbackMessages,
+  7210	      startsRequestSeries: false,
+  7211	    });
+  7212	    const decision = await invocationContext.run(invocation, () =>
+  7213	      workerEvents.waterfall(agentEventReceiver(agent), 'agent/pre-step', payload, fallback));
+  7214	    if (session?.seq !== undefined) {
+  7215	      // Ensure worker session projections observed the complete suffix before
+  7216	      // any listener state is serialized back through the decision path.
+  7217	      session.seq = Math.max(session.seq, session.events.length);
+  7218	    }
+  7219	    return { decision: sanitizeJson(decision), inboxEdits: sanitizeJson(inboxEdits), promptSections: sanitizeJson(promptSections) };
+  7220	  } finally {
+  7221	    try {
+  7222	      await appends;
+  7223	    } finally {
+  7224	      if (typeof invocationId === 'string') activeInvocations.delete(invocationId);
+  7225	    }
+
+## rust/crates/cordis/src/js_bridge/mod.rs lines 415-448
+   415	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+   416	pub struct JsLogRecord {
+   417	    pub level: JsLogLevel,
+   418	    pub message: String,
+   419	}
+   420	
+   421	/// One tool registration captured from a JS plugin's `ctx.tools.register` call.
+   422	///
+   423	/// Function-valued facets (execute, render, presenters) stay live inside the
+   424	/// bridge backend under `callback_id`; every serialized facet is the exact
+   425	/// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+   426	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   427	#[serde(rename_all = "camelCase")]
+   428	pub struct JsToolCapture {
+   429	    pub callback_id: String,
+   430	    #[serde(default)]
+   431	    pub routing_key: Option<u64>,
+   432	    pub name: String,
+   433	    pub description: String,
+   434	    pub parameters: Map<String, Value>,
+   435	    pub output_schema: Value,
+   436	    #[serde(default)]
+   437	    pub timeout_ms: Option<f64>,
+   438	    #[serde(default)]
+   439	    pub defer_loading: Option<bool>,
+   440	    #[serde(default)]
+   441	    pub has_render: bool,
+   442	}
+   443	
+   444	/// One human-command registration captured from a JS plugin's
+   445	/// `ctx.commands.register` call.
+   446	///
+   447	/// The handler closure stays live inside the bridge backend under
+   448	/// `callback_id`; the metadata crossing here is the exact immutable discovery
+
+## rust/crates/core/tools/src/units/u022a/js_mirror.rs lines 285-322
+   285	                            execute_error(format!("render runtime failed: {error}"))
+   286	                        })?;
+   287	                    runtime.block_on(invoke)
+   288	                })
+   289	                .join()
+   290	                .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))??,
+   291	            };
+   292	            serde_json::from_value(content)
+   293	                .map_err(|error| execute_error(format!("malformed render content: {error}")))
+   294	        };
+   295	
+   296	        let definition = ToolDefinition {
+   297	            name: capture.name.clone(),
+   298	            description: capture.description.clone(),
+   299	            parameters: capture.parameters.clone(),
+   300	            defer_loading: capture.defer_loading,
+   301	            timeout_ms: capture.timeout_ms,
+   302	            output: ToolOutputDefinition {
+   303	                schema: capture.output_schema.clone(),
+   304	                render: Arc::new(render),
+   305	                presentation_meta: None,
+   306	            },
+   307	            execute: Arc::new(execute),
+   308	            project_content: None,
+   309	            finalize_content: None,
+   310	            is_concurrency_safe: None,
+   311	            present_call: None,
+   312	            present_result: None,
+   313	        };
+   314	        let definition = Arc::new(definition);
+   315	        let registration = match capture.routing_key {
+   316	            Some(id) => self.registry.register_scoped(ScopeKey::from_routing_id(id), definition),
+   317	            None => self.registry.register(definition),
+   318	        }
+   319	        .map_err(|error| error.message)?;
+   320	        let count = self.registrations.clone();
+   321	        count.fetch_add(1, Ordering::Relaxed);
+   322	        Ok(Box::new(move || {
+
+## rust/crates/core/tools/src/units/u022b/pipeline.rs lines 900-925
+   900	        &self,
+   901	        exec: &ToolRunContext,
+   902	        tool: &ToolDefinition,
+   903	        value: Value,
+   904	    ) -> Result<ToolExecutionResult, HarnessError> {
+   905	        let violations = validate_json_schema_value(&tool.output.schema, &value, "value");
+   906	        if !violations.is_empty() {
+   907	            return Err(tool_output_error(&tool.name, &violations));
+   908	        }
+   909	        let content = (tool.output.render)(&exec.arguments, &value)
+   910	            .map_err(|error| projection_error(&tool.name, "render", error))?;
+   911	        let meta = match &tool.output.presentation_meta {
+   912	            Some(projector) => Some(
+   913	                projector(&exec.arguments, &value)
+   914	                    .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+   915	            ),
+   916	            None => None,
+   917	        };
+   918	        let mut result = ToolExecutionResult::success(value, content);
+   919	        result.meta = meta;
+   920	        if exec.concludes_turn() {
+   921	            result.concludes_turn = Some(true);
+   922	        }
+   923	        Ok(self.mark_canonical(exec, self.materialize_final_result(result)))
+   924	    }
+   925	
+
+## rust/crates/api/session-controller/src/units/u002/composer.rs lines 940-965
+   940	                    .and_then(Value::as_array)
+   941	                    .ok_or_else(|| {
+   942	                        failure(
+   943	                            "JS_PRE_STEP_INVALID_DECISION",
+   944	                            "enter decision has no messages array",
+   945	                        )
+   946	                    })?
+   947	                    .iter()
+   948	                    .map(loop_message_from_user)
+   949	                    .collect::<Result<Vec<_>, _>>()?;
+   950	                self.session.merge_worker_prompt(outcome.prompt_sections)?;
+   951	                Ok(PreStepDecision::Enter {
+   952	                    messages,
+   953	                    starts_request_series: decision
+   954	                        .get("startsRequestSeries")
+   955	                        .and_then(Value::as_bool)
+   956	                        .unwrap_or(starts_request_series),
+   957	                })
+   958	            }
+   959	            other => Err(failure(
+   960	                "JS_PRE_STEP_INVALID_DECISION",
+   961	                format!("agent pre-step waterfall returned invalid kind {other:?}"),
+   962	            )),
+   963	        }
+   964	    }
+   965	}
+
+## rust/crates/api/session-controller/src/units/u002/composer.rs lines 1038-1100
+  1038	        &self,
+  1039	        assembly: &PromptAssembly,
+  1040	    ) -> Result<Option<Vec<RuntimeSnapshotSection>>, Failure> {
+  1041	        let sections = runtime_sections(assembly)?;
+  1042	        Ok((!self.js_runtime_context || !sections.is_empty()).then_some(sections))
+  1043	    }
+  1044	
+  1045	    fn merge_worker_prompt(&self, sections: Vec<Value>) -> Result<(), Failure> {
+  1046	        if sections.is_empty() {
+  1047	            return Ok(());
+  1048	        }
+  1049	        let mut capture = self
+  1050	            .prompt_capture
+  1051	            .lock()
+  1052	            .expect("prompt capture lock poisoned");
+  1053	        let Some(capture) = capture.as_mut() else {
+  1054	            return Err(failure(
+  1055	                "SYSTEM_PROMPT_ASSEMBLY_FAILED",
+  1056	                "missing native prompt capture",
+  1057	            ));
+  1058	        };
+  1059	        if capture.sections.iter().any(RenderedSection::is_complete) {
+  1060	            return Ok(());
+  1061	        }
+  1062	        let assembly = PromptAssembly {
+  1063	            sections: sections
+  1064	                .into_iter()
+  1065	                .map(dsh_prelude::serde_json::from_value::<AssembledSection>)
+  1066	                .collect::<Result<_, _>>()
+  1067	                .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?,
+  1068	            contexts: Vec::new(),
+  1069	            variables: Default::default(),
+  1070	        };
+  1071	        let mut worker = rendered_sections(&assembly)?;
+  1072	        worker.retain(|section| {
+  1073	            !capture
+  1074	                .sections
+  1075	                .iter()
+  1076	                .any(|native| native.name() == section.name())
+  1077	        });
+  1078	        let complete = worker.iter().filter(|section| section.is_complete()).count();
+  1079	        match complete {
+  1080	            0 => capture.sections.extend(worker),
+  1081	            1 => {
+  1082	                capture.sections = worker
+  1083	                    .into_iter()
+  1084	                    .filter(RenderedSection::is_complete)
+  1085	                    .collect();
+  1086	            }
+  1087	            _ => {
+  1088	                return Err(failure(
+  1089	                    "SYSTEM_PROMPT_ASSEMBLY_FAILED",
+  1090	                    "multiple complete prompt sections",
+  1091	                ));
+  1092	            }
+  1093	        }
+  1094	        sort_sections(&mut capture.sections);
+  1095	        Ok(())
+  1096	    }
+  1097	}
+  1098	
+  1099	fn rendered_sections(assembly: &PromptAssembly) -> Result<Vec<RenderedSection>, Failure> {
+  1100	    assembly
+
+## rust/crates/client/ui-tool/src/units/u127a/cards.rs lines 145-230
+   145	    })
+   146	}
+   147	
+   148	enum AppliedDiffs {
+   149	    Diffs(Vec<DiffHunk>),
+   150	    Empty,
+   151	}
+   152	
+   153	fn applied_diffs(meta: Option<&Value>) -> Option<AppliedDiffs> {
+   154	    let record = meta?.as_object()?;
+   155	    let diffs = record.get("diffs")?;
+   156	    let array = diffs.as_array()?;
+   157	    if array.is_empty() {
+   158	        return Some(AppliedDiffs::Empty);
+   159	    }
+   160	    narrow_diffs(diffs).map(AppliedDiffs::Diffs)
+   161	}
+   162	
+   163	/// Derive running or applied file-mutation diffs.
+   164	pub fn diff_card_model(block: &ToolCallBlock) -> Option<DiffCardModel> {
+   165	    if block.parent_call_id().is_some() {
+   166	        return None;
+   167	    }
+   168	    let intended = intended_diff(block);
+   169	    if intended.is_none() {
+   170	        let result = block.result()?;
+   171	        if result.is_error {
+   172	            return None;
+   173	        }
+   174	        return match applied_diffs(result.meta.as_ref()) {
+   175	            Some(AppliedDiffs::Diffs(diffs)) => Some(DiffCardModel {
+   176	                card: DiffCardProps { diffs },
+   177	            }),
+   178	            _ => None,
+   179	        };
+   180	    }
+   181	    let intended = intended?;
+   182	    if !block.is_result() {
+   183	        return Some(DiffCardModel {
+   184	            card: DiffCardProps {
+   185	                diffs: vec![intended.diff],
+   186	            },
+   187	        });
+   188	    }
+   189	    if intended.tool == "str_replace_editor" {
+   190	        return None;
+   191	    }
+   192	    let result = block.result()?;
+   193	    if result.is_error {
+   194	        return None;
+   195	    }
+   196	    match applied_diffs(result.meta.as_ref()) {
+   197	        None | Some(AppliedDiffs::Empty) => {
+   198	            if intended.tool == "write" {
+   199	                Some(DiffCardModel {
+   200	                    card: DiffCardProps {
+   201	                        diffs: vec![intended.diff],
+   202	                    },
+   203	                })
+   204	            } else {
+   205	                None
+   206	            }
+   207	        }
+   208	        Some(AppliedDiffs::Diffs(diffs)) => {
+   209	            let recorded = recorded_absolute_path(result.meta.as_ref(), "path");
+   210	            Some(DiffCardModel {
+   211	                card: DiffCardProps {
+   212	                    diffs: diffs
+   213	                        .into_iter()
+   214	                        .map(|mut diff| {
+   215	                            if Some(&diff.path) == recorded.as_ref() {
+   216	                                diff.path = intended.diff.path.clone();
+   217	                            }
+   218	                            diff
+   219	                        })
+   220	                        .collect(),
+   221	                },
+   222	            })
+   223	        }
+   224	    }
+   225	}
+   226	
+   227	/// One numbered line retained by the read primitive.
+   228	#[derive(Clone, Debug, PartialEq, Eq)]
+   229	pub struct ReadBlockLine {
+   230	    pub number: usize,
+
+## rust/crates/client/ui-tool/src/units/u127b/cards.rs lines 65-132
+    65	}
+    66	
+    67	/// The line one `read` call was about, from its arguments.
+    68	pub fn read_call_line(block: &ToolCallBlock) -> Option<usize> {
+    69	    let args = valid_read_call(block)?;
+    70	    positive_integer(args.get("offset")?)
+    71	}
+    72	
+    73	/// Derive a settled root read card after validating persisted metadata and the
+    74	/// model-facing read envelope.
+    75	pub fn read_card_model(
+    76	    block: &ToolCallBlock,
+    77	    session_cwd: Option<&str>,
+    78	    home: Option<&str>,
+    79	) -> Option<ReadCardModel> {
+    80	    let ToolCallBlock::Result(result) = block else {
+    81	        return None;
+    82	    };
+    83	    if result.parent_call_id.is_some() || result.is_error || valid_read_call(block).is_none() {
+    84	        return None;
+    85	    }
+    86	    let meta = result.meta.as_ref()?.as_object()?;
+    87	    let path = meta.get("path")?.as_str()?;
+    88	    let offset = positive_integer(meta.get("offset")?)?;
+    89	    let total_lines_value = meta.get("totalLines")?;
+    90	    let total_lines_number = total_lines_value.as_f64()?;
+    91	    if total_lines_number.fract() != 0.0 || total_lines_number < 0.0 {
+    92	        return None;
+    93	    }
+    94	    let total_lines = total_lines_number as usize;
+    95	    let lines_value = meta.get("lines")?.as_array()?;
+    96	    if let Some(lang) = meta.get("lang")
+    97	        && !lang.is_string()
+    98	    {
+    99	        return None;
+   100	    }
+   101	    let mut lines = Vec::new();
+   102	    let mut previous = offset.saturating_sub(1);
+   103	    for line in lines_value {
+   104	        let line = line.as_object()?;
+   105	        let number = positive_integer(line.get("number")?)?;
+   106	        if number <= previous || number > total_lines {
+   107	            return None;
+   108	        }
+   109	        previous = number;
+   110	        lines.push(ReadBlockLine {
+   111	            number,
+   112	            text: line.get("text")?.as_str()?.to_string(),
+   113	        });
+   114	    }
+   115	    let text = u127a::single_result_text(result)?;
+   116	    let envelope = Regex::new(
+   117	        r"(?u)^<path>[^\n]*</path>\n<type>file</type>\n<content>\n([\s\S]*)\n</content>$",
+   118	    )
+   119	    .ok()?;
+   120	    envelope.captures(text)?;
+   121	    Some(ReadCardModel {
+   122	        label: display_path(path, session_cwd, home),
+   123	        lines,
+   124	        total_lines,
+   125	        lang: meta.get("lang").and_then(Value::as_str).map(str::to_string),
+   126	    })
+   127	}
+   128	
+   129	/// One grouped grep match.
+   130	#[derive(Clone, Debug, Eq, PartialEq)]
+   131	pub struct SearchMatch {
+   132	    /// One-based line number.
+
+## rust/crates/bundle/web-app/oracle/presets/standard.patch.yml lines 20-35
+    20	            name: '@deepseek-ai/dsh-time-context'
+    21	          - id: tool-bash
+    22	            name: '@deepseek-ai/dsh-tool-bash'
+    23	            disabled: !!js process.platform === 'win32'
+    24	          - id: tool-pwsh
+    25	            name: '@deepseek-ai/dsh-tool-pwsh'
+    26	            disabled: !!js process.platform !== 'win32'
+    27	          - id: tool-fs
+    28	            name: '@deepseek-ai/dsh-tool-fs'
+    29	            config:
+    30	              applyPatch: true
+    31	          - id: tool-fs-search
+    32	            name: '@deepseek-ai/dsh-tool-fs-search'
+    33	            config:
+    34	              sampleOverCapGlobResults: false
+    35	          - id: tool-jobs

@@ -1,0 +1,16 @@
+     1	.projectRow,
+     2	.sessionRow {
+     3	  display: flex;
+     4	  align-items: center;
+     5	  gap: var(--dsh-sidebar-label-gap);
+     6	  border-radius: var(--dsw-radius-md);
+     7	  border-inline: var(--dsh-sidebar-paint-inset) solid transparent;
+     8	  background-clip: padding-box;
+     9	  box-sizing: border-box;
+    10	  padding: 0 8px;
+    11	  padding-inline-start: calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset) + var(--dsh-workspace-indent, 0px));
+    12	  cursor: pointer;
+    13	  -webkit-user-select: none;
+    14	  user-select: none;
+    15	  color: var(--dsw-alias-label-primary);
+    16	}

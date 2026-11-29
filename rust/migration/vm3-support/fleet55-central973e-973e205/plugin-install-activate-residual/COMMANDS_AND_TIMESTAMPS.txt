@@ -1,0 +1,37 @@
+2026-11-29T12:24:56.247195Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/plugin-install-activate-residual
+2026-11-29T12:18:13Z python3 generate_static.py (internally ran exact git show/git grep commands recorded in commands.txt)
+2026-11-29T12:19:00Z shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui; stat ...
+2026-11-29T12:19:00Z acquire-and-run.sh (non-stealing mkdir wait for /tmp/dsh55-runtime-lock)
+2026-11-29T12:20:00Z git diff 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- plugin-relevant paths > fleet54-to-candidate-plugin.diff
+2026-11-29T12:24:56.247195Z python3 result/evidence generator
+
+Exact static subcommands:
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/Cargo.toml
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/plugin_manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/app-boot/src/units/u093a/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/boot/app-boot/src/units/u093a/profile_plugins.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh/src/desktop_remote.rs
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/boot/plugin-manager/src/index.ts
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-plugin-market/src/client/index.ts
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-plugin-manager/src/client/config-ledger.ts
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/bundle/base/cordis.patch.yml
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'dsh-client-ui-plugin-market|PluginMarket|plugin_market' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'plugins\.tab|discover' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'PLUGIN_MANAGER_(INSTALL_LOG|UPDATE_STATE|INSTALL_STATE)_EVENT' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E ChangeApplication::Overridden 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E choose_git_transport 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/boot/plugin-manager/src/units
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'dsh-hmr|Hmr|hmr' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/boot/app-boot/src/units/u093a
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'ConfigLedgerSource|ConfigLedger::default|rebuild_official_items' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/plugin_manager.rs
+2026-11-29T12:24:18Z observed /tmp/dsh55-runtime-lock owner handoff; never removed lock
+2026-11-29T12:25:00Z git diff --stat fleet54..973e2052 plugin-relevant paths > fleet54-to-candidate-diffstat.txt
+2026-11-29T12:27:30Z terminated this lane's own waiting acquire-and-run.sh shell before any runtime launch
+2026-11-29T12:27:47Z updated result.json/pass-fail-matrix.json/evidence.md with final lock-blocked runtime state
+2026-11-29T12:33:00Z identified PIM-012 oracle optional/on-demand wire mismatch; updated result.json defects.json pass-fail-matrix.json evidence.md optional-bundle-eligibility.json and wrote structured-output.json

@@ -1,0 +1,17 @@
+629:     async fn apply(&self, ctx: &Context) -> Result<()> {
+630:         let connection =
+631:             dsh_client_connection::HostConnectionService::new(self.config.trusted_hosts.clone());
+632:         ctx.provide("connection", connection.clone())?;
+633:         ctx.provide("connection.authentication", connection.authentication())?;
+634:         if let Some(webserver) = ctx.get::<dsh_host_webserver::units::u007c::WebServer>("webServer")
+635:         {
+636:             let guard = connection.install_webserver_admission(&webserver);
+637:             ctx.effect(move || async move {
+638:                 guard.dispose();
+639:             })?;
+640:         }
+641:         let shutdown = connection.clone();
+642:         ctx.effect(move || async move {
+643:             shutdown.dispose();
+644:         })?;
+645:         Ok(())

@@ -1,0 +1,170 @@
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1770-1800 at 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+  1770	                div()
+  1771	                    .px(px(12.0))
+  1772	                    .pt(px(8.0))
+  1773	                    .text_size(px(11.0))
+  1774	                    .line_height(px(16.0))
+  1775	                    .font_weight(gpui::FontWeight::SEMIBOLD)
+  1776	                    .text_color(p.alias_label_tertiary)
+  1777	                    .child(translate_skill(cx, "row.instructions").to_uppercase()),
+  1778	            )
+  1779	            .child(
+  1780	                div()
+  1781	                    .px(px(12.0))
+  1782	                    .pt(px(4.0))
+  1783	                    .pb(px(12.0))
+  1784	                    .whitespace_normal()
+  1785	                    .text_color(p.alias_label_secondary)
+  1786	                    .font_family(cx.theme().typography.text_family.clone())
+  1787	                    .text_size(px(13.0))
+  1788	                    .line_height(px(20.0 + delta))
+  1789	                    .child(output.clone().unwrap_or_default()),
+  1790	            )
+  1791	            .into_any_element()
+  1792	    });
+  1793	    disclosure_process_row(
+  1794	        format!("skill-{seq}-{name}"),
+  1795	        "skill-outline",
+  1796	        translate_skill(cx, "row.title"),
+  1797	        summary,
+  1798	        is_error,
+  1799	        open,
+  1800	        output.is_some(),
+
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1938-2030 at 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+  1938	            if !attachments.is_empty() {
+  1939	                stack = stack.child(
+  1940	                    div()
+  1941	                        .flex()
+  1942	                        .flex_wrap()
+  1943	                        .justify_end()
+  1944	                        .gap(px(8.0))
+  1945	                        .children(attachments.iter().map(|attachment| {
+  1946	                            div()
+  1947	                                .w(px(240.0))
+  1948	                                .min_h(px(64.0))
+  1949	                                .px(px(12.0))
+  1950	                                .py(px(8.0))
+  1951	                                .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+  1952	                                .border(px(0.5))
+  1953	                                .border_color(c.alias_border_l2)
+  1954	                                .bg(c.specific_input_major)
+  1955	                                .text_size(px(14.0))
+  1956	                                .line_height(px(22.0))
+  1957	                                .text_color(c.alias_label_primary)
+  1958	                                .child(attachment.clone())
+  1959	                        })),
+  1960	                );
+  1961	            }
+  1962	            if !text.is_empty() {
+  1963	                stack = stack.child(
+  1964	                    div()
+  1965	                        .max_w_full()
+  1966	                        .px(px(16.0))
+  1967	                        .py(px(10.0))
+  1968	                        .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+  1969	                        .bg(c.specific_bubble)
+  1970	                        .text_color(c.alias_label_primary)
+  1971	                        .text_size(px(14.0))
+  1972	                        .line_height(px(22.0))
+  1973	                        .child(text.clone()),
+  1974	                );
+  1975	            }
+  1976	            let copy_text = text.clone();
+  1977	            let copy_action: RowCallback = Rc::new(move |_window, cx| {
+  1978	                cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_text.clone()));
+  1979	            });
+  1980	            let mut action_model =
+  1981	                MessageIconActionsModel::new(text.clone(), None, 0, MessageClockSide::Start);
+  1982	            action_model.branch = BranchAction::Hidden;
+  1983	            let actions = render_message_icon_actions(
+  1984	                &format!("transcript-user-{seq}"),
+  1985	                &action_model,
+  1986	                copy_action,
+  1987	                None,
+  1988	                Vec::new(),
+  1989	                None,
+  1990	                render_locale(cx),
+  1991	                cx,
+  1992	            );
+  1993	            let mut action_row = div().child(actions);
+  1994	            if !actions_visible {
+  1995	                action_row = action_row
+  1996	                    .opacity(0.0)
+  1997	                    .group_hover("user-message-row", |style| style.opacity(1.0));
+  1998	            }
+  1999	            div()
+  2000	                .group("user-message-row")
+  2001	                .w_full()
+  2002	                .flex()
+  2003	                .flex_col()
+  2004	                .items_end()
+  2005	                .gap(px(6.0))
+  2006	                .child(stack)
+  2007	                .child(action_row)
+  2008	                .into_any_element()
+  2009	        }
+  2010	        Row::Assistant { text, .. } => div()
+  2011	            .flex()
+  2012	            .flex_col()
+  2013	            .gap(px(16.0))
+  2014	            .min_w_0()
+  2015	            .text_color(c.alias_label_primary)
+  2016	            .text_size(px(14.0))
+  2017	            .line_height(px(24.0))
+  2018	            .child(markdown_document(text, None, cx))
+  2019	            .into_any_element(),
+  2020	        Row::Reasoning {
+  2021	            seq,
+  2022	            text,
+  2023	            language,
+  2024	            ..
+  2025	        } => reasoning_row(*seq, text, language, process, cx),
+  2026	        Row::Process {
+  2027	            seq,
+  2028	            title,
+  2029	            running,
+  2030	            activity: process_activity,
+
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2100-2140 at 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+  2100	            *depth,
+  2101	            args_raw,
+  2102	            result_text,
+  2103	            result_content,
+  2104	            *is_error,
+  2105	            metadata.as_deref(),
+  2106	            process,
+  2107	            cx,
+  2108	        ),
+  2109	        Row::Command {
+  2110	            title,
+  2111	            summary,
+  2112	            state,
+  2113	            body,
+  2114	            ..
+  2115	        } => render_command_status_row(title, summary, state, body.as_deref(), cx),
+  2116	        Row::Compaction { .. } => render_compaction_row(row, None, cx),
+  2117	        Row::SystemPrompt { text, update, .. } => {
+  2118	            let interaction = system_prompt.expect(
+  2119	                "rendering a system-prompt row requires shell disclosure interaction state",
+  2120	            );
+  2121	            render_system_prompt_row(
+  2122	                &SystemPromptData {
+  2123	                    text: text.clone(),
+  2124	                    update: Some(*update),
+  2125	                },
+  2126	                interaction.open,
+  2127	                Some(interaction.toggle.clone()),
+  2128	                render_locale(cx),
+  2129	                cx,
+  2130	            )
+  2131	        }
+  2132	        Row::Notice { text, .. } => div()
+  2133	            .py(px(2.0))
+  2134	            .text_size(px(13.0))
+  2135	            .line_height(px(20.0))
+  2136	            .text_color(c.alias_label_tertiary)
+  2137	            .child(text.clone())
+  2138	            .into_any_element(),
+  2139	        Row::RunningStatus {
+  2140	            start_time_ms,

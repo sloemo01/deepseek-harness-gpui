@@ -1,0 +1,46 @@
+--- oracle gateway failure mapping
+  1490	  void Promise.resolve().then(() => source[Symbol.asyncIterator]().return?.()).catch(() => undefined)
+  1491	}
+  1492	
+  1493	function rpcFailure(error: unknown): ConnectionRpcResult {
+  1494	  const remote = remoteErrorOf(error)
+  1495	  if (remote !== undefined) {
+  1496	    return { ok: false, error: { code: remote.code, message: remote.message, details: remote.details } }
+  1497	  }
+  1498	  return {
+  1499	    ok: false,
+  1500	    error: {
+  1501	      code: 'gateway/internal',
+  1502	      message: error instanceof Error ? error.message : String(error),
+  1503	      details: {},
+  1504	    },
+  1505	  }
+  1506	}
+  1507	
+  1508	function rpcError(error: unknown): ConnectionRpcError & RemoteStreamFailure {
+  1509	  return (rpcFailure(error) as Extract<ConnectionRpcResult, { readonly ok: false }>).error
+  1510	}
+--- oracle lookup resolution
+  1076	    let resolved: unknown
+  1077	    try {
+  1078	      resolved = await provider.resolve(value)
+  1079	    } catch (cause) {
+  1080	      if (remoteErrorOf(cause) !== undefined) throw cause
+  1081	      throw new TypertGatewayError(
+  1082	        'gateway/lookup-failed',
+  1083	        endpoint,
+  1084	        `lookup provider ${JSON.stringify(key)} failed`,
+  1085	        { cause, field: parameter.wire },
+  1086	      )
+  1087	    }
+  1088	    if (resolved === undefined) {
+  1089	      throw new TypertGatewayError(
+  1090	        'gateway/lookup-not-found',
+  1091	        endpoint,
+  1092	        `lookup provider ${JSON.stringify(key)} did not resolve the requested identity`,
+  1093	        { field: parameter.wire },
+  1094	      )
+  1095	    }
+  1096	    return resolved
+  1097	  }
+  1098	}

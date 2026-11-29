@@ -1,0 +1,305 @@
+{
+  "lane": "sync-terminal-settings-residual",
+  "status": "fail",
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "generated_at": "2026-11-29T12:34:08.726586+00:00",
+  "defect_count": 11,
+  "defects": [
+    {
+      "id": "STS-001",
+      "severity": "critical",
+      "surface": "session event synchronization / stale client",
+      "status": "residual-confirmed-static",
+      "fleet54_classification": "residual; lane-relevant blobs byte-identical at 973e2052",
+      "rust": "rust/apps/dsh-gpui/src/remote.rs:681-705,749-865,868-936; rust/crates/api/session-controller/src/units/u003/session.rs:672-710,980-1005,1680-1699; rust/crates/api/session-controller/src/units/u003/manager.rs:879-907",
+      "oracle": "packages/api/gateway/src/client/remote-stream.ts:1-170; packages/api/gateway/src/client/journal-stream.ts:214-335",
+      "defect": "Per-session session/follow remains one physical websocket generation. Carrier disconnect/end completes startup/error state and exits the task; the stored StreamFailureListener is never invoked, no reconnect chain is installed, dispose aborts without awaiting quiescence, and session/control handle_connected refreshes list/projection state without resynchronizing already-open per-session streams.",
+      "reproduction": [
+        "Open a native session and wait for the session/follow snapshot.",
+        "Restart the Host or close that session/follow websocket after startup.",
+        "Append events from another client.",
+        "The native follow task has exited; no failure surface or replacement generation appears, so the native client remains stale."
+      ],
+      "evidence": [
+        "excerpts/rust-remote-session-event-stream.txt",
+        "excerpts/rust-session-control-rebaseline.txt",
+        "excerpts/rust-session-manager-connected.txt",
+        "excerpts/oracle-remote-stream-reconnect.txt",
+        "excerpts/oracle-journal-stream-restart-dispose-repair.txt",
+        "negative-positive-grep-evidence.txt",
+        "blob-comparison-fleet54-to-candidate.txt"
+      ]
+    },
+    {
+      "id": "STS-002R",
+      "severity": "critical",
+      "surface": "session follow restart/rebaseline generation",
+      "status": "residual-confirmed-static",
+      "fleet54_classification": "residual regression after fleet45; remote.rs byte-identical at 973e2052",
+      "rust": "rust/apps/dsh-gpui/src/remote.rs:790-793,900-927; rust/crates/api/session-controller/src/units/u003/session.rs:1308-1315",
+      "oracle": "packages/api/gateway/src/client/remote-stream.ts:34-160; packages/api/gateway/src/client/journal-stream.ts:214-267",
+      "defect": "restart() writes true into the original immutable stop watch, creates a fresh false channel and discards it, does not directly abort the old task, and passes self.stop.subscribe()\u2014already true\u2014to the replacement. The replacement drops its first websocket message before parsing, so the Rebaseline repair path can never install its snapshot.",
+      "reproduction": [
+        "Open session/follow with assistant streaming.",
+        "Drop or reorder one assistant chunk so accept_frame returns Rebaseline.",
+        "publish_assistant_entry calls stream.restart().",
+        "The replacement task observes stop=true on its first message and exits before applying the repair snapshot."
+      ],
+      "evidence": [
+        "excerpts/rust-remote-session-event-stream.txt",
+        "excerpts/rust-session-control-rebaseline.txt",
+        "excerpts/oracle-remote-stream-reconnect.txt",
+        "blob-comparison-fleet54-to-candidate.txt"
+      ]
+    },
+    {
+      "id": "STS-003",
+      "severity": "critical",
+      "surface": "session journal ordering, transport repair, assistant stream",
+      "status": "residual-confirmed-static",
+      "fleet54_classification": "residual; all relevant blobs byte-identical at 973e2052",
+      "rust": "rust/apps/dsh-gpui/src/remote.rs:809-834,894-898; rust/crates/api/session-controller/src/units/u003/session.rs:1081-1118,1308-1315; rust/crates/api/session-controller/src/units/u003/assistant_stream.rs:121-205; rust/crates/api/session-controller/src/units/u003/wire.rs:885-938",
+      "oracle": "packages/api/session-controller/src/client/transport.ts:190-285; packages/api/gateway/src/client/journal-stream.ts:214-335",
+      "defect": "The native transport publishes snapshot/event/assistant frames directly without oracle-equivalent durable duplicate/overlap/gap/cursor validation, bounded page repair, or assistant-revision fencing. wire.rs decodes revision but assistant_stream.rs has no revision use; buffer_older remains a no-op while the object layer forwards older entries into it. STS-002R makes the partial Rebaseline escape ineffective.",
+      "reproduction": [
+        "Drop, duplicate, reorder, or partially overlap one durable websocket event; native appends it without continuity rejection or repair.",
+        "Skip one assistant-stream revision; no transport revision failure occurs.",
+        "Trim older history and scroll upward; entries passed to buffer_older are discarded."
+      ],
+      "evidence": [
+        "excerpts/rust-remote-session-event-stream.txt",
+        "excerpts/rust-assistant-stream-fold.txt",
+        "excerpts/rust-assistant-wire-revisions.txt",
+        "excerpts/rust-session-control-rebaseline.txt",
+        "excerpts/oracle-session-transport-revision-buffer.txt",
+        "negative-positive-grep-evidence.txt"
+      ]
+    },
+    {
+      "id": "STS-004",
+      "severity": "high",
+      "surface": "forwarded remote events / multi-client waterfall behavior",
+      "status": "residual-changed-confirmed-static",
+      "fleet54_classification": "changed materially at 973e2052: waterfall/cancel frames are no longer ignored and user questions can answer; generic/approval dispatch remains absent",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:3388-3458,7078-7083; rust/apps/dsh-gpui/src/questions.rs:47-121; rust/crates/client/ui-core/src/interaction.rs:52-125",
+      "oracle": "packages/api/gateway/src/client/remote-events.ts:72-125,130-260; packages/api/gateway/src/index.ts:630-704",
+      "defect": "The candidate adds parse_remote_event_downlink plus a hardcoded user-questions answerer, so the fleet54 blanket statement that every waterfall is ignored is obsolete. However there is still no oracle-equivalent owner event registry, Agent-context resolution, cancellation-aware generic waterfall dispatch, or listener result validation. Every non-user-questions waterfall\u2014including approval/request\u2014is answered immediately with outcome next at questions.rs:62-70 rather than surfaced for a native decision. The adjacent Rust Web client explicitly handles approval/request, while GPUI has no approval/request implementation under rust/apps/dsh-gpui/src. GPUI therefore cannot answer approval waterfalls and diverges from the oracle whenever it is the client expected to supply that decision.",
+      "reproduction": [
+        "Start the native shell so its owner $events stream connects.",
+        "Trigger a scoped approval/request waterfall for an Agent visible in the native client.",
+        "GPUI routes the invocation to questions/events, determines the event is not user-questions/request, and posts $events/result with outcome next without showing an approval decision.",
+        "With no other answering owner client, the Host waterfall settles as delegated/unanswered instead of receiving a native approval decision."
+      ],
+      "evidence": [
+        "excerpts/rust-main-host-event-listener.txt",
+        "excerpts/rust-questions-waterfall.txt",
+        "excerpts/rust-remote-event-downlink-parser.txt",
+        "excerpts/rust-web-client-approval-question-comparison.txt",
+        "excerpts/oracle-remote-events-waterfall-result.txt",
+        "excerpts/oracle-gateway-waterfall-delivery-settlement.txt",
+        "negative-positive-grep-evidence.txt",
+        "diff-fleet54-to-candidate-main.txt"
+      ]
+    },
+    {
+      "id": "STS-006",
+      "severity": "high",
+      "surface": "terminal stale-client cleanup",
+      "status": "residual-confirmed-static",
+      "fleet54_classification": "residual; u004c/model.rs byte-identical at 973e2052",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:727-766",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:304-345",
+      "defect": "dispose() aborts lifetime/connector/attachment work and returns without awaiting connector, stream iterator, detached stream cleanup, or input-pump quiescence. detach() cancels pieces but does not track or join cleanup, unlike the oracle\u2019s active plus previously detached cleanup await.",
+      "reproduction": [
+        "Mount a terminal and produce slow input/render or detach during output.",
+        "Dispose the view/plugin.",
+        "Native dispose returns after cancellation signals rather than after active and previously detached streams have closed; late work can complete after unload."
+      ],
+      "evidence": [
+        "excerpts/rust-terminal-create-close-dispose.txt",
+        "excerpts/oracle-terminal-close-dispose.txt",
+        "blob-comparison-fleet54-to-candidate.txt"
+      ]
+    },
+    {
+      "id": "STS-007",
+      "severity": "medium",
+      "surface": "terminal input-control broadcast on attachment drop",
+      "status": "residual-confirmed-static",
+      "fleet54_classification": "residual; u004b/terminal.rs byte-identical at 973e2052",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:787-849",
+      "oracle": "packages/api/terminal-controller/src/terminal.ts:93-125",
+      "defect": "Explicit async detach() broadcasts state when controlling input is removed, but TerminalAttachment Drop clears controller without broadcast_state(). Other clients can retain stale writable/controller state because dropping the attachment is part of the public Rust contract.",
+      "reproduction": [
+        "Attach two clients so the newer attachment owns input.",
+        "Drop the controlling TerminalAttachment without awaiting detach().",
+        "Controller is cleared internally but no state frame tells other clients; stale writability/controller state remains visible."
+      ],
+      "evidence": [
+        "excerpts/rust-terminal-attachment-detach-drop.txt",
+        "excerpts/oracle-terminal-attachment-finally.txt",
+        "blob-comparison-fleet54-to-candidate.txt"
+      ]
+    },
+    {
+      "id": "STS-101",
+      "severity": "high",
+      "surface": "model picker catalog/settings synchronization and reconnect generation",
+      "status": "residual-confirmed-static-with-routing-regression-separated",
+      "fleet54_classification": "residual; still residual at 973e2052, with the settings-event routing portion split into new STS-103",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:3401-3408,6814-6897,7085-7124",
+      "oracle": "packages/client/ui-model-selection/src/client/service.ts:43-75; packages/client/ui-model-selection/src/client/catalog.ts:43-115; packages/client/ui-model-selection/src/client/directory.ts:85-150",
+      "defect": "connection/reset still only notifies the goal activation bus. It does not resetGeneration the shared picker catalog or resetConnected/invalidate in-flight selection generations. model_selection_generation changes only when a new selection starts, so a selection RPC from the prior Host/event generation can still clear pending and write success/error state after reconnect. The catalog is not cleared/reloaded as a replacement Host generation boundary either. Exact grep finds no resetConnected/resetGeneration equivalent.",
+      "reproduction": [
+        "Start a native selectModel request.",
+        "Force the owner $events connection replacement/Host reset before it settles; the new ready frame synthesizes connection/reset.",
+        "apply_host_event handles that reset only through goal_activation_bus.notify_reset().",
+        "The old selection generation remains current and its late response writes picker state, contrary to the oracle resetConnected generation fence."
+      ],
+      "evidence": [
+        "excerpts/rust-main-host-event-listener.txt",
+        "excerpts/oracle-model-service-invalidation-reset.txt",
+        "excerpts/oracle-model-catalog-generation.txt",
+        "excerpts/oracle-model-directory-select-reset.txt",
+        "negative-positive-grep-evidence.txt",
+        "diff-fleet54-to-candidate-main.txt"
+      ]
+    },
+    {
+      "id": "STS-102",
+      "severity": "high",
+      "surface": "session/selectModel reasoningEffort wire shape / model selection synchronization",
+      "status": "residual-confirmed-static",
+      "fleet54_classification": "residual; select_model still hand-builds the same null-producing JSON at 973e2052",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:6860-6880; rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:681-707,2114-2131",
+      "oracle": "packages/client/ui-model-selection/src/client/directory.ts:92-106; packages/client/ui-model-selection/src/client/ModelSelect.tsx:426-442; packages/llm/llm/src/index.ts:893-925",
+      "defect": "select_model still emits \"reasoningEffort\": selection.reasoning_effort through serde_json::json!. None therefore serializes as null, while both the oracle and Rust SelectModelRequest contract omit the property when absent. Host reasoning validation treats null as an explicit unsupported effort for non-reasoning models, so provider-default/non-reasoning selection can be rejected or lose dynamic-default semantics.",
+      "reproduction": [
+        "Open the native model picker in a session.",
+        "Pick a model row with no explicit effort, or choose provider default so reasoning_effort is None.",
+        "Observe outbound session/selectModel args: native sends reasoningEffort:null instead of omitting the key.",
+        "The oracle omits the key for the same selection; Host validation can reject the native wire shape for a non-reasoning model."
+      ],
+      "evidence": [
+        "excerpts/rust-main-host-event-listener.txt",
+        "excerpts/rust-select-model-wire-contract.txt",
+        "excerpts/oracle-model-select-effort-omit.txt",
+        "excerpts/oracle-model-directory-select-reset.txt",
+        "excerpts/oracle-llm-reasoning-null-validation.txt",
+        "diff-fleet54-to-candidate-main.txt"
+      ]
+    },
+    {
+      "id": "STS-103",
+      "severity": "high",
+      "surface": "settings/document-updated event routing / model catalog and plugin invalidation",
+      "status": "new-regression-confirmed-static",
+      "fleet54_classification": "new at 973e2052: fleet54 generic spawn_events_stream forwarded every emit; candidate removal/interception makes settings/document-updated unreachable to $events consumers",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:3429-3458,7088-7097,7143-7146,7262-7265",
+      "oracle": "packages/client/ui-model-selection/src/client/service.ts:54-58; packages/client/ui-settings-models/src/client/index.ts:123-139",
+      "defect": "The consolidated host_event_generation intercepts settings/document-updated into a dedicated HostEvent method and does not also forward it as a $events emit. Consequently the $events consumer predicate that explicitly includes settings/document-updated for refresh_model_catalog, and the plugin-manager subagent catalog predicate that includes the same event, are unreachable for that event. The dedicated branch only runs request_settings_describe. Fleet54 had a separate generic stream that republished every emit, including settings/document-updated.",
+      "reproduction": [
+        "Open the native model picker or a plugin/subagent surface whose catalog depends on provider settings.",
+        "Change provider/model settings from another client so the Host emits settings/document-updated.",
+        "GPUI coalesces the frame into the dedicated settings/document-updated method and refreshes only settings describe.",
+        "The $events branch never receives the emit, so refresh_model_catalog and plugin_manager_surface.subagent_catalog_changed do not run; the picker/plugin surfaces remain stale until another invalidation or reconnect."
+      ],
+      "evidence": [
+        "excerpts/rust-main-host-event-listener.txt",
+        "excerpts/fleet54-main-generic-events-stream.txt",
+        "diff-fleet54-to-candidate-main.txt",
+        "excerpts/oracle-settings-models-invalidation.txt",
+        "excerpts/oracle-model-service-invalidation-reset.txt"
+      ]
+    },
+    {
+      "id": "STS-104",
+      "severity": "high",
+      "surface": "live desktop Models settings page multi-client invalidation",
+      "status": "residual-reclassified-confirmed-static",
+      "fleet54_classification": "split out from fleet54 STS-101 rather than double-counted: the live settings page still has no pushed invalidation wiring at 973e2052",
+      "rust": "rust/apps/dsh-gpui/src/models_settings.rs:2434-2565,2788-2812; rust/apps/dsh-gpui/src/main.rs:8860-8879",
+      "oracle": "packages/client/ui-settings-models/src/client/index.ts:58-64,123-139",
+      "defect": "NativeModelsSection loads its provider/settings snapshot when first opened and after its own edits, but neither it nor main.rs subscribes to settings/document-updated, credentials/record-updated, credentials/reference-updated, llm/adapters-updated, or connection/reset to refresh an already loaded Models page. ensure_loaded returns unless status is Idle, so merely revisiting the section does not resynchronize it. The oracle explicitly refreshes an already loaded Models store on all those pushed invalidations/reset.",
+      "reproduction": [
+        "Open Settings \u2192 Models in GPUI and let the provider snapshot load.",
+        "From another client, change a provider credential or provider settings document (or reconnect the Host).",
+        "Keep or revisit the GPUI Models section without making a local edit.",
+        "Its status remains Ready, so ensure_loaded/load does not fetch the changed snapshot; stale rows/credentials/provider state remain visible."
+      ],
+      "evidence": [
+        "excerpts/rust-models-settings-loading.txt",
+        "excerpts/rust-main-host-event-listener.txt",
+        "excerpts/oracle-settings-models-invalidation.txt",
+        "blob-comparison-fleet54-to-candidate.txt"
+      ]
+    },
+    {
+      "id": "STS-105",
+      "severity": "high",
+      "surface": "timed user-question foreground claim / event synchronization",
+      "status": "new-in-candidate-feature-confirmed-static",
+      "fleet54_classification": "new surface at 973e2052 (questions.rs did not exist at fleet54)",
+      "rust": "rust/apps/dsh-gpui/src/questions.rs:52-90; rust/apps/dsh-gpui/src/main.rs:3388-3458",
+      "oracle": "packages/client/ui-user-questions/src/client/index.ts:213-281; packages/interaction/user-questions/src/types.ts:147-169",
+      "defect": "The new GPUI user-question answerer reads event.request[\"callId\"] even though the wire contract places the tool identity at request.wait.callId, ignores wait.timed entirely, and never opens userQuestions/attachWait. It creates the waterfall with no Host-computed deadline or cancellation lifetime and forces dismissal to Cancel. For timed ask_user_question calls the Host countdown therefore continues as if no answer UI holds the wait, the card is keyed/dismissed as a non-tool question, and reconnect/cancellation behavior cannot match the oracle. Exact grep finds no attachWait/attach_wait use anywhere under rust/apps/dsh-gpui/src, while the adjacent Rust Web client implements userQuestions/attachWait.",
+      "reproduction": [
+        "Trigger a timed ask_user_question in a session visible to the native GPUI client.",
+        "Observe the forwarded waterfall request carries wait.callId and wait.timed.",
+        "GPUI looks only at top-level request[\"callId\"], receives None, never calls userQuestions/attachWait, and starts a local waterfall without the Host remaining deadline.",
+        "The Host timed wait continues counting down as unclaimed; the native card can expire or lose synchronized cancellation/delegation state even while the user is answering."
+      ],
+      "evidence": [
+        "excerpts/rust-questions-waterfall.txt",
+        "excerpts/oracle-user-questions-wait-claim.txt",
+        "excerpts/oracle-user-questions-wait-contract.txt",
+        "excerpts/rust-web-client-approval-question-comparison.txt",
+        "negative-positive-grep-evidence.txt"
+      ]
+    }
+  ],
+  "fixed_or_passing_overlap": [
+    {
+      "id": "STS-005",
+      "severity": "high",
+      "surface": "terminal close/create ordering",
+      "status": "fixed-still-passing-static",
+      "fleet54_classification": "fixed and still fixed because u004c/model.rs is byte-identical at 973e2052",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:692-725",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:304-320",
+      "evidence": [
+        "excerpts/rust-terminal-create-close-dispose.txt",
+        "excerpts/oracle-terminal-close-dispose.txt",
+        "blob-comparison-fleet54-to-candidate.txt"
+      ],
+      "note": "close() joins operation_lock before remote.close, matching oracle await-this-creation ordering."
+    }
+  ],
+  "runtime": {
+    "mode": "static-only; runtime lock blocked",
+    "binary_built_at": "",
+    "manifest_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "reason": "/tmp/dsh55-runtime-lock was occupied by another fleet55 lane at acquisition attempt; lock was not stolen. No dsh/dsh-gui/app process was launched. Exact-source static mismatches are decisive. Manifest sha256/size/mtime verification is recorded in freshness.json.",
+    "launch_time": "",
+    "screenshot_time": ""
+  },
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rust_checkout": "/Users/devin/repos/deepseek-harness-gpui (read-only git show at exact commit)",
+  "artifacts": {
+    "matrix": "pass-fail-matrix.json",
+    "evidence": "evidence.md",
+    "freshness": "freshness.json",
+    "negative_positive_grep": "negative-positive-grep-evidence.txt",
+    "source_hashes": "source-object-hashes.json",
+    "diff": "diff-fleet54-to-candidate-main.txt",
+    "blob_comparison": "blob-comparison-fleet54-to-candidate.txt",
+    "commands": "commands.txt",
+    "runtime_lock": "runtime-lock-observations.log"
+  },
+  "scope_note": "Settings document resynchronization, model-picker reconnect generations, live desktop Models settings, forwarded remote events, and terminal stale-client behavior are in scope. Settings effect-row optimistic write/revision defects remain owned by settings-chat-effects-popovers.",
+  "fleet54_comparison": "remote/session/terminal/models-host/u142b blobs are byte-identical between fleet54 4e9cc501 and candidate 973e2052. main.rs and models_settings.rs changed; questions.rs is new. The candidate materially improves user-question waterfall handling but introduces the settings/document-updated routing regression and does not close the reconnect, journal, terminal, model-generation, settings-page invalidation, or reasoningEffort wire-shape defects.",
+  "count_note": "All eight fleet54 defect entries remain active; STS-101 is split into STS-101 (picker generation) and STS-104 (live Models settings invalidation), STS-103 is a new candidate routing regression, and STS-105 is a new timed user-question claim defect in the candidate feature, yielding 11 current defect entries.",
+  "summary": "FAIL: exact-candidate static validation confirms 11 defects. Session follow/restart/journal synchronization, terminal stale cleanup/control broadcast, model reconnect generation, reasoningEffort null wire shape, approval/generic waterfalls, live Models settings invalidation, and timed user-question claims remain defective; candidate newly routes settings/document-updated away from $events consumers. User-question waterfalls are partially implemented, so fleet54 STS-004 is changed rather than copied unchanged. Terminal close/create ordering remains fixed. Runtime was not launched because the fleet55 lock was occupied; manifest binary hashes match the exact candidate.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-terminal-settings-residual",
+  "binary_built_at": ""
+}

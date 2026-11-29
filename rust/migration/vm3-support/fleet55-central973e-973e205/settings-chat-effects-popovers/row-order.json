@@ -1,0 +1,169 @@
+{
+ "generated_at": "2026-11-29T12:24:22Z",
+ "candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+ "method": "exact immutable source inspection; line anchors are construction/insertion points in rust/apps/dsh-gpui/src/main.rs at candidate",
+ "oracle_slot_order": [
+  {
+   "id": "permission",
+   "order": -20,
+   "oracle_ref": "packages/client/ui-permission-presets/src/client/index.ts:171-172"
+  },
+  {
+   "id": "language",
+   "order": 0,
+   "oracle_ref": "packages/client/locale/src/client/index.ts:624-625"
+  },
+  {
+   "id": "appearance",
+   "order": 10,
+   "oracle_ref": "packages/client/ui-theme/src/client/index.ts:632-642"
+  },
+  {
+   "id": "font-size",
+   "order": 11,
+   "oracle_ref": "packages/client/ui-theme/src/client/index.ts:632-642"
+  },
+  {
+   "id": "transcript-view",
+   "order": 12,
+   "oracle_ref": "packages/client/ui-chat/src/client/apply.ts:212-225"
+  },
+  {
+   "id": "developer-tools",
+   "order": 15,
+   "oracle_ref": "packages/client/ui-settings-general/src/client/index.ts:87"
+  },
+  {
+   "id": "shortcuts",
+   "order": 16,
+   "oracle_ref": "packages/client/ui-shortcuts/src/client/index.ts:43"
+  },
+  {
+   "id": "link-opening",
+   "order": 17,
+   "oracle_ref": "packages/client/ui-chat/src/client/apply.ts:174-188"
+  },
+  {
+   "id": "composer-enter",
+   "order": 20,
+   "oracle_ref": "packages/client/ui-conversation/src/client/apply.ts:197-198"
+  },
+  {
+   "id": "performance-usage",
+   "order": 30,
+   "oracle_ref": "packages/client/ui-chat/src/client/apply.ts:201-210"
+  },
+  {
+   "id": "action-cards",
+   "order": 40,
+   "oracle_ref": "packages/client/ui-action-cards/src/client/mount.ts:60"
+  },
+  {
+   "id": "session-log-deepseek",
+   "order": 90,
+   "oracle_ref": "packages/client/ui-settings-session-log/src/client/index.ts:36-37"
+  },
+  {
+   "id": "desktop-update-channel",
+   "order": 95,
+   "oracle_ref": "packages/client/ui-settings-general/src/client/index.ts:115"
+  },
+  {
+   "id": "current-version",
+   "order": 100,
+   "oracle_ref": "packages/client/ui-settings-general/src/client/index.ts:103"
+  }
+ ],
+ "candidate_groups": [
+  {
+   "group_key": "general.group.general",
+   "insertion_line": 18006,
+   "rows": [
+    {
+     "id": "language",
+     "anchor": 17902
+    },
+    {
+     "id": "appearance",
+     "anchor": 18004
+    },
+    {
+     "id": "font-settings",
+     "anchor": 18005
+    }
+   ]
+  },
+  {
+   "group_key": "general.group.display",
+   "insertion_line": 18175,
+   "rows": [
+    {
+     "id": "permission",
+     "anchor": 17861
+    },
+    {
+     "id": "transcript-view",
+     "anchor": 18007
+    },
+    {
+     "id": "action-cards",
+     "anchor": 18148,
+     "conditional": "settings_served contains action-cards"
+    },
+    {
+     "id": "developer-tools",
+     "anchor": 18177
+    },
+    {
+     "id": "performance-usage",
+     "anchor": 18177
+    }
+   ]
+  },
+  {
+   "group_key": "general.group.interaction",
+   "insertion_line": 18179,
+   "rows": [
+    {
+     "id": "composer-enter",
+     "anchor": 18066
+    },
+    {
+     "id": "link-opening",
+     "anchor": 18081
+    },
+    {
+     "id": "shortcuts",
+     "anchor": 18104
+    }
+   ]
+  },
+  {
+   "group_key": "general.group.data",
+   "insertion_line": 18182,
+   "rows": [
+    {
+     "id": "session-log-deepseek",
+     "anchor": 18185,
+     "conditional": "settings_served contains session-log-deepseek"
+    }
+   ]
+  },
+  {
+   "group_key": "general.group.updates",
+   "insertion_line": 18229,
+   "rows": [
+    {
+     "id": "desktop-update-channel",
+     "anchor": 18216
+    },
+    {
+     "id": "current-version",
+     "anchor": 18225
+    }
+   ]
+  }
+ ],
+ "status": "fail",
+ "failure": "Candidate inserts five rust-only group headings and visual order diverges from oracle slots: language/appearance/font precede permission; action-cards precedes developer-tools/performance; composer-enter precedes link-opening and shortcuts; permission/transcript/action-cards are grouped separately from oracle ordering."
+}

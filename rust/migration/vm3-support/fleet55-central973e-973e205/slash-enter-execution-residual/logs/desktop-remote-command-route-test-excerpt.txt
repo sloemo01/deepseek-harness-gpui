@@ -1,0 +1,116 @@
+  1740	                    .unwrap(),
+  1741	            )
+  1742	            .await
+  1743	            .unwrap();
+  1744	        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+  1745	
+  1746	        let agents = unary(state.clone(), "agentPresets/list", json!({})).await;
+  1747	        assert_eq!(
+  1748	            agents["result"]["ok"], true,
+  1749	            "agentPresets/list failed: {agents}"
+  1750	        );
+  1751	        assert_eq!(agents["result"]["value"]["presets"], json!([]));
+  1752	
+  1753	        let read_missing = unary(
+  1754	            state.clone(),
+  1755	            "agentPresets/read",
+  1756	            json!({"agentPreset":"missing-preset"}),
+  1757	        )
+  1758	        .await;
+  1759	        assert_eq!(read_missing["result"]["ok"], false);
+  1760	        assert_eq!(
+  1761	            read_missing["result"]["error"]["code"], "agent-preset/not-found",
+  1762	            "agentPresets/read routes the registry's structured failure: {read_missing}"
+  1763	        );
+  1764	
+  1765	        let catalog = unary(state.clone(), "permissionPresets/catalog", json!({})).await;
+  1766	        assert_eq!(
+  1767	            catalog["result"]["ok"], true,
+  1768	            "permissionPresets/catalog failed: {catalog}"
+  1769	        );
+  1770	        assert_eq!(catalog["result"]["value"]["defaultPreset"], "read-only");
+  1771	        let values = catalog["result"]["value"]["options"]
+  1772	            .as_array()
+  1773	            .expect("catalog options")
+  1774	            .iter()
+  1775	            .map(|option| option["value"].as_str().unwrap().to_owned())
+  1776	            .collect::<Vec<_>>();
+  1777	        assert_eq!(
+  1778	            values,
+  1779	            ["read-only", "workspace-write", "danger-full-access"]
+  1780	        );
+  1781	        assert_eq!(
+  1782	            catalog["result"]["value"]["defaultOptions"],
+  1783	            catalog["result"]["value"]["options"]
+  1784	        );
+  1785	
+  1786	        let created = unary(
+  1787	            state.clone(),
+  1788	            "session/create",
+  1789	            json!({"request":{"cwd":root.path()}}),
+  1790	        )
+  1791	        .await;
+  1792	        let id = created["result"]["value"]["sessionId"].as_str()
+  1793	            .unwrap_or_else(|| panic!("session/create failed: {created}"));
+  1794	        let request = json!({"request":{"sessionId":id}});
+  1795	        let initial = unary(state.clone(), "session/projections", request.clone()).await;
+  1796	        assert_eq!(initial["result"]["value"]["values"]["permissions"]["currentValue"], "read-only", "{initial}");
+  1797	        let commands = unary(state.clone(), "commands/list", json!({"agentId":id})).await;
+  1798	        assert!(commands["result"]["value"].as_array().unwrap().iter()
+  1799	            .any(|command| command["name"] == "permission"), "{commands}");
+  1800	        let switched = unary(
+  1801	            state.clone(),
+  1802	            "commands/execute",
+  1803	            json!({"agentId":id,"line":"/permission workspace-write","submittedAttachments":[]}),
+  1804	        )
+  1805	        .await;
+  1806	        assert_eq!(switched["result"]["value"]["result"]["kind"], "success", "{switched}");
+  1807	        let updated = unary(state, "session/projections", request).await;
+  1808	        assert_eq!(updated["result"]["value"]["values"]["permissions"]["currentValue"], "workspace-write", "{updated}");
+  1809	    }
+  1810	
+  1811	    #[tokio::test]
+  1812	    async fn desktop_remote_catalog_endpoints_expose_production_provider_models() {
+  1813	        use dsh_boot_app_boot::units::u093a::register_core_factories;
+  1814	        use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+  1815	        use dsh_vendor_loader::units::u101b::activate;
+  1816	
+  1817	        let mut registry = dsh_vendor_loader::units::u101b::Registry::default();
+  1818	        register_core_factories(&mut registry);
+  1819	        let boot = activate(
+  1820	            vec![
+  1821	                json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+  1822	                json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+  1823	                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
+  1824	                json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+  1825	                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"NVIDIA_NIM_API_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
+  1826	                json!({"id":"agent-default-model","name":"@deepseek-ai/dsh-agent-default-model","config":{"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"}}),
+  1827	            ],
+  1828	            &registry,
+  1829	            Arc::new(DisabledJsBridge::default()),
+  1830	            EvalScope::default(),
+  1831	            &[
+  1832	                "llm".into(),
+  1833	                "deepseek-auth".into(),
+  1834	                "llm-deepseek".into(),
+  1835	                "llm-deepseek-account".into(),
+  1836	                "llm-pi-ai".into(),
+  1837	                "agent-default-model".into(),
+  1838	            ],
+  1839	        )
+  1840	        .await
+  1841	        .expect("production llm provider chain activates");
+  1842	        let llm = boot
+  1843	            .runtime
+  1844	            .get::<LlmRuntime>("llm")
+  1845	            .expect("llm runtime is mounted");
+  1846	        let default_model = boot
+  1847	            .runtime
+  1848	            .get::<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>(
+  1849	                "agentDefaultModel",
+  1850	            );
+  1851	
+  1852	        let root = tempfile::tempdir().unwrap();
+  1853	        let mut router = RpcRouter::new(Arc::new(Admit));
+  1854	        let gateway = install_desktop_remote(
+  1855	            &mut router,

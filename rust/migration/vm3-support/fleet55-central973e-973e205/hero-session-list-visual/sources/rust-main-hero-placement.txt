@@ -1,0 +1,89 @@
+ 19664	                                    div()
+ 19665	                                        .flex()
+ 19666	                                        .items_center()
+ 19667	                                        .gap(px(conv::HERO_TITLE_GAP))
+ 19668	                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+ 19669	                                        .child(
+ 19670	                                            div()
+ 19671	                                                .mt(px(2.0))
+ 19672	                                                .pt(px(1.0))
+ 19673	                                                .px(px(7.0))
+ 19674	                                                .border(px(0.5))
+ 19675	                                                .border_color(p.alias_interactive_bg_hover)
+ 19676	                                                .rounded(px(radius::PILL))
+ 19677	                                                .bg(p.alias_state_business_tertiary)
+ 19678	                                                .text_color(p.alias_label_primary_bluish)
+ 19679	                                                .font_family(typography.code_family.clone())
+ 19680	                                                .text_size(px(12.0))
+ 19681	                                                .line_height(px(18.0))
+ 19682	                                                .font_weight(FontWeight::MEDIUM)
+ 19683	                                                .whitespace_nowrap()
+ 19684	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+ 19685	                                        ),
+ 19686	                                ),
+ 19687	                        )
+ 19688	                        .child(
+ 19689	                            div()
+ 19690	                                .relative()
+ 19691	                                .flex()
+ 19692	                                .items_center()
+ 19693	                                .gap(px(2.0))
+ 19694	                                .w_full()
+ 19695	                                .mt(px(4.0))
+ 19696	                                .pl(px(20.0))
+ 19697	                                .pr(px(16.0))
+ 19698	                                .child(workspace_chip)
+ 19699	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+ 19700	                                    row.child(
+ 19701	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+ 19702	                                    )
+ 19703	                                }),
+ 19704	                        )
+ 19705	                        .child(self.agent_preset_seat.clone())
+ 19706	                        .child({
+ 19707	                            let shell = cx.weak_entity();
+ 19708	                            div()
+ 19709	                                .size_full()
+ 19710	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+ 19711	                                    style.bg(gpui::blue().opacity(0.08))
+ 19712	                                })
+ 19713	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+ 19714	                                    let paths = paths.paths().to_vec();
+ 19715	                                    let _ = shell.update(cx, |this, cx| {
+ 19716	                                        this.intake_composer_paths(&paths, cx);
+ 19717	                                    });
+ 19718	                                })
+ 19719	                                .child(self.composer(true, column, &snapshot, window, cx))
+ 19720	                        }),
+ 19721	                )
+ 19722	                .into_any_element()
+ 19723	        } else if self.session_view == NativeSessionView::Trajectory {
+ 19724	            div()
+ 19725	                .flex()
+ 19726	                .flex_1()
+ 19727	                .min_h_0()
+ 19728	                .min_w_0()
+ 19729	                .child(self.trajectory_table.clone())
+ 19730	                .into_any_element()
+ 19731	        } else {
+ 19732	            let width = conv::chat_content_width(column);
+ 19733	            let mut terminal_rows =
+ 19734	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+ 19735	            for row in &mut terminal_rows {
+ 19736	                if let Row::TurnStatus { seq, .. } = row {
+ 19737	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+ 19738	                }
+ 19739	            }
+ 19740	            let browser_rows = browser_rows_tail_within(
+ 19741	                &snapshot,
+ 19742	                chat_language,
+ 19743	                self.transcript_limits.max_item_bytes,
+ 19744	                self.transcript_limits.max_items,
+ 19745	                self.transcript_limits.max_bytes,
+ 19746	            );
+ 19747	            let mut base_rows = browser_rows;
+ 19748	            base_rows.extend(terminal_rows);
+ 19749	            base_rows.sort_by_key(Row::seq);
+ 19750	            if !turn_statuses.is_empty() {
+ 19751	                let session = compaction_session
+ 19752	                    .as_ref()

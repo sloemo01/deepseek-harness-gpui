@@ -1,0 +1,90 @@
+{
+  "after_scroll": {
+    "detected": false
+  },
+  "screenshot_metrics": {
+    "04-settled-preview-modal.png": {
+      "exists": true,
+      "file": "screenshots/04-settled-preview-modal.png",
+      "height": 820,
+      "mask_exact_fraction": 0.0,
+      "modal_presence_mask_heuristic": false,
+      "primary_fill_exact_fraction": 0.0015,
+      "white_exact_fraction": 0.71369,
+      "width": 1280
+    },
+    "05-after-escape.png": {
+      "exists": true,
+      "file": "screenshots/05-after-escape.png",
+      "height": 820,
+      "mask_exact_fraction": 0.0,
+      "modal_presence_mask_heuristic": false,
+      "primary_fill_exact_fraction": 0.0015,
+      "white_exact_fraction": 0.71369,
+      "width": 1280
+    },
+    "06-after-backdrop-click.png": {
+      "exists": true,
+      "file": "screenshots/06-after-backdrop-click.png",
+      "height": 820,
+      "mask_exact_fraction": 0.0,
+      "modal_presence_mask_heuristic": false,
+      "primary_fill_exact_fraction": 0.0015,
+      "white_exact_fraction": 0.71371,
+      "width": 1280
+    },
+    "07-after-tab.png": {
+      "exists": true,
+      "file": "screenshots/07-after-tab.png",
+      "height": 820,
+      "mask_exact_fraction": 0.0,
+      "modal_presence_mask_heuristic": false,
+      "primary_fill_exact_fraction": 0.0015,
+      "white_exact_fraction": 0.71371,
+      "width": 1280
+    },
+    "08-after-enter.png": {
+      "exists": true,
+      "file": "screenshots/08-after-enter.png",
+      "height": 820,
+      "mask_exact_fraction": 0.0,
+      "modal_presence_mask_heuristic": false,
+      "primary_fill_exact_fraction": 0.0015,
+      "white_exact_fraction": 0.71371,
+      "width": 1280
+    },
+    "09-after-modal-scroll.png": {
+      "exists": true,
+      "file": "screenshots/09-after-modal-scroll.png",
+      "height": 820,
+      "mask_exact_fraction": 0.0,
+      "modal_presence_mask_heuristic": false,
+      "primary_fill_exact_fraction": 0.0015,
+      "white_exact_fraction": 0.71369,
+      "width": 1280
+    },
+    "10-after-continue-click.png": {
+      "exists": true,
+      "file": "screenshots/10-after-continue-click.png",
+      "height": 820,
+      "mask_exact_fraction": 0.0,
+      "modal_presence_mask_heuristic": false,
+      "primary_fill_exact_fraction": 0.0015,
+      "white_exact_fraction": 0.71371,
+      "width": 1280
+    },
+    "11-after-composer-probe.png": {
+      "exists": true,
+      "file": "screenshots/11-after-composer-probe.png",
+      "height": 820,
+      "mask_exact_fraction": 0.0,
+      "modal_presence_mask_heuristic": false,
+      "primary_fill_exact_fraction": 0.0015,
+      "white_exact_fraction": 0.71116,
+      "width": 1280
+    }
+  },
+  "settled": {
+    "detected": false
+  }
+}

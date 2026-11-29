@@ -1,0 +1,26 @@
+18878	            None
+18879	        };
+18880	        let facts = InputBarFacts {
+18881	            live_input: session_present,
+18882	            live_keyboard: session_present,
+18883	            live_actions: session_present,
+18884	            draft: draft.clone(),
+18885	            draft_rev: 0,
+18886	            attachment_count: composer_attachment_count,
+18887	            queue_len,
+18888	            phase: if self.composer_submitting {
+18889	                InputPhase::Sending
+18890	            } else if command_claim.is_some() {
+18891	                InputPhase::Claimed
+18892	            } else {
+18893	                InputPhase::Plain
+18894	            },
+18895	            claim: command_claim,
+18896	            inert: !session_present,
+18897	            blocked: false,
+18898	            removed,
+18899	            running,
+18900	            retryable_failure,
+18901	            retry_available: false,
+18902	            pending_human_input,
+18903	            history_open: open_state == Some(api::OpenState::Open),

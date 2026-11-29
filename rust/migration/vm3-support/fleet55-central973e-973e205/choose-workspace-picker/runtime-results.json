@@ -1,0 +1,175 @@
+{
+  "binaries": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T12:16:25.071842+00:00",
+      "mtime_epoch": 1795954585.0718417,
+      "path": "/Users/devin/dsh-fleet55-runtime/dsh",
+      "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+      "sha256_matches": true,
+      "size": 60532864
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T12:16:25.150272+00:00",
+      "mtime_epoch": 1795954585.150272,
+      "path": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+      "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+      "sha256_matches": true,
+      "size": 60422256
+    }
+  },
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "exact_payload_node_modules_symlinked": "/Users/devin/.dsh/legacy-plugin-payload/0fbfbaab0731e7a9442e6a3a/node_modules",
+  "finished_utc": "2026-11-29T12:32:03.464372Z",
+  "interpreted_at": "2026-11-29T12:36:38.297362+00:00",
+  "launch_timestamp": "2026-11-29T12:31:37.259850Z",
+  "manifest_candidate_matches": true,
+  "payload_cache_symlinked": true,
+  "runtime_interpretation": "Runtime confirms the picker opens from the chip, hover fill is missing, outside click does not close it, the search placeholder is absent, and the composer later-sibling occludes the workspace rows while the plus footer remains visible. The seed auto-created a session in the first workspace, so composer-inert and filtered-row steps are not valid oracle reproductions; all keyboard/search/plus semantic failures are proven by exact source rather than inferred from those ambiguous frames.",
+  "runtime_matrix": [
+    {
+      "check": "hero-chip-opens-picker",
+      "evidence": "click at logged coordinate (672,520) produced 03-picker-open-click.png / 03z-picker-open.png",
+      "result": "pass"
+    },
+    {
+      "check": "workspace-chip-hover-fill",
+      "evidence": "02-chip-hover.png shows no hover fill; open state in 03z-picker-open.png does fill the chip",
+      "result": "fail-confirmed"
+    },
+    {
+      "check": "outside-click-closes-picker",
+      "evidence": "04-after-outside-click.png sha256 fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47 is byte-identical to 03z-picker-open.png after click at (1210,862)",
+      "result": "fail-confirmed"
+    },
+    {
+      "check": "picker-row-layering/placement",
+      "evidence": "03z-picker-open.png shows search/header and Add workspace footer but the later composer sibling occludes the row area",
+      "result": "fail-confirmed"
+    },
+    {
+      "check": "search-placeholder-visible",
+      "evidence": "03z-picker-open.png shows an empty search box with only the magnifier icon; no Search workspaces placeholder",
+      "result": "fail-confirmed"
+    },
+    {
+      "check": "plus-action-visible",
+      "evidence": "Add workspace... plus footer is visible in 03z-picker-open.png; activation busy/error semantics are static-source failures",
+      "result": "pass-visual-only"
+    },
+    {
+      "check": "row-keyboard-and-search-contract",
+      "evidence": "Rows were occluded and the composer retained focus in this seeded live-session posture; 08/09 and 12/13 screenshot pairs are byte-identical, consistent with the static initial-focus/search-keyboard failures but not isolating row-focused Escape. Exact-source evidence remains decisive.",
+      "result": "inconclusive-runtime"
+    },
+    {
+      "check": "composer-capsule-inert-trigger",
+      "evidence": "The launched app auto-created a blank New Session inside the first seeded Shared workspace, so the composer was live/editable rather than inert; screenshots 06/07 show caret focus, not the missing-owner posture required for this oracle comparison",
+      "result": "not-applicable-this-seed"
+    },
+    {
+      "check": "filtered-row-click",
+      "evidence": "Because rows are occluded by the composer and the search setup was invalidated by the still-open picker, the final click cannot distinguish row activation from composer focus",
+      "result": "inconclusive-runtime"
+    }
+  ],
+  "runtime_status": "completed",
+  "screenshots": [],
+  "seed_events": [
+    {
+      "runId": "3b073626-9b7c-435e-a5b9-5be167e786d6",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:51861"
+    }
+  ],
+  "seed_rpc": {
+    "session/create blank": {
+      "skipped": "blank hero left sessionless/inert"
+    },
+    "workspace/create alpha": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T12:31:37.002Z",
+            "path": "/private/tmp/dsh55-choose-workspace-picker-runtime/workspaces/alpha",
+            "sessionIds": [],
+            "title": "alpha",
+            "updatedAt": "2026-11-29T12:31:37.002Z",
+            "workspaceId": "121adfef-ac86-4e25-a445-8048903a6574"
+          }
+        }
+      },
+      "rpcId": "seed-alpha",
+      "type": "server-response"
+    },
+    "workspace/create beta": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T12:31:37.011Z",
+            "path": "/private/tmp/dsh55-choose-workspace-picker-runtime/workspaces/beta",
+            "sessionIds": [],
+            "title": "beta",
+            "updatedAt": "2026-11-29T12:31:37.011Z",
+            "workspaceId": "2ae8e5b3-32e8-410e-9b74-06a0d0ac8814"
+          }
+        }
+      },
+      "rpcId": "seed-beta",
+      "type": "server-response"
+    },
+    "workspace/create one/Shared": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T12:31:37.016Z",
+            "path": "/private/tmp/dsh55-choose-workspace-picker-runtime/workspaces/one/Shared",
+            "sessionIds": [],
+            "title": "Shared",
+            "updatedAt": "2026-11-29T12:31:37.016Z",
+            "workspaceId": "3aa0f7ac-8b07-4050-9c88-bdc89fedf518"
+          }
+        }
+      },
+      "rpcId": "seed-one-Shared",
+      "type": "server-response"
+    },
+    "workspace/create two/Shared": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T12:31:37.024Z",
+            "path": "/private/tmp/dsh55-choose-workspace-picker-runtime/workspaces/two/Shared",
+            "sessionIds": [],
+            "title": "Shared",
+            "updatedAt": "2026-11-29T12:31:37.024Z",
+            "workspaceId": "db29cdb7-2152-47ed-8056-958c9d0934ac"
+          }
+        }
+      },
+      "rpcId": "seed-two-Shared",
+      "type": "server-response"
+    }
+  },
+  "seed_status": "ok",
+  "seed_url": "http://127.0.0.1:51861",
+  "started_utc": "2026-11-29T12:29:29.978904Z",
+  "steps": {
+    "completed_interactions": true,
+    "exit_after_quit": 0,
+    "process_poll_after_10s": null
+  },
+  "temp_removed": true,
+  "window_metrics_note": "The driver did not record metrics separately, but every click coordinate is logged; screenshots are full-screen or window-relative crops."
+}

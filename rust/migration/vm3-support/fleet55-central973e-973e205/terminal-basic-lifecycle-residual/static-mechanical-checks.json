@@ -1,0 +1,236 @@
+{
+  "generated_at": "2026-11-29T12:21:29.701620Z",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "checks": {
+    "shell_discovery_btreemap_sorted": {
+      "btree_lines": [
+        129
+      ],
+      "into_values_lines": [
+        139
+      ],
+      "defect_present": true
+    },
+    "drop_release_broadcast_absent": {
+      "impl_drop_lines": [
+        835
+      ],
+      "broadcast_count": 8,
+      "drop_body": "impl Drop for TerminalAttachment {\n    fn drop(&mut self) {\n        self.cancellation.abort(\"Terminal attachment dropped\");\n        self.follower.close();\n        let mut state = self\n            .terminal\n            .state\n            .lock()\n            .expect(\"browser terminal state poisoned\");\n        state.followers.remove(&self.id);\n        if state.controller == Some(self.id) {\n            state.controller = None;\n        }\n    }",
+      "defect_present": true
+    },
+    "host_hashmap_order": {
+      "hashmap_member_lines": [
+        140
+      ],
+      "list_values_lines": [
+        440,
+        454,
+        757,
+        767,
+        774,
+        1346,
+        1354
+      ],
+      "defect_present": true
+    },
+    "capacity_atomicity": {
+      "require_capacity_call_lines": [
+        391,
+        428
+      ],
+      "pending_insert_lines": [
+        197,
+        200,
+        205,
+        598,
+        754,
+        881,
+        1013
+      ],
+      "allocation_lock_decl_lines": [
+        144,
+        156,
+        379
+      ],
+      "defect_present": true,
+      "manual_exact_excerpt_review": "controller.rs:428 require_capacity precedes controlled scan and pending publication at 471-478; allocation_lock exists but does not cover this composite check-plus-reservation."
+    },
+    "watch_listener_cleanup_absent": {
+      "watch_push_lines": [
+        661
+      ],
+      "watch_cancel_lines": [
+        683,
+        1501
+      ],
+      "roster_remove_in_watch": true,
+      "defect_present": true,
+      "manual_exact_excerpt_review": "controller.rs:656-661 pushes listener into roster; spawned loop at 664-686 exits on cancellation/send failure with no removal/finally path."
+    },
+    "client_retry_cached_failure": {
+      "inventory_read_false_lines": [
+        226
+      ],
+      "retry_lines": [
+        188
+      ],
+      "inventory_failed_return_lines": [
+        75
+      ],
+      "defect_present": true
+    },
+    "fresh_startup_coalescing_absent": {
+      "client_spawn_refresh_lines": [
+        157,
+        159,
+        451,
+        454
+      ],
+      "model_creation_future_lines": [
+        224,
+        307,
+        706,
+        708,
+        709
+      ],
+      "model_loading_future_lines": [],
+      "operation_lock_lines": [
+        124,
+        158,
+        190,
+        709
+      ],
+      "defect_present": true
+    },
+    "dispose_quiescence_absent": {
+      "dispose_lines": [
+        728
+      ],
+      "detached_occurrences": [
+        397,
+        741,
+        759
+      ],
+      "defect_present": true
+    },
+    "ended_replacement_absent": {
+      "terminal_new_ended_lines": [
+        15879
+      ],
+      "open_terminal_none_lines": [
+        15890,
+        16463,
+        16539
+      ],
+      "uuid_new_lines": [
+        3358,
+        3742,
+        13143,
+        13605,
+        13909,
+        14190
+      ],
+      "replace_tab_lines": [],
+      "defect_present": true
+    },
+    "missing_terminal_state_absent": {
+      "missingTerminal_count": 0,
+      "terminal_new_missing_count": 0,
+      "terminal_body_view_count": 0,
+      "defect_present": true
+    },
+    "agent_roster_bypasses_unmount": {
+      "close_key_lines": [
+        14174
+      ],
+      "presentation_remove_lines": [
+        4570,
+        5173,
+        6196,
+        13616,
+        13734,
+        13795,
+        13800,
+        14176,
+        14306,
+        15423
+      ],
+      "unmount_refs_main": [
+        5174,
+        9194,
+        13798
+      ],
+      "presentation_unmount_lines_terminal_rs": [
+        262
+      ],
+      "defect_present": true,
+      "manual_exact_excerpt_review": "main.rs:14172-14179 closes layout and removes view/presentation/scroll maps directly; no close service or TerminalPresentation::unmount invocation occurs in main.rs."
+    },
+    "keyboard_xterm_parity_absent": {
+      "terminal_key_lines": [
+        14047
+      ],
+      "evaluate_terminal_key_count": 0,
+      "terminal_paste_data_count": 0,
+      "shift_tab_present": false,
+      "defect_present": true
+    },
+    "selection_copy_absent": {
+      "terminal_selection_text_count": 0,
+      "terminal_cell_in_selection_count": 0,
+      "terminal_word_selection_count": 0,
+      "mouse_down_lines": [
+        12578,
+        12632,
+        12697,
+        12903,
+        14518,
+        14548,
+        14603,
+        14774,
+        15166,
+        15262,
+        15278,
+        15345,
+        15548,
+        15567,
+        15638,
+        15642,
+        15958,
+        16332,
+        16591,
+        17915,
+        17974,
+        19189,
+        20655,
+        20820
+      ],
+      "defect_present": true
+    },
+    "close_ordering_fixed": {
+      "close_operation_lock_lines": [],
+      "remote_close_lines": [
+        710
+      ],
+      "pass": true
+    },
+    "single_cursor_pass": {
+      "cursor_fill_lines": [
+        15915,
+        15980
+      ],
+      "pass": true
+    },
+    "detach_after_loop": {
+      "backend_detach_lines": [
+        3681
+      ],
+      "stream_close_cancel_lines": [
+        456,
+        459
+      ],
+      "defect_contributes": true
+    }
+  }
+}

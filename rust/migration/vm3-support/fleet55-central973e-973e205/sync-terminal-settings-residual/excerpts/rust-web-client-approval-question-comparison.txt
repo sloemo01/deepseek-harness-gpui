@@ -1,0 +1,130 @@
+# exact candidate adjacent Rust Web client comparison 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs
+# lines 3394-3424 and 3515-3544
+
+# lines 3394-3424
+  3394	fn accept_remote_event_invocation(
+  3395	    state: ShellState,
+  3396	    invocation: dsh_client_ui_core::interaction::RemoteEventInvocation,
+  3397	) {
+  3398	    match invocation.event.as_str() {
+  3399	        "approval/request" => {
+  3400	            let Some(request) = parse_approval_request(&invocation.request) else {
+  3401	                return;
+  3402	            };
+  3403	            upsert_pending_interaction(
+  3404	                state,
+  3405	                BrowserPendingInteraction::Approval(BrowserApprovalInteraction {
+  3406	                    key: interaction_key(
+  3407	                        "approval",
+  3408	                        &invocation.agent_id,
+  3409	                        request.call_id.as_deref(),
+  3410	                        &invocation.event_id,
+  3411	                    ),
+  3412	                    event_id: invocation.event_id,
+  3413	                    agent_id: invocation.agent_id,
+  3414	                    tool_name: request.tool_name,
+  3415	                    call_id: request.call_id,
+  3416	                    reason: request.reason,
+  3417	                    display_reason: request.display_reason,
+  3418	                    answered: false,
+  3419	                }),
+  3420	            );
+  3421	        }
+  3422	        "user-questions/request" => {
+  3423	            let Some(questions) =
+  3424	                parse_question_items(invocation.request.get("questions").unwrap_or(&Value::Null))
+
+# lines 3515-3544
+  3515	    state: ShellState,
+  3516	    event_id: String,
+  3517	    outcome: Value,
+  3518	    rejection: Option<(&'static str, &'static str)>,
+  3519	    after: impl FnOnce(ShellState, String, Result<(), String>) + 'static,
+  3520	) {
+  3521	    let Some(client_id) = state.remote_event_client_id.get_untracked() else {
+  3522	        after(
+  3523	            state,
+  3524	            event_id,
+  3525	            Err("remote event stream is not ready".to_owned()),
+  3526	        );
+  3527	        return;
+  3528	    };
+  3529	    let args = match rejection {
+  3530	        Some((code, message)) => remote_event_rejection_args(&client_id, &event_id, code, message),
+  3531	        None => remote_event_result_args(&client_id, &event_id, outcome),
+  3532	    };
+  3533	    let generation_signal = current_remote_event_generation_signal();
+  3534	    wasm_bindgen_futures::spawn_local(async move {
+  3535	        let result = post_remote_event_result(args, generation_signal).await;
+  3536	        after(state, event_id, result);
+  3537	    });
+  3538	}
+  3539	
+  3540	fn settle_question(state: ShellState, event_id: String, answer: Value, remote_channel: bool) {
+  3541	    let Some(current) = lookup_question(state, &event_id) else {
+  3542	        return;
+  3543	    };
+  3544	    state.pending_interactions.update(|rows| {
+
+# lines 3332-3392 (timed userQuestions/attachWait comparison)
+  3332	fn spawn_question_attach_wait(
+  3333	    state: ShellState,
+  3334	    event_id: String,
+  3335	    agent_id: String,
+  3336	    call_id: String,
+  3337	) {
+  3338	    wasm_bindgen_futures::spawn_local(async move {
+  3339	        let Some(mux) = REMOTE_EVENT_MUX.with(|slot| slot.borrow().clone()) else {
+  3340	            return;
+  3341	        };
+  3342	        let mut stream = match mux
+  3343	            .open(
+  3344	                "userQuestions/attachWait",
+  3345	                json!({"args":{"agentId":agent_id,"callId":call_id}}),
+  3346	            )
+  3347	            .await
+  3348	        {
+  3349	            Ok(stream) => stream,
+  3350	            Err(_) => return,
+  3351	        };
+  3352	        let first = match stream.next().await {
+  3353	            Ok(Some(Some(value))) => value,
+  3354	            Ok(Some(None)) => Value::Null,
+  3355	            _ => return,
+  3356	        };
+  3357	        let Some(remaining) = first.get("remainingMs").and_then(Value::as_f64) else {
+  3358	            return;
+  3359	        };
+  3360	        let now = js_sys::Date::now() as i64;
+  3361	        let deadline = now.saturating_add(remaining.max(0.0) as i64);
+  3362	        update_question(state, &event_id, |row| {
+  3363	            if row.engaged || row.held || row.continued || row.settled {
+  3364	                return;
+  3365	            }
+  3366	            let (next_deadline, next_remaining) =
+  3367	                question_attach_deadline(deadline, row.focused, now);
+  3368	            row.deadline_ms = next_deadline;
+  3369	            row.remaining_ms = next_remaining;
+  3370	        });
+  3371	        loop {
+  3372	            match stream.next().await {
+  3373	                Ok(Some(Some(_))) | Ok(Some(None)) => continue,
+  3374	                Ok(None) => {
+  3375	                    let active = lookup_question(state, &event_id).is_some_and(|row| {
+  3376	                        row.waterfall && !row.settled && !row.continued && row.busy.is_none()
+  3377	                    });
+  3378	                    if active {
+  3379	                        reject_question(
+  3380	                            state,
+  3381	                            event_id.clone(),
+  3382	                            "ASK_TIMED_OUT",
+  3383	                            ASK_TIMED_OUT_MESSAGE,
+  3384	                        );
+  3385	                    }
+  3386	                    break;
+  3387	                }
+  3388	                Err(_) => break,
+  3389	            }
+  3390	        }
+  3391	    });
+  3392	}

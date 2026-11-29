@@ -1,0 +1,6 @@
+{
+  "status": "fail",
+  "defect_count": 1,
+  "exact": false,
+  "summary": "Fresh exact-candidate runtime `commands/list` returned HTTP 200; exact oracle equality is `False` with actual names `['export', 'feedback', 'permission']`."
+}

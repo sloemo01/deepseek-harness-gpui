@@ -1,0 +1,110 @@
+{
+  "lane": "workspace-search-locale-residual",
+  "status": "fail",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "validated_at": "2026-11-29T12:22:09.770562Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/workspace-search-locale-residual",
+  "defect_count": 15,
+  "fixed_fleet45_defects": [],
+  "partially_fixed_or_changed_fleet45_defects": [
+    "D5",
+    "D15"
+  ],
+  "residual_fleet45_defects": [
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "D9",
+    "D10",
+    "D11",
+    "D12",
+    "D13",
+    "D14",
+    "D15"
+  ],
+  "new_defects": [],
+  "stale_fleet45_evidence": [
+    "uncalled workspace_panel/file-operation literals remain non-active evidence",
+    "active mutation-menu literals absent after localized open-in-app menu rewrite",
+    "periodic two-second polling trigger absent"
+  ],
+  "passes": [
+    "exact-candidate static source inspection; mutable checkout not used",
+    "runtime manifest candidate_commit exact and both binary hashes/sizes match",
+    "all 8 sidebarFiles dictionaries byte-for-byte oracle-equivalent: 424 entries per side, zero diffs",
+    "no currently renderable file-search locale key missing; raw-key fallback unreachable for renderable keys",
+    "ASCII numeric file2-before-file10 narrow portion remains fixed",
+    "old mutation-menu literals remain absent",
+    "periodic two-second polling trigger remains absent"
+  ],
+  "runtime": {
+    "manifest_candidate_exact": true,
+    "manifest_binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "binary_mtime_verified_at": "2026-11-29T12:20:56Z",
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "status": "blocked_before_launch",
+    "reason": "/tmp/dsh55-runtime-lock was owned by a succession of other live fleet55 lanes; lock never acquired, no process launched",
+    "observation_files": [
+      "runtime-lock-status.txt",
+      "logs/runtime-actions.jsonl",
+      "logs/runtime-results.json"
+    ]
+  },
+  "artifact_files": [
+    "binary-verification.txt",
+    "commands.log",
+    "compare_locale_dictionaries.cjs",
+    "compare_source_identity.py",
+    "defects.json",
+    "evidence.md",
+    "integration-wiring-scan.json",
+    "logs/runtime-actions.jsonl",
+    "logs/runtime-preflight.json",
+    "logs/runtime-results.json",
+    "macgui.py",
+    "pass-fail-matrix.json",
+    "probe_unicode_order_highlight.py",
+    "rendered-key-scan.json",
+    "repository-and-cleanup-status.txt",
+    "ripgrep-symlink-probe.json",
+    "runtime-lock-status.txt",
+    "runtime_workspace_files.py",
+    "scan_integration.py",
+    "scan_rendered_keys.py",
+    "screenshots/STATUS.json",
+    "seed-settings.json",
+    "sidebar-files-locale-diff.json",
+    "source-excerpts.txt",
+    "source-identity-vs-fleet54.json",
+    "source-identity.json",
+    "unicode-order-highlight-probe.json"
+  ],
+  "constraints": {
+    "product_source_modified": false,
+    "commits": false,
+    "pushes": false,
+    "prs": false,
+    "branch_switch": false,
+    "cargo_builds": false,
+    "dependency_installs": false,
+    "extra_worktrees": false,
+    "large_runtime_state_copied": false
+  },
+  "cleanup": {
+    "completed_at": "2026-11-29T12:22:18.072896Z",
+    "removed_temp": [
+      "/tmp/dsh55-wsl-src"
+    ],
+    "runtime_temp": "/tmp/dsh55-workspace-search-locale-residual-runtime never existed because lock was not acquired"
+  },
+  "summary": "FAIL: all 15 workspace-search/locale/row-geometry defects remain residual at exact candidate 973e2052 (D5 and D15 changed/partially fixed only relative to fleet45). Locale dictionaries are oracle-identical and no renderable raw key is missing, but Unicode input, empty-hint/incomplete/failure/pending integration, noWorkspace, result counts, fallback semantics, nested row fill geometry, Unicode collation/highlighting, ripgrep backend parity, and refresh row retention still diverge. Runtime GUI was blocked by serialized lock ownership; exact-source mechanical evidence is in evidence.md and defects.json.",
+  "binary_built_at": ""
+}

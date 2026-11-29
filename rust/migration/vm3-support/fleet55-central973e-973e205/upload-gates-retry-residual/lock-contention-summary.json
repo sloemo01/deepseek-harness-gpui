@@ -1,0 +1,60 @@
+{
+  "acquired": false,
+  "distinct_observed_owner_count": 9,
+  "distinct_observed_owners": [
+    {
+      "first_observed": "2026-11-29T12:21:23.297890Z",
+      "lane": "memory-base-light",
+      "raw": "lane=memory-base-light pid=48601 acquired=2026-11-29T12:20:13Z"
+    },
+    {
+      "first_observed": "2026-11-29T12:21:57.809154Z",
+      "lane": "double-escape-cancel-residual",
+      "raw": "lane=double-escape-cancel-residual pid=49249 acquired_at=2026-11-29T12:21:56.468185Z"
+    },
+    {
+      "first_observed": "2026-11-29T12:22:33.100398Z",
+      "lane": "workspace-ownership-race",
+      "raw": "lane=workspace-ownership-race pid=47716 acquired=2026-11-29T12:22:31Z"
+    },
+    {
+      "first_observed": "2026-11-29T12:22:39.200071Z",
+      "lane": "prompt-error-cancel-surface",
+      "raw": "lane=prompt-error-cancel-surface pid=42632 acquired_at=2026-11-29T12:22:38.773628Z"
+    },
+    {
+      "first_observed": "2026-11-29T12:23:11.617103Z",
+      "lane": "stop-click-cancel-residual",
+      "raw": "lane=stop-click-cancel-residual pid=60989 acquired_at=2026-11-29T12:23:09.939727Z"
+    },
+    {
+      "first_observed": "2026-11-29T12:23:48.097721Z",
+      "lane": "workspace-relaunch-autoselect-rpc",
+      "raw": "lane=workspace-relaunch-autoselect-rpc pid=77843 acquired=2026-11-29T12:23:46.143239Z"
+    },
+    {
+      "first_observed": "2026-11-29T12:24:43.373185Z",
+      "lane": "hero-session-list-visual",
+      "raw": "lane=hero-session-list-visual pid=51928 token=1795954745248651000 acquired=2026-11-29T12:24:42.228058Z"
+    },
+    {
+      "first_observed": "2026-11-29T12:25:09.719809Z",
+      "lane": "plugin-invoke-registry-residual",
+      "raw": "lane=plugin-invoke-registry-residual pid=64714 acquired=2026-11-29T12:25:09Z token=64714-plugin-invoke-registry"
+    },
+    {
+      "first_observed": "2026-11-29T12:25:19.892360Z",
+      "lane": "right-sidebar-start-cards-residual fleet55",
+      "raw": "lane=right-sidebar-start-cards-residual fleet55 pid=9801 acquired_at=2026-11-29T12:25:19Z"
+    }
+  ],
+  "first_observation": "2026-11-29T12:21:23.297890Z",
+  "generated_at": "2026-11-29T12:31:51.457500Z",
+  "last_observation": "2026-11-29T12:26:02.463024Z",
+  "lock": "/tmp/dsh55-runtime-lock",
+  "lock_stolen": false,
+  "note": "Atomic mkdir never succeeded while continuously owned by other fleet55 lanes. This lane never launched a product process, never removed another owner, and stopped its waiter before finalizing.",
+  "observations": 138,
+  "waiter_pid": 66964,
+  "waiter_stopped_by_lane_after": "2026-11-29T12:26:02.463024Z final observation"
+}

@@ -1,0 +1,16 @@
+# Exact commands used by lane attachment-paste-drop-residual (validation/evidence only)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/attachment-paste-drop-residual
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+mkdir /tmp/dsh55-runtime-lock   # attempted only; never removed or overwrote another lane's lock
+cat /tmp/dsh55-runtime-lock/owner
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 973e20525b92dc7cd03d9f693c4dac30531dc9eb^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format='%H%n%ci%n%s' 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-conversation rust/crates/client/ui-attachment rust/crates/attachment/attachment-local rust/crates/client/file-upload
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=25 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs
+# Exact source extraction used `git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path>` only; no mutable parent checkout source was evidence.
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'ComposerFileIntake|PasteEvent|classify_file_intake|drag_enter|drop_items|ExternalPaths|publish_object|stillUploading|refusal = None|failure: Option<String>' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-conversation rust/crates/client/ui-attachment rust/crates/attachment/attachment-local rust/crates/client/file-upload
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# Oracle excerpts were read with nl -ba from /Users/devin/repos/deepseek-harness at HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+# Python evidence generators used subprocess git show/git diff only, wrote JSON/MD artifacts, and performed no product-source edits.

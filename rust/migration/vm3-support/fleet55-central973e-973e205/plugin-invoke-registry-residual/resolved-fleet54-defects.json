@@ -1,0 +1,12 @@
+[
+  {
+    "fleet54_id": "F54-PIR-D1",
+    "status": "fixed",
+    "evidence": "backend registers cancellable commands/execute at rust/apps/web/src/backend.rs:5682-5705 and execute_slash_command at 2896-2939; runtime probe recorded separately"
+  },
+  {
+    "fleet54_id": "F54-PIR-D2",
+    "status": "fixed",
+    "evidence": "desktop extracts booted CommandRuntime at rust/apps/dsh/src/desktop.rs:197-199; backend consumes profile commands at backend.rs:2668 and injects it at 2750-2753; runtime catalog comparison recorded separately"
+  }
+]

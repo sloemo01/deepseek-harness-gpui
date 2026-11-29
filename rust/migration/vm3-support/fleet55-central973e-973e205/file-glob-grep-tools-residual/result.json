@@ -1,0 +1,248 @@
+{
+  "lane": "file-glob-grep-tools-residual",
+  "status": "fail",
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/file-glob-grep-tools-residual",
+  "generated_at": "2026-11-29T12:26:28.450923Z",
+  "binary": {
+    "path": "/Users/devin/dsh-fleet55-runtime/dsh",
+    "built_at": "2026-11-29T12:16:25.255056+00:00",
+    "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+    "verified_exact_manifest_match": true
+  },
+  "runtime": {
+    "status": "blocked_by_fleet_runtime_lock_no_launch",
+    "lock": "/tmp/dsh55-runtime-lock",
+    "first_attempt_at": "2026-11-29T12:23:16.084099Z",
+    "first_attempt_exit": 3,
+    "launch_at": null,
+    "screenshot_at": null,
+    "observations": "continuously held by memory-base-light, stop-click-cancel-residual, workspace-relaunch-autoselect-rpc, and memory-payload-node-attribution lanes between 12:20Z and 12:27Z; no lock stolen",
+    "final_observation_at": "2026-11-29T12:27:12.701147Z"
+  },
+  "mechanical_comparison_all_equal": false,
+  "defect_count": 10,
+  "defects": [
+    {
+      "id": "D1",
+      "title": "JS tool mirror drops presentationMeta, presenters, and concurrency metadata",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "fleet54_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3132-3142",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:296-313",
+        "rust/crates/core/tools/src/units/u022b/pipeline.rs:911-919"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:336-369",
+        "packages/fs/tool-fs-search/src/grep.ts:319-343",
+        "packages/core/tools/src/pipeline.ts:557-588"
+      ],
+      "impact": "glob/grep results cannot carry oracle search-card metadata or presenter/concurrency behavior"
+    },
+    {
+      "id": "D2",
+      "title": "worker tools/post-execute listeners isolated from native waterfall",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "fleet54_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/core/tools/src/units/u022b/pipeline.rs:168-176",
+        "rust/crates/core/tools/src/units/u022b/pipeline.rs:462-471",
+        "rust/crates/core/tool-executor-native/src/units/u024a/mod.rs:46-52",
+        "rust/crates/core/tools/src/units/u022a/mod.rs:418-437",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2367-2398",
+        "rust/apps/dsh/src/desktop_remote.rs:902-946"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:373-385",
+        "packages/fs/tool-fs-search/src/grep.ts:347-370",
+        "packages/core/tool-executor-native/src/index.ts:7-35",
+        "packages/core/tools/src/pipeline.ts:507-511"
+      ],
+      "impact": "over-cap glob/grep cannot write oracle spill files or recovery locators"
+    },
+    {
+      "id": "D3",
+      "title": "native glob/grep remains outside production registry",
+      "severity": "major",
+      "fleet45_classification": "changed/residual",
+      "fleet54_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:622-625",
+        "rust/crates/boot/app-boot/src/units/u093a/mod.rs:94-105",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692"
+      ],
+      "oracle_refs": [],
+      "impact": "production depends on defective legacy mirror; native implementation has no production caller"
+    },
+    {
+      "id": "D4",
+      "title": "native over-cap glob sample order contradicts oracle",
+      "severity": "major",
+      "fleet45_classification": "residual",
+      "fleet54_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:201-242"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:185-216"
+      ],
+      "impact": "sample ordering is interleaved rather than grouped by top-level entry"
+    },
+    {
+      "id": "D5",
+      "title": "native process execution drops timeout/abort/capture/package-binary semantics",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "fleet54_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:599-652"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/search-core.ts:203-258",
+        "packages/util/ripgrep/src/index.ts:14-40"
+      ],
+      "impact": "blocking unbounded host-rg execution; no SEARCH_ABORTED or packaged binary seam"
+    },
+    {
+      "id": "D6",
+      "title": "Unicode literal directory prefixes produce different rg argv",
+      "severity": "minor",
+      "fleet45_classification": "residual",
+      "fleet54_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:118-125"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:93-103"
+      ],
+      "impact": "é/*.ts receives directory pruning in Rust but not oracle"
+    },
+    {
+      "id": "D7",
+      "title": "malformed rg --json edge behavior differs",
+      "severity": "minor",
+      "fleet45_classification": "residual",
+      "fleet54_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:385-403"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/grep.ts:136-153"
+      ],
+      "impact": "scalar records skipped; fractional/negative line numbers rejected contrary to oracle parser"
+    },
+    {
+      "id": "D8",
+      "title": "GPUI search-card presentation lacks oracle interactions and counts",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "fleet54_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/client/ui-tool/src/units/u127a/render.rs:769-912",
+        "rust/crates/client/ui-tool/src/units/u127a/cards.rs:460-509"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/SearchBlock.tsx:98-280"
+      ],
+      "impact": "missing copy/collapse/expand/head-tail/summary behavior and grep shown count is wrong"
+    },
+    {
+      "id": "D9",
+      "title": "legacy worker has no functional subprocess projection",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "fleet54_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:5148-5220",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:5237-5248",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:93-132",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:200-223",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:659-663"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/index.ts:70-71",
+        "packages/fs/tool-fs-search/src/search-core.ts:211-221",
+        "packages/util/ripgrep/src/index.ts:38-40"
+      ],
+      "impact": "oracle glob/grep execute closure cannot call subprocess.spawn and cannot spawn ripgrep"
+    },
+    {
+      "id": "D10",
+      "title": "working-directory access bypasses worktree coordination and cancellation",
+      "severity": "major",
+      "fleet45_classification": "changed/residual",
+      "fleet54_classification": "changed/residual",
+      "status": "changed/residual",
+      "candidate_refs": [
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:55-74",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:111-127",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3903-3925",
+        "rust/crates/session/working-directory/src/units/u030c/service.rs:227-252",
+        "rust/crates/session/working-directory/src/units/u030c/service.rs:296-318",
+        "rust/crates/session/working-directory/src/units/u030c/service.rs:331-363",
+        "rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs:43-68"
+      ],
+      "oracle_refs": [
+        "packages/experimental/worktree/src/archive.ts:85-93",
+        "packages/session/working-directory/src/index.ts:168-210"
+      ],
+      "impact": "private mirror service cannot include worker-local worktree access listener and drops cancellation signal"
+    }
+  ],
+  "pass_fail_matrix": {
+    "fail_surfaces": [
+      "production execution",
+      "presentationMeta",
+      "presenters/concurrency",
+      "over-cap spill recovery",
+      "native registration",
+      "sample order",
+      "timeout/cancellation/package binary",
+      "Unicode argv",
+      "malformed JSON edges",
+      "worktree coordination",
+      "search card presentation"
+    ],
+    "pass_static_surfaces": [
+      "existing tool result meta wire preservation",
+      "search metadata narrowing"
+    ],
+    "partial_static_surfaces": [
+      "basic cwd display projection"
+    ],
+    "runtime": "blocked by continuous fleet runtime-lock ownership; no stale binary used"
+  },
+  "evidence_files": [
+    "evidence.md",
+    "commands.log",
+    "candidate-excerpts.txt",
+    "oracle-excerpts.txt",
+    "candidate-file-hashes.txt",
+    "source-identity-and-hashes.json",
+    "static-grep-proofs.txt",
+    "mechanical-comparison.json",
+    "oracle-probe-output.json",
+    "rust-static-model-output.json",
+    "binary-verification.json",
+    "runtime-lock-observations.json",
+    "runtime-summary-blocked-first-attempt.json",
+    "runtime-evidence-blocked-first-attempt.jsonl",
+    "runtime_probe.py"
+  ],
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "summary": "Exact-candidate glob/grep validation found all 10 fleet54 defects residual at 973e2052. Critical residual defects include missing subprocess projection, dropped presentationMeta/presenters, isolated post-execute spill listeners, non-equivalent GPUI search cards, and unregistered native implementation; post-fleet54 desktop permission/model/event-broker/browser/ask-question changes do not cover subprocess, working-directory/access, spillStore, tools/post-execute, or search cards. Runtime launch was blocked by continuous fleet lock ownership, but exact-source static and mechanical oracle evidence is decisive."
+}

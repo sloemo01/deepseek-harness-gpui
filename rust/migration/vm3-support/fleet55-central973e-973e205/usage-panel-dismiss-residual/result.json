@@ -1,0 +1,208 @@
+{
+  "analysis_window_utc": "2026-11-29T12:18-12:23Z",
+  "artifact_files": [
+    "result.json",
+    "evidence.md",
+    "defects.json",
+    "pass-fail-matrix.json",
+    "mechanical_compare.json",
+    "binary-verification.json",
+    "build-manifest-copy.json",
+    "runtime-lock.json",
+    "runtime-lock-final.json",
+    "validate_static.py",
+    "validate_static.stdout.json",
+    "validate_static.stderr.log",
+    "write_results.py",
+    "commands.txt",
+    "diff-4e9c-relevant.txt",
+    "excerpts/",
+    "logs/",
+    "excerpts/fleet45-overlap-numbered.txt"
+  ],
+  "binary_built_at": "",
+  "binary_sha256_verified": {
+    "dsh": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+    "dsh-gpui": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+    "matches_manifest": true,
+    "mtime_iso_utc": {
+      "dsh": "2026-11-29T12:16:25.071842Z",
+      "dsh-gpui": "2026-11-29T12:16:25.150272Z"
+    },
+    "verified_at": "2026-11-29T12:19:30.521232Z"
+  },
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "defect_count": 4,
+  "defects": [
+    {
+      "classification": "residual unchanged from fleet54 in every relevant raw block/file; still a new regression/reintroduction relative to fleet45",
+      "fleet45_overlap": "D1 outside pointer dismissal was fixed in fleet45 (usage gesture/main integration), but exact 973e2052 has no outside-close path; relevant source is unchanged from fleet54",
+      "id": "UP55-D1",
+      "mechanical_evidence": {
+        "candidate_usage_module_has_outside_handler": false,
+        "oracle_capture_click_sibling_close": true,
+        "oracle_outside_pointerdown": true,
+        "root_mouse_handlers_mention_usage": false,
+        "usage_open_turn_lines": [
+          4598,
+          6224,
+          10764,
+          11940,
+          19938,
+          20098,
+          20099,
+          20101,
+          20103,
+          20105,
+          20128,
+          20516
+        ]
+      },
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-33",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:39-47",
+        "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-32"
+      ],
+      "reproduction": [
+        "Open a completed detailed-mode turn usage panel.",
+        "Press or click outside both the pill and panel (blank transcript space, composer, or another control).",
+        "Oracle closes on outside pointerdown and outside capture-phase click. Exact candidate has no outside handler or usage_open_turns mutation in shell mouse handling, so the panel remains open."
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:198-242",
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:244-252",
+        "rust/apps/dsh-gpui/src/main.rs:20648-20667",
+        "rust/apps/dsh-gpui/src/main.rs:4598,6224,10764,11940,19938,20098,20099,20101,20103,20105,20128,20516"
+      ],
+      "severity": "moderate",
+      "title": "Outside pointer/click dismissal is absent"
+    },
+    {
+      "classification": "residual unchanged from fleet54 in the exact Escape/drawer/stats blocks; still a new regression relative to fleet45 basic Escape behavior",
+      "fleet45_overlap": "D2 basic Escape dismissal was fixed in fleet45; exact 973e2052 Escape handling again never clears usage state",
+      "id": "UP55-D2",
+      "mechanical_evidence": {
+        "close_drawer_surface_mentions_usage": false,
+        "close_stats_popover_mentions_usage": false,
+        "escape_key_down_mentions_usage": false,
+        "oracle_escape_any_keydown": true
+      },
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-47"
+      ],
+      "reproduction": [
+        "Open a completed detailed-mode turn usage panel.",
+        "Press plain unmodified Escape while the shell has focus.",
+        "Oracle document keydown closes the dialog. Candidate escape_key_down delegates only to close_drawer_surface; neither that path nor close_stats_popover_on_escape clears usage_open_turns, so the panel remains open."
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9561-9572",
+        "rust/apps/dsh-gpui/src/main.rs:10662-10687",
+        "rust/apps/dsh-gpui/src/main.rs:7635-7643",
+        "rust/apps/dsh-gpui/src/main.rs:20648-20667"
+      ],
+      "severity": "moderate",
+      "title": "Escape never dismisses TurnUsagePanel"
+    },
+    {
+      "classification": "residual from fleet45/fleet54 and still broadened because outside dismissal is absent",
+      "fleet45_overlap": "D3 sibling exclusion was a keyboard-only residual in fleet45; absence of outside dismissal broadens it at exact 973e2052",
+      "id": "UP55-D3",
+      "mechanical_evidence": {
+        "oracle_capture_click_sibling_close": true,
+        "toggle_capacity_eviction_only": true,
+        "toggle_clears_siblings_before_insert": false,
+        "toggle_is_multi_member_btree_set": true
+      },
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-31",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:39-47"
+      ],
+      "reproduction": [
+        "Open usage for turn 1.",
+        "Activate usage for turn 2 with a mouse click, or focus it and press Enter/Space.",
+        "Oracle capture-click closure closes the first dialog before the sibling opens. Candidate stores open IDs in a multi-member BTreeSet and toggles only the activated turn; both panels can remain open. Capacity eviction is not sibling exclusion."
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:4598",
+        "rust/apps/dsh-gpui/src/main.rs:19932-19938",
+        "rust/apps/dsh-gpui/src/main.rs:20094-20111",
+        "rust/crates/client/ui-chat/src/units/u116b/controls.rs:14-35"
+      ],
+      "severity": "minor",
+      "title": "Sibling trigger activation leaves multiple usage panels open"
+    },
+    {
+      "classification": "residual unchanged from fleet45/fleet54",
+      "fleet45_overlap": "D4 placement/clamping/flip/scroll remains residual",
+      "id": "UP55-D4",
+      "mechanical_evidence": {
+        "candidate_panel_fixed_above_trigger": true,
+        "candidate_panel_has_flip_or_position_fallback": false,
+        "candidate_panel_has_max_height": false,
+        "candidate_panel_has_overflow_scroll": false,
+        "oracle_panel_clamps_flips_scrolls": true
+      },
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:24-34",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:106-149"
+      ],
+      "reproduction": [
+        "Open TurnUsagePanel on a turn near the viewport top, right/bottom edge, or with enough provider/model route content to exceed available height.",
+        "Candidate remains fixed at bottom=36px/left=0 with no max-height, clamping, flip fallback, or scrolling; oracle clamps/flips within viewport insets and scrolls long content."
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:244-252"
+      ],
+      "severity": "moderate",
+      "title": "Panel placement lacks viewport clamping, flip fallbacks, and scrolling"
+    }
+  ],
+  "exact_candidate_diff_vs_fleet54_relevant_paths": "relevant raw blocks/files exact-equal; see diff-4e9c-relevant.txt. This is freshness evidence, not a copied conclusion: every predicate was recomputed from immutable 973e2052 objects.",
+  "fleet45_overlap_classification": {
+    "D1_outside_pointer_dismissal": "residual unchanged from fleet54; still a new regression/reintroduction relative to fleet45 as UP55-D1",
+    "D2_escape_dismissal": "residual unchanged from fleet54; still a new regression relative to fleet45 basic Escape behavior as UP55-D2",
+    "D3_sibling_exclusion": "residual and broadened as UP55-D3",
+    "D4_placement_clamping_flip_scroll": "residual unchanged as UP55-D4",
+    "D5_legacy_u115a_dead_implementation": "residual maintenance trap, still not counted as a separate user-visible defect",
+    "D6_trigger_press_close": "fixed at exact 973e2052 by click-only activation in controls.rs:29-35",
+    "D7_filtered_escape_edges": "stale/superseded because even plain Escape no longer closes (UP55-D2)"
+  },
+  "lane": "usage-panel-dismiss-residual",
+  "manifest_binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "mechanical_identity_to_fleet54": {
+    "controls": true,
+    "format": true,
+    "legacy_u115a": true,
+    "main": false,
+    "turn_tail": true,
+    "usage": true
+  },
+  "oracle": {
+    "checkout": "/Users/devin/repos/deepseek-harness",
+    "clean_at_validation": true,
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "result_written_at": "2026-11-29T12:23:28.722878Z",
+  "runtime": {
+    "launch_time": "",
+    "launched": false,
+    "lock_final": {
+      "checked_at": "2026-11-29T12:23:28.707556Z",
+      "decision": "runtime GUI/app probe not launched; lock directory is owned by another lane and this lane never steals it",
+      "entries": [
+        "owner"
+      ],
+      "owner_raw_utf8": "lane=stop-click-cancel-residual\npid=60989\nacquired_at=2026-11-29T12:23:09.939727Z\n",
+      "path": "/tmp/dsh55-runtime-lock",
+      "pid_process_alive": true,
+      "pid_raw_utf8": "60989\n",
+      "present": true
+    },
+    "reason": "/tmp/dsh55-runtime-lock owned by another lane at checks; static wiring decisive",
+    "screenshot_time": ""
+  },
+  "status": "fail",
+  "validation_mode": "static-only exact-candidate mechanical oracle comparison. No dsh/dsh-gpui/app process was launched because the serialized runtime lock was owned by another lane. Missing outside/Escape state transitions are statically decisive: exact-source enumeration of every usage_open_turns mutation shows no gesture path for those dismissals."
+}

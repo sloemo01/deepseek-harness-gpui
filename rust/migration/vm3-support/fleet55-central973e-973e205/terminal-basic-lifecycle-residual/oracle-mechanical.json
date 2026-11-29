@@ -1,0 +1,1025 @@
+{
+  "generated_at": "2026-11-29T12:26:35.505373Z",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "entries": {
+    "shell_discovery_default_first": {
+      "ref": "packages/api/terminal-controller/src/shells.ts:48-76",
+      "expected_tokens": [
+        "default first",
+        "new Map",
+        "shells.set",
+        "shells.values"
+      ],
+      "tokens_present": {
+        "default first": true,
+        "new Map": true,
+        "shells.set": true,
+        "shells.values": true
+      },
+      "excerpt": [
+        {
+          "line": 48,
+          "text": "/**"
+        },
+        {
+          "line": 49,
+          "text": " * List verified candidates after the configured or environment-default shell, one per executable name ignoring case and `.exe`."
+        },
+        {
+          "line": 50,
+          "text": " * PATH lookup can reach the default through another directory, such as `/usr/bin/bash` for `/bin/bash` on merged-`/usr` systems."
+        },
+        {
+          "line": 51,
+          "text": " * @param subprocess - target execution provider."
+        },
+        {
+          "line": 52,
+          "text": " * @param configured - optional default profile."
+        },
+        {
+          "line": 53,
+          "text": " * @param candidates - executable names or paths permitted for shell selection."
+        },
+        {
+          "line": 54,
+          "text": " * @param signal - discovery cancellation."
+        },
+        {
+          "line": 55,
+          "text": " * @returns installed shells with the default first, keeping the earliest entry per name; transport failures reject."
+        },
+        {
+          "line": 56,
+          "text": " */"
+        },
+        {
+          "line": 57,
+          "text": "export async function discoverShells("
+        },
+        {
+          "line": 58,
+          "text": "  subprocess: SubprocessRuntime, configured: TerminalShell | undefined,"
+        },
+        {
+          "line": 59,
+          "text": "  candidates: readonly string[], signal: AbortSignal,"
+        },
+        {
+          "line": 60,
+          "text": "): Promise<TerminalShell[]> {"
+        },
+        {
+          "line": 61,
+          "text": "  const preferred = await resolveShell(subprocess, configured, signal)"
+        },
+        {
+          "line": 62,
+          "text": "  const found = await Promise.all(candidates.map(async (candidate) => {"
+        },
+        {
+          "line": 63,
+          "text": "    try { return await resolveShell(subprocess, profile(candidate), signal) }"
+        },
+        {
+          "line": 64,
+          "text": "    catch (error) {"
+        },
+        {
+          "line": 65,
+          "text": "      if (typeof error === 'object' && error !== null"
+        },
+        {
+          "line": 66,
+          "text": "        && 'name' in error && error.name === 'SubprocessExecutableNotFoundError') return undefined"
+        },
+        {
+          "line": 67,
+          "text": "      throw error"
+        },
+        {
+          "line": 68,
+          "text": "    }"
+        },
+        {
+          "line": 69,
+          "text": "  }))"
+        },
+        {
+          "line": 70,
+          "text": "  const shells = new Map<string, TerminalShell>()"
+        },
+        {
+          "line": 71,
+          "text": "  for (const shell of [preferred, ...found]) {"
+        },
+        {
+          "line": 72,
+          "text": "    if (shell === undefined) continue"
+        },
+        {
+          "line": 73,
+          "text": "    const kind = shellKind(shell.path)"
+        },
+        {
+          "line": 74,
+          "text": "    if (!shells.has(kind)) shells.set(kind, shell)"
+        },
+        {
+          "line": 75,
+          "text": "  }"
+        },
+        {
+          "line": 76,
+          "text": "  return [...shells.values()]"
+        }
+      ]
+    },
+    "client_shell_fallback_first": {
+      "ref": "packages/api/terminal-controller/src/client/index.ts:180-184",
+      "expected_tokens": [
+        "result.value[0]",
+        "selectedShell"
+      ],
+      "tokens_present": {
+        "result.value[0]": true,
+        "selectedShell": true
+      },
+      "excerpt": [
+        {
+          "line": 180,
+          "text": "  async launchShells(sessionId: SessionId, signal: AbortSignal): Promise<TerminalLaunchShells> {"
+        },
+        {
+          "line": 181,
+          "text": "    const result = await this.remote.shells(sessionId, signal)"
+        },
+        {
+          "line": 182,
+          "text": "    if (!result.ok) throw new Error(result.error.message)"
+        },
+        {
+          "line": 183,
+          "text": "    const previous = preferredShell()"
+        },
+        {
+          "line": 184,
+          "text": "    return { shells: result.value, selectedShell: result.value.find(shell => shell.path === previous)?.path ?? result.value[0]?.path }"
+        }
+      ]
+    },
+    "attach_finally_broadcast": {
+      "ref": "packages/api/terminal-controller/src/terminal.ts:108-120",
+      "expected_tokens": [
+        "finally",
+        "broadcastState",
+        "uplink.return",
+        "await commands"
+      ],
+      "tokens_present": {
+        "finally": true,
+        "broadcastState": true,
+        "uplink.return": true,
+        "await commands": true
+      },
+      "excerpt": [
+        {
+          "line": 108,
+          "text": "    try {"
+        },
+        {
+          "line": 109,
+          "text": "      yield baseline"
+        },
+        {
+          "line": 110,
+          "text": "      yield* follower.read(signal)"
+        },
+        {
+          "line": 111,
+          "text": "    } finally {"
+        },
+        {
+          "line": 112,
+          "text": "      this.followers.delete(follower)"
+        },
+        {
+          "line": 113,
+          "text": "      follower.close()"
+        },
+        {
+          "line": 114,
+          "text": "      if (this.controller === follower) {"
+        },
+        {
+          "line": 115,
+          "text": "        this.controller = undefined"
+        },
+        {
+          "line": 116,
+          "text": "        this.broadcastState()"
+        },
+        {
+          "line": 117,
+          "text": "      }"
+        },
+        {
+          "line": 118,
+          "text": "      // Gateway's uplink return wakes pending reads before attachment cleanup joins the input pump."
+        },
+        {
+          "line": 119,
+          "text": "      await uplink.return?.()"
+        },
+        {
+          "line": 120,
+          "text": "      await commands"
+        }
+      ]
+    },
+    "host_list_insertion_order": {
+      "ref": "packages/api/terminal-controller/src/index.ts:178-183",
+      "expected_tokens": [
+        "owner.terminals.values",
+        "owner.allocations.values"
+      ],
+      "tokens_present": {
+        "owner.terminals.values": true,
+        "owner.allocations.values": true
+      },
+      "excerpt": [
+        {
+          "line": 178,
+          "text": "  @Remote"
+        },
+        {
+          "line": 179,
+          "text": "  list(sessionId: SessionId): WebTerminalInfo[] {"
+        },
+        {
+          "line": 180,
+          "text": "    const owner = this.owners.get(sessionId)"
+        },
+        {
+          "line": 181,
+          "text": "    if (owner === undefined) return []"
+        },
+        {
+          "line": 182,
+          "text": "    return [...owner.terminals.values(), ...owner.allocations.values()].map(terminal => terminal.info)"
+        },
+        {
+          "line": 183,
+          "text": "  }"
+        }
+      ]
+    },
+    "host_agent_pending_publication": {
+      "ref": "packages/api/terminal-controller/src/index.ts:222-243",
+      "expected_tokens": [
+        "agentPending.add",
+        "requireCapacity",
+        "controlled.size"
+      ],
+      "tokens_present": {
+        "agentPending.add": true,
+        "requireCapacity": true,
+        "controlled.size": true
+      },
+      "excerpt": [
+        {
+          "line": 222,
+          "text": "  async openForAgent(agent: Agent, request: AgentTerminalRequest, signal: AbortSignal): Promise<AgentTerminal> {"
+        },
+        {
+          "line": 223,
+          "text": "    this.lifetime.signal.throwIfAborted()"
+        },
+        {
+          "line": 224,
+          "text": "    const title = terminalTitle(request.title)"
+        },
+        {
+          "line": 225,
+          "text": "    this.dimensions(request.cols, request.rows)"
+        },
+        {
+          "line": 226,
+          "text": "    const owner = this.owner(agent)"
+        },
+        {
+          "line": 227,
+          "text": "    owner.lifetime.signal.throwIfAborted()"
+        },
+        {
+          "line": 228,
+          "text": "    this.requireCapacity(owner)"
+        },
+        {
+          "line": 229,
+          "text": "    const controlled = new Set(owner.agentPending)"
+        },
+        {
+          "line": 230,
+          "text": "    for (const { info } of [...owner.terminals.values(), ...owner.allocations.values()]) {"
+        },
+        {
+          "line": 231,
+          "text": "      if (info.origin === 'agent' && info.control === 'agent' && info.state === 'running') controlled.add(info.id)"
+        },
+        {
+          "line": 232,
+          "text": "    }"
+        },
+        {
+          "line": 233,
+          "text": "    if (controlled.size >= this.config.maxAgentTerminals) throw new RemoteError('terminal/limit-reached', 'Session Agent terminal limit reached', { limit: this.config.maxAgentTerminals })"
+        },
+        {
+          "line": 234,
+          "text": "    const id = randomUUID() as WebTerminalId"
+        },
+        {
+          "line": 235,
+          "text": "    owner.agentPending.add(id)"
+        },
+        {
+          "line": 236,
+          "text": "    try {"
+        },
+        {
+          "line": 237,
+          "text": "      const launch = { ...request, title }"
+        },
+        {
+          "line": 238,
+          "text": "      const terminal = await this.allocate(agent, owner, id, launchSignal => this.agentLaunch(agent, id, launch, launchSignal), signal)"
+        },
+        {
+          "line": 239,
+          "text": "      return new AgentTerminalHandle(terminal, () => this.close(agent, id))"
+        },
+        {
+          "line": 240,
+          "text": "    } finally {"
+        },
+        {
+          "line": 241,
+          "text": "      owner.agentPending.delete(id)"
+        },
+        {
+          "line": 242,
+          "text": "    }"
+        },
+        {
+          "line": 243,
+          "text": "  }"
+        }
+      ]
+    },
+    "host_watch_finally_cleanup": {
+      "ref": "packages/api/terminal-controller/src/index.ts:278-301",
+      "expected_tokens": [
+        "finally",
+        "removeEventListener",
+        "listeners.delete",
+        "rosters.delete"
+      ],
+      "tokens_present": {
+        "finally": true,
+        "removeEventListener": true,
+        "listeners.delete": true,
+        "rosters.delete": true
+      },
+      "excerpt": [
+        {
+          "line": 278,
+          "text": "  async *watch(sessionId: SessionId, signal: AbortSignal): AsyncIterable<WebTerminalInfo[]> {"
+        },
+        {
+          "line": 279,
+          "text": "    const lifetime = AbortSignal.any([signal, this.lifetime.signal])"
+        },
+        {
+          "line": 280,
+          "text": "    let dirty = true"
+        },
+        {
+          "line": 281,
+          "text": "    let wake: (() => void) | undefined"
+        },
+        {
+          "line": 282,
+          "text": "    const listener = (): void => { dirty = true; wake?.() }"
+        },
+        {
+          "line": 283,
+          "text": "    const listeners = this.rosters.get(sessionId) ?? new Set<() => void>()"
+        },
+        {
+          "line": 284,
+          "text": "    this.rosters.set(sessionId, listeners)"
+        },
+        {
+          "line": 285,
+          "text": "    listeners.add(listener)"
+        },
+        {
+          "line": 286,
+          "text": "    lifetime.addEventListener('abort', listener, { once: true })"
+        },
+        {
+          "line": 287,
+          "text": "    try {"
+        },
+        {
+          "line": 288,
+          "text": "      while (!lifetime.aborted) {"
+        },
+        {
+          "line": 289,
+          "text": "        if (dirty) {"
+        },
+        {
+          "line": 290,
+          "text": "          dirty = false"
+        },
+        {
+          "line": 291,
+          "text": "          yield this.list(sessionId)"
+        },
+        {
+          "line": 292,
+          "text": "          continue"
+        },
+        {
+          "line": 293,
+          "text": "        }"
+        },
+        {
+          "line": 294,
+          "text": "        await new Promise<void>((resolve) => { wake = resolve })"
+        },
+        {
+          "line": 295,
+          "text": "        wake = undefined"
+        },
+        {
+          "line": 296,
+          "text": "      }"
+        },
+        {
+          "line": 297,
+          "text": "    } finally {"
+        },
+        {
+          "line": 298,
+          "text": "      lifetime.removeEventListener('abort', listener)"
+        },
+        {
+          "line": 299,
+          "text": "      listeners.delete(listener)"
+        },
+        {
+          "line": 300,
+          "text": "      if (listeners.size === 0) this.rosters.delete(sessionId)"
+        },
+        {
+          "line": 301,
+          "text": "    }"
+        }
+      ]
+    },
+    "client_refresh_retry": {
+      "ref": "packages/api/terminal-controller/src/client/model.ts:124-134",
+      "expected_tokens": [
+        "retry",
+        "inventory.read",
+        "creation",
+        "loading"
+      ],
+      "tokens_present": {
+        "retry": true,
+        "inventory.read": true,
+        "creation": true,
+        "loading": true
+      },
+      "excerpt": [
+        {
+          "line": 124,
+          "text": "  refresh(): Promise<void> {"
+        },
+        {
+          "line": 125,
+          "text": "    if (this.creation !== undefined) return this.creation"
+        },
+        {
+          "line": 126,
+          "text": "    if (this.loading !== undefined) return this.loading"
+        },
+        {
+          "line": 127,
+          "text": "    if (this.closing !== undefined || this.lifetime.signal.aborted) return Promise.resolve()"
+        },
+        {
+          "line": 128,
+          "text": "    const retry = this.state.getSnapshot().phase !== 'idle'"
+        },
+        {
+          "line": 129,
+          "text": "    this.patch({ phase: 'loading', error: undefined, issue: undefined })"
+        },
+        {
+          "line": 130,
+          "text": "    this.loading = (async () => {"
+        },
+        {
+          "line": 131,
+          "text": "      const [environment, available] = await Promise.all(["
+        },
+        {
+          "line": 132,
+          "text": "        this.remote.environment(this.sessionId, this.lifetime.signal),"
+        },
+        {
+          "line": 133,
+          "text": "        this.createWhenMissing ? undefined : this.inventory.read(retry),"
+        },
+        {
+          "line": 134,
+          "text": "      ])"
+        }
+      ]
+    },
+    "client_dispose_waits_detaching": {
+      "ref": "packages/api/terminal-controller/src/client/model.ts:327-343",
+      "expected_tokens": [
+        "detaching",
+        "Promise.all",
+        "dispose"
+      ],
+      "tokens_present": {
+        "detaching": true,
+        "Promise.all": true,
+        "dispose": true
+      },
+      "excerpt": [
+        {
+          "line": 327,
+          "text": "  async dispose(): Promise<void> {"
+        },
+        {
+          "line": 328,
+          "text": "    this.mounted = false"
+        },
+        {
+          "line": 329,
+          "text": "    this.lifetime.abort()"
+        },
+        {
+          "line": 330,
+          "text": "    this.detach()"
+        },
+        {
+          "line": 331,
+          "text": "    await Promise.all(this.detaching)"
+        },
+        {
+          "line": 332,
+          "text": "  }"
+        },
+        {
+          "line": 333,
+          "text": ""
+        },
+        {
+          "line": 334,
+          "text": "  private detach(): void {"
+        },
+        {
+          "line": 335,
+          "text": "    const previous = this.stream"
+        },
+        {
+          "line": 336,
+          "text": "    this.stream = undefined"
+        },
+        {
+          "line": 337,
+          "text": "    this.attachment = undefined"
+        },
+        {
+          "line": 338,
+          "text": "    this.pendingRender?.resolve()"
+        },
+        {
+          "line": 339,
+          "text": "    this.pendingRender = undefined"
+        },
+        {
+          "line": 340,
+          "text": "    if (previous !== undefined) {"
+        },
+        {
+          "line": 341,
+          "text": "      const cleanup = previous.dispose().finally(() => { this.detaching.delete(cleanup) })"
+        },
+        {
+          "line": 342,
+          "text": "      this.detaching.add(cleanup)"
+        },
+        {
+          "line": 343,
+          "text": "    }"
+        }
+      ]
+    },
+    "terminal_empty_replace_xterm": {
+      "ref": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-64",
+      "expected_tokens": [
+        "replaceTab: true",
+        "missingTerminal",
+        "openTab",
+        "newTerminal"
+      ],
+      "tokens_present": {
+        "replaceTab: true": true,
+        "missingTerminal": true,
+        "openTab": true,
+        "newTerminal": true
+      },
+      "excerpt": [
+        {
+          "line": 31,
+          "text": "  const newTerminal = <Button variant=\"primary\" size={state.issue === 'missingTerminal' ? 'md' : 'sm'}"
+        },
+        {
+          "line": 32,
+          "text": "    icon={<span className={css.actionIcon} aria-hidden=\"true\"><IconPlusOutlineRegular /></span>}"
+        },
+        {
+          "line": 33,
+          "text": "    onClick={() => { tab.actions.openTab('terminal', { replaceTab: true }) }}>"
+        },
+        {
+          "line": 34,
+          "text": "    {t('new')}"
+        },
+        {
+          "line": 35,
+          "text": "  </Button>"
+        },
+        {
+          "line": 36,
+          "text": "  if (state.issue === 'missingTerminal') return <section className={css.root} data-sidebar-terminal>"
+        },
+        {
+          "line": 37,
+          "text": "    <div className={css.empty}>"
+        },
+        {
+          "line": 38,
+          "text": "      <svg width=\"36\" height=\"36\" viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\">"
+        },
+        {
+          "line": 39,
+          "text": "        <rect x=\"3\" y=\"5\" width=\"22\" height=\"19\" rx=\"3\" fill=\"#17191d\" />"
+        },
+        {
+          "line": 40,
+          "text": "        <path d=\"m8 10 4 4-4 4M15 18h5\" stroke=\"#fff\" strokeWidth=\"1.7\" strokeLinecap=\"round\" strokeLinejoin=\"round\" />"
+        },
+        {
+          "line": 41,
+          "text": "      </svg>"
+        },
+        {
+          "line": 42,
+          "text": "      <p className={css.emptyMessage} role=\"alert\">{t('missingTerminal')}</p>"
+        },
+        {
+          "line": 43,
+          "text": "      {newTerminal}"
+        },
+        {
+          "line": 44,
+          "text": "    </div>"
+        },
+        {
+          "line": 45,
+          "text": "  </section>"
+        },
+        {
+          "line": 46,
+          "text": "  const error = state.phase === 'disconnected' ? undefined : state.issue === undefined ? state.error ?? state.info?.error : t(state.issue)"
+        },
+        {
+          "line": 47,
+          "text": "  let status: string | undefined"
+        },
+        {
+          "line": 48,
+          "text": "  if (state.phase === 'idle' || state.phase === 'loading') status = t('loading')"
+        },
+        {
+          "line": 49,
+          "text": "  else if (state.phase === 'creating' || state.phase === 'connecting' || state.phase === 'disconnected') status = t(state.phase)"
+        },
+        {
+          "line": 50,
+          "text": "  else if (state.info?.state === 'exited') status = t('exited', { code: String(state.info.exitCode ?? '\u2014') })"
+        },
+        {
+          "line": 51,
+          "text": "  else if (state.info?.state === 'failed') status = t('unavailable')"
+        },
+        {
+          "line": 52,
+          "text": "  else if (state.phase === 'closed') status = t('closed')"
+        },
+        {
+          "line": 53,
+          "text": "  const ended = state.info?.state === 'exited' || state.phase === 'closed'"
+        },
+        {
+          "line": 54,
+          "text": "  const retry = !ended && (state.phase === 'failed' || state.phase === 'disconnected')"
+        },
+        {
+          "line": 55,
+          "text": "  const readOnly = state.phase === 'connected' && state.info?.state === 'running' && !state.writable"
+        },
+        {
+          "line": 56,
+          "text": "  return ("
+        },
+        {
+          "line": 57,
+          "text": "    <section className={css.root} data-sidebar-terminal>"
+        },
+        {
+          "line": 58,
+          "text": "      {(status !== undefined || retry || readOnly) && <div className={css.status} role=\"status\">"
+        },
+        {
+          "line": 59,
+          "text": "        {status}"
+        },
+        {
+          "line": 60,
+          "text": "        {readOnly && <>{t('readonly')} <Button variant=\"outline\" size=\"sm\" onClick={() => { model.connect() }}>{t('control')}</Button></>}"
+        },
+        {
+          "line": 61,
+          "text": "        {retry && (state.info === undefined"
+        },
+        {
+          "line": 62,
+          "text": "          ? <Button variant=\"outline\" size=\"sm\" onClick={() => { void model.refresh() }}>{t(state.phase === 'disconnected' ? 'reconnect' : 'retry')}</Button>"
+        },
+        {
+          "line": 63,
+          "text": "          : <Button variant=\"outline\" size=\"sm\" onClick={() => { model.connect() }}>{t('reconnect')}</Button>)}"
+        },
+        {
+          "line": 64,
+          "text": "        {ended && newTerminal}"
+        }
+      ]
+    },
+    "terminal_xterm_encoding": {
+      "ref": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:100-121",
+      "expected_tokens": [
+        "Terminal",
+        "xterm",
+        "onData",
+        "model.write"
+      ],
+      "tokens_present": {
+        "Terminal": true,
+        "xterm": true,
+        "onData": true,
+        "model.write": true
+      },
+      "excerpt": [
+        {
+          "line": 100,
+          "text": "  useLayoutEffect(() => {"
+        },
+        {
+          "line": 101,
+          "text": "    const node = element.current!"
+        },
+        {
+          "line": 102,
+          "text": "    const xterm = new Terminal({"
+        },
+        {
+          "line": 103,
+          "text": "      minimumContrastRatio: 4.5, cursorBlink: true, fontSize: current.current.fontSize, fontFamily: current.current.fontFamily,"
+        },
+        {
+          "line": 104,
+          "text": "      scrollback: current.current.state.environment?.scrollback ?? 0,"
+        },
+        {
+          "line": 105,
+          "text": "    })"
+        },
+        {
+          "line": 106,
+          "text": "    const addon = new FitAddon()"
+        },
+        {
+          "line": 107,
+          "text": "    xterm.loadAddon(addon)"
+        },
+        {
+          "line": 108,
+          "text": "    xterm.open(node)"
+        },
+        {
+          "line": 109,
+          "text": "    const palette = new TerminalTheme(xterm)"
+        },
+        {
+          "line": 110,
+          "text": "    colors.current = palette"
+        },
+        {
+          "line": 111,
+          "text": "    const cursor = observeTerminalCursor(xterm, node, () => palette.cursor)"
+        },
+        {
+          "line": 112,
+          "text": "    xterm.textarea?.setAttribute('aria-label', label)"
+        },
+        {
+          "line": 113,
+          "text": "    terminal.current = xterm"
+        },
+        {
+          "line": 114,
+          "text": "    fit.current = addon"
+        },
+        {
+          "line": 115,
+          "text": "    lastRevision.current = 0"
+        },
+        {
+          "line": 116,
+          "text": "    let gestureAt = Number.NEGATIVE_INFINITY"
+        },
+        {
+          "line": 117,
+          "text": "    const gesture = (): void => { gestureAt = performance.now() }"
+        },
+        {
+          "line": 118,
+          "text": "    for (const type of INPUT_GESTURES) node.addEventListener(type, gesture, { capture: true, passive: true })"
+        },
+        {
+          "line": 119,
+          "text": "    const input = xterm.onData((data) => {"
+        },
+        {
+          "line": 120,
+          "text": "      model.write(data, performance.now() - gestureAt < TYPED_INPUT_WINDOW_MS && !FOCUS_REPORTS.has(data))"
+        },
+        {
+          "line": 121,
+          "text": "    })"
+        }
+      ]
+    },
+    "sidebar_agent_close_chain": {
+      "ref": "packages/client/ui-sidebar-terminal/src/client/index.ts:113-125",
+      "expected_tokens": [
+        "closeIn",
+        "close"
+      ],
+      "tokens_present": {
+        "closeIn": true,
+        "close": true
+      },
+      "excerpt": [
+        {
+          "line": 113,
+          "text": "  // Terminals each Session's latest roster listed under Agent control. One that leaves the roster while the Agent"
+        },
+        {
+          "line": 114,
+          "text": "  // controls it was ended by the Agent or its Session, so this window closes the tabs bound to it."
+        },
+        {
+          "line": 115,
+          "text": "  const agentControlled = new Map<SessionId, ReadonlySet<WebTerminalId>>()"
+        },
+        {
+          "line": 116,
+          "text": "  const closeEndedAgentTerminals = (sessionId: SessionId, terminals: readonly WebTerminalInfo[]): void => {"
+        },
+        {
+          "line": 117,
+          "text": "    const listed = new Set(terminals.map(info => info.id))"
+        },
+        {
+          "line": 118,
+          "text": "    const ended = new Set([...agentControlled.get(sessionId) ?? []].filter(terminal => !listed.has(terminal)))"
+        },
+        {
+          "line": 119,
+          "text": "    const controlled = terminals.filter(info => info.origin === 'agent' && info.control === 'agent')"
+        },
+        {
+          "line": 120,
+          "text": "    agentControlled.set(sessionId, new Set(controlled.map(info => info.id)))"
+        },
+        {
+          "line": 121,
+          "text": "    if (ended.size === 0) return"
+        },
+        {
+          "line": 122,
+          "text": "    for (const tab of ctx.sidebarRight.tabsIn(sessionId)) {"
+        },
+        {
+          "line": 123,
+          "text": "      const bound = tab.kind === 'terminal' ? ctx.webTerminals.boundTerminal(sessionId, tab.contentId) : undefined"
+        },
+        {
+          "line": 124,
+          "text": "      if (bound !== undefined && ended.has(bound)) ctx.sidebarRight.closeIn(sessionId, tab.id)"
+        },
+        {
+          "line": 125,
+          "text": "    }"
+        }
+      ]
+    },
+    "sidebar_right_close_handler": {
+      "ref": "packages/client/ui-sidebar-right/src/client/service.ts:453-464",
+      "expected_tokens": [
+        "closeIn",
+        "closeHandlers.get",
+        "commit"
+      ],
+      "tokens_present": {
+        "closeIn": true,
+        "closeHandlers.get": true,
+        "commit": true
+      },
+      "excerpt": [
+        {
+          "line": 453,
+          "text": "  closeIn(sessionId: SessionId, tabId: TabId): void {"
+        },
+        {
+          "line": 454,
+          "text": "    const actions = this.actionsFor(sessionId)"
+        },
+        {
+          "line": 455,
+          "text": "    const surface = this.adopted.get(sessionId)?.store.getSnapshot().bySession[sessionId]"
+        },
+        {
+          "line": 456,
+          "text": "    if (actions === undefined || surface === undefined) return"
+        },
+        {
+          "line": 457,
+          "text": "    const tab = surface.layout.tabs[tabId]"
+        },
+        {
+          "line": 458,
+          "text": "    if (tab === undefined || !canCloseTab(surface, tabId)) return"
+        },
+        {
+          "line": 459,
+          "text": "    this.removeAfterCleanup(sessionId, tab, () => { actions.closeTab(sessionId, tabId) })"
+        },
+        {
+          "line": 460,
+          "text": "  }"
+        },
+        {
+          "line": 461,
+          "text": ""
+        },
+        {
+          "line": 462,
+          "text": "  private removeAfterCleanup(sessionId: SessionId, tab: TabRecord, commit: () => void): void {"
+        },
+        {
+          "line": 463,
+          "text": "    this.closeHandlers.get(tab.kind)?.(sessionId, tab)"
+        },
+        {
+          "line": 464,
+          "text": "    commit()"
+        }
+      ]
+    }
+  }
+}

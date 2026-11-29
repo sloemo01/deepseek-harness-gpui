@@ -1,0 +1,11 @@
+candidate=973e20525b92dc7cd03d9f693c4dac30531dc9eb
+binary=/Users/devin/dsh-fleet55-runtime/dsh
+argv=/Users/devin/dsh-fleet55-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh55-terminal-basic-lifecycle-host/project
+control=desktop fd 3 NDJSON; supervisor sent desktop-auth after starting frame and held socket open
+runtime_root=/Users/devin/dsh-central-baea exact clean candidate at both launches
+workspace=/tmp/dsh55-terminal-basic-lifecycle-host/workspace
+DSH_HOME=/tmp/dsh55-terminal-basic-lifecycle-host/home
+legacy_payload=lane-private symlinks to /Users/devin/.dsh/legacy-plugin-payload/0fbfbaab0731e7a9442e6a3a plus path-rewritten marker; not copied into artifacts
+host1_pid=5988 ready_url=http://127.0.0.1:51345 launch_requested=2026-11-29T12:28:42Z ready=2026-11-29T12:28:46Z
+host2_pid=9354 ready_url=http://127.0.0.1:51455 launch_requested=2026-11-29T12:29:02Z ready=2026-11-29T12:29:04Z
+implementation_note=rust/apps/web/src/backend.rs constructs Arc<TerminalController<LocalTerminalRuntime>> and routes terminal/* RPCs through it; generic legacy package warning does not use oracle for terminal RPC implementation

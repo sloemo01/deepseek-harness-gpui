@@ -1,0 +1,5 @@
+candidate_commit=973e20525b92dc7cd03d9f693c4dac30531dc9eb
+candidate_source_repo=/Users/devin/repos/deepseek-harness-gpui
+oracle_repo=/Users/devin/repos/deepseek-harness
+oracle_commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+fleet54_baseline_commit=4e9cc5011a648ce53bcf7f3de5bf58f6454b7057

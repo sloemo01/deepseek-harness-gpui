@@ -1,0 +1,125 @@
+--- exact candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 3108-3146 (tool register capture)
+ 3108	    register(definition, options) {
+ 3109	      if (!definition || typeof definition !== 'object') {
+ 3110	        throw new TypeError('tools.register expects a tool definition object');
+ 3111	      }
+ 3112	      if (typeof definition.name !== 'string' || definition.name.length === 0) {
+ 3113	        throw new TypeError('tools.register definition requires a name');
+ 3114	      }
+ 3115	      const activation = activationContext.getStore();
+ 3116	      const key = activation?.commandScope;
+ 3117	      const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
+ 3118	      if (registrations.has(definition.name)) {
+ 3119	        throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+ 3120	      }
+ 3121	      const callbackId = `tool-cb-${nextCallbackId++}`;
+ 3122	      toolCallbacks.set(callbackId, definition);
+ 3123	      registrations.set(definition.name, { definition, callbackId, when: options?.when });
+ 3124	      if (key !== undefined) scoped.set(key, registrations);
+ 3125	      const dispose = () => {
+ 3126	        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+ 3127	        toolCallbacks.delete(callbackId);
+ 3128	        registrations.delete(definition.name);
+ 3129	        if (key !== undefined && !registrations.size) scoped.delete(key);
+ 3130	      };
+ 3131	      if (activation) {
+ 3132	        activation.toolCaptures.push({
+ 3133	          callbackId,
+ 3134	          routingKey: key,
+ 3135	          name: definition.name,
+ 3136	          description: typeof definition.description === 'string' ? definition.description : '',
+ 3137	          parameters: sanitizeJson(definition.parameters ?? {}),
+ 3138	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+ 3139	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+ 3140	          deferLoading: definition.deferLoading === true ? true : undefined,
+ 3141	          hasRender: typeof definition.output?.render === 'function',
+ 3142	        });
+ 3143	        activation.disposers.push(dispose);
+ 3144	      }
+ 3145	      return dispose;
+ 3146	    },
+--- exact candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 3211-3274 (command register capture)
+ 3211	    register(definition) {
+ 3212	      if (!definition || typeof definition !== 'object') {
+ 3213	        throw new TypeError('commands.register expects a command definition object');
+ 3214	      }
+ 3215	      if (typeof definition.name !== 'string' || !/^[a-z][a-z0-9_-]*$/u.test(definition.name)) {
+ 3216	        throw new TypeError(`command name "${String(definition.name)}" must match /^[a-z][a-z0-9_-]*$/u`);
+ 3217	      }
+ 3218	      if (typeof definition.description !== 'string') {
+ 3219	        throw new TypeError(`command "${definition.name}" description must be a string`);
+ 3220	      }
+ 3221	      if (definition.description.trim().length === 0) {
+ 3222	        throw new TypeError(`command "${definition.name}" description must not be empty`);
+ 3223	      }
+ 3224	      if (definition.input !== undefined) {
+ 3225	        const input = definition.input;
+ 3226	        if (typeof input !== 'object' || input === null || typeof input.hint !== 'string') {
+ 3227	          throw new TypeError(`command "${definition.name}" input hint must be a string`);
+ 3228	        }
+ 3229	        if (input.hint.trim().length === 0) {
+ 3230	          throw new TypeError(`command "${definition.name}" input hint must not be empty`);
+ 3231	        }
+ 3232	        if (input.attachments !== undefined && typeof input.attachments !== 'boolean') {
+ 3233	          throw new TypeError(`command "${definition.name}" input attachments flag must be a boolean`);
+ 3234	        }
+ 3235	      }
+ 3236	      if (typeof definition.handler !== 'function') {
+ 3237	        throw new TypeError(`command "${definition.name}" handler must be a function`);
+ 3238	      }
+ 3239	      const activation = activationContext.getStore();
+ 3240	      const routingKey = activation?.commandScope;
+ 3241	      const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();
+ 3242	      if (registrations.has(definition.name)) {
+ 3243	        if (routingKey !== undefined) throw new Error(`command "${definition.name}" is already registered in this scope`);
+ 3244	        throw new Error(`command "${definition.name}" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \`agent.ctx\`)`);
+ 3245	      }
+ 3246	      const callbackId = `command-cb-${nextCallbackId++}`;
+ 3247	      commandCallbacks.set(callbackId, { definition, activation });
+ 3248	      registrations.set(definition.name, { definition, callbackId });
+ 3249	      if (routingKey !== undefined) scoped.set(routingKey, registrations);
+ 3250	      const dispose = () => {
+ 3251	        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+ 3252	        commandCallbacks.delete(callbackId);
+ 3253	        registrations.delete(definition.name);
+ 3254	        if (routingKey !== undefined && registrations.size === 0) scoped.delete(routingKey);
+ 3255	      };
+ 3256	      if (activation) {
+ 3257	        activation.commandCaptures.push({
+ 3258	          callbackId,
+ 3259	          routingKey,
+ 3260	          definitionId: typeof definition.definitionId === 'string' ? definition.definitionId : undefined,
+ 3261	          name: definition.name,
+ 3262	          description: definition.description,
+ 3263	          input: sanitizeJson(definition.input),
+ 3264	          recordInput: definition.recordInput === false ? false : undefined,
+ 3265	        });
+ 3266	        activation.disposers.push(dispose);
+ 3267	      }
+ 3268	      return dispose;
+ 3269	    },
+ 3270	    registerFileReceiptResolver(resolver) {
+ 3271	      if (typeof resolver !== 'function') {
+ 3272	        throw new TypeError('commands.registerFileReceiptResolver expects a function');
+ 3273	      }
+ 3274	      if (fileReceiptResolver !== undefined) {
+--- exact candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 6309-6327 (activation result copy)
+ 6309	
+ 6310	  activation.committed = true;
+ 6311	  activations.set(activationId, activation);
+ 6312	  return {
+ 6313	    activationId,
+ 6314	    resolvedName,
+ 6315	    declaredInject,
+ 6316	    providedServices,
+ 6317	    effectCount: activation.disposers.length,
+ 6318	    logs: activation.logs.splice(0),
+ 6319	    toolCaptures: activation.toolCaptures,
+ 6320	    commandCaptures: activation.commandCaptures,
+ 6321	    promptSectionCaptures: activation.promptSectionCaptures,
+ 6322	    webRouteCaptures: activation.webRouteCaptures,
+ 6323	    webIndexTapCaptures: activation.webIndexTapCaptures,
+ 6324	    llmAdapterCaptures: activation.llmAdapterCaptures,
+ 6325	    llmDirectoryCaptures: activation.llmDirectoryCaptures,
+ 6326	    webUpgradeCaptures: activation.webUpgradeCaptures,
+ 6327	  };

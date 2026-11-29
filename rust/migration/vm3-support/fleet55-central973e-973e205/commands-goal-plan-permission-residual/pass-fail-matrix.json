@@ -1,0 +1,70 @@
+{
+  "generated_at": "2026-11-29T12:37:43.515802Z",
+  "matrix": [
+    {
+      "check": "exact candidate static source read without switching parent checkout",
+      "result": "pass",
+      "evidence": "src/rust-excerpts.txt and git show/grep commands in commands.txt"
+    },
+    {
+      "check": "binary sha256 equals fleet55 manifest before launch",
+      "result": "pass",
+      "evidence": "logs/binary-verification.log; both hashes match logs/build-manifest.json"
+    },
+    {
+      "check": "oracle mechanical comparison",
+      "result": "pass",
+      "evidence": "src/oracle-equality.json; lane TypeScript payloads byte-identical to oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+    },
+    {
+      "check": "commands/execute endpoint exists",
+      "result": "pass_static_fixed",
+      "evidence": "rust/apps/web/src/backend.rs:5682-5705 plus desktop_remote.rs:871-889"
+    },
+    {
+      "check": "commands/list uses the live profile command registry",
+      "result": "pass_static_fixed",
+      "evidence": "desktop.rs:197-218; desktop_remote.rs:792-798; backend.rs:2750-2753,5663-5681"
+    },
+    {
+      "check": "/permission ordinary ASCII switches live preset/sandbox/approval state",
+      "result": "pass_static_fixed",
+      "evidence": "permission_plane.rs:124-163,192-213; desktop_remote.rs:695-700"
+    },
+    {
+      "check": "/goal creates/persists goal/change state",
+      "result": "fail_static",
+      "evidence": "GPPR-F55-001; js_mirror.rs:71-89 shallow agent violates oracle exact live-Agent contract"
+    },
+    {
+      "check": "/plan mutates durable plan mode and steers/injects oracle messages",
+      "result": "fail_static",
+      "evidence": "GPPR-F55-001; shallow agent lacks session.append/inject/steer"
+    },
+    {
+      "check": "permissionPresets/set endpoint exists and mutates state",
+      "result": "fail_static",
+      "evidence": "GPPR-F55-002; catalog-only registration and no dispatcher implementation"
+    },
+    {
+      "check": "native /permission U+FEFF empty-input semantics match JavaScript oracle",
+      "result": "fail_static",
+      "evidence": "GPPR-F55-003; logs/js-whitespace-check.log"
+    },
+    {
+      "check": "thrown command error wire code matches oracle",
+      "result": "fail_static",
+      "evidence": "GPPR-F55-004; backend.rs:2933-2938 vs oracle gateway index.ts:1493-1505"
+    },
+    {
+      "check": "commands/list missing-agent error behavior matches oracle live-Agent lookup",
+      "result": "fail_static",
+      "evidence": "GPPR-F55-005; backend.rs:5671-5678 has no missing-agent failure"
+    },
+    {
+      "check": "current runtime probe",
+      "result": "blocked",
+      "evidence": "logs/runtime-lock.log; no runtime-probe.json; corrected waiter stopped during cleanup while foreign lock owner remained"
+    }
+  ]
+}

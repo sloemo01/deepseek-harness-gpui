@@ -1,0 +1,21 @@
+# exact commands/methods used by this lane (all validation/read-only)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/slash-enter-execution-residual
+python3 collect_static.py
+# collect_static.py internally uses:
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<candidate-path>
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<oracle-path>
+# focused exact-candidate extraction:
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs | sed -n '5008,5078p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs | sed -n '12034,12235p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs | sed -n '18680,18960p'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'commands/execute\|commands\.execute\|CommandsExecute\|execute_with_attachments' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- 'rust/**'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'commands/list\|commands\.list' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- 'rust/apps/web/src/backend.rs' 'rust/migration/validation/**'
+# exact fleet54-to-fleet55 block comparison in logs/main-relevant-diff-scan.txt:
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path> versus git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path>, exact block extraction and sha256
+# binary freshness:
+python3 sha256/size/mtime verification of /Users/devin/dsh-fleet55-runtime/dsh and dsh-gpui against /Users/devin/dsh-fleet55-runtime/build-manifest.json
+# serialized runtime backend probe:
+python3 runtime_backend_probe.py
+# runtime probe internally uses mkdir lock /tmp/dsh55-runtime-lock, isolated /tmp/dsh55-slash-enter-runtime, then:
+/Users/devin/dsh-fleet55-runtime/dsh desktop-host /tmp/dsh55-slash-enter-runtime/install /tmp/dsh55-slash-enter-runtime/home/profiles/desktop
+# and POSTs session/create, commands/list, commands/execute, session/events before killing its process tree and removing temp state.

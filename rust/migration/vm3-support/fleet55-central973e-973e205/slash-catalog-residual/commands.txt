@@ -1,0 +1,24 @@
+Representative exact commands used (read-only except writes inside the assigned artifact directory):
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/slash-catalog-residual
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N size=%z mtime=%Sm epoch=%m' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 973e20525b92dc7cd03d9f693c4dac30531dc9eb^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/Cargo.toml
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/interaction/commands/src/units/u007c/types.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-commands/src/units/u144b/{mod,catalog,directory,popup,surface,skill_menu}.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'u144b|InputTriggerController|popupSelect|popup_select|dsh_client_ui_commands|dsh-client-ui-commands' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'definition_id|definitionId' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui rust/apps/web/src/backend.rs rust/crates/interaction/commands/src/units/u007c/types.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'commands/change|agent-preset/selected|connection/reset' 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=5 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui rust/crates/client/ui-commands rust/crates/util/text-search rust/crates/client/ui-input-trigger rust/crates/interaction/commands/src/units/u007c/types.rs rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness show HEAD:<oracle files listed in validate_static.py>
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/slash-catalog-residual/validate_static.py
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/slash-catalog-residual && node compare-textsearch.mjs > textsearch-comparison.stdout 2> textsearch-comparison.stderr
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/slash-catalog-residual/validate_runtime.py
+# Runtime serialization: validate_runtime.py attempts mkdir /tmp/dsh55-runtime-lock before any process launch. The attempt returned blocked-lock; no dsh/dsh-gpui process was launched by this lane and no lock was stolen.
+# Temporary /tmp/oracle-key-excerpts.txt and artifact __pycache__ were removed. No cargo builds, test suites, dependency installs, commits, pushes, PRs, branch switches, or product-source edits were performed.

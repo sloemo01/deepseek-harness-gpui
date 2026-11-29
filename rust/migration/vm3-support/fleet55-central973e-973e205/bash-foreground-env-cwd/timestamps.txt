@@ -1,0 +1,10 @@
+artifact_initialized_at=2026-11-29T12:17:00Z
+static_extracted_at=2026-11-29T12:18:00Z
+binary_verified_at=2026-11-29T12:19:08.876605Z
+binary_built_at=2026-11-29T12:16:25.255056+00:00
+binary_mtime_utc=2026-11-29T12:16:25.071842Z
+runtime_probe_started_at=2026-11-29T12:19:08Z
+evidence_written_at=2026-11-29T12:22:21.537049Z
+screenshot_time=not-applicable-headless-lane
+runtime_blocked_recorded_at=2026-11-29T12:24:38.901226Z
+result_written_at=2026-11-29T12:25:25.230102Z

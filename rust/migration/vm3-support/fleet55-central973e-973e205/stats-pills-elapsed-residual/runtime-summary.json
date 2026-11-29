@@ -1,0 +1,21 @@
+{
+  "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "binary_verification": {
+    "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+    "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "candidate_matches": true,
+    "manifest_mtime": "2026-11-29T12:16:25.150272+00:00",
+    "mtime_ns": 1795954479567226432,
+    "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+    "sha256_matches": true,
+    "size_bytes": 60422256,
+    "size_matches": true,
+    "verified_at": "2026-11-29T12:24:23.198588Z"
+  },
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "central_commit": null,
+  "screenshots": [],
+  "status": "blocked-runtime-lock"
+}

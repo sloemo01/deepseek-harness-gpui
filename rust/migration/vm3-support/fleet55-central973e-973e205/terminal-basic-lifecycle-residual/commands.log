@@ -1,0 +1,20 @@
+# Exact command record (assembled 2026-11-29T12:27:48.044786Z)
+# All commands were run from validation lane terminal-basic-lifecycle-residual; no product source was edited.
+
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/terminal-basic-lifecycle-residual"
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+python3 - <<'PY'  # sha256/size/mtime verification for both manifest binaries; output binary-verification.json
+cp /Users/devin/dsh-fleet55-runtime/build-manifest.json "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/terminal-basic-lifecycle-residual/build-manifest-copy.json"
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t 973e20525b92dc7cd03d9f693c4dac30531dc9eb && git show --no-patch --format='%H %cI %s' 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+cd /Users/devin/repos/deepseek-harness-gpui && git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<terminal-file> && git rev-parse 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<terminal-file>  # repeated for the ten files in terminal-file-stability.json
+python3 - <<'PY'  # exact-candidate extraction via git show; wrote static-source-extracts.txt/static-mechanical-checks.json/terminal-file-stability.json/oracle-mechanical.json/gpui-terminal-function-stability.json/static-grep-checks.txt/oracle-source-extracts.txt
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --stat 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs rust/apps/web/src/backend.rs rust/crates/api/terminal-controller rust/apps/dsh-gpui/src/terminal.rs rust/crates/api/gateway/src/units/u001/stream_server.rs
+bash "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/terminal-basic-lifecycle-residual/run-runtime-validation.sh" > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/terminal-basic-lifecycle-residual/logs/runner.out" 2> "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/terminal-basic-lifecycle-residual/logs/runner.err"
+# Runtime script internals then execute, only after acquiring mkdir /tmp/dsh55-runtime-lock:
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/terminal-basic-lifecycle-residual/host_supervisor.py"
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/terminal-basic-lifecycle-residual/probe_basic.py"
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/terminal-basic-lifecycle-residual/probe_attach_abort.py"
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/terminal-basic-lifecycle-residual/probe_lifecycle.py" main
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/terminal-basic-lifecycle-residual/probe_lifecycle.py" postrestart
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/terminal-basic-lifecycle-residual/generate-results.py"

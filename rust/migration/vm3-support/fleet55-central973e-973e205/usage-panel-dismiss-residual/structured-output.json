@@ -1,0 +1,9 @@
+{
+  "lane": "usage-panel-dismiss-residual",
+  "status": "fail",
+  "summary": "FAIL: exact 973e2052 mechanical oracle comparison recomputed TurnUsagePanel predicates and found 4 residual user-visible defects: outside dismissal absent, Escape never closes, sibling activation can stack panels, and panel lacks viewport clamp/flip/scroll. Content, completed-turn timing, detailed-mode gating, and click-toggle behavior pass. Runtime GUI probe not launched because /tmp/dsh55-runtime-lock was owned by another lane; exact candidate binary hashes matched the fresh fleet55 manifest.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/usage-panel-dismiss-residual",
+  "defect_count": 4,
+  "central_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "binary_built_at": ""
+}

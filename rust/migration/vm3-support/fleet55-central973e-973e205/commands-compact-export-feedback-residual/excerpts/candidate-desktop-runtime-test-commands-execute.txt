@@ -1,0 +1,24 @@
+1786:         let created = unary(
+1787:             state.clone(),
+1788:             "session/create",
+1789:             json!({"request":{"cwd":root.path()}}),
+1790:         )
+1791:         .await;
+1792:         let id = created["result"]["value"]["sessionId"].as_str()
+1793:             .unwrap_or_else(|| panic!("session/create failed: {created}"));
+1794:         let request = json!({"request":{"sessionId":id}});
+1795:         let initial = unary(state.clone(), "session/projections", request.clone()).await;
+1796:         assert_eq!(initial["result"]["value"]["values"]["permissions"]["currentValue"], "read-only", "{initial}");
+1797:         let commands = unary(state.clone(), "commands/list", json!({"agentId":id})).await;
+1798:         assert!(commands["result"]["value"].as_array().unwrap().iter()
+1799:             .any(|command| command["name"] == "permission"), "{commands}");
+1800:         let switched = unary(
+1801:             state.clone(),
+1802:             "commands/execute",
+1803:             json!({"agentId":id,"line":"/permission workspace-write","submittedAttachments":[]}),
+1804:         )
+1805:         .await;
+1806:         assert_eq!(switched["result"]["value"]["result"]["kind"], "success", "{switched}");
+1807:         let updated = unary(state, "session/projections", request).await;
+1808:         assert_eq!(updated["result"]["value"]["values"]["permissions"]["currentValue"], "workspace-write", "{updated}");
+1809:     }

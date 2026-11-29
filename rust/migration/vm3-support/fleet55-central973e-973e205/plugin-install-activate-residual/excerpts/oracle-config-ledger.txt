@@ -1,0 +1,98 @@
+    1	/**
+    2	 * Which plugins bring their own configuration to the Plugins page, read from
+    3	 * the three slots the page declares (the official plugins listed beside the
+    4	 * official bundles, the bundles with a form on their page, the rows with a
+    5	 * page of their own) and from the Factory-declared `settings.section` (the
+    6	 * plugins' settings pages). The projection follows the slot ledgers and the
+    7	 * active locale and keeps its snapshot until one of them moves.
+    8	 */
+    9	
+   10	import type { Context as ClientContext } from '@deepseek-ai/cordis'
+   11	import { resolveSlotLabel, type HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+   12	import type {} from './slot-contract.ts'
+   13	// Type-only: the `settings.section` declaration whose entries this page lists.
+   14	import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+   15	
+   16	/** One official plugin as the page lists it: its registration id and its title in the active locale. */
+   17	export interface OfficialItem {
+   18	  readonly id: string
+   19	  readonly label: string
+   20	}
+   21	
+   22	/** One `settings.section` entry: its id, its title in the active locale, and the package that registered it, when known. */
+   23	export interface SettingsSectionItem {
+   24	  readonly id: string
+   25	  readonly label: string
+   26	  readonly module?: string
+   27	}
+   28	
+   29	/**
+   30	 * The plugins carrying configuration: the official plugins in ledger order,
+   31	 * the package names of the bundles with a page-level form, the keys
+   32	 * ({@link rowConfigKey}) of the rows with a page, and the plugins' settings
+   33	 * pages in ledger order.
+   34	 */
+   35	export interface ConfigLedger {
+   36	  readonly items: readonly OfficialItem[]
+   37	  readonly bundles: ReadonlySet<string>
+   38	  readonly rows: ReadonlySet<string>
+   39	  readonly sections: readonly SettingsSectionItem[]
+   40	}
+   41	
+   42	/**
+   43	 * The key a row's configuration registers under.
+   44	 * @param bundle - the bundle's package name.
+   45	 * @param rowId - the row id the bundle's patch declares.
+   46	 * @returns the `plugins.row.config` key.
+   47	 */
+   48	export function rowConfigKey(bundle: string, rowId: string): string {
+   49	  return `${bundle}#${rowId}`
+   50	}
+   51	
+   52	const SLOTS = ['plugins.item', 'plugins.bundle.config', 'plugins.row.config', 'settings.section'] as const
+   53	
+   54	/**
+   55	 * Project the configuration ledgers as one observable the page binds.
+   56	 * @param ctx - the page plugin's context, whose slot registry and locale the projection follows.
+   57	 * @returns the ledger source; its snapshot changes only when a ledger or the locale does.
+   58	 */
+   59	export function configLedgerSource(ctx: ClientContext): HostObservable<ConfigLedger> {
+   60	  let versions: readonly number[] = []
+   61	  let revision = -1
+   62	  let ledger: ConfigLedger = { items: [], bundles: new Set(), rows: new Set(), sections: [] }
+   63	  const keysOf = (name: 'plugins.bundle.config' | 'plugins.row.config'): ReadonlySet<string> =>
+   64	    new Set(ctx.slots.entries(name).flatMap(entry => entry.options.key === undefined ? [] : [entry.options.key]))
+   65	  return {
+   66	    getSnapshot: () => {
+   67	      const next = SLOTS.map(name => ctx.slots.getVersion(name))
+   68	      const current = ctx.locale.getSnapshot().revision
+   69	      if (current !== revision || next.some((version, index) => version !== versions[index])) {
+   70	        versions = next
+   71	        revision = current
+   72	        ledger = {
+   73	          items: ctx.slots.entries('plugins.item').map(entry => ({
+   74	            /* v8 ignore next -- list-slot registration requires id */
+   75	            id: entry.options.id ?? '',
+   76	            label: resolveSlotLabel(entry.options.label) ?? '',
+   77	          })),
+   78	          bundles: keysOf('plugins.bundle.config'),
+   79	          rows: keysOf('plugins.row.config'),
+   80	          sections: ctx.slots.entries('settings.section').map((entry) => {
+   81	            /* v8 ignore next -- list-slot registration requires id */
+   82	            const id = entry.options.id ?? ''
+   83	            return {
+   84	              id,
+   85	              label: resolveSlotLabel(entry.options.label) ?? id,
+   86	              ...entry.module === undefined ? {} : { module: entry.module },
+   87	            }
+   88	          }),
+   89	        }
+   90	      }
+   91	      return ledger
+   92	    },
+   93	    subscribe: (listener) => {
+   94	      const offs = [...SLOTS.map(name => ctx.slots.subscribe(name, listener)), ctx.locale.subscribe(listener)]
+   95	      return () => { for (const off of offs) off() }
+   96	    },
+   97	  }
+   98	}

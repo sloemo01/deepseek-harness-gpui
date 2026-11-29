@@ -1,0 +1,44 @@
+gpui_version=0.2.2
+candidate Cargo.lock stanza:
+
+[[package]]
+name = "gpui"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"
+dependencies = [
+
+radians() semantics from gpui source:
+2493-
+2494-/// Create a `Radian` from a raw value
+2495:pub fn radians(value: f32) -> Radians {
+2496-    Radians(value)
+2497-}
+2498-
+2499-/// A type representing a percentage value.
+
+hidden() semantics from gpui styled.rs:
+55-
+56-    /// Sets the display type of the element to `none`.
+57-    /// [Docs](https://tailwindcss.com/docs/display)
+58:    fn hidden(mut self) -> Self {
+59-        self.style().display = Some(Display::None);
+60-        self
+61-    }
+62-
+63-    /// Sets the whitespace of the element to `normal`.
+
+style display/visibility fields:
+144-pub struct Style {
+145-    /// What layout strategy should be used?
+146:    pub display: Display,
+147-
+148-    /// Should the element be painted on screen?
+149-    pub visibility: Visibility,
+150-
+151-    // Overflow properties
+152-    /// How children overflowing their container should affect layout
+153-    #[refineable]
+154-    pub overflow: Point<Overflow>,
+
+verified_at=2026-11-29T12:19:51Z

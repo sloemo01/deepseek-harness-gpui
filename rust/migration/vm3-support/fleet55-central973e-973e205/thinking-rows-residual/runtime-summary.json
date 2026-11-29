@@ -1,0 +1,43 @@
+{
+  "runtime_result": "blocked-lock-busy",
+  "utc": "2026-11-29T12:25:23.945883Z",
+  "lock_wait_seconds": 300,
+  "lock_owner_observations": [
+    {
+      "at": "2026-11-29T12:20:23.864632Z",
+      "owner": "lane=memory-base-light\npid=48601\nacquired=2026-11-29T12:20:13Z\n"
+    },
+    {
+      "at": "2026-11-29T12:21:56.546365Z",
+      "owner": "lane=double-escape-cancel-residual\npid=49249\nacquired_at=2026-11-29T12:21:56.468185Z\n"
+    },
+    {
+      "at": "2026-11-29T12:22:31.226227Z",
+      "owner": "lane=workspace-ownership-race\npid=47716\nacquired=2026-11-29T12:22:31Z\n"
+    },
+    {
+      "at": "2026-11-29T12:22:38.850287Z",
+      "owner": "lane=prompt-error-cancel-surface\npid=42632\nacquired_at=2026-11-29T12:22:38.773628Z\n"
+    },
+    {
+      "at": "2026-11-29T12:23:10.014566Z",
+      "owner": "lane=stop-click-cancel-residual\npid=60989\nacquired_at=2026-11-29T12:23:09.939727Z\n"
+    },
+    {
+      "at": "2026-11-29T12:23:46.203616Z",
+      "owner": "lane=workspace-relaunch-autoselect-rpc\npid=77843\nacquired=2026-11-29T12:23:46.143239Z\n"
+    },
+    {
+      "at": "2026-11-29T12:24:42.261648Z",
+      "owner": "lane=hero-session-list-visual pid=51928 token=1795954745248651000\nacquired=2026-11-29T12:24:42.228058Z\n"
+    },
+    {
+      "at": "2026-11-29T12:25:09.781491Z",
+      "owner": "lane=plugin-invoke-registry-residual\npid=64714\nacquired=2026-11-29T12:25:09Z\ntoken=64714-plugin-invoke-registry\n"
+    },
+    {
+      "at": "2026-11-29T12:25:19.766918Z",
+      "owner": "lane=right-sidebar-start-cards-residual fleet55\npid=9801\nacquired_at=2026-11-29T12:25:19Z\n"
+    }
+  ]
+}

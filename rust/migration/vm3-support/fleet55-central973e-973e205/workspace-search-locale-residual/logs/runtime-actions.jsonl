@@ -1,0 +1,7 @@
+{"action": "runtime_preflight_verified", "sha256_match": true, "utc": "2026-11-29T12:20:56.443027Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual pid=40072 acquired_at=2026-11-29T12:17:04Z", "owner_pid_status": "absent_or_not_visible", "utc": "2026-11-29T12:20:56.443027Z"}
+{"action": "runtime_lock_not_acquired", "reason": "stale lock directory present; forbidden to delete outside artifact scope or steal lock", "utc": "2026-11-29T12:20:56.443027Z"}
+{"action": "runtime_blocked_before_launch", "utc": "2026-11-29T12:20:56.443027Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light pid=48601 acquired=2026-11-29T12:20:13Z", "owner_pid_status": "alive", "utc": "2026-11-29T12:21:09.039381Z"}
+{"action": "runtime_blocked_before_launch", "reason": "live serialized lock owner", "utc": "2026-11-29T12:21:09.039381Z"}
+{"action": "runtime_lock_observed", "owner": "lane=double-escape-cancel-residual pid=49249 acquired_at=2026-11-29T12:21:56.468185Z", "owner_pid_status": "alive", "utc": "2026-11-29T12:22:40.887825Z"}

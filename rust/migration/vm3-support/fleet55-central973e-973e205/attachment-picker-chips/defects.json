@@ -1,0 +1,304 @@
+{
+  "lane": "attachment-picker-chips",
+  "generated_utc": "2026-11-29T12:43:00Z",
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "mechanical_staleness_check": "rust/apps/dsh-gpui/src/main.rs changed at central 973e2052, but every attachment intake/upload/removal/submission function relevant to this lane is byte-identical to fleet54 (mechanical-comparison.json block_identity all true). file-upload, ui-attachment, ui-conversation input/service, session-controller, upload host, and prompt-admission files are also byte-identical. The post-fleet54 permission/browser/model/question/theme/reply features do not enter the GPUI attachment consumer path.",
+  "defects": [
+    {
+      "id": "APC-001",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "title": "Pathful non-image files upload as chips instead of becoming file-reference mentions; directories silently vanish",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/apply.ts:498-528"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13047-13167",
+        "rust-main-attachment-excerpt.txt",
+        "candidate-negative-grep.txt"
+      ],
+      "reproduction": [
+        "In an ordinary desktop Session, drop or otherwise admit /tmp/notes.pdf.",
+        "Oracle expectation: insert an @/tmp/notes.pdf file mention and do not create an upload chip.",
+        "Candidate: every non-directory path is converted to NativeComposerAttachment and non-inline items start an upload; no ReferenceInsert/path-mention branch exists in the GPUI consumer.",
+        "Drop a directory. Oracle expectation: insert a folder reference or a visible refusal; candidate executes `if path.is_dir() { continue; }` at main.rs:13133, producing no chip, mention, or error."
+      ],
+      "impact": "Users unknowingly upload potentially sensitive local files rather than referencing paths; directory intake is invisible.",
+      "unchanged_since_fleet54": true,
+      "notes": "Agent-scoped @ file-reference completion exists elsewhere in main.rs, but exact committed-tree grep shows no ReferenceInsert use in the GPUI attachment intake path."
+    },
+    {
+      "id": "APC-002",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual/changed (fleet45 row existed but bypassed its gate; current row/picker feature is missing entirely)",
+      "title": "The oracle File slash action and native file picker are absent; intake is effectively external-drop-only",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/apply.ts:302-311",
+        "packages/client/ui-conversation/src/client/input/facade.ts:749-760",
+        "packages/client/ui-conversation/src/client/input/editor/view-binding.ts:109-117",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:522-529"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12039-12101",
+        "rust/apps/dsh-gpui/src/main.rs:12745-12945",
+        "rust/apps/dsh-gpui/src/main.rs:5082-5086",
+        "candidate-negative-grep.txt"
+      ],
+      "reproduction": [
+        "Open an ordinary Session composer and activate the plus/command menu (or type / at leading position).",
+        "Oracle expectation: a File row whose availability mirrors the mounted picker and whose action opens the native file dialog.",
+        "Candidate: rows come from remote commands/list plus skills only; no client-side File registration, picker binding, hidden/native file input, prompt_for_paths usage, bind_file_picker, or pick_files caller exists in dsh-gpui."
+      ],
+      "impact": "Mouse/keyboard users cannot deliberately pick files through the oracle UI contract.",
+      "unchanged_since_fleet54": true,
+      "notes": "Rust browser code has a File contribution and ui-conversation now contains picker faces, but dsh-gpui does not use browser_app or bind those faces; negative grep evidence is scoped to the GPUI shell."
+    },
+    {
+      "id": "APC-005",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual/changed/narrowed (stale-retry event clobbering is mostly latent because retry is only exposed after settle; in-flight removal cancellation remains fully reproducible)",
+      "title": "Removing a composer chip does not cancel its in-flight upload; no cancellation owner or operation token exists",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:382-443",
+        "packages/client/ui-conversation/src/client/service.ts:505-529"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:1422-1481",
+        "rust/apps/dsh-gpui/src/main.rs:13173-13220",
+        "rust/apps/dsh-gpui/src/main.rs:7175-7197",
+        "rust/crates/client/file-upload/src/units/u167a/client.rs:145-209"
+      ],
+      "reproduction": [
+        "Pick or drop a large file in an ordinary Session so its chip remains in Loading.",
+        "Click the chip removal control before upload completion.",
+        "Oracle expectation: dropUpload deletes the operation and aborts its AbortController, stopping the network operation.",
+        "Candidate: remove_composer_attachment only retains rows with a different id. start_composer_attachment_upload never stores a task/cancellation token, and upload_composer_path passes None for the supported cancellation parameter, so the upload continues invisibly after the chip disappears.",
+        "A late settled event then has no row to update, but the sensitive bytes have already left the machine."
+      ],
+      "impact": "Removal does not mean cancellation: network/memory use continues and a user may believe they prevented upload of a sensitive file while it is still uploaded.",
+      "unchanged_since_fleet54": true
+    },
+    {
+      "id": "APC-007",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "title": "Attachment submission lacks next-paint/onRetire settlement, and pre-prompt serialization failure can strand the pending echo",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:221-230",
+        "packages/client/ui-conversation/src/client/service.ts:285-319",
+        "packages/client/ui-conversation/src/client/service.ts:597-617"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:1658-1684",
+        "rust/apps/dsh-gpui/src/main.rs:1711-1752",
+        "rust/apps/dsh-gpui/src/main.rs:13388-13523",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:410-452",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:1637-1677"
+      ],
+      "reproduction": [
+        "In a continuable subagent, admit an inline image, then delete or rename its source file before submitting.",
+        "Submit the composer.",
+        "Oracle expectation: serialization failure abandons the pending echo and surfaces the error.",
+        "Candidate: begin_text_submission calls session.begin_submission but copies only request_id into ComposerPromptSubmission; the SubmissionHandle is dropped without abandon(). submit_composer_prompt can fail in tokio::fs::read before session.prompt, so no retire_failed_submission/on_retire path runs.",
+        "For successful serialization, oracle waits one paint and uses onRetire observed/unobserved settlement; candidate passes `on_retire: None` and merely clears ready rows after admission."
+      ],
+      "impact": "A missing/unreadable inline image can leave a permanent pending echo and attachment ownership unsettled; successful submissions also skip the exact paint/retirement lifecycle.",
+      "unchanged_since_fleet54": true
+    },
+    {
+      "id": "APC-008",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "title": "Shared/free prompt and cancel access states are hardcoded out of the input bar",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:60-66"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:18880-18929",
+        "candidate-negative-grep.txt"
+      ],
+      "reproduction": [
+        "Open a shared/free Session view whose access frame omits session/prompt or session/cancel.",
+        "Oracle expectation: Send or Stop is omitted rather than merely failing later.",
+        "Candidate hard-codes `prompt_denied: false` and `cancel_denied: false` in InputBarFacts at main.rs:18914-18915; no useAccess/remoteAccess projection exists in dsh-gpui."
+      ],
+      "impact": "Read-only/shared viewers see actions they cannot perform and receive late failures rather than correct chrome.",
+      "unchanged_since_fleet54": true,
+      "notes": "The BrowserSnapshot access map at main.rs:2132-2200 covers sidebar rows only and does not feed composer InputBarFacts. New live permission presets are a separate composer permission-mode feature, not shared/free remote access projection."
+    },
+    {
+      "id": "APC-009",
+      "severity": "minor",
+      "status": "open",
+      "fleet45_overlap_classification": "residual/latent (subordinated to APC-002 because the row is absent)",
+      "title": "File row presentation data remains incomplete/dead: no localized input.file label or paperclip glyph",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/apply.ts:304-310",
+        "packages/client/ui-commands/tests/service.client.spec.ts:407"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12761-12780",
+        "rust/apps/dsh-gpui/src/main.rs:12872-12880"
+      ],
+      "reproduction": [
+        "Cause a command named file to appear in the candidate slash catalog (or inspect the implemented presentation table).",
+        "Oracle expectation: localized File label, paperclip icon, Add section.",
+        "Candidate includes file in Add-section ordering but excludes it from the localized-label and glyph matches, so it would render lowercase `file` without the paperclip affordance."
+      ],
+      "impact": "Even if a host command named file appears, its presentation is not the oracle File action.",
+      "unchanged_since_fleet54": true
+    },
+    {
+      "id": "APC-010",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "title": "Refusal/failure explanations never reach chips; every failure is retryable; refusal UI has no click-to-pin; failed-upload hold copy is wrong",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:423-428",
+        "packages/client/ui-attachment/src/client/ComposerAttachments.tsx:87-109",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:118-122"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:1378-1384",
+        "rust/apps/dsh-gpui/src/main.rs:7188-7194",
+        "rust/apps/dsh-gpui/src/main.rs:12982-13015",
+        "rust/apps/dsh-gpui/src/main.rs:13397-13404",
+        "rust/crates/client/file-upload/src/units/u167a/client.rs:363-392",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:688-713",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:379-415"
+      ],
+      "reproduction": [
+        "Force a Host attachment refusal such as an image dimension/type violation.",
+        "Oracle expectation: upload state carries reason; chip shows localized refusal, is non-retryable for a refusal, and click/tap pins the explanation.",
+        "Candidate file-upload parser preserves RemoteError details, but upload_composer_path collapses business failure to `error.message`; NativeComposerAttachment has only a plain failure string, upload_state marks every failure retryable, and sync_composer_attachment_view explicitly sets image projection.refusal=None.",
+        "Press Enter while the failed row remains. Oracle names uploadFailed/refusal; candidate always uses file.stillUploading."
+      ],
+      "impact": "Users cannot distinguish permanent host refusals from transient failures and receive misleading still-uploading copy.",
+      "unchanged_since_fleet54": true,
+      "notes": "The localized attachment_error_text helper exists in u119c/input_bar.rs:379-415 but exact committed-tree grep shows no caller in main.rs."
+    },
+    {
+      "id": "APC-011",
+      "severity": "minor",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "title": "Preview lightbox focus goes to the container and has no close-control initial focus or Tab trap",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/ImageLightbox.tsx:40-72"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:313-336",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1391-1460"
+      ],
+      "reproduction": [
+        "Open an image preview from a composer chip.",
+        "Inspect initial focus and press Tab.",
+        "Oracle expectation: close control initially focused and Tab trapped while modal; Escape/backdrop close and opener focus restore.",
+        "Candidate focuses preview_focus attached to the full-screen container; Escape/backdrop/close and opener restore exist, but there is no close-button focus or Tab trap."
+      ],
+      "impact": "Keyboard users can lose the modal control position or tab behind the lightbox.",
+      "unchanged_since_fleet54": true
+    },
+    {
+      "id": "APC-012",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "title": "fileUploads/upload Session-scope access is not projected or enforced in composer intake facts",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:60-66",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:247-277",
+        "packages/client/ui-session/src/client/index.ts:155-156,620-638"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:18914-18917",
+        "candidate-negative-grep.txt"
+      ],
+      "reproduction": [
+        "Open a shared/free Session whose Session resource omits fileUploads/upload.",
+        "Oracle expectation: file intake is absent/disabled exactly.",
+        "Candidate upload_denied is only `!session_present || non-continuable subagent`; no dsh-gpui code consults fileUploads/upload or a remote-access source.",
+        "Conversely, a Session-scoped grant cannot enable intake through the oracle access rule."
+      ],
+      "impact": "Upload admission chrome diverges from shared/free authorization and depends on late backend rejection.",
+      "unchanged_since_fleet54": true
+    },
+    {
+      "id": "APC-014",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "new-in-fleet53/residual",
+      "title": "External-path drop admission bypasses the live locked/machine-busy/upload gate",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:247-277"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13047-13167",
+        "rust/apps/dsh-gpui/src/main.rs:19710-19717",
+        "rust/apps/dsh-gpui/src/main.rs:20245-20252",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:242-247"
+      ],
+      "reproduction": [
+        "Put the composer into adjudicating/submitting/sending, locked, blocked, or upload-denied state.",
+        "Drop a file onto the hero or docked composer seat.",
+        "Oracle expectation: intakeFiles returns before admission because uploadDenied/locked/machineBusy/addFiles gate fails.",
+        "Candidate ExternalPaths handlers unconditionally call intake_composer_paths; that method checks session/backend/subagent/image limits but never locked, machine phase, blocked, or access denial. The derived can_accept_drop fact has no consumer."
+      ],
+      "impact": "Files can enter and upload while the exact UI state says the composer must not accept them.",
+      "unchanged_since_fleet54": true
+    },
+    {
+      "id": "APC-015",
+      "severity": "medium",
+      "status": "open",
+      "fleet45_overlap_classification": "new-in-fleet53/residual",
+      "title": "GPUI attachment intake bypasses the implemented upload concurrency queue and starts every upload immediately",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:152-168",
+        "packages/client/ui-conversation/src/client/service.ts:448-459"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13145-13166",
+        "rust/apps/dsh-gpui/src/main.rs:13173-13212",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:771-913",
+        "candidate-negative-grep.txt"
+      ],
+      "reproduction": [
+        "Pick or drop more than two large files/images in an ordinary Session.",
+        "Oracle expectation: at most maxConcurrentFileUploads (default 2 or host projection) run; remaining drafts queue.",
+        "Candidate invokes start_composer_attachment_upload inside the per-path loop and each call spawns immediately. The GPUI shell does not use ConversationController or pump_file_uploads, whose queue implements the oracle limit."
+      ],
+      "impact": "Large batches overuse network/memory and upload progress ordering/timing does not match the oracle.",
+      "unchanged_since_fleet54": true
+    }
+  ],
+  "fixed_revalidated": [
+    {
+      "id": "APC-003",
+      "title": "continuable-subagent images remain inline",
+      "evidence": "main.rs:13142-13166 computes ordinary_session/inline; main.rs:13280-13300 and 13413-13432 emit inline image prompt parts; oracle apply.ts:526-528. Block is byte-identical to fleet54."
+    },
+    {
+      "id": "APC-004",
+      "title": "upload-state changes wake the composer",
+      "evidence": "main.rs:6451-6468 drains host events every 50ms and cx.notify; main.rs:7155-7197 applies progress/settled state."
+    },
+    {
+      "id": "APC-006",
+      "title": "non-ready uploads do not silently fall back inline",
+      "evidence": "main.rs:13271-13300 filters ready()/blocks pending admission; main.rs:13397-13432 assembles only ready receipt/inline parts."
+    },
+    {
+      "id": "APC-013",
+      "title": "non-continuable subagent intake is refused at owner boundary",
+      "evidence": "main.rs:13069-13083; continuable-child non-image/directories rejected at input_bar.rs:339-345."
+    }
+  ]
+}

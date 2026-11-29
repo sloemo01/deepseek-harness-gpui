@@ -1,0 +1,50 @@
+[
+  {
+    "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+    "fleet54_sha256": "180055b2655371e44dd61d12f50e9000896b5888bcca8a9035616008cd5cedfa",
+    "candidate_sha256": "180055b2655371e44dd61d12f50e9000896b5888bcca8a9035616008cd5cedfa",
+    "unchanged_from_fleet54": true
+  },
+  {
+    "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+    "fleet54_sha256": "df4a06643cec6a39df0a2d0bfff04869d7775fb601cc919820b0231d3050a9dc",
+    "candidate_sha256": "df4a06643cec6a39df0a2d0bfff04869d7775fb601cc919820b0231d3050a9dc",
+    "unchanged_from_fleet54": true
+  },
+  {
+    "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "fleet54_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+    "candidate_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+    "unchanged_from_fleet54": true
+  },
+  {
+    "path": "rust/apps/dsh-gpui/src/main.rs",
+    "fleet54_sha256": "70f3a28b810165f33cfed46efe314c299cf9878a08771c2b6946bd0bc1d200a2",
+    "candidate_sha256": "89617a1f5202334f35f2f95d1fb1ffc6883fee0e8ba3b44cbf2198b2a665f4a9",
+    "unchanged_from_fleet54": false
+  },
+  {
+    "path": "rust/crates/client/ui-chat/src/units/u116b/controls.rs",
+    "fleet54_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+    "candidate_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+    "unchanged_from_fleet54": true
+  },
+  {
+    "path": "rust/crates/client/ui-core/src/chat/format.rs",
+    "fleet54_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+    "candidate_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+    "unchanged_from_fleet54": true
+  },
+  {
+    "path": "rust/crates/client/ui-core/src/locale/generated.rs",
+    "fleet54_sha256": "201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2",
+    "candidate_sha256": "201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2",
+    "unchanged_from_fleet54": true
+  },
+  {
+    "path": "rust/crates/session/session-stats/src/units/u028c/mod.rs",
+    "fleet54_sha256": "82aee3b70481044ae9a63357dcc8ddd97161ea1e694c9b86d65000aea714fe05",
+    "candidate_sha256": "82aee3b70481044ae9a63357dcc8ddd97161ea1e694c9b86d65000aea714fe05",
+    "unchanged_from_fleet54": true
+  }
+]

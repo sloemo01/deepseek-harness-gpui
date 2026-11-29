@@ -1,0 +1,125 @@
+{
+  "files": {
+    "candidate-browser-locale.txt": {
+      "bytes": 500,
+      "sha256": "e213bfacf38d8b32fb80a94c08dd336da8cfdde8460d0c02d54c10ded2cb4d6f"
+    },
+    "candidate-files-shortcut-defaults.txt": {
+      "bytes": 1280,
+      "sha256": "f6da146536473720d371a6cf53c1c4835f9ab625d6349096c32fc41a765c7fd9"
+    },
+    "candidate-numbered-excerpts.txt": {
+      "bytes": 22861,
+      "sha256": "a8336a1cdff70bc519787d2b898c45fe8f3c9ce91c0af78e920ec7299e84f690"
+    },
+    "candidate-rust-web-browser-guide-excerpt.txt": {
+      "bytes": 2827,
+      "sha256": "f5139372d9782188c1a0a544c1771736aeef701e0d7fd2237f20ca56827afba4"
+    },
+    "commands.txt": {
+      "bytes": 2127,
+      "sha256": "53748b397e9ca42445d56fe3ca00a21750a6438f917eff528a6d736a5cddc6f3"
+    },
+    "evidence.md": {
+      "bytes": 12358,
+      "sha256": "85262d14c9b36d74def5281291e47f1144a96fac76f58ac4ee5447d92e4a6613"
+    },
+    "guide-fleet45-diff.txt": {
+      "bytes": 2624,
+      "sha256": "53fcef1459c3a87a90a8d1e2fd1c7eed007132405e0d90d265e9031039fa5019"
+    },
+    "macgui.py": {
+      "bytes": 2702,
+      "sha256": "a5213cbe3275a83503840eb645aece24e14de8a2e32958e3267db8046465f65c"
+    },
+    "oracle-numbered-excerpts.txt": {
+      "bytes": 10810,
+      "sha256": "b62025686a046ea08b5bde063be1ea37f218c140c49992ac0d8f5ed914b4732d"
+    },
+    "pass-fail-matrix.json": {
+      "bytes": 4234,
+      "sha256": "56183637babe06a0d561314619d8e0f7ffa33241e37c140f841516915cd0e79c"
+    },
+    "result.json": {
+      "bytes": 11513,
+      "sha256": "ebef476cfd8d78c5d4a50dc09d63aead25a5cc40842f69ced5ae4c1adba4a548"
+    },
+    "runtime/10-pre-session.png": {
+      "bytes": 1502305,
+      "sha256": "cc48882346f7af64372d6275a0a4d8c55ff0e16214b4b4ac2fa5f7f2ba5c8084"
+    },
+    "runtime/11-cards-zoom.png": {
+      "bytes": 86847,
+      "sha256": "b7b2e9e56c87eb6289cffffcf6a155b33c9e9fbf6bf486b6a6e7aa66cedb46a1"
+    },
+    "runtime/11-files-chip-zoom.png": {
+      "bytes": 14692,
+      "sha256": "ae0bd1880da011c9d68d1619424a588c5069f9b6c1da3c3526e1bc9997317f8f"
+    },
+    "runtime/11-start-guide.png": {
+      "bytes": 1449032,
+      "sha256": "d67089507122747a0533aea23fbbcad52343a7960889483864085bd10c949f3c"
+    },
+    "runtime/12-more-click.png": {
+      "bytes": 1448842,
+      "sha256": "754be015e36b9fac91b439c553be5319b252a2c43c5ddcd617e5ab05d24ddb9b"
+    },
+    "runtime/actions.jsonl": {
+      "bytes": 5748,
+      "sha256": "f7939bfd720bacc5a34c56c1e6bc69da0d393f0eafa9114c8e19a5a9a7021a7d"
+    },
+    "runtime/binary-verification-at-launch.json": {
+      "bytes": 1145,
+      "sha256": "1688718bf8c580881b0f86810c7cfa33cbcfa0de5240a002a55f41cdd0e835c9"
+    },
+    "runtime/binary-verification.json": {
+      "bytes": 2047,
+      "sha256": "dd7d4e3eabc27585d10e3bf57398f8fdb3c2333ce8220712147e2f9e07c83f81"
+    },
+    "runtime/dsh-gpui.stderr.log": {
+      "bytes": 213,
+      "sha256": "3764dab21f3161f791841f4d5b8de5eae7b18d9c4259a7809f6710e09f18dd92"
+    },
+    "runtime/dsh-gpui.stdout.log": {
+      "bytes": 83,
+      "sha256": "b413ae896b3cdc9a0be1a87b3ac14b160b4dab0d26a298c8b8e5218fb08a7df3"
+    },
+    "runtime/runner.err": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "runtime/runner.exit": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "runtime/runner.out": {
+      "bytes": 35,
+      "sha256": "c0eb3619d7f593be7f4d967c6588f3973828d1147b618c6c994c03256a7c47aa"
+    },
+    "runtime/runtime-summary.json": {
+      "bytes": 4381,
+      "sha256": "cad85ba1e297252d1c1487423aea9e3148836c5f6e2385c56515920f0b1acb30"
+    },
+    "runtime_validate.py": {
+      "bytes": 9786,
+      "sha256": "e16e2bacb01d141516592afcbc88722808ea6e25f29d3b59852e6d2f6b74ee3f"
+    },
+    "source-search.txt": {
+      "bytes": 2676,
+      "sha256": "f7dfe58c0b3b18b6c9541d61c896d8452512ccfaf2ba2808c65e6f6c9432106a"
+    },
+    "static-analysis.json": {
+      "bytes": 6278,
+      "sha256": "d1517ca44fce0f418e6e2de66225850709c9b9f847be5f3f771293435ca46ed3"
+    },
+    "static-run.log": {
+      "bytes": 233,
+      "sha256": "cadbb7c6c248dad2246930425f03051e1de619f898739a776edab337eb714052"
+    },
+    "static_validate.py": {
+      "bytes": 13487,
+      "sha256": "324d92c6d9158926a372545fd42242d9629f733b714c4bbd6a8be3759372ec9c"
+    }
+  },
+  "generated_at": "2026-11-29T12:30:53Z"
+}

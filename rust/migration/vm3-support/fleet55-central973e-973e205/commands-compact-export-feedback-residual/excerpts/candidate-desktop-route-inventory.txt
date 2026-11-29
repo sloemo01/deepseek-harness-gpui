@@ -1,0 +1,19 @@
+871:     // The desktop owner client may name every unary endpoint the composed
+872:     // dispatcher implements, exactly as the oracle desktop Host exposes its
+873:     // full gateway surface to the owner. Deriving the route set from the
+874:     // dispatcher inventory — instead of a second handwritten copy — is the
+875:     // durable fix for the missing-route defect class (`commands/list`,
+876:     // `terminal/create` 404s): an implemented endpoint can never again be
+877:     // left unregistered. The inventory is bounded by the dispatcher's
+878:     // registered method set, and each registration is an Arc-owned endpoint
+879:     // dropped with the router.
+880:     for endpoint in dispatcher_unary_endpoints
+881:         .into_iter()
+882:         .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))
+883:     {
+884:         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+885:             endpoint: endpoint.clone(),
+886:             gateway: gateway.clone(),
+887:         });
+888:         register(router, &endpoint, target)?;
+889:     }

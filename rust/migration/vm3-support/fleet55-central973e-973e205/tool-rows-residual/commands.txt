@@ -1,0 +1,16 @@
+# Principal exact commands and validation operations (all read-only except artifact/temp writes)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/tool-rows-residual
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh-gpui /Users/devin/dsh-fleet55-runtime/dsh
+stat -f '%N %z %m %Sm' /Users/devin/dsh-fleet55-runtime/dsh-gpui /Users/devin/dsh-fleet55-runtime/dsh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/tool-rows-residual/validate_static.py
+# validate_static.py internally used:
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <pattern> 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat rust/crates/client/ui-tool
+git -C /Users/devin/repos/deepseek-harness-gpui diff 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- <lane paths>
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# Additional exact excerpts were produced with git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path> | nl -ba | sed -n <line ranges>.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/tool-rows-residual/build_matrix.py
+nohup python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/tool-rows-residual/scripts/runtime_interaction.py
+# runtime_interaction.py verified the exact binary, attempted only mkdir /tmp/dsh55-runtime-lock, never stole the lock, first timed out after 75.008716s while other lanes owned it; retry acquired the lock, launched dsh-gpui pid 96637, captured screenshots, terminated the process tree, and released the lock.
+rm -rf /tmp/dsh55-tool-rows-runtime

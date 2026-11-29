@@ -1,0 +1,33 @@
+   50	/**
+   51	 * The bundles the dsh installation ships for a person to switch on: each a
+   52	 * runtime dependency of the installation that declares `dsh.bundle.patch`,
+   53	 * an `icon`, and `./locale/*.json` display metadata, selected by no shipped
+   54	 * template, and offered switched off by the plugin manager when listed
+   55	 * ([rationale](../../../../.agents/notes/implemented/process/2026-09-15-shipped-optional-bundles.md),
+   56	 * [admission](../../../../.agents/notes/implemented/architecture/2026-09-21-experimental-capabilities-as-optional-bundles.md)).
+   57	 */
+   58	export const OPTIONAL_BUNDLES: readonly string[] = [
+   59	  '@deepseek-ai/dsh-cua-bundle',
+   60	  '@deepseek-ai/dsh-cua-mcp',
+   61	  '@deepseek-ai/dsh-timeline',
+   62	  '@deepseek-ai/dsh-experimental-session-search',
+   63	  '@deepseek-ai/dsh-experimental-ralph-bundle',
+   64	  '@deepseek-ai/dsh-experimental-terminal-bundle',
+   65	  '@deepseek-ai/dsh-experimental-badge-skill-bundle',
+   66	  '@deepseek-ai/dsh-experimental-session-titles-bundle',
+   67	  '@deepseek-ai/dsh-experimental-voice-input-bundle',
+   68	  '@deepseek-ai/dsh-experimental-cot-translation-bundle',
+   69	  '@deepseek-ai/dsh-experimental-auto-review',
+   70	  '@deepseek-ai/dsh-experimental-inspector-profile',
+   71	  '@deepseek-ai/dsh-experimental-liveshare',
+   72	  '@deepseek-ai/dsh-experimental-plugin-market-bundle',
+   73	  '@deepseek-ai/dsh-experimental-tool-worktree',
+   74	  '@deepseek-ai/dsh-experimental-forge-bundle',
+   75	  '@deepseek-ai/dsh-deepseek-chat-import',
+   76	]
+   77	
+   78	/** Public DSH release members available through the ordinary on-demand bundle installer. */
+   79	export const ON_DEMAND_BUNDLES: readonly string[] = [
+   80	  '@deepseek-ai/dsh-subagent-claude-code',
+   81	  '@deepseek-ai/dsh-subagent-codex',
+   82	]

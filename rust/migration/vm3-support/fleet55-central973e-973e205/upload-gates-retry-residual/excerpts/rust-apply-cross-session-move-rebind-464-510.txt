@@ -1,0 +1,47 @@
+464:/// Move a draft between sessions exactly as `conversation.content.moveDraft`:
+465:/// busy admissions keep their draft, attachments move only when accepted by
+466:/// the target, text moves after attachment rebinding, and source attachment
+467:/// entries are removed only after a successful target accept.
+468:pub fn move_draft(
+469:    session_id: &str,
+470:    next_id: &str,
+471:    from: &mut dyn DraftShell,
+472:    next: &mut dyn DraftShell,
+473:    next_binding_exists: bool,
+474:    next_is_ordinary: bool,
+475:    controller: &mut dyn DraftAttachmentController,
+476:) -> Result<(), ConversationWiringError> {
+477:    if session_id == next_id {
+478:        return Ok(());
+479:    }
+480:    let phase = from.input_state().phase;
+481:    if phase != InputPhase::Plain && phase != InputPhase::Claimed {
+482:        return Ok(());
+483:    }
+484:    let draft = from.draft_text();
+485:    let attachment_ids = from.input_state().attachment_ids;
+486:    if attachment_ids.is_empty() || next.add_attachments(&attachment_ids) {
+487:        if !next_binding_exists {
+488:            return Err(ConversationWiringError::SessionResolvedNoBinding {
+489:                session_id: next_id.to_string(),
+490:            });
+491:        }
+492:        controller.rebind_draft_files(next_id, &attachment_ids, next_is_ordinary);
+493:        if !draft.is_empty() {
+494:            next.set_draft_text(&draft);
+495:            from.set_draft_text("");
+496:        }
+497:        for id in attachment_ids {
+498:            from.remove_attachment(&id);
+499:        }
+500:    }
+501:    Ok(())
+502:}
+503:
+504:/// Product result of classifying one drop/paste batch.
+505:#[derive(Clone, Debug, PartialEq, Eq)]
+506:pub struct FileIntakePlan {
+507:    /// Files that must become browser-owned upload drafts.
+508:    pub uploads: Vec<HostFile>,
+509:    /// Structured path references in source order.
+510:    pub references: Vec<PlannedFileReference>,

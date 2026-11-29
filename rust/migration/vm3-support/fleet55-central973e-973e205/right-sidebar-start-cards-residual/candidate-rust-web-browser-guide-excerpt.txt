@@ -1,0 +1,36 @@
+ 12990	              }><span class="st-menuItemLabel">{name}</span>{move || (shell_selected.get() == check_path).then(|| view! { <span class="st-menuCheck">{check_icon(14)}</span> })}</button>
+ 12991	              }
+ 12992	            }).collect_view().into_any()
+ 12993	          }}
+ 12994	        </div></Portal></Show>
+ 12995	        </Show>
+ 12996	        <Show when=move || !state.guide_unpinned.get().iter().any(|entry| entry == "browser:new")>
+ 12997	          <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="browser" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Browser)>
+ 12998	            <span class="rs-guideEntryIcon">{guide_browser_artwork(26)}</span>
+ 12999	            <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarBrowser:guide.description")}</span></span>
+ 13000	          </button></div>
+ 13001	        </Show>
+ 13002	        <div class="rs-guideMoreAnchor"><button type="button" class="rs-guideEntry" aria-label=move || copy_value(&locale.get(), "sidebarRight:tab.guide.more") aria-haspopup="menu" aria-expanded=move || state.rightbar_more_open.get().to_string() on:click=move |_| state.rightbar_more_open.update(|open| *open = !*open)>
+ 13003	          <span class="rs-guideEntryIcon">{guide_more_icon()}</span>
+ 13004	          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarRight:tab.guide.more")}</span></span>
+ 13005	        </button>
+ 13006	        <Show when=move || state.rightbar_more_open.get()><div class="rs-guideMoreMenu" role="menu">
+ 13007	          <button type="button" role="menuitem" on:click=move |_| create_plugin_from_guide(state)><span class="rs-guideMenuIcon">{plus_icon(16)}</span><span>{move || settings_copy(&locale.get(), "entryCustomization", "create")}</span></button>
+ 13008	        </div></Show>
+ 13009	        </div>
+ 13010	      </div>
+ 13011	    }
+ 13012	}
+ 13013	
+ 13014	#[component]
+ 13015	fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
+ 13016	    let locale = state.locale;
+ 13017	    let new_rule = RwSignal::new(String::new());
+ 13018	    view! {
+ 13019	      {move || {
+ 13020	        let Some(tab) = state.rightbar_tabs.get().into_iter().find(|tab| tab.id == tab_id) else {
+ 13021	          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+ 13022	        };
+ 13023	        let Some(files) = tab.files else {
+ 13024	          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+ 13025	        };

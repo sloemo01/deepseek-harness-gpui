@@ -1,0 +1,11 @@
+## escape_key_down: exact_text_equal=True
+## close_drawer_surface: exact_text_equal=True
+## close_stats_popover: exact_text_equal=True
+## usage_toggle: exact_text_equal=True
+## shell_key_mouse_wiring_20line_block: exact_text_equal=True
+## rust/crates/client/ui-chat/src/units/u116b/usage.rs: exact_file_equal=True
+## rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs: exact_file_equal=True
+## rust/crates/client/ui-chat/src/units/u116b/controls.rs: exact_file_equal=True
+## rust/crates/client/ui-core/src/chat/format.rs: exact_file_equal=True
+## rust/crates/client/ui-chat/src/units/u115a/view.rs: exact_file_equal=True
+## rust/apps/dsh-gpui/src/main.rs whole_file_equal=False (expected false: central 973e2052 includes unrelated post-fleet54 surfaces; relevant raw blocks above are the freshness comparison)

@@ -1,0 +1,38 @@
+{
+  "SA1_reasoning_running_propagation": {
+    "candidate": "browser projection drops status from Row::Reasoning and reasoning_row_model(text, false, ...) hard-codes false",
+    "match": false,
+    "oracle": "AssistantMarkdown.tsx passes row.status === \"running\" into reasoning row; ReasoningRow switches running summary/shimmer"
+  },
+  "SA2_assistant_streaming_renderer": {
+    "candidate": "Row::Assistant carries streaming but render matches Row::Assistant { text, .. } and calls complete markdown_document; StreamingMarkdownRenderer has no production consumer",
+    "match": false,
+    "oracle": "AssistantMarkdown passes streaming to MarkdownText/StreamingRenderer persistent incremental state"
+  },
+  "SA3_released_anchor_row_count_reset": {
+    "candidate": "every row-count change calls gpui ListState::reset, which sets logical_scroll_top=None; bottom alignment interprets None as bottom",
+    "match": false,
+    "oracle": "use-chat-scroll follows external tip changes only when followingTail; e2e requires released anchor preserved"
+  },
+  "SA4_affordance_presence": {
+    "candidate": "control exists at main.rs:20203-20232",
+    "match": true,
+    "oracle": "control exists",
+    "qualification": "presence only; semantics fail SA6/SA7"
+  },
+  "SA5_release_threshold_25px": {
+    "candidate": "gpui release occurs for any new_scroll_top != scroll_max; no threshold exists in shell/list code",
+    "match": false,
+    "oracle": "use-scroll-follow/use-chat-reading use FOLLOW_THRESHOLD+1 (25 px) floor tolerance"
+  },
+  "SA6_affordance_visibility": {
+    "candidate": "shell requires event.visible_range.end < event.count in addition to released is_scrolled state",
+    "match": false,
+    "oracle": "ChatView shows Back-to-bottom for every !followingTail"
+  },
+  "SA7_click_restores_bottom_ownership": {
+    "candidate": "click only scroll_to_reveal_item(last), which stores Some(offset), then hides local flag; no None bottom sentinel restoration",
+    "match": false,
+    "oracle": "returnToBottom invokes reading.followTail()"
+  }
+}

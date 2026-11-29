@@ -1,0 +1,64 @@
+   451	        if !self.main || !seat_ready(&self.state) {
+   452	            return root;
+   453	        }
+   454	        let options = seat_options(&self.state, self.developer_tools);
+   455	        let expanded = self.open && !options.is_empty();
+   456	        let disabled = self.state.busy || options.is_empty();
+   457	        let label = seat_label(&self.state, &self.copy);
+   458	        let mut glyph = div().flex_none().child(
+   459	            icon("agent-preset-outline")
+   460	                .size(style::seat::ICON)
+   461	                .color(p.alias_label_primary),
+   462	        );
+   463	        if let Some(run) = self.introducing {
+   464	            let glyph_box = glyph;
+   465	            glyph = div().child(
+   466	                glyph_box.with_animation(
+   467	                    ("seat-icon", run as usize),
+   468	                    Animation::new(Duration::from_millis(intro::TEXT_DELAY_MS))
+   469	                        .with_easing(|t| motion::cubic_bezier(intro::ICON_EASE, t)),
+   470	                    |el, t| el.opacity(t),
+   471	                ),
+   472	            );
+   473	        }
+   474	        let chip = div()
+   475	            .id("agent-preset-seat")
+   476	            .track_focus(&self.focus)
+   477	            .focus_ring(cx)
+   478	            .flex()
+   479	            .items_center()
+   480	            .gap(px(style::seat::GAP))
+   481	            .min_w(px(style::seat::ANCHOR_MIN))
+   482	            .max_w(px(style::seat::MAX_WIDTH))
+   483	            .min_h(px(style::seat::MIN_HEIGHT))
+   484	            .px(px(style::seat::PAD_X))
+   485	            .rounded(px(radius::SM))
+   486	            .text_size(px(style::seat::FONT))
+   487	            .line_height(px(style::seat::LINE))
+   488	            .font_weight(gpui::FontWeight::MEDIUM)
+   489	            .whitespace_nowrap()
+   490	            .text_color(if disabled {
+   491	                p.alias_label_dimmed
+   492	            } else {
+   493	                p.alias_label_primary
+   494	            })
+   495	            .when(expanded, |el| el.bg(p.alias_interactive_bg_hover))
+   496	            .tooltip(tooltip(seat_title(&self.state, &self.copy)))
+   497	            .child(glyph)
+   498	            .child(self.label_element(label))
+   499	            .child(
+   500	                icon("chevron-down-outline")
+   501	                    .size(style::seat::CHEVRON)
+   502	                    .color(p.alias_label_caption),
+   503	            );
+   504	        let chip = if disabled {
+   505	            chip.cursor_default()
+   506	        } else {
+   507	            chip.cursor_pointer()
+   508	                .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+   509	                .on_click(cx.listener(|this, _, _, cx| {
+   510	                    this.open = !this.open;
+   511	                    cx.notify();
+   512	                }))
+   513	        };
+   514	        root = root.child(chip);

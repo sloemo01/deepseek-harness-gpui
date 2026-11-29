@@ -1,0 +1,4 @@
+2026-11-29T12:25:09Z acquired runtime lock pid=64714
+2026-11-29T12:25:19Z validation rc=1; releasing lock if still owned
+2026-11-29T12:32:03Z acquired runtime lock pid=67647
+2026-11-29T12:32:07Z validation rc=2; releasing lock if still owned

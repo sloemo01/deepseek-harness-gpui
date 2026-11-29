@@ -1,0 +1,132 @@
+ rust/apps/dsh/src/runtime_boot.rs | 54 ++++++++++++++++++++++++++++++++++-----
+ 1 file changed, 47 insertions(+), 7 deletions(-)
+
+diff --git a/rust/apps/dsh/src/runtime_boot.rs b/rust/apps/dsh/src/runtime_boot.rs
+index dd157764e..995b657a8 100644
+--- a/rust/apps/dsh/src/runtime_boot.rs
++++ b/rust/apps/dsh/src/runtime_boot.rs
+@@ -75,6 +75,7 @@ pub struct RuntimeBoot {
+     pub boot_diff: Vec<app_boot::BootDiffRow>,
+     /// Composed `dsh-permission-presets` service facts when the profile declares it.
+     pub permission_presets: Option<PermissionPresetComposition>,
++    pub provider_settings: Option<dsh_api_settings_controller::units::u006b::SettingsFormsAdapter>,
+     ready: Arc<AppReady>,
+     exit_requests: watch::Receiver<Option<u8>>,
+ }
+@@ -212,10 +213,17 @@ fn compose_directory_profile(
+ 
+     let mut labels = Vec::new();
+     let mut patches = Vec::new();
+-    let mut push = |label: String, values: Vec<dsh_prelude::serde_json::Value>| {
+-        labels.extend(std::iter::repeat_n(label, values.len()));
+-        patches.extend(values);
+-    };
++    let mut composed_layers = Vec::new();
++    let mut push =
++        |label: String, path: Option<PathBuf>, values: Vec<dsh_prelude::serde_json::Value>| {
++            labels.extend(std::iter::repeat_n(label.clone(), values.len()));
++            patches.extend(values.iter().cloned());
++            composed_layers.push(app_boot::ProfileLayer {
++                label,
++                paths: path.into_iter().collect(),
++                patches: values,
++            });
++        };
+     let mut layers = profile
+         .layers
+         .iter()
+@@ -226,10 +234,10 @@ fn compose_directory_profile(
+             layers.remove(&bundle);
+             for (file, content) in data {
+                 let path = install_anchor.join(&bundle).join(file);
+-                push(bundle.clone(), include::parse_patch(content, &path)?);
++                push(bundle.clone(), None, include::parse_patch(content, &path)?);
+             }
+         } else if let Some(values) = layers.remove(&bundle) {
+-            push(bundle, values);
++            push(bundle, None, values);
+         } else {
+             eprintln!(
+                 "dsh: skipping profile bundle {}: package is not installed and no native embedded bundle exists",
+@@ -239,12 +247,14 @@ fn compose_directory_profile(
+     }
+     push(
+         profile.patch_path.display().to_string(),
++        Some(profile.patch_path.clone()),
+         profile.patches.clone(),
+     );
+     let home_patch = home.join(app_boot::PROFILE_PATCH_FILENAME);
+     if home_patch.try_exists()? {
+         push(
+             home_patch.display().to_string(),
++            Some(home_patch.clone()),
+             load_overlay_patches("dsh", &home_patch).map_err(|message| anyhow!(message))?,
+         );
+     }
+@@ -252,6 +262,7 @@ fn compose_directory_profile(
+         let path = cwd.join(overlay);
+         push(
+             path.display().to_string(),
++            Some(path.clone()),
+             include::read_patch(&path, false)?,
+         );
+     }
+@@ -267,7 +278,7 @@ fn compose_directory_profile(
+         name: profile.name,
+         directory: profile.dir,
+         tree,
+-        layers: Vec::new(),
++        layers: composed_layers,
+         warnings,
+         skipped_bundles: profile
+             .skipped_bundles
+@@ -465,6 +476,24 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+             resolution: Some(resolution),
+         },
+     );
++    let provider_settings_profile = options.profile_directory.as_ref().map(|_| {
++        crate::settings_profile::ProviderProfileSource {
++            document: resolution_profile.patch_path.clone(),
++            bundle_patches: composition
++                .layers
++                .iter()
++                .filter(|layer| layer.paths.is_empty())
++                .flat_map(|layer| layer.patches.iter().cloned())
++                .collect(),
++            name: options.profile_name.clone(),
++            home: options.home.clone(),
++            overlays: options
++                .overlays
++                .iter()
++                .map(|path| options.cwd.join(path))
++                .collect(),
++        }
++    });
+     let bridge: Arc<dyn JsBridge> = node_bridge.clone();
+     let facade = JsCompatFacade::new(bridge.clone());
+     let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
+@@ -582,6 +611,16 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+             .iter()
+             .map(|warning| format!("{}: {}", warning.id, warning.message)),
+     );
++    let provider_settings = match provider_settings_profile {
++        Some(source) => match source.forms(&booted.runtime, &facade, &scope).await {
++            Ok(forms) => Some(forms),
++            Err(error) => {
++                booted.runtime.shutdown().await;
++                return Err(error);
++            }
++        },
++        None => None,
++    };
+     let boot_diff = app_boot::boot_diff(&inventory, &booted.activations);
+     Ok(RuntimeBoot {
+         booted,
+@@ -589,6 +628,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+         inventory,
+         boot_diff,
+         permission_presets,
++        provider_settings,
+         ready,
+         exit_requests,
+     })

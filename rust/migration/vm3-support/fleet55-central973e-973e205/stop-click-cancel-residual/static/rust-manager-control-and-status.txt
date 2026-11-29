@@ -1,0 +1,263 @@
+# exact source: 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/session-controller/src/units/u003/manager.rs
+   289	        if let Some(summary) = summary {
+   290	            let engaged = self.lock().engaged_sessions.contains(&session_id);
+   291	            session.handle_blank(summary.blank && !engaged);
+   292	            session.handle_running(summary.running);
+   293	        } else if catalogued_child.is_some() {
+   294	            session.handle_blank(false);
+   295	            session.handle_running(false);
+   296	        } else {
+   297	            session.handle_blank(true);
+   298	        }
+   299	        session
+
+   506	    /// Full refresh through `session.list`; concurrent callers coalesce behind the active pull.
+   507	    pub async fn refresh_list(self: &Arc<Self>) {
+   508	        let generation_before = self.lock().list_generation;
+   509	        let _permit = self.list_lock.lock().await;
+   510	        let (generation, established, phase) = {
+   511	            let mut state = self.lock();
+   512	            if state.disposed
+   513	                || (state.list_generation != generation_before && state.list_mutations.is_none())
+   514	            {
+   515	                return;
+   516	            }
+   517	            state.list_state = ListPullState::Loading;
+   518	            state.list_error = None;
+   519	            state.list_mutations = Some(Vec::new());
+   520	            (
+   521	                state.list_generation,
+   522	                state.summaries.clone(),
+   523	                state.list_phase,
+   524	            )
+   525	        };
+   526	        self.mark_dirty();
+   527	        let result = self
+   528	            .remote
+   529	            .session
+   530	            .list(SessionListRequest::default())
+   531	            .await;
+   532	        let mut notify = false;
+   533	        {
+   534	            let mut state = self.lock();
+   535	            if !state.disposed
+   536	                && state.list_generation == generation
+   537	                && state.list_mutations.is_some()
+   538	            {
+   539	                notify = true;
+   540	                // Completion also ends single-flight identity: callers already queued
+   541	                // behind this pull observe the generation edge and return without a duplicate pull.
+   542	                state.list_generation += 1;
+   543	                match result {
+   544	                    Ok(value) => {
+   545	                        let baseline = if phase == SessionListPhase::Pending {
+   546	                            value.items.clone()
+   547	                        } else {
+   548	                            merge_ordered_baseline(&established, &value.items)
+   549	                        };
+   550	                        let mutations = state.list_mutations.take().unwrap_or_default();
+   551	                        let removed_since_pull: HashSet<SessionId> = mutations
+   552	                            .iter()
+   553	                            .filter_map(|mutation| match mutation {
+   554	                                SessionListMutation::Remove(id) => Some(id.clone()),
+   555	                                _ => None,
+   556	                            })
+   557	                            .collect();
+   558	                        for summary in &baseline {
+   559	                            if summary.running && !removed_since_pull.contains(&summary.session_id)
+   560	                            {
+   561	                                state.engaged_sessions.insert(summary.session_id.clone());
+   562	                            }
+   563	                        }
+   564	                        let mut summaries = baseline;
+   565	                        for mutation in mutations {
+   566	                            summaries = apply_mutation(summaries, mutation);
+   567	                        }
+   568	                        state.summaries = summaries;
+   569	                        let retained = retained_ids(&state);
+   570	                        state.engaged_sessions.retain(|id| retained.contains(id));
+   571	                        state.list_state = ListPullState::Idle;
+   572	                        state.list_phase = SessionListPhase::Ready;
+   573	                        for summary in state.summaries.clone() {
+   574	                            if let Some(session) = state.sessions.get(&summary.session_id) {
+   575	                                session.handle_blank(
+   576	                                    summary.blank
+   577	                                        && !state.engaged_sessions.contains(&summary.session_id),
+   578	                                );
+   579	                                session.handle_running(summary.running);
+   580	                            }
+   581	                        }
+   582	                        let blocks = value
+   583	                            .items
+   584	                            .iter()
+   585	                            .filter_map(|summary| {
+   586	                                summary
+   587	                                    .projections
+   588	                                    .as_ref()
+   589	                                    .map(|block| (summary.session_id.clone(), block.clone()))
+   590	                            })
+   591	                            .collect::<Vec<_>>();
+   592	                        drop(state);
+   593	                        for (session_id, block) in blocks {
+   594	                            self.apply_list_block(&session_id, &block);
+   595	                        }
+   596	                    }
+   597	                    Err(error) => {
+   598	                        state.list_mutations = None;
+   599	                        state.list_state = ListPullState::Error;
+   600	                        state.list_error = Some(error);
+   601	                    }
+   602	                }
+   603	            }
+   604	        }
+   605	        if notify {
+   606	            self.mark_dirty();
+   607	        }
+   608	    }
+
+   742	    /// Apply a complete control baseline or one later per-event projection frame.
+   743	    pub fn handle_control_frame(self: &Arc<Self>, frame: SessionControlFrame) {
+   744	        match frame {
+   745	            SessionControlFrame::Baseline { value } => {
+   746	                for (session_id, block) in value.projections {
+   747	                    self.projection_store(&session_id).seed(&block);
+   748	                }
+   749	            }
+   750	            SessionControlFrame::Projection {
+   751	                session_id,
+   752	                seq,
+   753	                changes,
+   754	            } => {
+   755	                let store = self.projection_store(&session_id);
+   756	                for change in changes {
+   757	                    store.apply(change.key, change.val, seq);
+   758	                }
+   759	            }
+   760	        }
+   761	        self.mark_dirty();
+   762	    }
+
+   764	    /// Apply one Session-list addition forwarded by the Host event stream.
+   765	    pub fn handle_session_added(self: &Arc<Self>, summary: SessionSummary) {
+   766	        self.record_mutation(SessionListMutation::Upsert(summary.clone()));
+   767	        {
+   768	            let mut state = self.lock();
+   769	            if !state.disposed && summary.running {
+   770	                state.engaged_sessions.insert(summary.session_id.clone());
+   771	            }
+   772	        }
+   773	        if let Some(session) = self.lock().sessions.get(&summary.session_id).cloned() {
+   774	            let engaged = self.lock().engaged_sessions.contains(&summary.session_id);
+   775	            session.handle_blank(summary.blank && !engaged);
+   776	        }
+   777	        if let Some(block) = &summary.projections {
+   778	            self.apply_list_block(&summary.session_id, block);
+   779	        }
+   780	    }
+   781	
+   782	    fn apply_list_block(self: &Arc<Self>, session_id: &SessionId, block: &SessionProjectionHints) {
+   783	        let store = self.projection_store(session_id);
+   784	        match block.kind {
+   785	            SessionProjectionHintsKind::Sequenced => {
+   786	                for (key, value) in &block.values {
+   787	                    store.apply(key.clone(), value.clone(), block.as_of_seq);
+   788	                }
+   789	            }
+   790	            SessionProjectionHintsKind::Cached => store.apply_cached(&block.values),
+   791	        }
+   792	    }
+   793	
+   794	    /// Apply one Session removal; durable subagents degrade rather than disappear.
+   795	    pub fn handle_session_removed(&self, session_id: &SessionId) {
+   796	        let durable_subagent = {
+   797	            let state = self.lock();
+   798	            state.addresses.contains_key(session_id)
+   799	                || state.summaries.iter().any(|summary| {
+   800	                    &summary.session_id == session_id
+   801	                        && summary.origin == Some(SessionOrigin::Subagent)
+   802	                })
+   803	        };
+   804	        self.record_mutation(if durable_subagent {
+   805	            SessionListMutation::Status {
+   806	                session_id: session_id.clone(),
+   807	                running: false,
+   808	                agent_available: false,
+   809	            }
+   810	        } else {
+   811	            SessionListMutation::Remove(session_id.clone())
+   812	        });
+   813	        if let Some(session) = self.lock().sessions.get(session_id).cloned() {
+   814	            if durable_subagent {
+   815	                session.handle_running(false)
+   816	            } else {
+   817	                session.handle_removed()
+   818	            }
+   819	        }
+   820	        let mut state = self.lock();
+   821	        let catalog_empty = state
+   822	            .projection_stores
+   823	            .get(session_id)
+   824	            .and_then(|store| {
+   825	                store
+   826	                    .values()
+   827	                    .get("subagentCatalog")
+   828	                    .and_then(Value::as_array)
+   829	                    .map(Vec::is_empty)
+   830	            })
+   831	            .unwrap_or(true);
+   832	        if !durable_subagent && catalog_empty {
+   833	            state.projection_stores.remove(session_id);
+   834	            state.projection_subscriptions.remove(session_id);
+   835	        }
+   836	        let retained = retained_ids(&state);
+   837	        if !retained.contains(session_id) {
+   838	            state.engaged_sessions.remove(session_id);
+   839	        }
+   840	        if let Some(token) = state.projection_cancel.remove(session_id) {
+   841	            token.cancel();
+   842	        }
+   843	        state.projection_loads.remove(session_id);
+   844	    }
+   845	
+   846	    /// Apply one live Agent running-state change.
+   847	    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+   848	        {
+   849	            let mut state = self.lock();
+   850	            if !state.disposed && running {
+   851	                state.engaged_sessions.insert(session_id.clone());
+   852	            }
+   853	        }
+   854	        self.record_mutation(SessionListMutation::Status {
+   855	            session_id: session_id.clone(),
+   856	            running,
+   857	            agent_available: true,
+   858	        });
+   859	        if let Some(session) = self.lock().sessions.get(session_id).cloned() {
+   860	            session.handle_running(running);
+   861	        }
+   862	    }
+
+   884	                store.clear();
+   885	            }
+   886	            state.list_mutations = None;
+   887	            state.list_generation += 1;
+   888	            for token in state.projection_cancel.values() {
+   889	                token.cancel();
+   890	            }
+   891	            state.projection_cancel.clear();
+   892	            let mut parents: HashSet<SessionId> = state.projection_loads.keys().cloned().collect();
+   893	            for id in state.sessions.keys() {
+   894	                if let Some(address) = state.addresses.get(id) {
+   895	                    parents.insert(address.parent_session_id.clone());
+   896	                }
+   897	            }
+   898	            state.projection_loads.clear();
+   899	            parents.into_iter().collect::<Vec<_>>()
+   900	        };
+   901	        let manager = Arc::clone(self);
+   902	        tokio::spawn(async move { manager.refresh_list().await });
+   903	        for parent in parents {
+   904	            let manager = Arc::clone(self);
+   905	            tokio::spawn(async move { manager.refresh_projections(parent).await });
+   906	        }
+   907	    }

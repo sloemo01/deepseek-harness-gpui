@@ -1,0 +1,59 @@
+{
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "optional_exact_match": true,
+  "on_demand_exact_match": true,
+  "rust_optional": [
+    "@deepseek-ai/dsh-cua-bundle",
+    "@deepseek-ai/dsh-cua-mcp",
+    "@deepseek-ai/dsh-timeline",
+    "@deepseek-ai/dsh-experimental-session-search",
+    "@deepseek-ai/dsh-experimental-ralph-bundle",
+    "@deepseek-ai/dsh-experimental-terminal-bundle",
+    "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+    "@deepseek-ai/dsh-experimental-session-titles-bundle",
+    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+    "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+    "@deepseek-ai/dsh-experimental-auto-review",
+    "@deepseek-ai/dsh-experimental-inspector-profile",
+    "@deepseek-ai/dsh-experimental-liveshare",
+    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+    "@deepseek-ai/dsh-experimental-tool-worktree",
+    "@deepseek-ai/dsh-experimental-forge-bundle",
+    "@deepseek-ai/dsh-deepseek-chat-import"
+  ],
+  "oracle_optional": [
+    "@deepseek-ai/dsh-cua-bundle",
+    "@deepseek-ai/dsh-cua-mcp",
+    "@deepseek-ai/dsh-timeline",
+    "@deepseek-ai/dsh-experimental-session-search",
+    "@deepseek-ai/dsh-experimental-ralph-bundle",
+    "@deepseek-ai/dsh-experimental-terminal-bundle",
+    "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+    "@deepseek-ai/dsh-experimental-session-titles-bundle",
+    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+    "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+    "@deepseek-ai/dsh-experimental-auto-review",
+    "@deepseek-ai/dsh-experimental-inspector-profile",
+    "@deepseek-ai/dsh-experimental-liveshare",
+    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+    "@deepseek-ai/dsh-experimental-tool-worktree",
+    "@deepseek-ai/dsh-experimental-forge-bundle",
+    "@deepseek-ai/dsh-deepseek-chat-import"
+  ],
+  "rust_on_demand": [
+    "@deepseek-ai/dsh-subagent-claude-code",
+    "@deepseek-ai/dsh-subagent-codex"
+  ],
+  "oracle_on_demand": [
+    "@deepseek-ai/dsh-subagent-claude-code",
+    "@deepseek-ai/dsh-subagent-codex"
+  ],
+  "candidate_manager_change": "RustOfficialCatalog.optional_bundles() now chains OPTIONAL_BUNDLES then ON_DEMAND_BUNDLES at rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2094-2099",
+  "oracle_ref": "packages/util/official-bundles/src/bundles.ts:58-82; packages/boot/plugin-manager/README.md:70",
+  "interpretation": "partial-fix-plus-residual-misclassification",
+  "shipped_optional_side": "fixed: OPTIONAL_BUNDLES now reach config.optional_bundles, so shipped optional rows are official/optional",
+  "on_demand_side": "residual defect PIM-012: ON_DEMAND_BUNDLES are chained into the same wire optional set even though oracle optional uses only OPTIONAL_BUNDLES; oracle uses OFFICIAL_ON_DEMAND_CATALOG separately for installTarget/official metadata",
+  "candidate_wire_optional_logic": "manager.rs:594 optional = config.optional_bundles.contains(name); manager.rs:2094-2099 set = OPTIONAL_BUNDLES.chain(ON_DEMAND_BUNDLES)",
+  "oracle_wire_optional_logic": "plugin-manager index.ts:529 optional = OPTIONAL_BUNDLES.includes(name); index.ts:531-533 offered/catalog separately contributes official/installTarget"
+}

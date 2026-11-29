@@ -1,0 +1,101 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/ui-chat/src/units/u115a/transcript.rs | nl -ba
+
+--- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:84-108 ---
+    84	pub enum Row {
+    85	    User {
+    86	        seq: u64,
+    87	        text: String,
+    88	        attachments: Vec<String>,
+    89	        actions_visible: bool,
+    90	    },
+    91	    QuestionReply {
+    92	        seq: u64,
+    93	        data: Box<QuestionReplyData>,
+    94	    },
+    95	    Assistant {
+    96	        seq: u64,
+    97	        text: String,
+    98	        streaming: bool,
+    99	    },
+   100	    Reasoning {
+   101	        seq: u64,
+   102	        text: String,
+   103	        language: String,
+   104	    },
+   105	    Process {
+   106	        seq: u64,
+   107	        title: String,
+   108	        running: Option<String>,
+
+--- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:580-600 ---
+   580	    match row {
+   581	        BrowserTranscriptRow::Assistant(row) => {
+   582	            for block in &row.blocks {
+   583	                match block {
+   584	                    BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
+   585	                        out(Row::Assistant {
+   586	                            seq: browser_seq(row.anchor_seq),
+   587	                            text: text.clone(),
+   588	                            streaming: row.status == "running",
+   589	                        });
+   590	                    }
+   591	                    BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
+   592	                        out(Row::Reasoning {
+   593	                            seq: browser_seq(row.anchor_seq),
+   594	                            text: text.clone(),
+   595	                            language: lang.to_owned(),
+   596	                        });
+   597	                    }
+   598	                    _ => {}
+   599	                }
+   600	            }
+
+--- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1698-1720 ---
+  1698	fn reasoning_row(
+  1699	    seq: u64,
+  1700	    text: &str,
+  1701	    language: &str,
+  1702	    interaction: Option<&ProcessRowInteraction>,
+  1703	    cx: &App,
+  1704	) -> gpui::AnyElement {
+  1705	    let open = interaction.is_some_and(|state| state.open);
+  1706	    let noop: RowCallback = Rc::new(|_, _| {});
+  1707	    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+  1708	    let model = reasoning_row_model(text, false, open, true);
+  1709	    let locale = Locale::from_tag(language).unwrap_or_default();
+  1710	    render_reasoning_row(
+  1711	        &format!("flat-{seq}"),
+  1712	        &model,
+  1713	        false,
+  1714	        None,
+  1715	        toggle,
+  1716	        locale,
+  1717	        cx,
+  1718	    )
+  1719	}
+  1720	
+
+--- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2008-2030 ---
+  2008	                .into_any_element()
+  2009	        }
+  2010	        Row::Assistant { text, .. } => div()
+  2011	            .flex()
+  2012	            .flex_col()
+  2013	            .gap(px(16.0))
+  2014	            .min_w_0()
+  2015	            .text_color(c.alias_label_primary)
+  2016	            .text_size(px(14.0))
+  2017	            .line_height(px(24.0))
+  2018	            .child(markdown_document(text, None, cx))
+  2019	            .into_any_element(),
+  2020	        Row::Reasoning {
+  2021	            seq,
+  2022	            text,
+  2023	            language,
+  2024	            ..
+  2025	        } => reasoning_row(*seq, text, language, process, cx),
+  2026	        Row::Process {
+  2027	            seq,
+  2028	            title,
+  2029	            running,
+  2030	            activity: process_activity,

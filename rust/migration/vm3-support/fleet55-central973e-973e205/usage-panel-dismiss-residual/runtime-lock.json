@@ -1,0 +1,12 @@
+{
+  "checked_at": "2026-11-29T12:19:30.573912Z",
+  "entries": [
+    "owner"
+  ],
+  "owner_raw_utf8": "lane=bash-jobs-lifecycle-residual\npid=40072\nacquired_at=2026-11-29T12:17:04Z\n",
+  "path": "/tmp/dsh55-runtime-lock",
+  "pid_process_alive": null,
+  "pid_raw_utf8": "",
+  "present": true,
+  "runtime_probe": "not launched: serialized runtime lock exists; this lane never steals another lane's lock"
+}

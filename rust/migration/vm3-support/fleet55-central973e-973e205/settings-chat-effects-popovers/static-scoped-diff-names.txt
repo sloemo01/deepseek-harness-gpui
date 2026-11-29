@@ -1,0 +1,6 @@
+M	rust/apps/dsh-gpui/Cargo.toml
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/apps/dsh-gpui/src/models_settings.rs
+A	rust/apps/dsh-gpui/src/questions.rs
+M	rust/crates/client/ui-chat/Cargo.toml
+M	rust/crates/client/ui-chat/src/units/u115a/transcript.rs

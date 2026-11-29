@@ -1,0 +1,68 @@
+  1871	struct LiveSlashCommandAgent {
+  1872	    agent: Arc<dsh_core_agent::Agent>,
+  1873	    preset: Option<ScopeKey>,
+  1874	}
+  1875	
+  1876	impl CommandAgent for LiveSlashCommandAgent {
+  1877	    fn scope_key(&self) -> ScopeKey {
+  1878	        ScopeKey::new(self.agent.id().as_str())
+  1879	    }
+  1880	
+  1881	    fn preset_scope_key(&self) -> Option<ScopeKey> {
+  1882	        self.preset.clone()
+  1883	    }
+  1884	
+  1885	    fn session_log(&self) -> Arc<dyn CommandSessionLog> {
+  1886	        Arc::new(LiveSlashCommandLog(self.agent.session()))
+  1887	    }
+  1888	}
+  1889	
+  1890	struct LiveSlashCommandLog(LiveSession);
+  1891	
+  1892	impl LiveSlashCommandLog {
+  1893	    fn append(&self, kind: &str, event: impl serde::Serialize) -> Result<(), CommandLogError> {
+  1894	        self.0
+  1895	            .append(SessionEventInput {
+  1896	                kind: kind.to_owned(),
+  1897	                data: serde_json::to_value(event).map_err(|error| CommandLogError(error.to_string()))?,
+  1898	                surface_op: None,
+  1899	                source_event_seqs: None,
+  1900	                ignorable: None,
+  1901	                time: None,
+  1902	            })
+  1903	            .map(|_| ())
+  1904	            .map_err(|error| CommandLogError(error.to_string()))
+  1905	    }
+  1906	}
+  1907	
+  1908	impl CommandSessionLog for LiveSlashCommandLog {
+  1909	    fn append_command_run(&self, event: CommandRunEvent) -> Result<(), CommandLogError> {
+  1910	        self.append("command/run", event)
+  1911	    }
+  1912	
+  1913	    fn append_command_done(&self, event: CommandDoneEvent) -> Result<(), CommandLogError> {
+  1914	        self.append("command/done", event)
+  1915	    }
+  1916	}
+  1917	
+  1918	/// Oracle legacy-tooling composition for the command plane.
+  1919	///
+  1920	/// In the TypeScript oracle the builtin tools activate as Cordis plugins
+  1921	/// against the live runtime. In the hybrid composition they execute inside
+  1922	/// the isolated Node compatibility worker; `entries` activate in order
+  1923	/// (service providers before consumers, exactly like the oracle tree) and
+  1924	/// their `ctx.tools.register` calls mirror into the command plane's native
+  1925	/// registry. `payload_root` is a materialized legacy payload directory
+  1926	/// containing `node_modules` (see `apps/dsh/src/assets/
+  1927	/// legacy-payload-materializer.mjs`).
+  1928	#[derive(Debug, Clone)]
+  1929	pub struct LegacyToolingConfig {
+  1930	    pub payload_root: PathBuf,
+  1931	    pub entries: Vec<LegacyToolingEntry>,
+  1932	}
+  1933	
+  1934	#[derive(Debug, Clone)]
+  1935	pub struct LegacyToolingEntry {
+  1936	    pub id: String,
+  1937	    pub specifier: String,
+  1938	    pub config: Value,

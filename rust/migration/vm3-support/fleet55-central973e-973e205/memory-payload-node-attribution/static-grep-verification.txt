@@ -1,0 +1,5 @@
+captured_at=2026-11-29T12:20:13Z
+heap grep command: git grep -n -E max-old-space-size\|max_semi_space\|max-semi-space\|heap-size\|heap_size 973e... -- rust/apps/dsh rust/apps/cli rust/crates/cordis/src/js_bridge rust/apps/dsh-gpui
+heap_grep_rc=1
+desktop replacement plane grep
+desktop_grep_rc=1

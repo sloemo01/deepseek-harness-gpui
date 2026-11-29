@@ -1,0 +1,5 @@
+## JavaScript oracle whitespace probe
+{"feffTrimLength":0,"editRegex":true,"permissionEmpty":true}
+## Rust candidate primitive probe
+{"feff_trim_length":3,"feff_is_whitespace":false,"edit_feff_matches":false}
+rust_probe_exit=0

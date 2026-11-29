@@ -1,0 +1,125 @@
+     1	//! Whole-row assembly mirroring the slot-specific Tool row wrappers.
+     2	//!
+     3	//! The individual card validators are deliberately strict. This assembler applies
+     4	//! the same priority order as the React rows and leaves malformed or unknown data
+     5	//! on the generic IN/OUT fallback path.
+     6	
+     7	use dsh_ui_prelude::gpui::{AnyElement, App, Window, div, prelude::*};
+     8	
+     9	use crate::units::u127a::ask::{AskQuestionInputs, ask_question_row_model};
+    10	use crate::units::u127a::cards::{
+    11	    diff_card_model, image_card_model, read_card_model, search_card_model, terminal_card_model,
+    12	    web_card_model, web_fetch_href,
+    13	};
+    14	use crate::units::u127a::details::details_card_model;
+    15	use crate::units::u127a::render::{ToolRowActions, ToolRowRenderModel, tool_row};
+    16	use crate::units::u127a::row::{ToolRowState, tool_row_model};
+    17	use crate::units::u127a::types::{ToolCallBlock, TranslateFn, tr};
+    18	
+    19	/// Assemble the complete generic/specialized row input for one recorded block.
+    20	pub fn assemble_tool_row(
+    21	    block: &ToolCallBlock,
+    22	    tool_name: &str,
+    23	    session_cwd: Option<&str>,
+    24	    home: Option<&str>,
+    25	    locale: &str,
+    26	    expanded: bool,
+    27	    t: &TranslateFn<'_>,
+    28	) -> ToolRowRenderModel {
+    29	    let base = tool_row_model(tool_name, block, session_cwd, home, None);
+    30	    let terminal = terminal_card_model(block, session_cwd);
+    31	    let diff = if terminal.is_none() {
+    32	        diff_card_model(block)
+    33	    } else {
+    34	        None
+    35	    };
+    36	    let read = if terminal.is_none() && diff.is_none() {
+    37	        read_card_model(block, session_cwd, home)
+    38	    } else {
+    39	        None
+    40	    };
+    41	    let image = if terminal.is_none() && diff.is_none() && read.is_none() {
+    42	        image_card_model(block)
+    43	    } else {
+    44	        None
+    45	    };
+    46	    let search = if terminal.is_none() && diff.is_none() && read.is_none() && image.is_none() {
+    47	        search_card_model(block)
+    48	    } else {
+    49	        None
+    50	    };
+    51	    let web = if terminal.is_none()
+    52	        && diff.is_none()
+    53	        && read.is_none()
+    54	        && image.is_none()
+    55	        && search.is_none()
+    56	    {
+    57	        web_card_model(block)
+    58	    } else {
+    59	        None
+    60	    };
+    61	    let details = if terminal.is_none()
+    62	        && diff.is_none()
+    63	        && read.is_none()
+    64	        && image.is_none()
+    65	        && search.is_none()
+    66	        && web.is_none()
+    67	    {
+    68	        details_card_model(block, t, locale)
+    69	    } else {
+    70	        None
+    71	    };
+    72	    let ask = (tool_name == "ask_user_question"
+    73	        && (base.state == ToolRowState::Running || block.is_result()))
+    74	    .then(|| {
+    75	        ask_question_row_model(
+    76	            block.call_id(),
+    77	            tool_name,
+    78	            block,
+    79	            &AskQuestionInputs::default(),
+    80	            t,
+    81	        )
+    82	    });
+    83	    let summary = ask
+    84	        .as_ref()
+    85	        .map(|ask| ask.summary.clone())
+    86	        .unwrap_or_else(|| {
+    87	            details
+    88	                .as_ref()
+    89	                .and_then(|details| details.summary.clone())
+    90	                .unwrap_or(base.summary)
+    91	        });
+    92	    ToolRowRenderModel {
+    93	        variant: base.variant,
+    94	        tool_name: Some(tool_name.to_string()),
+    95	        title: tr(t, &base.title_key),
+    96	        summary,
+    97	        summary_suffix: None,
+    98	        body_raw: base.body_raw,
+    99	        output: base.output,
+   100	        ask_question: ask.as_ref().and_then(|ask| ask.transcript.clone()),
+   101	        error_summary: base.error_summary,
+   102	        terminal,
+   103	        diff,
+   104	        read,
+   105	        image,
+   106	        search,
+   107	        web,
+   108	        details,
+   109	        state: ask.map_or(base.state, |ask| ask.state),
+   110	        file_path: base.file_path,
+   111	        file_path_line: None,
+   112	        file_targets: base.file_targets,
+   113	        href: web_fetch_href(block),
+   114	        expanded,
+   115	    }
+   116	}
+   117	
+   118	/// Render one assembled block using native GPUI.
+   119	pub fn render_assembled_tool_row(
+   120	    block: &ToolCallBlock,
+   121	    tool_name: &str,
+   122	    session_cwd: Option<&str>,
+   123	    home: Option<&str>,
+   124	    locale: &str,
+   125	    expanded: bool,

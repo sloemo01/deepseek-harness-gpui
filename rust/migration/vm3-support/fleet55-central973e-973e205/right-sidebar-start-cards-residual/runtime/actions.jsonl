@@ -1,0 +1,44 @@
+{"action": "ui_lock_acquired", "prior_owner": "lane=plugin-invoke-registry-residual | pid=64714 | acquired=2026-11-29T12:25:09Z | token=64714-plugin-invoke-registry", "utc": "2026-11-29T12:25:19Z", "wait_wall_seconds": 56.543}
+{"action": "binary_verification", "built_at": "2026-11-29T12:16:25.255056+00:00", "match": true, "utc": "2026-11-29T12:25:19Z", "verified_at": "2026-11-29T12:25:19Z"}
+{"action": "launch", "binary_built_at": "2026-11-29T12:16:25.255056+00:00", "launch_at": "2026-11-29T12:25:19Z", "pid": 30489, "utc": "2026-11-29T12:25:19Z"}
+{"action": "gui", "args": ["metrics", "30489"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:27Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T12:25:27Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "660", "490"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:28Z"}
+{"action": "gui", "args": ["click", "660", "490"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:28Z"}
+{"action": "gui", "args": ["activate", "30489"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:29Z"}
+{"action": "gui", "args": ["key", "48"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:29Z"}
+{"action": "gui", "args": ["key", "36"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:30Z"}
+{"action": "gui", "args": ["key", "53"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:32Z"}
+{"action": "gui", "args": ["key", "48"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:32Z"}
+{"action": "gui", "args": ["key", "36"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:33Z"}
+{"action": "gui", "args": ["key", "53"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:33Z"}
+{"action": "gui", "args": ["key", "48"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:34Z"}
+{"action": "gui", "args": ["key", "36"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:34Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/runtime/10-pre-session.png"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:53Z"}
+{"action": "screenshot", "bytes": 1502305, "file": "10-pre-session.png", "sha256": "cc48882346f7af64372d6275a0a4d8c55ff0e16214b4b4ac2fa5f7f2ba5c8084", "utc": "2026-11-29T12:25:53Z"}
+{"action": "gui", "args": ["metrics", "30489"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:53Z"}
+{"action": "gui", "args": ["key", "53"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:53Z"}
+{"action": "gui", "args": ["key", "48"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:53Z"}
+{"action": "gui", "args": ["key", "36"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:54Z"}
+{"action": "gui", "args": ["click", "278", "303"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:54Z"}
+{"action": "gui", "args": ["click", "278", "303"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:25:55Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/runtime/probe-before.png"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:26:04Z"}
+{"action": "screenshot", "bytes": 1432349, "file": "probe-before.png", "sha256": "920b2c5792bfdefc5fe3dc167f452c242d8873bdcff498d5106e6ee04a63e1b0", "utc": "2026-11-29T12:26:04Z"}
+{"action": "gui", "args": ["key", "38", "command down"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:26:04Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/runtime/probe-after.png"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:26:06Z"}
+{"action": "screenshot", "bytes": 1449032, "file": "probe-after.png", "sha256": "d67089507122747a0533aea23fbbcad52343a7960889483864085bd10c949f3c", "utc": "2026-11-29T12:26:06Z"}
+{"action": "dock_probe", "attempt": 1, "changed": true, "utc": "2026-11-29T12:26:06Z"}
+{"action": "start_guide_screenshot", "bytes": 1449032, "file": "11-start-guide.png", "screenshot_at": "2026-11-29T12:26:06Z", "sha256": "d67089507122747a0533aea23fbbcad52343a7960889483864085bd10c949f3c", "utc": "2026-11-29T12:26:06Z"}
+{"action": "gui", "args": ["metrics", "30489"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:26:06Z"}
+{"action": "crop", "box": [920, 440, 1430, 840], "bytes": 86847, "file": "11-cards-zoom.png", "sha256": "b7b2e9e56c87eb6289cffffcf6a155b33c9e9fbf6bf486b6a6e7aa66cedb46a1", "utc": "2026-11-29T12:26:06Z"}
+{"action": "crop", "box": [1250, 490, 1420, 580], "bytes": 14692, "file": "11-files-chip-zoom.png", "sha256": "ae0bd1880da011c9d68d1619424a588c5069f9b6c1da3c3526e1bc9997317f8f", "utc": "2026-11-29T12:26:06Z"}
+{"action": "gui", "args": ["click", "1290", "698"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:26:07Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/right-sidebar-start-cards-residual/runtime/12-more-click.png"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:26:08Z"}
+{"action": "screenshot", "bytes": 1448842, "file": "12-more-click.png", "sha256": "754be015e36b9fac91b439c553be5319b252a2c43c5ddcd617e5ab05d24ddb9b", "utc": "2026-11-29T12:26:08Z"}
+{"action": "runtime_complete", "opened": true, "utc": "2026-11-29T12:26:08Z"}
+{"action": "gui", "args": ["activate", "30489"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:26:08Z"}
+{"action": "gui", "args": ["key", "12", "command down"], "returncode": 0, "stderr": "", "utc": "2026-11-29T12:26:08Z"}
+{"action": "ui_lock_released", "utc": "2026-11-29T12:26:09Z"}
+{"action": "ui_lock_acquired", "prior_owner": "lane=file-rwe-tools-residual | pid=25541 | acquired_at=2026-11-29T12:32:54.279567Z", "utc": "2026-11-29T12:33:00Z", "wait_wall_seconds": 666.411}
+{"action": "binary_verification", "built_at": "2026-11-29T12:16:25.255056+00:00", "match": true, "utc": "2026-11-29T12:33:00Z", "verified_at": "2026-11-29T12:33:00Z"}
+{"action": "ui_lock_released", "utc": "2026-11-29T12:33:00Z"}

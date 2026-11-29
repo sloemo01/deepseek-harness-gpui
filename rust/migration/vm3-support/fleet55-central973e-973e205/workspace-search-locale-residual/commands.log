@@ -1,0 +1,8 @@
+extracted_exact_candidate_at=2026-11-29T12:18:10Z
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path> > /tmp/dsh55-wsl-src/candidate/<path> for 7 relevant files
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/workspace-search-locale-residual/scan_integration.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/workspace-search-locale-residual/integration-wiring-scan.json
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/workspace-search-locale-residual/scan_rendered_keys.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/workspace-search-locale-residual/rendered-key-scan.json
+node /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/workspace-search-locale-residual/compare_locale_dictionaries.cjs > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/workspace-search-locale-residual/sidebar-files-locale-diff.json
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/workspace-search-locale-residual/probe_unicode_order_highlight.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/workspace-search-locale-residual/unicode-order-highlight-probe.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/{dsh,dsh-gpui}; stat ...
+rm -rf /tmp/dsh55-wsl-src

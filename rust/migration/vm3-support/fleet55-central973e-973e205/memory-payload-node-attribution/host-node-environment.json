@@ -1,0 +1,7 @@
+{
+  "captured_at": "2026-11-29T12:19:56Z",
+  "which node": "/opt/homebrew/bin/node",
+  "node --version": "v24.21.0",
+  "which npm": "/opt/homebrew/bin/npm",
+  "npm --version": "10.8.3"
+}

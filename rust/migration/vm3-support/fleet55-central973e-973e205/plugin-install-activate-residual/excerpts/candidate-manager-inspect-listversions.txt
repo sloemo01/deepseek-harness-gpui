@@ -1,0 +1,200 @@
+  902	            ParsedInstallSpec::Registry { spec, name, .. } => {
+  903	                if known.contains(&name) {
+  904	                    return PluginSpecInspection::refused(
+  905	                        PluginInspectProblem::AlreadyInstalled,
+  906	                        format!("{name} is already installed"),
+  907	                    );
+  908	                }
+  909	                let fields: Vec<String> = ["name", "version", "description", "dsh"]
+  910	                    .iter()
+  911	                    .map(|s| s.to_string())
+  912	                    .collect();
+  913	                let mut attempts = Vec::new();
+  914	                for registry in plan.clone() {
+  915	                    let answer = view_profile_package(
+  916	                        &self.config.profile_dir,
+  917	                        &spec,
+  918	                        &PackageViewOptions {
+  919	                            command: Some(self.config.pnpm_command.clone()),
+  920	                            args: vec![],
+  921	                            env: BTreeMap::new(),
+  922	                            cancellation: None,
+  923	                            timeout_ms: self.config.inspect_timeout_ms,
+  924	                            registry: Some(registry.clone()),
+  925	                            fields: fields.clone(),
+  926	                        },
+  927	                    )
+  928	                    .await;
+  929	                    let Ok(answer) = answer else { continue };
+  930	                    if answer.exit_code == Some(0) {
+  931	                        if let Ok(value) = serde_json::from_str::<Value>(&answer.stdout) {
+  932	                            let value = match value {
+  933	                                Value::Array(mut rows) => rows.pop().unwrap_or(Value::Null),
+  934	                                value => value,
+  935	                            };
+  936	                            let facts = version_facts(
+  937	                                &value,
+  938	                                &name,
+  939	                                value.get("version").and_then(Value::as_str).unwrap_or(""),
+  940	                            );
+  941	                            if !facts.bundle {
+  942	                                return PluginSpecInspection::Refused {
+  943	                                    problem: PluginInspectProblem::NotABundle,
+  944	                                    reason: format!("{name} declares no dsh.bundle"),
+  945	                                    registries: Some(plan),
+  946	                                };
+  947	                            }
+  948	                            let answer_name = value
+  949	                                .get("name")
+  950	                                .and_then(Value::as_str)
+  951	                                .unwrap_or(&name)
+  952	                                .to_owned();
+  953	                            let answer_version = value
+  954	                                .get("version")
+  955	                                .and_then(Value::as_str)
+  956	                                .map(str::to_owned);
+  957	                            let answer_description = value
+  958	                                .get("description")
+  959	                                .and_then(Value::as_str)
+  960	                                .map(str::to_owned);
+  961	                            return PluginSpecInspection::Accepted {
+  962	                                kind: InstallSpecKind::Registry,
+  963	                                name: Some(answer_name),
+  964	                                version: answer_version,
+  965	                                description: answer_description,
+  966	                                bundle: Some(true),
+  967	                                registry,
+  968	                                host: None,
+  969	                            };
+  970	                        }
+  971	                    }
+  972	                    attempts.push(registry);
+  973	                }
+  974	                PluginSpecInspection::Refused {
+  975	                    problem: PluginInspectProblem::NotFound,
+  976	                    reason: format!("no registry names {spec}"),
+  977	                    registries: Some(attempts),
+  978	                }
+
+ 1523	        let configured = PluginRegistries {
+ 1524	            registry: self.config.registry.clone(),
+ 1525	            fallback_registries: self.config.fallback_registries.clone(),
+ 1526	            resolved: None,
+ 1527	        };
+ 1528	        let requested = options.and_then(|options| options.registry);
+ 1529	        let plan = registry_plan(requested.as_ref(), &configured)
+ 1530	            .unwrap_or_else(|_| vec![configured.registry.clone()]);
+ 1531	        let mut attempts = Vec::new();
+ 1532	        for registry in plan {
+ 1533	            let answer = view_profile_package(
+ 1534	                &self.config.profile_dir,
+ 1535	                name,
+ 1536	                &PackageViewOptions {
+ 1537	                    command: Some(self.config.pnpm_command.clone()),
+ 1538	                    args: vec![],
+ 1539	                    env: BTreeMap::new(),
+ 1540	                    cancellation: None,
+ 1541	                    timeout_ms: self.config.inspect_timeout_ms,
+ 1542	                    registry: Some(registry.clone()),
+ 1543	                    fields: VERSION_LIST_FIELDS
+ 1544	                        .iter()
+ 1545	                        .map(|field| field.to_string())
+ 1546	                        .collect(),
+ 1547	                },
+ 1548	            )
+ 1549	            .await;
+ 1550	            let Ok(answer) = answer else { continue };
+ 1551	            if answer.exit_code != Some(0) {
+ 1552	                attempts.push(RegistryAttempt {
+ 1553	                    registry,
+ 1554	                    problem: Some(RegistryAttemptProblem::NotFound),
+ 1555	                    reason: Some(answer.stderr),
+ 1556	                });
+ 1557	                continue;
+ 1558	            }
+ 1559	            let Ok(value) = serde_json::from_str::<Value>(&answer.stdout) else {
+ 1560	                return PluginVersionList::Refused {
+ 1561	                    problem: VersionListProblem::Unknown,
+ 1562	                    reason: "pnpm view answered no package".into(),
+ 1563	                    attempts,
+ 1564	                };
+ 1565	            };
+ 1566	            let newer = match newer_versions(&value, &installed) {
+ 1567	                Ok(newer) => newer,
+ 1568	                Err(reason) => {
+ 1569	                    return PluginVersionList::Refused {
+ 1570	                        problem: VersionListProblem::Unknown,
+ 1571	                        reason,
+ 1572	                        attempts,
+ 1573	                    };
+ 1574	                }
+ 1575	            };
+ 1576	            let total_newer = newer.len();
+ 1577	            let listed: Vec<_> = newer
+ 1578	                .into_iter()
+ 1579	                .take(self.config.version_list_limit)
+ 1580	                .collect();
+ 1581	            let omitted = total_newer.saturating_sub(listed.len());
+ 1582	            let exemptions = read_profile_version_exemptions(&self.config.profile_dir);
+ 1583	            let mut versions = Vec::new();
+ 1584	            for published in &listed {
+ 1585	                let spec = format!("{name}@{}", published.version);
+ 1586	                let detail = view_profile_package(
+ 1587	                    &self.config.profile_dir,
+ 1588	                    &spec,
+ 1589	                    &PackageViewOptions {
+ 1590	                        command: Some(self.config.pnpm_command.clone()),
+ 1591	                        args: vec![],
+ 1592	                        env: BTreeMap::new(),
+ 1593	                        cancellation: None,
+ 1594	                        timeout_ms: self.config.inspect_timeout_ms,
+ 1595	                        registry: Some(registry.clone()),
+ 1596	                        fields: VERSION_FIELDS
+ 1597	                            .iter()
+ 1598	                            .map(|field| field.to_string())
+ 1599	                            .collect(),
+ 1600	                    },
+ 1601	                )
+ 1602	                .await;
+ 1603	                let Ok(detail) = detail else { break };
+ 1604	                let Ok(answer) = serde_json::from_str::<Value>(&detail.stdout) else {
+ 1605	                    break;
+ 1606	                };
+ 1607	                let facts = version_facts(&answer, name, &published.version);
+ 1608	                let incompatible = evaluate_plugin_compatibility(
+ 1609	                    &facts.manifest,
+ 1610	                    &exemptions,
+ 1611	                    &self.config.runtime_version,
+ 1612	                )
+ 1613	                .ok()
+ 1614	                .flatten()
+ 1615	                .filter(|issue| !issue.exempted)
+ 1616	                .map(|issue| IncompatiblePlugin {
+ 1617	                    name: issue.name,
+ 1618	                    version: issue.version,
+ 1619	                    runtime_version: issue.runtime_version,
+ 1620	                    requirements: issue.requirements,
+ 1621	                });
+ 1622	                versions.push(PluginVersion {
+ 1623	                    version: published.version.clone(),
+ 1624	                    published_at: published.published_at.clone(),
+ 1625	                    tags: published.tags.clone(),
+ 1626	                    prerelease: published.prerelease,
+ 1627	                    deprecated: facts.deprecated,
+ 1628	                    bundle: facts.bundle,
+ 1629	                    incompatible,
+ 1630	                });
+ 1631	            }
+ 1632	            return PluginVersionList::Listed {
+ 1633	                installed,
+ 1634	                registry,
+ 1635	                attempts,
+ 1636	                versions,
+ 1637	                omitted,
+ 1638	            };
+ 1639	        }
+ 1640	        PluginVersionList::Refused {
+ 1641	            problem: VersionListProblem::Network,
+ 1642	            reason: format!("no registry could list {name}"),
+ 1643	            attempts,
+ 1644	        }

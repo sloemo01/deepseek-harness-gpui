@@ -1,0 +1,162 @@
+{
+  "candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "generated_at": "2026-11-29T12:30:05Z",
+  "rows": [
+    {
+      "candidate": [
+        {
+          "id": "guide-entry-files-workspace",
+          "line": 16387
+        },
+        {
+          "id": "terminal-guide-entry",
+          "line": 16446
+        },
+        {
+          "id": "guide-entry-more-tools",
+          "line": 16478
+        }
+      ],
+      "check": "card_order_files_terminal_browser_more",
+      "oracle": "Workspace files order 10, New terminal order 20, Browser order 30, then More tools",
+      "status": "fail"
+    },
+    {
+      "candidate": {
+        "id_present": false,
+        "locale_copy_exists": true
+      },
+      "check": "browser_card_content_present",
+      "oracle": "Browser title and description between terminal and More",
+      "status": "fail"
+    },
+    {
+      "candidate": {
+        "macos_vector_line": 16377,
+        "non_macos_vector_line": 16379,
+        "render_line": 16441,
+        "uses_live_shortcut_catalog": false
+      },
+      "check": "files_shortcut_live_catalog_desktop_macos_cmd_p",
+      "oracle": "live shortcut catalog; desktop macOS KeyP primary (\u2318P)",
+      "status": "fail"
+    },
+    {
+      "candidate": {
+        "oracle_requires_safe_center": true,
+        "plain_justify_center_line": 16174
+      },
+      "check": "safe_centering_overflow",
+      "oracle": "justify-content: safe center",
+      "status": "fail"
+    },
+    {
+      "candidate": {
+        "existing_return_line": 13903,
+        "function_line": 13891,
+        "guide_close_line": 13917
+      },
+      "check": "existing_page_closes_guide",
+      "oracle": "open/reveal then guide closes unconditionally",
+      "status": "fail"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_guide_column_gap_14",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_guide_horizontal_padding_24",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_guide_vertical_padding_14",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_guide_overflow_y_scroll",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_hero_56",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_hero_margin_bottom_16",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_card_width_380_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_card_max_w_full_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_card_min_h_56_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_card_padding_14_20_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_card_gap_14_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_card_border_half_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_icon_box_26_count_at_least_3",
+      "oracle": true,
+      "status": "pass"
+    },
+    {
+      "candidate": true,
+      "check": "geometry_trailing_lift_10_percent",
+      "oracle": true,
+      "status": "pass"
+    }
+  ],
+  "runtime_freshness": {
+    "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+    "binary_verified_at": "2026-11-29T12:25:19Z",
+    "launch_at": "2026-11-29T12:25:19Z",
+    "start_guide_screenshot_at": "2026-11-29T12:26:06Z",
+    "status": "pass"
+  },
+  "runtime_visual": {
+    "chip_zoom": "runtime/11-files-chip-zoom.png",
+    "observation": "exactly Workspace files, New terminal, More tools; no Browser capsule; files chip shows \u2325 \u2318 P",
+    "screenshot": "runtime/11-start-guide.png",
+    "status": "fail",
+    "zoom": "runtime/11-cards-zoom.png"
+  }
+}

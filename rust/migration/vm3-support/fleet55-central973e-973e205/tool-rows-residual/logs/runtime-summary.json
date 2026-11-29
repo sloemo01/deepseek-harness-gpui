@@ -1,0 +1,15 @@
+{
+  "backend_ready": true,
+  "binary_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "exit": null,
+  "final": "runtime-final.json",
+  "interaction_observation": "Seeded workspace and session row are visible in screenshots. Both click probes produced slightly different screenshots but the main surface remained the New Session/composer surface rather than hydrating the transcript; the macOS menu bar still belonged to System Settings. Treat row-opening interaction as activation/selection-inconclusive, not as evidence for or against row parity.",
+  "launched_at": "2026-11-29T12:28:14.847085Z",
+  "lock": "/tmp/dsh55-runtime-lock",
+  "lock_released_at": "2026-11-29T12:28:42.351548Z",
+  "note": "serialized launch plus seeded-session row clicks; transcript row verdicts remain static-mechanical unless screenshots document hydration",
+  "observed_at": "2026-11-29T12:28:42.144283Z",
+  "process_exit": -15,
+  "process_tree_finished_at": "2026-11-29T12:28:42.349707Z",
+  "status": "fresh-binary-launch-completed-interaction-inconclusive"
+}

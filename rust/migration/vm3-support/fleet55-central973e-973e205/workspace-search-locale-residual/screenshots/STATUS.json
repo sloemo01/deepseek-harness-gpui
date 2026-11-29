@@ -1,0 +1,5 @@
+{
+  "status": "blocked_before_launch",
+  "reason": "stale /tmp/dsh55-runtime-lock present; lane never acquired it and never launched dsh/dsh-gpui",
+  "screenshots": []
+}

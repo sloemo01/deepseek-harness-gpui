@@ -1,0 +1,23 @@
+# commands-catalog-residual exact commands/operations
+# All candidate source reads use exact commit 973e20525b92dc7cd03d9f693c4dac30531dc9eb.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/commands-catalog-residual
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+git -C /Users/devin/dsh-central-baea status --porcelain=v1
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 973e20525b92dc7cd03d9f693c4dac30531dc9eb^{commit}
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 static_validate.py
+# binary-verification.json generator: sha256/size compare both manifest binaries and exact runtime source HEAD
+# candidate-oracle-file-comparison.json generator: byte compare 9 exact candidate embedded TypeScript files with TypeScript oracle checkout
+# runtime serialization runner (waits for mkdir lock without stealing):
+sh ./run_when_locked.sh
+# validate_runtime.py then posix-spawns:
+#   /Users/devin/dsh-fleet55-runtime/dsh desktop-host /Users/devin/dsh-central-baea <lane-temp-profile>
+# with fd 3 as production control socket, lane-private DSH_HOME, then:
+#   POST /api/session/create {"type":"client-request","rpcId":"commands-catalog-create-1","method":"session/create","payload":{"args":{"request":{"cwd":"<lane-temp-workspace>"}}}}
+#   POST /api/commands/list {"type":"client-request","rpcId":"commands-catalog-list-1","method":"commands/list","payload":{"args":{"agentId":"<live session id>"}}}
+# exact comparison: decoded result.value == oracle-catalog.expected.json
+# Because mkdir lock acquisition has no queue, the final serialized measurement used the equivalent Python waiter:
+python3 ./run_when_locked.py

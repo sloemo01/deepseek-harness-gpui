@@ -1,0 +1,1 @@
+         let draft = self.composer_draft_text(cx);

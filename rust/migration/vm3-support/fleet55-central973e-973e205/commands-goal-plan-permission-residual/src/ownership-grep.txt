@@ -1,0 +1,264 @@
+--- backend command_runtime occurrences
+1833-  1833	    pub documents_lookup_timeout: Duration,
+1834-  1834	    pub directory_picker: DirectoryPickerBackendKind,
+1835-  1835	    pub legacy_tools: Option<LegacyToolingConfig>,
+1836-  1836	    pub profile_tooling: Option<ProfileTooling>,
+1837:  1837	    pub command_runtime: Option<Arc<CommandRuntime>>,
+1838-  1838	    pub profile_settings: Option<(
+1839-  1839	        &'static [&'static str],
+1840-  1840	        Arc<dyn settings_controller::SettingsFormsPort>,
+1841-  1841	    )>,
+--
+1853-  1853	            documents_lookup_timeout: Duration::from_secs(10),
+1854-  1854	            directory_picker: DirectoryPickerBackendKind::Browse,
+1855-  1855	            legacy_tools: None,
+1856-  1856	            profile_tooling: None,
+1857:  1857	            command_runtime: None,
+1858-  1858	            profile_settings: None,
+1859-  1859	            compose_plugin_manager: true,
+1860-  1860	            workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+1861-  1861	        }
+--
+2336-  2336	    /// Canonical slash-command registry owning the `commands/list` Remote
+2337-  2337	    /// surface. Command plugins register into this one runtime as their
+2338-  2338	    /// migration units land; the endpoint reads the live registry, so the
+2339-  2339	    /// catalog is never a second handwritten copy.
+2340:  2340	    command_runtime: Arc<CommandRuntime>,
+2341-  2341	    skills: crate::skills::BrowserSkills,
+2342-  2342	    /// Late-bound profile manager. One Arc cell only; inventory is read live on
+2343-  2343	    /// every Remote call, never cached into a second growing authority.
+2344-  2344	    plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
+--
+2746-  2746	            projection_session_ids,
+2747-  2747	            session_create_lock: AsyncMutex::new(()),
+2748-  2748	            command_serving: SyncMutex::new(None),
+2749-  2749	            skills: crate::skills::BrowserSkills::new()?,
+2750:  2750	            command_runtime: options
+2751:  2751	                .command_runtime
+2752-  2752	                .or(profile_commands)
+2753-  2753	                .unwrap_or_default(),
+2754-  2754	            plugin_manager: SyncMutex::new(plugin_manager),
+2755-  2755	            agent_host,
+--
+2852-  2852	    }
+2853-  2853	
+2854-  2854	    /// The backend-owned slash-command registry. Mirrors the oracle
+2855-  2855	    /// `commands` service: one runtime every command plugin registers into.
+2856:  2856	    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+2857:  2857	        self.command_runtime.clone()
+2858-  2858	    }
+2859-  2859	
+2860-  2860	    pub fn install_session_permissions(
+2861-  2861	        self: &Arc<Self>,
+--
+2869-  2869	        *slot = Some(crate::permission_plane::PermissionPlane::install(
+2870-  2870	            service,
+2871-  2871	            approval,
+2872-  2872	            &self.projections,
+2873:  2873	            &self.command_runtime,
+2874-  2874	            self.agent_host.live_registry(),
+2875-  2875	        )?);
+2876-  2876	        Ok(())
+2877-  2877	    }
+--
+2918-  2918	        let forward = async {
+2919-  2919	            cancellation.wait().await;
+2920-  2920	            controller.abort(cancellation.reason());
+2921-  2921	        };
+2922:  2922	        let execution = self.command_runtime.execute(
+2923-  2923	            Arc::new(LiveSlashCommandAgent { agent, preset }),
+2924-  2924	            line,
+2925-  2925	            attachments,
+2926-  2926	            &signal,
+--
+5674-  5674	                    .agent_host
+5675-  5675	                    .live_registry()
+5676-  5676	                    .get(&CoreSessionId::from(agent_id.as_str()))
+5677-  5677	                    .and_then(|agent| backend.command_preset_scope(&agent));
+5678:  5678	                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+5679-  5679	            })
+5680-  5680	        })
+5681-  5681	    });
+5682-  5682	    register_unary_cancellable(
+--- desktop install profile commands
+27-    27	};
+28-    28	use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
+29-    29	use dsh_core_agent::LiveAgentRegistry;
+30-    30	use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+31-    31	use dsh_core_tools::units::u022a::ToolRegistry;
+32-    32	use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+33:    33	use dsh_interaction_commands::units::u007c::CommandRuntime;
+34-    34	use dsh_interaction_permission_presets::units::u006b::{
+35-    35	    ApprovalPolicy, LiveSessions, PermissionPresetService, PermissionPresetsConfig,
+36-    36	    PermissionPresetsConfigFile, PermissionSession, SandboxMode,
+37-    37	};
+38-    38	use dsh_interaction_user_approval::units::u009c::ApprovalService;
+39-    39	use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+--
+752-   752	    };
+753-   753	    PermissionPresetService::new(config, sandbox, approval, Arc::new(DesktopLiveSessions(live)))
+754-   754	        .map(Arc::new)
+755-   755	        .map_err(|error| anyhow::anyhow!("{error}"))
+756-   756	}
+757-   757	
+758:   758	pub(crate) struct DesktopProfileRuntime {
+759-   759	    pub tools: Arc<ToolRegistry>,
+760-   760	    pub agents: LiveAgentRegistry,
+761:   761	    pub commands: Arc<CommandRuntime>,
+762-   762	    pub approval: Option<Arc<ApprovalService>>,
+763-   763	    pub event_broker: Option<RemoteEventBroker>,
+764-   764	    pub provider_settings: Option<dsh_api_settings_controller::units::u006b::SettingsFormsAdapter>,
+765-   765	}
+766-   766	
+767-   767	/// Compose the native browser/desktop command plane and register its unary
+--
+772-   772	    state_root: &Path,
+773-   773	    llm_runtime: Option<Arc<LlmRuntime>>,
+774-   774	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+775-   775	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+776-   776	    permission_presets: Option<PermissionPresetComposition>,
+777-   777	    plugin_manager: Option<Arc<PluginManager>>,
+778:   778	    profile: Option<DesktopProfileRuntime>,
+779-   779	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+780-   780	    let profile_tooling = profile.as_ref()
+781-   781	        .map(|profile| {
+782-   782	            let presets = agent_presets.clone().ok_or_else(|| {
+783-   783	                anyhow::anyhow!("booted desktop profile does not provide agentPresets")
+784-   784	            })?;
+--
+786-   786	                tools: profile.tools.clone(),
+787-   787	                presets,
+788-   788	                agents: profile.agents.clone(),
+789-   789	            })
+790-   790	        })
+791-   791	        .transpose()?;
+792:   792	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+793-   793	        state_root,
+794-   794	        dsh_app_web::backend::BrowserBackendOptions {
+795-   795	            compose_plugin_manager: false,
+796-   796	            profile_tooling,
+797:   797	            command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+798-   798	            profile_settings: profile
+799-   799	                .as_ref()
+800-   800	                .and_then(|profile| profile.provider_settings.clone())
+801-   801	                .map(|forms| {
+802-   802	                    (
+803-   803	                        crate::settings_profile::PROVIDER_NAMESPACES,
+--
+1201-  1201	            home: root.path().into(),
+1202-  1202	            overlays: Vec::new(),
+1203-  1203	        }
+1204-  1204	        .forms(&boot.runtime, &JsCompatFacade::new(bridge), &scope)
+1205-  1205	        .await
+1206-  1206	        .unwrap();
+1207:  1207	        let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+1208-  1208	            root.path(),
+1209-  1209	            dsh_app_web::backend::BrowserBackendOptions {
+1210-  1210	                profile_settings: Some((
+1211-  1211	                    crate::settings_profile::PROVIDER_NAMESPACES,
+1212-  1212	                    Arc::new(forms),
+1213-  1213	                )),
+--
+2008-  2008	                Arc::new(UnusedPresetMounter),
+2009-  2009	                "standard".into(),
+2010-  2010	                None,
+2011-  2011	            ))),
+2012-  2012	            None,
+2013-  2013	            None,
+2014:  2014	            Some(DesktopProfileRuntime {
+2015-  2015	                tools: Arc::new(ToolRegistry::new()),
+2016-  2016	                agents: LiveAgentRegistry::default(),
+2017:  2017	                commands: Arc::new(CommandRuntime::new()),
+2018-  2018	                approval: None,
+2019-  2019	                event_broker: Some(profile_gateway.remote_event_broker()),
+2020-  2020	                provider_settings: None,
+2021-  2021	            }),
+2022-  2022	        )
+2023-  2023	        .await
+--
+2726-  2726	                .expect("desktop remote composition installs");
+2727-  2727	        let _state = Arc::new(HostState::new(router.with_gateway(gateway)));
+2728-  2728	
+2729-  2729	        // Recompose the inventory independently so this test detects drift in
+2730-  2730	        // either direction instead of trivially mirroring the install path.
+2731-  2731	        let inventory_root = tempfile::tempdir().unwrap();
+2732:  2732	        let inventory_backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+2733-  2733	            inventory_root.path(),
+2734-  2734	            dsh_app_web::backend::BrowserBackendOptions {
+2735-  2735	                compose_plugin_manager: false,
+2736-  2736	                ..dsh_app_web::backend::BrowserBackendOptions::default()
+2737-  2737	            },
+2738-  2738	        )
+--- factories sharing
+47-    47	};
+48-    48	use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
+49-    49	use dsh_host_webserver::units::u007c::{
+50-    50	    IndexInjection, IndexInjectionPlacement, WebAuthPolicy, WebAuthenticationRule, WebResourceRoute,
+51-    51	    WebResponse, WebRouteKind, WebServer, WebServerConfig, resource,
+52-    52	};
+53:    53	use dsh_interaction_commands::units::u007c::CommandRuntime;
+54:    54	use dsh_interaction_commands::units::u007c::js_mirror::CommandRuntimeMirror;
+55-    55	use dsh_interaction_user_approval::units::u009c::{
+56-    56	    ApprovalConfig, ApprovalPlugin, ApprovalService as UserApprovalService,
+57-    57	    ToolPipelineApprovalService,
+58-    58	};
+59-    59	use dsh_llm_llm::units::u085c::{LlmRuntime, LlmServicePlugin};
+60-    60	use dsh_llm_llm_deepseek::units::u087b::config::DeepSeekOptions;
+--
+1202-  1202	            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+1203-  1203	        )?;
+1204-  1204	        Ok(())
+1205-  1205	    }
+1206-  1206	}
+1207-  1207	
+1208:  1208	struct CommandsPlugin {
+1209-  1209	    runtime: Arc<CommandRuntime>,
+1210-  1210	}
+1211-  1211	
+1212-  1212	#[async_trait]
+1213:  1213	impl Plugin for CommandsPlugin {
+1214-  1214	    fn name(&self) -> &'static str {
+1215:  1215	        "commands"
+1216-  1216	    }
+1217-  1217	
+1218-  1218	    async fn apply(&self, ctx: &Context) -> Result<()> {
+1219:  1219	        ctx.provide("commands", self.runtime.clone())?;
+1220-  1220	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+1221-  1221	            CommandRuntimeMirror::new(self.runtime.clone());
+1222-  1222	        ctx.provide(
+1223-  1223	            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+1224-  1224	            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+1225-  1225	        )?;
+1226-  1226	        Ok(())
+1227-  1227	    }
+1228-  1228	}
+1229-  1229	
+1230:  1230	struct CommandsFactory;
+1231-  1231	
+1232:  1232	impl NativeFactory for CommandsFactory {
+1233-  1233	    fn required_services(&self) -> &[String] {
+1234-  1234	        &[]
+1235-  1235	    }
+1236-  1236	
+1237-  1237	    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+1238:  1238	        Ok(Arc::new(CommandsPlugin {
+1239-  1239	            runtime: Arc::new(CommandRuntime::new()),
+1240-  1240	        }))
+1241-  1241	    }
+1242-  1242	}
+1243-  1243	
+1244-  1244	/// Native execution plugin for the mounting scope, ported from
+--
+1648-  1648	        Arc::new(AgentRegistryFactory(["sessionProjections".into()])),
+1649-  1649	    );
+1650-  1650	    registry.register_default(
+1651-  1651	        "@deepseek-ai/dsh-system-prompt",
+1652-  1652	        Arc::new(SystemPromptFactory(["sessionProjections".into()])),
+1653-  1653	    );
+1654:  1654	    registry.register_default("@deepseek-ai/dsh-commands", Arc::new(CommandsFactory));
+1655-  1655	    registry.register_default(
+1656-  1656	        "@deepseek-ai/dsh-tools",
+1657-  1657	        Arc::new(ToolsFactory(["systemPrompt".into()])),
+1658-  1658	    );
+1659-  1659	    registry.register_default(
+1660-  1660	        "@deepseek-ai/dsh-tool-executor-native",

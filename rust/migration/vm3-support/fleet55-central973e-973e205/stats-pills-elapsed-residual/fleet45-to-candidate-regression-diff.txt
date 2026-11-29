@@ -1,0 +1,262 @@
+Diff hunks evidencing fleet45 fix removal at exact candidate 973e2052. Generated with git diff 94dca89161d346718661593dcac0d0b06be36273..973e20525b92dc7cd03d9f693c4dac30531dc9eb, no product mutation.
+
+diff --git a/rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs b/rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs
+index fa5ad867b..8271042f4 100644
+--- a/rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs
++++ b/rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs
+@@ -28,7 +28,6 @@ use crate::units::u115a::format::{
+ use crate::units::u115a::locale::{t, t_with};
+ use crate::units::u115a::model::{ChatNode, ChatNodeData, ToolCallBlock, assistant_step_reading};
+ use crate::units::u115a::settings::PerformanceUsageMode;
+-use crate::units::u116b::controls::{click_mouse_down_position, mouse_down_position};
+ 
+ /// Canonical projection keys and wire views for shells that must keep only the
+ /// composer-relevant scalar projections in resident memory.
+@@ -545,68 +544,17 @@ pub fn composer_stat_models(
+     )
+ }
+ 
+-/// Pointer position captured when an outside pointer-down closes a dialog.
+-/// The following click event on the same trigger carries the identical
+-/// pointer-down position, allowing the reducer to suppress exactly that
+-/// capture/bubble re-open without suppressing the user's next pointer sequence.
+-#[derive(Clone, Copy, Debug, PartialEq)]
+-pub struct StatsPillToggleSuppression {
+-    pub stat: StatId,
+-    pub mouse_down_position: (f32, f32),
+-}
+-
+ /// Dialog open state shared by the two dock pills. At most one is open.
+-#[derive(Clone, Copy, Debug, Default, PartialEq)]
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+ pub struct ComposerStatsOpen {
+     pub activity: bool,
+     pub usage: bool,
+-    pub suppressed_toggle: Option<StatsPillToggleSuppression>,
+ }
+ 
+-impl ComposerStatsOpen {
+-    /// Begin a new pointer sequence. The shell invokes this from its backmost
+-    /// capture listener before any popover outside-close listener can run.
+-    pub fn begin_pointer_sequence(&mut self) {
+-        self.suppressed_toggle = None;
+-    }
+-
+-    fn open(&self, stat: StatId) -> bool {
+-        match stat {
+-            StatId::Activity => self.activity,
+-            StatId::Usage => self.usage,
+-        }
+-    }
+-
+-    fn close(&mut self, stat: StatId) {
+-        match stat {
+-            StatId::Activity => self.activity = false,
+-            StatId::Usage => self.usage = false,
+-        }
+-    }
+-
+-    fn toggle(&mut self, stat: StatId) {
+-        let next = !self.open(stat);
+-        self.activity = false;
+-        self.usage = false;
+-        match stat {
+-            StatId::Activity => self.activity = next,
+-            StatId::Usage => self.usage = next,
+-        }
+-    }
+-}
+-
+-#[derive(Clone, Copy, Debug, PartialEq)]
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub enum StatsPillGesture {
+     Toggle(StatId),
+-    ToggleAt {
+-        stat: StatId,
+-        mouse_down_position: Option<(f32, f32)>,
+-    },
+     Close(StatId),
+-    CloseOutside {
+-        stat: StatId,
+-        position: (f32, f32),
+-    },
+     CloseAll,
+ }
+ 
+@@ -614,40 +562,19 @@ pub enum StatsPillGesture {
+ pub fn apply_stats_pill_gesture(state: &mut ComposerStatsOpen, gesture: StatsPillGesture) {
+     match gesture {
+         StatsPillGesture::Toggle(stat) => {
+-            state.suppressed_toggle = None;
+-            state.toggle(stat);
+-        }
+-        StatsPillGesture::ToggleAt {
+-            stat,
+-            mouse_down_position,
+-        } => {
+-            if mouse_down_position.is_some_and(|position| {
+-                state.suppressed_toggle
+-                    == Some(StatsPillToggleSuppression {
+-                        stat,
+-                        mouse_down_position: position,
+-                    })
+-            }) {
+-                state.suppressed_toggle = None;
+-                return;
+-            }
+-            state.suppressed_toggle = None;
+-            state.toggle(stat);
+-        }
+-        StatsPillGesture::Close(stat) => {
+-            state.close(stat);
+-            state.suppressed_toggle = None;
+-        }
+-        StatsPillGesture::CloseOutside { stat, position } => {
+-            let was_open = state.open(stat);
+-            state.close(stat);
+-            if was_open {
+-                state.suppressed_toggle = Some(StatsPillToggleSuppression {
+-                    stat,
+-                    mouse_down_position: position,
+-                });
++            let next = !match stat {
++                StatId::Activity => state.activity,
++                StatId::Usage => state.usage,
++            };
++            state.activity = false;
++            state.usage = false;
++            match stat {
++                StatId::Activity => state.activity = next,
++                StatId::Usage => state.usage = next,
+             }
+         }
++        StatsPillGesture::Close(StatId::Activity) => state.activity = false,
++        StatsPillGesture::Close(StatId::Usage) => state.usage = false,
+         StatsPillGesture::CloseAll => *state = ComposerStatsOpen::default(),
+     }
+ }
+@@ -773,16 +700,7 @@ fn stat_dialog(
+         .child(title)
+         .child(div().h(px(0.5)).mb(px(10.0)).bg(p.alias_border_l1))
+         .child(div().flex().flex_col().children(rows))
+-        .on_mouse_down_out(move |event, window, cx| {
+-            close(
+-                StatsPillGesture::CloseOutside {
+-                    stat,
+-                    position: mouse_down_position(event),
+-                },
+-                window,
+-                cx,
+-            )
+-        })
++        .on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx))
+         .into_any_element();
+     deferred(panel).into_any_element()
+ }
+@@ -813,16 +731,7 @@ fn pinned_stat_tooltip(
+         .line_height(px(20.0))
+         .whitespace_nowrap()
+         .child(text.to_owned())
+-        .on_mouse_down_out(move |event, window, cx| {
+-            close(
+-                StatsPillGesture::CloseOutside {
+-                    stat,
+-                    position: mouse_down_position(event),
+-                },
+-                window,
+-                cx,
+-            )
+-        });
++        .on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx));
+     deferred(tip).into_any_element()
+ }
+ 
+@@ -874,32 +783,16 @@ pub fn render_stat_pill(
+                     .bg(p.alias_interactive_bg_hover)
+                     .text_color(p.alias_label_secondary)
+             })
+-            .on_click(move |event, window, cx| {
+-                click(
+-                    StatsPillGesture::ToggleAt {
+-                        stat,
+-                        mouse_down_position: click_mouse_down_position(event),
+-                    },
+-                    window,
+-                    cx,
+-                )
+-            })
++            .on_click(move |_, window, cx| click(StatsPillGesture::Toggle(stat), window, cx))
+             .on_key_down(move |event, window, cx| {
+                 if event.keystroke.key == "escape" {
+                     escape(StatsPillGesture::Close(stat), window, cx);
+                 }
+             });
+     } else {
+-        pill = pill.cursor_pointer().on_click(move |event, window, cx| {
+-            pin(
+-                StatsPillGesture::ToggleAt {
+-                    stat,
+-                    mouse_down_position: click_mouse_down_position(event),
+-                },
+-                window,
+-                cx,
+-            )
+-        });
++        pill = pill
++            .cursor_pointer()
++            .on_click(move |_, window, cx| pin(StatsPillGesture::Toggle(stat), window, cx));
+     }
+     let label = SharedString::from(model.text.clone());
+     let pill = if open {
+@@ -1111,74 +1004,6 @@ mod tests {
+         assert!(open.usage);
+     }
+ 
+-    #[test]
+-    fn outside_close_suppresses_only_the_same_click_sequence() {
+-        let position = (120.0, 640.0);
+-        let mut open = ComposerStatsOpen::default();
+-        apply_stats_pill_gesture(
+-            &mut open,
+-            StatsPillGesture::ToggleAt {
+-                stat: StatId::Activity,
+-                mouse_down_position: Some(position),
+-            },
+-        );
+-        assert!(open.activity);
+-
+-        open.begin_pointer_sequence();
+-        apply_stats_pill_gesture(
+-            &mut open,
+-            StatsPillGesture::CloseOutside {
+-                stat: StatId::Activity,
+-                position,
+-            },
+-        );
+-        apply_stats_pill_gesture(
+-            &mut open,
+-            StatsPillGesture::ToggleAt {
+-                stat: StatId::Activity,
+-                mouse_down_position: Some(position),
+-            },
+-        );
+-        assert!(!open.activity);
+-
+-        open.begin_pointer_sequence();
+-        apply_stats_pill_gesture(
+-            &mut open,
+-            StatsPillGesture::ToggleAt {
+-                stat: StatId::Activity,
+-                mouse_down_position: Some(position),
+-            },
+-        );
+-        assert!(open.activity);
+-    }
+-
+-    #[test]
+-    fn outside_close_does_not_suppress_sibling_activation() {
+-        let position = (120.0, 640.0);
+-        let mut open = ComposerStatsOpen {
+-            activity: true,
+-            usage: false,
+-            suppressed_toggle: None,

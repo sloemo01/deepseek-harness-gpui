@@ -1,0 +1,221 @@
+--- rust/apps/web/src/backend.rs:injected/profile command runtime selection around line 2751 ---
+2743:             projections,
+2744:             permissions: SyncMutex::new(None),
+2745:             projection_tokens: SyncMutex::new(HashMap::new()),
+2746:             projection_session_ids,
+2747:             session_create_lock: AsyncMutex::new(()),
+2748:             command_serving: SyncMutex::new(None),
+2749:             skills: crate::skills::BrowserSkills::new()?,
+2750:             command_runtime: options
+2751:                 .command_runtime
+2752:                 .or(profile_commands)
+2753:                 .unwrap_or_default(),
+2754:             plugin_manager: SyncMutex::new(plugin_manager),
+2755:             agent_host,
+2756:             agent_presets: live_presets,
+2757:             profile_llm,
+2758:             default_model,
+2759:             default_model_service,
+--- rust/apps/web/src/backend.rs:endpoint live registry read around line 5678 ---
+5670:             Box::pin(async move {
+5671:                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+5672:                 let scope = ScopeKey::new(agent_id.as_str());
+5673:                 let preset = backend
+5674:                     .agent_host
+5675:                     .live_registry()
+5676:                     .get(&CoreSessionId::from(agent_id.as_str()))
+5677:                     .and_then(|agent| backend.command_preset_scope(&agent));
+5678:                 encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+5679:             })
+5680:         })
+5681:     });
+5682:     register_unary_cancellable(
+5683:         &mut dispatcher,
+5684:         "commands",
+5685:         "execute",
+5686:         vec!["agentId", "line", "submittedAttachments"],
+
+--- rust/apps/dsh/src/desktop.rs:production composition extracts commands service around line 198 ---
+188:             .booted
+189:             .runtime
+190:             .get::<ToolRegistry>("tools")
+191:             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+192:         let agents = runtime
+193:             .booted
+194:             .runtime
+195:             .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+196:             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+197:         let commands = runtime.booted.runtime
+198:             .get::<dsh_interaction_commands::units::u007c::CommandRuntime>("commands")
+199:             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide commands"))?;
+200:         let approval = runtime.booted.runtime.get("approval");
+201:         let event_broker = runtime
+202:             .booted
+203:             .runtime
+204:             .get::<dsh_api_gateway::TypertGateway>("typertGateway")
+205:             .map(|gateway| gateway.remote_event_broker());
+206:         install_desktop_remote(
+207:             &mut router,
+208:             &backend_state_root,
+
+--- rust/apps/dsh/src/desktop_remote.rs:DesktopProfileRuntime carries commands around line 761 ---
+753:     PermissionPresetService::new(config, sandbox, approval, Arc::new(DesktopLiveSessions(live)))
+754:         .map(Arc::new)
+755:         .map_err(|error| anyhow::anyhow!("{error}"))
+756: }
+757: 
+758: pub(crate) struct DesktopProfileRuntime {
+759:     pub tools: Arc<ToolRegistry>,
+760:     pub agents: LiveAgentRegistry,
+761:     pub commands: Arc<CommandRuntime>,
+762:     pub approval: Option<Arc<ApprovalService>>,
+763:     pub event_broker: Option<RemoteEventBroker>,
+764:     pub provider_settings: Option<dsh_api_settings_controller::units::u006b::SettingsFormsAdapter>,
+765: }
+766: 
+767: /// Compose the native browser/desktop command plane and register its unary
+768: /// Remote endpoints on the desktop Host router. The returned gateway is also
+769: /// installed as the `/api/remote.mux` stream owner.
+--- rust/apps/dsh/src/desktop_remote.rs:backend injection around line 797 ---
+789:             })
+790:         })
+791:         .transpose()?;
+792:     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+793:         state_root,
+794:         dsh_app_web::backend::BrowserBackendOptions {
+795:             compose_plugin_manager: false,
+796:             profile_tooling,
+797:             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+798:             profile_settings: profile
+799:                 .as_ref()
+800:                 .and_then(|profile| profile.provider_settings.clone())
+801:                 .map(|forms| {
+802:                     (
+803:                         crate::settings_profile::PROVIDER_NAMESPACES,
+804:                         Arc::new(forms)
+805:                             as Arc<
+
+--- rust/crates/boot/app-boot/src/units/u093a/factories.rs:profile commands service and mirror share runtime around line 1219 ---
+1209:     runtime: Arc<CommandRuntime>,
+1210: }
+1211: 
+1212: #[async_trait]
+1213: impl Plugin for CommandsPlugin {
+1214:     fn name(&self) -> &'static str {
+1215:         "commands"
+1216:     }
+1217: 
+1218:     async fn apply(&self, ctx: &Context) -> Result<()> {
+1219:         ctx.provide("commands", self.runtime.clone())?;
+1220:         let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+1221:             CommandRuntimeMirror::new(self.runtime.clone());
+1222:         ctx.provide(
+1223:             dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+1224:             Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+1225:         )?;
+1226:         Ok(())
+1227:     }
+1228: }
+1229: 
+
+--- rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:legacy captures register into bound runtime around line 149 ---
+139:             description: capture.description.clone(),
+140:             input,
+141:             record_input: capture.record_input,
+142:             handler: Arc::new(MirroredCommandHandler {
+143:                 callback_id: capture.callback_id.clone(),
+144:                 bridge,
+145:             }),
+146:         };
+147:         let registration = self
+148:             .runtime
+149:             .register(definition, capture.routing_key.map(ScopeKey::preset))
+150:             .map_err(|error| error.to_string())?;
+151:         Ok(Box::new(move || drop(registration)))
+152:     }
+153: }
+154: 
+155: #[cfg(test)]
+156: mod tests {
+157:     use super::*;
+158:     use dsh_cordis::js_bridge::JsBridge;
+159:     use dsh_prelude::serde_json::json;
+
+--- rust/apps/dsh/src/desktop_remote.rs:inventory-derived no-404 route coverage around line 880 ---
+870: 
+871:     // The desktop owner client may name every unary endpoint the composed
+872:     // dispatcher implements, exactly as the oracle desktop Host exposes its
+873:     // full gateway surface to the owner. Deriving the route set from the
+874:     // dispatcher inventory — instead of a second handwritten copy — is the
+875:     // durable fix for the missing-route defect class (`commands/list`,
+876:     // `terminal/create` 404s): an implemented endpoint can never again be
+877:     // left unregistered. The inventory is bounded by the dispatcher's
+878:     // registered method set, and each registration is an Arc-owned endpoint
+879:     // dropped with the router.
+880:     for endpoint in dispatcher_unary_endpoints
+881:         .into_iter()
+882:         .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))
+883:     {
+884:         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+885:             endpoint: endpoint.clone(),
+886:             gateway: gateway.clone(),
+887:         });
+888:         register(router, &endpoint, target)?;
+889:     }
+890: 
+
+--- rust/crates/interaction/commands/src/units/u007c/runtime.rs:name sorting around line 687 ---
+679:         preset: Option<&ScopeKey>,
+680:     ) -> Vec<CommandDescriptor> {
+681:         let view = self.view(scope, preset);
+682:         let mut descriptors: Vec<CommandDescriptor> = view
+683:             .values()
+684:             .map(|command| command.descriptor.clone())
+685:             .collect();
+686:         // Names are unique in the effective view, so equality is impossible.
+687:         descriptors.sort_by(|left, right| left.name.cmp(&right.name));
+688:         descriptors
+689:     }
+690: 
+691:     /// Resolve one effective command definition's handler-free descriptor and
+692:     /// registration by exact name. Mirrors `find`.
+693:     pub fn find(&self, scope: Option<&ScopeKey>, name: &str) -> Option<CommandDescriptor> {
+694:         self.view(scope, None).get(name).map(|c| c.descriptor.clone())
+695:     }
+
+--- rust/crates/interaction/commands/src/units/u007c/types.rs:wire omission around line 141 ---
+133: /// Immutable metadata for a command's optional unstructured input.
+134: #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+135: pub struct CommandInputDescriptor {
+136:     /// Placeholder shown before the user supplies free-form input.
+137:     pub hint: String,
+138:     /// Whether composer attachments may accompany an invocation. Absent or
+139:     /// false means the executor rejects an invocation carrying attachments.
+140:     /// Normalized definitions only ever carry `Some(true)`.
+141:     #[serde(skip_serializing_if = "Option::is_none", default)]
+142:     pub attachments: Option<bool>,
+143: }
+144: 
+145: /// Expected command outcome rendered directly by the dispatching UI.
+146: #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+147: #[serde(tag = "kind")]
+148: pub enum CommandResult {
+149:     #[serde(rename = "success")]
+--- rust/crates/interaction/commands/src/units/u007c/types.rs:descriptor around line 179 ---
+171:     pub command_id: CommandId,
+172:     /// The handler's normalized outcome.
+173:     pub result: CommandResult,
+174: }
+175: 
+176: /// Handler-free immutable command view returned to UI adapters.
+177: #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+178: #[serde(rename_all = "camelCase")]
+179: pub struct CommandDescriptor {
+180:     /// Stable plugin-owned identity; absent for definitions without
+181:     /// identity-based client behavior.
+182:     #[serde(skip_serializing_if = "Option::is_none", default)]
+183:     pub definition_id: Option<CommandDefinitionId>,
+184:     /// Lowercase command name without the leading slash.
+185:     pub name: String,
+186:     /// Human-readable summary used in discovery UI.
+187:     pub description: String,

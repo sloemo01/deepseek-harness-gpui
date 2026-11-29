@@ -1,0 +1,39 @@
+{
+  "endpoint": "commands/execute",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "plugin-invoke-execute-1",
+    "method": "commands/execute",
+    "payload": {
+      "args": {
+        "agentId": "session-7fd93897-7db6-4669-b7e5-0146f8552696",
+        "line": "/goal",
+        "submittedAttachments": []
+      }
+    }
+  },
+  "started_at": "2026-11-29T12:32:07.031726Z",
+  "finished_at": "2026-11-29T12:32:07.033457Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "246",
+    "date": "Sun, 29 Nov 2026 12:32:07 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"plugin-invoke-execute-1\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-12febf24-1\",\"result\":{\"kind\":\"error\",\"text\":\"The goal command is not valid for the current state. Run /goal to view available commands.\"}}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "plugin-invoke-execute-1",
+    "result": {
+      "ok": true,
+      "value": {
+        "commandId": "cmd-12febf24-1",
+        "result": {
+          "kind": "error",
+          "text": "The goal command is not valid for the current state. Run /goal to view available commands."
+        }
+      }
+    }
+  }
+}

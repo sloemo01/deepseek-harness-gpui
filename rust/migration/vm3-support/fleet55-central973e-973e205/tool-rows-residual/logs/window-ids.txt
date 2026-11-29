@@ -1,0 +1,1 @@
+2092 layer=0 bounds=["X": 160, "Y": 190, "Height": 820, "Width": 1280]

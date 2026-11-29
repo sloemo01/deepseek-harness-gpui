@@ -1,0 +1,13 @@
+192: ) -> Result<DesktopAuthenticationHandle, DesktopAuthenticationError> {
+193:     let expected = super::types::node_ascii_buffer(&config.read_secret());
+194:     let peer = connection.create_peer(CreatePeerOptions::OWNER)?;
+195:     let provider = Arc::new(DesktopAuthenticationProvider::new(expected, peer.clone()));
+196:     let unregister = match connection.register_authentication_provider(provider.clone()) {
+197:         Ok(unregister) => unregister,
+198:         Err(error) => {
+199:             peer.dispose();
+200:             return Err(error);
+201:         }
+202:     };
+203:     Ok(DesktopAuthenticationHandle {
+204:         provider,

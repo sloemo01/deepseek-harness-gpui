@@ -1,0 +1,17 @@
+# Exact command families executed by lane file-rwe-tools-residual (secrets were bound only as process environment; values never written)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/file-rwe-tools-residual
+python3 - <<'PY'  # read /Users/devin/dsh-fleet55-runtime/build-manifest.json, stat/sha256 both runtime binaries, write binary-verification.json
+python3 - <<'PY'  # compare git-show blobs at fleet54 4e9cc501... and exact candidate 973e205...; write candidate-vs-fleet54-file-hashes.json
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 973e20525b92dc7cd03d9f693c4dac30531dc9eb^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path>  # exact-candidate line excerpts only
+sed -n '<lines>' /Users/devin/repos/deepseek-harness/packages/<oracle-path>  # oracle line excerpts only
+python3 - <<'PY'  # extract request/header and first system/message facts from fleet55 bash-jobs-lifecycle-residual/desktop-lifecycle-result.json into cross-lane-runtime-wire-extraction.json
+python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/file-rwe-tools-residual/runtime_probe.py
+NVIDIA_NIM_API_KEY=<secret-bound> DEEPSEEK_API_KEY=<secret-bound> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/file-rwe-tools-residual/runtime_probe.py > runtime-probe.stdout.log 2> runtime-probe.stderr.log
+# runtime_probe.py internally: atomic mkdir /tmp/dsh55-runtime-lock; writes owner/pid; launches /Users/devin/dsh-fleet55-runtime/dsh desktop-host /Users/devin/dsh-central-baea <isolated-profile>; uses session/create, session/prompt, session/events; kills its process tree; removes only its temp tree; releases the lock.
+# Completed runtime probe facts: lock acquired 2026-11-29T12:40:12.842014Z; launch 2026-11-29T12:40:12.848407Z; ready 2026-11-29T12:40:27.159134Z; collection finished 2026-11-29T12:45:40.691438Z; lock released 2026-11-29T12:45:43.332262Z; host shutdown returncode 0.
+python3 - <<'PY'  # compact runtime-evidence.jsonl by retaining non-HTTP lifecycle lines, create/prompt exchanges, first/final session/events exchanges; remove session-events-all-pages.json after runtime-rwe-durable-events.json extraction
+python3 - <<'PY'  # write pass-fail-matrix.json and result.json from runtime-summary.json/runtime-event-analysis.json/static evidence

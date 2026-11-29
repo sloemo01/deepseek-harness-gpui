@@ -1,0 +1,236 @@
+{
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "checks": {
+    "candidate_main_usage_open_turn_lines": [
+      4598,
+      6224,
+      10764,
+      11940,
+      19938,
+      20098,
+      20099,
+      20101,
+      20103,
+      20105,
+      20128,
+      20516
+    ],
+    "candidate_panel_fixed_above_trigger": true,
+    "candidate_panel_has_flip_or_position_fallback": false,
+    "candidate_panel_has_max_height": false,
+    "candidate_panel_has_overflow_scroll": false,
+    "candidate_usage_module_has_key_handler": false,
+    "candidate_usage_module_has_outside_handler": false,
+    "candidate_usage_mutation_lines": [
+      4598,
+      6224,
+      10764,
+      11940,
+      20098,
+      20099,
+      20105,
+      20516
+    ],
+    "close_drawer_surface_mentions_usage": false,
+    "close_stats_popover_mentions_usage": false,
+    "content_rows_include_oracle_optional_facts": true,
+    "detailed_mode_projection_matches_setting": true,
+    "escape_key_down_mentions_usage": false,
+    "keyboard_enter_space_activation": true,
+    "legacy_u115a_still_present": true,
+    "oracle_capture_click_sibling_close": true,
+    "oracle_completed_timing": true,
+    "oracle_content_rows": true,
+    "oracle_escape_any_keydown": true,
+    "oracle_outside_pointerdown": true,
+    "oracle_panel_clamps_flips_scrolls": true,
+    "oracle_trigger_click": true,
+    "root_mouse_handlers_mention_usage": false,
+    "toggle_capacity_eviction_only": true,
+    "toggle_clears_siblings_before_insert": false,
+    "toggle_is_multi_member_btree_set": true,
+    "trigger_activation_no_mouse_down": true,
+    "trigger_activation_uses_on_click": true,
+    "usage_rendered_only_after_closing": true,
+    "usage_rendered_only_detailed": true
+  },
+  "hash_compare": {
+    "controls": {
+      "candidate_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+      "changed_since_fleet45": true,
+      "changed_since_fleet48": true,
+      "changed_since_fleet52": false,
+      "changed_since_fleet53": false,
+      "changed_since_fleet54": false,
+      "fleet45_sha256": "919eee4ac6950e925666245c67bd0e038be3f1c874cefd6fea2c89ab52c909f6",
+      "fleet48_sha256": "919eee4ac6950e925666245c67bd0e038be3f1c874cefd6fea2c89ab52c909f6",
+      "fleet52_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+      "fleet53_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+      "fleet54_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/controls.rs"
+    },
+    "format": {
+      "candidate_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "changed_since_fleet45": false,
+      "changed_since_fleet48": false,
+      "changed_since_fleet52": false,
+      "changed_since_fleet53": false,
+      "changed_since_fleet54": false,
+      "fleet45_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "fleet48_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "fleet52_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "fleet53_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "fleet54_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "path": "rust/crates/client/ui-core/src/chat/format.rs"
+    },
+    "legacy_u115a": {
+      "candidate_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "changed_since_fleet45": true,
+      "changed_since_fleet48": true,
+      "changed_since_fleet52": false,
+      "changed_since_fleet53": false,
+      "changed_since_fleet54": false,
+      "fleet45_sha256": "c30e1bd44a38ebee45bd861a68b5754791fbf0dece99c34d335d0f456185c43e",
+      "fleet48_sha256": "c30e1bd44a38ebee45bd861a68b5754791fbf0dece99c34d335d0f456185c43e",
+      "fleet52_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "fleet53_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "fleet54_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs"
+    },
+    "main": {
+      "candidate_sha256": "89617a1f5202334f35f2f95d1fb1ffc6883fee0e8ba3b44cbf2198b2a665f4a9",
+      "changed_since_fleet45": true,
+      "changed_since_fleet48": true,
+      "changed_since_fleet52": true,
+      "changed_since_fleet53": true,
+      "changed_since_fleet54": true,
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "fleet48_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "fleet52_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "fleet53_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "fleet54_sha256": "70f3a28b810165f33cfed46efe314c299cf9878a08771c2b6946bd0bc1d200a2",
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    "turn_tail": {
+      "candidate_sha256": "2fa5f63666704b60e5c832076d462abdcf886451cb56b86eaccaa87231643960",
+      "changed_since_fleet45": true,
+      "changed_since_fleet48": true,
+      "changed_since_fleet52": false,
+      "changed_since_fleet53": false,
+      "changed_since_fleet54": false,
+      "fleet45_sha256": "c32f72e0f94294c2f7f6aa7ae31b125ca4e2ee959b84f0cb44efd7acef6f1dea",
+      "fleet48_sha256": "c32f72e0f94294c2f7f6aa7ae31b125ca4e2ee959b84f0cb44efd7acef6f1dea",
+      "fleet52_sha256": "2fa5f63666704b60e5c832076d462abdcf886451cb56b86eaccaa87231643960",
+      "fleet53_sha256": "2fa5f63666704b60e5c832076d462abdcf886451cb56b86eaccaa87231643960",
+      "fleet54_sha256": "2fa5f63666704b60e5c832076d462abdcf886451cb56b86eaccaa87231643960",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs"
+    },
+    "usage": {
+      "candidate_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+      "changed_since_fleet45": true,
+      "changed_since_fleet48": true,
+      "changed_since_fleet52": false,
+      "changed_since_fleet53": false,
+      "changed_since_fleet54": false,
+      "fleet45_sha256": "5d9f7f10c340e12d19cc6c9cc64a2646cd40e26a3f65399a8da4d4552c49c0b5",
+      "fleet48_sha256": "5d9f7f10c340e12d19cc6c9cc64a2646cd40e26a3f65399a8da4d4552c49c0b5",
+      "fleet52_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+      "fleet53_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+      "fleet54_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/usage.rs"
+    }
+  },
+  "line_refs": {
+    "click_keyboard_control": "rust/crates/client/ui-chat/src/units/u116b/controls.rs:14-35",
+    "close_drawer_surface": "rust/apps/dsh-gpui/src/main.rs:10662-10687",
+    "close_stats_popover": "rust/apps/dsh-gpui/src/main.rs:7635-7643",
+    "completed_timing": "rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs:157-174",
+    "detailed_mode_projection": "rust/apps/dsh-gpui/src/main.rs:19932-19938",
+    "escape_key_down": "rust/apps/dsh-gpui/src/main.rs:9561-9572",
+    "session_switch_clear": "rust/apps/dsh-gpui/src/main.rs:10764",
+    "shell_mouse_wiring": "rust/apps/dsh-gpui/src/main.rs:20648-20667",
+    "usage_dialog_content": "rust/crates/client/ui-chat/src/units/u116b/usage.rs:40-111,113-197",
+    "usage_open_turns_all_lines": [
+      "rust/apps/dsh-gpui/src/main.rs:4598",
+      "rust/apps/dsh-gpui/src/main.rs:6224",
+      "rust/apps/dsh-gpui/src/main.rs:10764",
+      "rust/apps/dsh-gpui/src/main.rs:11940",
+      "rust/apps/dsh-gpui/src/main.rs:19938",
+      "rust/apps/dsh-gpui/src/main.rs:20098",
+      "rust/apps/dsh-gpui/src/main.rs:20099",
+      "rust/apps/dsh-gpui/src/main.rs:20101",
+      "rust/apps/dsh-gpui/src/main.rs:20103",
+      "rust/apps/dsh-gpui/src/main.rs:20105",
+      "rust/apps/dsh-gpui/src/main.rs:20128",
+      "rust/apps/dsh-gpui/src/main.rs:20516"
+    ],
+    "usage_panel_placement": "rust/crates/client/ui-chat/src/units/u116b/usage.rs:244-252",
+    "usage_toggle": "rust/apps/dsh-gpui/src/main.rs:20094-20111",
+    "usage_trigger_content": "rust/crates/client/ui-chat/src/units/u116b/usage.rs:198-242"
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_status_porcelain_empty": true,
+  "usage_open_turns_mutation_inventory": [
+    {
+      "line": 4598,
+      "nearest_context": "  4596\t    pending_trajectory_inspect_call_id: Option<String>,\n  4597\t    session_open_target: Entity<OpenTargetButton>,\n  4598\t    usage_open_turns: BTreeSet<u32>,\n  4599\t    copied_turn: Option<(u32, u64)>,\n  4600\t    backend_revision: u64,\n",
+      "text": "usage_open_turns: BTreeSet<u32>,"
+    },
+    {
+      "line": 6224,
+      "nearest_context": "  6222\t            pending_trajectory_inspect_call_id: None,\n  6223\t            session_open_target,\n  6224\t            usage_open_turns: BTreeSet::new(),\n  6225\t            copied_turn: None,\n  6226\t            backend_revision: initial_backend_revision,\n",
+      "text": "usage_open_turns: BTreeSet::new(),"
+    },
+    {
+      "line": 10764,
+      "nearest_context": " 10762\t    ) {\n 10763\t        self.sidebar_state.active_panel_id = None;\n 10764\t        self.usage_open_turns.clear();\n 10765\t        self.copied_turn = None;\n 10766\t        let previous_draft = if draft_prompt.is_some() {\n",
+      "text": "self.usage_open_turns.clear();"
+    },
+    {
+      "line": 11940,
+      "nearest_context": " 11938\t    fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {\n 11939\t        self.composer_stats_open = ComposerStatsOpen::default();\n 11940\t        self.usage_open_turns.clear();\n 11941\t        self.copied_turn = None;\n 11942\t        self.publish_workspace_snapshot(cx);\n",
+      "text": "self.usage_open_turns.clear();"
+    },
+    {
+      "line": 19938,
+      "nearest_context": " 19936\t                .unwrap_or_default()\n 19937\t                == PerformanceUsageMode::Detailed;\n 19938\t            let usage_open_turns = self.usage_open_turns.clone();\n 19939\t            let copied_turn = self.copied_turn.map(|(turn, _)| turn);\n 19940\t            let shell_entity = cx.entity();\n",
+      "text": "let usage_open_turns = self.usage_open_turns.clone();"
+    },
+    {
+      "line": 20098,
+      "nearest_context": " 20096\t                            Rc::new(move |_window: &mut Window, cx: &mut App| {\n 20097\t                                let _ = entity.update(cx, |this, cx| {\n 20098\t                                    if !this.usage_open_turns.insert(turn) {\n 20099\t                                        this.usage_open_turns.remove(&turn);\n 20100\t                                    }\n",
+      "text": "if !this.usage_open_turns.insert(turn) {"
+    },
+    {
+      "line": 20099,
+      "nearest_context": " 20097\t                                let _ = entity.update(cx, |this, cx| {\n 20098\t                                    if !this.usage_open_turns.insert(turn) {\n 20099\t                                        this.usage_open_turns.remove(&turn);\n 20100\t                                    }\n 20101\t                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS\n",
+      "text": "this.usage_open_turns.remove(&turn);"
+    },
+    {
+      "line": 20101,
+      "nearest_context": " 20099\t                                        this.usage_open_turns.remove(&turn);\n 20100\t                                    }\n 20101\t                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS\n 20102\t                                        && let Some(oldest) =\n 20103\t                                            this.usage_open_turns.iter().next().copied()\n",
+      "text": "if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS"
+    },
+    {
+      "line": 20103,
+      "nearest_context": " 20101\t                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS\n 20102\t                                        && let Some(oldest) =\n 20103\t                                            this.usage_open_turns.iter().next().copied()\n 20104\t                                    {\n 20105\t                                        this.usage_open_turns.remove(&oldest);\n",
+      "text": "this.usage_open_turns.iter().next().copied()"
+    },
+    {
+      "line": 20105,
+      "nearest_context": " 20103\t                                            this.usage_open_turns.iter().next().copied()\n 20104\t                                    {\n 20105\t                                        this.usage_open_turns.remove(&oldest);\n 20106\t                                    }\n 20107\t                                    cx.notify();\n",
+      "text": "this.usage_open_turns.remove(&oldest);"
+    },
+    {
+      "line": 20128,
+      "nearest_context": " 20126\t                                ends_with_response: latest_tail_turn == Some(turn)\n 20127\t                                    && data.closing.is_some(),\n 20128\t                                usage_open: usage_open_turns.contains(&turn),\n 20129\t                                copied: copied_turn == Some(turn),\n 20130\t                                now_ms,\n",
+      "text": "usage_open: usage_open_turns.contains(&turn),"
+    },
+    {
+      "line": 20516,
+      "nearest_context": " 20514\t                // statistics dialog never survives a session switch.\n 20515\t                self.composer_stats_open = ComposerStatsOpen::default();\n 20516\t                self.usage_open_turns.clear();\n 20517\t                self.copied_turn = None;\n 20518\t            }\n",
+      "text": "self.usage_open_turns.clear();"
+    }
+  ],
+  "validated_at": "2026-11-29T12:19:30.577628Z"
+}

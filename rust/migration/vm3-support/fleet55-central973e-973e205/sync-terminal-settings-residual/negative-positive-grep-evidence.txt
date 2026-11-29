@@ -1,0 +1,152 @@
+# exact candidate negative/positive grep evidence
+--- git grep -n failed\( candidate -- relevant rust
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/plugin_manager.rs:965:                    None => surface.web_search.set_providers_failed(true),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/terminal-controller/src/units/u004c/client.rs:336:            if !existing.failed() {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/terminal-controller/src/units/u004c/retention.rs:56:    pub fn failed(&self) -> bool {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/terminal-controller/src/units/u004c/roster.rs:226:                    failed(error);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/terminal-controller/src/units/u004c/roster.rs:242:                    failed(format!(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/terminal-controller/src/units/u004c/roster.rs:292:        failed("Terminal roster listener failed".into());
+--- git grep -n failed.notify candidate -- relevant rust
+--- git grep -n resetConnected candidate -- relevant rust
+--- git grep -n resetGeneration candidate -- relevant rust
+--- git grep -n revision candidate -- relevant rust
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:95:        expected_revision: Option<u64>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:104:        if let Some(revision) = expected_revision {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:105:            args["expectedRevision"] = json!(revision);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/agent_presets.rs:350:            revision: None,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:1554:    backend_revision: u64,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:1555:    revision: u64,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:1651:        self.revision = self.revision.saturating_add(1);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:1860:            let initial_revision = initial_window.revision;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:1902:                let mut revision = initial_revision;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:1925:                    let events_changed = window.revision != revision;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:1930:                    revision = window.revision;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:2771:    /// Fold one committed native-sidebar revision into canonical dockkit
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:3311:/// Generated `settings/mutate` arguments. Optional revisions are absent from
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:3313:pub(crate) fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:3315:    if let Some(revision) = expected_revision {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:3316:        args["expectedRevision"] = json!(revision);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:3325:        mutation.settings_revision,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:3952:    revision: Option<u64>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:3958:/// scope. It revision-fences writes, folds successful namespace views into its
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:3997:    fn publish(&self, snapshot: WelcomeScopeSnapshot, revision: Option<u64>) {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4001:            inner.revision = revision;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4027:            let revision = row.get("revision").and_then(Value::as_u64);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4028:            self.publish(WelcomeScopeSnapshot::Ready(Some(value)), revision);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4072:        let revision = self.inner.lock().unwrap().revision;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4074:        let args = settings_mutate_args(WELCOME_NOTICE_SETTINGS_NAMESPACE, ops, revision);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4084:            let revision = view.get("revision").and_then(Value::as_u64);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4085:            Some((section, revision))
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4087:        if let Some((section, revision)) = accepted {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4094:            self.publish(WelcomeScopeSnapshot::Ready(Some(section)), revision);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4406:    welcome_settings_revision: Arc<AtomicU64>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4600:    backend_revision: u64,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5134:        let initial_backend_revision = runtime.read(cx).backend_revision;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5137:            let (projections, central_events, revision, state) =
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5142:                        runtime.backend_revision,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5153:            if revision != this.backend_revision {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5154:                this.backend_revision = revision;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5314:            revision: None,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5316:        let agent_preset_revision_form = agent_preset_form.clone();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5319:            Rc::new(move |namespace, revision| {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5321:                    agent_preset_revision_form.update(|form| {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5322:                        form.revision = Some(revision);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5502:                        let revision = form.snapshot().revision;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5506:                        // no document event, so the committed revision is the signal.
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5507:                        if form.snapshot().revision != revision {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:5916:                    revision: 0,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:6039:            welcome_settings_revision: Arc::new(AtomicU64::new(u64::MAX)),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:6226:            backend_revision: initial_backend_revision,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:6542:    fn sync_welcome_settings_revision(&self) {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:6543:        let revision = self
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:6546:            .and_then(|namespace| namespace.get("revision"))
+--- git grep -n \$events/result candidate -- relevant rust
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:68:                    let _ = bridge.rpc_local_object("$events/result", next).await;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:119:                if let Err(error) = bridge.rpc_local_object("$events/result", args).await {
+--- git grep -n dispatchWaterfall candidate -- relevant rust
+--- git grep -n waterfall\( candidate -- relevant rust
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:83:                detached.detach_waterfall(&channel);
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:85:            card.attach_waterfall(request.channel);
+--- git grep -n broadcast_state\(\) candidate -- relevant rust
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:246:            self.broadcast_state();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:350:                        self.broadcast_state();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:382:                self.broadcast_state();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:595:        self.broadcast_state();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:720:        self.broadcast_state();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:729:        self.broadcast_state();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:811:                self.terminal.broadcast_state();
+--- exact targeted invocations
+remote.rs StreamFailureListener occurrences:
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:14:    JournalListener, SessionPageOptions, SessionPrependOptions, StreamFailureListener,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:45:        format!("Host transport failed: {error}"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:129:                    "Host unary {endpoint} failed with HTTP {}",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:573:    workspace_transport_failure(format!("Host transport failed: {error}"))
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:652:                            Err(_) => workspace_transport_failure("Remote workspace stream failed"),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:687:    failed: StreamFailureListener,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:698:        failed: StreamFailureListener,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:705:            failed,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:841:                                failure("gateway/internal", "Remote stream failed")
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:953:        failed: StreamFailureListener,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:955:        NativeSessionEventStream::new(self.client.clone(), address, publish, failed)
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:1074:            .map_err(|error| format!("gateway/internal: Remote stream request failed: {error}"))?;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:1078:                format!("gateway/carrier-lost: Remote stream connect failed: {error}")
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:1101:                "gateway/carrier-lost: Remote stream open failed: {error}"
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:1119:                        let _ = output.send(Err(format!("gateway/carrier-lost: Remote stream read failed: {error}"))).await;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:1150:                                let _ = output.send(Err(format!("gateway/result-invalid: Remote stream item failed to decode: {error}"))).await;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:1158:                        let text = error.get("message").and_then(Value::as_str).unwrap_or("Remote stream failed");
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:1172:                                let _ = output.send(Err(format!("gateway/input-invalid: Remote uplink item failed to encode: {error}"))).await;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:1178:                            let _ = output.send(Err(format!("gateway/carrier-lost: Remote uplink write failed: {error}"))).await;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:1490:                        | "failed"
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:1774:                            failure("gateway/internal", "Remote control stream failed")
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/remote.rs:1798:        eprintln!("dsh-gpui: session control stream generation failed: {error}");
+assistant_stream revision occurrences:
+(none)
+main reset generation occurrences:
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:2526:    fn notify_reset(&self) {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:7123:                    self.goal_activation_bus.notify_reset();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:18628:                self.goal_activation_bus.notify_reset();
+questions/events and result occurrences:
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:28:use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCancelToken;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:47:    CancellationToken as UploadCancellationToken, RemoteError as UploadRemoteError,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:91:    CompactionCancellation, CompactionEventRecord, CompactionEventsFailure,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:1397:        _: Option<UploadCancellationToken>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:3398:                        method: "questions/events",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:3423:                    RemoteEventDownlink::Waterfall(_) | RemoteEventDownlink::Cancel { .. }
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:3426:                        method: "questions/events",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:3499:                    method: "questions/events",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4559:    workspace_search_cancel: Option<api::CancelToken>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4579:    terminal_shell_cancellation: Option<TerminalCancelToken>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:4605:    compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:7034:        let cancellation = CompactionCancellation::default();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:7078:        if event.method == "questions/events" {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:8043:                "cancelled" => AccountPhaseUi::Cancelled,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:8243:            AccountCommand::Cancel { request, attempt } => {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:11589:        let cancel = api::CancelToken::new();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:11632:                .search(query.clone(), api::CancelToken::new())
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:13654:        let cancellation = TerminalCancelToken::new();
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:17348:                    RemoteConnectionFailure::CancelFailed => "cancelFailed",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:17515:                            RemoteConnectionPhase::Cancelling => "cancelling",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:17575:                            RemoteConnectionFailure::CancelFailed => "cancelFailed",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:22266:            _signal: Option<api::CancelToken>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:22288:            _request: api::SessionCancelRequest,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:22289:        ) -> api::RemoteResult<api::SessionCancelValue> {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:22310:            _signal: Option<api::CancelToken>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:22332:            _signal: Option<api::CancelToken>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs:22345:            _signal: Option<api::CancelToken>,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:9:    u123c::{PendingQuestion, QuestionItem, QuestionWaterfallRejection, create_waterfall_request},
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:51:        Ok(RemoteEventDownlink::Cancel { event_id }) => shell.questions.remove(&event_id),
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:52:        Ok(RemoteEventDownlink::Waterfall(event)) => {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:68:                    let _ = bridge.rpc_local_object("$events/result", next).await;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:80:            card.dismissal = dsh_client_ui_user_questions::units::u123c::QuestionDismissal::Cancel;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:108:                        QuestionWaterfallRejection::Delegated => next,
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:109:                        QuestionWaterfallRejection::UserQuestion(error) => {
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:119:                if let Err(error) = bridge.rpc_local_object("$events/result", args).await {
+--- targeted timed user-question claim evidence
+GPUI attachWait occurrences:
+(none)
+GPUI wait.callId parsing occurrences:
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/questions.rs:76:                event.request["callId"].as_str().map(str::to_owned),
+Rust Web attachWait comparison occurrences:
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:3332:fn spawn_question_attach_wait(
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:3344:                "userQuestions/attachWait",
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:3498:                spawn_question_attach_wait(state, event_id, agent_id, call_id);

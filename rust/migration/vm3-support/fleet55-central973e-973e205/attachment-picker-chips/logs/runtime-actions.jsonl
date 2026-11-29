@@ -1,0 +1,10 @@
+{"action": "runtime_script_start_reconstructed", "source": "runtime-results.json", "utc": "2026-11-29T12:31:48.624591Z"}
+{"action": "binary_verified_reconstructed", "mtime_matches": true, "sha256_matches": true, "utc": "2026-11-29T12:31:48.656102Z"}
+{"action": "launch_reconstructed", "binary": "/Users/devin/dsh-fleet55-runtime/dsh-gpui", "pid": 38034, "utc": "2026-11-29T12:32:09.566742Z"}
+{"action": "screenshot_reconstructed", "bytes": 78433, "file": "screenshots/00-initial-hero.png", "method": "window-id", "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651", "utc": "2026-11-29T12:32:30.705771Z"}
+{"action": "screenshot_reconstructed", "bytes": 114628, "file": "screenshots/01-plus-slash-menu.png", "method": "window-id", "sha256": "d7e65a96d7079223ab6f2a9a3cec8f96d9d8daa72906f8e9b1ecf6978672251a", "utc": "2026-11-29T12:32:33.869027Z"}
+{"action": "screenshot_reconstructed", "bytes": 76773, "file": "screenshots/02-file-filtered-menu.png", "method": "window-id", "sha256": "acd195ba388340ad0d650925f679ae623836918e296ba68445bdbfe7ea56b2df", "utc": "2026-11-29T12:32:35.192529Z"}
+{"action": "screenshot_reconstructed", "bytes": 78433, "file": "screenshots/03-after-image-drop.png", "method": "window-id", "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651", "utc": "2026-11-29T12:32:44.396601Z"}
+{"action": "screenshot_reconstructed", "bytes": 78433, "file": "screenshots/07-after-pdf-drop.png", "method": "window-id", "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651", "utc": "2026-11-29T12:32:53.246617Z"}
+{"action": "runtime_finished_reconstructed", "runtime_state_removed": true, "runtime_status": "completed", "utc": "2026-11-29T12:32:53.246872Z"}
+{"action": "second_retry_cancelled_before_lock", "note": "no process launch or GUI driving in retry; original action log had been truncated by the waiting retry and is reconstructed here only from runtime-results.json", "utc": "2026-11-29T12:41:20Z"}

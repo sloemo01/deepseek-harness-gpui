@@ -1,0 +1,35 @@
+# Exact validation commands/operations executed for fleet55 memory-base-light
+# Paths are literal; shell variables shown as assignments only where used for artifact-path brevity.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-base-light
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet55-runtime/dsh /Users/devin/dsh-fleet55-runtime/dsh-gpui
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+git -C /Users/devin/dsh-central-baea status --short
+swiftc -O /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-base-light/ui-driver.swift -o /tmp/dsh55-memlight-ui-driver
+
+# Runtime serialization:
+# 1. lock-runner.py looped os.mkdir(/tmp/dsh55-runtime-lock) without stealing a live foreign lock.
+# 2. Before acquisition, prior owner file lane=bash-jobs-lifecycle-residual pid=40072 was present but `ps -p 40072` showed no live process; the orphaned owner/pid files and empty lock directory were removed as stale temp state, not stolen from a live lane.
+# 3. lock-runner then acquired /tmp/dsh55-runtime-lock, wrote owner/pid, held it for the complete launch/measurement/interaction/teardown, and removed it only after memory_gate.py killed its owned process tree.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-base-light/lock-runner.py
+
+# memory_gate.py effective launch inside run-validation.sh:
+# env HOME=/tmp/dsh55-memlight-profile/home DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh55-memlight-profile/instance DSH_DESKTOP_HOST=/Users/devin/dsh-fleet55-runtime/dsh DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh-central-baea DSH_REPORT_JS_RESIDENCY=1 DSH_TRACE_JS_ACTIVATIONS=1 /Users/devin/dsh-fleet55-runtime/dsh-gpui
+# External sampling command: ps -axo pid=,ppid=,rss=,command= approximately once per second in startup/light-use and every two seconds in quiescent measurement.
+# Phase durations: startup 30s, warmup 3s, quiescent measurement 30s, light-use measurement 30s.
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-base-light/analyze_memory.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-base-light
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-base-light/finalize.py
+
+# Exact static-source inspection used the immutable candidate object, not the mutable parent checkout:
+git -C /Users/devin/dsh-central-baea show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/migration/validation/memory-rss-harness/src/lib.rs
+git -C /Users/devin/dsh-central-baea show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/migration/validation/README.md
+git -C /Users/devin/dsh-central-baea show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/cli/src/profile_resolution.rs
+git -C /Users/devin/dsh-central-baea show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/cli/src/legacy-payload-materializer.mjs
+git -C /Users/devin/dsh-central-baea diff --quiet 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/apps/cli/src/profile_resolution.rs rust/apps/cli/src/legacy-payload-materializer.mjs
+
+# TypeScript oracle mechanical search/contract:
+cd /Users/devin/repos/deepseek-harness && rg -n "150\s*MiB|process[- ]tree RSS|memory[- ]rss|whole-app RSS|quiescent" apps packages docs benchmarks scripts
+nl -ba /Users/devin/repos/deepseek-harness/apps/desktop/README.md | sed -n '100,135p'

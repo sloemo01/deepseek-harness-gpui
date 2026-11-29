@@ -1,0 +1,20 @@
+verified_at=2026-11-29T12:21:44.364897Z
+manifest_candidate=973e20525b92dc7cd03d9f693c4dac30531dc9eb
+manifest_built_at=2026-11-29T12:16:25.255056+00:00
+dsh_sha256=df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b
+dsh_expected_sha256=df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b
+dsh_size=60532864
+dsh_expected_size=60532864
+dsh_manifest_mtime=2026-11-29T12:16:25.071842+00:00
+dsh_sha256_size_match=True
+dsh-gpui_sha256=4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a
+dsh-gpui_expected_sha256=4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a
+dsh-gpui_size=60422256
+dsh-gpui_expected_size=60422256
+dsh-gpui_manifest_mtime=2026-11-29T12:16:25.150272+00:00
+dsh-gpui_sha256_size_match=True
+runtime_lock_present=True
+runtime_lock_owner=lane=memory-base-light | pid=48601 | acquired=2026-11-29T12:20:13Z | 
+runtime_launched=false
+launch_time=none
+screenshot_time=none

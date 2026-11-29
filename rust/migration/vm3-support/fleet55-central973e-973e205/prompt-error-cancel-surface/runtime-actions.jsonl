@@ -1,0 +1,24 @@
+{"action": "runtime_script_start", "key_present": true, "utc": "2026-11-29T12:17:43.837501Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T12:16:25.255056+00:00", "utc": "2026-11-29T12:17:43.885111Z"}
+{"action": "lock_acquired", "pid": 42632, "utc": "2026-11-29T12:22:38.774147Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet55-runtime/dsh-gpui", "launch_utc": "2026-11-29T12:22:38.775324Z", "utc": "2026-11-29T12:22:38.775359Z"}
+{"action": "launched", "pid": 80973, "utc": "2026-11-29T12:22:38.777546Z"}
+{"action": "backend_ready_wait", "ready": true, "returncode": null, "utc": "2026-11-29T12:22:56.922860Z"}
+{"action": "screenshot", "bytes": 78433, "file": "01-initial.png", "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651", "utc": "2026-11-29T12:23:00.843368Z", "window": [160, 190, 1280, 820], "window_id": "2040"}
+{"action": "click", "label": "hero-composer-focus", "rx": 0.55, "ry": 0.48, "utc": "2026-11-29T12:23:00.843549Z", "x": 864, "y": 584}
+{"action": "type", "label": "primary", "text": "STOPTEST PRIMARY WRITE EVERY INTEGER FROM 1 THROUGH 5000 ONE PER LINE WITH NO ELLIPSIS NO ABBREVIATION NO SUMMARY CONTINUE UNTIL 5000 DO NOT USE TOOLS", "utc": "2026-11-29T12:23:01.132592Z"}
+{"action": "enter", "label": "primary-submit", "utc": "2026-11-29T12:23:01.498730Z"}
+{"action": "wait_event_satisfied", "label": "first-turn-started", "summary": {"assistant_interrupted": false, "files": [{"bytes": 41362, "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-10e4feba-8b98-407a-a004-173ffde23f8d/session.v4.jsonl.zstd"}], "first_turn_end_seq": null, "primary_inserted": true, "queue_insert_seq": null, "queue_remove_seq": null, "queued_inserted": false, "queued_removed": false, "queued_user_message": false, "turn1_end_before_queue_insert": null, "turn2_start": false, "turn_end_reasons": [], "turn_start": 1}, "utc": "2026-11-29T12:23:01.663911Z"}
+{"action": "screenshot", "bytes": 89450, "file": "02-streaming-before-host-kill.png", "sha256": "4f6d09629fa7c1e092343de265ed2415a14000ed84a48ec48efb66fd23a37d17", "utc": "2026-11-29T12:23:01.941102Z", "window": [160, 190, 1280, 820], "window_id": "2040"}
+{"action": "blue_detection_before_host_kill", "circular": [], "components": [], "height": 820, "utc": "2026-11-29T12:23:02.367678Z", "width": 1280}
+{"action": "host_child_candidates", "descendants": [81010, 85419], "rows": [{"command": "/Users/devin/dsh-fleet55-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh55-prompt-error-cancel-surface/project", "pid": 81010}], "utc": "2026-11-29T12:23:02.415615Z"}
+{"action": "host_child_killed", "pid": 81010, "utc": "2026-11-29T12:23:02.415764Z"}
+{"action": "click", "label": "stop-after-host-kill-fallback", "rx": 0.858, "ry": 0.939, "utc": "2026-11-29T12:23:02.572515Z", "x": 1258, "y": 960}
+{"action": "screenshot", "bytes": 256256, "file": "03-immediately-after-failed-stop.png", "sha256": "e02385f375cd0218761fa4fc1c7a66fae5e7961e1ba8d3dfae03f724b43fc2b7", "utc": "2026-11-29T12:23:03.683517Z", "window": [160, 190, 1280, 820], "window_id": "2040"}
+{"action": "screenshot", "bytes": 256256, "file": "04-after-toast-window.png", "sha256": "e02385f375cd0218761fa4fc1c7a66fae5e7961e1ba8d3dfae03f724b43fc2b7", "utc": "2026-11-29T12:23:08.687112Z", "window": [160, 190, 1280, 820], "window_id": "2040"}
+{"action": "cancel_trace_lines", "lines": [], "utc": "2026-11-29T12:23:08.687854Z"}
+{"action": "session_analysis", "assistant_interrupted": false, "collected_at": "2026-11-29T12:23:08.702132Z", "collected_files": [{"chars": 41890, "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-10e4feba-8b98-407a-a004-173ffde23f8d/session.v4.jsonl.zstd"}], "first_turn_end_seq": null, "primary_inserted": true, "queue_insert_seq": null, "queue_remove_seq": null, "queued_inserted": false, "queued_removed": false, "queued_user_message": false, "turn1_end_before_queue_insert": null, "turn2_start": false, "turn_end_reasons": [], "turn_start": 1, "utc": "2026-11-29T12:23:08.702415Z"}
+{"action": "runtime_done", "utc": "2026-11-29T12:23:08.703177Z"}
+{"action": "kill_tree", "pids": [80973], "utc": "2026-11-29T12:23:08.716567Z"}
+{"action": "session_analysis", "assistant_interrupted": false, "collected_at": "2026-11-29T12:23:09.935931Z", "collected_files": [{"chars": 41890, "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-10e4feba-8b98-407a-a004-173ffde23f8d/session.v4.jsonl.zstd"}], "first_turn_end_seq": null, "primary_inserted": true, "queue_insert_seq": null, "queue_remove_seq": null, "queued_inserted": false, "queued_removed": false, "queued_user_message": false, "turn1_end_before_queue_insert": null, "turn2_start": false, "turn_end_reasons": [], "turn_start": 1, "utc": "2026-11-29T12:23:09.936361Z"}
+{"action": "lock_release", "pid": 42632, "utc": "2026-11-29T12:23:09.936579Z"}

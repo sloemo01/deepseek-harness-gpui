@@ -1,0 +1,333 @@
+  1146	/// Render one localized tool summary and its lazily mounted result card.
+  1147	pub fn tool_row(
+  1148	    model: &ToolRowRenderModel,
+  1149	    actions: &ToolRowActions,
+  1150	    t: &TranslateFn<'_>,
+  1151	    cx: &App,
+  1152	) -> AnyElement {
+  1153	    let p = cx.theme().palette;
+  1154	    let terminal_body = model.terminal.as_ref();
+  1155	    let card_present = model.ask_question.is_some()
+  1156	        || terminal_body.is_some()
+  1157	        || model.diff.is_some()
+  1158	        || model.read.is_some()
+  1159	        || model.image.is_some()
+  1160	        || model.search.is_some()
+  1161	        || model.web.is_some()
+  1162	        || model.details.is_some();
+  1163	    let expandable = model.state != ToolRowState::Preparing
+  1164	        && (model.body_raw.is_some() || model.output.is_some() || card_present);
+  1165	    let open = model.expanded && expandable;
+  1166	    let normal_summary = terminal_body
+  1167	        .and_then(|terminal| localize_terminal_card_model(terminal, t).description)
+  1168	        .or_else(|| {
+  1169	            if open {
+  1170	                model
+  1171	                    .details
+  1172	                    .as_ref()
+  1173	                    .and_then(|details| details.expanded_summary.clone())
+  1174	                    .or_else(|| Some(model.summary.clone()))
+  1175	            } else {
+  1176	                Some(model.summary.clone())
+  1177	            }
+  1178	        })
+  1179	        .unwrap_or_default();
+  1180	    let exit_label = terminal_exit_label(terminal_body, t);
+  1181	    let failure_line = if model.state == ToolRowState::Error && exit_label.is_none() {
+  1182	        model.error_summary.clone().or(Some(normal_summary.clone()))
+  1183	    } else {
+  1184	        None
+  1185	    };
+  1186	    let summary_text = failure_line.unwrap_or(normal_summary);
+  1187	    let running = matches!(model.state, ToolRowState::Running | ToolRowState::Preparing);
+  1188	    let settled_with_cue = matches!(model.state, ToolRowState::Error | ToolRowState::Stopped);
+  1189	    let suffix = if settled_with_cue {
+  1190	        None
+  1191	    } else {
+  1192	        model.summary_suffix.clone()
+  1193	    };
+  1194	    let totals = if settled_with_cue {
+  1195	        None
+  1196	    } else {
+  1197	        model
+  1198	            .diff
+  1199	            .as_ref()
+  1200	            .map(|diff| diff_totals(&diff.card.diffs))
+  1201	    };
+  1202	
+  1203	    let row_color = match model.state {
+  1204	        ToolRowState::Error if exit_label.is_none() => p.alias_state_error_primary,
+  1205	        ToolRowState::Stopped if exit_label.is_none() => p.alias_state_warn_label,
+  1206	        _ if running => p.alias_label_secondary,
+  1207	        _ => p.alias_label_tertiary,
+  1208	    };
+  1209	    let mut header = div()
+  1210	        .flex()
+  1211	        .items_center()
+  1212	        .h(px(24.0))
+  1213	        .min_w_0()
+  1214	        .text_color(row_color);
+  1215	    header = header.child(
+  1216	        div()
+  1217	            .flex_none()
+  1218	            .w(px(16.0))
+  1219	            .h(px(16.0))
+  1220	            .mr(px(6.0))
+  1221	            .flex()
+  1222	            .items_center()
+  1223	            .justify_center()
+  1224	            .child(if open && expandable {
+  1225	                icon("chevron-up-outline").size(14.0).color(row_color)
+  1226	            } else {
+  1227	                icon(icon_name(model.variant)).size(14.0).color(row_color)
+  1228	            }),
+  1229	    );
+  1230	    header = header.child(
+  1231	        div()
+  1232	            .flex_none()
+  1233	            .text_size(px(13.0))
+  1234	            .line_height(px(24.0))
+  1235	            .font_weight(
+  1236	                if model
+  1237	                    .tool_name
+  1238	                    .as_deref()
+  1239	                    .is_some_and(|name| name.starts_with("cordis_"))
+  1240	                {
+  1241	                    FontWeight::MEDIUM
+  1242	                } else {
+  1243	                    FontWeight::NORMAL
+  1244	                },
+  1245	            )
+  1246	            .child(SharedString::from(model.title.clone())),
+  1247	    );
+  1248	    if !summary_text.is_empty() {
+  1249	        header = header.child(
+  1250	            div()
+  1251	                .flex_none()
+  1252	                .w(px(2.0))
+  1253	                .h(px(2.0))
+  1254	                .rounded(px(1.0))
+  1255	                .mx(px(8.0))
+  1256	                .bg(p.alias_label_caption),
+  1257	        );
+  1258	        let can_open_file = model.file_path.is_some()
+  1259	            && actions.open_file.is_some()
+  1260	            && !settled_with_cue
+  1261	            && exit_label.is_none();
+  1262	        let can_open_url = model.href.is_some() && actions.open_url.is_some() && !settled_with_cue;
+  1263	        if can_open_file || can_open_url {
+  1264	            let link_body = || {
+  1265	                div()
+  1266	                    .flex_none()
+  1267	                    .min_w_0()
+  1268	                    .truncate()
+  1269	                    .underline()
+  1270	                    .cursor_pointer()
+  1271	                    .text_size(px(13.0))
+  1272	                    .line_height(px(24.0))
+  1273	                    .text_color(row_color)
+  1274	                    .child(SharedString::from(summary_text.clone()))
+  1275	            };
+  1276	            let link: AnyElement = if let (Some(path), Some(open_file)) =
+  1277	                (model.file_path.clone(), actions.open_file.clone())
+  1278	            {
+  1279	                let line = model.file_path_line;
+  1280	                link_body()
+  1281	                    .id(SharedString::from(format!("tool-file-link-{path}")))
+  1282	                    .on_click(move |_, window, cx| {
+  1283	                        cx.stop_propagation();
+  1284	                        open_file(path.clone(), line, window, cx);
+  1285	                    })
+  1286	                    .into_any_element()
+  1287	            } else if let (Some(href), Some(open_url)) =
+  1288	                (model.href.clone(), actions.open_url.clone())
+  1289	            {
+  1290	                link_body()
+  1291	                    .id(SharedString::from(format!("tool-url-link-{href}")))
+  1292	                    .on_click(move |_, window, cx| {
+  1293	                        cx.stop_propagation();
+  1294	                        open_url(href.clone(), window, cx);
+  1295	                    })
+  1296	                    .into_any_element()
+  1297	            } else {
+  1298	                link_body().into_any_element()
+  1299	            };
+  1300	            header = header.child(link);
+  1301	        } else if model.file_targets.is_some()
+  1302	            && model.state == ToolRowState::Ok
+  1303	            && actions.open_file.is_some()
+  1304	            && exit_label.is_none()
+  1305	        {
+  1306	            let mut links = div()
+  1307	                .flex_none()
+  1308	                .min_w_0()
+  1309	                .truncate()
+  1310	                .text_size(px(13.0))
+  1311	                .line_height(px(24.0));
+  1312	            for (index, target) in model
+  1313	                .file_targets
+  1314	                .clone()
+  1315	                .unwrap_or_default()
+  1316	                .iter()
+  1317	                .enumerate()
+  1318	            {
+  1319	                if index > 0 {
+  1320	                    links = links.child(SharedString::from(FILE_TARGET_SEPARATOR));
+  1321	                }
+  1322	                if let Some(from) = &target.from {
+  1323	                    links = links.child(SharedString::from(format!("{from}{FILE_TARGET_MOVE}")));
+  1324	                }
+  1325	                if let (Some(path), Some(open_file)) =
+  1326	                    (target.file_path.clone(), actions.open_file.clone())
+  1327	                {
+  1328	                    let label = target.label.clone();
+  1329	                    links = links.child(
+  1330	                        div()
+  1331	                            .id(SharedString::from(format!("tool-target-{path}")))
+  1332	                            .underline()
+  1333	                            .cursor_pointer()
+  1334	                            .child(SharedString::from(label))
+  1335	                            .on_click(move |_, window, cx| {
+  1336	                                cx.stop_propagation();
+  1337	                                open_file(path.clone(), None, window, cx);
+  1338	                            }),
+  1339	                    );
+  1340	                } else {
+  1341	                    links = links.child(SharedString::from(target.label.clone()));
+  1342	                }
+  1343	            }
+  1344	            header = header.child(links);
+  1345	        } else {
+  1346	            header = header.child(
+  1347	                div()
+  1348	                    .flex_1()
+  1349	                    .min_w_0()
+  1350	                    .truncate()
+  1351	                    .text_size(px(13.0))
+  1352	                    .line_height(px(24.0))
+  1353	                    .text_color(row_color)
+  1354	                    .child(SharedString::from(summary_text.clone())),
+  1355	            );
+  1356	        }
+  1357	        if let Some(exit_label) = &exit_label {
+  1358	            header = header.child(exit_code_badge(exit_label, cx));
+  1359	        }
+  1360	        if let Some(suffix) = suffix.filter(|suffix| !suffix.is_empty()) {
+  1361	            header = header.child(
+  1362	                div()
+  1363	                    .flex_none()
+  1364	                    .ml(px(4.0))
+  1365	                    .text_size(px(13.0))
+  1366	                    .line_height(px(24.0))
+  1367	                    .child(SharedString::from(suffix)),
+  1368	            );
+  1369	        }
+  1370	        if let Some((added, removed)) = totals {
+  1371	            header = header.child(
+  1372	                div()
+  1373	                    .flex_none()
+  1374	                    .ml(px(10.0))
+  1375	                    .font_family("monospace")
+  1376	                    .text_size(px(11.0))
+  1377	                    .child(
+  1378	                        div()
+  1379	                            .text_color(if open {
+  1380	                                p.alias_state_success_primary
+  1381	                            } else {
+  1382	                                row_color
+  1383	                            })
+  1384	                            .child(SharedString::from(format!("+{added}"))),
+  1385	                    )
+  1386	                    .child(SharedString::from(" "))
+  1387	                    .child(
+  1388	                        div()
+  1389	                            .text_color(if open {
+  1390	                                p.alias_state_error_primary
+  1391	                            } else {
+  1392	                                row_color
+  1393	                            })
+  1394	                            .child(SharedString::from(format!("-{removed}"))),
+  1395	                    ),
+  1396	            );
+  1397	        }
+  1398	    }
+  1399	
+  1400	    let header: Div = header;
+  1401	    let mut root = div().flex().flex_col();
+  1402	    if expandable {
+  1403	        let toggle = actions.toggle.clone();
+  1404	        let key_toggle = actions.toggle.clone();
+  1405	        let stateful = header
+  1406	            .id(SharedString::from(format!(
+  1407	                "tool-row-{}-{}",
+  1408	                model
+  1409	                    .tool_name
+  1410	                    .clone()
+  1411	                    .unwrap_or_else(|| model.variant.as_str().to_string()),
+  1412	                model.title
+  1413	            )))
+  1414	            .focusable()
+  1415	            .tab_index(0)
+  1416	            .focus_ring(cx)
+  1417	            .cursor_pointer()
+  1418	            .on_click(move |_, window, cx| {
+  1419	                if let Some(toggle) = &toggle {
+  1420	                    toggle(window, cx);
+  1421	                }
+  1422	            })
+  1423	            .on_key_down(move |event, window, cx| {
+  1424	                if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+  1425	                    cx.stop_propagation();
+  1426	                    if let Some(toggle) = &key_toggle {
+  1427	                        toggle(window, cx);
+  1428	                    }
+  1429	                }
+  1430	            });
+  1431	        root = root.child(stateful);
+  1432	    } else {
+  1433	        root = root.child(header);
+  1434	    }
+  1435	
+  1436	    if open {
+  1437	        let mut body = div().flex().flex_col();
+  1438	        if let Some(ask) = &model.ask_question {
+  1439	            body = body.child(ask_question_card(ask, cx));
+  1440	        } else if let Some(terminal) = &model.terminal {
+  1441	            body = body.child(terminal_card(terminal, t, cx));
+  1442	        } else if let Some(diff) = &model.diff {
+  1443	            body = body.child(diff_card(diff, cx));
+  1444	            if model.state == ToolRowState::Error {
+  1445	                if let Some(output) = &model.output {
+  1446	                    body = body.child(io_card(None, Some(output), true, t, cx));
+  1447	                }
+  1448	            }
+  1449	        } else if let Some(read) = &model.read {
+  1450	            body = body.child(read_card(read, cx));
+  1451	        } else if let Some(image) = &model.image {
+  1452	            body = body.child(image_card(image, t, cx));
+  1453	        } else if let Some(search) = &model.search {
+  1454	            body = body.child(search_card(search, t, cx));
+  1455	        } else if let Some(web) = &model.web {
+  1456	            body = body.child(web_card(web, t, cx));
+  1457	        } else if let Some(details) = &model.details {
+  1458	            body = body.child(tool_details(details, cx));
+  1459	        } else {
+  1460	            let formatted = model
+  1461	                .body_raw
+  1462	                .as_deref()
+  1463	                .and_then(|raw| format_tool_body(model.variant, raw));
+  1464	            let code_input = formatted
+  1465	                .as_deref()
+  1466	                .filter(|_| model.variant != ToolRowVariant::Code);
+  1467	            if model.variant == ToolRowVariant::Code {
+  1468	                if let Some(code) = &formatted {
+  1469	                    body = body.child(
+  1470	                        div()
+  1471	                            .max_h(px(260.0))
+  1472	                            .overflow_hidden()
+  1473	                            .child(render_code_surface(code, Some("typescript"), cx)),
+  1474	                    );
+  1475	                }
+  1476	            }
+  1477	            if code_input.is_some() || model.output.is_some() {
+  1478	                body = body.child(io_card(

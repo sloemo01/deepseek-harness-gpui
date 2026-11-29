@@ -1,0 +1,74 @@
+-- packages/client/ui-chat/src/client/chat/MessageItem.module.css:1-45 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+     1	/* User messages align their bubble and action row to the right. */
+     2	
+     3	.userRow {
+     4	  display: flex;
+     5	  flex-direction: column;
+     6	  align-items: flex-end;
+     7	  gap: 6px;
+     8	}
+     9	
+    10	.userStack {
+    11	  display: flex;
+    12	  flex-direction: column;
+    13	  align-items: flex-end;
+    14	  gap: 8px;
+    15	  min-width: 0;
+    16	  /* The figma 525px cap held as a share of the width axis (525/748 ≈ 0.702):
+    17	     resolves to the original 525px on the default column and widens with a
+    18	     dragged or adaptive column. The 748px fallback covers mounts outside the
+    19	     conversation column, where the axis variable is absent. */
+    20	  max-width: min(calc(var(--dsh-chat-content-width, 748px) * 0.702), 82%);
+    21	}
+    22	.referenceSummary {
+    23	  color: var(--dsw-alias-label-tertiary);
+    24	  font-size: var(--dsh-content-font-size-secondary, 13px);
+    25	  line-height: calc(18px + var(--dsh-content-font-delta-secondary, 0px));
+    26	}
+    27	.contextRow {
+    28	  padding: 2px 0;
+    29	}
+    30	
+    31	/* Inherited-history divider: a hairline split by a centered caption. The
+    32	   bottom padding approaches the inter-turn space above it, so the divider
+    33	   does not read as the next message's header. */
+    34	.inheritedHistoryRow {
+    35	  display: flex;
+    36	  align-items: center;
+    37	  gap: 12px;
+    38	  padding: 2px 0 20px;
+    39	}
+    40	
+    41	.inheritedHistoryLine {
+    42	  flex: 1 1 0;
+    43	  min-width: 16px;
+    44	  border-top: 0.5px solid var(--dsw-alias-border-l2);
+    45	}
+
+-- packages/client/ui-chat/src/client/chat/MessageItem.module.css:150-175 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   150	  }
+   151	}
+   152	
+   153	.compactionButton:not(:disabled):focus-visible .compactionOpenIcon {
+   154	  opacity: 1;
+   155	}
+   156	
+   157	@media (hover: hover) {
+   158	  .compactionButton:not(:disabled):hover .compactionOpenIcon {
+   159	    opacity: 1;
+   160	  }
+   161	}
+   162	
+   163	.compactionTitle {
+   164	  flex: none;
+   165	  font-size: var(--dsh-content-font-size-secondary, 13px);
+   166	  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+   167	  color: inherit;
+   168	}
+   169	
+   170	.compactionSep {
+   171	  flex: none;
+   172	  width: 2px;
+   173	  height: 2px;
+   174	  margin: 0 8px;
+   175	  border-radius: 1px;

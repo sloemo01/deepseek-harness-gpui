@@ -1,0 +1,64 @@
+   752	    };
+   753	    PermissionPresetService::new(config, sandbox, approval, Arc::new(DesktopLiveSessions(live)))
+   754	        .map(Arc::new)
+   755	        .map_err(|error| anyhow::anyhow!("{error}"))
+   756	}
+   757	
+   758	pub(crate) struct DesktopProfileRuntime {
+   759	    pub tools: Arc<ToolRegistry>,
+   760	    pub agents: LiveAgentRegistry,
+   761	    pub commands: Arc<CommandRuntime>,
+   762	    pub approval: Option<Arc<ApprovalService>>,
+   763	    pub event_broker: Option<RemoteEventBroker>,
+   764	    pub provider_settings: Option<dsh_api_settings_controller::units::u006b::SettingsFormsAdapter>,
+   765	}
+   766	
+   767	/// Compose the native browser/desktop command plane and register its unary
+   768	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   769	/// installed as the `/api/remote.mux` stream owner.
+   770	pub async fn install_desktop_remote(
+   771	    router: &mut RpcRouter,
+   772	    state_root: &Path,
+   773	    llm_runtime: Option<Arc<LlmRuntime>>,
+   774	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+   775	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   776	    permission_presets: Option<PermissionPresetComposition>,
+   777	    plugin_manager: Option<Arc<PluginManager>>,
+   778	    profile: Option<DesktopProfileRuntime>,
+   779	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   780	    let profile_tooling = profile.as_ref()
+   781	        .map(|profile| {
+   782	            let presets = agent_presets.clone().ok_or_else(|| {
+   783	                anyhow::anyhow!("booted desktop profile does not provide agentPresets")
+   784	            })?;
+   785	            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling {
+   786	                tools: profile.tools.clone(),
+   787	                presets,
+   788	                agents: profile.agents.clone(),
+   789	            })
+   790	        })
+   791	        .transpose()?;
+   792	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   793	        state_root,
+   794	        dsh_app_web::backend::BrowserBackendOptions {
+   795	            compose_plugin_manager: false,
+   796	            profile_tooling,
+   797	            command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+   798	            profile_settings: profile
+   799	                .as_ref()
+   800	                .and_then(|profile| profile.provider_settings.clone())
+   801	                .map(|forms| {
+   802	                    (
+   803	                        crate::settings_profile::PROVIDER_NAMESPACES,
+   804	                        Arc::new(forms)
+   805	                            as Arc<
+   806	                                dyn dsh_api_settings_controller::units::u006b::SettingsFormsPort,
+   807	                            >,
+   808	                    )
+   809	                }),
+   810	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   811	        },
+   812	    )
+   813	    .await
+   814	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   815	    if let Some(manager) = plugin_manager {

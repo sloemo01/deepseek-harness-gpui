@@ -1,0 +1,21 @@
+150:     authentication.signal.removeEventListener('abort', onAuthenticationEnd)
+151:     authentication.dispose()
+152:   }, 'desktop-host: authentication channel')
+153:   installOperationDiagnostics(ctx, record => send({ type: 'plugin-operation', record }), 32, runId)
+154:   control.updateTasks = installDesktopUpdateTaskControl(ctx)
+155:   control.quitInspection = installDesktopQuitInspection(ctx)
+156:   installPlatformSessionPublisher(ctx, (session) => {
+157:     if (process.connected) process.send?.({ type: 'platform-session', session })
+158:   })
+159:   await ctx.plugin(DesktopAuthentication, { readSecret: () => secret }).await()
+160:   if (!canPublish()) return
+161:   const admission = ctx.connection.authentication.authenticate({
+162:     headers: { cookie: `dsh-desktop-session=${secret}` },
+163:   })
+164:   if ('rejection' in admission) throw new Error('Desktop authentication provider did not accept its startup credential')
+165:   const url = `${ctx.webServer.protocol}//127.0.0.1:${String(ctx.webServer.port)}/`
+166:   const injections = ctx.webServer.collectIndexInjections(admission.peer)
+167:   if (!canPublish()) return
+168:   process.send?.({ type: 'ready', url, injections }, (error) => { if (error !== null) console.error(error) })
+169: }
+170: 

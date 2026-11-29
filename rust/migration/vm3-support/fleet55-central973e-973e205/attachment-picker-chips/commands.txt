@@ -1,0 +1,13 @@
+# Exact command/evidence generation transcript (validation-only; no product source edits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/attachment-picker-chips
+cat /Users/devin/dsh-fleet55-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet55-runtime/dsh-gpui /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %Sm %z' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet55-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs | ...exact line/rg extraction...
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD  # 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+python3 attachment-picker-chips/static_compare.py
+bash attachment-picker-chips/extract_exact_sources.sh
+python3 attachment-picker-chips/run_runtime.py  # first completed run: exact binary, menu evidence, synthetic Finder drag inconclusive
+python3 attachment-picker-chips/run_runtime.py  # optional second retry modified target coordinates but never acquired the shared runtime lock; killed before any process launch/GUI drive (runtime-second-attempt.json)
+python3 -m json.tool attachment-picker-chips/defects.json
+python3 -m json.tool attachment-picker-chips/pass-fail-matrix.json

@@ -1,0 +1,358 @@
+# exact candidate 973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/apps/dsh-gpui/src/main.rs
+
+# lines 3380-3505
+  3380	        let frame: Value = serde_json::from_str(&text).map_err(|error| {
+  3381	            HostRpcError::transport(format!("Remote event frame was invalid JSON: {error}"))
+  3382	        })?;
+  3383	        if frame.get("streamId").and_then(Value::as_str) != Some(stream_id.as_str()) {
+  3384	            continue;
+  3385	        }
+  3386	        match frame.get("type").and_then(Value::as_str) {
+  3387	            Some("item") => {
+  3388	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3389	                use dsh_client_ui_core::interaction::{
+  3390	                    RemoteEventDownlink, parse_remote_event_downlink,
+  3391	                };
+  3392	                let Ok(downlink) = parse_remote_event_downlink(&value) else {
+  3393	                    continue;
+  3394	                };
+  3395	                if matches!(downlink, RemoteEventDownlink::Ready { .. }) {
+  3396	                    ready = true;
+  3397	                    let _ = events.send(HostEvent {
+  3398	                        method: "questions/events",
+  3399	                        result: Ok(value),
+  3400	                    });
+  3401	                    for (name, args) in [
+  3402	                        ("plugin-manager/changed", json!([{ "reason": "connection-replaced" }])),
+  3403	                        ("connection/reset", json!([])),
+  3404	                    ] {
+  3405	                        let _ = events.send(HostEvent {
+  3406	                            method: "$events",
+  3407	                            result: Ok(json!({ "event": name, "args": args })),
+  3408	                        });
+  3409	                    }
+  3410	                    let _ = events.send(HostEvent {
+  3411	                        method: "permissionPresets/events-ready",
+  3412	                        result: Ok(Value::Null),
+  3413	                    });
+  3414	                    continue;
+  3415	                }
+  3416	                if !ready {
+  3417	                    return Err(HostRpcError::transport(
+  3418	                        "Remote event stream did not begin with ready",
+  3419	                    ));
+  3420	                }
+  3421	                if matches!(
+  3422	                    downlink,
+  3423	                    RemoteEventDownlink::Waterfall(_) | RemoteEventDownlink::Cancel { .. }
+  3424	                ) {
+  3425	                    let _ = events.send(HostEvent {
+  3426	                        method: "questions/events",
+  3427	                        result: Ok(value),
+  3428	                    });
+  3429	                } else if let RemoteEventDownlink::Emit { event, args } = downlink {
+  3430	                    let (method, pending) = match event.as_str() {
+  3431	                        "permission-presets/catalog-changed" => {
+  3432	                            ("permission-presets/catalog-changed", invalidation_pending)
+  3433	                        }
+  3434	                        "settings/document-updated" => {
+  3435	                            ("settings/document-updated", settings_invalidation_pending)
+  3436	                        }
+  3437	                        _ => {
+  3438	                            let _ = events.send(HostEvent {
+  3439	                                method: "$events",
+  3440	                                result: Ok(json!({ "event": event, "args": args })),
+  3441	                            });
+  3442	                            continue;
+  3443	                        }
+  3444	                    };
+  3445	                    if !pending.swap(true, Ordering::SeqCst)
+  3446	                        && events
+  3447	                            .send(HostEvent {
+  3448	                                method,
+  3449	                                result: Ok(Value::Null),
+  3450	                            })
+  3451	                            .is_err()
+  3452	                    {
+  3453	                        pending.store(false, Ordering::SeqCst);
+  3454	                        return Err(HostRpcError::transport(
+  3455	                            "Remote event listener receiver is closed",
+  3456	                        ));
+  3457	                    }
+  3458	                }
+  3459	            }
+  3460	            Some("error") => {
+  3461	                let message = frame
+  3462	                    .get("error")
+  3463	                    .and_then(|error| error.get("message"))
+  3464	                    .and_then(Value::as_str)
+  3465	                    .unwrap_or("Remote event stream failed");
+  3466	                return Err(HostRpcError::transport(message.to_owned()));
+  3467	            }
+  3468	            Some("end") => {
+  3469	                return Err(HostRpcError::transport(
+  3470	                    "Remote event stream ended unexpectedly",
+  3471	                ));
+  3472	            }
+  3473	            _ => {}
+  3474	        }
+  3475	    }
+  3476	    Err(HostRpcError::transport(
+  3477	        "Remote event stream carrier disconnected",
+  3478	    ))
+  3479	}
+  3480	
+  3481	fn start_host_event_listener(
+  3482	    bridge: HostBridge,
+  3483	    events: mpsc::Sender<HostEvent>,
+  3484	    invalidation_pending: Arc<AtomicBool>,
+  3485	    settings_invalidation_pending: Arc<AtomicBool>,
+  3486	) {
+  3487	    let runtime = bridge.runtime.clone();
+  3488	    runtime.spawn(async move {
+  3489	        loop {
+  3490	            let _ = host_event_generation(
+  3491	                &bridge,
+  3492	                &events,
+  3493	                &invalidation_pending,
+  3494	                &settings_invalidation_pending,
+  3495	            )
+  3496	            .await;
+  3497	            if events
+  3498	                .send(HostEvent {
+  3499	                    method: "questions/events",
+  3500	                    result: Ok(Value::Null),
+  3501	                })
+  3502	                .is_err()
+  3503	            {
+  3504	                break;
+  3505	            }
+
+# lines 6814-6905
+  6814	    fn refresh_model_catalog(&mut self, cx: &mut Context<Self>) {
+  6815	        self.model_catalog = None;
+  6816	        self.model_catalog_status = ModelDirectoryStatus::Idle;
+  6817	        self.request_model_catalog(cx);
+  6818	    }
+  6819	
+  6820	    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+  6821	        if self.model_catalog.is_some() || self.model_catalog_status == ModelDirectoryStatus::Loading {
+  6822	            return;
+  6823	        }
+  6824	        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+  6825	        let generation = self.model_catalog_generation;
+  6826	        self.model_catalog_status = ModelDirectoryStatus::Loading;
+  6827	        self.model_catalog_error = None;
+  6828	        let bridge = self.host_bridge.clone();
+  6829	        cx.spawn(async move |entity, cx| {
+  6830	            let result = bridge
+  6831	                .rpc_local_object("session/modelCatalog", json!({}))
+  6832	                .await
+  6833	                .map_err(|error| format!("{}: {}", error.code, error.message))
+  6834	                .and_then(|value| {
+  6835	                    serde_json::from_value::<ModelCatalog>(value)
+  6836	                        .map_err(|error| format!("invalid model catalog: {error}"))
+  6837	                });
+  6838	            let _ = entity.update(cx, |this, cx| {
+  6839	                if generation != this.model_catalog_generation {
+  6840	                    return;
+  6841	                }
+  6842	                match result {
+  6843	                    Ok(catalog) => {
+  6844	                        this.model_catalog = Some(catalog);
+  6845	                        this.model_catalog_status = ModelDirectoryStatus::Ready;
+  6846	                        this.model_catalog_error = None;
+  6847	                    }
+  6848	                    Err(error) => {
+  6849	                        this.model_catalog_status = ModelDirectoryStatus::Error;
+  6850	                        this.model_catalog_error = Some(error);
+  6851	                    }
+  6852	                }
+  6853	                this.project_model_picker(false, cx);
+  6854	                cx.notify();
+  6855	            });
+  6856	        })
+  6857	        .detach();
+  6858	    }
+  6859	
+  6860	    fn select_model(&mut self, selection: ModelSelection, cx: &mut Context<Self>) {
+  6861	        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+  6862	            return;
+  6863	        };
+  6864	        self.model_selection_generation = self.model_selection_generation.saturating_add(1);
+  6865	        let generation = self.model_selection_generation;
+  6866	        self.model_selection_pending = Some(selection.clone());
+  6867	        self.project_model_picker(false, cx);
+  6868	        let bridge = self.host_bridge.clone();
+  6869	        cx.spawn(async move |entity, cx| {
+  6870	            let result = bridge
+  6871	                .rpc_local_object(
+  6872	                    "session/selectModel",
+  6873	                    json!({
+  6874	                        "sessionId": session_id.as_str(),
+  6875	                        "provider": selection.provider,
+  6876	                        "model": selection.model,
+  6877	                        "reasoningEffort": selection.reasoning_effort,
+  6878	                    }),
+  6879	                )
+  6880	                .await
+  6881	                .map_err(|error| format!("{}: {}", error.code, error.message));
+  6882	            let _ = entity.update(cx, |this, cx| {
+  6883	                if generation != this.model_selection_generation {
+  6884	                    return;
+  6885	                }
+  6886	                this.model_selection_pending = None;
+  6887	                if let Err(error) = result {
+  6888	                    this.model_catalog_error = Some(error);
+  6889	                } else {
+  6890	                    this.model_catalog_error = None;
+  6891	                }
+  6892	                this.project_model_picker(false, cx);
+  6893	                cx.notify();
+  6894	            });
+  6895	        })
+  6896	        .detach();
+  6897	    }
+  6898	
+  6899	    fn select_session_permission_preset(
+  6900	        &mut self,
+  6901	        mutation: PermissionMutation,
+  6902	        cx: &mut Context<Self>,
+  6903	    ) {
+  6904	        let Some(session) = self.runtime.read(cx).session.clone() else {
+  6905	            self.permission_session_picker.update(cx, |picker, cx| {
+
+# lines 7085-7135
+  7085	            if let Ok(value) = event.result {
+  7086	                let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+  7087	                let args = value.get("args").cloned().unwrap_or(Value::Null);
+  7088	                if matches!(
+  7089	                    name,
+  7090	                    "llm/adapters-updated"
+  7091	                        | "llm/models-updated"
+  7092	                        | "settings/document-updated"
+  7093	                        | "credentials/record-updated"
+  7094	                        | "credentials/reference-updated"
+  7095	                ) {
+  7096	                    self.refresh_model_catalog(cx);
+  7097	                }
+  7098	                if name == "goal/activation-changed" {
+  7099	                    let event = args.as_array().and_then(|args| args.first());
+  7100	                    let session_matches = event
+  7101	                        .and_then(|event| event.get("sessionId"))
+  7102	                        .and_then(Value::as_str)
+  7103	                        .is_some_and(|session_id| {
+  7104	                            session_id == self.goal_session_id.borrow().as_str()
+  7105	                        });
+  7106	                    if session_matches {
+  7107	                        let activation = event
+  7108	                            .and_then(|event| event.get("goal"))
+  7109	                            .filter(|goal| !goal.is_null())
+  7110	                            .and_then(|goal| {
+  7111	                                Some(GoalLiveActivation {
+  7112	                                    id: goal.get("id")?.as_str()?.to_owned(),
+  7113	                                    revision: goal.get("revision")?.as_u64()?,
+  7114	                                    activation: serde_json::from_value(
+  7115	                                        goal.get("activation")?.clone(),
+  7116	                                    )
+  7117	                                    .ok()?,
+  7118	                                })
+  7119	                            });
+  7120	                        self.goal_activation_bus.notify_activation(activation);
+  7121	                    }
+  7122	                } else if name == "connection/reset" {
+  7123	                    self.goal_activation_bus.notify_reset();
+  7124	                } else if name.starts_with("plugin-manager/") {
+  7125	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7126	                        surface.host_event(name, &args, cx);
+  7127	                    });
+  7128	                } else if name == "web/providers-changed" {
+  7129	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7130	                        surface.web_providers_changed(cx);
+  7131	                    });
+  7132	                } else if name == "credentials/reference-updated" {
+  7133	                    let reference = args
+  7134	                        .as_array()
+  7135	                        .and_then(|args| args.first())
+
+# lines 8855-8885
+  8855	                *self.onboarding_use_api_key.borrow_mut() = None;
+  8856	            }
+  8857	        }
+  8858	    }
+  8859	
+  8860	    fn ensure_models_loaded(&mut self, cx: &mut Context<Self>) {
+  8861	        if self.models_store.snapshot().status != ModelsStatus::Idle {
+  8862	            return;
+  8863	        }
+  8864	        let load = self.models_store.load();
+  8865	        cx.spawn(async move |this, cx| {
+  8866	            load.refresh.await;
+  8867	            let _ = load.completion.await;
+  8868	            let _ = this.update(cx, |_, cx| cx.notify());
+  8869	        })
+  8870	        .detach();
+  8871	    }
+  8872	
+  8873	    fn request_section_data(&mut self, section: &str, cx: &mut Context<Self>) {
+  8874	        match section {
+  8875	            "account" => self.refresh_account_data(cx),
+  8876	            "models" => {
+  8877	                self.ensure_models_loaded(cx);
+  8878	                self.models_section.update(cx, |section, cx| section.ensure_loaded(cx));
+  8879	            }
+  8880	            "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc_named(
+  8881	                "agentPresets/list",
+  8882	                json!({}),
+  8883	                self.host_events.clone(),
+  8884	            ),
+  8885	            "plugins" if self.plugin_bundles.is_none() => self.host_bridge.spawn_rpc_named(
+
+# lines 7136-7150 and 7254-7268
+
+# lines 7136-7150
+  7136	                        .and_then(Value::as_str)
+  7137	                        .or_else(|| args.as_str())
+  7138	                        .unwrap_or("")
+  7139	                        .to_owned();
+  7140	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7141	                        surface.web_credential_changed(&reference, cx);
+  7142	                    });
+  7143	                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+  7144	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7145	                        surface.subagent_catalog_changed(cx);
+  7146	                    });
+  7147	                }
+  7148	            }
+  7149	            return;
+  7150	        }
+
+# lines 7254-7268
+  7254	                self.request_permission_catalog(cx);
+  7255	                self.request_settings_describe(cx);
+  7256	            }
+  7257	            "permission-presets/catalog-changed" => {
+  7258	                self.permission_invalidation_pending
+  7259	                    .store(false, Ordering::SeqCst);
+  7260	                self.refresh_permission_catalog(cx);
+  7261	            }
+  7262	            "settings/document-updated" => {
+  7263	                self.settings_invalidation_pending
+  7264	                    .store(false, Ordering::SeqCst);
+  7265	                self.request_settings_describe(cx);
+  7266	            }
+  7267	            "settings/openSettingsDocument" => {
+  7268	                self.settings_document
+
+# lines 7074-7084
+  7074	        Self::wire_json_within_budget(value, &mut nodes, &mut text).then_some((nodes, text))
+  7075	    }
+  7076	
+  7077	    fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+  7078	        if event.method == "questions/events" {
+  7079	            if let Ok(value) = event.result {
+  7080	                questions::apply(self, value, cx);
+  7081	            }
+  7082	            return;
+  7083	        }
+  7084	        if event.method == "$events" {

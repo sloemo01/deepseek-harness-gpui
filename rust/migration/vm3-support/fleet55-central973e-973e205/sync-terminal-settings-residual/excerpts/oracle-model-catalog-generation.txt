@@ -1,0 +1,68 @@
+# oracle /Users/devin/repos/deepseek-harness/packages/client/ui-model-selection/src/client/catalog.ts
+
+# lines 43-115
+    43	  /**
+    44	   * Return the current generation's catalog, sharing its one in-flight load.
+    45	   * @returns the loaded global catalog.
+    46	   */
+    47	  load(): Promise<ModelCatalog> {
+    48	    const state = this.store.getSnapshot()
+    49	    if (state.status === 'ready' && state.value !== null) return Promise.resolve(state.value)
+    50	    if (this.inflight !== undefined) return this.inflight
+    51	    const generation = this.generation
+    52	    this.store.update((draft) => {
+    53	      draft.status = 'loading'
+    54	      draft.error = null
+    55	    })
+    56	    const operation = this.ctx.remote.session.modelCatalog().then((response) => {
+    57	      if (!response.ok) {
+    58	        throw new Error(`${response.error.code}: ${response.error.message}`)
+    59	      }
+    60	      if (generation === this.generation) {
+    61	        for (const group of response.value.groups) {
+    62	          for (const model of group.models) {
+    63	            this.reasoning.set(JSON.stringify([group.id, model.id]), model.reasoning)
+    64	          }
+    65	        }
+    66	        this.store.set({ value: response.value, status: 'ready', error: null })
+    67	      }
+    68	      return response.value
+    69	    }).catch((error: unknown) => {
+    70	      if (generation === this.generation) {
+    71	        this.store.update((draft) => {
+    72	          draft.status = 'error'
+    73	          draft.error = error instanceof Error ? error.message : String(error)
+    74	        })
+    75	      }
+    76	      throw error
+    77	    }).finally(() => {
+    78	      if (generation === this.generation && this.inflight === operation) this.inflight = undefined
+    79	    })
+    80	    this.inflight = operation
+    81	    return operation
+    82	  }
+    83	
+    84	  /**
+    85	   * Invalidate the loaded catalog; the next explicit menu read reloads it.
+    86	   * @param clear - whether values from the previous Host generation must be hidden.
+    87	   */
+    88	  private invalidate(clear = false): void {
+    89	    this.generation += 1
+    90	    this.inflight = undefined
+    91	    const value = clear ? null : this.store.getSnapshot().value
+    92	    this.store.set({ value, status: 'idle', error: null })
+    93	  }
+    94	
+    95	  /** Invalidate and reload the catalog after a Host-side model input changes. */
+    96	  refresh(): void {
+    97	    this.invalidate()
+    98	    void this.load().catch(() => { /* the selector exposes the shared error */ })
+    99	  }
+   100	
+   101	  /** Clear Host-specific values and load the replacement Host generation. */
+   102	  resetGeneration(): void {
+   103	    this.reasoning.clear()
+   104	    this.invalidate(true)
+   105	    void this.load().catch(() => { /* the selector exposes the shared error */ })
+   106	  }
+   107	}

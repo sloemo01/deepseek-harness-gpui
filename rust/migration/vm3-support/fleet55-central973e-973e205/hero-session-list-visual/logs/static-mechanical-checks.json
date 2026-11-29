@@ -1,0 +1,111 @@
+{
+  "activity_priority_matches_oracle": true,
+  "candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "context_menu_data_model_present": true,
+  "context_menu_escape_absent_except_search": true,
+  "context_menus_independent_no_replacement": true,
+  "en_time_copy_detail": {
+    "hover.copied": {
+      "match": true,
+      "oracle_en": "Copied",
+      "rust_en": "Copied"
+    },
+    "time.ago": {
+      "match": true,
+      "oracle_en": "{t} ago",
+      "rust_en": "{t} ago"
+    },
+    "time.days": {
+      "match": true,
+      "oracle_en": "{n}d",
+      "rust_en": "{n}d"
+    },
+    "time.hours": {
+      "match": true,
+      "oracle_en": "{n}h",
+      "rust_en": "{n}h"
+    },
+    "time.minutes": {
+      "match": true,
+      "oracle_en": "{n}min",
+      "rust_en": "{n}min"
+    },
+    "time.months": {
+      "match": true,
+      "oracle_en": "{n}mo",
+      "rust_en": "{n}mo"
+    },
+    "time.now": {
+      "match": true,
+      "oracle_en": "now",
+      "rust_en": "now"
+    },
+    "time.years": {
+      "match": true,
+      "oracle_en": "{n}y",
+      "rust_en": "{n}y"
+    }
+  },
+  "en_time_copy_matches_oracle": true,
+  "flat_loop_has_no_index_or_first_exception": true,
+  "focus_ring_width_is_2": true,
+  "generated_at": "2026-11-29T12:37:39.516559Z",
+  "hero_block_between_chip_and_preset": "19698:                                 .child(workspace_chip)\n19699:                                 .when_some(self.workspace_picker.clone(), |row, picker| {\n19700:                                     row.child(\n19701:                                         div().absolute().top(px(30.0)).left(px(20.0)).child(picker),\n19702:                                     )\n19703:                                 }),\n19704:                         )\n",
+  "hero_helper_exists_but_not_used": true,
+  "hero_helper_wrong_constants": true,
+  "hero_integration_uses_shared_row_helper": false,
+  "hero_preset_inside_row": false,
+  "hero_row_closes_before_agent_preset": true,
+  "line_refs": {
+    "flat_loop": 2755,
+    "main_agent_preset_child": 19705,
+    "main_workspace_chip_child": 19698,
+    "root_right_dismissal": 3331,
+    "running_loading_outline": 3015,
+    "search_only_escape": 1089,
+    "session_actions_hidden": 1394,
+    "session_more_icon": 1435,
+    "session_right_click": 1595,
+    "view_ring_inset": 3124,
+    "workspace_chevron_hidden": 1991,
+    "workspace_more_icon": 2083,
+    "workspace_right_click": 1963,
+    "workspace_triangle": 2009
+  },
+  "mechanical_passes": {
+    "activity": true,
+    "agent_preset_seat_internal": true,
+    "context_data_model": true,
+    "resting_pin_timestamp": true,
+    "row_geometry_partial_height_radius": true,
+    "time": true,
+    "workspace_chip": true
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "paint_inset_constant_exists": true,
+  "resting_pin_size_14": true,
+  "resting_timestamp_pin_composition_matches_oracle": true,
+  "right_click_session_context_present": true,
+  "right_click_workspace_context_present": true,
+  "row_padding_uses_focus_ring_inset_not_paint_inset": true,
+  "row_radius_md": true,
+  "running_loading_outline_size_10": true,
+  "seat_constants_match_oracle": true,
+  "session_actions_hidden_then_visibility_only": true,
+  "session_more_icon_size_16": true,
+  "session_pin_action_size_14": true,
+  "shell_escape_handler_closes_drawer_surfaces_not_workspace_menus": true,
+  "shell_escape_handler_refs": {
+    "close_drawer_surface": "rust/apps/dsh-gpui/src/main.rs:10662-10686",
+    "escape_key_down": "rust/apps/dsh-gpui/src/main.rs:9561-9572",
+    "registration": "rust/apps/dsh-gpui/src/main.rs:20648"
+  },
+  "triangle_no_transition_animation": true,
+  "triangle_radians_not_degrees": true,
+  "triangle_size_16": true,
+  "unconditional_row_margin_top": true,
+  "workspace_actions_hidden_then_visibility_only": true,
+  "workspace_active_ignores_expanded_gate": true,
+  "workspace_chevron_hidden_then_visibility_only": true,
+  "workspace_chip_chevron_12": true
+}

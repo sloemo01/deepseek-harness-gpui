@@ -1,0 +1,6 @@
+2026-11-29T12:22:30Z attempted mkdir /tmp/dsh55-runtime-lock: occupied
+owner:
+lane=double-escape-cancel-residual
+pid=49249
+acquired_at=2026-11-29T12:21:56.468185Z
+decision: did not steal lock; no dsh/dsh-gui/app process launched; exact-source static mismatches are decisive

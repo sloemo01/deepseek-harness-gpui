@@ -1,0 +1,63 @@
+{
+  "copies": {
+    "dsh-gpui:manifest_target_copy": {
+      "exists": true,
+      "expected_sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+      "expected_size": 60422256,
+      "manifest_mtime": "2026-11-29T12:16:25.150272+00:00",
+      "mtime_utc": "2026-11-29T12:14:39.567226Z",
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+      "sha256_match": true,
+      "size": 60422256,
+      "size_match": true,
+      "verified": true
+    },
+    "dsh-gpui:runtime_copy": {
+      "exists": true,
+      "expected_sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+      "expected_size": 60422256,
+      "manifest_mtime": "2026-11-29T12:16:25.150272+00:00",
+      "mtime_utc": "2026-11-29T12:16:25.150272Z",
+      "path": "/Users/devin/dsh-fleet55-runtime/dsh-gpui",
+      "sha256": "4376ae89b2c97ccebe54b06a84afb971749eeeeea830e8ae0d82308b58123f2a",
+      "sha256_match": true,
+      "size": 60422256,
+      "size_match": true,
+      "verified": true
+    },
+    "dsh:manifest_target_copy": {
+      "exists": true,
+      "expected_sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+      "expected_size": 60532864,
+      "manifest_mtime": "2026-11-29T12:16:25.071842+00:00",
+      "mtime_utc": "2026-11-29T12:14:44.017015Z",
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+      "sha256_match": true,
+      "size": 60532864,
+      "size_match": true,
+      "verified": true
+    },
+    "dsh:runtime_copy": {
+      "exists": true,
+      "expected_sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+      "expected_size": 60532864,
+      "manifest_mtime": "2026-11-29T12:16:25.071842+00:00",
+      "mtime_utc": "2026-11-29T12:16:25.071842Z",
+      "path": "/Users/devin/dsh-fleet55-runtime/dsh",
+      "sha256": "df5df4789881795a4d2ff9a0eea0d618965aaabd88ce3957586b0e0d2ef3097b",
+      "sha256_match": true,
+      "size": 60532864,
+      "size_match": true,
+      "verified": true
+    }
+  },
+  "expected_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "generated_at": "2026-11-29T12:26:01.575374Z",
+  "manifest_built_at": "2026-11-29T12:16:25.255056+00:00",
+  "manifest_candidate_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "manifest_path": "/Users/devin/dsh-fleet55-runtime/build-manifest.json",
+  "note": "mtime recorded exactly; manifest mtime is the fleet55 runtime-copy timestamp, while manifest target release copy has its own earlier build artifact mtime. Hash and size are the freshness authority and match exactly.",
+  "verified": true
+}

@@ -1,0 +1,178 @@
+{
+  "static_proof": {
+    "browser_card_id_present": false,
+    "browser_guide_copy_reference_in_guide_composition": false,
+    "browser_guide_copy_reference_note": "The composition contains the string browser only in More-menu action dispatch (id.starts_with(\"browser:\")); it contains no Browser fixed card, browser guide.title call, browser guide.description call, or browser artwork.",
+    "browser_locale_copy_exists": true,
+    "browser_locale_lines": [
+      48,
+      49
+    ],
+    "candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+    "fixed_card_ids_in_source_order": [
+      {
+        "id": "guide-entry-files-workspace",
+        "line": 16387
+      },
+      {
+        "id": "terminal-guide-entry",
+        "line": 16446
+      },
+      {
+        "id": "guide-entry-more-tools",
+        "line": 16478
+      }
+    ],
+    "fixed_card_order_mechanical": [
+      "guide-entry-files-workspace",
+      "terminal-guide-entry",
+      "guide-entry-more-tools"
+    ],
+    "generated_at": "2026-11-29T12:30:05Z",
+    "geometry_checks": {
+      "card_border_half_count_at_least_3": true,
+      "card_gap_14_count_at_least_3": true,
+      "card_max_w_full_count_at_least_3": true,
+      "card_min_h_56_count_at_least_3": true,
+      "card_padding_14_20_count_at_least_3": true,
+      "card_width_380_count_at_least_3": true,
+      "guide_column_gap_14": true,
+      "guide_horizontal_padding_24": true,
+      "guide_overflow_y_scroll": true,
+      "guide_vertical_padding_14": true,
+      "hero_56": true,
+      "hero_margin_bottom_16": true,
+      "icon_box_26_count_at_least_3": true,
+      "plain_centering_present": true,
+      "safe_centering_present": false,
+      "trailing_lift_10_percent": true
+    },
+    "geometry_lines": {
+      ".border(px(0.5))": 16398,
+      ".gap(px(14.0))": 16175,
+      ".mb(px(16.0))": 16185,
+      ".min_h(px(56.0))": 16393,
+      ".overflow_y_scroll()": 16179,
+      ".px(px(20.0))": 16394,
+      ".px(px(24.0))": 16176,
+      ".py(px(14.0))": 16177,
+      ".w(px(26.0))": 16411,
+      ".w(px(380.0))": 16391,
+      ".w(px(56.0))": 16183
+    },
+    "guide_centering": {
+      "oracle_requires_safe_center": true,
+      "plain_justify_center_line": 16174
+    },
+    "hardcoded_files_shortcut": {
+      "macos_vector_line": 16377,
+      "non_macos_vector_line": 16379,
+      "render_line": 16441,
+      "uses_live_shortcut_catalog": false
+    },
+    "more_menu": {
+      "empty_entries_line": 16530,
+      "entries_literal_empty": true
+    },
+    "native_app_togglefiles_keybinding_lines": [
+      21178
+    ],
+    "open_dock_page": {
+      "existing_return_line": 13903,
+      "function_line": 13891,
+      "guide_close_line": 13917
+    },
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "oracle_required_fixed_order": [
+      "files workspace order 10",
+      "terminal new order 20",
+      "browser new order 30",
+      "then More tools after visible entries"
+    ],
+    "prior_fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+    "prior_fleet54_candidate": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "regions": {
+      "guide_composition": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 19109,
+          "sha256": "387c60f642063b6981a73f07518fcca53519647330d29c2bdc9547312fcc094e",
+          "start_line": 16218
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 19185,
+          "sha256": "9f40609663f4c33cd75e9ee892ccf2738cccd64585d42aeaa7d49340707dd8d3",
+          "start_line": 16182
+        },
+        "973e20525b92dc7cd03d9f693c4dac30531dc9eb": {
+          "bytes": 19109,
+          "sha256": "387c60f642063b6981a73f07518fcca53519647330d29c2bdc9547312fcc094e",
+          "start_line": 16169
+        },
+        "candidate_equals_fleet45": false,
+        "candidate_equals_fleet54": true
+      },
+      "more_menu_empty_entries": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 2255,
+          "sha256": "4876ed80c56102b414b16d2884fb2b1fc5a6b5b58195bd5b163e0cbfc923975f",
+          "start_line": 16579
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 2255,
+          "sha256": "4876ed80c56102b414b16d2884fb2b1fc5a6b5b58195bd5b163e0cbfc923975f",
+          "start_line": 16546
+        },
+        "973e20525b92dc7cd03d9f693c4dac30531dc9eb": {
+          "bytes": 2255,
+          "sha256": "4876ed80c56102b414b16d2884fb2b1fc5a6b5b58195bd5b163e0cbfc923975f",
+          "start_line": 16530
+        },
+        "candidate_equals_fleet45": true,
+        "candidate_equals_fleet54": true
+      },
+      "open_dock_page": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 1342,
+          "sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+          "start_line": 13940
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 1342,
+          "sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+          "start_line": 13902
+        },
+        "973e20525b92dc7cd03d9f693c4dac30531dc9eb": {
+          "bytes": 1342,
+          "sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+          "start_line": 13891
+        },
+        "candidate_equals_fleet45": true,
+        "candidate_equals_fleet54": true
+      },
+      "post_more_tail": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 109,
+          "sha256": "2ec62b80ff2edcc8960f43e8651e13a53655c604240f4de1245983818817d546",
+          "start_line": 16649
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 109,
+          "sha256": "2ec62b80ff2edcc8960f43e8651e13a53655c604240f4de1245983818817d546",
+          "start_line": 16616
+        },
+        "973e20525b92dc7cd03d9f693c4dac30531dc9eb": {
+          "bytes": 109,
+          "sha256": "2ec62b80ff2edcc8960f43e8651e13a53655c604240f4de1245983818817d546",
+          "start_line": 16600
+        },
+        "candidate_equals_fleet45": true,
+        "candidate_equals_fleet54": true
+      }
+    },
+    "source_method": "git show exact immutable commits; mutable gpui checkout was not used for candidate facts",
+    "workspace_files_shortcut_defaults_lines": [
+      46,
+      51
+    ]
+  }
+}
