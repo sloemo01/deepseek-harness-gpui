@@ -20566,8 +20566,13 @@ impl HarnessShell {
                     .flex()
                     .justify_center()
                     .w_full()
-                    .pt(px(if index == 0 { 16.0 } else { 8.0 }))
-                    .pb(px(if index + 1 == row_count { 16.0 } else { 8.0 }))
+                    // ChatView.module.css gives the scrollport 16px outer air
+                    // and a 4px margin only between adjacent flow rows. Split
+                    // that 4px across virtualized item boundaries; 8px on both
+                    // sides would incorrectly produce the oracle's 16px turn
+                    // boundary for every row.
+                    .pt(px(if index == 0 { 16.0 } else { 2.0 }))
+                    .pb(px(if index + 1 == row_count { 16.0 } else { 2.0 }))
                     .child(
                         div()
                             .flex()
