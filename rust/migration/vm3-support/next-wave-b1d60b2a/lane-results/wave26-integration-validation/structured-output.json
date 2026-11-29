@@ -1,0 +1,15 @@
+{
+  "lane": "wave26-integration-validation",
+  "status": "completed-with-residuals",
+  "branch": "vm3rem26/wave26-integration-validation",
+  "head": "93fbcdf13e5acf07d9afcc1c5343293f495083da",
+  "validation": "PASS: integrated memory c835821de (partial lane status preserved), workspace 3a4fc0a79, upload/jobs 0950a7e75, cancel f1a506446; merged forward to current central b94d86436. PASS: git diff --check for clean tree, baseline range, and central range. PASS: cargo fmt --check. PASS: CARGO_TARGET_DIR=/tmp/dsh-wave26-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web (exit 0, warnings only). /tmp/dsh-wave26-target and rust/target deleted. Normal non-force push created origin/vm3rem26/wave26-integration-validation at 93fbcdf13e5acf07d9afcc1c5343293f495083da; no central edit, PR, or force-push.",
+  "defects": [
+    "Memory lane remains partial: <150 MiB target unmet, no exact post-b1d runtime RSS/activation measurement, transparent worker hibernation unsafe, and canonical Rust AttachmentStore request-image variant generation absent.",
+    "No live GUI/runtime validation was performed for relaunch ownership, uploads, jobs, slash Enter, or double-Escape cancellation.",
+    "Workspace GPUI startup tests are committed but were not executed in this integration pass.",
+    "Upload/jobs residuals remain: direct BrowserBackend composition lacks complete tool-jobs completion-notice/system-prompt wiring, and raw streaming /api/session/uploadFileBinary is not separately mounted.",
+    "Cargo check passes with warnings; warnings were not newly triaged."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b1d60b2a/lane-results/wave26-integration-validation/EVIDENCE.md"
+}

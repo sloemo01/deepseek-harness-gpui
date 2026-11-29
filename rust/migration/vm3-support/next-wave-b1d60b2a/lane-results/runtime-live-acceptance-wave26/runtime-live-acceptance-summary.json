@@ -1,0 +1,66 @@
+{
+  "lane": "runtime-live-acceptance-wave26",
+  "status": "partial_blocked",
+  "integrated_head": "93fbcdf13e5acf07d9afcc1c5343293f495083da",
+  "branch": "vm3rem26/runtime-live-acceptance-wave26",
+  "central_verification": {
+    "central": "b1d60b2a476c57b6fa7c35c6e64c0a6c6868d3ed",
+    "is_ancestor_of_integrated_head": true
+  },
+  "runtime": {
+    "app_pid": 8432,
+    "host_pid": 8434,
+    "window_id": 1081,
+    "backend": "Ready",
+    "binary_dsh_sha256": "aac19dfedbea85e7ab21640181b1ca649d52966d779512bd4ce4f72007194a8e",
+    "binary_dsh_gpui_sha256": "36e7414eef85f5efa4a268c1f0cc314b2d345a2b74b3f4af993304742d7c85ff"
+  },
+  "memory": {
+    "base_total_mib": 327.78,
+    "post_interaction_total_mib": 312.23,
+    "target_mib": 150,
+    "pass": false,
+    "post_processes": [
+      {
+        "pid": 8432,
+        "role": "gpui",
+        "rss_kib": 122352
+      },
+      {
+        "pid": 8434,
+        "role": "rust_host",
+        "rss_kib": 69456
+      },
+      {
+        "pid": 8563,
+        "role": "persistent_node_worker",
+        "rss_kib": 127920
+      }
+    ]
+  },
+  "matrix": {
+    "boot_and_paint": "pass: backend Ready; correct-window screenshots show new-session shell, Plugins and Settings surfaces without obvious paint corruption",
+    "memory": "fail: 327.78 MiB base / 312.23 MiB post-interaction versus 150 MiB target; persistent Node worker ~124.8 MiB",
+    "settings": "pass_render_only: Settings modal rendered; not interactively edited",
+    "plugins": "pass_render_with_product_network_error: Plugins route rendered but reported Could not read all plugins, possibly due to a network problem",
+    "workspace_relaunch_ownership": "fail_or_blocked: workspace/global records and client-local-storage contain default workspace/session id, but relaunched UI still showed Choose workspace / No sessions yet; auto-selection and prior-session ownership not demonstrated",
+    "choose_workspace_control": "defect_or_harness_uncertainty: repeated correctly mapped clicks did not open workspace picker",
+    "composer_paste_input": "not_validated: paste attempts did not insert text; concurrent identical fleet windows and focus/geometry interference made HID driving unreliable",
+    "active_turn_double_escape_stop": "not_run: no prompt could be submitted",
+    "slash_enter": "not_run",
+    "attachments_uploads": "not_run",
+    "background_jobs": "not_run",
+    "file_tools": "not_run",
+    "commands_execute": "not_run",
+    "streaming_reasoning_autoscroll": "not_run",
+    "stats_usage": "not_run",
+    "terminal_search": "not_run"
+  },
+  "harness_constraints": [
+    "shared machine contained multiple overlapping identical dsh-gpui fleet windows; full-screen captures are contaminated",
+    "window-specific screencapture -l 1081 was used for reliable wave26 screenshots",
+    "CGEventPostToPid did not drive GPUI reliably; HID events worked only after raising an exposed strip and were still vulnerable to fleet focus stealing"
+  ],
+  "source_changes": "none",
+  "build": "prior integrated build succeeded; no rebuild performed after binaries were copied"
+}

@@ -1,0 +1,13 @@
+{
+  "lane": "cancel-command-ui-postcentral",
+  "status": "completed-uncommitted",
+  "branch": "vm3rem26/cancel-command-ui-postcentral",
+  "head": "923a1c3eb989033c26eb65bc87fecdb5573b8b0f",
+  "validation": "cargo check -p dsh-gpui passed with CARGO_PROFILE_DEV_DEBUG=0; static oracle-parity harness passed all 15 checks; focused cargo test was attempted but blocked by host disk exhaustion before target cleanup",
+  "defects": [
+    "Focused native_command_resolution_tests are present but unexecuted because cargo test hit host disk exhaustion (No space left on device); target directory was deleted afterward as required",
+    "No live GUI runtime was launched; verification is compile plus focused static parity",
+    "Pending-interaction cancellation gate currently uses the inbox user-source projection available in the GPUI shell; approval/plan-review sources should be ORed in when exposed"
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b1d60b2a/lane-results/cancel-command-ui-postcentral/EVIDENCE.md"
+}

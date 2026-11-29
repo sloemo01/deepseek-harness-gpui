@@ -1,0 +1,14 @@
+{
+  "lane": "memory-b1d-native-reduction",
+  "status": "partial",
+  "branch": "vm3rem26/memory-b1d-native-reduction",
+  "head": "c835821de4773c718df86e53f1a9a4a05b96f9fb",
+  "validation": "PASS: CARGO_TARGET_DIR=/tmp/dsh-memory-target CARGO_PROFILE_DEV_DEBUG=0 cargo test -p dsh-boot-app-boot attachment_local --lib -- --nocapture; 2 passed, 0 failed, 87 filtered out. External target and worktree rust/target were deleted after validation. Working tree clean at c835821de.",
+  "defects": [
+    "<150 MiB target remains unmet; native attachment-local removes one real legacy activation but is not sufficient structural reduction by itself",
+    "no exact post-b1d runtime RSS/activation-list measurement was produced because no prebuilt dsh-gpui binary existed and cold compilation hit host disk pressure/concurrent lane builds",
+    "transparent worker hibernation remains unsafe until activation specs, callback mirrors, and live oracle effects are restorable",
+    "request-image variant generation is still absent from the canonical Rust AttachmentStore seam; oracle request-image tunables are validated but cannot yet affect a missing seam operation"
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b1d60b2a/lane-results/memory-b1d-native-reduction/memory-b1d-native-reduction.json"
+}

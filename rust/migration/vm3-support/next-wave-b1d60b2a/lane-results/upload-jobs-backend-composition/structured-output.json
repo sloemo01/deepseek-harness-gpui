@@ -1,0 +1,12 @@
+{
+  "lane": "upload-jobs-backend-composition",
+  "status": "complete",
+  "branch": "vm3rem26/upload-jobs-backend-composition",
+  "head": "0950a7e75bb391be9ca0d668b0d05157a92a95e5",
+  "validation": "PASS: cargo check -p dsh-app-web (external /tmp target, debug=0, incremental=0); PASS: cargo test -p dsh-app-web production_composition_exposes --lib (2 passed); PASS: cargo test -p dsh-app-web composed_background_bash_job_starts --lib (1 passed); PASS: cargo test -p dsh-app-web native_file_tools_execute_read_write_edit_glob_and_grep --lib (1 passed); PASS: git diff --check. Branch pushed normally, no force/PR.",
+  "defects": [
+    "Residual: direct BrowserBackend composition does not yet fully reproduce tool-jobs completion-notice/system-prompt event wiring, although the central job tools, registry owner/controller, live output ring, API rows/follow/kill, and bash background admission are composed.",
+    "Residual: raw streaming /api/session/uploadFileBinary HTTP route is not separately mounted; picked exact-byte uploads are fixed through the oracle fileUploads/upload unary path."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b1d60b2a/lane-results/upload-jobs-backend-composition/summary.json"
+}

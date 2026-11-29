@@ -1,7 +1,19 @@
 # VM3 integrated validation index
 
-Baseline for current integrated validation: `gpui-rust-rewrite` at `57a22bc1c9`.
+Current validation branch: `devin/vm3-central6eebbc-ui-validation` at `93fbcdf13e5acf07d9afcc1c5343293f495083da` (wave-26 integrated head, central-forward through `b94d86436aaa20a324f00ddacd43788c1bc2ffb0`).
 Output branch: `devin/vm3-support-output`.
+
+## Latest rolling validation waves
+
+| Artifact | Use |
+|---|---|
+| `next-wave-b1d60b2a/wave26-index.json` | Wave-26 machine-readable integration/runtime index: memory/workspace/upload-jobs/cancel integration, validation head, runtime memory/relaunch/blocker evidence. |
+| `next-wave-b1d60b2a/lane-results/` | Wave-26 central-merge, lane, integration, and runtime evidence. Committed artifacts exclude Mach-O helpers, target dirs, node_modules, and payload caches. |
+| `fleet40-b94d86436/` | In-progress 40-lane shared/free validation fleet against central `b94d86436`; do not treat partial artifacts as final until fleet aggregation lands. |
+
+## Historical integrated validation index
+
+Baseline for earlier integrated validation: `gpui-rust-rewrite` at `57a22bc1c9`.
 
 
 ## Next-wave routing — `2de7d16d3d` + vm4 `9a2c28a3`

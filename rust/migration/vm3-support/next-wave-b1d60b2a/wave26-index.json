@@ -1,0 +1,41 @@
+{
+  "wave": 26,
+  "workflow": "wfr-5a0efd46fbe34e5db2b7e26bf4af7308",
+  "baseline": "93a23c028cfdd120f3513a1848efc233f51ff0d1",
+  "central": "b94d86436aaa20a324f00ddacd43788c1bc2ffb0",
+  "validation_branch": "devin/vm3-central6eebbc-ui-validation",
+  "validation_head": "93fbcdf13e5acf07d9afcc1c5343293f495083da",
+  "integration": {
+    "branch": "vm3rem26/wave26-integration-validation",
+    "head": "93fbcdf13e5acf07d9afcc1c5343293f495083da",
+    "status": "completed-with-residuals",
+    "inputs": {
+      "memory": "c835821de4773c718df86e53f1a9a4a05b96f9fb",
+      "workspace": "3a4fc0a7901094df0c008c5a00e183ee40b9a8bd",
+      "upload_jobs": "0950a7e75bb391be9ca0d668b0d05157a92a95e5",
+      "cancel": "f1a5064462d316b815614320cc30647980059e1c"
+    },
+    "validation": "diff-check/fmt/cargo check -p dsh-gpui -p dsh -p dsh-app-web all pass; warnings only"
+  },
+  "runtime": {
+    "branch": "vm3rem26/runtime-live-acceptance-wave26",
+    "status": "partial_blocked",
+    "memory_base_mib": 327.78,
+    "memory_post_mib": 312.23,
+    "memory_target_mib": 150,
+    "passed": "backend Ready; new-session shell, Plugins and Settings render; no obvious paint corruption in correct-window screenshots",
+    "failed_or_blocked": [
+      "memory target unmet; persistent Node worker ~124.8MiB",
+      "relaunch did not visibly auto-select persisted workspace/session",
+      "Choose workspace clicks did not open picker",
+      "paste/composer prompt could not be validated",
+      "full matrix blocked by concurrent fleet overlapping-window/focus interference"
+    ],
+    "evidence": "lane-results/runtime-live-acceptance-wave26/EVIDENCE.md and runtime-live-acceptance-summary.json"
+  },
+  "notes": [
+    "Corrected cancel head f1a506446 was integrated; stale structured-output head 923a1c3eb was not used.",
+    "Mach-O helper executables and runtime caches were excluded from committed artifacts."
+  ],
+  "written_at": "2026-11-29T04:10:19Z"
+}

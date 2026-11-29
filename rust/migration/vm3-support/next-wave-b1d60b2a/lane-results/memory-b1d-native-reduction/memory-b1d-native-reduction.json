@@ -1,0 +1,73 @@
+{
+  "lane": "memory-b1d-native-reduction",
+  "centralVerified": {
+    "baseline": "923a1c3eb989033c26eb65bc87fecdb5573b8b0f",
+    "centralMerge": "b1d60b2a4",
+    "existingMemoryCommit": "a6ec58c8840722c82817ba6f6a07eea63eb52d25",
+    "notDuplicated": [
+      "metadata/primary worker split and immediate metadata retirement",
+      "15 second idle worker reaping when activation count reaches zero",
+      "desktop replacement of Typert/API/client host rows",
+      "dynamic replacement of @deepseek-ai/dsh-client-* rows",
+      "shared scoped compatibility bridge activation"
+    ]
+  },
+  "memoryAudit": {
+    "currentRuntimeMeasurement": "not completed: this lane had no prebuilt dsh-gpui binary, fresh target builds hit machine disk pressure, and the remaining time was spent on the native migration/focused compile",
+    "priorWave25Residual": {
+      "baseMiB": 326.12,
+      "afterInteractionsMiB": 349.53,
+      "persistentNodeMiB": [
+        124.9,
+        154.4
+      ]
+    },
+    "priorPostcentralSharedBridgeMeasurement": {
+      "hostKiB": 40976,
+      "nodeKiB": 97664,
+      "postbootNodeKiB": 154928,
+      "retainedActivations": 32
+    },
+    "nodeWorkerInspection": {
+      "persistentCause": "worker idle reaping only runs when WorkerSlot.activations is empty; product composition retains live activations for the whole runtime, so the primary worker is persistent by design",
+      "hibernationBlocker": "activation reservation stores only plugin_id/specifier/activation_id; mirrored tool, route, LLM, upgrade, and command callbacks are externally registered after activation and cannot yet be reconstructed transparently after worker restart",
+      "floorEvidence": "migration/validation/memory-composition-audit.md records an idle Node 22+ floor around 40 MiB ps RSS / 12.7 MiB physical footprint on macOS arm64; therefore small one-row migrations cannot meet <150 MiB while the worker and GPUI shell both remain resident"
+    },
+    "remainingStructuralLegacyRows": [
+      "session-query-sqlite",
+      "working-directory",
+      "storage/storage-json/storage-domain/session-projection-cache",
+      "tool-fs/tool-fs-search",
+      "goal/plan/permission/feedback interaction services",
+      "web, skill, compaction, jobs, schedule, office, MCP, PTC/workflow rows"
+    ]
+  },
+  "implementedReduction": {
+    "kind": "real native service replacement, not measurement suppression",
+    "row": "@deepseek-ai/dsh-attachment-local",
+    "effect": "the durable local attachment backend now activates through the native factory path instead of loading its oracle module graph in the persistent Node compatibility worker",
+    "oracleSurface": "content-addressed attachment root below DSH_HOME, image admission limits, normalization policy, compression concurrency validation/bounding, and attachment service disposal through Cordis",
+    "files": [
+      "rust/crates/boot/app-boot/src/units/u093a/factories.rs:149-321",
+      "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1624-1628",
+      "rust/crates/attachment/attachment/src/units/u009a/store.rs:39-58",
+      "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:184-207"
+    ]
+  },
+  "tests": {
+    "focusedAdded": [
+      "attachment_local_activates_natively_and_provides_canonical_store",
+      "attachment_local_rejects_invalid_oracle_policy"
+    ],
+    "command": "CARGO_TARGET_DIR=/tmp/dsh-memory-target CARGO_PROFILE_DEV_DEBUG=0 cargo test -p dsh-boot-app-boot attachment_local --lib -- --nocapture",
+    "result": "PASS: 2 passed; 0 failed; 0 ignored; 87 filtered out; finished in 0.01s after 29.08s cold external-target build",
+    "targetCleanup": "/tmp/dsh-memory-target and worktree rust/target deleted after validation"
+  },
+  "defects": [
+    "<150 MiB target remains unmet; one native attachment migration removes a real legacy activation but is not by itself a sufficient structural reduction",
+    "no exact post-b1d runtime RSS/activation-list measurement was produced in this lane because there was no existing binary and cold compilation hit host disk pressure/concurrent lane builds",
+    "transparent worker hibernation remains unsafe until activation specs, callback mirrors, and live oracle effects are restorable",
+    "request-image variant generation is still absent from the canonical Rust AttachmentStore seam; the factory validates the oracle request-image tunables but cannot yet apply them to a nonexistent seam operation"
+  ],
+  "commit": "c835821de4773c718df86e53f1a9a4a05b96f9fb"
+}

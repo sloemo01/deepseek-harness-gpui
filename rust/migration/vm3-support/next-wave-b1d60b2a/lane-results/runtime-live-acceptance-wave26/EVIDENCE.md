@@ -1,0 +1,6 @@
+# runtime-live-acceptance-wave26 evidence
+Status: partial/blocked. Integrated head `93fbcdf13e5acf07d9afcc1c5343293f495083da`; central `b1d60b2a476c57b6fa7c35c6e64c0a6c6868d3ed` was verified as an ancestor before runtime work.
+Runtime launched from copied binaries and reached `dsh-gpui: backend Ready`. Correct window evidence is window-specific capture id 1081. Key screenshots: `31-window-only.png` (new session), `42-choose-x560y410.png`/`40-click-plugins-test.png` (Plugins), `49-paste-applescript.png` (Settings). Full-screen captures may show other fleet lanes and are not product evidence.
+Memory: base total 327.78 MiB; post-interaction total 312.23 MiB (GPUI 119.48 MiB, Rust host 67.83 MiB, persistent Node worker 124.92 MiB), still above the 150 MiB target.
+Major blocker: workspace relaunch state existed in `workspace/global.json`, workspace record, and `client-local-storage.json`, but the relaunched UI still displayed `Choose workspace` / `No sessions yet`; choose-workspace clicks did not open the picker and composer paste did not insert text. Therefore downstream turn/cancel/slash/upload/jobs/file-tool/command/streaming validation could not be run honestly.
+No source changes were made. `settings.json` in disposable isolated runtime state was edited only to acknowledge the preview notice; that state is deleted after capture.

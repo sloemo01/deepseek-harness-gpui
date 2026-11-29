@@ -1,0 +1,20 @@
+{
+  "checks": {
+    "bare_command_rejects_attachments": true,
+    "claim_rewrites_to_canonical": true,
+    "composition_blocks_menu_arbitration": true,
+    "definition_id_wire": true,
+    "enter_menu_key_emitted": true,
+    "enter_uses_valid_highlight": true,
+    "exact_name_before_alias": true,
+    "home_end_not_arbitrated": true,
+    "menu_open_independent_gate": true,
+    "pending_interaction_gates_cancel": true,
+    "slash_error_only_rejects_with_attachments": true,
+    "stop_click_wired": true,
+    "stop_target_tuple_sequence": true,
+    "submit_uses_exact_resolver": true,
+    "tabback_routed": true
+  },
+  "passed": true
+}

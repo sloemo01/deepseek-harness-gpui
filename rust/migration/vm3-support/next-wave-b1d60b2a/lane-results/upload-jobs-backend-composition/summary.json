@@ -1,0 +1,32 @@
+{
+  "lane": "upload-jobs-backend-composition",
+  "oracleVerified": {
+    "fileUpload": "packages/client/file-upload/src/index.ts composes FileUploads over agents/attachments/commands/connection and exposes fileUploads/upload with cold Agent resolver in api/session-controller",
+    "jobs": "packages/bundle/base/cordis.patch.yml composes jobs-local plus tool-jobs; web-app composes api-job-controller/file-upload/api-remotes"
+  },
+  "implementation": [
+    "BrowserBackend now composes central JobsService over the same LiveAgentRegistry, binds owners, attaches the global tool-jobs controller, registers central tool-jobs tool definitions, and enables native bash run_in_background through LocalJobRegistry with live temp-file output sources.",
+    "BrowserBackend now exposes jobs/list, jobs/follow, and jobs/kill through the central api-job-controller stream/projection algorithms using an adapter over LocalJobRegistry.",
+    "CommandPlaneShared now retains the one central FileUploads host whose receipts the command plane consumes; BrowserBackend exposes fileUploads/upload and cold-resolves sessions through ApiSessionAgentController before staging bytes."
+  ],
+  "focusedTestsAdded": [
+    "production_composition_exposes_file_upload_remote_endpoint",
+    "production_composition_exposes_jobs_rows_stream_and_kill_surface",
+    "composed_background_bash_job_starts_and_settles_through_local_registry"
+  ],
+  "fileTools": "Existing wave25 native_file_tools_execute_read_write_edit_glob_and_grep coverage remains wired through register_native_file_tools.",
+  "validation": {
+    "cargoCheck": "CARGO_TARGET_DIR=/tmp/dsh-lane-upload-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo check -p dsh-app-web: PASS",
+    "productionCompositionTests": "cargo test -p dsh-app-web production_composition_exposes --lib: PASS (2 passed)",
+    "backgroundJobTest": "cargo test -p dsh-app-web composed_background_bash_job_starts --lib: PASS (1 passed)",
+    "fileToolsTest": "cargo test -p dsh-app-web native_file_tools_execute_read_write_edit_glob_and_grep --lib: PASS (1 passed)",
+    "diffCheck": "git diff --check: PASS"
+  },
+  "commit": "0950a7e75bb391be9ca0d668b0d05157a92a95e5",
+  "pushedBranch": "vm3rem26/upload-jobs-backend-composition",
+  "targetCleanup": "worktree rust/target absent; /tmp/dsh-lane-upload-target removed",
+  "residuals": [
+    "job completion notices/system-prompt wiring are not fully reproduced in direct BrowserBackend composition; the central job tools, registry owner/controller, live output, API rows/follow/kill, and bash background admission are composed",
+    "raw streaming /api/session/uploadFileBinary HTTP route is not separately mounted; picked exact-byte uploads are fixed through the oracle fileUploads/upload unary path"
+  ]
+}

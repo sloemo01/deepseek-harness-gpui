@@ -1,0 +1,16 @@
+HEAD=923a1c3eb989033c26eb65bc87fecdb5573b8b0f
+CENTRAL=1d8c061f81cdf3ddeff4b4a0a6ac49f5a0c783dc
+BASELINE=93a23c028cfdd120f3513a1848efc233f51ff0d1
+baseline_ancestor=0
+central_ancestor=0
+first_parent_chain=923a1c3eb 9c8e65efb 93a23c028 afb143099 
+status_lines=0
+
+view_exactly_central=yes
+native_eval_file=present
+worker_memory_markers=present
+runtime_memory_markers=present
+composer_escape_bridge=present
+command_handlers=present
+central_upgrade_llm=present
+target_dir_present=1
