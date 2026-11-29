@@ -304,6 +304,8 @@ use dsh_core_agent::{LiveAgentRegistry, UserMessage};
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_agent_loop::{Cancellation, Failure, ModelAdapter, ModelRoute, PreparedModel};
 use dsh_core_session::units::u023a::{LiveSession, SessionEventInput, SessionStore};
+use dsh_core_system_prompt::units::u042a::SystemPrompt;
+use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_interaction_permission_presets::units::u006b::service::PermissionPresetService;
 use dsh_interaction_permission_presets::units::u006b::session::{
     PermissionSession, SessionEventView,
@@ -311,11 +313,9 @@ use dsh_interaction_permission_presets::units::u006b::session::{
 use dsh_interaction_user_approval::units::u009c::{
     ApprovalService, LiveApprovalSession, parse_approval_policy, set_approval_policy,
 };
-use dsh_sandbox_sandbox_policy::units::u106c::service::SandboxPolicyService;
-use dsh_core_system_prompt::units::u042a::SystemPrompt;
-use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_prelude::anyhow::{Result, anyhow};
 use dsh_prelude::async_trait;
+use dsh_sandbox_sandbox_policy::units::u106c::service::SandboxPolicyService;
 
 use dsh_session_session_persistence::runtime::{
     SessionPersistenceRuntime, SessionPersistenceRuntimeError,
@@ -618,11 +618,12 @@ fn assert_permission_composition(
         && !roots.is_empty()
     {
         let included = services.sandbox_policy.as_ref().is_some_and(|policy| {
-            roots
-                .iter()
-                .all(|root| policy.additional_writable_roots().iter().any(|granted| {
-                    granted.as_os_str() == std::ffi::OsStr::new(root)
-                }))
+            roots.iter().all(|root| {
+                policy
+                    .additional_writable_roots()
+                    .iter()
+                    .any(|granted| granted.as_os_str() == std::ffi::OsStr::new(root))
+            })
         });
         if !included {
             return Err(anyhow!(
@@ -1231,8 +1232,9 @@ mod production_path_tests {
         fn get(
             &self,
             _id: &SessionId,
-        ) -> Option<Arc<dyn dsh_interaction_permission_presets::units::u006b::session::PermissionSession>>
-        {
+        ) -> Option<
+            Arc<dyn dsh_interaction_permission_presets::units::u006b::session::PermissionSession>,
+        > {
             None
         }
     }
@@ -1245,7 +1247,9 @@ mod production_path_tests {
             Arc::new(NoLiveSessions),
         )
         .expect("schema-default preset composition");
-        service.activate(&[]).expect("activation with no live sessions");
+        service
+            .activate(&[])
+            .expect("activation with no live sessions");
         Arc::new(service)
     }
 
@@ -1466,9 +1470,14 @@ mod production_path_tests {
         });
         let probe = tree_work.clone();
         services.tree_work = Some(Arc::new(HeadlessTreeWorkService(tree_work)));
-        let code = run_headless_with_model(inline_task_config(), None, &services, Arc::new(ScriptedModel))
-            .await
-            .expect("run completes after tree work settles");
+        let code = run_headless_with_model(
+            inline_task_config(),
+            None,
+            &services,
+            Arc::new(ScriptedModel),
+        )
+        .await
+        .expect("run completes after tree work settles");
         assert_eq!(code, 0);
         assert_eq!(
             probe.calls.load(std::sync::atomic::Ordering::SeqCst),
