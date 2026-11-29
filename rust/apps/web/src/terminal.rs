@@ -631,6 +631,7 @@ impl BrowserTerminalProcess for PortablePtyProcess {
             .wait_outcome_for(std::time::Duration::from_millis(self.grace_ms))
             .await
         {
+            self.dispose_shell_activity();
             return Ok(());
         }
         #[cfg(unix)]
@@ -640,7 +641,24 @@ impl BrowserTerminalProcess for PortablePtyProcess {
             .expect("terminal killer poisoned")
             .kill()
             .map_err(|error| error.to_string())?;
+        self.dispose_shell_activity();
         Ok(())
+    }
+}
+
+impl PortablePtyProcess {
+    /// Remove private shell-integration startup files after process quiescence.
+    /// Taking the value also makes the ShellActivity RAII drop exact-once when
+    /// termination and handle drop race.
+    fn dispose_shell_activity(&self) {
+        if let Some(activity) = self
+            .shell_activity
+            .lock()
+            .expect("terminal shell activity poisoned")
+            .take()
+        {
+            activity.dispose();
+        }
     }
 }
 

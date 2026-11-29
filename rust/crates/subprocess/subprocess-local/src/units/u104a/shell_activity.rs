@@ -170,7 +170,7 @@ pub fn bash_integration_script(state: &str, guards: &str) -> String {
             "    PROMPT_COMMAND=\"${{PROMPT_COMMAND}}\"$'\\n'\"__dsh_shell_idle\"\n",
             "  fi\n",
             "  PS0+={busy}\n",
-            "fi\n\n"
+            "fi\n"
         ),
         state = state,
         guards = guards,
@@ -213,7 +213,7 @@ pub fn zsh_integration_script(state: &str, guards: &str, original_zdotdir: Optio
             "  precmd_functions=(${{precmd_functions:#__dsh_shell_init}})\n",
             "}}\n",
             "typeset -ga precmd_functions\n",
-            "precmd_functions+=(__dsh_shell_init)\n\n"
+            "precmd_functions+=(__dsh_shell_init)\n"
         ),
         zdotdir = zdotdir,
         state = state,
@@ -239,50 +239,58 @@ pub fn prepare_shell_activity(
         return Ok(None);
     }
     let directory = private_shell_dir()?;
+    // The oracle removes the private startup directory when integration
+    // preparation fails; a half-written redirect must never leak or be reused.
+    let prepared = prepare_integration(&directory, shell, spec, env);
+    match prepared {
+        Ok(activity) => Ok(Some(activity)),
+        Err(error) => {
+            let _ = fs::remove_dir_all(&directory);
+            Err(error)
+        }
+    }
+}
+
+fn prepare_integration(
+    directory: &Path,
+    shell: &str,
+    spec: &ShellLaunchSpec,
+    env: &BTreeMap<String, String>,
+) -> io::Result<ShellActivity> {
     let state = directory.join("state");
     let guards = directory.join("guards");
-    let result = (|| {
-        if shell == "bash" {
-            let rc = directory.join("bashrc");
-            write_private_new(
-                &rc,
-                &bash_integration_script(
-                    state.to_str().unwrap_or(""),
-                    guards.to_str().unwrap_or(""),
-                ),
-            )?;
-            Ok(ShellActivity::new(
-                directory.clone(),
-                vec![
-                    spec.argv[0].clone(),
-                    "--rcfile".into(),
-                    rc.to_string_lossy().into_owned(),
-                    "-i".into(),
-                ],
-                env.clone(),
-            ))
-        } else {
-            write_private_new(
-                &directory.join(".zshenv"),
-                &zsh_integration_script(
-                    state.to_str().unwrap_or(""),
-                    guards.to_str().unwrap_or(""),
-                    env.get("ZDOTDIR").map(String::as_str),
-                ),
-            )?;
-            let mut env = env.clone();
-            env.insert("ZDOTDIR".into(), directory.to_string_lossy().into_owned());
-            Ok(ShellActivity::new(
-                directory.clone(),
-                spec.argv.clone(),
-                env,
-            ))
-        }
-    })();
-    if result.is_err() {
-        let _ = fs::remove_dir_all(&directory);
+    if shell == "bash" {
+        let rc = directory.join("bashrc");
+        write_private_new(
+            &rc,
+            &bash_integration_script(state.to_str().unwrap_or(""), guards.to_str().unwrap_or("")),
+        )?;
+        return Ok(ShellActivity::new(
+            directory.to_path_buf(),
+            vec![
+                spec.argv[0].clone(),
+                "--rcfile".into(),
+                rc.to_string_lossy().into_owned(),
+                "-i".into(),
+            ],
+            env.clone(),
+        ));
     }
-    result.map(Some)
+    write_private_new(
+        &directory.join(".zshenv"),
+        &zsh_integration_script(
+            state.to_str().unwrap_or(""),
+            guards.to_str().unwrap_or(""),
+            env.get("ZDOTDIR").map(String::as_str),
+        ),
+    )?;
+    let mut env = env.clone();
+    env.insert("ZDOTDIR".into(), directory.to_string_lossy().into_owned());
+    Ok(ShellActivity::new(
+        directory.to_path_buf(),
+        spec.argv.clone(),
+        env,
+    ))
 }
 
 #[cfg(test)]
@@ -374,4 +382,73 @@ mod tests {
         assert_eq!(activity.inspect(13).state, TerminalActivityState::Unknown);
         activity.dispose();
     }
+
+    #[test]
+    fn zsh_zdotdir_line_is_a_valid_assignment_or_unset() {
+        let with_dir = zsh_integration_script("/tmp/s/state", "/tmp/s/guards", Some("/tmp/orig zdot'dir"));
+        assert!(with_dir.starts_with("ZDOTDIR='/tmp/orig zdot'\\''dir'\n"), "first line must restore the original ZDOTDIR assignment, got: {:?}", &with_dir[..80]);
+        let without = zsh_integration_script("/tmp/s/state", "/tmp/s/guards", None);
+        assert!(without.starts_with("unset ZDOTDIR\n"));
+    }
+
+    #[test]
+    fn integration_scripts_match_oracle_bytes() {
+        let bash = bash_integration_script("/tmp/dsh-shell-TEST/state", "/tmp/dsh-shell-TEST/guards");
+        assert_eq!(bash, BASH_ORACLE);
+        let zsh = zsh_integration_script("/tmp/dsh-shell-TEST/state", "/tmp/dsh-shell-TEST/guards", Some("/tmp/orig zdot'dir"));
+        assert_eq!(zsh, ZSH_ORACLE);
+        // Exactly one trailing newline each, matching the oracle join.
+        assert!(bash.ends_with("fi\n") && !bash.ends_with("fi\n\n"));
+        assert!(zsh.ends_with("__dsh_shell_init)\n") && !zsh.ends_with("__dsh_shell_init)\n\n"));
+    }
+
+    const BASH_ORACLE: &str = r#"[[ ! -r ~/.bashrc ]] || builtin source ~/.bashrc
+if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )) && [[ ! $(declare -p PROMPT_COMMAND PS0 2>/dev/null) =~ declare\ -[^[:space:]]*r ]]; then
+  __dsh_shell_pid=$BASHPID; __dsh_shell_sequence=0
+  __dsh_shell_idle() {
+    local result=$?
+    if [[ $BASHPID == "$__dsh_shell_pid" ]]; then
+      (( ++__dsh_shell_sequence ))
+      local activity=idle
+      builtin trap -p >| '/tmp/dsh-shell-TEST/guards'
+      [[ ! -s '/tmp/dsh-shell-TEST/guards' ]] || activity=unknown
+      builtin printf '%s:%s:%s\n' "$BASHPID" "$__dsh_shell_sequence" "$activity" >| '/tmp/dsh-shell-TEST/state'
+    fi
+    return "$result"
+  }
+  if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == "declare -a "* ]]; then
+    PROMPT_COMMAND+=(__dsh_shell_idle)
+  else
+    PROMPT_COMMAND="${PROMPT_COMMAND}"$'\n'"__dsh_shell_idle"
+  fi
+  PS0+='$(builtin printf '\''%s:%s:busy'\'' "$__dsh_shell_pid" "$__dsh_shell_sequence" >| '\''/tmp/dsh-shell-TEST/state'\'')'
+fi
+"#;
+
+    const ZSH_ORACLE: &str = r#"ZDOTDIR='/tmp/orig zdot'\''dir'
+[[ ! -r ${ZDOTDIR:-$HOME}/.zshenv ]] || builtin source "${ZDOTDIR:-$HOME}/.zshenv"
+typeset -g __dsh_shell_pid=$$ __dsh_shell_sequence=0
+__dsh_shell_activity() {
+  (( ZSH_SUBSHELL == 0 && $$ == __dsh_shell_pid )) || return
+  (( ++__dsh_shell_sequence ))
+  builtin printf '%s:%s:%s\n' "$$" "$__dsh_shell_sequence" "$1" >| '/tmp/dsh-shell-TEST/state'
+  return 0
+}
+__dsh_shell_idle() {
+  { builtin trap; zle -F; } >| '/tmp/dsh-shell-TEST/guards'
+  if [[ $CONTEXT != start || -n $BUFFER ]]; then __dsh_shell_activity busy
+  elif [[ -s '/tmp/dsh-shell-TEST/guards' || -n ${(k)functions[(I)TRAP*]} ]]; then __dsh_shell_activity unknown
+  else __dsh_shell_activity idle; fi
+}
+__dsh_shell_busy() { __dsh_shell_activity busy }
+__dsh_shell_init() {
+  autoload -Uz add-zle-hook-widget add-zsh-hook
+  add-zle-hook-widget line-init __dsh_shell_idle
+  add-zle-hook-widget line-finish __dsh_shell_busy
+  add-zsh-hook preexec __dsh_shell_busy
+  precmd_functions=(${precmd_functions:#__dsh_shell_init})
+}
+typeset -ga precmd_functions
+precmd_functions+=(__dsh_shell_init)
+"#;
 }

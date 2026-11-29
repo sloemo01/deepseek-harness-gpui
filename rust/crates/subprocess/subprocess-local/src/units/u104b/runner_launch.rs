@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::spawn::{StdinMode, StdioSpec};
-use crate::units::u104a::child_env;
+use dsh_subprocess_subprocess::units::u111c::scrubbed_parent_env;
 
 /// The one private environment variable consumed before target state is restored.
 pub const SUBPROCESS_RUNNER_ENV: &str = "DSH_SUBPROCESS_RUNNER";
@@ -153,10 +153,19 @@ pub fn runner_environment(
     tsconfig_path: Option<&str>,
 ) -> BTreeMap<String, String> {
     let entry = invocation.and_then(|parts| parts.last());
-    let mut env: BTreeMap<String, String> =
-        child_env(std::iter::empty::<(String, String)>(), cfg!(windows))
-            .into_iter()
-            .collect();
+    // The canonical scrubbed parent base (credential-shaped names and ambient
+    // `DSH_*` removed, active proxy routing restored), matching the oracle's
+    // `childEnv()` with no explicit entries. Node decodes environment bytes as
+    // UTF-8 with replacement, so lossy conversion matches non-UTF-8 entries.
+    let mut env: BTreeMap<String, String> = scrubbed_parent_env()
+        .into_iter()
+        .map(|(key, value)| {
+            (
+                key.to_string_lossy().into_owned(),
+                value.to_string_lossy().into_owned(),
+            )
+        })
+        .collect();
     env.retain(|name, _| {
         let normalized = name.to_uppercase();
         !RUNNER_CONTROL_ENV_PREFIXES
