@@ -1,7 +1,8 @@
-//! Migration unit `u169a` — native port of `packages/client/ui-open-in-app`.
+//! Migration unit `u169a` — native and browser ports of `packages/client/ui-open-in-app`.
 //!
 //! Scope of this unit:
 //!
+//! - [`browser`]: wasm fetch/controller state, session submenu, and outcome toast.
 //! - [`locales`]: the complete `open-in-app` dictionaries (zh source of truth,
 //!   en/ja/es/fr/de/ru/pt key-identical), product names shared verbatim.
 //! - [`applications`]: nameable catalog ids (`APP_LABEL_KEY`) and the
@@ -30,12 +31,20 @@
 //! behavior-complete pieces they compose.
 
 pub mod applications;
+#[cfg(target_arch = "wasm32")]
+pub mod browser;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod controller;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod locales;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod macos;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod open_path;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod open_toast;
 pub mod outcome;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod view;
 
 #[cfg(test)]

@@ -5,5 +5,6 @@
 //! layout with idiomatic crate modules after the behavior is available.
 
 pub mod browser;
+pub mod browser_detail;
 pub mod leptos;
 pub mod units;

@@ -1,5 +1,7 @@
 use std::{collections::BTreeMap, rc::Rc};
 
+use super::catalog::BuiltinCommand;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Status {
     #[default]
@@ -36,6 +38,26 @@ impl<C, E> Default for Entry<C, E> {
 pub trait Descriptor {
     fn name(&self) -> &str;
     fn definition_id(&self) -> Option<&str>;
+}
+
+impl<T: Descriptor + ?Sized> Descriptor for &T {
+    fn name(&self) -> &str {
+        (*self).name()
+    }
+
+    fn definition_id(&self) -> Option<&str> {
+        (*self).definition_id()
+    }
+}
+
+impl<T: Descriptor + ?Sized> Descriptor for Rc<T> {
+    fn name(&self) -> &str {
+        self.as_ref().name()
+    }
+
+    fn definition_id(&self) -> Option<&str> {
+        self.as_ref().definition_id()
+    }
 }
 
 pub struct Directory<C, E> {
@@ -133,28 +155,29 @@ impl<C, E> Directory<C, E> {
     }
 }
 
+/// Oracle `resolveCommand`: exact registered spellings win first, then the
+/// English and Simplified Chinese first-party aliases select their stable
+/// definition ids. Aliases never override an exact scoped command name.
+pub fn resolve_command<'a, C: Descriptor>(spelling: &str, commands: &'a [C]) -> Option<&'a C> {
+    if let Some(exact) = commands.iter().find(|row| row.name() == spelling) {
+        return Some(exact);
+    }
+    let builtin = BuiltinCommand::ALL
+        .into_iter()
+        .find(|command| command.resolver_tokens().contains(&spelling))?;
+    commands
+        .iter()
+        .find(|row| row.definition_id() == Some(builtin.definition_id()))
+}
+
 impl<C: Descriptor, E> Directory<C, E> {
-    pub fn resolve<'a>(
-        &'a self,
-        session: &str,
-        spelling: &str,
-        builtin_definition: Option<&str>,
-    ) -> Option<&'a C> {
+    /// Synchronous oracle lookup over one session's ready catalog.
+    pub fn resolve<'a>(&'a self, session: &str, spelling: &str) -> Option<&'a C> {
         let entry = self.entries.get(session)?;
         if entry.status != Status::Ready {
             return None;
         }
-        entry
-            .commands
-            .iter()
-            .find(|row| row.name() == spelling)
-            .or_else(|| {
-                let id = builtin_definition?;
-                entry
-                    .commands
-                    .iter()
-                    .find(|row| row.definition_id() == Some(id))
-            })
+        resolve_command(spelling, &entry.commands)
     }
 }
 
@@ -177,5 +200,45 @@ mod tests {
         assert_eq!(dir.status("first"), Status::Failed);
         assert_eq!(dir.last_error("first"), Some(&"offline"));
         assert_eq!(dir.status("second"), Status::Cold);
+    }
+
+    struct TestDescriptor {
+        name: &'static str,
+        definition_id: Option<&'static str>,
+    }
+
+    impl Descriptor for TestDescriptor {
+        fn name(&self) -> &str {
+            self.name
+        }
+
+        fn definition_id(&self) -> Option<&str> {
+            self.definition_id
+        }
+    }
+
+    #[test]
+    fn resolve_command_exact_names_precede_localized_builtin_aliases() {
+        let rows = vec![
+            TestDescriptor {
+                name: "目标",
+                definition_id: None,
+            },
+            TestDescriptor {
+                name: "renamed-goal",
+                definition_id: Some("@deepseek-ai/dsh-command-goal"),
+            },
+        ];
+        assert_eq!(resolve_command("目标", &rows).unwrap().name, "目标");
+        assert_eq!(resolve_command("goal", &rows).unwrap().name, "renamed-goal");
+        assert!(resolve_command("objectif", &rows).is_none());
+        let unshadowed = vec![TestDescriptor {
+            name: "renamed-goal",
+            definition_id: Some("@deepseek-ai/dsh-command-goal"),
+        }];
+        assert_eq!(
+            resolve_command("目标", &unshadowed).unwrap().name,
+            "renamed-goal"
+        );
     }
 }
