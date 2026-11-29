@@ -2,11 +2,14 @@
 
 use std::{rc::Rc, time::Duration};
 
+use dsh_prelude::futures::future::LocalBoxFuture;
+
 use crate::units::u167a::foundation::{
     ActiveTheme, FocusRing, InputModality, Locale,
     gpui::{
-        AnyElement, App, Context, Entity, FocusHandle, KeyDownEvent, MouseButton, Render,
-        SharedString, Timer, Window, div, prelude::*, px,
+        Animation, AnimationExt, AnyElement, App, ClickEvent, Context, ElementId, Entity,
+        FocusHandle, KeyDownEvent, MouseButton, Render, SharedString, Timer, Window, div,
+        prelude::*, px,
     },
     icon,
 };
@@ -24,11 +27,25 @@ use super::{
 
 pub const COLLAPSED_ROWS: usize = 4;
 pub const COLLAPSED_PRESENTED_COUNT: usize = 4;
+/// Hover dwell shared by every changed-file preview anchor.
+pub const PREVIEW_OPEN_DELAY_MS: u64 = 500;
 
 pub type OpenReview = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 pub type LoadChangesDiff = Rc<dyn Fn(i64, usize)>;
 pub type DiffStateAt = Rc<dyn Fn(i64, usize) -> Option<ChangesDiffState>>;
 pub type OpenPreview = Rc<dyn Fn(String, &mut Window, &mut App)>;
+/// Execute one delivery's native action through its authorized Session event
+/// coordinates. This is the callback `openPresented` closes over in the oracle;
+/// the per-file `onAction` owner member derives from it.
+pub type OpenPresented = Rc<
+    dyn Fn(
+        String,
+        i64,
+        i64,
+        super::wire::PresentedAction,
+        Option<String>,
+    ) -> LocalBoxFuture<'static, super::host::PresentedOpenOutcome>,
+>;
 pub type ReloadPresentedHost = Rc<dyn Fn(&mut Window, &mut App)>;
 pub type RenderFileActions =
     Rc<dyn Fn(super::review::FileActionOwner, &mut Window, &mut App) -> AnyElement>;
@@ -62,10 +79,12 @@ impl Render for TextTooltip {
     }
 }
 
-pub use dsh_client_ui_primitives::units::u129a::{CodeFileType, FileType};
 use dsh_client_ui_primitives::units::u129a::{
-    FileTypeIcon, classify_file_type as classify_primitive_file_type,
+    ButtonKind, ButtonSize, FileTypeIcon, button,
+    classify_file_type as classify_primitive_file_type,
+    geometry::{POINTER_GRACE_MS, PREVIEW_FADE_MS},
 };
+pub use dsh_client_ui_primitives::units::u129a::{CodeFileType, FileType};
 
 /// Exact path classification of the oracle `FileTypeIcon`: detailed code
 /// filename/prefix/suffix/extension rules precede the traditional document
@@ -140,6 +159,8 @@ pub struct ChangedFilesCard {
     preview_index: Option<usize>,
     preview_generation: u64,
     close_generation: u64,
+    fade_generation: u64,
+    preview_closing: bool,
     preview_inside: bool,
     preview_entity: Option<Entity<FileDiffView>>,
     preview_entity_index: Option<usize>,
@@ -169,6 +190,8 @@ impl ChangedFilesCard {
             preview_index: None,
             preview_generation: 0,
             close_generation: 0,
+            fade_generation: 0,
+            preview_closing: false,
             preview_inside: false,
             preview_entity: None,
             preview_entity_index: None,
@@ -188,16 +211,28 @@ impl ChangedFilesCard {
             .clone()
     }
 
+    fn cancel_close(&mut self) {
+        self.close_generation = self.close_generation.wrapping_add(1);
+        self.fade_generation = self.fade_generation.wrapping_add(1);
+        self.preview_closing = false;
+    }
+
     fn arm_preview(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.cancel_close();
+        if self.preview_index == Some(index) {
+            cx.notify();
+            return;
+        }
         self.preview_generation = self.preview_generation.wrapping_add(1);
         let generation = self.preview_generation;
         let load = self.load_diff.clone();
         let seq = self.seq;
         cx.spawn(async move |this, cx| {
-            Timer::after(Duration::from_millis(500)).await;
+            Timer::after(Duration::from_millis(PREVIEW_OPEN_DELAY_MS)).await;
             let _ = this.update(cx, |card, cx| {
                 if card.preview_generation == generation {
                     card.preview_index = Some(index);
+                    card.preview_closing = false;
                     load(seq, index);
                     cx.notify();
                 }
@@ -206,23 +241,39 @@ impl ChangedFilesCard {
         .detach();
     }
 
+    /// Begin the variant-aware close: the preview remains mounted for its
+    /// 100ms opacity fade, exactly as the oracle HoverCard does.
     fn cancel_preview(&mut self, cx: &mut Context<Self>) {
         self.preview_generation = self.preview_generation.wrapping_add(1);
         self.close_generation = self.close_generation.wrapping_add(1);
         self.preview_inside = false;
-        if self.preview_index.take().is_some() {
+        if self.preview_index.is_some() && !self.preview_closing {
+            self.preview_closing = true;
+            self.fade_generation = self.fade_generation.wrapping_add(1);
+            let generation = self.fade_generation;
+            cx.spawn(async move |this, cx| {
+                Timer::after(Duration::from_millis(PREVIEW_FADE_MS)).await;
+                let _ = this.update(cx, |card, cx| {
+                    if card.fade_generation == generation && card.preview_closing {
+                        card.preview_index = None;
+                        card.preview_closing = false;
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
             cx.notify();
         }
     }
 
-    /// The oracle closes on pointer leave only after a 100 ms grace period, so
-    /// the short gap between a row/header and the absolutely positioned card
-    /// does not make the preview unreachable.
+    /// The oracle closes on pointer leave only after the shared 200ms pointer
+    /// grace, so the 8px gap between a row/header and the absolutely positioned
+    /// card does not make the preview unreachable.
     fn schedule_close_preview(&mut self, cx: &mut Context<Self>) {
         self.close_generation = self.close_generation.wrapping_add(1);
         let generation = self.close_generation;
         cx.spawn(async move |this, cx| {
-            Timer::after(Duration::from_millis(100)).await;
+            Timer::after(Duration::from_millis(POINTER_GRACE_MS)).await;
             let _ = this.update(cx, |card, cx| {
                 if card.close_generation == generation && !card.preview_inside {
                     card.cancel_preview(cx);
@@ -234,7 +285,7 @@ impl ChangedFilesCard {
 
     fn retain_preview(&mut self) {
         self.preview_inside = true;
-        self.close_generation = self.close_generation.wrapping_add(1);
+        self.cancel_close();
     }
 
     fn leave_preview(&mut self, cx: &mut Context<Self>) {
@@ -364,13 +415,19 @@ impl Render for ChangedFilesCard {
                     ),
             )
             .on_click(move |_, window, cx| open_review(0, window, cx))
-            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    this.cancel_preview(cx);
+                    return;
+                }
                 if matches!(event.keystroke.key.as_str(), "enter" | "space") {
                     window.prevent_default();
                     cx.stop_propagation();
                     key_open_review(0, window, cx);
                 }
-            });
+            }));
         let single_header = single.is_some();
         header = header.on_hover(cx.listener(move |this, over: &bool, window, cx| {
             this.set_header_hovered(*over, cx);
@@ -444,13 +501,19 @@ impl Render for ChangedFilesCard {
                         )
                         .child(file_counts(file, locale, cx))
                         .on_click(move |_, window, cx| open_review(index, window, cx))
-                        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                        .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                            if event.keystroke.key == "escape" {
+                                window.prevent_default();
+                                cx.stop_propagation();
+                                this.cancel_preview(cx);
+                                return;
+                            }
                             if matches!(event.keystroke.key.as_str(), "enter" | "space") {
                                 window.prevent_default();
                                 cx.stop_propagation();
                                 key_open_review(index, window, cx);
                             }
-                        })
+                        }))
                         .on_hover(cx.listener(move |this, over: &bool, _, cx| {
                             if *over {
                                 this.preview_inside = false;
@@ -548,7 +611,11 @@ impl Render for ChangedFilesCard {
                 .absolute()
                 .left(px(24.0))
                 .right(px(24.0))
-                .top(px(68.0))
+                .top(px(if single.is_some() {
+                    68.0
+                } else {
+                    60.0 + (index as f32 + 1.0) * 24.0 + 8.0
+                }))
                 .max_h(px(420.0))
                 .overflow_hidden()
                 .rounded(px(16.0))
@@ -588,6 +655,14 @@ impl Render for ChangedFilesCard {
                     this.leave_preview(cx);
                 }
             }));
+            let closing = self.preview_closing;
+            let base_id: ElementId = ("changed-file-preview", index).into();
+            let animation_id: ElementId = (base_id, if closing { "close" } else { "open" }).into();
+            let preview = preview.with_animation(
+                animation_id,
+                Animation::new(Duration::from_millis(PREVIEW_FADE_MS)),
+                move |preview, delta| preview.opacity(if closing { 1.0 - delta } else { delta }),
+            );
             card =
                 card.child(crate::units::u167a::foundation::gpui::deferred(preview).priority(20));
         }
@@ -640,6 +715,7 @@ pub struct DeliveredFilesCard {
     focus_handles: std::collections::HashMap<(i64, i64), FocusHandle>,
     toggle_focus: Option<FocusHandle>,
     open_preview: OpenPreview,
+    open_presented: OpenPresented,
     reload_host: Option<ReloadPresentedHost>,
     render_actions: Option<RenderFileActions>,
     context_menu: Option<OpenFileContextMenu>,
@@ -654,6 +730,7 @@ impl DeliveredFilesCard {
         phases: std::collections::HashMap<String, PresentedOpenPhase>,
         locale: Locale,
         open_preview: OpenPreview,
+        open_presented: OpenPresented,
         render_actions: Option<RenderFileActions>,
     ) -> Self {
         Self {
@@ -669,6 +746,7 @@ impl DeliveredFilesCard {
             focus_handles: std::collections::HashMap::new(),
             toggle_focus: None,
             open_preview,
+            open_presented,
             reload_host: None,
             render_actions,
             context_menu: None,
@@ -737,22 +815,16 @@ impl Render for DeliveredFilesCard {
                     .text_color(p.alias_label_secondary)
                     .child(locales::message(locale, "presented.hostError"))
                     .when_some(self.reload_host.clone(), |row, reload| {
-                        row.child(
-                            div()
-                                .id("presented-host-retry")
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .h(px(28.0))
-                                .px(px(10.0))
-                                .rounded(px(8.0))
-                                .text_size(px(12.0))
-                                .line_height(px(18.0))
-                                .cursor_pointer()
-                                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
-                                .child(locales::message(locale, "presented.retry"))
-                                .on_click(move |_, window, cx| reload(window, cx)),
-                        )
+                        row.child(button(
+                            "presented-host-retry",
+                            ButtonKind::Ghost,
+                            ButtonSize::Small,
+                            locales::message(locale, "presented.retry"),
+                            Some(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                                reload(window, cx)
+                            }),
+                            cx,
+                        ))
                     }),
             );
         } else if matches!(&self.host, PresentedHostState::Host(host) if !host.available) {
@@ -828,6 +900,10 @@ impl Render for DeliveredFilesCard {
                 )
             );
             let actions_el = self.render_actions.as_ref().map(|render_actions| {
+                let open_presented = self.open_presented.clone();
+                let session_id = self.session_id.clone();
+                let seq = file.seq;
+                let index = file.index;
                 let owner = super::review::FileActionOwner {
                     action_url: url,
                     available: matches!(&self.host, PresentedHostState::Host(host) if host.available),
@@ -835,6 +911,15 @@ impl Render for DeliveredFilesCard {
                         phase,
                         Some(PresentedOpenPhase::Opening | PresentedOpenPhase::Revealing)
                     ),
+                    on_action: Rc::new(move |action, application| {
+                        open_presented(
+                            session_id.clone(),
+                            seq,
+                            index,
+                            action,
+                            application,
+                        )
+                    }),
                 };
                 render_actions(owner, _window, cx)
             });
