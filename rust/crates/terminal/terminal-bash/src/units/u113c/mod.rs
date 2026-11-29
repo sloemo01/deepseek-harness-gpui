@@ -411,11 +411,24 @@ pub struct TextSnapshot {
     pub truncated: bool,
 }
 
+struct TextChunk {
+    text: String,
+    /// UTF-8 byte offset of the first retained scalar; always on a char boundary.
+    start: usize,
+}
+
 /// Bounded scrollback retaining a suffix by both bytes and logical lines.
 /// Eviction is UTF-8-boundary-safe; the truncation bit is sticky for snapshot
 /// reads and is consumed by per-send reads.
+///
+/// Memory ownership is deliberately amortized rather than merely asymptotically
+/// correct: retained text lives in bounded chunks, eviction advances an offset
+/// instead of copying the remaining suffix for every discarded scalar, and a
+/// half-consumed head is compacted once so its allocation cannot retain more
+/// than twice the live bytes in that chunk. The configured byte bound applies
+/// to retained content; assembling a read snapshot is transient output work.
 pub struct BoundedTextBuffer {
-    chunks: VecDeque<String>,
+    chunks: VecDeque<TextChunk>,
     bytes: usize,
     newlines: usize,
     max_bytes: usize,
@@ -446,41 +459,79 @@ impl BoundedTextBuffer {
         if text.is_empty() {
             return;
         }
+        // Rust owns retained text, unlike the oracle's immutable JS strings. Never copy an
+        // oversized input only to discard its prefix: scalars outside the byte suffix can
+        // never survive retention, so slicing before ownership preserves semantics while
+        // keeping transient retained-copy growth bounded by `max_bytes`.
+        let chunk_start = utf8_tail_start(text, self.max_bytes);
+        let text = &text[chunk_start..];
+        if chunk_start != 0 {
+            self.dropped = true;
+        }
+        if text.is_empty() {
+            // The newest scalar is larger than the complete byte cap. A contiguous suffix
+            // cannot skip it, so even previously retained text is unreachable.
+            self.chunks.clear();
+            self.bytes = 0;
+            self.newlines = 0;
+            return;
+        }
         self.bytes += text.len();
         self.newlines += text.bytes().filter(|byte| *byte == b'\n').count();
-        let chunk_count = self.chunks.len();
-        if let Some(tail) = self.chunks.back_mut() {
-            if chunk_count > 1 && tail.len() + text.len() <= COALESCED_CHUNK_UNITS {
-                tail.push_str(text);
-            } else {
-                self.chunks.push_back(text.to_owned());
-            }
+        let coalesce = self.chunks.len() > 1
+            && self
+                .chunks
+                .back()
+                .is_some_and(|tail| tail.text.len() + text.len() <= COALESCED_CHUNK_UNITS);
+        if coalesce {
+            // The head never grows, so eviction never rescans or mutates a growing prefix.
+            self.chunks
+                .back_mut()
+                .expect("coalescing requires a tail")
+                .text
+                .push_str(text);
         } else {
-            self.chunks.push_back(text.to_owned());
+            self.chunks.push_back(TextChunk {
+                text: text.to_owned(),
+                start: 0,
+            });
         }
         while self.bytes > self.max_bytes || self.max_lines.is_some_and(|max| self.newlines >= max)
         {
-            let Some(front) = self.chunks.front() else {
+            let Some(front) = self.chunks.front_mut() else {
                 break;
             };
-            let first = front.chars().next().unwrap();
-            let remove = first.len_utf8();
+            let first = front.text[front.start..]
+                .chars()
+                .next()
+                .expect("nonempty chunks always retain a scalar");
             if first == '\n' {
                 self.newlines = self.newlines.saturating_sub(1);
             }
-            self.bytes = self.bytes.saturating_sub(remove);
+            self.bytes = self.bytes.saturating_sub(first.len_utf8());
+            front.start += first.len_utf8();
             self.dropped = true;
-            let mut front = self.chunks.pop_front().unwrap();
-            front = front.chars().skip(1).collect();
-            if !front.is_empty() {
-                self.chunks.push_front(front);
+            if front.start == front.text.len() {
+                self.chunks.pop_front();
+            }
+        }
+        if let Some(front) = self.chunks.front_mut() {
+            if front.start >= front.text.len() / 2 {
+                // Copying only after at least half of the head is discarded keeps compaction
+                // amortized while releasing the evicted prefix's allocation capacity.
+                front.text = front.text[front.start..].to_owned();
+                front.start = 0;
             }
         }
     }
 
     pub fn snapshot(&self) -> TextSnapshot {
+        let mut text = String::with_capacity(self.bytes);
+        for chunk in &self.chunks {
+            text.push_str(&chunk.text[chunk.start..]);
+        }
         TextSnapshot {
-            text: self.chunks.iter().cloned().collect(),
+            text,
             truncated: self.dropped,
         }
     }
@@ -495,6 +546,14 @@ impl BoundedTextBuffer {
     }
 }
 
+fn utf8_tail_start(text: &str, max_bytes: usize) -> usize {
+    let mut start = text.len().saturating_sub(max_bytes);
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    start
+}
+
 pub fn utf8_tail(text: &str, max_bytes: usize) -> TextSnapshot {
     if text.len() <= max_bytes {
         return TextSnapshot {
@@ -502,10 +561,7 @@ pub fn utf8_tail(text: &str, max_bytes: usize) -> TextSnapshot {
             truncated: false,
         };
     }
-    let mut start = text.len().saturating_sub(max_bytes);
-    while !text.is_char_boundary(start) {
-        start += 1;
-    }
+    let start = utf8_tail_start(text, max_bytes);
     TextSnapshot {
         text: text[start..].into(),
         truncated: true,
@@ -683,7 +739,109 @@ mod tests {
         buffer.append("éxy");
         let snapshot = buffer.snapshot();
         assert!(snapshot.truncated);
-        assert!(snapshot.text.len() <= 3);
+        assert_eq!(snapshot.text, "xy");
+    }
+
+    fn reference_tail(text: &str, max_bytes: usize) -> (String, bool) {
+        if text.len() <= max_bytes {
+            return (text.to_owned(), false);
+        }
+        let mut start = text.len().saturating_sub(max_bytes);
+        while !text.is_char_boundary(start) {
+            start += 1;
+        }
+        (text[start..].to_owned(), true)
+    }
+
+    fn reference_append(
+        retained: &mut String,
+        truncated: &mut bool,
+        chunk: &str,
+        max_bytes: usize,
+        max_lines: Option<usize>,
+    ) {
+        retained.push_str(chunk);
+        if let Some(max_lines) = max_lines {
+            let lines: Vec<&str> = retained.split('\n').collect();
+            if lines.len() > max_lines {
+                *retained = lines[lines.len() - max_lines..].join("\n");
+                *truncated = true;
+            }
+        }
+        let (text, byte_truncated) = reference_tail(retained, max_bytes);
+        *retained = text;
+        *truncated |= byte_truncated;
+    }
+
+    #[test]
+    fn bounded_buffer_matches_eager_reference_across_coalescing_rollovers() {
+        for (max_bytes, max_lines) in [(1, Some(1)), (17, Some(3)), (4099, Some(7)), (5000, None)] {
+            let mut buffer = BoundedTextBuffer::new(max_bytes, max_lines);
+            let mut retained = String::new();
+            let mut truncated = false;
+            let alphabet = [
+                "a",
+                "bc",
+                "\n",
+                "\n\n",
+                "界",
+                "😀",
+                "éz",
+                "long line\nend\n",
+            ];
+            let mut state = 0x12345678u32;
+            for index in 0..240 {
+                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let chunk = alphabet[(state as usize) % alphabet.len()];
+                buffer.append(chunk);
+                reference_append(&mut retained, &mut truncated, chunk, max_bytes, max_lines);
+                assert_eq!(
+                    buffer.snapshot(),
+                    TextSnapshot {
+                        text: retained.clone(),
+                        truncated,
+                    },
+                    "chunk {index} with bounds {max_bytes}/{max_lines:?}"
+                );
+                if index % 11 == 0 {
+                    assert_eq!(
+                        buffer.consume(),
+                        TextSnapshot {
+                            text: retained.clone(),
+                            truncated,
+                        }
+                    );
+                    retained.clear();
+                    truncated = false;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bounded_buffer_counts_trailing_empty_lines_and_compacts_large_heads() {
+        let mut buffer = BoundedTextBuffer::new(4097, Some(3));
+        buffer.append("a\nb\n");
+        assert_eq!(buffer.snapshot().text, "a\nb\n");
+        buffer.append("\n");
+        assert_eq!(
+            buffer.snapshot(),
+            TextSnapshot {
+                text: "b\n\n".into(),
+                truncated: true,
+            }
+        );
+
+        let mut compacted = BoundedTextBuffer::new(4097, None);
+        compacted.append(&"x".repeat(4096));
+        compacted.append("é");
+        assert_eq!(compacted.snapshot().text.len(), 4097);
+        assert!(compacted.snapshot().truncated);
+        compacted.append("yz");
+        assert_eq!(
+            compacted.snapshot().text,
+            format!("{}éyz", "x".repeat(4093))
+        );
     }
 
     #[test]

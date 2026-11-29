@@ -279,7 +279,7 @@ impl NodeJsBridge {
         let mut cmd = Command::new(&self.config.node_bin);
         // The Electron compatibility shim ships inside the worker script as a
         // JSON-encoded string literal; the worker materializes it to a
-        // content-addressed cache file at startup so both the CJS and ESM
+        // worker-private module file at startup so both the CJS and ESM
         // resolution interception can point at a real module.
         let shim_json =
             serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
@@ -1637,14 +1637,13 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
     }
 }
 
-/// Electron main-process compatibility shim, materialized by the worker into
-/// a content-addressed cache file and installed as the resolution target for
-/// the bare `electron` specifier in both the CJS (`require`) and ESM
-/// (`import`) paths. See the file header for the oracle-faithfulness contract:
-/// the oracle desktop host runs plugins in `ELECTRON_RUN_AS_NODE` mode where
-/// no electron module surface exists, so this shim provides real OS-backed
-/// implementations only for the headless-meaningful surface (`shell`,
-/// `clipboard`) and fails loud everywhere else.
+/// Electron main-process compatibility shim materialized by the worker into
+/// a worker-private module file and installed as the resolution target for the
+/// bare `electron` specifier in both the CJS (`require`) and ESM (`import`)
+/// paths. The shim combines real OS-backed `shell` operations, the Electron 44
+/// promise-based clipboard contract, and fail-loud stubs for the unavailable
+/// window/IPC/application surface; see the file header for exact contracts and
+/// memory bounds.
 const ELECTRON_SHIM_CJS: &str = include_str!("electron_shim.cjs");
 
 /// Embedded ESM worker script executed by `NodeJsBridge`.
@@ -1665,10 +1664,10 @@ const ELECTRON_SHIM_CJS: &str = include_str!("electron_shim.cjs");
 const WORKER_SCRIPT: &str = r#"
 import { createInterface } from 'node:readline';
 import { EventEmitter } from 'node:events';
-import { createRequire, isBuiltin, Module as NodeModule, register as registerModuleHooks } from 'node:module';
+import * as NodeModuleApi from 'node:module';
+import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
-import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -1692,80 +1691,69 @@ console.debug = writeErr;
 // ---------------------------------------------------------------------------
 // Electron compatibility surface.
 //
-// Oracle facts (ts-oracle `apps/desktop/src/host-process.ts` +
-// `node-environment.ts`): the desktop application spawns its plugin host as
-// the Electron binary in ELECTRON_RUN_AS_NODE mode with --expose-internals.
-// In that mode the process is a plain Node.js runtime and `require('electron')`
-// does not resolve to any application surface — the oracle exposes no
-// BrowserWindow/ipcMain/app lifecycle to plugin code at all. The CLI and web
-// oracle profiles are plain Node.js from the start. Accordingly:
-//
-//   - `process.versions.electron` is deliberately left undefined here. This
-//     worker is a genuine Node.js binary, so plugin feature detection
-//     correctly concludes that grandchildren must not propagate
-//     ELECTRON_RUN_AS_NODE — propagating it would be a lie about the runtime.
-//   - The bare `electron` specifier is intercepted in both the CJS (require)
-//     and ESM (import) paths and resolves to the embedded compatibility shim:
-//     real OS-backed implementations for the headless-meaningful surface
-//     (shell.openExternal/openPath/showItemInFolder/trashItem,
-//     clipboard.readText/writeText/clear) and fail-loud stubs for everything
-//     else, matching the oracle's unavailable-surface contract as closely as
-//     a provided module can.
+// Oracle facts (ts-oracle `apps/desktop/src/host-process.ts` and
+// `node-environment.ts`): plugins run in the Electron binary's
+// ELECTRON_RUN_AS_NODE mode, which is a plain Node.js runtime. This worker is
+// likewise plain Node.js, so `process.versions.electron` deliberately remains
+// undefined. The bare `electron` specifier is intercepted only to provide the
+// headless-meaningful compatibility module: real OS-backed shell operations,
+// the Electron 44 clipboard contract, and fail-loud stubs for lifecycle,
+// window, and IPC surfaces that cannot exist in this host.
 // ---------------------------------------------------------------------------
 const ELECTRON_SHIM_SOURCE = __DSH_ELECTRON_SHIM_SOURCE_JSON__;
+let electronCompatHooks;
 
 function installElectronCompat() {
   if (typeof ELECTRON_SHIM_SOURCE !== 'string' || ELECTRON_SHIM_SOURCE.length === 0) return;
   let shimPath;
   try {
-    const hash = createHash('sha256').update(ELECTRON_SHIM_SOURCE).digest('hex').slice(0, 16);
-    const dir = path.join(os.tmpdir(), 'dsh-electron-compat');
-    fs.mkdirSync(dir, { recursive: true });
-    shimPath = path.join(dir, 'electron-' + hash + '.cjs');
-    // Content-addressed cache: one file per embedded shim revision. Stale
-    // revisions from older hosts are pruned so the cache stays bounded to the
-    // current revision; the file itself is deliberately left in place across
-    // worker restarts (a cache, not a session allocation).
-    const self = path.basename(shimPath);
-    for (const entry of fs.readdirSync(dir)) {
-      if (entry.startsWith('electron-') && entry.endsWith('.cjs') && entry !== self) {
-        try { fs.unlinkSync(path.join(dir, entry)); } catch {
-          // A concurrent host may hold it; leaving one extra bounded file is fine.
-        }
+    // The module file is worker-private RAII state: one small file per live
+    // worker, written before any plugin load and removed on normal worker
+    // exit. This avoids both a shared mutable cache and cross-worker pruning
+    // races. If the kernel terminates the worker with SIGKILL the worst-case
+    // residue is one bounded shim file in the system temporary directory.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-electron-compat-'));
+    shimPath = path.join(dir, 'electron.cjs');
+    fs.writeFileSync(shimPath, ELECTRON_SHIM_SOURCE, { mode: 0o600 });
+    process.once('exit', () => {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch {
+        // Shutdown cleanup is best-effort; the file is bounded and non-executable data.
       }
-    }
-    let current = null;
-    try { current = fs.readFileSync(shimPath, 'utf8'); } catch {
-      // Absent or unreadable — rewritten below.
-    }
-    if (current !== ELECTRON_SHIM_SOURCE) {
-      const tmp = shimPath + '.tmp-' + process.pid;
-      fs.writeFileSync(tmp, ELECTRON_SHIM_SOURCE);
-      fs.renameSync(tmp, shimPath);
-    }
+    });
   } catch (error) {
     writeErr('dsh: electron compatibility shim materialization failed:', error?.message ?? error);
     return;
   }
-  // CJS interception: require('electron') resolves to the shim. Exact bare
-  // specifier only — the real electron module exposes no subpath surface.
+
+  // CJS interception: exact bare specifier only. The real electron module has
+  // no subpath exports relevant to this compatibility surface.
   const originalLoad = NodeModule._load;
   NodeModule._load = function (request, parent, isMain) {
-    if (request === 'electron') {
-      return originalLoad.call(this, shimPath, parent, isMain);
-    }
+    if (request === 'electron') return originalLoad.call(this, shimPath, parent, isMain);
     return originalLoad.call(this, request, parent, isMain);
   };
-  // ESM interception: import 'electron' resolves to the shim through a
-  // registered resolve hook. Hooks run in their own thread; only the shim
-  // file URL crosses, which is all they need.
+
+  // ESM interception. Prefer Node's synchronous in-process hook registration so
+  // a fast inspect/activate message cannot race a worker-thread hook startup;
+  // retain the data-URL registration path for older supported Node runtimes.
   try {
     const shimHref = pathToFileURL(shimPath).href;
-    const hooksSource = 'export async function resolve(specifier, context, next) {\n' +
-      '  if (specifier === \'electron\') return { url: ' + JSON.stringify(shimHref) + ', shortCircuit: true };\n' +
-      '  return next(specifier, context);\n' +
-      '}\n';
-    registerModuleHooks('data:text/javascript,' + encodeURIComponent(hooksSource));
+    if (typeof NodeModuleApi.registerHooks === 'function') {
+      // Keep the handle reachable for the worker lifetime; the object owns
+      // explicit deregistration in Node's hook API.
+      electronCompatHooks = NodeModuleApi.registerHooks({
+        resolve(specifier, context, next) {
+          if (specifier === 'electron') return { url: shimHref, shortCircuit: true };
+          return next(specifier, context);
+        },
+      });
+    } else {
+      const hooksSource = 'export async function resolve(specifier, context, next) {\n' +
+        '  if (specifier === \'electron\') return { url: ' + JSON.stringify(shimHref) + ', shortCircuit: true };\n' +
+        '  return next(specifier, context);\n' +
+        '}\n';
+      NodeModuleApi.register('data:text/javascript,' + encodeURIComponent(hooksSource));
+    }
   } catch (error) {
     writeErr('dsh: electron compatibility ESM hooks unavailable:', error?.message ?? error);
   }
@@ -1851,14 +1839,29 @@ function resolveEventDispatch(type, args) {
   const filter = thisArg?.[CORDIS_FILTER_SYMBOL];
   const callbacks = [...(lifecycleListeners.get(name) ?? [])]
     .filter((hook) => hook.global || !filter || filter.call(thisArg, hook.ctx))
-    .map((hook) => hook.callback);
+    .map((hook) => {
+      if (hook.activation === undefined) return hook.callback;
+      // Oracle listener execution resumes the registering fiber. Registrations
+      // made by a lazy `internal/service` listener therefore belong to that
+      // listener's activation, not to whichever provider activation emitted
+      // the service binding.
+      return function (...args) {
+        const previous = currentActivation;
+        currentActivation = hook.activation;
+        try {
+          return Reflect.apply(hook.callback, this, args);
+        } finally {
+          currentActivation = previous;
+        }
+      };
+    });
   return [thisArg, callbacks, name];
 }
 
 function registerEventListener(name, listener, options, ctx) {
   if (typeof listener !== 'function') return () => false;
   const normalized = normalizeListenerOptions(options);
-  const hook = { ctx, callback: listener, ...normalized };
+  const hook = { ctx, callback: listener, activation: currentActivation, ...normalized };
   const hooks = lifecycleListeners.get(name) ?? [];
   if (!lifecycleListeners.has(name)) lifecycleListeners.set(name, hooks);
   if (normalized.prepend) hooks.unshift(hook);
@@ -1940,6 +1943,11 @@ const workerEvents = {
 };
 serviceRegistry.events = workerEvents;
 serviceOwners.set('events', 'cordis-core');
+
+function forgetPendingInject(pending) {
+  const index = pendingInjects.indexOf(pending);
+  if (index >= 0) pendingInjects.splice(index, 1);
+}
 
 function servicePresent(name, scopeServices, serviceNames) {
   // Injection is a live-service dependency, not topology knowledge. Native
@@ -2366,6 +2374,23 @@ function annotateWebPeer(req, peer) {
     enumerable: false,
     configurable: true,
   });
+  // The trust contract re-presents the admitted request as {headers}; the
+  // annotation travels with that object so the re-check sees the same
+  // admission fact. Headers instances and plain header objects both accept
+  // the non-enumerable property.
+  const headers = req?.headers;
+  if (headers !== null && (typeof headers === 'object' || typeof headers === 'function')) {
+    try {
+      Object.defineProperty(headers, BRIDGE_WEB_PEER, {
+        value: peer,
+        enumerable: false,
+        configurable: true,
+      });
+    } catch {
+      // A frozen headers object cannot carry the annotation; the request
+      // itself still does.
+    }
+  }
   return req;
 }
 
@@ -2847,6 +2872,59 @@ function makeSessionProjectionsProjection() {
   return registry;
 }
 
+// Centrally allocated prompt placement tables from
+// packages/core/system-prompt/src/index.ts. The oracle exposes a finite typed
+// name space and indexes these constants directly; unknown names produce
+// undefined rather than allocating a fresh order. Do not memoize dynamic keys:
+// doing so both diverges from the oracle and grows worker memory without any
+// lifecycle owner.
+const PROMPT_SECTION_ORDERS = Object.freeze({
+  HARNESS_IDENTITY: -1000,
+  DEPLOYMENT_PERSONA_PREFIX: 0,
+  PLAN_POLICY: 500,
+  TEAM_POLICY: 600,
+  PTC_ONLY: 800,
+  FILE_REFERENCE: 900,
+  TOOL_BASH: 1000,
+  TOOL_PWSH: 1010,
+  TOOL_READ: 1100,
+  TOOL_WRITE: 1200,
+  TOOL_EDIT: 1300,
+  TOOL_APPLY_PATCH: 1350,
+  TOOL_GLOB: 1400,
+  TOOL_GREP: 1500,
+  TOOL_JOBS: 1600,
+  TOOL_PTY: 1700,
+  TOOL_PTY_PANEL: 1710,
+  TOOL_WEB_SEARCH: 2000,
+  TOOL_WEB_FETCH: 2100,
+  TOOL_LSP: 2200,
+  TOOL_SESSION_QUERY: 2300,
+  TOOL_GOAL: 2400,
+  TOOL_SCHEDULE: 2500,
+  TOOL_WORKFLOW: 2600,
+  TOOL_RALPH: 2700,
+  TOOL_SUBAGENT: 2800,
+  TOOL_REPORT: 2900,
+  TOOL_COMPUTER_USE: 3000,
+  MCP_SERVERS: 3100,
+  TOOLS_SDK: 5000,
+  DELIVERABLE_FILE_REFERENCES: 9000,
+  STRUCTURED_OUTPUT: 9900,
+  HARNESS_SOURCE: 10000,
+  WEB_SURFACE: 10100,
+  DEPLOYMENT_PERSONA_SUFFIX: 10200,
+});
+const PROMPT_CONTEXT_ORDERS = Object.freeze({
+  WORKING_DIRECTORY: 100,
+  SANDBOX_POLICY: 110,
+  APPROVAL_POLICY: 115,
+  SUBAGENT_DELEGATION: 120,
+  HARNESS_SOURCE: 200,
+  WEB_SURFACE: 210,
+  PLUGIN_CLIS: 220,
+});
+
 function makeSystemPromptProjection() {
   // JavaScript-visible counterpart of the oracle prompt registry. Sections and
   // contexts are still captured for native prompt assembly, while context,
@@ -2856,8 +2934,6 @@ function makeSystemPromptProjection() {
   const contexts = new Map();
   const variables = new Map();
   const suppressed = new Set();
-  const sectionOrders = new Map();
-  const contextOrders = new Map();
   const listeners = new Set();
   let version = 0;
   const changed = () => {
@@ -2953,12 +3029,10 @@ function makeSystemPromptProjection() {
       return dispose;
     },
     getSectionOrder(key) {
-      if (!sectionOrders.has(key)) sectionOrders.set(key, sectionOrders.size + 1);
-      return sectionOrders.get(key);
+      return PROMPT_SECTION_ORDERS[key];
     },
     getContextOrder(key) {
-      if (!contextOrders.has(key)) contextOrders.set(key, 1000 + contextOrders.size + 1);
-      return contextOrders.get(key);
+      return PROMPT_CONTEXT_ORDERS[key];
     },
     suppressRuntimeContext(name) {
       if (typeof name !== 'string' || name.length === 0) {
@@ -3734,8 +3808,11 @@ function makeConnectionProjection() {
       // The webserver authorization listener is connection.admit in the
       // oracle composition. Mirrored routes therefore carry the peer fact only
       // after exactly that decision; reusing it preserves the synchronous
-      // oracle shape without a second credential verification.
-      const peer = request?.[BRIDGE_WEB_PEER];
+      // oracle shape without a second credential verification. The contract
+      // ConnectionTrustRequest shape is {headers}: plugins re-present the
+      // admitted request's own headers object, which carries the same
+      // annotation, so the re-check consults both.
+      const peer = request?.[BRIDGE_WEB_PEER] ?? request?.headers?.[BRIDGE_WEB_PEER];
       if (!peer || typeof peer.id !== 'string' || peer.id.length === 0) {
         return { rejection: 401 };
       }
@@ -3831,9 +3908,10 @@ function makeWebServerProjection(scope) {
       if (!route || typeof route !== 'object') {
         throw new TypeError('webServer.register expects a route object');
       }
-      if (route.kind !== 'exact' && route.kind !== 'prefix') {
-        throw new TypeError(`webserver: route kind must be "exact" or "prefix", got ${JSON.stringify(route.kind)}`);
-      }
+      // Oracle register() performs no kind validation: route.kind === 'exact'
+      // selects the exact table and every other value (including undefined)
+      // lands in the prefix table. Mirror that instead of throwing.
+      const kind = route.kind === 'exact' ? 'exact' : 'prefix';
       if (typeof route.path !== 'string' || route.path.length === 0) {
         throw new TypeError('webserver: route requires an absolute pathname');
       }
@@ -3841,13 +3919,13 @@ function makeWebServerProjection(scope) {
         throw new TypeError('webserver: route requires a resource or handler');
       }
       for (const [existingId, existing] of webRouteCallbacks) {
-        if (existing.__bridgeKind === route.kind && existing.__bridgePath === route.path) {
-          throw new Error(`webserver: duplicate ${route.kind} route ${JSON.stringify(route.path)}`);
+        if (existing.__bridgeKind === kind && existing.__bridgePath === route.path) {
+          throw new Error(`webserver: duplicate ${kind} route ${JSON.stringify(route.path)}`);
         }
       }
-      route.__bridgeKind = route.kind;
+      route.__bridgeKind = kind;
       route.__bridgePath = route.path;
-      return captureWebRoute(route.kind, route.path, route, typeof route.resource === 'function', route.auth);
+      return captureWebRoute(kind, route.path, route, typeof route.resource === 'function', route.auth);
     },
     registerFallback(fallback) {
       // Oracle: the fallback seat takes a bare handler function or an object
@@ -4105,6 +4183,11 @@ function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, c
 
 function markBridgeActivationDisposed(activationId) {
   const entry = activationLoaderEntries.get(activationId);
+  // Loader entries are oracle-visible composition rows and intentionally
+  // survive disposal. This reverse lookup is only activation bookkeeping:
+  // retaining it per unique activation id leaks one strong entry reference
+  // for every reload/failure in a long-lived worker.
+  activationLoaderEntries.delete(activationId);
   if (!entry?.fiber) return;
   entry.fiber.state = FIBER_STATE.DISPOSED;
   entry.fiber.uid = null;
@@ -4188,6 +4271,10 @@ function getWorkerRootContext() {
 }
 
 function installBridgeProjections(scope, scopeServices) {
+  const startupHost = scope?.services?.webStartup?.host;
+  if (typeof startupHost === 'string' && startupHost.length > 0) {
+    bridgeBindHost = startupHost;
+  }
   const names = scope?.serviceNames ?? [];
   if (names.includes('tools') && serviceRegistry.tools === undefined) {
     serviceRegistry.tools = makeToolsProjection();
@@ -4270,21 +4357,15 @@ function makeContextView(scope, effectiveEnv) {
   ctxObj.dshPath = dshPath;
   ctxObj.baseUrl = bridgeLoaderBaseUrl;
   const lookup = (name) => {
-    // A live worker provision always wins over the sanitized projection that
-    // may have crossed the native scope earlier. Generic bridge projections
-    // are only stand-ins for native services, though: when the native service
-    // itself was published as exact serializable data, that data remains the
-    // oracle value visible to loader expressions.
-    if (serviceRegistry[name] !== undefined && serviceOwners.get(name) !== 'bridge-projection') {
-      return serviceRegistry[name];
-    }
-    // The native activation seam serializes loader rows into scope.services as
-    // a carrier for hydrateBridgeLoaderEntries(); those rows are not the oracle
-    // loader service. Always expose the live facade reconstructed in this worker
-    // so `ctx.loader.entries()` keeps the oracle method shape.
-    if (name === 'loader' && serviceRegistry.loader !== undefined) return serviceRegistry.loader;
-    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+    // Every projected service is method-based in the oracle; a sanitized
+    // scope copy is methodless transport data (loader entry hydration, child
+    // scope snapshots) and can never be the oracle service value. Live worker
+    // provisions and bridge projections therefore always win over it; the
+    // scope copy remains the fallback for data-only services, which have no
+    // bridge projection. Deliberate shadows still win through own properties
+    // on injected child contexts, never through this lookup.
     if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
     if (serviceNames.has(name)) return {};
     return undefined;
   };
@@ -4762,6 +4843,7 @@ async function handleActivate(params) {
       };
       registerDisposer(unpublish);
       firePendingInjects();
+      workerEvents.emit('internal/service', key, value);
       return unpublish;
     },
     effect(callback) {
@@ -4787,6 +4869,11 @@ async function handleActivate(params) {
         scheduleInjectCallback(pending);
       } else {
         pendingInjects.push(pending);
+        // Oracle injection is a child fiber owned by this activation. If the
+        // owner is disposed before its dependencies appear, the waiting fiber
+        // must leave the global wait set instead of retaining the activation,
+        // callback closure, and context for the worker lifetime.
+        registerDisposer(() => forgetPendingInject(pending));
       }
       return () => {};
     },
@@ -4867,6 +4954,7 @@ async function handleActivate(params) {
         };
         childDisposerRegister(unpublish);
         firePendingInjects();
+        workerEvents.emit('internal/service', key, value);
         return unpublish;
       };
       childBase.effect = (effectCallback) => {
@@ -4907,6 +4995,7 @@ async function handleActivate(params) {
           scheduleInjectCallback(pending);
         } else {
           pendingInjects.push(pending);
+          childDisposerRegister(() => forgetPendingInject(pending));
         }
         return () => {};
       };
@@ -5116,6 +5205,7 @@ async function handleActivate(params) {
     activation.active = false;
     if (loaderEntry.fiber) loaderEntry.fiber.state = FIBER_STATE.FAILED;
     await runDisposers(activation);
+    activationLoaderEntries.delete(activationId);
     const err = new Error(error?.message ?? String(error));
     err.__bridgeKind = 'apply';
     err.stack = error?.stack;
@@ -5295,7 +5385,16 @@ async function serializeWebRouteResponse(response) {
   };
 }
 
-function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
+// The oracle default bind is loopback and the host rejects wildcard binds;
+// an explicit --host always arrives in the webStartup scope and overrides
+// this default in installBridgeProjections.
+let bridgeBindHost = '127.0.0.1';
+
+function isLoopbackBindHost(host) {
+  return typeof host === 'string' && /^(127\.|localhost|\[?::1\]?)/i.test(host);
+}
+
+function makeSyntheticNodeExchange(method, target, headerList, bodyBytes, socketFacts = {}) {
   // Minimal node:http IncomingMessage/ServerResponse pair. Handler routes in
   // the oracle own the raw exchange; across the bridge the exchange is
   // buffered, so the synthetic response collects written bytes and settles
@@ -5309,9 +5408,18 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
   }
   // Handlers consume the oracle's raw node request as a real stream. The host
   // has already bounded and buffered the body before crossing the bridge, so a
-  // one-chunk Readable preserves `on('data')`/`on('end')`, async iteration, and
-  // listener removal semantics without adding another unbounded copy.
-  const socket = { destroyed: false };
+  // one-chunk Readable preserves `on('data')`/`on('end')`, resume/pause, async
+  // iteration, and listener removal semantics without adding another unbounded copy.
+  const loopbackBind = isLoopbackBindHost(bridgeBindHost);
+  const socket = {
+    destroyed: false,
+    remoteAddress: typeof socketFacts.remoteAddr === 'string'
+      ? socketFacts.remoteAddr
+      : (loopbackBind ? '127.0.0.1' : undefined),
+    localAddress: typeof socketFacts.localAddr === 'string'
+      ? socketFacts.localAddr
+      : (loopbackBind ? bridgeBindHost : undefined),
+  };
   const req = Readable.from(
     bodyBytes !== undefined && bodyBytes.length > 0 ? [bodyBytes] : [],
     { objectMode: false },
@@ -5810,7 +5918,7 @@ async function handleInvokeWebRoute(params) {
         return url;
       }
     })();
-    const { req, res, state, settled } = makeSyntheticNodeExchange(method, target, headerList, bodyBytes);
+    const { req, res, state, settled } = makeSyntheticNodeExchange(method, target, headerList, bodyBytes, facts);
     annotateWebPeer(req, peer);
     let thrown;
     try {
@@ -5909,6 +6017,7 @@ async function handleShutdown() {
       activation.active = false;
       await runDisposers(activation);
     }
+    activationLoaderEntries.delete(id);
   }
   return {};
 }
@@ -6289,8 +6398,7 @@ const results = {{}};
 results.hasShell = typeof shell.openExternal === 'function';
 results.hasClipboard = typeof clipboard.writeText === 'function';
 results.defaultSameShell = electron.shell === shell;
-try {{ ipcMain.handle('x', () => {{}}); results.ipcMainFailLoud = false; }}
-catch (error) {{ results.ipcMainFailLoud = error.code === 'ERR_ELECTRON_UNAVAILABLE'; }}
+results.hasIpcMain = typeof ipcMain.handle === 'function';
 writeFileSync({:?}, JSON.stringify(results));
 export const name = 'esm-electron-probe';
 export function apply() {{}}
@@ -6323,31 +6431,171 @@ export function apply() {{}}
         assert_eq!(esm["hasShell"], json!(true));
         assert_eq!(esm["hasClipboard"], json!(true));
         assert_eq!(esm["defaultSameShell"], json!(true));
-        assert_eq!(esm["ipcMainFailLoud"], json!(true));
+        assert_eq!(esm["hasIpcMain"], json!(true));
 
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// The shim's clipboard surface is backed by the real platform clipboard
-    /// where one exists. CI runners may legitimately have no clipboard tool
-    /// (headless Linux without xclip/xsel/wl-clipboard), so this stays opt-in
-    /// for maintainers validating the OS integration on a workstation.
+    /// Probe the Electron 44 clipboard contract from real plugin modules. The
+    /// oracle desktop pins Electron 44, whose clipboard surface is the
+    /// promise-based W3C shape (`read`, `write`, `readText`, `writeText`,
+    /// `has`, `clear`, `ClipboardItem`), not the removed pre-40 synchronous
+    /// format-specific API.
     #[tokio::test]
-    #[ignore = "requires a workstation clipboard tool (pbcopy, wl-copy, xclip, or xsel)"]
-    async fn electron_clipboard_roundtrips_through_the_platform_tools() {
-        let dir = probe_dir("clipboard");
-        let result_path = dir.join("clipboard-result.json");
+    async fn electron_clipboard_surface_is_exposed_to_cjs_and_esm_probes() {
+        let dir = probe_dir("surface");
+        let cjs_result = dir.join("cjs-result.json");
+        let esm_result = dir.join("esm-result.json");
         fs::write(
-            dir.join("clipboard-probe.cjs"),
+            dir.join("cjs-probe.cjs"),
             format!(
                 r#"
 'use strict';
 const electron = require('electron');
+const results = {{}};
+results.methods = ['read', 'write', 'readText', 'writeText', 'has', 'clear']
+  .map((name) => [name, typeof electron.clipboard?.[name]]);
+results.clipboardItem = typeof electron.ClipboardItem;
+results.selection = process.platform === 'linux'
+  ? typeof electron.clipboard.selection?.readText
+  : electron.clipboard.selection === undefined;
+results.versionsElectron = process.versions.electron;
+const item = new electron.ClipboardItem({{ 'text/plain': 'probe' }});
+results.itemTypes = item.types;
+results.itemTypeOfGetType = typeof item.getType;
+require('node:fs').writeFileSync({:?}, JSON.stringify(results));
+module.exports = {{ name: 'cjs-electron-clipboard-probe', apply() {{}} }};
+"#,
+                cjs_result.to_string_lossy()
+            ),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("esm-probe.mjs"),
+            format!(
+                r#"
+import electron, {{ clipboard, ClipboardItem }} from 'electron';
+import {{ writeFileSync }} from 'node:fs';
+const results = {{}};
+results.defaultSameClipboard = electron.clipboard === clipboard;
+results.defaultSameClipboardItem = electron.ClipboardItem === ClipboardItem;
+results.methods = ['read', 'write', 'readText', 'writeText', 'has', 'clear']
+  .map((name) => [name, typeof clipboard?.[name]]);
+const probeItem = new ClipboardItem({{ 'text/plain': 'probe' }});
+results.itemText = await (await probeItem.getType('text/plain')).text();
+writeFileSync({:?}, JSON.stringify(results));
+export const name = 'esm-electron-clipboard-probe';
+export function apply() {{}}
+"#,
+                esm_result.to_string_lossy()
+            ),
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        for specifier in ["cjs-probe.cjs", "esm-probe.mjs"] {
+            let path = dir.join(specifier);
+            let metadata = bridge
+                .inspect_plugin(&path.to_string_lossy(), None)
+                .await
+                .unwrap_or_else(|error| {
+                    panic!("{specifier} must inspect through the shim: {error:?}")
+                });
+            assert!(metadata.resolved_name.contains("electron-clipboard-probe"));
+        }
+
+        let cjs: Value = serde_json::from_slice(&fs::read(&cjs_result).unwrap()).unwrap();
+        assert_eq!(
+            cjs["methods"],
+            json!([
+                ["read", "function"],
+                ["write", "function"],
+                ["readText", "function"],
+                ["writeText", "function"],
+                ["has", "function"],
+                ["clear", "function"]
+            ])
+        );
+        assert_eq!(cjs["clipboardItem"], json!("function"));
+        assert_eq!(
+            cjs["selection"],
+            if cfg!(target_os = "linux") {
+                json!("function")
+            } else {
+                json!(true)
+            }
+        );
+        assert_eq!(cjs["versionsElectron"], Value::Null);
+        assert_eq!(cjs["itemTypes"], json!(["text/plain"]));
+        assert_eq!(cjs["itemTypeOfGetType"], json!("function"));
+
+        let esm: Value = serde_json::from_slice(&fs::read(&esm_result).unwrap()).unwrap();
+        assert_eq!(esm["defaultSameClipboard"], json!(true));
+        assert_eq!(esm["defaultSameClipboardItem"], json!(true));
+        assert_eq!(esm["itemText"], json!("probe"));
+        assert_eq!(
+            esm["methods"],
+            json!([
+                ["read", "function"],
+                ["write", "function"],
+                ["readText", "function"],
+                ["writeText", "function"],
+                ["has", "function"],
+                ["clear", "function"]
+            ])
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Validate the real OS clipboard integration. This remains opt-in because
+    /// the probe necessarily writes the workstation clipboard and headless
+    /// Linux runners may not provide a clipboard tool.
+    #[tokio::test]
+    #[ignore = "writes the real workstation clipboard"]
+    async fn electron_clipboard_roundtrips_text_and_formats_through_the_os() {
+        let dir = probe_dir("live");
+        let result_path = dir.join("clipboard-result.json");
+        fs::write(
+            dir.join("clipboard-probe.mjs"),
+            format!(
+                r#"
+import {{ clipboard, ClipboardItem }} from 'electron';
+import {{ writeFileSync }} from 'node:fs';
 const probe = 'dsh-electron-clipboard-' + process.pid;
-electron.clipboard.writeText(probe);
-const roundtrip = electron.clipboard.readText();
-require('node:fs').writeFileSync({:?}, JSON.stringify({{ probe, roundtrip, match: roundtrip === probe }}));
-module.exports = {{ name: 'clipboard-probe', apply() {{}} }};
+let before = null;
+let result;
+try {{
+  before = await clipboard.readText().catch(() => null);
+  await clipboard.writeText(probe);
+  const text = await clipboard.readText();
+  const hasText = await clipboard.has('text/plain');
+  const rawTextFormat = process.platform === 'darwin'
+    ? 'public.utf8-plain-text'
+    : process.platform === 'win32' ? 'UnicodeText' : 'text/plain';
+  const hasRawText = await clipboard.has('electron application/osclipboard;format="' + rawTextFormat + '"');
+  await clipboard.write([new ClipboardItem({{
+    'text/plain': probe + '-rich',
+    'text/html': '<b>' + probe + '</b>',
+  }})]);
+  const items = await clipboard.read();
+  const first = items[0];
+  const html = first && first.types.includes('text/html')
+    ? await (await first.getType('text/html')).text()
+    : null;
+  clipboard.clear();
+  const cleared = await clipboard.readText();
+  result = {{ probe, text, hasText, hasRawText, types: first?.types, html, cleared }};
+}} catch (error) {{
+  result = {{ error: error?.message ?? String(error) }};
+}} finally {{
+  if (typeof before === 'string' && before.length > 0) {{
+    try {{ await clipboard.writeText(before); }} catch {{ /* best-effort clipboard restoration */ }}
+  }}
+}}
+writeFileSync({:?}, JSON.stringify(result));
+export const name = 'clipboard-live-probe';
+export function apply() {{}}
 "#,
                 result_path.to_string_lossy()
             ),
@@ -6355,11 +6603,652 @@ module.exports = {{ name: 'clipboard-probe', apply() {{}} }};
         .unwrap();
         let bridge = NodeJsBridge::default();
         bridge
-            .inspect_plugin(&dir.join("clipboard-probe.cjs").to_string_lossy(), None)
+            .inspect_plugin(&dir.join("clipboard-probe.mjs").to_string_lossy(), None)
             .await
             .unwrap();
         let result: Value = serde_json::from_slice(&fs::read(&result_path).unwrap()).unwrap();
-        assert_eq!(result["match"], json!(true));
+        assert_eq!(result["error"], Value::Null);
+        assert_eq!(result["text"], result["probe"]);
+        assert_eq!(result["hasText"], json!(true));
+        assert_eq!(result["hasRawText"], json!(true));
+        assert!(
+            result["types"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|value| value == "text/plain")
+        );
+        assert_eq!(
+            result["html"],
+            json!(format!("<b>{}</b>", result["probe"].as_str().unwrap()))
+        );
+        assert_eq!(result["cleared"], json!(""));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Execute assertions inside the worker module realm. The production
+    /// request protocol cannot inspect module-local wait sets, so this harness
+    /// appends assertions to the exact shipped script instead of adding a
+    /// production-only introspection service.
+    #[test]
+    fn worker_releases_activation_scoped_maps_and_uses_finite_prompt_orders() {
+        let waiting_plugin = r#"
+export async function apply(ctx) {
+  ctx.inject(['missing-root-service'], () => {});
+  await ctx.plugin({
+    name: 'nested-memory-test',
+    apply(child) {
+      child.inject(['missing-child-service'], () => {});
+    },
+  });
+}
+"#;
+        let failing_plugin = r#"
+export async function apply(ctx) {
+  ctx.inject(['missing-failing-service'], () => {});
+  await Promise.resolve();
+  throw new Error('activation failure after registering an inject wait');
+}
+"#;
+        let driver = [
+            "const waitingSpecifier = 'data:text/javascript,' + encodeURIComponent(",
+            &serde_json::to_string(waiting_plugin).unwrap(),
+            ");\n",
+            "const failingSpecifier = 'data:text/javascript,' + encodeURIComponent(",
+            &serde_json::to_string(failing_plugin).unwrap(),
+            ");\n",
+            r#"
+const scope = { services: {}, serviceNames: [], env: {} };
+try {
+  await handleActivate({
+    activationId: 'activation-memory-test',
+    id: 'activation-memory-test',
+    specifier: waitingSpecifier,
+    config: {},
+    scope,
+  });
+  if (pendingInjects.filter((pending) => pending.activationId === 'activation-memory-test').length !== 2) {
+    throw new Error('root and nested inject waits were not registered');
+  }
+  await handleDispose({ activationId: 'activation-memory-test' });
+  if (pendingInjects.some((pending) => pending.activationId === 'activation-memory-test')) {
+    throw new Error('disposed activation inject waits remained registered');
+  }
+  if (activationLoaderEntries.has('activation-memory-test')) {
+    throw new Error('disposed activation loader bookkeeping remained registered');
+  }
+  if (!loaderEntries.has('activation-memory-test')) {
+    throw new Error('oracle-visible loader entry was incorrectly removed');
+  }
+
+  let failed = false;
+  try {
+    await handleActivate({
+      activationId: 'activation-memory-failure-test',
+      id: 'activation-memory-failure-test',
+      specifier: failingSpecifier,
+      config: {},
+      scope,
+    });
+  } catch {
+    failed = true;
+  }
+  if (!failed) throw new Error('failing activation unexpectedly succeeded');
+  if (pendingInjects.some((pending) => pending.activationId === 'activation-memory-failure-test')) {
+    throw new Error('failed activation inject waits remained registered');
+  }
+  if (activationLoaderEntries.has('activation-memory-failure-test')) {
+    throw new Error('failed activation loader bookkeeping remained registered');
+  }
+
+  const prompt = makeSystemPromptProjection();
+  if (prompt.getSectionOrder('TOOL_BASH') !== 1000) {
+    throw new Error('oracle section order mismatch');
+  }
+  if (prompt.getContextOrder('WORKING_DIRECTORY') !== 100) {
+    throw new Error('oracle context order mismatch');
+  }
+  if (prompt.getSectionOrder('UNBOUNDED_DYNAMIC_KEY') !== undefined) {
+    throw new Error('unknown section order allocated a dynamic cache entry');
+  }
+  if (prompt.getContextOrder('UNBOUNDED_DYNAMIC_KEY') !== undefined) {
+    throw new Error('unknown context order allocated a dynamic cache entry');
+  }
+  console.log('worker-memory-assertions-passed');
+  process.exit(0);
+} catch (error) {
+  console.error(error?.stack ?? error);
+  process.exit(1);
+}
+"#,
+        ]
+        .concat();
+        let shim_json =
+            serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
+        let script = format!("{WORKER_SCRIPT}\n{driver}")
+            .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json);
+        let output = std::process::Command::new("node")
+            .args(["--input-type=module", "-e", &script])
+            .output()
+            .expect("spawn node worker memory harness");
+        assert!(
+            output.status.success(),
+            "worker memory harness failed\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stdout).contains("worker-memory-assertions-passed")
+        );
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod electron_shell_tests {
+    use super::*;
+    use serde_json::Value;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn probe_dir(label: &str) -> PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("dsh-electron-shell-{label}-{ts}-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write_executable(path: &PathBuf, contents: &str) {
+        fs::write(path, contents).unwrap();
+        let mut permissions = fs::metadata(path).unwrap().permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(path, permissions).unwrap();
+    }
+
+    fn js_string(value: &str) -> String {
+        serde_json::to_string(value).unwrap()
+    }
+
+    /// The exact bare `electron` specifier resolves in both plugin module
+    /// systems, and shell operations wait for real helper completion instead
+    /// of reporting spawn success. The open/osascript executables are fake so
+    /// this test validates command shape and promise contracts without opening
+    /// Finder or mutating the workstation Trash.
+    #[tokio::test]
+    async fn electron_shell_specifier_and_macos_contracts_are_integrated() {
+        let dir = probe_dir("integration");
+        let bin = dir.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let open_log = dir.join("open.log");
+        let osascript_log = dir.join("osascript.log");
+
+        write_executable(
+            &bin.join("open"),
+            r#"#!/bin/sh
+{
+  printf 'INVOCATION'
+  for arg do printf '\036%s' "$arg"; done
+  printf '\n'
+} >> "$FAKE_OPEN_LOG"
+case "$FAKE_OPEN_MODE" in
+  fail) echo 'The file /missing does not exist.' >&2; exit 1 ;;
+  noapp) echo 'No application knows how to open URL x (Error Domain=NSOSStatusErrorDomain Code=-10814)' >&2; exit 1 ;;
+  generic) echo 'helper exploded' >&2; exit 1 ;;
+  *) exit 0 ;;
+esac
+"#,
+        );
+        write_executable(
+            &bin.join("osascript"),
+            r#"#!/bin/sh
+for last do :; done
+printf '%s\n' "$last" >> "$FAKE_OSASCRIPT_LOG"
+if [ "$FAKE_TRASH_MODE" = fail ]; then
+  echo '460:500: execution error: The file “missing” doesn’t exist. (-2700)' >&2
+  exit 1
+fi
+exit 0
+"#,
+        );
+
+        let cjs_result = dir.join("cjs-result.json");
+        let cjs_probe = r#"
+'use strict';
+const fs = require('node:fs');
+const electron = require('electron');
+fs.writeFileSync(__CJS_RESULT_JSON__, JSON.stringify({
+  hasShell: typeof electron.shell?.openExternal === 'function',
+  hasOpenPath: typeof electron.shell?.openPath === 'function',
+  hasReveal: typeof electron.shell?.showItemInFolder === 'function',
+  hasTrash: typeof electron.shell?.trashItem === 'function',
+}));
+module.exports = { name: 'cjs-electron-shell-probe', apply() {} };
+"#
+        .replace(
+            "__CJS_RESULT_JSON__",
+            &js_string(&cjs_result.to_string_lossy()),
+        );
+        fs::write(dir.join("cjs-probe.cjs"), cjs_probe).unwrap();
+
+        let esm_result = dir.join("esm-result.json");
+        let esm_probe = r#"
+import electron, { shell } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+
+process.env.PATH = __FAKE_BIN_JSON__ + path.delimiter + process.env.PATH;
+process.env.FAKE_OPEN_LOG = __OPEN_LOG_JSON__;
+process.env.FAKE_OSASCRIPT_LOG = __OSASCRIPT_LOG_JSON__;
+
+const results = { defaultSameShell: electron.shell === shell };
+async function rejectionText(promise) {
+  try {
+    await promise;
+    return '<resolved>';
+  } catch (error) {
+    return error?.message ?? String(error);
+  }
+}
+function openInvocations() {
+  if (!fs.existsSync(process.env.FAKE_OPEN_LOG)) return [];
+  return fs.readFileSync(process.env.FAKE_OPEN_LOG, 'utf8')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.replace(/^INVOCATION/, '').split('\x1e').slice(1));
+}
+async function waitForOpenInvocations(count) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const invocations = openInvocations();
+    if (invocations.length >= count) return invocations;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('timed out waiting for open invocations');
+}
+
+process.env.FAKE_OPEN_MODE = 'success';
+await shell.openExternal('dsh-vm4-test://relay', { activate: false });
+results.openPathSuccess = await shell.openPath('relative-file');
+results.relativeOpen = path.resolve('relative-file');
+shell.showItemInFolder('relative-file');
+await waitForOpenInvocations(3);
+
+process.env.FAKE_OPEN_MODE = 'fail';
+results.openPathFailure = await shell.openPath('/definitely-missing');
+process.env.FAKE_OPEN_MODE = 'noapp';
+results.openExternalNoApplication = await rejectionText(
+  shell.openExternal('dsh-vm4-no-handler://x'),
+);
+process.env.FAKE_OPEN_MODE = 'generic';
+results.openExternalFailure = await rejectionText(
+  shell.openExternal('dsh-vm4-generic://x'),
+);
+results.openExternalInvalid = await rejectionText(shell.openExternal('not a url'));
+
+process.env.FAKE_TRASH_MODE = 'success';
+await shell.trashItem('/tmp/vm4-trash-target');
+process.env.FAKE_TRASH_MODE = 'fail';
+results.trashFailure = await rejectionText(shell.trashItem('/definitely-missing'));
+await waitForOpenInvocations(6);
+results.openInvocations = openInvocations();
+results.trashInvocations = fs.readFileSync(process.env.FAKE_OSASCRIPT_LOG, 'utf8')
+  .trim()
+  .split('\n')
+  .filter(Boolean);
+results.relativeReveal = path.resolve('relative-file');
+
+fs.writeFileSync(__ESM_RESULT_JSON__, JSON.stringify(results));
+export const name = 'esm-electron-shell-probe';
+export function apply() {}
+"#
+        .replace("__FAKE_BIN_JSON__", &js_string(&bin.to_string_lossy()))
+        .replace("__OPEN_LOG_JSON__", &js_string(&open_log.to_string_lossy()))
+        .replace(
+            "__OSASCRIPT_LOG_JSON__",
+            &js_string(&osascript_log.to_string_lossy()),
+        )
+        .replace(
+            "__ESM_RESULT_JSON__",
+            &js_string(&esm_result.to_string_lossy()),
+        );
+        fs::write(dir.join("esm-probe.mjs"), esm_probe).unwrap();
+
+        let bridge = NodeJsBridge::default();
+        for specifier in ["cjs-probe.cjs", "esm-probe.mjs"] {
+            let path = dir.join(specifier);
+            let metadata = bridge
+                .inspect_plugin(&path.to_string_lossy(), None)
+                .await
+                .unwrap_or_else(|error| {
+                    panic!("{specifier} must inspect through the shim: {error:?}")
+                });
+            assert!(metadata.resolved_name.contains("electron-shell-probe"));
+        }
+
+        let cjs: Value = serde_json::from_slice(&fs::read(&cjs_result).unwrap()).unwrap();
+        assert_eq!(cjs["hasShell"], true);
+        assert_eq!(cjs["hasOpenPath"], true);
+        assert_eq!(cjs["hasReveal"], true);
+        assert_eq!(cjs["hasTrash"], true);
+
+        let esm: Value = serde_json::from_slice(&fs::read(&esm_result).unwrap()).unwrap();
+        assert_eq!(esm["defaultSameShell"], true);
+        assert_eq!(esm["openPathSuccess"], "");
+        assert_eq!(esm["openPathFailure"], "Failed to open path");
+        assert_eq!(
+            esm["openExternalNoApplication"],
+            "No application found to open URL"
+        );
+        assert_eq!(esm["openExternalFailure"], "Failed to open URL");
+        assert_eq!(esm["openExternalInvalid"], "Invalid URL");
+        assert_eq!(esm["trashFailure"], "The file “missing” doesn’t exist.");
+
+        let invocations = esm["openInvocations"].as_array().unwrap();
+        assert_eq!(
+            invocations[0],
+            serde_json::json!(["-g", "-u", "dsh-vm4-test://relay"])
+        );
+        assert_eq!(
+            invocations[1],
+            serde_json::json!(["--", esm["relativeOpen"].as_str().unwrap()])
+        );
+        assert_eq!(
+            invocations[2],
+            serde_json::json!(["-R", "--", esm["relativeReveal"].as_str().unwrap()])
+        );
+        assert_eq!(
+            invocations[3],
+            serde_json::json!(["--", "/definitely-missing"])
+        );
+        assert_eq!(
+            invocations[4],
+            serde_json::json!(["-u", "dsh-vm4-no-handler://x"])
+        );
+        assert_eq!(
+            invocations[5],
+            serde_json::json!(["-u", "dsh-vm4-generic://x"])
+        );
+        assert_eq!(
+            esm["trashInvocations"],
+            serde_json::json!(["/tmp/vm4-trash-target", "/definitely-missing"])
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Workstation validation for the real macOS helpers. This deliberately
+    /// stays opt-in: success can touch the user Trash and showItemInFolder can
+    /// open Finder. It uses only a temporary file and an invalid URL scheme.
+    #[tokio::test]
+    #[ignore = "uses real macOS open/osascript/Finder integration"]
+    async fn electron_shell_live_macos_helpers_validate() {
+        let dir = probe_dir("live");
+        let trash_target = dir.join("trash-me.txt");
+        let reveal_target = dir.join("reveal-me.txt");
+        fs::write(&trash_target, "electron shell live probe").unwrap();
+        fs::write(&reveal_target, "electron shell reveal probe").unwrap();
+        let result_path = dir.join("live-result.json");
+        let probe = r#"
+import { shell } from 'electron';
+import fs from 'node:fs';
+
+const results = {};
+async function rejectionText(promise) {
+  try {
+    await promise;
+    return '<resolved>';
+  } catch (error) {
+    return error?.message ?? String(error);
+  }
+}
+results.openPathMissing = await shell.openPath(__DIR_JSON__ + '/missing-file');
+results.openExternalNoApplication = await rejectionText(
+  shell.openExternal('dsh-vm4-definitely-unregistered-scheme://x'),
+);
+shell.showItemInFolder(__REVEAL_TARGET_JSON__);
+await shell.trashItem(__TRASH_TARGET_JSON__);
+results.trashTargetExists = fs.existsSync(__TRASH_TARGET_JSON__);
+results.completed = true;
+fs.writeFileSync(__RESULT_JSON__, JSON.stringify(results));
+export const name = 'live-electron-shell-probe';
+export function apply() {}
+"#
+        .replace("__DIR_JSON__", &js_string(&dir.to_string_lossy()))
+        .replace(
+            "__REVEAL_TARGET_JSON__",
+            &js_string(&reveal_target.to_string_lossy()),
+        )
+        .replace(
+            "__TRASH_TARGET_JSON__",
+            &js_string(&trash_target.to_string_lossy()),
+        )
+        .replace(
+            "__RESULT_JSON__",
+            &js_string(&result_path.to_string_lossy()),
+        );
+        fs::write(dir.join("live-probe.mjs"), probe).unwrap();
+
+        let bridge = NodeJsBridge::default();
+        bridge
+            .inspect_plugin(&dir.join("live-probe.mjs").to_string_lossy(), None)
+            .await
+            .unwrap();
+        let result: Value = serde_json::from_slice(&fs::read(&result_path).unwrap()).unwrap();
+        assert_eq!(result["openPathMissing"], "Failed to open path");
+        assert_eq!(
+            result["openExternalNoApplication"],
+            "No application found to open URL"
+        );
+        assert_eq!(result["trashTargetExists"], false);
+        assert_eq!(result["completed"], true);
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod electron_ipc_tests {
+    use super::*;
+    use crate::js_bridge::JsPluginSpec;
+    use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn probe_dir(label: &str) -> PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("dsh-electron-ipc-{label}-{ts}-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write_probe(
+        dir: &std::path::Path,
+        name: &str,
+        template: &str,
+        result_path: &std::path::Path,
+    ) -> PathBuf {
+        let result_json = serde_json::to_string(&result_path.to_string_lossy()).unwrap();
+        let source = template.replace("__RESULT_PATH_JSON__", &result_json);
+        let path = dir.join(name);
+        fs::write(&path, source).unwrap();
+        path
+    }
+
+    /// The oracle desktop uses ipcMain/ipcRenderer only inside its shell and
+    /// preloads; plugin hosts run in ELECTRON_RUN_AS_NODE mode with no real
+    /// window pair. This probe proves the bridge's explicit virtual endpoint
+    /// pair still implements the channel semantics production plugins use:
+    /// invoke/handle, send/on/event.reply, sendSync, listener removal,
+    /// duplicate/missing handler behavior, and structured-clone isolation.
+    #[tokio::test]
+    async fn electron_ipc_semantics_are_available_to_cjs_and_esm_plugins() {
+        let dir = probe_dir("surface");
+        let cjs_result = dir.join("cjs-result.json");
+        let cjs_template = r#"
+'use strict';
+const { ipcMain, ipcRenderer } = require('electron');
+const { writeFileSync } = require('node:fs');
+module.exports = {
+  name: 'cjs-electron-ipc-probe',
+  async apply() {
+    const results = {
+      types: [typeof ipcMain.handle, typeof ipcMain.on, typeof ipcRenderer.invoke, typeof ipcRenderer.send, typeof ipcRenderer.on],
+    };
+    const input = { nested: { count: 1 } };
+    ipcMain.handle('cjs-invoke', async (event, value) => {
+      results.invokeEventSenderSend = typeof event.sender?.send;
+      results.invokeEventHasReply = 'reply' in event;
+      results.invokeEventSenderFrame = event.senderFrame;
+      value.nested.count += 1;
+      return { echo: value };
+    });
+    const invoked = await ipcRenderer.invoke('cjs-invoke', input);
+    results.invokeCount = invoked.echo.nested.count;
+    results.inputUnchanged = input.nested.count === 1;
+    results.invokeInputIsClone = invoked.echo !== input;
+    try { ipcMain.handle('cjs-invoke', () => {}); }
+    catch (error) { results.duplicateMessage = error.message; }
+
+    ipcMain.on('cjs-send', (event, value) => {
+      results.mainEventHasReply = typeof event.reply;
+      event.reply('cjs-reply', { echo: value });
+    });
+    results.reply = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('reply timeout')), 1000);
+      ipcRenderer.once('cjs-reply', (_event, value) => {
+        clearTimeout(timer);
+        resolve(value);
+      });
+      ipcRenderer.send('cjs-send', { count: 2 });
+    });
+
+    ipcMain.once('cjs-sync', (event, value) => {
+      event.returnValue = { echo: value };
+    });
+    results.sync = ipcRenderer.sendSync('cjs-sync', { count: 3 });
+
+    let removedCalls = 0;
+    const removed = () => { removedCalls += 1; };
+    ipcMain.on('cjs-removed', removed);
+    ipcMain.off('cjs-removed', removed);
+    ipcRenderer.send('cjs-removed', {});
+    await new Promise((resolve) => setImmediate(resolve));
+    results.removedCalls = removedCalls;
+
+    try { ipcRenderer.send('cjs-uncloneable', () => {}); }
+    catch (error) { results.uncloneableName = error.name; }
+
+    ipcMain.removeHandler('cjs-invoke');
+    try { await ipcRenderer.invoke('cjs-invoke', {}); }
+    catch (error) { results.missingMessage = error.message; }
+
+    writeFileSync(__RESULT_PATH_JSON__, JSON.stringify(results));
+  },
+};
+"#;
+        let cjs_probe = write_probe(&dir, "cjs-probe.cjs", cjs_template, &cjs_result);
+        let bridge = NodeJsBridge::default();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("cjs-electron-ipc-probe", cjs_probe.to_string_lossy()),
+                &EvalScope::default(),
+            )
+            .await
+            .unwrap();
+        let cjs: Value = serde_json::from_slice(&fs::read(&cjs_result).unwrap()).unwrap();
+        assert_eq!(
+            cjs["types"],
+            json!(["function", "function", "function", "function", "function"])
+        );
+        assert_eq!(cjs["invokeEventSenderSend"], json!("function"));
+        assert_eq!(cjs["invokeEventHasReply"], json!(false));
+        assert_eq!(cjs["invokeEventSenderFrame"], Value::Null);
+        assert_eq!(cjs["invokeCount"], json!(2));
+        assert_eq!(cjs["inputUnchanged"], json!(true));
+        assert_eq!(cjs["invokeInputIsClone"], json!(true));
+        assert_eq!(
+            cjs["duplicateMessage"],
+            json!("Attempted to register a second handler for 'cjs-invoke'")
+        );
+        assert_eq!(cjs["mainEventHasReply"], json!("function"));
+        assert_eq!(cjs["reply"], json!({"echo": {"count": 2}}));
+        assert_eq!(cjs["sync"], json!({"echo": {"count": 3}}));
+        assert_eq!(cjs["removedCalls"], json!(0));
+        assert_eq!(cjs["uncloneableName"], json!("DataCloneError"));
+        assert_eq!(
+            cjs["missingMessage"],
+            json!("No handler registered for 'cjs-invoke'")
+        );
+
+        let esm_result = dir.join("esm-result.json");
+        let esm_template = r#"
+import electron, { ipcMain, ipcRenderer } from 'electron';
+import { writeFileSync } from 'node:fs';
+const results = {
+  defaultMainSame: electron.ipcMain === ipcMain,
+  defaultRendererSame: electron.ipcRenderer === ipcRenderer,
+};
+ipcMain.handle('esm-invoke', (_event, value) => value + 1);
+results.invoke = await ipcRenderer.invoke('esm-invoke', 41);
+writeFileSync(__RESULT_PATH_JSON__, JSON.stringify(results));
+export const name = 'esm-electron-ipc-probe';
+export function apply() {}
+"#;
+        let esm_probe = write_probe(&dir, "esm-probe.mjs", esm_template, &esm_result);
+        let bridge = NodeJsBridge::default();
+        let metadata = bridge
+            .inspect_plugin(&esm_probe.to_string_lossy(), None)
+            .await
+            .unwrap();
+        assert_eq!(metadata.resolved_name, "esm-electron-ipc-probe");
+        let esm: Value = serde_json::from_slice(&fs::read(&esm_result).unwrap()).unwrap();
+        assert_eq!(esm["defaultMainSame"], json!(true));
+        assert_eq!(esm["defaultRendererSame"], json!(true));
+        assert_eq!(esm["invoke"], json!(42));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Parent/manual validation hook for the no-NVIDIA live lane requirement:
+    /// IPC itself is local and deterministic, so there is no model-provider
+    /// live test to run. This ignored production probe is useful when a parent
+    /// wants an explicit end-to-end worker activation transcript on a host with
+    /// a real Node installation and desktop-like environment variables.
+    #[tokio::test]
+    #[ignore = "manual parent validation probe; IPC has no NVIDIA/model dependency"]
+    async fn electron_ipc_live_worker_activation_probe() {
+        let dir = probe_dir("live");
+        let result = dir.join("live-result.json");
+        let template = r#"
+'use strict';
+const { ipcMain, ipcRenderer } = require('electron');
+const { writeFileSync } = require('node:fs');
+module.exports = { name: 'electron-ipc-live-probe', async apply() {
+  ipcMain.handle('live', (_event, value) => value);
+  writeFileSync(__RESULT_PATH_JSON__, JSON.stringify(await ipcRenderer.invoke('live', { live: true })));
+} };
+"#;
+        let probe = write_probe(&dir, "live-probe.cjs", template, &result);
+        let bridge = NodeJsBridge::default();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("electron-ipc-live-probe", probe.to_string_lossy()),
+                &EvalScope::default(),
+            )
+            .await
+            .unwrap();
+        let value: Value = serde_json::from_slice(&fs::read(&result).unwrap()).unwrap();
+        assert_eq!(value, json!({"live": true}));
         let _ = fs::remove_dir_all(&dir);
     }
 }

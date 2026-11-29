@@ -3,7 +3,7 @@
 //! state and derivations reuse the exact presentation-free ports in
 //! `units::u142a::view_state` and `units::u132a`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use leptos::prelude::*;
 
@@ -17,7 +17,7 @@ use crate::units::u142a::view_state::{
     timeline_mode, toggle_set,
 };
 
-use super::ledger::TrajectoryTurnSection;
+use super::table::TrajectoryDenseTable;
 use super::timeline::TrajectoryTimeline;
 use super::toolbar::TrajectoryToolbar;
 
@@ -47,19 +47,28 @@ pub struct SwimlaneInputRow {
 /// Neutral row classification for [`SwimlaneInputRow`].
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SwimlaneRowKind {
+    /// A system-prompt or tool-catalog change (input lane).
+    System,
     /// A user message (input lane).
     User,
+    /// A context injection (input lane).
+    Context,
+    /// A compaction section (model lane).
+    Compacted,
     /// An assistant message (model lane).
     Assistant,
     /// A tool call paired with its result (tools lane).
     Tool,
+    /// A nested subtool call (tools lane).
+    Subtool,
 }
 
 /// Project neutral rows into the turn/group/cell layout the oracle derives
 /// from session events. Records are numbered 1-based in input order; turn
-/// boundaries follow the row's owning turn; one `group.message` group per
-/// turn. Row duration comes from the recorded end when present, otherwise
-/// from the distance to the next row start.
+/// boundaries follow the row's owning turn. Step groups are reconstructed
+/// from assistant/input ordering because the neutral browser row carries no
+/// explicit step number. Row duration comes from the recorded end when
+/// present, otherwise from the distance to the next row start.
 pub fn build_turn_models(rows: &[SwimlaneInputRow], t: &Translator) -> Vec<TrajectoryTurnModel> {
     let mut turns: Vec<TrajectoryTurnModel> = Vec::new();
     let mut index_by_row = Vec::with_capacity(rows.len());
@@ -75,19 +84,79 @@ pub fn build_turn_models(rows: &[SwimlaneInputRow], t: &Translator) -> Vec<Traje
         }
     }
     for (turn_number, turn_rows) in by_turn {
-        let mut cells = Vec::new();
+        let mut laid = Vec::new();
+        let mut current_step = 0u32;
+        let mut pending_input_step = 1u32;
         for (position, row) in &turn_rows {
             let kind = match row.kind {
+                SwimlaneRowKind::System => TrajectoryCellKind::System,
                 SwimlaneRowKind::User => TrajectoryCellKind::User,
+                SwimlaneRowKind::Context => TrajectoryCellKind::Context,
+                SwimlaneRowKind::Compacted => TrajectoryCellKind::Compacted,
                 SwimlaneRowKind::Assistant => TrajectoryCellKind::Message,
                 SwimlaneRowKind::Tool => TrajectoryCellKind::Tool,
+                SwimlaneRowKind::Subtool => TrajectoryCellKind::Subtool,
+            };
+            let step = match row.kind {
+                SwimlaneRowKind::Assistant => {
+                    current_step = if pending_input_step > current_step {
+                        pending_input_step
+                    } else {
+                        current_step + 1
+                    };
+                    Some(current_step)
+                }
+                SwimlaneRowKind::Tool | SwimlaneRowKind::Subtool => Some(current_step.max(1)),
+                SwimlaneRowKind::User | SwimlaneRowKind::Context => {
+                    let step = if current_step == 0 {
+                        pending_input_step.max(1)
+                    } else {
+                        pending_input_step.max(current_step + 1)
+                    };
+                    pending_input_step = step;
+                    Some(step)
+                }
+                SwimlaneRowKind::System | SwimlaneRowKind::Compacted => None,
             };
             let mut cell =
                 TrajectoryCellProps::new(index_by_row[*position], kind, row.text.clone());
             cell.started_at = Some(row.time_ms as f64);
+            cell.opens_turn = row.kind == SwimlaneRowKind::User;
             cell.is_error = row.is_error;
             cell.source_seq = row.source_seq;
             cell.tool_name = row.tool_name.clone();
+            match row.kind {
+                SwimlaneRowKind::User | SwimlaneRowKind::Context => {
+                    cell.text = String::new();
+                    cell.preview_markdown = Some(row.text.clone());
+                    cell.input_detail = Some(row.text.clone());
+                }
+                SwimlaneRowKind::Assistant => {
+                    cell.text = String::new();
+                    cell.preview_markdown = Some(row.text.clone());
+                    cell.output_detail = Some(row.text.clone());
+                }
+                SwimlaneRowKind::Tool | SwimlaneRowKind::Subtool => {
+                    if let Some(name) = &row.tool_name {
+                        cell.text = name.clone();
+                    }
+                    let trimmed = row.text.trim_start();
+                    let looks_like_arguments =
+                        (trimmed.starts_with('{') || trimmed.starts_with('['))
+                            && crate::prelude::serde_json::from_str::<
+                                crate::prelude::serde_json::Value,
+                            >(trimmed)
+                            .is_ok();
+                    if looks_like_arguments {
+                        cell.preview_markdown = Some(row.text.clone());
+                        cell.input_detail = Some(row.text.clone());
+                    } else {
+                        cell.result_preview_markdown = Some(row.text.clone());
+                        cell.output_detail = Some(row.text.clone());
+                    }
+                }
+                SwimlaneRowKind::System | SwimlaneRowKind::Compacted => {}
+            }
             let duration_ms = match row.end_time_ms {
                 Some(end) => Some((end - row.time_ms).max(0) as f64),
                 None => rows
@@ -97,16 +166,56 @@ pub fn build_turn_models(rows: &[SwimlaneInputRow], t: &Translator) -> Vec<Traje
             if let Some(duration_ms) = duration_ms {
                 cell.time_seconds = Some(duration_ms / 1_000.0);
             }
-            cells.push(cell);
+            laid.push((step, cell));
+        }
+        let mut groups: Vec<TrajectoryGroupModel> = Vec::new();
+        let mut step_group_positions = BTreeMap::<String, usize>::new();
+        for (step, cell) in laid {
+            if let Some(step) = step {
+                let title = t.t("group.step", &[("step", &step.to_string())]);
+                if let Some(position) = step_group_positions.get(&title).copied() {
+                    groups[position].cells.push(cell);
+                } else {
+                    step_group_positions.insert(title.clone(), groups.len());
+                    groups.push(TrajectoryGroupModel {
+                        title,
+                        description: None,
+                        cells: vec![cell],
+                    });
+                }
+                continue;
+            }
+            if cell.kind == TrajectoryCellKind::Compacted {
+                let seq = cell.source_seq.unwrap_or(u64::from(cell.index));
+                groups.push(TrajectoryGroupModel {
+                    title: t.t("group.compaction", &[("seq", &seq.to_string())]),
+                    description: None,
+                    cells: vec![cell],
+                });
+                continue;
+            }
+            let message_title = t.t("group.message", &[]);
+            if groups
+                .last()
+                .is_some_and(|group| group.title == message_title)
+            {
+                groups
+                    .last_mut()
+                    .expect("last group exists")
+                    .cells
+                    .push(cell);
+            } else {
+                groups.push(TrajectoryGroupModel {
+                    title: message_title,
+                    description: None,
+                    cells: vec![cell],
+                });
+            }
         }
         let turn = u32::try_from(turn_number).unwrap_or(u32::MAX);
         turns.push(TrajectoryTurnModel {
             turn: Some(turn),
-            groups: vec![TrajectoryGroupModel {
-                title: t.t("group.message", &[]),
-                description: None,
-                cells,
-            }],
+            groups,
         });
     }
     turns
@@ -182,6 +291,27 @@ pub fn TrajectorySwimlaneView(
         timeline_selection.set(None);
         selected_index.set(Some(index));
     });
+    let on_toggle_turn = Callback::new(move |turn: u32| {
+        collapsed_turns.update(|set| {
+            if !set.insert(turn) {
+                set.remove(&turn);
+            }
+        });
+    });
+    let on_toggle_assistant = Callback::new(move |id: String| {
+        collapsed_assistants.update(|set| {
+            if !set.insert(id.clone()) {
+                set.remove(&id);
+            }
+        });
+    });
+    let on_toggle_tool = Callback::new(move |id: String| {
+        collapsed_tools.update(|set| {
+            if !set.insert(id.clone()) {
+                set.remove(&id);
+            }
+        });
+    });
 
     view! {
         <div class="tjv-root" data-conversation-composer-overlay="">
@@ -230,36 +360,23 @@ pub fn TrajectorySwimlaneView(
                 on_record_focus=on_record_select
             />
             <div class="tjv-ledger">
-                <div class="tjv-ledgerScroll">
-                    {move || {
-                        let layouts = turns.get();
-                        if layouts.is_empty() {
-                            return view! { <div class="tjv-empty">{t.t("history.loadingTrajectory", &[])}</div> }.into_any();
-                        }
-                        layouts.into_iter().filter_map(|turn| {
-                            let turn_number = turn.turn?;
-                            let groups = turn.groups.iter().map(|group| {
-                                (
-                                    group.title.clone(),
-                                    group.description.clone(),
-                                    group.cells.iter().filter(|cell| !cell.request_only).cloned().collect::<Vec<_>>(),
-                                )
-                            }).collect::<Vec<_>>();
-                            Some(view! {
-                                <TrajectoryTurnSection
-                                    turn=turn_number
-                                    t=t
-                                    groups=groups
-                                    collapsed=Signal::derive(move || collapsed_turns.get().contains(&turn_number))
-                                    selected_index=Signal::derive(move || selected_index.get())
-                                    focus_indexes=Signal::derive(move || focus_indexes.get())
-                                    search_match_indexes=Signal::derive(move || search_match_indexes.get())
-                                    on_select=on_record_select
-                                />
-                            })
-                        }).collect_view().into_any()
-                    }}
-                </div>
+                {move || turns.get().is_empty().then(|| {
+                    view! { <div class="tjv-empty">{t.t("history.loadingTrajectory", &[])}</div> }
+                })}
+                <TrajectoryDenseTable
+                    t=t
+                    turns=turns
+                    collapsed_turns=Signal::derive(move || collapsed_turns.get())
+                    collapsed_assistants=Signal::derive(move || collapsed_assistants.get())
+                    collapsed_tools=Signal::derive(move || collapsed_tools.get())
+                    selected_index=Signal::derive(move || selected_index.get())
+                    focus_indexes=Signal::derive(move || focus_indexes.get())
+                    search_match_indexes=Signal::derive(move || search_match_indexes.get())
+                    on_select=on_record_select
+                    on_toggle_turn=on_toggle_turn
+                    on_toggle_assistant=on_toggle_assistant
+                    on_toggle_tool=on_toggle_tool
+                />
             </div>
         </div>
     }

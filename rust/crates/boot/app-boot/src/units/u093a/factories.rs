@@ -22,7 +22,9 @@ use dsh_attachment_attachment::units::u009a::types::{ImageAttachmentLimits, Imag
 use dsh_attachment_attachment_local::units::u009b;
 use dsh_attachment_attachment_local::units::u009b::canonical_store::LocalAttachmentStore;
 use dsh_bundle_headless::units::u103a::runner::HeadlessTreeWorkService;
-use dsh_client_modules::units::u137b::{ClientModuleRegistry, release_for_version};
+use dsh_client_modules::units::u137b::{
+    BundleRequest, ClientModuleRegistry, boot_injections, release_for_version,
+};
 use dsh_cordis::{Context, Plugin};
 use dsh_core_agent::LiveAgentRegistry;
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
@@ -41,7 +43,10 @@ use dsh_core_system_prompt::units::u042a::{
 };
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
-use dsh_host_webserver::units::u007c::{WebServer, WebServerConfig};
+use dsh_host_webserver::units::u007c::{
+    IndexInjection, IndexInjectionPlacement, WebAuthPolicy, WebAuthenticationRule,
+    WebResourceRoute, WebResponse, WebRouteKind, WebServer, WebServerConfig, resource,
+};
 use dsh_interaction_commands::units::u007c::CommandRuntime;
 use dsh_interaction_commands::units::u007c::js_mirror::CommandRuntimeMirror;
 use dsh_interaction_user_approval::units::u009c::{
@@ -728,6 +733,90 @@ impl Plugin for ClientModulesPlugin {
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
         ctx.provide("clientModules", self.registry.clone())?;
+        if let Some(webserver) = ctx.get::<WebServer>("webServer") {
+            let registry = self.registry.clone();
+            let route = WebResourceRoute {
+                kind: WebRouteKind::Prefix,
+                path: dsh_client_modules::units::u137b::PLUGIN_ROUTE.to_owned(),
+                auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+                resource: resource(move |request, _peer| {
+                    let registry = registry.clone();
+                    async move {
+                        let if_none_match = request
+                            .headers
+                            .iter()
+                            .find(|(name, _)| name.eq_ignore_ascii_case("if-none-match"))
+                            .map(|(_, value)| value.clone());
+                        let response = registry
+                            .fetch_bundle(&BundleRequest {
+                                method: request.method,
+                                url: request.url,
+                                if_none_match,
+                            })
+                            .await;
+                        let mut out = WebResponse::empty(response.status);
+                        for (name, value) in response.headers {
+                            out = out.header(name, value);
+                        }
+                        out.body = response.body.unwrap_or_default();
+                        out
+                    }
+                }),
+            };
+            let route_guard = webserver
+                .register(route)
+                .map_err(|error| anyhow!("{error}"))?;
+            ctx.effect(move || async move {
+                route_guard.dispose();
+            })?;
+
+            let registry = self.registry.clone();
+            let injection_guard = webserver.on_index_inject(Arc::new(move |rows, _peer| {
+                for row in boot_injections(&registry.graph_for(None)) {
+                    let converted = match row.kind.as_str() {
+                        "global" => row
+                            .name
+                            .zip(row.value)
+                            .map(|(name, value)| IndexInjection::Global { name, value }),
+                        "script" => row.text.map(|text| IndexInjection::Script {
+                            placement: if row.placement.as_deref() == Some("body") {
+                                IndexInjectionPlacement::Body
+                            } else {
+                                IndexInjectionPlacement::Head
+                            },
+                            text,
+                        }),
+                        "script-src" => row.src.map(|src| IndexInjection::ScriptSrc {
+                            placement: if row.placement.as_deref() == Some("body") {
+                                IndexInjectionPlacement::Body
+                            } else {
+                                IndexInjectionPlacement::Head
+                            },
+                            src,
+                        }),
+                        "script-preload" => {
+                            row.src.map(|src| IndexInjection::ScriptPreload { src })
+                        }
+                        "style" => row.text.map(|text| IndexInjection::Style { text }),
+                        "html" => row.text.map(|html| IndexInjection::Html {
+                            placement: if row.placement.as_deref() == Some("body") {
+                                IndexInjectionPlacement::Body
+                            } else {
+                                IndexInjectionPlacement::Head
+                            },
+                            html,
+                        }),
+                        _ => None,
+                    };
+                    if let Some(converted) = converted {
+                        rows.push(converted);
+                    }
+                }
+            }));
+            ctx.effect(move || async move {
+                injection_guard.dispose();
+            })?;
+        }
         Ok(())
     }
 }
@@ -1849,6 +1938,8 @@ mod tests {
                 headers: vec![("host".into(), "127.0.0.1:3080".into())],
                 body: Vec::new(),
                 signal: None,
+                remote_addr: None,
+                local_addr: None,
             })
             .await;
         assert_eq!(response.status, 401);
@@ -1859,6 +1950,8 @@ mod tests {
                 headers: vec![("host".into(), "127.0.0.1:3080".into())],
                 body: Vec::new(),
                 signal: None,
+                remote_addr: None,
+                local_addr: None,
             })
             .await;
         assert_eq!(connect.status, 401);

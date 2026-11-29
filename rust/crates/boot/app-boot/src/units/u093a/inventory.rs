@@ -771,6 +771,7 @@ mod tests {
                 name: "@deepseek-ai/dsh-acp".into(),
                 kind: ActivationKind::Legacy {
                     specifier: "acp.js".into(),
+                    base_url: None,
                 },
             },
             ActivationRecord {
@@ -778,6 +779,7 @@ mod tests {
                 name: "@deepseek-ai/dsh-unexpected".into(),
                 kind: ActivationKind::Legacy {
                     specifier: "unexpected.js".into(),
+                    base_url: None,
                 },
             },
         ];

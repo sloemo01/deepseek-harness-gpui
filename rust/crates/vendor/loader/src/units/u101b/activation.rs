@@ -104,7 +104,10 @@ impl std::error::Error for StartupError {}
 pub enum ActivationKind {
     Native,
     Group,
-    Legacy { specifier: String },
+    Legacy {
+        specifier: String,
+        base_url: Option<String>,
+    },
 }
 
 /// One successfully mounted composition row. The vec is bounded by the
@@ -586,6 +589,7 @@ async fn activate_with_bridge_provider(
                 }
                 Resolved::Legacy(module, _) => {
                     let specifier = module.specifier.clone();
+                    let base_url = module.base_url.clone();
                     let mut spec = JsPluginSpec::new(&row.id, module.specifier)
                         .with_config(row.config.clone())
                         .with_inject(row.inject.clone());
@@ -594,7 +598,10 @@ async fn activate_with_bridge_provider(
                         runtime
                             .mount(&JsBridgePlugin::new(spec).with_scope(scope))
                             .await,
-                        ActivationKind::Legacy { specifier },
+                        ActivationKind::Legacy {
+                            specifier,
+                            base_url,
+                        },
                     )
                 }
             };

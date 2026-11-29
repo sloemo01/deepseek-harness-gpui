@@ -10,8 +10,7 @@ use dsh_core::events::{
 use dsh_core::ids::{SessionId, SessionLogOffset, SessionSeq};
 use dsh_core::seq_ranges::{decode_seq_ranges, encode_seq_ranges};
 use dsh_core::session_header::{
-    RETIRED_HEADER_FIELDS, SessionHeader, SessionOrigin, find_inherited_event_count,
-    is_absolute_session_path,
+    SessionHeader, SessionOrigin, find_inherited_event_count, is_absolute_session_path,
 };
 use dsh_session_session_format::{
     SessionFormatError, SessionFormatRecovery, parse_session_format_log_filename,
@@ -23,6 +22,11 @@ use dsh_session_session_persistence::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+
+/// Physical header fields rejected before format-catalog decoding. Historical
+/// `seedLength` remains catalog input; only the policy baseline is retired
+/// across every released physical generation.
+pub(crate) const RETIRED_POLICY_HEADER_FIELDS: &[&str] = &["sandboxMode", "approvalPolicy"];
 
 /// Physical encoding selected for JSONL session artifacts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -162,11 +166,11 @@ pub fn decode_header_line(raw: &[u8]) -> Result<SessionHeader, SessionPersistenc
             None,
         ));
     }
-    for &retired in RETIRED_HEADER_FIELDS {
+    for &retired in RETIRED_POLICY_HEADER_FIELDS {
         if map.contains_key(retired) {
-            return Err(SessionPersistenceError::corruption(format!(
-                "session header uses retired field \"{retired}\""
-            )));
+            return Err(SessionPersistenceError::InvalidArgument(
+                "session header uses retired policy baseline fields".into(),
+            ));
         }
     }
     let line: JsonlHeaderLine = serde_json::from_value(parsed).map_err(|_| {

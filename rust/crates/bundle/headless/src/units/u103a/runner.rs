@@ -1527,10 +1527,9 @@ mod production_path_tests {
             _request: ModelRequest,
             _signal: Cancellation,
         ) -> Result<ModelStream, Failure> {
-            Ok(Box::pin(stream::iter(vec![Err(Failure::new(
-                "SERVER",
-                "provider unavailable",
-            ))])))
+            Ok(Box::pin(stream::iter(vec![Err::<StreamChunk, Failure>(
+                Failure::new("SERVER", "provider unavailable"),
+            )])))
         }
     }
 
@@ -1610,7 +1609,7 @@ mod production_path_tests {
         continuing
             .append_event(
                 "request/header",
-                json!({"header":{"config":{"provider":selection.provider,"model":selection.model}},"reason":"initial"}),
+                json!({"header":{"config":{"provider":selection.provider.clone(),"model":selection.model.clone()}},"reason":"initial"}),
             )
             .expect("seed request header");
         record_resume_model_selection(&continuing, &selection)

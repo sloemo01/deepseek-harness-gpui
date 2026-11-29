@@ -8,6 +8,7 @@
 pub mod catalog;
 pub mod directory;
 pub mod popup;
+pub mod skill_menu;
 pub mod surface;
 
 mod decision;

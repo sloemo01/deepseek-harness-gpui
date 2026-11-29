@@ -3573,6 +3573,271 @@ mod tests {
             );
         });
     }
+
+    #[test]
+    fn missing_workspace_directory_preserves_owned_members_and_manual_order() {
+        let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        runtime.block_on(async {
+            let root = temp_dir("removed-owned-parent");
+            let dir = format!("{root}/removed-owned");
+            let store = catalog(vec![
+                SessionHeader::new("first", 100, Some(dir.clone())),
+                SessionHeader::new("second", 200, Some(dir.clone())),
+                SessionHeader::new("unowned", 300, Some(dir.clone())),
+            ]);
+            let id = workspace_id("missing-dir-workspace");
+            let mut records = BTreeMap::new();
+            records.insert(
+                id.clone(),
+                WorkspaceRecord {
+                    path: dir.clone(),
+                    title: "removed".into(),
+                    session_ids: vec![session_id("second"), session_id("first")],
+                    created_at: "2026-07-24T00:00:00.000Z".into(),
+                    updated_at: "2026-07-24T00:00:00.000Z".into(),
+                },
+            );
+            let registry = WorkspaceRegistry::from_snapshot(
+                store,
+                WorkspaceRegistrySnapshot {
+                    state: WorkspaceDomainState {
+                        initialized: true,
+                        workspace_ids: vec![id.clone()],
+                        ..WorkspaceDomainState::default()
+                    },
+                    records,
+                },
+            );
+            registry.start().await.unwrap();
+            let workspace = registry.get(&id).unwrap();
+            assert_eq!(
+                workspace
+                    .session_ids()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>(),
+                vec!["second", "first"]
+            );
+            assert_eq!(workspace.status().await.unwrap(), "missing-dir");
+            let error = workspace.attach_session("unowned").await.unwrap_err();
+            assert!(error.to_string().contains("does not resolve"));
+            assert_eq!(
+                workspace
+                    .session_ids()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>(),
+                vec!["second", "first"]
+            );
+
+            std::fs::create_dir_all(&dir).unwrap();
+            workspace.detach_session("first").await.unwrap();
+            workspace.attach_session("first").await.unwrap();
+            assert_eq!(workspace.status().await.unwrap(), "ok");
+            assert_eq!(
+                workspace
+                    .session_ids()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>(),
+                vec!["first", "second"]
+            );
+        });
+    }
+
+    #[test]
+    fn orphan_and_invalid_session_references_are_filtered_then_pruned() {
+        let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        runtime.block_on(async {
+            let dir = temp_dir("candidate-validation");
+            let elsewhere = temp_dir("candidate-elsewhere");
+            let missing = format!("{dir}/missing-child");
+            let file = format!("{dir}/candidate-file");
+            std::fs::write(&file, "not a directory").unwrap();
+            let store = catalog(vec![
+                SessionHeader::new("missing-dir", 100, Some(missing.clone())),
+                SessionHeader::new("no-cwd", 110, None),
+                SessionHeader::new("relative", 120, Some("relative-missing".into())),
+                SessionHeader::new("file", 130, Some(file)),
+                SessionHeader::new("elsewhere", 140, Some(elsewhere)),
+                SessionHeader::new("unowned", 150, Some(missing)),
+            ]);
+            let id = workspace_id("candidate-validation");
+            let mut records = BTreeMap::new();
+            records.insert(
+                id.clone(),
+                WorkspaceRecord {
+                    path: dir,
+                    title: "candidate validation".into(),
+                    session_ids: vec![
+                        session_id("missing-dir"),
+                        session_id("no-header"),
+                        session_id("no-cwd"),
+                        session_id("relative"),
+                        session_id("file"),
+                        session_id("elsewhere"),
+                    ],
+                    created_at: "2026-07-24T00:00:00.000Z".into(),
+                    updated_at: "2026-07-24T00:00:00.000Z".into(),
+                },
+            );
+            let registry = WorkspaceRegistry::from_snapshot(
+                store,
+                WorkspaceRegistrySnapshot {
+                    state: WorkspaceDomainState {
+                        initialized: true,
+                        workspace_ids: vec![id.clone()],
+                        ..WorkspaceDomainState::default()
+                    },
+                    records,
+                },
+            );
+            registry.start().await.unwrap();
+            let workspace = registry.get(&id).unwrap();
+            assert_eq!(
+                workspace
+                    .session_ids()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>(),
+                vec!["missing-dir"]
+            );
+            assert_eq!(
+                workspace
+                    .session_headers()
+                    .unwrap()
+                    .iter()
+                    .map(|header| header.id.to_string())
+                    .collect::<Vec<_>>(),
+                vec!["missing-dir"]
+            );
+            workspace.set_title("Validated").await.unwrap();
+            assert_eq!(
+                workspace
+                    .session_ids()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>(),
+                vec!["missing-dir"]
+            );
+        });
+    }
+
+    #[test]
+    fn initialized_empty_registry_leaves_late_sessions_unowned() {
+        let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        runtime.block_on(async {
+            let dir = temp_dir("late-cwd-only");
+            let store = catalog(vec![SessionHeader::new("late", 100, Some(dir))]);
+            let registry = WorkspaceRegistry::from_snapshot(
+                store,
+                WorkspaceRegistrySnapshot {
+                    state: WorkspaceDomainState {
+                        initialized: true,
+                        ..WorkspaceDomainState::default()
+                    },
+                    records: BTreeMap::new(),
+                },
+            );
+            registry.start().await.unwrap();
+            assert!(registry.list().is_empty());
+        });
+    }
+
+    #[test]
+    fn partial_bootstrap_record_is_reused_and_completed() {
+        let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        runtime.block_on(async {
+            let dir = temp_dir("partial-bootstrap-owned");
+            let store = catalog(vec![
+                SessionHeader::new("old", 100, Some(dir.clone())),
+                SessionHeader::new("new", 200, Some(dir.clone())),
+            ]);
+            let id = workspace_id("00000000-0000-4000-8000-000000000010");
+            let mut records = BTreeMap::new();
+            records.insert(
+                id.clone(),
+                WorkspaceRecord {
+                    path: dir,
+                    title: "partial-bootstrap-owned".into(),
+                    session_ids: vec![session_id("old")],
+                    created_at: "2026-07-24T00:00:00.000Z".into(),
+                    updated_at: "2026-07-24T00:00:00.000Z".into(),
+                },
+            );
+            let registry = WorkspaceRegistry::from_snapshot(
+                store,
+                WorkspaceRegistrySnapshot {
+                    state: WorkspaceDomainState::default(),
+                    records,
+                },
+            );
+            registry.start().await.unwrap();
+            assert_eq!(registry.list().len(), 1);
+            assert_eq!(registry.list()[0].id, id);
+            assert_eq!(
+                registry.list()[0]
+                    .session_ids()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>(),
+                vec!["new", "old"]
+            );
+            assert!(registry.snapshot().state.initialized);
+        });
+    }
+
+    #[test]
+    fn initialized_orphan_workspace_record_fails_startup_loudly() {
+        let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        runtime.block_on(async {
+            let dir = temp_dir("orphan-record");
+            let mut records = BTreeMap::new();
+            records.insert(
+                workspace_id("orphan"),
+                WorkspaceRecord {
+                    path: dir,
+                    title: "orphan".into(),
+                    session_ids: Vec::new(),
+                    created_at: "2026-07-24T00:00:00.000Z".into(),
+                    updated_at: "2026-07-24T00:00:00.000Z".into(),
+                },
+            );
+            let registry = WorkspaceRegistry::from_snapshot(
+                catalog(vec![]),
+                WorkspaceRegistrySnapshot {
+                    state: WorkspaceDomainState {
+                        initialized: true,
+                        ..WorkspaceDomainState::default()
+                    },
+                    records,
+                },
+            );
+            let error = registry.start().await.unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("workspace 'orphan' is absent from registry order"),
+                "unexpected error: {error}"
+            );
+        });
+    }
+
     #[test]
     fn create_rolls_back_record_when_order_write_fails() {
         let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread()

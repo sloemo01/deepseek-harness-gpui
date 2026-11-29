@@ -75,7 +75,7 @@ impl TerminalFollower {
         if state.closed || state.finished {
             return;
         }
-        if state.bytes + bytes > self.max_bytes {
+        if state.bytes.saturating_add(bytes) > self.max_bytes {
             drop(state);
             self.fail(TerminalFollowerError(
                 "Terminal output consumer exceeded its buffer; reconnect to recover the current screen".into(),
