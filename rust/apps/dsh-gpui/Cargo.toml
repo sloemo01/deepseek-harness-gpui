@@ -78,6 +78,9 @@ dsh-client-shortcuts = { path = "../../crates/client/shortcuts" }
 dsh-client-ui-shortcuts = { path = "../../crates/client/ui-shortcuts" }
 dsh-client-store = { path = "../../crates/client/store" }
 dsh-client-remote-connection = { path = "../../crates/client/remote-connection" }
+dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory" }
+dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
+dsh-client-ui-context-menu = { path = "../../crates/client/ui-context-menu" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
