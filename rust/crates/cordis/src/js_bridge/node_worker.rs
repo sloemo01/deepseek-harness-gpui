@@ -184,8 +184,14 @@ impl NodeJsBridge {
 
     fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
         let mut cmd = Command::new(&self.config.node_bin);
+        // The clipboard compatibility shim ships inside the worker script as a
+        // JSON-encoded string literal; the worker materializes it at startup so
+        // both CJS and ESM resolution interception can point at a real module.
+        let shim_json =
+            serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
+        let worker_script = WORKER_SCRIPT.replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json);
         cmd.args(&self.config.node_args)
-            .args(["--input-type=module", "-e", WORKER_SCRIPT])
+            .args(["--input-type=module", "-e", &worker_script])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             // Plugin console output is diagnostic product output in the oracle's
@@ -1430,6 +1436,12 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
     }
 }
 
+/// Electron clipboard compatibility shim materialized by the worker. It
+/// implements the Electron 44 promise-based clipboard contract through native
+/// platform clipboard facilities; see the file header for memory bounds and
+/// platform behavior.
+const ELECTRON_SHIM_CJS: &str = include_str!("electron_shim.cjs");
+
 /// Embedded ESM worker script executed by `NodeJsBridge`.
 ///
 /// Mirrors:
@@ -1448,8 +1460,10 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
 const WORKER_SCRIPT: &str = r#"
 import { createInterface } from 'node:readline';
 import { EventEmitter } from 'node:events';
-import { createRequire, isBuiltin } from 'node:module';
+import * as NodeModuleApi from 'node:module';
+import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -1468,6 +1482,78 @@ console.info = writeErr;
 console.warn = writeErr;
 console.error = writeErr;
 console.debug = writeErr;
+
+// ---------------------------------------------------------------------------
+// Electron clipboard compatibility surface.
+//
+// Oracle facts (ts-oracle `apps/desktop/src/host-process.ts` and
+// `node-environment.ts`): plugins run in the Electron binary's
+// ELECTRON_RUN_AS_NODE mode, which is a plain Node.js runtime. This worker is
+// likewise plain Node.js, so `process.versions.electron` deliberately remains
+// undefined. The bare `electron` specifier is intercepted only to provide the
+// Electron 44 clipboard contract that remains meaningful in that headless
+// host. No lifecycle or window surface is exposed by this lane.
+// ---------------------------------------------------------------------------
+const ELECTRON_SHIM_SOURCE = __DSH_ELECTRON_SHIM_SOURCE_JSON__;
+let electronClipboardHooks;
+
+function installElectronClipboardCompat() {
+  if (typeof ELECTRON_SHIM_SOURCE !== 'string' || ELECTRON_SHIM_SOURCE.length === 0) return;
+  let shimPath;
+  try {
+    // The module file is worker-private RAII state: one small file per live
+    // worker, written before any plugin load and removed on normal worker
+    // exit. This avoids both a shared mutable cache and cross-worker pruning
+    // races. If the kernel terminates the worker with SIGKILL the worst-case
+    // residue is one bounded shim file in the system temporary directory.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-electron-clipboard-'));
+    shimPath = path.join(dir, 'electron.cjs');
+    fs.writeFileSync(shimPath, ELECTRON_SHIM_SOURCE, { mode: 0o600 });
+    process.once('exit', () => {
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch {
+        // Shutdown cleanup is best-effort; the file is bounded and non-executable data.
+      }
+    });
+  } catch (error) {
+    writeErr('dsh: electron clipboard shim materialization failed:', error?.message ?? error);
+    return;
+  }
+
+  // CJS interception: exact bare specifier only. The real electron module has
+  // no subpath exports relevant to this compatibility surface.
+  const originalLoad = NodeModule._load;
+  NodeModule._load = function (request, parent, isMain) {
+    if (request === 'electron') return originalLoad.call(this, shimPath, parent, isMain);
+    return originalLoad.call(this, request, parent, isMain);
+  };
+
+  // ESM interception. Prefer Node's synchronous in-process hook registration so
+  // a fast inspect/activate message cannot race a worker-thread hook startup;
+  // retain the data-URL registration path for older supported Node runtimes.
+  try {
+    const shimHref = pathToFileURL(shimPath).href;
+    if (typeof NodeModuleApi.registerHooks === 'function') {
+      // Keep the handle reachable for the worker lifetime; the object owns
+      // explicit deregistration in Node's hook API.
+      electronClipboardHooks = NodeModuleApi.registerHooks({
+        resolve(specifier, context, next) {
+          if (specifier === 'electron') return { url: shimHref, shortCircuit: true };
+          return next(specifier, context);
+        },
+      });
+    } else {
+      const hooksSource = 'export async function resolve(specifier, context, next) {\n' +
+        '  if (specifier === \'electron\') return { url: ' + JSON.stringify(shimHref) + ', shortCircuit: true };\n' +
+        '  return next(specifier, context);\n' +
+        '}\n';
+      NodeModuleApi.register('data:text/javascript,' + encodeURIComponent(hooksSource));
+    }
+  } catch (error) {
+    writeErr('dsh: electron clipboard ESM hooks unavailable:', error?.message ?? error);
+  }
+}
+
+installElectronClipboardCompat();
 
 function expandTilde(input) {
   if (input === '~') return os.homedir();
@@ -5410,3 +5496,213 @@ rl.on('line', async (line) => {
   }
 });
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn probe_dir(label: &str) -> PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("dsh-electron-clipboard-{label}-{ts}-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// Probe the Electron 44 clipboard contract from real plugin modules. The
+    /// oracle desktop pins Electron 44, whose clipboard surface is the
+    /// promise-based W3C shape (`read`, `write`, `readText`, `writeText`,
+    /// `has`, `clear`, `ClipboardItem`), not the removed pre-40 synchronous
+    /// format-specific API.
+    #[tokio::test]
+    async fn electron_clipboard_surface_is_exposed_to_cjs_and_esm_probes() {
+        let dir = probe_dir("surface");
+        let cjs_result = dir.join("cjs-result.json");
+        let esm_result = dir.join("esm-result.json");
+        fs::write(
+            dir.join("cjs-probe.cjs"),
+            format!(
+                r#"
+'use strict';
+const electron = require('electron');
+const results = {{}};
+results.methods = ['read', 'write', 'readText', 'writeText', 'has', 'clear']
+  .map((name) => [name, typeof electron.clipboard?.[name]]);
+results.clipboardItem = typeof electron.ClipboardItem;
+results.selection = process.platform === 'linux'
+  ? typeof electron.clipboard.selection?.readText
+  : electron.clipboard.selection === undefined;
+results.versionsElectron = process.versions.electron;
+const item = new electron.ClipboardItem({{ 'text/plain': 'probe' }});
+results.itemTypes = item.types;
+results.itemTypeOfGetType = typeof item.getType;
+require('node:fs').writeFileSync({:?}, JSON.stringify(results));
+module.exports = {{ name: 'cjs-electron-clipboard-probe', apply() {{}} }};
+"#,
+                cjs_result.to_string_lossy()
+            ),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("esm-probe.mjs"),
+            format!(
+                r#"
+import electron, {{ clipboard, ClipboardItem }} from 'electron';
+import {{ writeFileSync }} from 'node:fs';
+const results = {{}};
+results.defaultSameClipboard = electron.clipboard === clipboard;
+results.defaultSameClipboardItem = electron.ClipboardItem === ClipboardItem;
+results.methods = ['read', 'write', 'readText', 'writeText', 'has', 'clear']
+  .map((name) => [name, typeof clipboard?.[name]]);
+const probeItem = new ClipboardItem({{ 'text/plain': 'probe' }});
+results.itemText = await (await probeItem.getType('text/plain')).text();
+writeFileSync({:?}, JSON.stringify(results));
+export const name = 'esm-electron-clipboard-probe';
+export function apply() {{}}
+"#,
+                esm_result.to_string_lossy()
+            ),
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        for specifier in ["cjs-probe.cjs", "esm-probe.mjs"] {
+            let path = dir.join(specifier);
+            let metadata = bridge
+                .inspect_plugin(&path.to_string_lossy(), None)
+                .await
+                .unwrap_or_else(|error| {
+                    panic!("{specifier} must inspect through the shim: {error:?}")
+                });
+            assert!(metadata.resolved_name.contains("electron-clipboard-probe"));
+        }
+
+        let cjs: Value = serde_json::from_slice(&fs::read(&cjs_result).unwrap()).unwrap();
+        assert_eq!(
+            cjs["methods"],
+            json!([
+                ["read", "function"],
+                ["write", "function"],
+                ["readText", "function"],
+                ["writeText", "function"],
+                ["has", "function"],
+                ["clear", "function"]
+            ])
+        );
+        assert_eq!(cjs["clipboardItem"], json!("function"));
+        assert_eq!(
+            cjs["selection"],
+            if cfg!(target_os = "linux") {
+                json!("function")
+            } else {
+                json!(true)
+            }
+        );
+        assert_eq!(cjs["versionsElectron"], Value::Null);
+        assert_eq!(cjs["itemTypes"], json!(["text/plain"]));
+        assert_eq!(cjs["itemTypeOfGetType"], json!("function"));
+
+        let esm: Value = serde_json::from_slice(&fs::read(&esm_result).unwrap()).unwrap();
+        assert_eq!(esm["defaultSameClipboard"], json!(true));
+        assert_eq!(esm["defaultSameClipboardItem"], json!(true));
+        assert_eq!(esm["itemText"], json!("probe"));
+        assert_eq!(
+            esm["methods"],
+            json!([
+                ["read", "function"],
+                ["write", "function"],
+                ["readText", "function"],
+                ["writeText", "function"],
+                ["has", "function"],
+                ["clear", "function"]
+            ])
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Validate the real OS clipboard integration. This remains opt-in because
+    /// the probe necessarily writes the workstation clipboard and headless
+    /// Linux runners may not provide a clipboard tool.
+    #[tokio::test]
+    #[ignore = "writes the real workstation clipboard"]
+    async fn electron_clipboard_roundtrips_text_and_formats_through_the_os() {
+        let dir = probe_dir("live");
+        let result_path = dir.join("clipboard-result.json");
+        fs::write(
+            dir.join("clipboard-probe.mjs"),
+            format!(
+                r#"
+import {{ clipboard, ClipboardItem }} from 'electron';
+import {{ writeFileSync }} from 'node:fs';
+const probe = 'dsh-electron-clipboard-' + process.pid;
+let before = null;
+let result;
+try {{
+  before = await clipboard.readText().catch(() => null);
+  await clipboard.writeText(probe);
+  const text = await clipboard.readText();
+  const hasText = await clipboard.has('text/plain');
+  const rawTextFormat = process.platform === 'darwin'
+    ? 'public.utf8-plain-text'
+    : process.platform === 'win32' ? 'UnicodeText' : 'text/plain';
+  const hasRawText = await clipboard.has('electron application/osclipboard;format="' + rawTextFormat + '"');
+  await clipboard.write([new ClipboardItem({{
+    'text/plain': probe + '-rich',
+    'text/html': '<b>' + probe + '</b>',
+  }})]);
+  const items = await clipboard.read();
+  const first = items[0];
+  const html = first && first.types.includes('text/html')
+    ? await (await first.getType('text/html')).text()
+    : null;
+  clipboard.clear();
+  const cleared = await clipboard.readText();
+  result = {{ probe, text, hasText, hasRawText, types: first?.types, html, cleared }};
+}} catch (error) {{
+  result = {{ error: error?.message ?? String(error) }};
+}} finally {{
+  if (typeof before === 'string' && before.length > 0) {{
+    try {{ await clipboard.writeText(before); }} catch {{ /* best-effort clipboard restoration */ }}
+  }}
+}}
+writeFileSync({:?}, JSON.stringify(result));
+export const name = 'clipboard-live-probe';
+export function apply() {{}}
+"#,
+                result_path.to_string_lossy()
+            ),
+        )
+        .unwrap();
+        let bridge = NodeJsBridge::default();
+        bridge
+            .inspect_plugin(&dir.join("clipboard-probe.mjs").to_string_lossy(), None)
+            .await
+            .unwrap();
+        let result: Value = serde_json::from_slice(&fs::read(&result_path).unwrap()).unwrap();
+        assert_eq!(result["error"], Value::Null);
+        assert_eq!(result["text"], result["probe"]);
+        assert_eq!(result["hasText"], json!(true));
+        assert_eq!(result["hasRawText"], json!(true));
+        assert!(
+            result["types"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|value| value == "text/plain")
+        );
+        assert_eq!(
+            result["html"],
+            json!(format!("<b>{}</b>", result["probe"].as_str().unwrap()))
+        );
+        assert_eq!(result["cleared"], json!(""));
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
