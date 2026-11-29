@@ -10049,6 +10049,11 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
 .pg-failure { display:flex; align-items:center; gap:8px; }
 .pg-failure p { display:flex; align-items:center; gap:6px; margin:0; color:var(--dsw-alias-state-error-primary); }
 .pg-discover { gap:20px; }
+.mk-empty { display:flex; flex-direction:column; align-items:center; gap:8px; padding:64px 0; text-align:center; }
+.mk-emptyArtwork { color:var(--dsw-alias-label-tertiary); }
+.mk-emptyTitle { margin:8px 0 0; color:var(--dsw-alias-label-primary); font-size:14px; font-weight:500; line-height:20px; }
+.mk-emptyDescription { margin:0; color:var(--dsw-alias-label-tertiary); font-size:13px; line-height:18px; }
+.mk-emptyAction { margin-top:8px; }
 .mk-toolbar { display:flex; align-items:center; gap:8px; }
 .mk-search { flex:1; min-width:0; height:32px; box-sizing:border-box; padding:0 12px; border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md); background:var(--dsw-alias-bg-module-platform,var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); font-size:13px; line-height:20px; outline:none; }
 .mk-search:focus-visible { border-color:var(--dsw-alias-brand-primary); }

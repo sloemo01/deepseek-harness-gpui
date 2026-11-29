@@ -1178,12 +1178,942 @@ struct SidebarFilesState {
     rules: Vec<String>,
 }
 
+#[allow(dead_code)]
+mod terminal_text {
+    /// Whether a buffer is the normal scrollback buffer or the alternate application buffer.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum TerminalBufferKind {
+        Normal,
+        Alternate,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct Cell {
+        text: String,
+        width: usize,
+        continuation: bool,
+    }
+
+    impl Default for Cell {
+        fn default() -> Self {
+            Self {
+                text: String::new(),
+                width: 1,
+                continuation: false,
+            }
+        }
+    }
+
+    /// One rendered terminal row. `wrapped` means this row continues the preceding logical line.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct TerminalBufferRow {
+        cells: Vec<Cell>,
+        pub wrapped: bool,
+    }
+
+    impl TerminalBufferRow {
+        fn blank(cols: usize) -> Self {
+            Self {
+                cells: vec![Cell::default(); cols],
+                wrapped: false,
+            }
+        }
+
+        fn resize(&mut self, cols: usize) {
+            self.cells.resize(cols, Cell::default());
+        }
+
+        /// Render this row without trimming cell padding.
+        pub fn translate_to_string(&self) -> String {
+            let mut output = String::new();
+            for cell in &self.cells {
+                if cell.continuation {
+                    continue;
+                }
+                if cell.text.is_empty() {
+                    output.push(' ');
+                } else {
+                    output.push_str(&cell.text);
+                }
+            }
+            output
+        }
+
+        fn blank_text(&self) -> bool {
+            self.cells
+                .iter()
+                .all(|cell| cell.continuation || cell.text.is_empty())
+        }
+
+        fn clear(&mut self) {
+            for cell in &mut self.cells {
+                *cell = Cell::default();
+            }
+            self.wrapped = false;
+        }
+
+        fn clear_range(&mut self, from: usize, to: usize) {
+            let end = to.min(self.cells.len());
+            for index in from.min(end)..end {
+                self.cells[index] = Cell::default();
+            }
+        }
+    }
+
+    /// Dense terminal buffer row access used by the plain-text projection functions.
+    pub struct TerminalBuffer<'a> {
+        emulator: &'a TerminalEmulator,
+        rows: &'a [TerminalBufferRow],
+        /// Absolute index of row zero in this dense buffer after scrollback trimming.
+        origin: usize,
+        /// Number of viewport rows above the cursor viewport represented by `base_y`.
+        base_y: usize,
+        cursor_y: usize,
+        kind: TerminalBufferKind,
+    }
+
+    impl TerminalBuffer<'_> {
+        pub fn kind(&self) -> TerminalBufferKind {
+            self.kind
+        }
+
+        pub fn len(&self) -> usize {
+            self.rows.len()
+        }
+
+        pub fn is_empty(&self) -> bool {
+            self.rows.is_empty()
+        }
+
+        pub fn base_y(&self) -> usize {
+            self.base_y
+        }
+
+        pub fn cursor_y(&self) -> usize {
+            self.cursor_y
+        }
+
+        pub fn row(&self, row: usize) -> Option<&TerminalBufferRow> {
+            self.rows.get(row)
+        }
+
+        fn absolute_cursor(&self) -> usize {
+            self.base_y + self.cursor_y
+        }
+
+        /// Private emulator access is held only to keep the buffer's lifetime tied to its terminal.
+        #[allow(dead_code)]
+        fn owner(&self) -> &TerminalEmulator {
+            self.emulator
+        }
+    }
+
+    /// Last buffer row that carries content: the cursor row or a later non-blank row.
+    pub fn last_content_row(buffer: &TerminalBuffer<'_>) -> isize {
+        if buffer.len() == 0 {
+            return -1;
+        }
+        let mut row = buffer.len() as isize - 1;
+        let cursor = buffer.absolute_cursor() as isize;
+        while row > cursor {
+            let Some(line) = buffer.row(row as usize) else {
+                break;
+            };
+            if !line.blank_text() {
+                break;
+            }
+            row -= 1;
+        }
+        row
+    }
+
+    /// First row of the logical line that holds the cursor.
+    pub fn cursor_line_start(buffer: &TerminalBuffer<'_>) -> usize {
+        let mut row = buffer.absolute_cursor();
+        while row > 0 && buffer.row(row).is_some_and(|line| line.wrapped) {
+            row -= 1;
+        }
+        row
+    }
+
+    /// Join wrapped rows into logical lines and trim each line's trailing cell padding.
+    pub fn render_lines(buffer: &TerminalBuffer<'_>, from: usize, to: usize) -> Vec<String> {
+        let mut lines = Vec::new();
+        let mut current: Option<String> = None;
+        let end = to.min(buffer.len());
+        for row in from.min(end)..end {
+            let Some(line) = buffer.row(row) else {
+                continue;
+            };
+            if current.is_some() && line.wrapped {
+                current
+                    .as_mut()
+                    .expect("current checked")
+                    .push_str(&line.translate_to_string());
+                continue;
+            }
+            if let Some(done) = current.replace(line.translate_to_string()) {
+                lines.push(trim_terminal_padding(&done));
+            }
+        }
+        if let Some(done) = current {
+            lines.push(trim_terminal_padding(&done));
+        }
+        lines
+    }
+
+    fn trim_terminal_padding(text: &str) -> String {
+        text.trim_end().to_owned()
+    }
+
+    fn is_variation_selector(character: char) -> bool {
+        ('\u{fe00}'..='\u{fe0f}').contains(&character)
+            || ('\u{e0100}'..='\u{e01ef}').contains(&character)
+    }
+
+    fn is_emoji_modifier(character: char) -> bool {
+        ('\u{1f3fb}'..='\u{1f3ff}').contains(&character)
+    }
+
+    fn is_combining_mark(character: char) -> bool {
+        ('\u{0300}'..='\u{036f}').contains(&character)
+            || ('\u{1ab0}'..='\u{1aff}').contains(&character)
+            || ('\u{1dc0}'..='\u{1dff}').contains(&character)
+            || ('\u{20d0}'..='\u{20ff}').contains(&character)
+            || ('\u{fe20}'..='\u{fe2f}').contains(&character)
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct BufferState {
+        rows: Vec<TerminalBufferRow>,
+        origin: usize,
+        cursor_x: usize,
+        cursor_y: usize,
+        scroll_top: usize,
+        scroll_bottom: usize,
+    }
+
+    impl BufferState {
+        fn new(cols: usize, rows: usize) -> Self {
+            Self {
+                rows: (0..rows).map(|_| TerminalBufferRow::blank(cols)).collect(),
+                origin: 0,
+                cursor_x: 0,
+                cursor_y: 0,
+                scroll_top: 0,
+                scroll_bottom: rows.saturating_sub(1),
+            }
+        }
+
+        fn resize(&mut self, cols: usize, rows: usize) {
+            for row in &mut self.rows {
+                row.resize(cols);
+            }
+            let viewport = self.rows.len().saturating_sub(rows);
+            let row_count = self.rows.len();
+            self.rows.rotate_left(viewport.min(row_count));
+            while self.rows.len() < rows {
+                self.rows.push(TerminalBufferRow::blank(cols));
+            }
+            if self.rows.len() > rows {
+                let remove = self.rows.len() - rows;
+                self.rows.drain(..remove);
+                self.origin += remove;
+            }
+            self.cursor_x = self.cursor_x.min(cols.saturating_sub(1));
+            self.cursor_y = self.cursor_y.min(rows.saturating_sub(1));
+            self.scroll_top = 0;
+            self.scroll_bottom = rows.saturating_sub(1);
+        }
+    }
+
+    /// A native bounded terminal emulator with an xterm-compatible plain-text projection.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct TerminalEmulator {
+        cols: usize,
+        rows: usize,
+        scrollback: usize,
+        normal: BufferState,
+        alternate: BufferState,
+        active: TerminalBufferKind,
+        parser: ParserState,
+        saved_cursor: Option<(usize, usize)>,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    enum ParserState {
+        Ground,
+        Escape,
+        Csi {
+            params: String,
+            private: bool,
+            intermediate: String,
+        },
+        Osc {
+            terminated_by_escape: bool,
+        },
+    }
+
+    impl TerminalEmulator {
+        pub fn new(cols: usize, rows: usize, scrollback: usize) -> Self {
+            Self {
+                cols,
+                rows,
+                scrollback,
+                normal: BufferState::new(cols, rows),
+                alternate: BufferState::new(cols, rows),
+                active: TerminalBufferKind::Normal,
+                parser: ParserState::Ground,
+                saved_cursor: None,
+            }
+        }
+
+        pub fn cols(&self) -> usize {
+            self.cols
+        }
+
+        pub fn rows(&self) -> usize {
+            self.rows
+        }
+
+        pub fn resize(&mut self, cols: usize, rows: usize) {
+            self.cols = cols;
+            self.rows = rows;
+            self.normal.resize(cols, rows);
+            self.alternate.resize(cols, rows);
+        }
+
+        pub fn active_kind(&self) -> TerminalBufferKind {
+            self.active
+        }
+
+        pub fn buffer(&self) -> TerminalBuffer<'_> {
+            let state = self.state();
+            let base_y = state.rows.len().saturating_sub(self.rows);
+            TerminalBuffer {
+                emulator: self,
+                rows: &state.rows,
+                origin: state.origin,
+                base_y,
+                cursor_y: state.cursor_y,
+                kind: self.active,
+            }
+        }
+
+        /// Write decoded terminal output. The parser is incremental; incomplete sequences remain pending.
+        pub fn write(&mut self, data: &str) {
+            for character in data.chars() {
+                self.feed(character);
+            }
+        }
+
+        /// Serialize the active buffer in the plain form consumed by this crate's snapshot recovery.
+        /// Control attributes are not currently present in the native cell representation, so the exact recovery
+        /// payload is the screen text using terminal line separators.
+        pub fn serialize(&self) -> String {
+            let buffer = self.buffer();
+            let end = last_content_row(&buffer);
+            if end < 0 {
+                return String::new();
+            }
+            render_lines(&buffer, 0, end as usize + 1).join("\n")
+        }
+
+        fn state(&self) -> &BufferState {
+            match self.active {
+                TerminalBufferKind::Normal => &self.normal,
+                TerminalBufferKind::Alternate => &self.alternate,
+            }
+        }
+
+        fn state_mut(&mut self) -> &mut BufferState {
+            match self.active {
+                TerminalBufferKind::Normal => &mut self.normal,
+                TerminalBufferKind::Alternate => &mut self.alternate,
+            }
+        }
+
+        fn feed(&mut self, character: char) {
+            let state = std::mem::replace(&mut self.parser, ParserState::Ground);
+            match (state, character) {
+                (ParserState::Ground, '\u{1b}') => self.parser = ParserState::Escape,
+                (ParserState::Ground, '\n' | '\u{0b}' | '\u{0c}') => {
+                    self.linefeed();
+                    self.parser = ParserState::Ground;
+                }
+                (ParserState::Ground, '\r') => {
+                    self.state_mut().cursor_x = 0;
+                    self.parser = ParserState::Ground;
+                }
+                (ParserState::Ground, '\x08') => {
+                    let state = self.state_mut();
+                    state.cursor_x = state.cursor_x.saturating_sub(1);
+                    self.parser = ParserState::Ground;
+                }
+                (ParserState::Ground, '\t') => {
+                    let cols = self.cols;
+                    let state = self.state_mut();
+                    state.cursor_x = ((state.cursor_x / 8) + 1)
+                        .saturating_mul(8)
+                        .min(cols.saturating_sub(1));
+                    self.parser = ParserState::Ground;
+                }
+                (ParserState::Ground, character) if character.is_control() => {
+                    self.parser = ParserState::Ground
+                }
+                (ParserState::Ground, character) => {
+                    self.print(character);
+                    self.parser = ParserState::Ground;
+                }
+                (ParserState::Escape, '[') => {
+                    self.parser = ParserState::Csi {
+                        params: String::new(),
+                        private: false,
+                        intermediate: String::new(),
+                    }
+                }
+                (ParserState::Escape, ']') => {
+                    self.parser = ParserState::Osc {
+                        terminated_by_escape: false,
+                    }
+                }
+                (ParserState::Escape, '7') => {
+                    let state = self.state();
+                    self.saved_cursor = Some((state.cursor_x, state.cursor_y));
+                    self.parser = ParserState::Ground;
+                }
+                (ParserState::Escape, '8') => {
+                    if let Some((x, y)) = self.saved_cursor {
+                        let cols = self.cols;
+                        let rows = self.rows;
+                        let state = self.state_mut();
+                        state.cursor_x = x.min(cols.saturating_sub(1));
+                        state.cursor_y = y.min(rows.saturating_sub(1));
+                    }
+                    self.parser = ParserState::Ground;
+                }
+                (ParserState::Escape, 'D') => {
+                    self.linefeed();
+                    self.parser = ParserState::Ground;
+                }
+                (ParserState::Escape, 'E') => {
+                    self.linefeed();
+                    self.state_mut().cursor_x = 0;
+                    self.parser = ParserState::Ground;
+                }
+                (ParserState::Escape, 'M') => {
+                    self.reverse_index();
+                    self.parser = ParserState::Ground;
+                }
+                (ParserState::Escape, 'c') => {
+                    *self = TerminalEmulator::new(self.cols, self.rows, self.scrollback);
+                }
+                (ParserState::Escape, _) => self.parser = ParserState::Ground,
+                (ParserState::Osc { .. }, '\x07') => self.parser = ParserState::Ground,
+                (
+                    ParserState::Osc {
+                        terminated_by_escape: true,
+                    },
+                    '\\',
+                ) => self.parser = ParserState::Ground,
+                (ParserState::Osc { .. }, '\u{1b}') => {
+                    self.parser = ParserState::Osc {
+                        terminated_by_escape: true,
+                    }
+                }
+                (ParserState::Osc { .. }, _) => {
+                    self.parser = ParserState::Osc {
+                        terminated_by_escape: false,
+                    }
+                }
+                (
+                    ParserState::Csi {
+                        mut params,
+                        mut private,
+                        mut intermediate,
+                    },
+                    character,
+                ) => {
+                    if params.is_empty() && intermediate.is_empty() && character == '?' {
+                        private = true;
+                        self.parser = ParserState::Csi {
+                            params,
+                            private,
+                            intermediate,
+                        };
+                    } else if character.is_ascii_digit() || character == ';' {
+                        params.push(character);
+                        self.parser = ParserState::Csi {
+                            params,
+                            private,
+                            intermediate,
+                        };
+                    } else if (' '..='/').contains(&character) {
+                        intermediate.push(character);
+                        self.parser = ParserState::Csi {
+                            params,
+                            private,
+                            intermediate,
+                        };
+                    } else {
+                        self.apply_csi(&params, private, character);
+                        self.parser = ParserState::Ground;
+                    }
+                }
+            }
+        }
+
+        fn print(&mut self, character: char) {
+            let width = char_width(character);
+            let cols = self.cols;
+            let rows_count = self.rows;
+            if width == 0 {
+                let state = self.state_mut();
+                let row = state.cursor_y + state.rows.len().saturating_sub(rows_count);
+                if state.cursor_x > 0 {
+                    let cursor_x = state.cursor_x;
+                    if let Some(cell) = state
+                        .rows
+                        .get_mut(row)
+                        .and_then(|line| line.cells.get_mut(cursor_x - 1))
+                    {
+                        cell.text.push(character);
+                    }
+                }
+                return;
+            }
+            if cols > 1 && self.state().cursor_x + width > cols {
+                self.wrap_linefeed();
+            }
+            let state = self.state_mut();
+            let viewport_start = state.rows.len().saturating_sub(rows_count);
+            let row = viewport_start + state.cursor_y;
+            if row >= state.rows.len() {
+                state.rows.push(TerminalBufferRow::blank(cols));
+            }
+            let x = state.cursor_x.min(cols.saturating_sub(1));
+            state.rows[row].cells[x] = Cell {
+                text: character.to_string(),
+                width,
+                continuation: false,
+            };
+            if width == 2 && x + 1 < cols {
+                state.rows[row].cells[x + 1] = Cell {
+                    text: String::new(),
+                    width: 0,
+                    continuation: true,
+                };
+            }
+            state.cursor_x += width;
+        }
+
+        fn wrap_linefeed(&mut self) {
+            self.linefeed();
+            let viewport_start = self.state().rows.len().saturating_sub(self.rows);
+            let row = viewport_start + self.state().cursor_y;
+            if let Some(line) = self.state_mut().rows.get_mut(row) {
+                line.wrapped = true;
+            }
+            self.state_mut().cursor_x = 0;
+        }
+
+        fn linefeed(&mut self) {
+            let bottom = self.state().scroll_bottom;
+            if self.state().cursor_y == bottom {
+                self.scroll_up(1);
+            } else {
+                let rows = self.rows;
+                let state = self.state_mut();
+                state.cursor_y = (state.cursor_y + 1).min(rows.saturating_sub(1));
+            }
+        }
+
+        fn reverse_index(&mut self) {
+            if self.state().cursor_y == self.state().scroll_top {
+                self.scroll_down(1);
+            } else {
+                let state = self.state_mut();
+                state.cursor_y = state.cursor_y.saturating_sub(1);
+            }
+        }
+
+        fn scroll_up(&mut self, count: usize) {
+            for _ in 0..count {
+                let full_normal_screen = self.active == TerminalBufferKind::Normal
+                    && self.state().scroll_top == 0
+                    && self.state().scroll_bottom + 1 == self.rows;
+                if full_normal_screen {
+                    // In the normal buffer a full-screen scroll grows the dense row vector. The viewport is always
+                    // the last `rows` rows, so the row leaving the top naturally becomes scrollback.
+                    let cols = self.cols;
+                    let capacity = self.rows + self.scrollback;
+                    let state = self.state_mut();
+                    state.rows.push(TerminalBufferRow::blank(cols));
+                    let excess = state.rows.len().saturating_sub(capacity);
+                    if excess > 0 {
+                        state.rows.drain(..excess);
+                        state.origin += excess;
+                    }
+                    continue;
+                }
+                let cols = self.cols;
+                let rows_count = self.rows;
+                let state = self.state_mut();
+                let viewport_start = state.rows.len().saturating_sub(rows_count);
+                let top = viewport_start + state.scroll_top;
+                let bottom = viewport_start + state.scroll_bottom;
+                if top < state.rows.len() && bottom < state.rows.len() && top <= bottom {
+                    let removed = state.rows.remove(top);
+                    drop(removed);
+                    state.rows.insert(bottom, TerminalBufferRow::blank(cols));
+                }
+            }
+        }
+
+        fn scroll_down(&mut self, count: usize) {
+            for _ in 0..count {
+                let cols = self.cols;
+                let rows_count = self.rows;
+                let state = self.state_mut();
+                let viewport_start = state.rows.len().saturating_sub(rows_count);
+                let top = viewport_start + state.scroll_top;
+                let bottom = viewport_start + state.scroll_bottom;
+                if top < state.rows.len() && bottom < state.rows.len() && top <= bottom {
+                    state.rows.remove(bottom);
+                    state.rows.insert(top, TerminalBufferRow::blank(cols));
+                }
+            }
+        }
+
+        fn apply_csi(&mut self, params: &str, private: bool, final_character: char) {
+            let values: Vec<usize> = params
+                .split(';')
+                .map(|part| part.parse::<usize>().unwrap_or(0))
+                .collect();
+            let at = |index: usize, default: usize| -> usize {
+                values
+                    .get(index)
+                    .copied()
+                    .filter(|value| *value != 0)
+                    .unwrap_or(default)
+            };
+            if private {
+                for value in values.iter().copied().filter(|value| *value != 0) {
+                    if value == 1049 || value == 1047 || value == 1048 {
+                        match final_character {
+                            'h' => self.enter_alternate(value == 1049),
+                            'l' => self.leave_alternate(value == 1049),
+                            _ => {}
+                        }
+                    }
+                }
+                return;
+            }
+            match final_character {
+                'H' | 'f' => {
+                    let row = at(0, 1).saturating_sub(1).min(self.rows.saturating_sub(1));
+                    let col = at(1, 1).saturating_sub(1).min(self.cols.saturating_sub(1));
+                    let state = self.state_mut();
+                    state.cursor_y = row;
+                    state.cursor_x = col;
+                }
+                'A' => {
+                    let state = self.state_mut();
+                    state.cursor_y = state.cursor_y.saturating_sub(at(0, 1));
+                }
+                'B' => {
+                    let rows = self.rows;
+                    let state = self.state_mut();
+                    state.cursor_y = (state.cursor_y + at(0, 1)).min(rows.saturating_sub(1));
+                }
+                'C' => {
+                    let cols = self.cols;
+                    let state = self.state_mut();
+                    state.cursor_x = (state.cursor_x + at(0, 1)).min(cols.saturating_sub(1));
+                }
+                'D' => {
+                    let state = self.state_mut();
+                    state.cursor_x = state.cursor_x.saturating_sub(at(0, 1));
+                }
+                'E' => {
+                    let rows = self.rows;
+                    let state = self.state_mut();
+                    state.cursor_y = (state.cursor_y + at(0, 1)).min(rows.saturating_sub(1));
+                    state.cursor_x = 0;
+                }
+                'F' => {
+                    let state = self.state_mut();
+                    state.cursor_y = state.cursor_y.saturating_sub(at(0, 1));
+                    state.cursor_x = 0;
+                }
+                'G' | '`' => {
+                    let cols = self.cols;
+                    self.state_mut().cursor_x =
+                        at(0, 1).saturating_sub(1).min(cols.saturating_sub(1))
+                }
+                'd' => {
+                    let rows = self.rows;
+                    self.state_mut().cursor_y =
+                        at(0, 1).saturating_sub(1).min(rows.saturating_sub(1))
+                }
+                'J' => self.erase_display(at(0, 0)),
+                'K' => self.erase_line(at(0, 0)),
+                'L' => self.insert_lines(at(0, 1)),
+                'M' => self.delete_lines(at(0, 1)),
+                'P' => self.delete_chars(at(0, 1)),
+                '@' => self.insert_chars(at(0, 1)),
+                'X' => self.erase_chars(at(0, 1)),
+                'S' => self.scroll_up(at(0, 1)),
+                'T' => self.scroll_down(at(0, 1)),
+                'r' => {
+                    let top = at(0, 1).saturating_sub(1).min(self.rows.saturating_sub(1));
+                    let bottom = at(1, self.rows)
+                        .saturating_sub(1)
+                        .min(self.rows.saturating_sub(1));
+                    if top < bottom {
+                        let state = self.state_mut();
+                        state.scroll_top = top;
+                        state.scroll_bottom = bottom;
+                        state.cursor_x = 0;
+                        state.cursor_y = 0;
+                    }
+                }
+                's' => {
+                    let state = self.state();
+                    self.saved_cursor = Some((state.cursor_x, state.cursor_y));
+                }
+                'u' => {
+                    if let Some((x, y)) = self.saved_cursor {
+                        let cols = self.cols;
+                        let rows = self.rows;
+                        let state = self.state_mut();
+                        state.cursor_x = x.min(cols.saturating_sub(1));
+                        state.cursor_y = y.min(rows.saturating_sub(1));
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        fn erase_display(&mut self, mode: usize) {
+            let viewport_start = self.state().rows.len().saturating_sub(self.rows);
+            let cursor_row = viewport_start + self.state().cursor_y;
+            match mode {
+                0 => {
+                    self.erase_line_from_cursor(cursor_row);
+                    for row in cursor_row + 1..self.state().rows.len() {
+                        self.state_mut().rows[row].clear();
+                    }
+                }
+                1 => {
+                    for row in viewport_start..cursor_row {
+                        self.state_mut().rows[row].clear();
+                    }
+                    let x = self.state().cursor_x;
+                    if let Some(row) = self.state_mut().rows.get_mut(cursor_row) {
+                        row.clear_range(0, x + 1);
+                    }
+                }
+                2 | 3 => {
+                    let len = self.state().rows.len();
+                    for row in viewport_start..len {
+                        self.state_mut().rows[row].clear();
+                    }
+                    if mode == 3 && self.active == TerminalBufferKind::Normal {
+                        let rows_count = self.rows;
+                        let state = self.state_mut();
+                        let remove = state.rows.len().saturating_sub(rows_count);
+                        state.rows.drain(..remove);
+                        state.origin += remove;
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        fn erase_line_from_cursor(&mut self, cursor_row: usize) {
+            let x = self.state().cursor_x;
+            let cols = self.cols;
+            if let Some(row) = self.state_mut().rows.get_mut(cursor_row) {
+                row.clear_range(x, cols);
+            }
+        }
+
+        fn erase_line(&mut self, mode: usize) {
+            let viewport_start = self.state().rows.len().saturating_sub(self.rows);
+            let cursor_row = viewport_start + self.state().cursor_y;
+            let x = self.state().cursor_x;
+            match mode {
+                0 => self.erase_line_from_cursor(cursor_row),
+                1 => {
+                    if let Some(row) = self.state_mut().rows.get_mut(cursor_row) {
+                        row.clear_range(0, x + 1);
+                    }
+                }
+                2 => {
+                    if let Some(row) = self.state_mut().rows.get_mut(cursor_row) {
+                        row.clear();
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        fn insert_lines(&mut self, count: usize) {
+            let rows_count = self.rows;
+            let cols = self.cols;
+            let viewport_start = self.state().rows.len().saturating_sub(rows_count);
+            let row = viewport_start + self.state().cursor_y;
+            let bottom = viewport_start + self.state().scroll_bottom;
+            for _ in 0..count {
+                if row <= bottom && bottom < self.state().rows.len() {
+                    self.state_mut().rows.remove(bottom);
+                    self.state_mut()
+                        .rows
+                        .insert(row, TerminalBufferRow::blank(cols));
+                }
+            }
+        }
+
+        fn delete_lines(&mut self, count: usize) {
+            let rows_count = self.rows;
+            let cols = self.cols;
+            let viewport_start = self.state().rows.len().saturating_sub(rows_count);
+            let row = viewport_start + self.state().cursor_y;
+            let bottom = viewport_start + self.state().scroll_bottom;
+            for _ in 0..count {
+                if row <= bottom && bottom < self.state().rows.len() {
+                    self.state_mut().rows.remove(row);
+                    self.state_mut()
+                        .rows
+                        .insert(bottom, TerminalBufferRow::blank(cols));
+                }
+            }
+        }
+
+        fn insert_chars(&mut self, count: usize) {
+            let rows_count = self.rows;
+            let cols = self.cols;
+            let viewport_start = self.state().rows.len().saturating_sub(rows_count);
+            let row = viewport_start + self.state().cursor_y;
+            let x = self.state().cursor_x;
+            if let Some(line) = self.state_mut().rows.get_mut(row) {
+                for _ in 0..count.min(cols.saturating_sub(x)) {
+                    line.cells.insert(x, Cell::default());
+                    line.cells.truncate(cols);
+                }
+            }
+        }
+
+        fn delete_chars(&mut self, count: usize) {
+            let rows_count = self.rows;
+            let cols = self.cols;
+            let viewport_start = self.state().rows.len().saturating_sub(rows_count);
+            let row = viewport_start + self.state().cursor_y;
+            let x = self.state().cursor_x;
+            if let Some(line) = self.state_mut().rows.get_mut(row) {
+                for _ in 0..count.min(cols.saturating_sub(x)) {
+                    if x < line.cells.len() {
+                        line.cells.remove(x);
+                    }
+                    line.cells.push(Cell::default());
+                }
+            }
+        }
+
+        fn erase_chars(&mut self, count: usize) {
+            let rows_count = self.rows;
+            let viewport_start = self.state().rows.len().saturating_sub(rows_count);
+            let row = viewport_start + self.state().cursor_y;
+            let x = self.state().cursor_x;
+            if let Some(line) = self.state_mut().rows.get_mut(row) {
+                line.clear_range(x, x + count);
+            }
+        }
+
+        fn enter_alternate(&mut self, clear: bool) {
+            if self.active == TerminalBufferKind::Alternate {
+                return;
+            }
+            self.saved_cursor = Some((self.normal.cursor_x, self.normal.cursor_y));
+            if clear {
+                self.alternate = BufferState::new(self.cols, self.rows);
+            }
+            self.active = TerminalBufferKind::Alternate;
+        }
+
+        fn leave_alternate(&mut self, restore_cursor: bool) {
+            if self.active == TerminalBufferKind::Normal {
+                return;
+            }
+            self.active = TerminalBufferKind::Normal;
+            if restore_cursor {
+                if let Some((x, y)) = self.saved_cursor {
+                    self.normal.cursor_x = x.min(self.cols.saturating_sub(1));
+                    self.normal.cursor_y = y.min(self.rows.saturating_sub(1));
+                }
+            }
+        }
+    }
+
+    fn char_width(character: char) -> usize {
+        if character == '\0'
+            || character.is_control()
+            || is_combining_mark(character)
+            || is_variation_selector(character)
+        {
+            0
+        } else if ('\u{1100}'..='\u{115f}').contains(&character)
+            || ('\u{2e80}'..='\u{a4cf}').contains(&character)
+            || ('\u{ac00}'..='\u{d7a3}').contains(&character)
+            || ('\u{f900}'..='\u{faff}').contains(&character)
+            || ('\u{fe30}'..='\u{fe6f}').contains(&character)
+            || ('\u{ff00}'..='\u{ff60}').contains(&character)
+            || ('\u{ffe0}'..='\u{ffe6}').contains(&character)
+            || ('\u{1f300}'..='\u{1f64f}').contains(&character)
+            || ('\u{1f900}'..='\u{1f9ff}').contains(&character)
+        {
+            2
+        } else {
+            1
+        }
+    }
+}
+
+#[cfg(test)]
+mod terminal_text_tests {
+    use super::terminal_text::TerminalEmulator;
+
+    #[test]
+    fn zsh_partial_line_redraw_collapses_to_the_full_prompt() {
+        let mut terminal = TerminalEmulator::new(80, 24, 100);
+        terminal.write("\u{1b}[1m\u{1b}[7m%\u{1b}[27m\u{1b}[1m\u{1b}[0m                                                                               \r \r");
+        terminal.write("\r\u{1b}[0m\u{1b}[27m\u{1b}[24m\u{1b}[Jdevin@ip-172-16-4-2 ~ % \u{1b}[K");
+        terminal.write("\u{1b}[?2004h");
+        assert_eq!(terminal.serialize(), "devin@ip-172-16-4-2 ~ %");
+    }
+
+    #[test]
+    fn carriage_rewrite_keeps_newest_progress_text() {
+        let mut terminal = TerminalEmulator::new(80, 24, 100);
+        terminal.write("progress 10%\rprogress 100%");
+        assert_eq!(terminal.serialize(), "progress 100%");
+    }
+}
+
+impl Default for terminal_text::TerminalEmulator {
+    fn default() -> Self {
+        Self::new(80, 24, 0)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct SidebarTerminalState {
     status: String,
     terminal_id: Option<String>,
     title: String,
     screen: String,
+    emulator: terminal_text::TerminalEmulator,
     error: Option<String>,
     issue: Option<String>,
     writable: bool,
@@ -1290,6 +2220,19 @@ struct RightbarFileMenuState {
 const MAX_SIDEBAR_TABS: usize = 16;
 const MAX_SIDEBAR_FILE_ENTRIES: usize = 512;
 const MAX_TERMINAL_SCREEN_CHARS: usize = 32_768;
+
+fn terminal_screen_projection(emulator: &terminal_text::TerminalEmulator) -> String {
+    let screen = emulator.serialize();
+    let len = screen.chars().count();
+    if len > MAX_TERMINAL_SCREEN_CHARS {
+        screen
+            .chars()
+            .skip(len - MAX_TERMINAL_SCREEN_CHARS)
+            .collect()
+    } else {
+        screen
+    }
+}
 
 struct BrowserResizeObservation {
     observer: web_sys::ResizeObserver,
@@ -5493,7 +6436,7 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
         }><span class="sb-newSessionLabelMask"><span class="sb-newSessionContent">{new_chat_icon(14)}<span class="sb-newSessionLabel sb-wide">{move || copy_value(&locale.get(), "sidebar:session.new")}</span></span></span>{move || (!collapsed.get()).then(|| view! { <span class="sb-newSessionShortcut" aria-hidden="true"><span class="dsh-menuKeys"><kbd class="dsh-menuKey">"⌥"</kbd><kbd class="dsh-menuKey">"⌘"</kbd><kbd class="dsh-menuKey">"N"</kbd></span></span> })}</button></div>
         <div class="sb-scrollRegion"><div class="sb-scrollArea" data-sidebar-scrollport>
           <nav class="sb-panelList" aria-label=move || copy_value(&locale.get(), "sidebar:panels.label")>
-            <div class="sb-panelEntry sb-panelEntryWide"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.plugins")><span class="sb-panelGlyph">{plugin_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.plugins")}</span><span class="sb-panelTrailing"></span></button></div>
+            <div class="sb-panelEntry sb-panelEntryWide"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.plugins") on:click=move |_| open_plugins_page(state)><span class="sb-panelGlyph">{plugin_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.plugins")}</span><span class="sb-panelTrailing"></span></button></div>
             <div class="sb-panelEntry sb-panelEntryWide"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.automationTasks")><span class="sb-panelGlyph">{clock_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.automationTasks")}</span><span class="sb-panelTrailing"></span></button></div>
             <div class="sb-panelEntry sb-panelEntryWide"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.more") aria-haspopup="menu"><span class="sb-panelGlyph">{apps_add_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.more")}</span><span class="sb-panelTrailing"></span></button></div>
           </nav>
@@ -5777,14 +6720,10 @@ fn sidebar_absolute_path(state: ShellState, path: &str) -> String {
     let Some(session_id) = state.session_id.get_untracked() else {
         return path.to_owned();
     };
-    let Some(scope) = workspace_file_scope(state, &session_id) else {
+    let Some(root) = workspace_file_root(state, &session_id) else {
         return path.to_owned();
     };
-    let root = scope
-        .get("workspaceRoot")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .trim_end_matches('/');
+    let root = root.trim_end_matches('/');
     if path.is_empty() {
         root.to_owned()
     } else if path.starts_with('/') {
@@ -8628,6 +9567,11 @@ fn spawn_market_load(state: ShellState) {
                     market_run_search(state).await;
                 }
             }
+            Err(error) if error.contains("no active Remote method exports this endpoint") => {
+                state.market_indexes.set(Some(Vec::new()));
+                state.market_error.set(false);
+                state.market_loading.set(false);
+            }
             _ => {
                 state.market_indexes.set(Some(Vec::new()));
                 state.market_error.set(true);
@@ -8687,6 +9631,37 @@ fn plugin_bundle_rank(name: &str) -> usize {
 
 fn plugin_bool(value: &Value, key: &str) -> bool {
     value.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn plugin_catalog_official(name: &str) -> bool {
+    matches!(
+        name,
+        "@deepseek-ai/dsh-experimental-voice-input-bundle"
+            | "@deepseek-ai/dsh-experimental-plugin-market-bundle"
+            | "@deepseek-ai/dsh-experimental-auto-review"
+            | "@deepseek-ai/dsh-experimental-inspector-profile"
+            | "@deepseek-ai/dsh-cua-bundle"
+            | "@deepseek-ai/dsh-timeline"
+            | "@deepseek-ai/dsh-experimental-terminal-bundle"
+            | "@deepseek-ai/dsh-experimental-cot-translation-bundle"
+            | "@deepseek-ai/dsh-experimental-session-search"
+            | "@deepseek-ai/dsh-experimental-session-titles-bundle"
+            | "@deepseek-ai/dsh-experimental-badge-skill-bundle"
+            | "@deepseek-ai/dsh-experimental-ralph-bundle"
+            | "@deepseek-ai/dsh-deepseek-chat-import"
+            | "@deepseek-ai/dsh-subagent-codex"
+            | "@deepseek-ai/dsh-subagent-claude-code"
+            | "@deepseek-ai/dsh-experimental-forge-bundle"
+            | "@deepseek-ai/dsh-experimental-liveshare"
+    )
+}
+
+fn plugin_bundle_official(package: &Value) -> bool {
+    plugin_bool(package, "official")
+        || package
+            .get("name")
+            .and_then(Value::as_str)
+            .is_some_and(plugin_catalog_official)
 }
 
 fn plugin_text(value: Option<&Value>, locale: &str, fallback: &str) -> String {
@@ -8784,7 +9759,7 @@ fn plugin_listed_packages(state: ShellState) -> Vec<Value> {
                     || plugin_bool(package, "installed")
                     || plugin_rows_running(package, &entries))
                 && (plugin_bool(package, "installed")
-                    || plugin_bool(package, "official")
+                    || plugin_bundle_official(package)
                     || package.get("error").is_some())
         })
         .collect::<Vec<_>>();
@@ -8955,7 +9930,14 @@ fn plugin_market_discover(state: ShellState) -> impl IntoView {
                     return view! { <div class="pg-failure"><p role="alert">{state_dot("error")}{move || settings_copy(&locale.get(), "pluginManager", "error")}</p><button type="button" class="st-outlineButton" on:click=move |_| spawn_market_reload(state)>{move || settings_copy(&locale.get(), "pluginMarket", "retry")}</button></div> }.into_any();
                 }
                 if state.market_indexes.get().is_some_and(|indexes| indexes.is_empty()) {
-                    return view! { <p class="pg-empty">{move || settings_copy(&locale.get(), "pluginMarket", "emptyTitle")}</p> }.into_any();
+                    return view! {
+                        <div class="mk-empty">
+                            <span class="mk-emptyArtwork" aria-hidden="true">{plugin_icon(48)}</span>
+                            <p class="mk-emptyTitle">{move || settings_copy(&locale.get(), "pluginMarket", "emptyTitle")}</p>
+                            <p class="mk-emptyDescription">{move || settings_copy(&locale.get(), "pluginMarket", "emptyDescription")}</p>
+                            <button type="button" class="st-primaryButton mk-emptyAction">{plus_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginMarket", "addFirstSource")}</span></button>
+                        </div>
+                    }.into_any();
                 }
                 let entries = state.market_entries.get();
                 if entries.is_empty() && !state.market_loading.get() {
@@ -9023,8 +10005,8 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                         }
                     }
                     let packages = plugin_listed_packages(state);
-                    let official = packages.iter().filter(|package| plugin_bool(package, "official")).cloned().collect::<Vec<_>>();
-                    let mine = packages.iter().filter(|package| !plugin_bool(package, "official")).cloned().collect::<Vec<_>>();
+                    let official = packages.iter().filter(|package| plugin_bundle_official(package)).cloned().collect::<Vec<_>>();
+                    let mine = packages.iter().filter(|package| !plugin_bundle_official(package)).cloned().collect::<Vec<_>>();
                     let extensions = official.iter().filter(|package| {
                         let name = package.get("name").and_then(Value::as_str).unwrap_or_default();
                         !plugin_more_bundle(name) || plugin_bool(package, "enabled")
@@ -11738,14 +12720,6 @@ fn workspace_file_root(state: ShellState, session_id: &str) -> Option<String> {
         })
 }
 
-fn workspace_file_scope(state: ShellState, session_id: &str) -> Option<Value> {
-    let workspace_root = workspace_file_root(state, session_id)?;
-    Some(json!({
-        "sessionId": session_id,
-        "workspaceRoot": workspace_root,
-    }))
-}
-
 async fn load_sidebar_files(state: ShellState, tab_id: String, path: String) {
     let root = path.is_empty();
     update_rightbar_tab(state, &tab_id, |tab| {
@@ -11779,27 +12753,9 @@ async fn load_sidebar_files(state: ShellState, tab_id: String, path: String) {
         });
         return;
     };
-    let Some(scope) = workspace_file_scope(state, &session_id) else {
-        update_rightbar_tab(state, &tab_id, |tab| {
-            if let Some(files) = &mut tab.files {
-                files.loading.retain(|candidate| candidate != &path);
-                let message = copy_value(
-                    &state.locale.get_untracked(),
-                    "sidebarFiles:shortcut.noSession",
-                );
-                if root {
-                    files.status = "error".to_owned();
-                    files.error = Some(message);
-                } else {
-                    files.directory_errors.push((path.clone(), message));
-                }
-            }
-        });
-        return;
-    };
     let result = unary_call(
         "workspaceFiles/list",
-        json!({"workspaceFileScope": scope, "path": path}),
+        json!({"workspaceFileScopeId": session_id, "path": path}),
     )
     .await;
     update_rightbar_tab(state, &tab_id, |tab| {
@@ -11908,13 +12864,10 @@ async fn search_sidebar_files(state: ShellState, tab_id: String, generation: u64
     let Some(session_id) = state.session_id.get_untracked() else {
         return;
     };
-    let Some(scope) = workspace_file_scope(state, &session_id) else {
-        return;
-    };
     let result = unary_call(
         "workspaceFiles/search",
         json!({
-            "workspaceFileScope": scope,
+            "workspaceFileScopeId": session_id,
             "request": {
                 "query": query,
                 "excludedPaths": rules,
@@ -12154,7 +13107,8 @@ async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
                         terminal.title = next_title.clone();
                         tab.title = next_title;
                     }
-                    terminal.screen = "\n".to_owned();
+                    terminal.screen.clear();
+                    terminal.emulator = terminal_text::TerminalEmulator::default();
                     terminal.writable = true;
                     terminal.error = None;
                 }
@@ -12317,60 +13271,6 @@ fn open_plan_preview(state: ShellState, identity: String, title: String, markdow
     set_active_tab(state, pane, Some(id));
 }
 
-fn strip_terminal_ansi(input: &str) -> String {
-    let mut output = String::with_capacity(input.len());
-    let mut chars = input.chars().peekable();
-    while let Some(ch) = chars.next() {
-        if ch != '\u{1b}' {
-            output.push(ch);
-            continue;
-        }
-        match chars.next() {
-            Some('[') => {
-                for next in chars.by_ref() {
-                    if ('@'..='~').contains(&next) {
-                        break;
-                    }
-                }
-            }
-            Some(']') => {
-                let mut previous = '\0';
-                for next in chars.by_ref() {
-                    if next == '\u{7}' || (previous == '\u{1b}' && next == '\\') {
-                        break;
-                    }
-                    previous = next;
-                }
-            }
-            Some(_) => {}
-            None => break,
-        }
-    }
-    output
-}
-
-fn append_terminal_output(screen: &mut String, data: &str) {
-    let cleaned = strip_terminal_ansi(data);
-    // PTY redraw control sequences repaint the idle prompt in place. The plain-text
-    // projection cannot model cursor-addressed repaints; dropping an exact repeated
-    // trailing redraw preserves the terminal's single visible prompt.
-    let trailing = screen
-        .rsplit('\n')
-        .next()
-        .unwrap_or_default()
-        .trim_end()
-        .to_owned();
-    let incoming = cleaned.trim();
-    if !trailing.is_empty() && incoming == trailing {
-        return;
-    }
-    screen.push_str(&cleaned);
-    if screen.chars().count() > MAX_TERMINAL_SCREEN_CHARS {
-        let excess = screen.chars().count() - MAX_TERMINAL_SCREEN_CHARS;
-        *screen = screen.chars().skip(excess).collect();
-    }
-}
-
 fn terminal_input_window(frame: &Value) -> (Option<usize>, usize) {
     let window = frame
         .get("inputWindow")
@@ -12423,6 +13323,9 @@ fn apply_terminal_info(terminal: &mut SidebarTerminalState, info: &Value) -> Opt
     if let Some(error) = info.get("error").and_then(Value::as_str) {
         terminal.error = Some(error.to_owned());
     }
+    if terminal.cols > 0 && terminal.rows > 0 {
+        terminal.emulator.resize(terminal.cols, terminal.rows);
+    }
     title
 }
 
@@ -12459,20 +13362,32 @@ fn apply_terminal_frame(state: ShellState, tab_id: &str, frame: &Value) -> bool 
         match kind {
             "snapshot" => {
                 terminal.status = "ready".to_owned();
-                terminal.screen = frame
+                let snapshot = frame
                     .get("screen")
                     .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .chars()
-                    .take(MAX_TERMINAL_SCREEN_CHARS)
-                    .collect();
+                    .unwrap_or_default();
+                let next_title = frame
+                    .get("info")
+                    .and_then(|info| apply_terminal_info(terminal, info));
+                terminal.emulator = terminal_text::TerminalEmulator::new(
+                    if terminal.cols == 0 {
+                        80
+                    } else {
+                        terminal.cols
+                    },
+                    if terminal.rows == 0 {
+                        24
+                    } else {
+                        terminal.rows
+                    },
+                    terminal.scrollback,
+                );
+                terminal.emulator.write(snapshot);
+                terminal.screen = terminal_screen_projection(&terminal.emulator);
                 terminal.writable = frame
                     .get("writable")
                     .and_then(Value::as_bool)
                     .unwrap_or(false);
-                let next_title = frame
-                    .get("info")
-                    .and_then(|info| apply_terminal_info(terminal, info));
                 if let Some(title) = next_title {
                     tab.title = title;
                 }
@@ -12484,7 +13399,8 @@ fn apply_terminal_frame(state: ShellState, tab_id: &str, frame: &Value) -> bool 
             }
             "output" => {
                 if let Some(data) = frame.get("data").and_then(Value::as_str) {
-                    append_terminal_output(&mut terminal.screen, data);
+                    terminal.emulator.write(data);
+                    terminal.screen = terminal_screen_projection(&terminal.emulator);
                 }
             }
             "state" => {
