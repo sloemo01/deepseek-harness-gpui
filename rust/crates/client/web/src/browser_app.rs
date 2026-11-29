@@ -357,6 +357,11 @@ fn browse_variant_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4.9375 5.90295H11.0625" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M4.9375 9.02991H8.27841" stroke="currentColor"></path><path d="M12.5 1.32617C13.3039 1.32617 14 1.95171 14 2.77637V13.2246C13.9996 14.0489 13.3036 14.6738 12.5 14.6738H3.5C2.69637 14.6738 2.00042 14.0489 2 13.2246V2.77637C2 1.95171 2.69613 1.32617 3.5 1.32617H12.5ZM3.5 2.32617C3.1993 2.32617 3 2.55186 3 2.77637V13.2246C3.00044 13.4489 3.19963 13.6738 3.5 13.6738H12.5C12.8004 13.6738 12.9996 13.4489 13 13.2246V2.77637C13 2.55186 12.8007 2.32617 12.5 2.32617H12.5Z" fill="currentColor"></path></svg> }
 }
 
+/// Exact oracle `context-injection-outline` artwork (injected-context row glyph).
+fn context_injection_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M5 2.5H3.5C3.23478 2.5 2.98043 2.60536 2.79289 2.79289C2.60536 2.98043 2.5 3.23478 2.5 3.5V13.5C2.5 13.7652 2.60536 14.0196 2.79289 14.2071C2.98043 14.3946 3.23478 14.5 3.5 14.5H12.5C12.7652 14.5 13.0196 14.3946 13.2071 14.2071C13.3946 14.0196 13.5 13.7652 13.5 13.5V3.5C13.5 3.23478 13.3946 2.98043 13.2071 2.79289C13.0196 2.60536 12.7652 2.5 12.5 2.5H11" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 0.5V7.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M5.5 5L8 7.5L10.5 5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M5.5 11H10.5" stroke="currentColor"></path></svg> }
+}
+
 /// Exact oracle `api-outline` artwork (bash tool-row variant glyph).
 fn api_variant_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2 3L7 8L2 13" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M9 13H14" stroke="currentColor"></path></svg> }
@@ -2487,6 +2492,8 @@ struct ShellState {
     plugins_main_open: RwSignal<bool>,
     plugins_tab: RwSignal<String>,
     plugins_selected: RwSignal<Option<String>>,
+    plugins_more_open: RwSignal<bool>,
+    plugins_add_menu_open: RwSignal<bool>,
     plugins_bundles: RwSignal<Option<Vec<Value>>>,
     plugins_entries: RwSignal<Vec<Value>>,
     plugins_agent_presets: RwSignal<Vec<Value>>,
@@ -3894,13 +3901,25 @@ fn wire_content_text(content: &Value) -> String {
 /// trajectory density lanes of their input/system/compaction rows. Compaction
 /// starts and their end/summary settle into one row keyed by `compactionId`,
 /// mirroring the oracle compaction Definition's start/update correlation.
+fn surface_data_with_turn(data: &Value, turn: Option<u64>) -> Value {
+    let mut projected = data.clone();
+    if let (Some(turn), Some(object)) = (turn, projected.as_object_mut()) {
+        object.insert("_dshTurn".to_owned(), json!(turn));
+    }
+    projected
+}
+
 fn preserve_systemic_surface_rows(
     projection: &mut BrowserTranscriptProjection,
     events: &[SessionWireEvent],
 ) {
     let mut extra: Vec<BrowserChatRow> = Vec::new();
     let mut compactions: HashMap<String, usize> = HashMap::new();
+    let mut current_turn: Option<u64> = None;
     for event in events {
+        if event.event_type == "turn/start" {
+            current_turn = event.data.get("turn").and_then(Value::as_u64);
+        }
         let seq = event.seq as f64;
         let data = &event.data;
         match event.event_type.as_str() {
@@ -3920,7 +3939,7 @@ fn preserve_systemic_surface_rows(
                     time_ms: event.time,
                     kind: "system".into(),
                     text,
-                    data: data.clone(),
+                    data: surface_data_with_turn(data, current_turn),
                 }));
             }
             "developer/message" => {
@@ -3935,7 +3954,7 @@ fn preserve_systemic_surface_rows(
                     time_ms: event.time,
                     kind: "context".into(),
                     text,
-                    data: data.clone(),
+                    data: surface_data_with_turn(data, current_turn),
                 }));
             }
             "user/message" => {
@@ -3964,7 +3983,7 @@ fn preserve_systemic_surface_rows(
                     time_ms: event.time,
                     kind: "context".into(),
                     text,
-                    data: data.clone(),
+                    data: surface_data_with_turn(data, current_turn),
                 }));
             }
             "compaction/start" | "compaction/end" | "compaction/summary" => {
@@ -7613,6 +7632,9 @@ fn browser_row_turn(row: &BrowserChatRow) -> Option<u64> {
         BrowserChatRow::Assistant(row) => Some(row.turn),
         BrowserChatRow::Tool(row) => Some(row.turn),
         BrowserChatRow::Turn(row) => Some(row.turn),
+        BrowserChatRow::Surface(row) if matches!(row.kind.as_str(), "system" | "context") => {
+            row.data.get("_dshTurn").and_then(Value::as_u64)
+        }
         _ => None,
     }
 }
@@ -7641,6 +7663,9 @@ fn process_member_turn(row: &BrowserChatRow) -> Option<u64> {
         {
             Some(row.turn)
         }
+        BrowserChatRow::Surface(row) if matches!(row.kind.as_str(), "system" | "context") => {
+            row.data.get("_dshTurn").and_then(Value::as_u64)
+        }
         _ => None,
     }
 }
@@ -7667,8 +7692,16 @@ fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessR
             }
             let mut counts: Vec<ProcessActivityCount> = Vec::new();
             for member in pending.iter() {
-                if let BrowserChatRow::Tool(tool) = member {
-                    let kind = process_activity_kind(&tool.name);
+                let kind = match member {
+                    BrowserChatRow::Tool(tool) => Some(process_activity_kind(&tool.name)),
+                    BrowserChatRow::Surface(surface)
+                        if matches!(surface.kind.as_str(), "system" | "context") =>
+                    {
+                        Some(ProcessActivity::Context)
+                    }
+                    _ => None,
+                };
+                if let Some(kind) = kind {
                     match counts.iter_mut().find(|entry| entry.kind == kind) {
                         Some(entry) => entry.count += 1,
                         None => counts.push(ProcessActivityCount { kind, count: 1 }),
@@ -7703,9 +7736,25 @@ fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessR
                 members: std::mem::take(pending),
             });
         };
+    let mut current_turn: Option<u64> = None;
     for row in rows {
-        let member_turn = process_member_turn(&row);
-        let groupable = member_turn.is_some_and(|turn| completed_turns.contains(&turn));
+        if let BrowserChatRow::Turn(turn) = &row {
+            current_turn = Some(turn.turn);
+        }
+        let injected_context = matches!(
+            &row,
+            BrowserChatRow::Surface(surface) if matches!(surface.kind.as_str(), "system" | "context")
+        );
+        let projected_turn = process_member_turn(&row);
+        let member_turn = if injected_context {
+            // While the first turn is still running there is no end row yet;
+            // the injected rows still form the same context-only process group.
+            projected_turn.or(Some(current_turn.unwrap_or(0)))
+        } else {
+            projected_turn
+        };
+        let groupable =
+            injected_context || member_turn.is_some_and(|turn| completed_turns.contains(&turn));
         if groupable && !pending.is_empty() && member_turn != Some(pending_turn) {
             flush(&mut pending, pending_turn, &mut out);
         }
@@ -7735,7 +7784,7 @@ fn process_activity_icon(kind: ProcessActivity) -> AnyView {
         ProcessActivity::Subagents => agent_preset_icon(14).into_any(),
         ProcessActivity::Plan => plan_file_icon(14).into_any(),
         ProcessActivity::Questions => info_context_icon(14).into_any(),
-        ProcessActivity::Context => info_context_icon(14).into_any(),
+        ProcessActivity::Context => context_injection_icon(14).into_any(),
         ProcessActivity::Tools => api_variant_icon(14).into_any(),
     }
 }
@@ -7802,16 +7851,22 @@ fn process_group_view(
     .into_any()
 }
 
-fn oracle_ordered_transcript_rows(mut rows: Vec<BrowserChatRow>) -> Vec<BrowserChatRow> {
-    let turn_rows = rows
+fn oracle_ordered_transcript_rows(rows: Vec<BrowserChatRow>) -> Vec<BrowserChatRow> {
+    // Chat never renders system-prompt nodes: the oracle visibility contract
+    // excludes them from the flow and from process grouping inputs. Context
+    // injections remain visible process members.
+    let mut rows = rows
+        .into_iter()
+        .filter(|row| !matches!(row, BrowserChatRow::Surface(surface) if surface.kind == "system"))
+        .collect::<Vec<_>>();
+    let turns = rows
         .iter()
-        .enumerate()
-        .filter_map(|(index, row)| match row {
-            BrowserChatRow::Turn(turn) => Some((index, turn.turn)),
+        .filter_map(|row| match row {
+            BrowserChatRow::Turn(turn) => Some(turn.turn),
             _ => None,
         })
         .collect::<Vec<_>>();
-    for (original_index, turn) in turn_rows {
+    for turn in turns {
         let Some(current_index) = rows
             .iter()
             .position(|row| matches!(row, BrowserChatRow::Turn(row) if row.turn == turn))
@@ -7821,15 +7876,31 @@ fn oracle_ordered_transcript_rows(mut rows: Vec<BrowserChatRow>) -> Vec<BrowserC
         let first_content_index = rows
             .iter()
             .enumerate()
-            .take(current_index)
-            .filter(|(_, row)| browser_row_turn(row) == Some(turn))
+            .filter(|(index, row)| *index != current_index && browser_row_turn(row) == Some(turn))
             .map(|(index, _)| index)
             .next();
-        if let Some(first_content_index) = first_content_index {
-            let row = rows.remove(current_index);
-            rows.insert(first_content_index, row);
+        let Some(first_content_index) = first_content_index else {
+            continue;
+        };
+        let mut last_opening_input_index = None;
+        for (index, row) in rows.iter().enumerate().take(first_content_index) {
+            if index != current_index && matches!(row, BrowserChatRow::User(_)) {
+                last_opening_input_index = Some(index);
+            }
         }
-        let _ = original_index;
+        let target_index = last_opening_input_index
+            .map(|index| index + 1)
+            .unwrap_or(first_content_index);
+        if target_index == current_index || target_index == current_index + 1 {
+            continue;
+        }
+        let row = rows.remove(current_index);
+        let insertion_index = if current_index < target_index {
+            target_index - 1
+        } else {
+            target_index
+        };
+        rows.insert(insertion_index, row);
     }
     rows
 }
@@ -8193,6 +8264,99 @@ fn bash_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) -> 
     ))
 }
 
+/// Producer label projected by the oracle chat context row: durable kind by
+/// default, with recall references, instruction paths, and skill names using
+/// their producer-specific fields.
+fn context_producer_label(data: &Value) -> String {
+    let source = data.get("source").or_else(|| {
+        data.get("message")
+            .and_then(|message| message.get("source"))
+    });
+    let Some(source) = source else {
+        return String::new();
+    };
+    let kind = source
+        .get("kind")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let joined = |member: &str, field: &str| {
+        source
+            .get(member)
+            .and_then(Value::as_array)
+            .map(|entries| {
+                entries
+                    .iter()
+                    .filter_map(|entry| entry.get(field).and_then(Value::as_str))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
+            .filter(|text| !text.is_empty())
+    };
+    match kind {
+        "session-reference" => joined("references", "label").unwrap_or_else(|| kind.to_owned()),
+        "agent-instructions" => joined("changes", "path").unwrap_or_else(|| kind.to_owned()),
+        "skill-invocation" => source
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or(kind)
+            .to_owned(),
+        _ => kind.to_owned(),
+    }
+}
+
+/// Oracle SystemPromptRow / ContextInjectionRow: model-facing system and
+/// injected context never render as transcript prose. Each is a 24px tertiary
+/// disclosure; expanding reveals bounded preformatted model-facing text.
+fn surface_context_row_view(
+    state: ShellState,
+    row: dsh_client_ui_core::chat::browser_transcript::BrowserSurfaceRow,
+    locale: Locale,
+) -> AnyView {
+    let system = row.kind == "system";
+    let title = chat_t(
+        locale,
+        if system {
+            "message.systemPrompt"
+        } else {
+            "message.contextInjection"
+        },
+    );
+    let summary = if system {
+        String::new()
+    } else {
+        context_producer_label(&row.data)
+    };
+    let text = row.text.clone();
+    let body = move || {
+        view! {
+            <div class="ctx-body" data-context-injection-body>
+                <pre class="ctx-text" data-context-text>{text.clone()}</pre>
+            </div>
+        }
+        .into_any()
+    };
+    process_disclosure_row(
+        state,
+        format!("context-row:{}", row.key),
+        move || {
+            if system {
+                browse_variant_icon(14).into_any()
+            } else {
+                context_injection_icon(14).into_any()
+            }
+        },
+        title,
+        summary,
+        "dsc-summary ctx-source",
+        vec![
+            ("data-event-kind", row.kind.clone()),
+            ("data-state", "ok".to_owned()),
+        ],
+        true,
+        body,
+    )
+}
+
 #[component]
 fn BrowserChatRowView(
     state: ShellState,
@@ -8285,11 +8449,20 @@ fn BrowserChatRowView(
             // Oracle TurnProcessNodeView: full-width tertiary disclosure header with a
             // horizontal rule beneath and a collapse chevron; clicking or pressing
             // Enter/Space toggles every process row owned by the turn. Completed turns
-            // are collapsed by default (seeded in the render loop).
+            // are collapsed by default (seeded in the render loop), while live, stopped,
+            // and failed turns are always open and expose no collapse chevron.
             let turn_key = row.turn;
+            let always_open = matches!(
+                row.end_kind,
+                BrowserTurnEndKind::Error
+                    | BrowserTurnEndKind::Aborted
+                    | BrowserTurnEndKind::Interrupted
+            );
+            let has_content = row.message_count > 0 || row.tool_call_count > 0 || row.subagent_count > 0;
+            let can_collapse = !always_open && has_content;
             view! {
                 <div class="tproc-row" data-key=row.key data-turn=row.turn.to_string()
-                    data-open=move || !state.collapsed_turns.get().contains(&turn_key)>
+                    data-open=move || !can_collapse || !state.collapsed_turns.get().contains(&turn_key)>
                     <button
                         type="button"
                         class="tproc-button"
@@ -8297,9 +8470,13 @@ fn BrowserChatRowView(
                         data-turn-process-messages=row.message_count.to_string()
                         data-turn-process-tool-calls=row.tool_call_count.to_string()
                         data-turn-process-subagents=row.subagent_count.to_string()
+                        disabled=!can_collapse
                         aria-expanded=move || (!state.collapsed_turns.get().contains(&turn_key)).to_string()
                         aria-label=plain.clone()
                         on:click=move |_| {
+                            if !can_collapse {
+                                return;
+                            }
                             let collapsed_now = state.collapsed_turns.get().contains(&turn_key);
                             if collapsed_now {
                                 state.collapsed_turns.update(|collapsed| {
@@ -8332,7 +8509,7 @@ fn BrowserChatRowView(
                         } else {
                             view! { <span>{part.text}</span> }.into_any()
                         }).collect_view()}
-                        <span class="tproc-chevron">{chevron_down_icon(14)}</span>
+                        {can_collapse.then(|| view! { <span class="tproc-chevron">{chevron_down_icon(14)}</span> })}
                     </button>
 
                 </div>
@@ -8368,6 +8545,7 @@ fn BrowserChatRowView(
             }.into_any()
         }
         BrowserChatRow::Surface(row) => match row.kind.as_str() {
+            "system" | "context" => surface_context_row_view(state, row, locale),
             "turn-max-tokens" => view! {
                 <div class="tm-turnErrorRow" data-key=row.key data-event-kind=row.kind role="status">
                     <span class="tm-stateDot tm-stateWarning" aria-hidden="true"></span>
@@ -9423,6 +9601,8 @@ fn open_plugins_page(state: ShellState) {
     state.plugins_main_open.set(true);
     state.plugins_tab.set("installed".to_owned());
     state.plugins_selected.set(None);
+    state.plugins_more_open.set(false);
+    state.plugins_add_menu_open.set(false);
     state.plugins_notice.set(None);
     spawn_plugins_reload(state);
 }
@@ -9653,6 +9833,18 @@ fn plugin_bundle_rank(name: &str) -> usize {
         "@deepseek-ai/dsh-experimental-voice-input-bundle" => 0,
         "@deepseek-ai/dsh-experimental-plugin-market-bundle" => 1,
         "@deepseek-ai/dsh-experimental-auto-review" => 2,
+        "@deepseek-ai/dsh-experimental-inspector-profile" => 4,
+        "@deepseek-ai/dsh-cua-bundle" => 5,
+        "@deepseek-ai/dsh-timeline" => 6,
+        "@deepseek-ai/dsh-experimental-terminal-bundle" => 7,
+        "@deepseek-ai/dsh-experimental-cot-translation-bundle" => 8,
+        "@deepseek-ai/dsh-experimental-session-search" => 9,
+        "@deepseek-ai/dsh-experimental-session-titles-bundle" => 10,
+        "@deepseek-ai/dsh-experimental-badge-skill-bundle" => 11,
+        "@deepseek-ai/dsh-experimental-ralph-bundle" => 12,
+        "@deepseek-ai/dsh-deepseek-chat-import" => 13,
+        "@deepseek-ai/dsh-subagent-codex" => 14,
+        "@deepseek-ai/dsh-subagent-claude-code" => 15,
         _ => 3,
     }
 }
@@ -9690,6 +9882,48 @@ fn plugin_bundle_official(package: &Value) -> bool {
             .get("name")
             .and_then(Value::as_str)
             .is_some_and(plugin_catalog_official)
+}
+
+fn plugin_experimental_bundle(name: &str) -> bool {
+    matches!(
+        name,
+        "@deepseek-ai/dsh-cua-bundle"
+            | "@deepseek-ai/dsh-cua-mcp"
+            | "@deepseek-ai/dsh-timeline"
+            | "@deepseek-ai/dsh-experimental-terminal-bundle"
+            | "@deepseek-ai/dsh-experimental-voice-input-bundle"
+            | "@deepseek-ai/dsh-experimental-auto-review"
+            | "@deepseek-ai/dsh-experimental-inspector-profile"
+            | "@deepseek-ai/dsh-experimental-forge-bundle"
+            | "@deepseek-ai/dsh-experimental-tool-worktree"
+            | "@deepseek-ai/dsh-experimental-cot-translation-bundle"
+            | "@deepseek-ai/dsh-experimental-session-search"
+            | "@deepseek-ai/dsh-experimental-session-titles-bundle"
+            | "@deepseek-ai/dsh-experimental-badge-skill-bundle"
+            | "@deepseek-ai/dsh-experimental-ralph-bundle"
+            | "@deepseek-ai/dsh-experimental-plugin-market-bundle"
+            | "@deepseek-ai/dsh-experimental-liveshare"
+            | "@deepseek-ai/dsh-deepseek-chat-import"
+    )
+}
+
+/// Exact oracle PluginArtworkDefault connector artwork for packages whose
+/// manifest carries no icon; shipped optional bundles normally carry data-URI
+/// artwork and render through `<img>` instead.
+fn plugin_default_artwork(size: u32) -> AnyView {
+    view! { <svg width=size height=size viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M24.6294 8.63696C26.2862 8.63705 27.6294 9.98016 27.6294 11.637V12.7825C27.6292 14.4391 26.2861 15.7824 24.6294 15.7825H23.4839C22.6519 15.7825 21.5454 16.3459 21.5454 17.1778V18.1573C21.5454 18.7757 22.216 19.1966 22.8345 19.1965H24.6294C26.2861 19.1965 27.6292 20.5398 27.6294 22.1965V23.9924C27.6292 25.6491 26.2861 26.9924 24.6294 26.9924H22.8345C21.1778 26.9924 19.8347 25.649 19.8345 23.9924V22.1965C19.8345 21.7148 19.4957 21.2327 19.014 21.2327H16.4792C15.7975 21.2327 15.3374 22.0061 15.3374 22.6877V23.8333C15.3373 25.49 13.9942 26.8333 12.3374 26.8333H11.1919C9.53509 26.8333 8.19198 25.49 8.19189 23.8333V22.6877C8.19189 21.0309 9.53504 19.6877 11.1919 19.6877H12.3374C13.1964 19.6877 14.3999 19.0959 14.3999 18.2369V16.0185C14.3999 14.9518 15.2646 14.0872 16.3312 14.0872H19.435C20.0596 14.0872 20.484 13.4071 20.4839 12.7825V11.637C20.4839 9.98011 21.827 8.63696 23.4839 8.63696H24.6294ZM13.4116 11.2468C13.4116 12.6882 12.2431 13.8567 10.8018 13.8567C9.36037 13.8567 8.19189 12.6882 8.19189 11.2468C8.19189 9.80544 9.36037 8.63696 10.8018 8.63696C12.2431 8.63696 13.4116 9.80544 13.4116 11.2468Z" fill="url(#dsh-plugin-default-art)"/><defs><linearGradient id="dsh-plugin-default-art" x1="15.1481" y1="9.94188" x2="15.1481" y2="13.6375" gradientUnits="userSpaceOnUse"><stop stop-color="#54ECE7"/><stop offset="1" stop-color="#658EFF"/></linearGradient></defs></svg> }.into_any()
+}
+
+fn plugin_package_artwork(package: &Value, size: u32) -> AnyView {
+    if let Some(icon) = package
+        .get("meta")
+        .and_then(|meta| meta.get("icon"))
+        .and_then(Value::as_str)
+    {
+        view! { <img class="pg-packageImage" src=icon width=size height=size alt=""/> }.into_any()
+    } else {
+        plugin_default_artwork(size)
+    }
 }
 
 fn plugin_text(value: Option<&Value>, locale: &str, fallback: &str) -> String {
@@ -9812,6 +10046,9 @@ fn plugin_package_card(state: ShellState, package: Value) -> impl IntoView {
     let title = plugin_package_title(&package, &locale.get_untracked());
     let description = plugin_package_description(&package, &locale.get_untracked());
     let enabled = plugin_bool(&package, "enabled");
+    let beta = plugin_experimental_bundle(&name);
+    let beta_label = settings_copy(&locale.get_untracked(), "pluginManager", "statusBeta");
+    let artwork = plugin_package_artwork(&package, 36);
     let click_name = name.clone();
     let toggle_package = package.clone();
     let toggle_label = copy_format(
@@ -9820,10 +10057,10 @@ fn plugin_package_card(state: ShellState, package: Value) -> impl IntoView {
         &[("name", title.clone())],
     );
     view! {
-        <li class="pg-card" data-plugin-package=name.clone()>
+        <li class="pg-card pg-cardLink" data-plugin-package=name.clone()>
             <button type="button" class="pg-cardMain" on:click=move |_| state.plugins_selected.set(Some(click_name.clone()))>
-                <span class="pg-artwork" aria-hidden="true">{plugin_icon(30)}</span>
-                <span class="pg-cardText"><span class="pg-cardTitleRow"><span class="pg-cardTitle">{title}</span>{enabled.then(|| view!{<span class="pg-stateDot">{state_dot("done")}</span>})}</span><span class="pg-cardDescription">{description}</span></span>
+                <span class="pg-artwork" aria-hidden="true">{artwork}</span>
+                <span class="pg-cardText"><span class="pg-cardTitleRow"><span class="pg-cardTitle">{title}</span>{beta.then(|| view!{<span class="pg-statusTag" data-tone="info">{beta_label.clone()}</span>})}</span><span class="pg-cardDescription">{description}</span></span>
             </button>
             <label class="pg-switchWrap"><input type="checkbox" class="pg-switch" checked=enabled aria-label=toggle_label disabled=move || state.plugins_action_pending.get().is_some() on:change=move |_| spawn_plugin_bundle_toggle(state, toggle_package.clone(), !enabled)/><span class="st-hiddenLabel">{name.clone()}</span></label>
         </li>
@@ -9986,14 +10223,29 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
     view! {
         <section class="pg-page" data-plugin-panel aria-busy=move || state.plugins_loading.get().to_string()>
             <div class="pg-pageBody">
-                <header class="pg-pageHead" data-window-drag>
+                <header class="pg-moreTop" data-window-drag hidden=move || !state.plugins_more_open.get()>
+                    <button type="button" class="pg-moreBack" aria-label=move || settings_copy(&locale.get(), "pluginManager", "backToList") on:click=move |_| state.plugins_more_open.set(false)>{chevron_left_icon(20)}</button>
+                    <h1 class="pg-pageTitle">{move || settings_copy(&locale.get(), "pluginManager", "moreTitle")}</h1>
+                </header>
+                <header class="pg-pageHead" data-window-drag hidden=move || state.plugins_more_open.get()>
                     <div class="pg-pageHeading">
                         <h1 class="pg-pageTitle">{move || settings_copy(&locale.get(), "pluginManager", "title")}</h1>
                         <p class="pg-pageIntro">{move || settings_copy(&locale.get(), "pluginManager", "intro")}</p>
                     </div>
                     <div class="pg-toolbar">
                         <button type="button" class="st-outlineButton pg-toolbarButton" disabled=move || state.plugins_loading.get() on:click=refresh>{refresh_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginManager", "refresh")}</span></button>
-                        <button type="button" class="st-primaryButton pg-toolbarButton" disabled=move || state.plugins_loading.get() on:click=move |_| { state.plugins_install_spec.set(String::new()); state.plugins_install_open.set(true); }>{plus_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginManager", "addPlugin")}</span></button>
+                        <span class="pg-addGroup" role="group" aria-label=move || settings_copy(&locale.get(), "pluginManager", "addPlugin")>
+                            <button type="button" class="st-primaryButton pg-toolbarButton pg-addPrimary" disabled=move || state.plugins_loading.get() aria-label=move || settings_copy(&locale.get(), "pluginManager", "addPlugin") on:click=move |_| { state.plugins_add_menu_open.set(false); state.plugins_install_spec.set(String::new()); state.plugins_install_open.set(true); }>{plus_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginManager", "addPlugin")}</span></button>
+                            <button type="button" class="st-primaryButton pg-addMore" disabled=move || state.plugins_loading.get() aria-label=move || settings_copy(&locale.get(), "pluginManager", "chooseAddMethod") aria-haspopup="menu" aria-expanded=move || state.plugins_add_menu_open.get().to_string() on:click=move |_| state.plugins_add_menu_open.update(|open| *open = !*open)>{chevron_down_icon(12)}</button>
+                            {move || state.plugins_add_menu_open.get().then(|| view! {
+                                <div class="pg-addMenu" role="menu">
+                                    <button type="button" role="menuitem" class="pg-addMenuItem" on:click=move |_| { state.plugins_add_menu_open.set(false); state.plugins_install_spec.set(String::new()); state.plugins_install_open.set(true); }>
+                                        {download_icon(14)}
+                                        <span class="pg-addMenuCopy"><span>{move || settings_copy(&locale.get(), "pluginManager", "installExisting")}</span><span class="pg-addMenuDescription">{move || settings_copy(&locale.get(), "pluginManager", "installExistingDescription")}</span></span>
+                                    </button>
+                                </div>
+                            })}
+                        </span>
                     </div>
                     <div class="pg-pageTabs" role="tablist" aria-label=move || settings_copy(&locale.get(), "pluginManager", "tabsLabel")>
                         <button type="button" role="tab" aria-selected=move || (state.plugins_tab.get() == "installed").to_string() class=move || if state.plugins_tab.get() == "installed" { "pg-tab pg-tabActive" } else { "pg-tab" } on:click=move |_| { state.plugins_tab.set("installed".to_owned()); state.plugins_selected.set(None); }>{move || settings_copy(&locale.get(), "pluginManager", "installedTab")}</button>
@@ -10019,10 +10271,10 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                                         let row_title = plugin_row_title(&row, &locale.get());
                                         let description = plugin_text(row.get("meta").and_then(|meta| meta.get("description")), &locale.get(), "");
                                         let enabled = plugin_row_enabled(&row, &entries);
-                                        let phase = plugin_row_live(&row, &entries).and_then(|entry| entry.get("fiberPhase")).and_then(Value::as_str).unwrap_or("pending").to_owned();
+                                        let _phase = plugin_row_live(&row, &entries).and_then(|entry| entry.get("fiberPhase")).and_then(Value::as_str).unwrap_or("pending").to_owned();
                                         let row_entry_id = row.get("entryId").and_then(Value::as_str).map(str::to_owned);
                                         let row_toggle_label = copy_format(&locale.get(), "pluginManager:enableToggle", &[("name", row_title.clone())]);
-                                        view! { <li class="pg-pluginRow"><span class="pg-rowArtwork">{plugin_icon(22)}</span><span class="pg-rowText"><span class="pg-rowTitle">{row_title}</span><span class="pg-rowDescription">{description}</span></span><span class="pg-rowPhase" data-phase=phase.clone()>{phase.clone()}</span><input type="checkbox" class="pg-switch" checked=enabled aria-label=row_toggle_label disabled=move || state.plugins_action_pending.get().is_some() on:change=move |_| {
+                                        view! { <li class="pg-pluginRow"><span class="pg-rowArtwork">{plugin_builtin_artwork("subagent",30)}</span><span class="pg-rowText"><span class="pg-rowTitle">{row_title}</span><span class="pg-rowDescription">{description}</span></span><input type="checkbox" class="pg-switch" checked=enabled aria-label=row_toggle_label disabled=move || state.plugins_action_pending.get().is_some() on:change=move |_| {
                                             if let Some(id) = row_entry_id.clone() {
                                                 spawn_plugin_row_toggle(state, id, !enabled);
                                             }
@@ -10039,9 +10291,20 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                         let name = package.get("name").and_then(Value::as_str).unwrap_or_default();
                         !plugin_more_bundle(name) || plugin_bool(package, "enabled")
                     }).cloned().collect::<Vec<_>>();
+                    // The oracle More list contains every eligible official bundle in
+                    // optional-bundle rank order; MORE_BUNDLES only decides what the
+                    // main list holds back until enabled.
+                    let more = official.clone();
+                    let offers_more = !more.is_empty();
                     view! {
                         <div class="pg-installedPanel" role="tabpanel">
-                            {move || if packages.is_empty() {
+                            {move || if state.plugins_more_open.get() {
+                                view! {
+                                    <section class="pg-group pg-moreList" data-plugin-group="more">
+                                        <ul class="pg-cards">{more.iter().cloned().map(|package| plugin_package_card(state, package)).collect_view()}</ul>
+                                    </section>
+                                }.into_any()
+                            } else if packages.is_empty() {
                                 view! { <p class="pg-empty">{move || settings_copy(&locale.get(), "pluginManager", "empty")}</p> }.into_any()
                             } else {
                                 view! {
@@ -10055,8 +10318,8 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                                             <li class="pg-card pg-cardLink" data-plugin-item=id><button type="button" class="pg-cardMain"><span class="pg-artwork" aria-hidden="true">{plugin_builtin_artwork(id,30)}</span><span class="pg-cardText"><span class="pg-cardTitleRow"><span class="pg-cardTitle">{title}</span></span><span class="pg-cardDescription">{description}</span></span></button></li>
                                         }).collect_view()}
                                     </ul></section>
-                                    {(!extensions.is_empty()).then(|| view! {
-                                        <section class="pg-group" data-plugin-group="extensions"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "extensionsTitle")}</h3></div><ul class="pg-cards">{extensions.iter().cloned().map(|package| plugin_package_card(state, package)).collect_view()}</ul></section>
+                                    {(!extensions.is_empty() || offers_more).then(|| view! {
+                                        <section class="pg-group" data-plugin-group="extensions"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "extensionsTitle")}</h3>{offers_more.then(|| view! { <button type="button" class="pg-groupMore" on:click=move |_| { state.plugins_selected.set(None); state.plugins_more_open.set(true); }><span>{move || settings_copy(&locale.get(), "pluginManager", "moreAction")}</span>{chevron_right_icon(14)}</button> })}</div><ul class="pg-cards">{extensions.iter().cloned().map(|package| plugin_package_card(state, package)).collect_view()}</ul></section>
                                     })}
                                     {(!mine.is_empty()).then(|| view! {
                                         <section class="pg-group" data-plugin-group="bundles"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "bundlesTitle")}</h3></div><ul class="pg-cards">{mine.iter().cloned().map(|package| plugin_package_card(state, package)).collect_view()}</ul></section>
@@ -15704,6 +15967,8 @@ fn BrowserApp() -> impl IntoView {
         plugins_main_open: RwSignal::new(false),
         plugins_tab: RwSignal::new("installed".to_owned()),
         plugins_selected: RwSignal::new(None),
+        plugins_more_open: RwSignal::new(false),
+        plugins_add_menu_open: RwSignal::new(false),
         plugins_bundles: RwSignal::new(None),
         plugins_entries: RwSignal::new(Vec::new()),
         plugins_agent_presets: RwSignal::new(Vec::new()),
@@ -16029,7 +16294,12 @@ fn BrowserApp() -> impl IntoView {
                                 let mut missing: Vec<u64> = Vec::new();
                                 for row in durable_rows.iter().chain(live_rows.iter()) {
                                     if let BrowserChatRow::Turn(turn) = row {
-                                        if !existing.contains(&turn.turn)
+                                        if !matches!(
+                                            turn.end_kind,
+                                            BrowserTurnEndKind::Error
+                                                | BrowserTurnEndKind::Aborted
+                                                | BrowserTurnEndKind::Interrupted
+                                        ) && !existing.contains(&turn.turn)
                                             && !expanded.contains(&turn.turn)
                                             && !missing.contains(&turn.turn)
                                         {
