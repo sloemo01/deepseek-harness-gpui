@@ -173,10 +173,10 @@ fn settings_input_target(id: &str) -> Option<SettingsInputTarget> {
         shell_card::OUTPUT_INPUT_ID => Some(SettingsInputTarget::Shell(
             shell_card::ShellField::MaxOutputBytes,
         )),
-        "plugin-config-subagent-max-depth" => Some(SettingsInputTarget::SubagentLimit(
+        "plugin-config-subagent-depth" => Some(SettingsInputTarget::SubagentLimit(
             subagent_card::LimitField::MaxDepth,
         )),
-        "plugin-config-subagent-max-active" => Some(SettingsInputTarget::SubagentLimit(
+        "plugin-config-subagent-capacity" => Some(SettingsInputTarget::SubagentLimit(
             subagent_card::LimitField::MaxActiveSubagents,
         )),
         "plugin-config-web-search-count" => Some(SettingsInputTarget::Web(
@@ -199,8 +199,8 @@ const SETTINGS_INPUT_IDS: [&str; 9] = [
     agent_loop_card::INPUT_ID,
     shell_card::TIMEOUT_INPUT_ID,
     shell_card::OUTPUT_INPUT_ID,
-    "plugin-config-subagent-max-depth",
-    "plugin-config-subagent-max-active",
+    "plugin-config-subagent-depth",
+    "plugin-config-subagent-capacity",
     "plugin-config-web-search-count",
     "plugin-config-web-search-key",
     "plugin-config-web-search-endpoint",
