@@ -11,4 +11,6 @@ dsh-api-session-controller = { path = "../../api/session-controller" }
 dsh-prelude = { path = "../../prelude" }
 dsh-client-ui-core = { path = "../ui-core" }
 dsh-client-ui-open-in-app = { path = "../ui-open-in-app" }
+dsh-session-session-projection = { path = "../../session/session-projection" }
+dsh-session-session-title = { path = "../../session/session-title" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
