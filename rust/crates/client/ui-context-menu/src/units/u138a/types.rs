@@ -176,6 +176,24 @@ pub enum MenuEntry {
     },
 }
 
+/// Construct the row renderer lookup expected by the native menu surface.
+/// The catalog is captured immutably, so callers pass the effective shortcut
+/// projection for the current render configuration; lookup preserves the
+/// oracle's exact key sequence and accessible combination without reordering.
+pub fn shortcut_catalog_renderer(
+    catalog: Vec<ShortcutCatalogEntry>,
+) -> Rc<dyn Fn(&str) -> Option<MenuShortcut>> {
+    Rc::new(move |id| {
+        catalog
+            .iter()
+            .find(|entry| entry.id == id)
+            .map(|entry| MenuShortcut {
+                keys: entry.keys.clone(),
+                aria: entry.aria.clone(),
+            })
+    })
+}
+
 /// Convert resolved action presentation to primitive menu entries. A
 /// `separatorBefore` row emits its hairline immediately before the row, and the
 /// transformation recurses through submenu metadata unchanged.
@@ -361,6 +379,26 @@ mod tests {
         };
         assert_eq!(shortcut.as_ref().unwrap().aria.as_deref(), Some("Meta+R"));
     }
+    #[test]
+    fn shortcut_catalog_renderer_preserves_key_order_and_aria() {
+        let renderer = shortcut_catalog_renderer(vec![
+            ShortcutCatalogEntry {
+                id: "session.toggleRead".into(),
+                keys: vec!["⇧".into(), "⌘".into(), "U".into()],
+                aria: Some("Shift+Meta+U".into()),
+            },
+            ShortcutCatalogEntry {
+                id: "session.rename".into(),
+                keys: vec!["⌥".into(), "⌘".into(), "G".into()],
+                aria: Some("Alt+Meta+G".into()),
+            },
+        ]);
+        let read = renderer("session.toggleRead").unwrap();
+        assert_eq!(read.keys, ["⇧", "⌘", "U"]);
+        assert_eq!(read.aria.as_deref(), Some("Shift+Meta+U"));
+        assert!(renderer("session.fork").is_none());
+    }
+
     #[test]
     fn host_config_is_positive_and_defaults_to_one_second() {
         assert_eq!(ContextMenuConfig::default().resolution_timeout_ms, 1000);
