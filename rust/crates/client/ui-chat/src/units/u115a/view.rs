@@ -1236,9 +1236,15 @@ fn turn_tail_row_with_state(
         Rc::new(move |window, cx| branch_dispatch(ChatGesture::ForkAt(branch_seq), window, cx));
     let usage_dispatch = dispatch.clone();
     let usage_turn = data.turn;
-    let usage_toggle: crate::units::u116b::controls::RowCallback = Rc::new(move |window, cx| {
-        usage_dispatch(ChatGesture::ToggleTurnUsage(usage_turn), window, cx)
-    });
+    let usage_toggle: crate::units::u116b::usage::TurnUsageDispatch =
+        Rc::new(move |gesture, window, cx| {
+            if matches!(
+                gesture,
+                crate::units::u116b::usage::TurnUsageGesture::Toggle { .. }
+            ) {
+                usage_dispatch(ChatGesture::ToggleTurnUsage(usage_turn), window, cx);
+            }
+        });
     crate::units::u116b::turn_tail::render_turn_tail_node(
         &node.key,
         data,

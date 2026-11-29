@@ -109,13 +109,13 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
+use dsh_interaction_commands::units::u007c::ScopeKey;
 use dsh_interaction_commands::units::u007c::{
     AbortController as CommandAbortController, CommandAgent, CommandDefinition,
     CommandDefinitionId, CommandHandler, CommandInputDescriptor, CommandLogError,
     CommandRegistration as InteractionCommandRegistration, CommandResult, CommandRuntime,
     CommandSessionLog, CommandSubmitAttachment, ScopeKey as CommandScopeKey,
 };
-use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_jobs_jobs_local::units::u039c::{
     ControllerRegistration as JobControllerRegistration, JobHooks, JobOutcome, JobOutcomeStatus,
     JobSpec as LocalJobSpec, JobToolCall, SessionId as JobSessionId,
@@ -2693,7 +2693,6 @@ pub struct BrowserBackend {
     /// catalog is never a second handwritten copy.
     command_runtime: Arc<CommandRuntime>,
     agent_host: LiveAgentHost,
-    command_runtime: Arc<CommandRuntime>,
     _command_registrations: Vec<InteractionCommandRegistration>,
     host_event_broker: Arc<SyncMutex<Option<RemoteEventBroker>>>,
     default_model: AgentModelSelection,
@@ -3176,7 +3175,6 @@ impl BrowserBackend {
             next_projection_token: AtomicU64::new(1),
             session_create_lock: AsyncMutex::new(()),
             command_serving: SyncMutex::new(None),
-            command_runtime: Arc::new(CommandRuntime::new()),
             agent_host,
             command_runtime,
             _command_registrations: command_registrations,
