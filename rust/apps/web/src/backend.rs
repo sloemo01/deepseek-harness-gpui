@@ -1093,7 +1093,13 @@ impl SettingsBackend {
     ) -> Result<Value, RemoteFailure> {
         let _serialized = self.io.lock().await;
         let namespace = ns.clone();
-        {
+        // Oracle write semantics: the change is produced against a detached
+        // section and committed only when every edit succeeds — a rejected
+        // write never leaves partial values in the visible document — and the
+        // revision clock advances only when the stored value actually changes,
+        // so a no-op write emits no `settings/document-updated` and a reader
+        // holding the current revision may still write after one.
+        let changed = {
             let mut rows = self.state.lock().expect("settings state poisoned");
             let row = rows
                 .as_object_mut()
@@ -1124,10 +1130,12 @@ impl SettingsBackend {
                     ));
                 }
             }
-            let value = row
-                .get_mut("value")
+            let before = row
+                .get("value")
+                .cloned()
                 .ok_or_else(|| internal("invalid settings namespace"))?;
-            change(value).map_err(|error| {
+            let mut next = before.clone();
+            change(&mut next).map_err(|error| {
                 RemoteFailure::with_details(
                     if error.code == "settings/conflict" {
                         "settings/conflict"
@@ -1138,9 +1146,14 @@ impl SettingsBackend {
                     error.details,
                 )
             })?;
-            row["revision"] = json!(advanced_revision(revision));
-        }
-        self.persist_unlocked().await?;
+            if next == before {
+                false
+            } else {
+                row["value"] = next;
+                row["revision"] = json!(advanced_revision(revision));
+                true
+            }
+        };
         let (value, revision) = {
             let rows = self.state.lock().expect("settings state poisoned");
             let row = rows
@@ -1151,6 +1164,10 @@ impl SettingsBackend {
                 row.get("revision").and_then(Value::as_u64).unwrap_or(0),
             )
         };
+        if !changed {
+            return Ok(Self::namespace_row(&namespace, &value, revision));
+        }
+        self.persist_unlocked().await?;
         publish_settings_changes(&self.events, vec![(namespace.clone(), revision)]);
         Ok(Self::namespace_row(&namespace, &value, revision))
     }
@@ -6067,6 +6084,167 @@ mod tests {
         assert_eq!(default_model.current_model().model, "repaired-model");
 
         drop(default_model);
+        drop(settings);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Cross-client propagation contract: one client's write must reach every
+    /// other connected event stream in the oracle's wire shape and ordering,
+    /// a no-op write must not move the conflict clock or emit, and a rejected
+    /// multi-op write must not leak partial values into later reads.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn settings_write_propagates_revision_and_values_to_every_connected_client() {
+        use futures::StreamExt;
+
+        let root = test_root();
+        std::fs::create_dir_all(&root).expect("create settings root");
+        let settings = SettingsBackend::open(&root).await.expect("open settings");
+        let broker = RemoteEventBroker::new(None);
+        settings.set_event_broker(broker.clone());
+        let _source = broker
+            .register_remote_events(
+                Arc::new(|_| {
+                    futures::stream::pending::<
+                        Result<_, dsh_api_gateway::units::u001::error::RemoteFailure>,
+                    >()
+                    .boxed()
+                }),
+                dsh_api_gateway::units::u001::protocol::RemoteEventHostInfo {
+                    home: root.display().to_string(),
+                },
+            )
+            .expect("test event source registers");
+        let open_stream = || {
+            broker.open_remote_events(
+                &json!({"args":{}}),
+                PeerScope::owner(),
+                dsh_api_gateway::units::u001::types::CancelToken::new(),
+            )
+        };
+        let mut writer_events = open_stream().expect("writer event stream opens");
+        let mut observer_events = open_stream().expect("observer event stream opens");
+        assert_eq!(writer_events.next().await.expect("ready frame")["type"], "ready");
+        assert_eq!(
+            observer_events.next().await.expect("ready frame")["type"],
+            "ready"
+        );
+
+        // The writing client's commit publishes exactly one frame in oracle
+        // shape — positional [ns, revision] args — to BOTH connected streams.
+        let written = settings
+            .update("ui-chat".into(), json!({"performanceUsage": "compact"}), Some(0))
+            .await
+            .expect("first write commits");
+        assert_eq!(written["revision"], json!(1));
+        assert_eq!(written["value"]["performanceUsage"], json!("compact"));
+        for stream in [&mut writer_events, &mut observer_events] {
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
+                .await
+                .expect("write propagates to every connected client")
+                .expect("event stream remains open");
+            assert_eq!(frame["type"], json!("emit"));
+            assert_eq!(frame["event"], json!("settings/document-updated"));
+            assert_eq!(frame["args"], json!(["ui-chat", 1]));
+        }
+
+        // Changed values propagate through the redacted re-read every client
+        // mirror performs after the invalidation.
+        let redescribed = settings_controller::SettingsFormsPort::describe_redacted(&settings)
+            .expect("describe after write")
+            .into_iter()
+            .find(|row| row.ns == "ui-chat")
+            .expect("ui-chat descriptor");
+        assert_eq!(redescribed.revision, 1);
+        assert_eq!(redescribed.value["performanceUsage"], json!("compact"));
+
+        // Oracle revision semantics: a write restating the stored values does
+        // not advance the clock, emits nothing, and does not conflict away the
+        // revision other clients are holding.
+        let rewritten = settings
+            .update("ui-chat".into(), json!({"performanceUsage": "compact"}), Some(1))
+            .await
+            .expect("no-op write still succeeds");
+        assert_eq!(rewritten["revision"], json!(1));
+        for stream in [&mut writer_events, &mut observer_events] {
+            assert!(
+                tokio::time::timeout(std::time::Duration::from_millis(300), stream.next())
+                    .await
+                    .is_err(),
+                "no-op write must not publish settings/document-updated"
+            );
+        }
+
+        // A rejected multi-op write commits nothing: no partial values, no
+        // revision movement, no event.
+        let rejected = settings
+            .mutate(
+                "ui-chat".into(),
+                json!([
+                    {"op": "set", "path": ["transcriptView"], "value": "uncommitted"},
+                    {"op": "definitely-not-an-op", "path": ["x"]}
+                ]),
+                Some(1),
+            )
+            .await
+            .expect_err("invalid op rejects the whole write");
+        assert_eq!(rejected.code, "settings/rejected");
+        let after_rejection = settings_controller::SettingsFormsPort::describe_redacted(&settings)
+            .expect("describe after rejection")
+            .into_iter()
+            .find(|row| row.ns == "ui-chat")
+            .expect("ui-chat descriptor");
+        assert_eq!(after_rejection.revision, 1);
+        assert_ne!(
+            after_rejection.value.get("transcriptView"),
+            Some(&json!("uncommitted")),
+            "rejected write leaked a partial value: {}",
+            after_rejection.value
+        );
+
+        // A second client holding the current revision can still write after
+        // the no-op write; a client holding a stale revision receives the
+        // oracle conflict surface through the controller port.
+        let conflict = settings_controller::SettingsFormsPort::update(
+            &settings,
+            "ui-chat",
+            json!({"performanceUsage": "detailed"})
+                .as_object()
+                .expect("patch object")
+                .clone(),
+            Some(0),
+        )
+        .await
+        .expect_err("stale revision conflicts");
+        let settings_controller::SettingsWriteError::Conflict(facts) = &conflict else {
+            panic!("stale write must surface as a conflict: {conflict:?}")
+        };
+        assert_eq!(
+            facts.message,
+            "settings namespace \"ui-chat\" changed since it was read (expected revision 0, now 1)"
+        );
+        assert_eq!(facts.expected, 0);
+        assert_eq!(facts.actual, 1);
+
+        settings_controller::SettingsFormsPort::update(
+            &settings,
+            "ui-chat",
+            json!({"performanceUsage": "detailed"})
+                .as_object()
+                .expect("patch object")
+                .clone(),
+            Some(1),
+        )
+        .await
+        .expect("current revision writes after the no-op write");
+        let frame = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            observer_events.next(),
+        )
+        .await
+        .expect("observer receives the concurrent client's write")
+        .expect("event stream remains open");
+        assert_eq!(frame["args"], json!(["ui-chat", 2]));
+
         drop(settings);
         let _ = std::fs::remove_dir_all(root);
     }
