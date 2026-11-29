@@ -14335,13 +14335,19 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                                 view! {
                                     <section class="pg-group" data-plugin-group="basic"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "basicTitle")}</h3></div><ul class="pg-cards">
                                         {[
-                                            ("subagent", "Subagent"),
-                                            ("web-search", "Web search and fetch"),
-                                            ("agent-loop", "Agent loop"),
-                                            ("shell", "Shell"),
-                                        ].into_iter().map(|(id,title)| view! {
-                                            <li class="pg-card pg-cardLink" data-plugin-item=id><div class="pg-cardHead"><span class="pg-artwork" aria-hidden="true">{plugin_builtin_artwork(id,36)}</span><div class="pg-cardMain"><div class="pg-cardTitleRow"><button type="button" class="pg-cardTitle pg-cardOpen">{title}</button></div><span class="pg-cardDescription"></span></div></div></li>
-                                        }).collect_view()}
+                                            ("subagent", "settings.subagent:subagentTitle", "settings.subagent:subagentDescription"),
+                                            ("web-search", "settings.webSearch:title", "settings.webSearch:description"),
+                                            ("agent-loop", "settings.agentLoop:title", "settings.agentLoop:description"),
+                                            ("shell", "settings.shell:title", "settings.shell:description"),
+                                        ].into_iter().map(|(id,title_key,description_key)| {
+                                            // Oracle `plugins.item` cards render the
+                                            // plugin's localized label and its summary
+                                            // description from the settings namespaces.
+                                            let title = copy_value(&locale.get(), title_key);
+                                            let description = copy_value(&locale.get(), description_key);
+                                            view! {
+                                            <li class="pg-card pg-cardLink" data-plugin-item=id><div class="pg-cardHead"><span class="pg-artwork" aria-hidden="true">{plugin_builtin_artwork(id,36)}</span><div class="pg-cardMain"><div class="pg-cardTitleRow"><button type="button" class="pg-cardTitle pg-cardOpen">{title}</button></div><span class="pg-cardDescription">{description}</span></div></div></li>
+                                        }}).collect_view()}
                                     </ul></section>
                                     {(!extensions.is_empty() || offers_more).then(|| view! {
                                         <section class="pg-group" data-plugin-group="extensions"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "extensionsTitle")}</h3>{offers_more.then(|| view! { <button type="button" class="pg-groupMore" on:click=move |_| { state.plugins_selected.set(None); state.plugins_more_open.set(true); }>{move || settings_copy(&locale.get(), "pluginManager", "moreAction")}{chevron_right_icon(14)}</button> })}</div><ul class="pg-cards">{extensions.iter().cloned().map(|package| plugin_package_card(state, package)).collect_view()}</ul></section>
