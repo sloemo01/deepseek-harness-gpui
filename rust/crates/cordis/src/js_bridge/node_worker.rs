@@ -4555,24 +4555,25 @@ function makeConnectionProjection() {
     if (segments.some((segment) => segment === '' || !validEndpointSegment(segment))) return undefined;
     return endpoint;
   };
+  const admit = (request) => {
+    // The webserver authorization listener is connection.admit in the
+    // oracle composition. Mirrored routes therefore carry the peer fact only
+    // after exactly that decision; reusing it preserves the synchronous
+    // oracle shape without a second credential verification. The contract
+    // ConnectionTrustRequest shape is {headers}: plugins re-present the
+    // admitted request's own headers object, which carries the same
+    // annotation, so the re-check consults both.
+    const peer = request?.[BRIDGE_WEB_PEER] ?? request?.headers?.[BRIDGE_WEB_PEER];
+    if (!peer || typeof peer.id !== 'string' || peer.id.length === 0) {
+      return { rejection: 401 };
+    }
+    return { peer };
+  };
   return {
     __bridgeProjection: 'connection',
-    admit(request) {
-      // The webserver authorization listener is connection.admit in the
-      // oracle composition. Mirrored routes therefore carry the peer fact only
-      // after exactly that decision; reusing it preserves the synchronous
-      // oracle shape without a second credential verification. The contract
-      // ConnectionTrustRequest shape is {headers}: plugins re-present the
-      // admitted request's own headers object, which carries the same
-      // annotation, so the re-check consults both.
-      const peer = request?.[BRIDGE_WEB_PEER] ?? request?.headers?.[BRIDGE_WEB_PEER];
-      if (!peer || typeof peer.id !== 'string' || peer.id.length === 0) {
-        return { rejection: 401 };
-      }
-      return { peer };
-    },
+    admit,
     requestRejection(request) {
-      const admission = this.admit(request);
+      const admission = admit(request);
       return 'rejection' in admission ? admission.rejection : undefined;
     },
     rpc: {
@@ -6980,9 +6981,9 @@ async function handleInvokeWebUpgrade(params) {
 }
 
 function makeBridgePeer(facts) {
-  // The canonical native facade exposes only identity and liveness. Rehydrate
-  // exactly those facts in the oracle's object shape; do not fabricate the
-  // principal, interaction, or disposal authority that remains host-owned.
+  // Rehydrate exactly the facts supplied by the admitting host. Disposal
+  // authority remains host-owned; absent principal or interaction facts stay
+  // absent rather than being fabricated here.
   if (!facts || typeof facts !== 'object') return undefined;
   const aborted = facts.signalAborted === true;
   const signal = {
@@ -6997,6 +6998,8 @@ function makeBridgePeer(facts) {
   return {
     id: typeof facts.id === 'string' ? facts.id : '',
     signal,
+    ...(facts.principal === undefined ? {} : { principal: facts.principal }),
+    ...(facts.interactions === undefined ? {} : { interactions: facts.interactions }),
   };
 }
 

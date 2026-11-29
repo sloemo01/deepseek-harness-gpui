@@ -111,6 +111,14 @@ impl HostPeer {
         WebPeer {
             id: self.id.clone(),
             signal: self.signal.clone(),
+            principal: Some(self.principal.clone()),
+            interactions: Some(
+                match self.interactions {
+                    crate::units::u139b::ConnectionInteractions::Answer => "answer",
+                    crate::units::u139b::ConnectionInteractions::None => "none",
+                }
+                .to_owned(),
+            ),
         }
     }
 }

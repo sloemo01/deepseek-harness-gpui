@@ -166,6 +166,8 @@ impl AssetService {
         let peer = StaticPeer(peer.unwrap_or_else(|| WebPeer {
             id: "static-anonymous".into(),
             signal: tokio_util::sync::CancellationToken::new(),
+            principal: None,
+            interactions: None,
         }));
         let renderer = WebIndexRenderer {
             webserver: self.webserver.clone(),

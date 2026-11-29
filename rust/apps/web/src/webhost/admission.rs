@@ -115,6 +115,10 @@ impl AdmissionController {
         let web = WebPeer {
             id: gateway.id.clone(),
             signal: tokio_util::sync::CancellationToken::new(),
+            principal: serde_json::to_value(&gateway.principal).ok(),
+            interactions: serde_json::to_value(&gateway.interactions)
+                .ok()
+                .and_then(|value| value.as_str().map(str::to_owned)),
         };
         Arc::new(Self {
             runtime: tokio::sync::Mutex::new(runtime),
@@ -327,15 +331,20 @@ pub async fn handle_connect(
         false,
         move |interactions| {
             let id = uuid::Uuid::new_v4().to_string();
+            let gateway_mode = gateway_interactions(interactions);
             let gateway = PeerScope::with_id(
                 id.clone(),
                 owner_principal(),
-                gateway_interactions(interactions),
+                gateway_mode,
                 CancelToken::new(),
             );
             let web = WebPeer {
                 id: id.clone(),
                 signal: tokio_util::sync::CancellationToken::new(),
+                principal: serde_json::to_value(&gateway.principal).ok(),
+                interactions: serde_json::to_value(&gateway_mode)
+                    .ok()
+                    .and_then(|value| value.as_str().map(str::to_owned)),
             };
             let handle = Arc::new(ApiPeerHandle::new(PeerId::new(id.clone()), interactions));
             let binding = Arc::new(ApiPeerBinding {

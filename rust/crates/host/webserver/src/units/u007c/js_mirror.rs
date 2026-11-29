@@ -77,6 +77,8 @@ fn peer_projection(peer: &Option<super::server::WebPeer>) -> Option<JsWebPeer> {
     peer.as_ref().map(|peer| JsWebPeer {
         id: peer.id.clone(),
         signal_aborted: peer.signal.is_cancelled(),
+        principal: peer.principal.clone(),
+        interactions: peer.interactions.clone(),
     })
 }
 
@@ -697,6 +699,8 @@ export function apply(ctx) {
         let peer = WebPeer {
             id: "tap-peer".into(),
             signal: tokio_util::sync::CancellationToken::new(),
+            principal: None,
+            interactions: None,
         };
         let rendered = server
             .render_index("<html><head></head><body>shell</body></html>", &peer)
@@ -730,7 +734,7 @@ export function apply(ctx) {
     path: '/hub/member-raw',
     auth: 'required',
     handler: (_request, response, peer) => {
-      response.end('raw-members-only:' + (peer?.id ?? 'missing-peer') + ':' + String(peer?.signal?.aborted));
+      response.end('raw-members-only:' + (peer?.id ?? 'missing-peer') + ':' + String(peer?.signal?.aborted) + ':' + (peer?.principal?.kind ?? 'missing-principal') + ':' + (peer?.interactions ?? 'missing-interactions'));
     },
   });
   ctx.webServer.register({
@@ -761,6 +765,8 @@ export function apply(ctx) {
                     WebPeer {
                         id: "peer-fixture".into(),
                         signal: tokio_util::sync::CancellationToken::new(),
+                        principal: Some(dsh_prelude::serde_json::json!({ "kind": "owner" })),
+                        interactions: Some("answer".into()),
                     },
                 ))),
             }));
@@ -800,7 +806,10 @@ export function apply(ctx) {
             .serve_http(read("GET", "http://x/hub/member-raw", &[]))
             .await;
         assert_eq!(response.status, 200);
-        assert_eq!(response.body, b"raw-members-only:peer-fixture:false");
+        assert_eq!(
+            response.body,
+            b"raw-members-only:peer-fixture:false:owner:answer"
+        );
 
         // Admission provenance survives the legacy plugin fence idiom that
         // re-presents the admitted request as a ConnectionTrustRequest-shaped
@@ -1297,6 +1306,8 @@ export function apply(ctx) {
                 WebPeer {
                     id: "owner-fixture".into(),
                     signal: tokio_util::sync::CancellationToken::new(),
+                    principal: None,
+                    interactions: None,
                 },
             )))
         }));

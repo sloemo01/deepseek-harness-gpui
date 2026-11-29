@@ -24,14 +24,19 @@ use super::injections::{IndexInjection, render_index_injections};
 pub type BoxedWebFuture<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
 
 /// Narrow Peer facade consumed by this package. The protocol owner supplies
-/// the identity and cancellation state; webserver only inspects liveness and
-/// passes the value through to routes and injection collectors.
+/// identity, principal/interaction facts, and cancellation state; webserver
+/// only inspects liveness and passes the value through to routes and injection
+/// collectors.
 #[derive(Debug, Clone)]
 pub struct WebPeer {
     /// Stable remote Peer identity.
     pub id: String,
     /// Live/dead state of the remote peer.
     pub signal: CancellationToken,
+    /// Oracle principal value when the admission owner exposes one.
+    pub principal: Option<serde_json::Value>,
+    /// Oracle interaction mode (`answer` or `none`) when exposed.
+    pub interactions: Option<String>,
 }
 
 /// A route permits anonymous access, requires a live Peer, or refuses all access.
@@ -1546,6 +1551,8 @@ mod tests {
         let peer = WebPeer {
             id: "p".into(),
             signal: CancellationToken::new(),
+            principal: None,
+            interactions: None,
         };
         let read = |url: &str| WebResourceRequest {
             method: "GET".into(),
@@ -1602,6 +1609,8 @@ mod tests {
         let peer = WebPeer {
             id: "reader".into(),
             signal: CancellationToken::new(),
+            principal: None,
+            interactions: None,
         };
         let read = |url: &str| WebResourceRequest {
             method: "GET".into(),
@@ -1713,6 +1722,8 @@ mod tests {
         let peer = WebPeer {
             id: "peer".into(),
             signal: CancellationToken::new(),
+            principal: None,
+            interactions: None,
         };
 
         // Entry-url listeners are synchronous and make the positional-disposal
@@ -1770,11 +1781,14 @@ mod tests {
             WebAdmission::Deny { status: 503 }
         ));
 
-        // Request listeners delegate by returning None. Both disposals must
-        // restore ordinary route dispatch rather than leaving the later veto.
-        let first_request = server.on_request(Arc::new(|_| Box::pin(async { None })));
-        let second_request = server.on_request(Arc::new(|_| {
-            Box::pin(async { Some(WebResponse::empty(409)) })
+        // Request listeners delegate through the consumed continuation. Both
+        // disposals must restore ordinary route dispatch rather than leaving
+        // the later veto.
+        let first_request = server.on_request(Arc::new(|_, next| {
+            Box::pin(async move { next.run().await })
+        }));
+        let second_request = server.on_request(Arc::new(|_, _next| {
+            Box::pin(async { Ok(WebResponse::empty(409)) })
         }));
         first_request.dispose();
         second_request.dispose();
@@ -1785,8 +1799,8 @@ mod tests {
                 headers: vec![],
                 body: vec![],
                 signal: None,
-            remote_addr: None,
-            local_addr: None,
+                remote_addr: None,
+                local_addr: None,
             })
             .await;
         assert_eq!(response.status, 404);
