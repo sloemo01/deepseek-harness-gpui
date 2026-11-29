@@ -2,13 +2,14 @@
 //! cross-site browser requests.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 /// Route prefix owning every API request (`/api` and `/api/<anything>`).
 pub const API_PATH: &str = "/api";
 
 /// Whether a normalized URL hostname names loopback. IPv6 literals retain brackets.
 pub fn is_loopback_hostname(hostname: &str) -> bool {
-    if hostname.eq_ignore_ascii_case("localhost") || hostname == "[::1]" {
+    if hostname == "localhost" || hostname == "[::1]" {
         return true;
     }
     let parts: Vec<&str> = hostname.split('.').collect();
@@ -79,6 +80,28 @@ fn canonical_authority(entry: &str, entry_url: &url::Url) -> String {
     }
 }
 
+fn json_string(value: &str) -> String {
+    let mut quoted = String::with_capacity(value.len() + 2);
+    quoted.push('"');
+    for ch in value.chars() {
+        match ch {
+            '"' => quoted.push_str("\\\""),
+            '\\' => quoted.push_str("\\\\"),
+            '\u{08}' => quoted.push_str("\\b"),
+            '\t' => quoted.push_str("\\t"),
+            '\n' => quoted.push_str("\\n"),
+            '\u{0c}' => quoted.push_str("\\f"),
+            '\r' => quoted.push_str("\\r"),
+            ch if ch <= '\u{1f}' => {
+                write!(quoted, "\\u{:04x}", ch as u32).expect("writing to a string cannot fail");
+            }
+            _ => quoted.push(ch),
+        }
+    }
+    quoted.push('"');
+    quoted
+}
+
 /// Validate one configured trustedHosts entry. It must be a bare host[:port]
 /// authority in canonical form; URL rewriting is a loud configuration error.
 pub fn assert_trusted_authority(entry: &str) -> Result<(), String> {
@@ -88,7 +111,8 @@ pub fn assert_trusted_authority(entry: &str) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!(
-            "client-connection: trustedHosts entry {entry:?} is not a bare host[:port] authority"
+            "client-connection: trustedHosts entry {} is not a bare host[:port] authority",
+            json_string(entry),
         ))
     }
 }
@@ -116,7 +140,7 @@ fn is_bind_address_authority(host_url: &url::Url, bind_host: Option<&str>) -> bo
         return false;
     };
     let address = bind.split('%').next().unwrap_or(bind);
-    let address = if address.contains(':') && !address.starts_with('[') {
+    let address = if address.contains(':') {
         format!("[{address}]")
     } else {
         address.to_owned()
@@ -261,12 +285,103 @@ mod tests {
     #[test]
     fn ipv6_loopback_and_bind_literals_retain_whatwg_brackets() {
         assert!(is_loopback_hostname("[::1]"));
+        assert!(!is_loopback_hostname("LOCALHOST"));
         assert!(is_trusted_api_request(
             &request(&[("host", "[::1]:3080")]),
             &[],
             Some("::1"),
         ));
+        assert!(is_trusted_api_request(
+            &request(&[("host", "[fd00::1]:3080")]),
+            &[],
+            Some("fd00::1"),
+        ));
+        assert!(!is_trusted_api_request(
+            &request(&[("host", "[fd00::1]:3080")]),
+            &[],
+            Some("[fd00::1]"),
+        ));
+        assert!(!is_trusted_api_request(
+            &request(&[("host", "[fe80::1]:3080")]),
+            &[],
+            Some("[fe80::1]%lo"),
+        ));
+        assert!(is_trusted_api_request(
+            &request(&[("host", "[fe80::1]:3080")]),
+            &[],
+            Some("fe80::1%lo"),
+        ));
         assert!(assert_trusted_authority("[::1]:3080").is_ok());
+    }
+
+    #[test]
+    fn browser_markers_and_malformed_authorities_follow_the_oracle_fence() {
+        assert!(!is_trusted_api_request(
+            &request(&[("host", "127.0.0.1:3080"), ("sec-fetch-site", "cross-site"),]),
+            &[],
+            None,
+        ));
+        assert!(!is_trusted_api_request(
+            &request(&[("host", "127.0.0.1:3080"), ("origin", "null")]),
+            &[],
+            None,
+        ));
+        assert!(is_trusted_api_request(
+            &request(&[
+                ("host", "LOCALHOST:3080"),
+                ("origin", "http://LOCALHOST:3080")
+            ]),
+            &[],
+            None,
+        ));
+        for host in ["", "bad host", "127.0.0.999", "128.0.0.1"] {
+            assert!(!is_trusted_api_request(
+                &request(&[("host", host), ("sec-fetch-site", "same-origin")]),
+                &[],
+                None,
+            ));
+        }
+    }
+
+    #[test]
+    fn whitespace_in_an_unvalidated_exact_port_entry_stays_exact() {
+        let trusted = vec!["harness.internal:3080 ".to_owned()];
+        assert!(!is_trusted_api_request(
+            &request(&[
+                ("host", "harness.internal:9999"),
+                ("origin", "http://harness.internal:9999"),
+            ]),
+            &trusted,
+            None,
+        ));
+        assert!(is_trusted_api_request(
+            &request(&[
+                ("host", "harness.internal:3080"),
+                ("origin", "http://harness.internal:3080"),
+            ]),
+            &trusted,
+            None,
+        ));
+    }
+
+    #[test]
+    fn trusted_authority_errors_quote_entries_like_json_stringify() {
+        assert_eq!(
+            assert_trusted_authority("bad entry").unwrap_err(),
+            "client-connection: trustedHosts entry \"bad entry\" is not a bare host[:port] authority",
+        );
+        assert_eq!(
+            assert_trusted_authority("a\u{b}b").unwrap_err(),
+            "client-connection: trustedHosts entry \"a\\u000bb\" is not a bare host[:port] authority",
+        );
+        assert_eq!(
+            assert_trusted_authority("a\u{8}b").unwrap_err(),
+            "client-connection: trustedHosts entry \"a\\bb\" is not a bare host[:port] authority",
+        );
+        assert_eq!(
+            assert_trusted_authority("β").unwrap_err(),
+            "client-connection: trustedHosts entry \"β\" is not a bare host[:port] authority",
+        );
     }
 
     #[test]
