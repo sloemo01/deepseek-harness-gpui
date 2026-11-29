@@ -7731,7 +7731,12 @@ mod tests {
                         .any(|entry| entry["path"] == json!("alpha.txt"))
                 );
             }
-            Err(error) => assert_eq!(error.code, "workspace-file/search-failed"),
+            Err(error) => {
+                if std::env::var_os("DSH_TEST_REQUIRE_RG").is_some() {
+                    panic!("packaged ripgrep search must succeed when the sidecar is installed: {error:?}");
+                }
+                assert_eq!(error.code, "workspace-file/search-failed");
+            }
         }
 
         // The changes stream reports ready, then a versioned change frame for a

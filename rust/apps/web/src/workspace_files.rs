@@ -916,6 +916,7 @@ impl WorkspaceFilesHost {
                             Err(_) => WorkspaceFileWatchFrame::Change {
                                 change: WorkspaceFileChange::Absent {
                                     absolute_path: absolute.clone(),
+                                    absent: true,
                                 },
                             },
                         };
