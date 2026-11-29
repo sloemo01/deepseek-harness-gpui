@@ -13686,7 +13686,7 @@ fn plugin_package_card(state: ShellState, package: Value) -> impl IntoView {
                     <span class="pg-cardDescription">{description}</span>
                 </div>
                 <div class="pg-cardEnd">
-                    <button type="button" role="switch" class="pg-switch" aria-checked=enabled.to_string() aria-label=toggle_label disabled=move || state.plugins_action_pending.get().is_some() on:click=move |_| spawn_plugin_bundle_toggle(state, toggle_package.clone(), !enabled)><span class="pg-switchThumb"></span></button>
+                    <span class="pg-bundleToggle"><span class="pg-toggleProgress" aria-hidden="true"><span class="pg-progressAnnouncement"></span></span><button type="button" role="switch" class="pg-switch" aria-checked=enabled.to_string() aria-label=toggle_label disabled=move || state.plugins_action_pending.get().is_some() on:click=move |_| spawn_plugin_bundle_toggle(state, toggle_package.clone(), !enabled)><span class="pg-switchThumb"></span></button></span>
                 </div>
             </div>
         </li>
@@ -13941,16 +13941,16 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                                 view! {
                                     <section class="pg-group" data-plugin-group="basic"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "basicTitle")}</h3></div><ul class="pg-cards">
                                         {[
-                                            ("subagent", "Subagent", "Set Subagent recursion depth, count, and models."),
-                                            ("web-search", "Web search and fetch", "Choose the providers web search and web fetch use."),
-                                            ("agent-loop", "Agent loop", "Control how the Agent dispatches tool calls."),
-                                            ("shell", "Shell", "Limit how long each command may run and how much it may output."),
-                                        ].into_iter().map(|(id,title,description)| view! {
-                                            <li class="pg-card pg-cardLink" data-plugin-item=id><div class="pg-cardHead"><span class="pg-artwork" aria-hidden="true">{plugin_builtin_artwork(id,36)}</span><div class="pg-cardMain"><div class="pg-cardTitleRow"><button type="button" class="pg-cardTitle pg-cardOpen">{title}</button></div><span class="pg-cardDescription">{description}</span></div></div></li>
+                                            ("subagent", "Subagent"),
+                                            ("web-search", "Web search and fetch"),
+                                            ("agent-loop", "Agent loop"),
+                                            ("shell", "Shell"),
+                                        ].into_iter().map(|(id,title)| view! {
+                                            <li class="pg-card pg-cardLink" data-plugin-item=id><div class="pg-cardHead"><span class="pg-artwork" aria-hidden="true">{plugin_builtin_artwork(id,36)}</span><div class="pg-cardMain"><div class="pg-cardTitleRow"><button type="button" class="pg-cardTitle pg-cardOpen">{title}</button></div><span class="pg-cardDescription"></span></div></div></li>
                                         }).collect_view()}
                                     </ul></section>
                                     {(!extensions.is_empty() || offers_more).then(|| view! {
-                                        <section class="pg-group" data-plugin-group="extensions"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "extensionsTitle")}</h3>{offers_more.then(|| view! { <button type="button" class="pg-groupMore" on:click=move |_| { state.plugins_selected.set(None); state.plugins_more_open.set(true); }><span>{move || settings_copy(&locale.get(), "pluginManager", "moreAction")}</span>{chevron_right_icon(14)}</button> })}</div><ul class="pg-cards">{extensions.iter().cloned().map(|package| plugin_package_card(state, package)).collect_view()}</ul></section>
+                                        <section class="pg-group" data-plugin-group="extensions"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "extensionsTitle")}</h3>{offers_more.then(|| view! { <button type="button" class="pg-groupMore" on:click=move |_| { state.plugins_selected.set(None); state.plugins_more_open.set(true); }>{move || settings_copy(&locale.get(), "pluginManager", "moreAction")}{chevron_right_icon(14)}</button> })}</div><ul class="pg-cards">{extensions.iter().cloned().map(|package| plugin_package_card(state, package)).collect_view()}</ul></section>
                                     })}
                                     {(!mine.is_empty()).then(|| view! {
                                         <section class="pg-group" data-plugin-group="bundles"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "bundlesTitle")}</h3></div><ul class="pg-cards">{mine.iter().cloned().map(|package| plugin_package_card(state, package)).collect_view()}</ul></section>
