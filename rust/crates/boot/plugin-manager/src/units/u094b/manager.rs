@@ -111,6 +111,60 @@ struct InstallControl {
     result: Arc<Mutex<Option<ChangeResult>>>,
 }
 
+/// The profile files an installation may rewrite, as they are now; absent files
+/// read as `None`, matching the oracle's `readRestoredFiles`.
+fn read_restored_files(dir: &Path) -> Vec<(PathBuf, Option<String>)> {
+    ["package.json", "pnpm-lock.yaml"]
+        .iter()
+        .map(|name| {
+            let path = dir.join(name);
+            let content = fs::read_to_string(&path).ok();
+            (path, content)
+        })
+        .collect()
+}
+
+/// Put the profile files back; pnpm has exited by the time this runs.
+/// Downloaded module files may remain, exactly as the oracle documents.
+fn restore_restored_files(files: &[(PathBuf, Option<String>)]) {
+    for (path, content) in files {
+        match content {
+            Some(text) => {
+                let _ = fs::write(path, text);
+            }
+            None => {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+}
+
+/// The package a spec names without installing it: the parsed registry name, or
+/// the manifest name of a local path spec, as the oracle's `specPackageName`.
+fn spec_package_name(spec: &str, cwd: &Path) -> Option<String> {
+    match parse_install_spec(spec).ok()? {
+        ParsedInstallSpec::Registry { name, .. } => Some(name),
+        ParsedInstallSpec::Path { .. } => {
+            let anchored = anchor_path_spec(spec, cwd);
+            let stripped = anchored
+                .strip_prefix("file:")
+                .or_else(|| anchored.strip_prefix("link:"))
+                .unwrap_or(&anchored);
+            let manifest_path = PathBuf::from(stripped).join("package.json");
+            fs::read_to_string(manifest_path)
+                .ok()
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+                .and_then(|value| {
+                    value
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
+                })
+        }
+        _ => None,
+    }
+}
+
 fn leaf_rows(rows: &[Value]) -> Vec<Value> {
     let mut out = Vec::new();
     fn visit(row: &Value, out: &mut Vec<Value>) {
@@ -1021,11 +1075,17 @@ impl PluginManager {
                 ManagementError::new(ManagementErrorCode::UnknownPlugin),
             ));
         };
-        if entry.read_only_reason == Some(ReadOnlyReason::ManagementRequired) {
+        // Any read-only row refuses the change under its own reason, not only
+        // the manager-protecting one, matching the oracle's readOnlyReason throw.
+        if let Some(reason) = &entry.read_only_reason {
+            let code = match reason {
+                ReadOnlyReason::ManagementRequired => ManagementErrorCode::ManagementRequired,
+                ReadOnlyReason::Unaddressable => ManagementErrorCode::Unaddressable,
+            };
             return Ok(self.failed_result(
                 ChangeStage::Enable,
                 entry_id,
-                ManagementError::new(ManagementErrorCode::ManagementRequired),
+                ManagementError::new(code),
             ));
         }
         let Some(patch_id) = entry.patch_id.clone() else {
@@ -1054,6 +1114,19 @@ impl PluginManager {
                         &[]
                     };
                     self.apply_reload(&mut result, required).await;
+                    // A live entry that does not run at the saved enablement was
+                    // overridden by a higher-priority layer, as the oracle reads
+                    // back after its reload.
+                    if result.application == ChangeApplication::Applied && self.hmr.is_some() {
+                        let current = self
+                            .list_plugins()
+                            .unwrap_or_default()
+                            .into_iter()
+                            .find(|item| item.entry_id == entry_id);
+                        if current.map_or(true, |item| item.enabled != enabled) {
+                            result.application = ChangeApplication::Overridden;
+                        }
+                    }
                     self.emit_changed(&result, PluginChangeReason::Plugin);
                     Ok(result)
                 }
@@ -1085,10 +1158,6 @@ impl PluginManager {
         let cancellation = OperationCancellation::default();
         let result_slot = Arc::new(Mutex::new(None::<ChangeResult>));
         if let Some(id) = &request_id {
-            self.emit_event(
-                PLUGIN_MANAGER_INSTALL_STATE_EVENT,
-                serde_json::json!({"requestId": id, "phase": "installing"}),
-            );
             if let Ok(mut installs) = self.installs.lock() {
                 installs.insert(
                     id.clone(),
@@ -1112,6 +1181,26 @@ impl PluginManager {
                     ));
                 }
             }
+            // The profile files an installation may rewrite, captured before the
+            // first run so a failure, a cancellation, or the next registry retry
+            // puts them back exactly as the oracle's restoreFiles does.
+            let restored_files = read_restored_files(&this.config.profile_dir);
+            let before_dependencies = read_profile_manifest("dsh", &this.config.profile_dir)
+                .map(|manifest| direct_dependencies(&manifest))
+                .unwrap_or_default();
+            // With HMR an installed package is removed before another version is
+            // installed, so its plugins stop first; a repeated add is refused.
+            if this.config.hmr {
+                if let Some(known) = spec_package_name(spec, &this.config.cwd) {
+                    if before_dependencies.contains_key(&known) {
+                        return Ok(this.failed_result(
+                            ChangeStage::Install,
+                            spec,
+                            ManagementError::new(ManagementErrorCode::AlreadyInstalled),
+                        ));
+                    }
+                }
+            }
             let mut package_options = this.operation_options();
             package_options.cancellation = Some(cancellation.clone());
             package_options.expected = options.expected.clone();
@@ -1122,14 +1211,23 @@ impl PluginManager {
             };
             let plan = registry_plan(options.registry.as_ref(), &configured)
                 .unwrap_or_else(|_| vec![this.config.registry.clone()]);
+            let plan_len = plan.len();
             let parsed_for_failure = parse_install_spec(spec).ok();
             let mut registries_asked = Vec::new();
             let mut used_registry = None;
             let mut failed_at = None;
             let mut run = None;
-            for registry in plan {
+            for (index, registry) in plan.into_iter().enumerate() {
+                // A stop that landed while the files went back, or before the
+                // first run, starts no run with a dead signal.
                 if cancellation.is_cancelled() {
                     break;
+                }
+                if index > 0 {
+                    restore_restored_files(&restored_files);
+                    if cancellation.is_cancelled() {
+                        break;
+                    }
                 }
                 let mut args = vec!["add".into(), anchor_path_spec(spec, &this.config.cwd)];
                 if options.save_exact == Some(true) {
@@ -1137,8 +1235,65 @@ impl PluginManager {
                 }
                 args.extend(registry_arguments(&registry));
                 registries_asked.push(registry.clone());
+                // Each run announces its own attempt and streams its output as
+                // install-log chunks under one job id, as the oracle's runPnpm.
+                if let Some(id) = &request_id {
+                    this.emit_event(
+                        PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+                        serde_json::json!({
+                            "requestId": id,
+                            "phase": "installing",
+                            "attempt": {"registry": registry.clone(), "index": index + 1, "total": plan_len},
+                        }),
+                    );
+                }
+                let job_id = dsh_prelude::uuid::Uuid::new_v4().simple().to_string();
+                let argv: Vec<String> = std::iter::once("pnpm".to_owned())
+                    .chain(args.iter().cloned())
+                    .collect();
+                let log_events = this.events.clone();
+                let log_request = request_id.clone();
+                let log_job = job_id.clone();
+                let log_argv = argv.clone();
+                let log_cwd = this.config.profile_dir.display().to_string();
+                package_options.on_output = Some(Arc::new(move |text: &str, stream: InstallLogStream| {
+                    let mut payload = serde_json::json!({
+                        "jobId": log_job,
+                        "argv": log_argv,
+                        "cwd": log_cwd,
+                        "stream": stream,
+                        "text": text,
+                    });
+                    if let Some(id) = &log_request {
+                        payload["requestId"] = serde_json::json!(id);
+                    }
+                    log_events.emit(PLUGIN_MANAGER_INSTALL_LOG_EVENT, payload);
+                }));
                 let attempt =
                     run_plugin_command(&this.operation_context(), &args, &package_options).await;
+                // The last chunk records the exit status the run is read as; a
+                // terminated run reports no exit code of its own.
+                {
+                    let exit_code: Option<Option<i32>> = match &attempt {
+                        Ok(package) if cancellation.is_cancelled() => Some(None),
+                        Ok(package) => Some(Some(package.exit_code)),
+                        Err(_) => Some(None),
+                    };
+                    let mut payload = serde_json::json!({
+                        "jobId": job_id,
+                        "argv": argv,
+                        "cwd": this.config.profile_dir.display().to_string(),
+                        "stream": InstallLogStream::Stdout,
+                        "text": "",
+                    });
+                    if let Some(id) = &request_id {
+                        payload["requestId"] = serde_json::json!(id);
+                    }
+                    if let Some(code) = exit_code {
+                        payload["exitCode"] = serde_json::json!(code);
+                    }
+                    this.emit_event(PLUGIN_MANAGER_INSTALL_LOG_EVENT, payload);
+                }
                 let attribution = attempt.as_ref().ok().and_then(|package| {
                     package.kind.and_then(|kind| {
                         parsed_for_failure
@@ -1174,37 +1329,65 @@ impl PluginManager {
                 Ok(package) if package.exit_code == 0 && package.timed_out != Some(true) => {
                     let manifest = read_profile_manifest("dsh", &this.config.profile_dir)?;
                     let dependencies = direct_dependencies(&manifest);
-                    let parsed_name =
-                        parse_install_spec(spec)
-                            .ok()
-                            .and_then(|parsed| match parsed {
-                                ParsedInstallSpec::Registry { name, .. } => Some(name),
-                                ParsedInstallSpec::Path { path, .. } => {
-                                    fs::read_to_string(PathBuf::from(path).join("package.json"))
-                                        .ok()
-                                        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-                                        .and_then(|value| {
-                                            value
-                                                .get("name")
-                                                .and_then(Value::as_str)
-                                                .map(str::to_owned)
-                                        })
-                                }
-                                _ => None,
-                            });
-                    let name = options
-                        .expected
-                        .as_ref()
-                        .map(|expected| expected.name.clone())
-                        .or(parsed_name)
-                        .or_else(|| dependencies.keys().last().cloned());
-                    let Some(name) = name else {
+                    // The installed package is the one dependency the run added
+                    // or rewrote; anything else is an ambiguous installation.
+                    let mut installed: Vec<String> = dependencies
+                        .keys()
+                        .filter(|name| before_dependencies.get(*name) != dependencies.get(*name))
+                        .cloned()
+                        .collect();
+                    // Without HMR a repeated installation can leave the saved
+                    // dependency as it was, so the spec's own package counts.
+                    if installed.is_empty() {
+                        if let Some(local) = spec_package_name(spec, &this.config.cwd) {
+                            if dependencies.contains_key(&local) {
+                                installed.push(local);
+                            }
+                        }
+                    }
+                    if installed.len() != 1 {
+                        restore_restored_files(&restored_files);
                         return Ok(this.failed_result(
                             ChangeStage::Install,
                             spec,
                             ManagementError::new(ManagementErrorCode::AmbiguousInstall),
                         ));
-                    };
+                    }
+                    let name = installed.into_iter().next().unwrap_or_default();
+                    // A package without a bundle patch is not a bundle; the
+                    // installation is rejected and the profile files go back.
+                    let bundle_dir = resolve_bundle_dir(
+                        "dsh",
+                        &name,
+                        &this.config.install_anchor,
+                        &this.config.profile_dir,
+                    );
+                    let declares_bundle = bundle_dir
+                        .as_ref()
+                        .ok()
+                        .and_then(|dir| read_profile_manifest("dsh", dir).ok())
+                        .is_some_and(|manifest| manifest.bundle().is_some());
+                    if !declares_bundle {
+                        restore_restored_files(&restored_files);
+                        return Ok(this.failed_result(
+                            ChangeStage::Install,
+                            spec,
+                            ManagementError::new(ManagementErrorCode::NotBundle),
+                        ));
+                    }
+                    // Activation is the installation's last phase: cancellation
+                    // that arrives now is too late, as the oracle reports.
+                    if let Some(id) = &request_id {
+                        if let Ok(mut installs) = this.installs.lock() {
+                            if let Some(control) = installs.get_mut(id) {
+                                control.applying = true;
+                            }
+                        }
+                        this.emit_event(
+                            PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+                            serde_json::json!({"requestId": id, "phase": "applying"}),
+                        );
+                    }
                     if options.enabled != Some(false) {
                         let selected = this.set_bundle_enabled(&name, true).await?;
                         if selected.application == ChangeApplication::Failed {
@@ -1238,6 +1421,9 @@ impl PluginManager {
                 }
                 Ok(package) => {
                     let cancelled = cancellation.is_cancelled();
+                    // pnpm has exited by now, so the files it rewrote go back as
+                    // they were; downloaded module files may remain.
+                    restore_restored_files(&restored_files);
                     let mut result = if cancelled {
                         let mut result =
                             ChangeResult::initial(ChangeStage::Install, spec, this.config.hmr);
@@ -1270,11 +1456,14 @@ impl PluginManager {
                     result.package_result = Some(package);
                     Ok(result)
                 }
-                Err(error) => Ok(this.failed_result(
-                    ChangeStage::Install,
-                    spec,
-                    ManagementError::operation(error),
-                )),
+                Err(error) => {
+                    restore_restored_files(&restored_files);
+                    Ok(this.failed_result(
+                        ChangeStage::Install,
+                        spec,
+                        ManagementError::operation(error),
+                    ))
+                }
             }
         }
         .await;
@@ -1313,8 +1502,11 @@ impl PluginManager {
         }
     }
 
-    /// Stop an active installation this process owns.
-    pub fn cancel_install(&self, request_id: &str) -> PluginInstallCancellation {
+    /// Stop an installation this manager owns and wait until its files are
+    /// back: `cancelled` once the run exited and the profile files are restored,
+    /// `too-late` once the bundle is being applied, `not-running` for any other
+    /// id, as the oracle's `cancelInstall` contracts.
+    pub async fn cancel_install(&self, request_id: &str) -> PluginInstallCancellation {
         let control = self.installs.lock().ok().and_then(|installs| {
             installs
                 .get(request_id)
@@ -1331,6 +1523,9 @@ impl PluginManager {
             serde_json::json!({"requestId": request_id, "phase": "cancelling"}),
         );
         cancellation.cancel();
+        // The cancellation is only reported once the operation settled: the run
+        // exited and the profile files it rewrote are back in place.
+        let _ = self.wait_for_install(request_id).await;
         PluginInstallCancellation::Cancelled
     }
 
@@ -2531,7 +2726,7 @@ impl PluginManagerRemoteNamespace {
             }
             "cancelInstall" => {
                 let id = string_arg(&args, method, "requestId")?;
-                serde_json::to_value(manager.cancel_install(&id)).unwrap_or(Value::Null)
+                serde_json::to_value(manager.cancel_install(&id).await).unwrap_or(Value::Null)
             }
             "removeBundle" => {
                 let name = string_arg(&args, method, "name")?;
@@ -2742,6 +2937,10 @@ print("removed")
     struct RecordingHmr {
         calls: Mutex<Vec<Vec<String>>>,
         restart: bool,
+        /// The live inventory a real reconcile recomposes; the double mirrors
+        /// the saved enablement of the rows it is asked about so a post-reload
+        /// read observes the applied composition rather than a stale snapshot.
+        inventory: Option<Arc<DynamicInventory>>,
     }
 
     #[dsh_prelude::async_trait]
@@ -2754,6 +2953,12 @@ print("removed")
                 .lock()
                 .expect("hmr calls")
                 .push(required.to_vec());
+            if let Some(inventory) = &self.inventory {
+                let mut entries = inventory.0.lock().expect("inventory");
+                for entry in entries.iter_mut() {
+                    entry.enabled = required.iter().any(|id| id == &entry.entry_id);
+                }
+            }
             Ok((
                 Vec::new(),
                 self.restart.then_some(RestartReason::ModuleComparison),
@@ -2786,6 +2991,7 @@ print("removed")
         let hmr = Arc::new(RecordingHmr {
             calls: Mutex::new(Vec::new()),
             restart: false,
+            inventory: Some(inventory.clone()),
         });
         let manager = PluginManager::new(config)
             .with_inventory_facade(inventory)
@@ -2815,6 +3021,7 @@ print("removed")
         let hmr = Arc::new(RecordingHmr {
             calls: Mutex::new(Vec::new()),
             restart: false,
+            inventory: None,
         });
         let manager = PluginManager::new(config).with_hmr(hmr.clone());
 
@@ -2839,6 +3046,7 @@ print("removed")
         let hmr = Arc::new(RecordingHmr {
             calls: Mutex::new(Vec::new()),
             restart: true,
+            inventory: None,
         });
         let manager = PluginManager::new(config).with_hmr(hmr.clone());
 
@@ -3051,6 +3259,96 @@ print("removed")
                 .join("node_modules")
                 .join("extra")
                 .exists()
+        );
+    }
+
+    /// Oracle-faithful lifecycle end-to-end through a real pnpm installation of
+    /// a local `file:` bundle: install lists the bundle, disable/enable toggle
+    /// its selection, removal uninstalls it, and the cancellation surface
+    /// reports honestly. Ignored by default because it spawns the host pnpm;
+    /// run explicitly with `cargo test -p dsh-boot-plugin-manager -- --ignored`.
+    #[dsh_prelude::tokio::test]
+    #[ignore]
+    async fn install_enable_disable_remove_lifecycle_end_to_end() {
+        let (root, config) = fixture();
+        // A local bundle package the installation links without a registry.
+        let bundle_source = root.path().join("source-bundle");
+        fs::create_dir_all(&bundle_source).expect("bundle source");
+        fs::write(
+            bundle_source.join("package.json"),
+            r#"{"name":"life-bundle","version":"0.1.0","dsh":{"bundle":{"patch":"cordis.yml"}}}"#,
+        )
+        .expect("bundle source manifest");
+        fs::write(
+            bundle_source.join("cordis.yml"),
+            "- insert:\n  - id: life-row\n    name: life-module\n",
+        )
+        .expect("bundle source patch");
+        let manager = PluginManager::new(config);
+
+        // An id nothing runs is not-running, before and after the lifecycle.
+        assert_eq!(
+            manager.cancel_install("missing-request").await,
+            PluginInstallCancellation::NotRunning
+        );
+
+        let spec = format!("file:{}", bundle_source.display());
+        let installed = manager
+            .install_bundle(
+                &spec,
+                Some(InstallBundleOptions {
+                    request_id: Some("life-request".into()),
+                    ..InstallBundleOptions::default()
+                }),
+            )
+            .await
+            .expect("install runs");
+        assert_eq!(
+            installed.error, None,
+            "installation succeeds against the local bundle: {installed:?}"
+        );
+        assert_eq!(installed.bundle.as_deref(), Some("life-bundle"));
+        assert_ne!(installed.application, ChangeApplication::Failed);
+
+        let bundles = manager.list_bundles().expect("list bundles");
+        let listed = bundles
+            .iter()
+            .find(|bundle| bundle.name == "life-bundle")
+            .expect("installed bundle is listed");
+        assert!(listed.enabled);
+        assert!(listed.removable);
+
+        let disabled = manager
+            .set_bundle_enabled("life-bundle", false)
+            .await
+            .expect("disable bundle");
+        assert_ne!(disabled.application, ChangeApplication::Failed);
+        let enabled = manager
+            .set_bundle_enabled("life-bundle", true)
+            .await
+            .expect("enable bundle");
+        assert_ne!(enabled.application, ChangeApplication::Failed);
+
+        let removed = manager
+            .remove_bundle("life-bundle")
+            .await
+            .expect("remove bundle");
+        assert_eq!(
+            removed.error, None,
+            "removal uninstalls the local bundle: {removed:?}"
+        );
+        let remaining = manager.list_bundles().expect("list bundles after removal");
+        assert!(
+            !remaining
+                .iter()
+                .any(|bundle| bundle.name == "life-bundle" && bundle.installed),
+            "the removed bundle is no longer installed"
+        );
+        // Completed results are not retained: the settled request answers null.
+        assert_eq!(manager.wait_for_install("life-request").await, None);
+        assert_eq!(
+            manager.cancel_install("life-request").await,
+            PluginInstallCancellation::NotRunning
         );
     }
 }
