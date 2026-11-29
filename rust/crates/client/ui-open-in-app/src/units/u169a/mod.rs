@@ -32,6 +32,7 @@
 pub mod applications;
 pub mod controller;
 pub mod locales;
+pub mod macos;
 pub mod open_path;
 pub mod open_toast;
 pub mod outcome;
