@@ -66,6 +66,41 @@ impl Drop for ConsumerCancellation {
     }
 }
 
+
+/// Host-facing volatile-settings control seam for configurable provider
+/// plugins. The oracle drives volatile configuration into running fibers
+/// through the loader's `loader/volatile-update` event; the native loader has
+/// no settings-document plane, so each configurable plugin publishes one sink
+/// as a service and the composition root forwards its settings-document
+/// section into it. The sink type lives in this shared plane so the plugin
+/// crate and the composing host retrieve the same service type without a
+/// dependency edge between them.
+///
+/// Memory contract: implementations apply one section generation at a time
+/// and replace prior state wholesale; nothing queues or accumulates here.
+pub struct VolatileSettingsSink {
+    apply: Box<dyn Fn(Option<&serde_json::Value>) + Send + Sync>,
+}
+
+impl VolatileSettingsSink {
+    pub fn new(apply: Box<dyn Fn(Option<&serde_json::Value>) + Send + Sync>) -> Self {
+        Self { apply }
+    }
+
+    /// Forward one settings-document section generation. `None` means the
+    /// section is absent from the document, so static configuration owns the
+    /// volatile fields again exactly as the oracle's resolution fallthrough.
+    pub fn apply_section(&self, section: Option<&serde_json::Value>) {
+        (self.apply)(section)
+    }
+}
+
+impl std::fmt::Debug for VolatileSettingsSink {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VolatileSettingsSink").finish_non_exhaustive()
+    }
+}
+
 /// One adapter-owned model-resolution generation bound to its eventual stream call.
 pub struct PreparedAdapterCall {
     pub model: LlmResolvedModelInfo,

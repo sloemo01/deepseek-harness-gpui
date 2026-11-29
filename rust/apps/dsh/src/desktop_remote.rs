@@ -756,6 +756,7 @@ pub async fn install_desktop_remote(
     agent_presets: Option<Arc<AgentPresetRegistry>>,
     permission_presets: Option<PermissionPresetComposition>,
     plugin_manager: Option<Arc<PluginManager>>,
+    pi_ai_control: Option<Arc<dsh_llm_llm::units::u085c::runtime::VolatileSettingsSink>>,
 ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
         state_root,
@@ -768,6 +769,12 @@ pub async fn install_desktop_remote(
     .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
     if let Some(manager) = plugin_manager {
         backend.install_plugin_manager(manager);
+    }
+    if let Some(sink) = pi_ai_control {
+        // The oracle's settings plane volatile-updates the pi-ai plugin's
+        // `providers` generation in place; the native composition forwards the
+        // same section committed to the backend-owned settings document.
+        backend.install_volatile_settings_bridge("llm-pi-ai", sink);
     }
     let events = RemoteEventBroker::new(None);
     backend.install_settings_event_broker(events.clone());
@@ -918,7 +925,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -1026,7 +1033,7 @@ mod tests {
     async fn desktop_remote_settings_writes_follow_oracle_namespace_and_path_semantics() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -1154,7 +1161,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
@@ -1683,11 +1690,236 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn desktop_remote_settings_configured_pi_ai_provider_surfaces_and_drops() {
+        use dsh_boot_app_boot::units::u093a::register_core_factories;
+        use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+        use dsh_vendor_loader::units::u101b::activate;
+
+        // Production posture: llm-pi-ai mounts dormant with no static routes;
+        // the settings document alone decides which providers run.
+        let mut registry = dsh_vendor_loader::units::u101b::Registry::default();
+        register_core_factories(&mut registry);
+        let credroot = tempfile::tempdir().unwrap();
+        let credentials_path = credroot.path().join(".credentials.yaml");
+        let boot = activate(
+            vec![
+                json!({"id":"authorization","name":"@deepseek-ai/dsh-authorization"}),
+                json!({"id":"credentials","name":"@deepseek-ai/dsh-credentials-local","config":{"path":credentials_path.to_string_lossy()}}),
+                json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+                json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
+                json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai"}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[
+                "llm".into(),
+                "deepseek-auth".into(),
+                "llm-deepseek".into(),
+                "llm-deepseek-account".into(),
+                "llm-pi-ai".into(),
+            ],
+        )
+        .await
+        .expect("dormant production llm provider chain activates");
+        let llm = boot
+            .runtime
+            .get::<LlmRuntime>("llm")
+            .expect("llm runtime is mounted");
+        let sink = boot
+            .runtime
+            .get::<dsh_llm_llm::units::u085c::runtime::VolatileSettingsSink>("llmPiAiControl")
+            .expect("pi-ai volatile settings control is published");
+
+        let nvidia_profile = json!({
+            "displayName": "NVIDIA NIM",
+            "apiKeyEnv": "NVIDIA_NIM_API_KEY",
+            "api": "openai-completions",
+            "baseURL": "https://integrate.api.nvidia.com/v1",
+            "models": [{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}],
+        });
+        let root = tempfile::tempdir().unwrap();
+        let settings_file = root.path().join("settings.json");
+        std::fs::write(
+            &settings_file,
+            json!({
+                "llm-pi-ai": {"value": {"providers": {"nvidia": nvidia_profile}}, "revision": 0}
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let gateway = install_desktop_remote(
+            &mut router,
+            root.path(),
+            Some(llm),
+            None,
+            None,
+            None,
+            Some(sink),
+        )
+        .await
+        .expect("desktop remote composition installs with volatile control");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+
+        async fn provider_ids(state: Arc<HostState>) -> Vec<String> {
+            let answer = unary(state.clone(), "llm/listProviders", json!({})).await;
+            assert_eq!(answer["result"]["ok"], true, "listProviders: {answer}");
+            answer["result"]["value"]
+                .as_array()
+                .expect("providers array")
+                .iter()
+                .filter_map(|provider| provider["id"].as_str().map(str::to_owned))
+                .collect()
+        }
+        async fn await_route(state: Arc<HostState>, route: &str, present: bool) -> Vec<String> {
+            for _ in 0..60 {
+                let ids = provider_ids(state.clone()).await;
+                if ids.iter().any(|id| id == route) == present {
+                    return ids;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            }
+            provider_ids(state).await
+        }
+
+        let ids = await_route(state.clone(), "nvidia", true).await;
+        assert!(
+            ids.iter().any(|id| id == "nvidia"),
+            "settings-configured nvidia route never registered: {ids:?}"
+        );
+
+        let configurable = unary(state.clone(), "llm/listConfigurableProviders", json!({})).await;
+        assert!(
+            configurable["result"]["value"]
+                .as_array()
+                .is_some_and(|entries| entries.iter().any(|entry| entry["provider"] == "nvidia")),
+            "NVIDIA missing from configurable provider directory: {configurable}"
+        );
+
+        // Removing the section generation drops the route live, exactly the
+        // oracle's volatile semantics when the document empties.
+        std::fs::write(&settings_file, json!({}).to_string()).unwrap();
+        let ids = await_route(state.clone(), "nvidia", false).await;
+        assert!(
+            !ids.iter().any(|id| id == "nvidia"),
+            "nvidia route remains after the settings section emptied: {ids:?}"
+        );
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires a real NVIDIA_NIM_API_KEY and network access"]
+    async fn desktop_remote_live_nim_settings_row_resolves_models() {
+        use dsh_boot_app_boot::units::u093a::register_core_factories;
+        use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+        use dsh_vendor_loader::units::u101b::activate;
+
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required"
+        );
+        let mut registry = dsh_vendor_loader::units::u101b::Registry::default();
+        register_core_factories(&mut registry);
+        let credroot = tempfile::tempdir().unwrap();
+        let credentials_path = credroot.path().join(".credentials.yaml");
+        let boot = activate(
+            vec![
+                json!({"id":"authorization","name":"@deepseek-ai/dsh-authorization"}),
+                json!({"id":"credentials","name":"@deepseek-ai/dsh-credentials-local","config":{"path":credentials_path.to_string_lossy()}}),
+                json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+                json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
+                json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai"}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[
+                "llm".into(),
+                "deepseek-auth".into(),
+                "llm-deepseek".into(),
+                "llm-deepseek-account".into(),
+                "llm-pi-ai".into(),
+            ],
+        )
+        .await
+        .expect("dormant production llm provider chain activates");
+        let llm = boot
+            .runtime
+            .get::<LlmRuntime>("llm")
+            .expect("llm runtime is mounted");
+        let sink = boot
+            .runtime
+            .get::<dsh_llm_llm::units::u085c::runtime::VolatileSettingsSink>("llmPiAiControl")
+            .expect("pi-ai volatile settings control is published");
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(
+            root.path().join("settings.json"),
+            json!({
+                "llm-pi-ai": {"value": {"providers": {"nvidia": {
+                    "displayName": "NVIDIA NIM",
+                    "apiKeyEnv": "NVIDIA_NIM_API_KEY",
+                    "api": "openai-completions",
+                    "baseURL": "https://integrate.api.nvidia.com/v1",
+                    "models": [{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}],
+                }}}, "revision": 0}
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let gateway = install_desktop_remote(
+            &mut router,
+            root.path(),
+            Some(llm),
+            None,
+            None,
+            None,
+            Some(sink),
+        )
+        .await
+        .expect("desktop remote composition installs with volatile control");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+        // The settings-driven route resolves live model metadata through the
+        // real NIM endpoint; no catalog shortcut substitutes for the wire.
+        let mut resolved = json!(null);
+        for _ in 0..60 {
+            let answer = unary(
+                state.clone(),
+                "llm/discoverModels",
+                json!({"settingsNs":"llm-pi-ai","request":{"provider":"nvidia"}}),
+            )
+            .await;
+            if answer["result"]["ok"] == true
+                && answer["result"]["value"]
+                    .as_array()
+                    .is_some_and(|models| !models.is_empty())
+            {
+                resolved = answer;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert!(
+            resolved["result"]["value"]
+                .as_array()
+                .is_some_and(|models| !models.is_empty()),
+            "live NIM discovery returned no models: {resolved}"
+        );
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn desktop_remote_accepts_remote_mux_websocket_upgrade() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -1813,7 +2045,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -2257,7 +2489,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let _state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -2286,7 +2518,7 @@ mod tests {
         let mut probe = RpcRouter::new(Arc::new(Admit));
         let probe_root = tempfile::tempdir().unwrap();
         let probe_gateway =
-            install_desktop_remote(&mut probe, probe_root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut probe, probe_root.path(), None, None, None, None, None, None)
                 .await
                 .expect("probe desktop remote composition installs");
         drop(probe_gateway);
@@ -2381,7 +2613,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
         let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
                 .await
                 .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));

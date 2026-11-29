@@ -319,21 +319,28 @@ impl dsh_cordis::Plugin for PiAiPlugin {
                 .expect("pi-ai profiles poisoned")
                 .clone()
         });
-        let configured = Arc::new(
+        let configured = Arc::new(RwLock::new(
             self.config
                 .read()
                 .expect("pi-ai config poisoned")
                 .providers
                 .clone(),
-        );
+        ));
         let credential_store = crate::units::u084a::auth::credential_store_from(ctx);
         let auth_context = crate::units::u084a::auth::auth_context_from(ctx);
         let request_auth = PiAiAuthResolver::new(credential_store, auth_context.clone());
+        // The oracle resolves the key reference from the volatile-current
+        // configuration generation of the request's route, so a settings
+        // generation reaches the next call without a remount; reading the
+        // registration-time static map would strand settings-driven routes
+        // with no credential reference.
         let configured_for_adapter = configured.clone();
         let adapter_auth_context = auth_context.clone();
         let resolve_api_key: Box<crate::units::u084a::adapter::ResolveApiKeyFn> = Box::new(
             move |provider, _profile| -> BoxFuture<'_, Result<Option<String>, LlmError>> {
                 let reference = configured_for_adapter
+                    .read()
+                    .expect("pi-ai configured profiles poisoned")
                     .get(provider)
                     .and_then(|profile| profile.api_key_env.clone());
                 let auth_context = adapter_auth_context.clone();
@@ -391,6 +398,8 @@ impl dsh_cordis::Plugin for PiAiPlugin {
                         .as_deref()
                         .and_then(|route| {
                             profiles
+                                .read()
+                                .expect("pi-ai configured profiles poisoned")
                                 .get(route)
                                 .map(|profile| (route.to_owned(), profile.clone()))
                         })
@@ -468,14 +477,16 @@ impl dsh_cordis::Plugin for PiAiPlugin {
                 }) as ModelDiscoveryFuture
             },
         ) as ModelDiscoveryFn;
-        let lifecycle = PiAiLifecycle::new(
-            runtime,
-            "llm-pi-ai",
-            canonical,
-            Some(discovery),
-            Box::new(|message| tracing::error!("{message}")),
-        )
-        .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+        let lifecycle = Arc::new(
+            PiAiLifecycle::new(
+                runtime,
+                "llm-pi-ai",
+                canonical,
+                Some(discovery),
+                Box::new(|message| tracing::error!("{message}")),
+            )
+            .map_err(|error| anyhow::anyhow!(error.to_string()))?,
+        );
         let provider_ids = crate::units::u084a::model::catalog_provider_ids();
         let lookup = |route: &str| {
             crate::units::u084a::model::catalog_provider(route)
@@ -489,6 +500,74 @@ impl dsh_cordis::Plugin for PiAiPlugin {
                     provider: &lookup,
                 },
             )
+            .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+        // Volatile settings control: the oracle's `loader/volatile-update`
+        // listener resolves the section's `providers` generation over the same
+        // catalog and re-registers in place. A section without the key hands
+        // the volatile field back to static configuration; an unparseable or
+        // unresolvable generation keeps the previous one serving and logs,
+        // exactly the oracle listener's diagnostic posture.
+        let static_providers = self
+            .config
+            .read()
+            .expect("pi-ai config poisoned")
+            .providers
+            .clone();
+        let volatile_shared = shared.clone();
+        let volatile_configured = configured.clone();
+        let volatile_lifecycle = lifecycle.clone();
+        let sink = dsh_llm_llm::units::u085c::runtime::VolatileSettingsSink::new(Box::new(
+            move |section: Option<&Value>| {
+                let effective = match section.and_then(|value| value.get("providers")) {
+                    Some(providers) => match serde_json::from_value::<
+                        IndexMap<String, super::config::PiAiProviderProfile>,
+                    >(providers.clone())
+                    {
+                        Ok(providers) => providers,
+                        Err(error) => {
+                            tracing::error!(
+                                "llm-pi-ai: settings section providers are not a valid configuration: {error}"
+                            );
+                            return;
+                        }
+                    },
+                    None => static_providers.clone(),
+                };
+                let resolved = match resolve_profiles(&effective, "deferred") {
+                    Ok(resolved) => resolved,
+                    Err(error) => {
+                        tracing::error!("llm-pi-ai: settings-driven configuration is invalid: {error}");
+                        return;
+                    }
+                };
+                let adapter_profiles = match adapter_profiles_from_config(&resolved) {
+                    Ok(profiles) => profiles,
+                    Err(error) => {
+                        tracing::error!("llm-pi-ai: settings-driven adapter state is invalid: {error}");
+                        return;
+                    }
+                };
+                *volatile_shared
+                    .write()
+                    .expect("pi-ai profiles poisoned") = Arc::new(adapter_profiles);
+                *volatile_configured
+                    .write()
+                    .expect("pi-ai configured profiles poisoned") = effective;
+                let provider_ids = crate::units::u084a::model::catalog_provider_ids();
+                let lookup = |route: &str| {
+                    crate::units::u084a::model::catalog_provider(route)
+                        .map(crate::units::u084c::provider::pi_provider_descriptor_from_catalog)
+                };
+                volatile_lifecycle.volatile_update(
+                    &resolved,
+                    &PiAiCatalogMembership {
+                        provider_ids: &provider_ids,
+                        provider: &lookup,
+                    },
+                );
+            },
+        ));
+        ctx.provide("llmPiAiControl", Arc::new(sink))
             .map_err(|error| anyhow::anyhow!(error.to_string()))?;
         let authorization = ctx
             .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
