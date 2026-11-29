@@ -20,6 +20,7 @@ dsh-client-ui-chat = { path = "../../crates/client/ui-chat" }
 dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
 dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
 dsh-util-text-search = { path = "../../crates/util/text-search" }
+dsh-util-workspace-path = { path = "../../crates/util/workspace-path" }
 dsh-client-ui-skill = { path = "../../crates/client/ui-skill" }
 dsh-client-ui-workspace = { path = "../../crates/client/ui-workspace" }
 dsh-client-ui-directory-picker-native = { path = "../../crates/client/ui-directory-picker-native" }
