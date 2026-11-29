@@ -2039,6 +2039,17 @@ fn workspace_location_for_session(
         .map(|workspace| (workspace.workspace_id.clone(), workspace.path.clone()))
 }
 
+fn workspace_picker_selection(
+    pending: Option<&str>,
+    located: Option<String>,
+    active_hint: Option<&str>,
+) -> Option<String> {
+    pending
+        .map(str::to_owned)
+        .or(located)
+        .or_else(|| active_hint.map(str::to_owned))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum FileWorkspaceTarget {
     Manual,
@@ -9297,12 +9308,20 @@ impl HarnessShell {
         self.workspace_view_store
             .set_group_expanded(workspace_id.clone(), true);
         let runtime_entity = self.runtime.clone();
-        cx.spawn(async move |_, cx| {
+        cx.spawn(async move |this, cx| {
             let result =
                 connect_workspace_session(sessions.clone(), workspaces, workspace_id, None).await;
             match result {
                 Ok(hint) => {
                     let session_id = hint.session_id.clone();
+                    let connected_workspace_id = hint.workspace_id.clone();
+                    let _ = this.update(cx, |this, _cx| {
+                        if this.pending_workspace_id.as_deref()
+                            == Some(connected_workspace_id.as_str())
+                        {
+                            this.pending_workspace_id = None;
+                        }
+                    });
                     let _ = cx.update(|cx| {
                         install_session_runtime(
                             runtime_entity,
@@ -9315,6 +9334,9 @@ impl HarnessShell {
                     });
                 }
                 Err(error) => {
+                    let _ = this.update(cx, |this, _cx| {
+                        this.pending_workspace_id = None;
+                    });
                     let _ = runtime_entity.update(cx, |runtime, cx| {
                         runtime.error = Some(error);
                         cx.notify();
@@ -9502,16 +9524,20 @@ impl HarnessShell {
         let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
         let sessions = runtime.sessions.as_ref().map(|model| model.list_snapshot());
         let active = runtime.active_session_id.clone();
-        let selected = self.pending_workspace_id.clone().or_else(|| {
-            workspaces.as_ref().and_then(|snapshot| {
-                sessions.as_ref().and_then(|list| {
-                    active.as_ref().and_then(|session| {
-                        workspace_location_for_session(snapshot, list, session)
-                            .map(|(workspace_id, _)| workspace_id)
-                    })
+        let active_hint = runtime.active_workspace_hint.clone();
+        let located = workspaces.as_ref().and_then(|snapshot| {
+            sessions.as_ref().and_then(|list| {
+                active.as_ref().and_then(|session| {
+                    workspace_location_for_session(snapshot, list, session)
+                        .map(|(workspace_id, _)| workspace_id)
                 })
             })
         });
+        let selected = workspace_picker_selection(
+            self.pending_workspace_id.as_deref(),
+            located,
+            active_hint.as_ref().map(|hint| hint.workspace_id.as_str()),
+        );
         let choices = workspaces
             .map(|snapshot| {
                 snapshot
@@ -9658,6 +9684,12 @@ impl HarnessShell {
             active_workspace_hint.as_ref(),
             cx,
         );
+        if self.workspace_picker_open
+            && let Some(picker) = self.workspace_picker.clone()
+        {
+            let (choices, _) = self.workspace_choice_projection(cx);
+            picker.update(cx, |picker, cx| picker.replace_choices(choices, cx));
+        }
     }
 
     fn invalidate_file_workspace(&mut self, cx: &mut Context<Self>) {
@@ -12271,6 +12303,9 @@ impl HarnessShell {
 
     fn stop_composer(&mut self, cx: &mut Context<Self>) {
         let generation = self.runtime.read(cx).session_generation;
+        stop_trace(format!(
+            "composer Stop event received generation={generation}"
+        ));
         self.cancel_active_session(generation, cx);
     }
 
@@ -19176,7 +19211,20 @@ fn main() {
                                             client.clone(),
                                             sessions.clone(),
                                         );
-                                        for _ in 0..16 {
+                                        // Startup restoration is arbitration over two asynchronous
+                                        // baselines. Like the oracle's watchNavigation reconcile, no
+                                        // fixed grace interval may substitute for readiness: a relaunch
+                                        // whose Workspace frame arrives later still restores the real
+                                        // registry instead of manufacturing an ungrouped Session.
+                                        let mut workspace_startup_invalidations = workspaces.invalidations();
+                                        let (session_startup_tx, mut session_startup_invalidations) =
+                                            tokio::sync::watch::channel(0_u64);
+                                        let startup_session_list_subscription = sessions.subscribe_list(Arc::new(move || {
+                                            session_startup_tx.send_modify(|revision| {
+                                                *revision = revision.wrapping_add(1);
+                                            });
+                                        }));
+                                        loop {
                                             let workspace_ready = matches!(
                                                 workspaces.snapshot().phase,
                                                 WorkspaceListPhase::Ready
@@ -19188,8 +19236,19 @@ fn main() {
                                             if workspace_ready && sessions_ready {
                                                 break;
                                             }
-                                            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                                            tokio::select! {
+                                                changed = workspace_startup_invalidations.changed() => {
+                                                    if changed.is_err() { break }
+                                                }
+                                                changed = session_startup_invalidations.changed() => {
+                                                    if changed.is_err() { break }
+                                                }
+                                                // The poll is only a missed-notification backstop; it
+                                                // never makes an unready projection eligible.
+                                                _ = tokio::time::sleep(std::time::Duration::from_millis(250)) => {}
+                                            }
                                         }
+                                        drop(startup_session_list_subscription);
                                         let mut snapshot = workspaces.snapshot();
                                         let session_list = sessions.list_snapshot();
                                         if snapshot.items.is_empty() && session_list.ids.is_empty() {
@@ -20538,6 +20597,43 @@ mod composer_placeholder_tests {
                 false,
             ),
             ComposerPlaceholderMode::Session
+        );
+    }
+}
+
+#[cfg(test)]
+mod workspace_picker_selection_tests {
+    use super::*;
+
+    #[test]
+    fn active_workspace_hint_fills_the_membership_hydration_gap() {
+        assert_eq!(
+            workspace_picker_selection(None, None, Some("workspace-live")),
+            Some("workspace-live".to_owned())
+        );
+    }
+
+    #[test]
+    fn workspace_membership_wins_over_the_creation_hint_once_hydrated() {
+        assert_eq!(
+            workspace_picker_selection(
+                None,
+                Some("workspace-hydrated".to_owned()),
+                Some("workspace-stale-hint"),
+            ),
+            Some("workspace-hydrated".to_owned())
+        );
+    }
+
+    #[test]
+    fn pending_user_choice_wins_while_the_pick_is_connecting() {
+        assert_eq!(
+            workspace_picker_selection(
+                Some("workspace-picked"),
+                Some("workspace-hydrated".to_owned()),
+                Some("workspace-hint"),
+            ),
+            Some("workspace-picked".to_owned())
         );
     }
 }

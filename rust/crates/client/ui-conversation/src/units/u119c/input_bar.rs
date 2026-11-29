@@ -973,7 +973,14 @@ impl Render for InputBar {
                 cx,
             )
             .child(icon("stop-fill").size(16.0));
-            stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+            // keepFocus in the oracle prevents the card-level editor focus grab
+            // from replacing the hit target before mouseup emits click.
+            stop = stop
+                .on_mouse_down(
+                    dsh_ui_prelude::gpui::MouseButton::Left,
+                    cx.listener(|_, _, _, cx| cx.stop_propagation()),
+                )
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
             trailing = trailing.child(stop);
         }
 
@@ -1010,6 +1017,12 @@ impl Render for InputBar {
                 cx,
             )
             .child(icon_element);
+            if decision.primary_stops {
+                primary = primary.on_mouse_down(
+                    dsh_ui_prelude::gpui::MouseButton::Left,
+                    cx.listener(|_, _, _, cx| cx.stop_propagation()),
+                );
+            }
             if !decision.primary_disabled {
                 primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
             }
