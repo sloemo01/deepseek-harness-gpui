@@ -9045,9 +9045,7 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .st-modelCard,.st-pluginEntryCard,.st-remoteCard { padding:14px 16px; display:flex; flex-direction:column; gap:14px; }
 .st-modelCardHeader h3,.st-remoteCard h3,.st-pluginEntryCard h3 { margin:0; font-size:14px; line-height:20px; font-weight:500; color:var(--dsw-alias-label-primary); }
 .st-modelProviderHeading { display:flex; align-items:center; gap:10px; }
-.st-modelProviderIcon { width:28px; height:21px; color:var(--dsw-alias-label-secondary); display:flex; }
 .st-modelProviderId { font-size:11px; line-height:16px; color:var(--dsw-alias-label-tertiary); font-family:var(--ds-font-family-code,monospace); }
-.st-modelFish { width:28px; height:21px; }
 .st-modelField { display:flex; flex-direction:column; gap:6px; }
 .st-modelFieldLabel { display:flex; align-items:center; gap:4px; font-size:12px; line-height:18px; color:var(--dsw-alias-label-secondary); }
 .st-helpButton { width:16px;height:16px;padding:0;border:0;border-radius:50%;font-size:10px;color:var(--dsw-alias-label-tertiary);background:transparent;cursor:pointer; }
@@ -9055,6 +9053,12 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .st-modelNotice { margin:0; color:var(--dsw-alias-state-warning-primary,#a86000); font-size:12px; line-height:18px; }
 .st-modelCustomized summary { cursor:pointer; font-size:13px; color:var(--dsw-alias-label-secondary); }
 .st-modelCustomized > div { margin-top:12px; }
+.st-modelCustomized { border-top:.5px solid var(--dsw-alias-border-l2); padding-top:12px; }
+.st-modelHelp { margin:0; color:var(--dsw-alias-label-tertiary); font-size:12px; line-height:18px; }
+.st-modelOtherProvider summary { cursor:pointer; font-size:14px; }
+.st-modelCatalog { display:grid; gap:8px; margin:10px 0 0; padding:0; list-style:none; }
+.st-modelCatalog li { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; padding:8px 12px; border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-xl,10px); font-size:13px; overflow-wrap:anywhere; }
+.st-modelCatalog span { color:var(--dsw-alias-label-secondary); }
 .st-modelActions { display:flex; justify-content:flex-end; gap:8px; }
 .st-primaryButton,.st-outlineButton { height:28px; padding:0 10px; border-radius:var(--dsw-radius-sm); font-size:12px; cursor:pointer; }
 .st-primaryButton { border:0; color:var(--dsw-alias-label-inverse,#fff); background:var(--dsw-alias-fill-primary,#2563eb); }
