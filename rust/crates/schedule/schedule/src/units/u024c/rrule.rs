@@ -203,10 +203,13 @@ fn valid_calendar(year: i32, month: i32, day: i32, hour: i32, minute: i32, secon
 /// milliseconds, rejecting normalization.
 fn basic_time(field: &str, text: &str) -> Result<i64, RRuleRejection> {
     let digits = |range: &str| range.parse::<i32>().unwrap_or(0);
-    let digit_shape = text.len() == 15
-        && text[..8].bytes().all(|b| b.is_ascii_digit())
-        && text.as_bytes().get(8) == Some(&b'T')
-        && text[9..].bytes().all(|b| b.is_ascii_digit());
+    // Shape validation reads byte slices so multibyte text can never panic on
+    // a char boundary; a shape-passing value is pure ASCII.
+    let bytes = text.as_bytes();
+    let digit_shape = bytes.len() == 15
+        && bytes[..8].iter().all(|b| b.is_ascii_digit())
+        && bytes[8] == b'T'
+        && bytes[9..].iter().all(|b| b.is_ascii_digit());
     if !digit_shape {
         return Err(syntax(format!(
             "{field} must be a real calendar date and time in years 0100 through 9999."
@@ -229,12 +232,14 @@ fn basic_time(field: &str, text: &str) -> Result<i64, RRuleRejection> {
 /// Read DTSTART as its canonical zone and UTC-shaped wall time.
 fn parse_start(line: &str) -> Result<(String, i64), RRuleRejection> {
     let bytes = line.as_bytes();
-    let is_digits8 = |text: &str| text.len() == 8 && text.bytes().all(|b| b.is_ascii_digit());
+    // Shape validation reads byte slices so multibyte text can never panic on
+    // a char boundary; a shape-passing value is pure ASCII.
     let time_shape = |text: &str| {
-        text.len() == 15
-            && is_digits8(&text[..8])
-            && text.as_bytes()[8] == b'T'
-            && text[9..].bytes().all(|b| b.is_ascii_digit())
+        let bytes = text.as_bytes();
+        bytes.len() == 15
+            && bytes[..8].iter().all(|b| b.is_ascii_digit())
+            && bytes[8] == b'T'
+            && bytes[9..].iter().all(|b| b.is_ascii_digit())
     };
     if let Some(rest) = line.strip_prefix("DTSTART:") {
         if let Some(basic) = rest.strip_suffix('Z') {
@@ -358,7 +363,13 @@ fn byday_entries(text: &str) -> Result<Vec<ByDayEntry>, RRuleRejection> {
     let mut entries = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
     for selector in text.split(',') {
-        let (ordinal_text, weekday_text) = selector.split_at(selector.len().saturating_sub(2));
+        // A multibyte scalar straddling the split cannot end in an ASCII
+        // weekday code; reject it instead of panicking on the char boundary.
+        let split = selector.len().saturating_sub(2);
+        if !selector.is_char_boundary(split) {
+            return Err(syntax("BYDAY contains an invalid weekday selector."));
+        }
+        let (ordinal_text, weekday_text) = selector.split_at(split);
         let weekday = WEEKDAY_CODES.iter().position(|code| *code == weekday_text);
         let Some(weekday) = weekday else {
             return Err(syntax("BYDAY contains an invalid weekday selector."));
@@ -1641,5 +1652,38 @@ mod tests {
             RRule::parse("DTSTART:20260701T090000Z\nRRULE:FREQ=MINUTELY;INTERVAL=15").unwrap();
         let after = super::super::cron::parse_instant_ms("2026-07-01T09:00:00.000Z").unwrap();
         assert_eq!(rule.next(after).unwrap(), "2026-07-01T09:15:00.000Z");
+    }
+
+    #[test]
+    fn multibyte_dtstart_bytes_reject_without_panic() {
+        // Regression: byte-length shape guards sliced at fixed byte positions,
+        // panicking when a multibyte scalar straddled the char boundary.
+        let valid = "20260701T093000";
+        for i in 0..valid.len() - 2 {
+            // Two ASCII digits replaced by one two-byte scalar keep the byte
+            // length at exactly 15 while straddling every sliced boundary.
+            let value = format!("{}\u{e9}{}", &valid[..i], &valid[i + 2..]);
+            assert_eq!(value.len(), 15);
+            for text in [
+                format!("DTSTART;TZID=UTC:{value}\nRRULE:FREQ=DAILY"),
+                format!("DTSTART:{value}Z\nRRULE:FREQ=DAILY"),
+            ] {
+                assert!(RRule::parse(&text).is_err(), "must reject: {text}");
+            }
+        }
+    }
+
+    #[test]
+    fn multibyte_byday_selector_rejects_without_panic() {
+        // Regression: ordinal splitting panicked when a multibyte scalar
+        // straddled the two-byte weekday boundary.
+        for selector in ["\u{e9}x", "x\u{e9}", "2\u{e9}U", "\u{e9}\u{e9}"] {
+            let text = format!("DTSTART:20260701T090000Z\nRRULE:FREQ=WEEKLY;BYDAY={selector}");
+            assert!(RRule::parse(&text).is_err(), "must reject: {text}");
+        }
+        // Valid ordinal selectors still parse exactly as before.
+        assert!(
+            RRule::parse("DTSTART:20260701T090000Z\nRRULE:FREQ=MONTHLY;BYDAY=2TU,-1FR").is_ok()
+        );
     }
 }

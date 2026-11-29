@@ -392,11 +392,17 @@ fn byday_of(parts: &[(String, String)]) -> Result<Vec<ByDaySelector>, Recurrence
         if selector.len() < 2 {
             return Err(syntax("BYDAY contains an invalid weekday selector."));
         }
-        let code = &selector[selector.len() - 2..];
+        // A multibyte scalar straddling the split cannot end in an ASCII
+        // weekday code; reject it instead of panicking on the char boundary.
+        let split = selector.len() - 2;
+        if !selector.is_char_boundary(split) {
+            return Err(syntax("BYDAY contains an invalid weekday selector."));
+        }
+        let code = &selector[split..];
         let Some(weekday) = weekday_code(code) else {
             return Err(syntax("BYDAY contains an invalid weekday selector."));
         };
-        let ordinal_text = &selector[..selector.len() - 2];
+        let ordinal_text = &selector[..split];
         let ordinal = if ordinal_text.is_empty() {
             0
         } else {
@@ -1478,5 +1484,28 @@ mod tests {
         let rule = accepted("DTSTART:20240101T090000Z\nRRULE:FREQ=WEEKLY");
         let next = rule.next(1_704_067_200_000 + 32_400_000).unwrap();
         assert_eq!(next, Some("2024-01-08T09:00:00.000Z".to_owned()));
+    }
+
+    #[test]
+    fn multibyte_byday_selector_rejects_without_panic() {
+        // Regression: ordinal slicing panicked when a multibyte scalar
+        // straddled the two-byte weekday boundary.
+        for selector in ["\u{e9}x", "x\u{e9}", "2\u{e9}U", "\u{e9}\u{e9}"] {
+            let text = format!("DTSTART:20260701T090000Z\nRRULE:FREQ=WEEKLY;BYDAY={selector}");
+            assert!(
+                matches!(
+                    RRule::parse(&text, false),
+                    RecurrenceResult::Rejected { .. }
+                ),
+                "must reject: {text}"
+            );
+        }
+        assert!(matches!(
+            RRule::parse(
+                "DTSTART:20260701T090000Z\nRRULE:FREQ=MONTHLY;BYDAY=2TU,-1FR",
+                false
+            ),
+            RecurrenceResult::Accepted { .. }
+        ));
     }
 }
