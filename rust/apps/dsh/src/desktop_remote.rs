@@ -25,6 +25,7 @@ use dsh_api_gateway::units::u001::types::{
 use dsh_api_remotes::units::u010b::events::{
     AgentHandle, ForwardedWaterfallRequest, HostWaterfallError, WaterfallCall,
 };
+use dsh_boot_app_boot::units::u093a::RemoteConnectionService;
 use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
 use dsh_core_agent::LiveAgentRegistry;
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
@@ -190,6 +191,57 @@ pub fn install_plugin_manager_remote(
                 namespace: namespace.clone(),
             }),
         )?;
+    }
+    Ok(())
+}
+
+enum RemoteConnectionMethod {
+    Status,
+    PairingRequests,
+}
+
+struct RemoteConnectionEndpoint {
+    service: Arc<RemoteConnectionService>,
+    method: RemoteConnectionMethod,
+}
+
+#[async_trait]
+impl RemoteEndpoint for RemoteConnectionEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        match self.method {
+            RemoteConnectionMethod::Status => {
+                let id = match payload.as_ref().and_then(|payload| payload.pointer("/args/id")) {
+                    None | Some(Value::Null) => None,
+                    Some(Value::String(id)) => Some(id.as_str()),
+                    Some(_) => return Err(RemoteFailure {
+                        code: "gateway/invalid-arguments".into(),
+                        message: "remoteConnection/status expects id to be a string or null".into(),
+                        details: Default::default(),
+                    }),
+                };
+                self.service.status(id).map(Some).map_err(|error| RemoteFailure {
+                    code: "remote-connection/deployment".into(),
+                    message: error.to_string(),
+                    details: Default::default(),
+                })
+            }
+            RemoteConnectionMethod::PairingRequests => Ok(Some(self.service.pairing_requests())),
+        }
+    }
+}
+
+pub(crate) fn install_remote_connection(
+    router: &mut RpcRouter,
+    service: Arc<RemoteConnectionService>,
+) -> anyhow::Result<()> {
+    for (endpoint, method) in [
+        ("remoteConnection/status", RemoteConnectionMethod::Status),
+        ("remoteConnection/pairingRequests", RemoteConnectionMethod::PairingRequests),
+    ] {
+        register(router, endpoint, Arc::new(RemoteConnectionEndpoint {
+            service: service.clone(),
+            method,
+        }))?;
     }
     Ok(())
 }

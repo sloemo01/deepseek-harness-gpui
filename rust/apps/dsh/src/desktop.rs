@@ -5,7 +5,9 @@
 //! over its owned loopback HTTP listener, authenticated by the private
 //! credential received on the inherited control socket.
 
-use crate::desktop_remote::{install_authorization_remote, install_desktop_remote};
+use crate::desktop_remote::{
+    install_authorization_remote, install_desktop_remote, install_remote_connection,
+};
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
@@ -184,6 +186,9 @@ pub async fn run(
         dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
     );
     let gateway = match async {
+        if let Some(remote_connection) = runtime.booted.runtime.get("remoteConnection") {
+            install_remote_connection(&mut router, remote_connection)?;
+        }
         let tools = runtime
             .booted
             .runtime

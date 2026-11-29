@@ -17,6 +17,7 @@ pub mod inventory;
 pub mod jobs_factories;
 mod persistence;
 mod presets;
+mod remote_connection;
 mod sandbox_factories;
 #[path = "boot.rs"]
 pub mod startup;
@@ -36,6 +37,7 @@ pub use inventory::{
     legacy_admission,
 };
 pub use persistence::register_persistence_backends;
+pub use remote_connection::RemoteConnectionService;
 pub use presets::{
     LoaderPresetMounter, prepare_preset_entries, register_preset_declarations, register_presets,
 };
