@@ -29,6 +29,7 @@ url = "2.5.9"
 uuid = { workspace = true, features = ["js"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+dsh-client-ui-agent-preset = { path = "../ui-agent-preset" }
 dsh-client-ui-approval = { path = "../ui-approval" }
 dsh-client-ui-core = { path = "../ui-core" }
 dsh-client-ui-leptos = { path = "../ui-leptos" }
