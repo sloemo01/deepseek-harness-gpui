@@ -327,6 +327,16 @@ fn tag(text: String, tone: Option<dsh_ui_prelude::gpui::Rgba>, cx: &App) -> AnyE
         .into_any_element()
 }
 
+fn color_mix_in_srgb(first: gpui::Rgba, first_amount: f32, second: gpui::Rgba) -> gpui::Rgba {
+    let second_amount = 1.0 - first_amount;
+    gpui::Rgba {
+        r: first.r * first_amount + second.r * second_amount,
+        g: first.g * first_amount + second.g * second_amount,
+        b: first.b * first_amount + second.b * second_amount,
+        a: first.a * first_amount + second.a * second_amount,
+    }
+}
+
 fn clickable(
     element: Div,
     id: ElementId,
@@ -1005,8 +1015,23 @@ fn render_group(
                         .font_weight(FontWeight::MEDIUM),
                     )
                     .children(more_action.map(|(label, gesture, dispatch)| {
+                        let ink =
+                            color_mix_in_srgb(p.alias_label_secondary, 0.6, p.alias_label_tertiary);
                         clickable(
-                            text(label, 14.0, 22.0, p.alias_label_secondary).px(px(8.0)),
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(style::cards::MORE_GAP))
+                                .h(px(style::cards::MORE_HEIGHT))
+                                .mr(px(-style::cards::MORE_OVERRUN))
+                                .px(px(style::cards::MORE_OVERRUN))
+                                .rounded(px(radius::SM))
+                                .child(text(label, 14.0, 22.0, ink))
+                                .child(
+                                    icon("chevron-right-outline")
+                                        .size(style::cards::MORE_ICON)
+                                        .color(ink),
+                                ),
                             ElementId::Name(SharedString::from(format!("{id}-more"))),
                             true,
                             gesture,
