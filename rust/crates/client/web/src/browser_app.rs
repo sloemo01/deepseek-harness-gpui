@@ -10042,7 +10042,7 @@ fn continue_question_flow(state: ShellState, event_id: String) {
 
 #[component]
 fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) -> impl IntoView {
-    use dsh_client_ui_approval::browser::{ApprovalBrowserStyles, ApprovalCard, approval_answer};
+    use dsh_client_ui_approval::browser::{ApprovalCard, approval_answer};
     use dsh_client_ui_approval::units::u124a::locales::copy_for_language;
     let locale = state.locale;
     let event_id = approval.event_id.clone();
@@ -10056,6 +10056,9 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) 
             let state = state;
             let event_id = event_id.clone();
             async move {
+                let Some(client_id) = state.remote_event_client_id.get_untracked() else {
+                    return Err(());
+                };
                 let can_answer = state.pending_interactions.get_untracked().iter().any(|row| {
                     matches!(row, BrowserPendingInteraction::Approval(approval) if approval.event_id == event_id && !approval.answered)
                 });
@@ -10069,14 +10072,13 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) 
                         approval.answered = true;
                     }
                 });
-                let Some(client_id) = state.remote_event_client_id.get_untracked() else {
-                    return Err(());
-                };
                 let args =
                     remote_event_result_args(&client_id, &event_id, json!(decision.wire_value()));
                 let result =
                     post_remote_event_result(args, current_remote_event_generation_signal()).await;
-                if result.is_err() {
+                if result.is_ok() {
+                    remove_pending_interaction(state, &event_id);
+                } else {
                     state.pending_interactions.update(|rows| {
                         if let Some(BrowserPendingInteraction::Approval(approval)) =
                             rows.iter_mut().find(|row| row.event_id() == event_id)
@@ -10102,7 +10104,6 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) 
     let tool_name = approval.tool_name.clone();
     let display_reason = approval.display_reason.clone();
     view! {
-      <ApprovalBrowserStyles/>
       {move || {
         let copy = copy_for_language(&locale.get());
         let title = reason.clone().unwrap_or_else(|| copy.escalation(&tool_name));
@@ -10121,11 +10122,10 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) 
           }
           _ => (None, None),
         };
-        match (description, detail) {
-          (Some(description), Some(detail)) => view! { <ApprovalCard request_key=request_key.clone() title=title description=description detail=detail can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
-          (Some(description), None) => view! { <ApprovalCard request_key=request_key.clone() title=title description=description can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
-          (None, Some(detail)) => view! { <ApprovalCard request_key=request_key.clone() title=title detail=detail can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
-          (None, None) => view! { <ApprovalCard request_key=request_key.clone() title=title can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
+        let title = description.unwrap_or(title);
+        match detail {
+          Some(detail) => view! { <ApprovalCard request_key=request_key.clone() title=title detail=detail can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
+          None => view! { <ApprovalCard request_key=request_key.clone() title=title can_answer=can_answer on_allow=on_allow on_reject=on_reject copy=copy/> }.into_any(),
         }
       }}
     }

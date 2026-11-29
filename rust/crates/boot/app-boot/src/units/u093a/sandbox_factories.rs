@@ -321,6 +321,11 @@ impl Plugin for SandboxPolicyPlugin {
             projections,
         )?);
         ctx.provide("sandboxPolicy", service.clone())?;
+        ctx.provide("sandboxPolicyDefaults", Arc::new(dsh_cordis::js_bridge::JsServiceValue(
+            super::agent_plane_bridge::sandbox_policy_facts(
+                service.resolve(None, None).map_err(dsh_prelude::anyhow::Error::msg)?,
+            ),
+        )))?;
         let system_prompt = ctx
             .get::<SystemPrompt>("systemPrompt")
             .ok_or_else(|| anyhow!("sandbox-policy: missing required service systemPrompt"))?;

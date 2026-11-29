@@ -255,7 +255,7 @@ mod integration_tests {
         socket
             .write_all(
                 format!(
-                    "GET /connect?token={token} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
+                    "GET /connect?token={token}&interactions=answer HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
                 )
                 .as_bytes(),
             )

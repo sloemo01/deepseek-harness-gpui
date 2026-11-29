@@ -4,6 +4,7 @@ use dsh_core_agent::LiveAgentRegistry;
 use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
 use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
 use dsh_prelude::tokio;
+use dsh_sandbox_sandbox_policy::units::u106c::service::{ComposedSandboxPolicy, SandboxPolicyService};
 use std::sync::Arc;
 
 /// Mirrorable facts for one live agent. `parentSessionId`/`cwd` are the
@@ -32,6 +33,16 @@ struct JsAgentPlaneServiceHandler {
     agents: LiveAgentRegistry,
     subagents: Arc<NativeSubagentService>,
     credentials: Option<Arc<HarnessCredentialService>>,
+    sandbox_policy: Option<Arc<SandboxPolicyService>>,
+}
+
+pub(super) fn sandbox_policy_facts(policy: ComposedSandboxPolicy) -> dsh_prelude::serde_json::Value {
+    dsh_prelude::serde_json::json!({
+        "mode": policy.mode.as_str(),
+        "workspaceRoot": policy.workspace_root,
+        "additionalWritableRoots": policy.additional_writable_roots,
+        "sessionId": policy.session_id,
+    })
 }
 
 fn param_str<'a>(params: &'a dsh_prelude::serde_json::Value, key: &str) -> Option<&'a str> {
@@ -56,6 +67,21 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
         }
         if service.strip_prefix("credentials/").is_some() {
             return self.call_credentials(service, params).await;
+        }
+        if service == "sandboxPolicy/toolSnapshot" {
+            let Some(policy) = &self.sandbox_policy else {
+                return Ok(None);
+            };
+            let agent = match param_str(&params, "agentId") {
+                Some(id) => Some(
+                    self.agents.get(&dsh_core::ids::SessionId::from(id.to_owned()))
+                        .filter(|agent| !agent.is_disposed()
+                            && param_str(&params, "scopeKey") == Some(agent.scope_key().id().to_string().as_str()))
+                        .ok_or_else(|| "sandbox policy requires the exact live agent".to_owned())?,
+                ),
+                None => None,
+            };
+            return Ok(Some(sandbox_policy_facts(policy.resolve(agent.as_ref(), None)?)));
         }
         let Some(method) = service.strip_prefix("subagents/") else {
             return self.call_agents(service, params).await;
@@ -331,11 +357,13 @@ pub fn install_agent_plane_bridge(
     agents: LiveAgentRegistry,
     subagents: Arc<NativeSubagentService>,
     credentials: Option<Arc<HarnessCredentialService>>,
+    sandbox_policy: Option<Arc<SandboxPolicyService>>,
 ) {
     node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
         agents: agents.clone(),
         subagents: subagents.clone(),
         credentials,
+        sandbox_policy,
     })));
     let initial_agents = agent_roster_facts(&agents);
     let initial_subagents = subagents.mirror_snapshot();

@@ -983,6 +983,17 @@ impl JsBridge for NodeJsBridge {
         // budget from the captured timeoutMs facet where available, bounded
         // well above the oracle default tool budget.
         let timeout = Duration::from_secs(300);
+        let policy_owner = self.host_service_handler.lock()
+            .expect("host service handler poisoned").clone();
+        let sandbox_policy = if let Some(owner) = policy_owner {
+            let agent = facts.agent.as_ref();
+            owner.call("sandboxPolicy/toolSnapshot", json!({
+                "agentId": agent.and_then(|agent| agent.get("id")),
+                "scopeKey": agent.and_then(|agent| agent.get("scopeKey")),
+            })).await.ok().flatten()
+        } else {
+            None
+        };
         if let Some(host) = host {
             self.invocation_hosts
                 .lock()
@@ -998,6 +1009,7 @@ impl JsBridge for NodeJsBridge {
                     "kind": "execute",
                     "args": args,
                     "exec": facts,
+                    "sandboxPolicy": sandbox_policy,
                 }),
                 timeout,
             )
@@ -5133,6 +5145,28 @@ function installBridgeProjections(scope, scopeServices) {
     bridgeBindHost = startupHost;
   }
   const names = scope?.serviceNames ?? [];
+  if (names.includes('sandboxPolicy') && scope?.services?.sandboxPolicyDefaults !== undefined) {
+    const defaults = scope.services.sandboxPolicyDefaults;
+    serviceRegistry.sandboxPolicy = {
+      __bridgeProjection: 'sandboxPolicy',
+      defaultMode: defaults.mode,
+      workspaceRoot: defaults.workspaceRoot,
+      additionalWritableRoots: defaults.additionalWritableRoots,
+      resolve({ session, mode } = {}) {
+        const policy = session === undefined ? defaults : invocationContext.getStore()?.sandboxPolicy;
+        if (policy == null || (session !== undefined && policy.sessionId !== session.id)) {
+          throw new Error('native sandbox policy snapshot unavailable for the calling session');
+        }
+        return {
+          mode: mode ?? policy.mode,
+          workspaceRoot: policy.workspaceRoot,
+          additionalWritableRoots: [...policy.additionalWritableRoots],
+          ...(session === undefined ? {} : { sessionId: policy.sessionId }),
+        };
+      },
+    };
+    serviceOwners.set('sandboxPolicy', 'bridge-projection');
+  }
   if (names.includes('tools') && serviceRegistry.tools === undefined) {
     serviceRegistry.tools = makeToolsProjection();
     serviceOwners.set('tools', 'bridge-projection');
@@ -6429,7 +6463,7 @@ async function handleInvoke(params) {
       execShim.agent = agent;
       const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
       const result = await invocationContext.run(
-        { invocationId, exec: execShim, workingDirectory },
+        { invocationId, exec: execShim, workingDirectory, sandboxPolicy: params.sandboxPolicy },
         () => definition.execute(args, execShim),
       );
       return {
@@ -7816,6 +7850,29 @@ try {
   agentFiber.assertActive();
   const session = applySessionEventsToMirror('agent-fiber-test', { sessionCwd: '/session/workspace' });
   if (session.header.cwd !== '/session/workspace') throw new Error('native session cwd was not mirrored');
+  const defaults = { mode: 'read-only', workspaceRoot: '/default', additionalWritableRoots: [] };
+  installBridgeProjections({
+    serviceNames: ['sandboxPolicy'],
+    services: { sandboxPolicyDefaults: defaults },
+  });
+  const sandbox = serviceRegistry.sandboxPolicy;
+  const standing = { mode: 'workspace-write', workspaceRoot: '/session/workspace',
+    additionalWritableRoots: ['/granted'], sessionId: session.id };
+  await invocationContext.run({ sandboxPolicy: standing }, async () => {
+    await Promise.resolve();
+    if (!sameJson(sandbox.resolve({ session }), standing)
+        || sandbox.resolve({ session, mode: 'danger-full-access' }).mode !== 'danger-full-access'
+        || sandbox.resolve({ session }).mode !== 'workspace-write'
+        || !sameJson(sandbox.resolve(), defaults)) {
+      throw new Error('the per-call sandbox policy must not mutate the standing policy');
+    }
+    try {
+      sandbox.resolve({ session: { id: 'different-session' } });
+      throw new Error('another session received the per-call policy');
+    } catch (error) {
+      if (error.message !== 'native sandbox policy snapshot unavailable for the calling session') throw error;
+    }
+  });
   mirrorSessionFacts('agent-fiber-test', { delegationDepth: 1 });
   if (session.header.cwd !== '/session/workspace') throw new Error('mirrored session cwd was lost');
   if (session.header.delegationDepth !== 1 || mirrorAgent('agent-fiber-test').options === undefined) {
