@@ -12,7 +12,7 @@ use dsh_ui_prelude::{
 };
 
 use super::{
-    account::{Treatment, column, row},
+    account::{DialogStyle, Treatment, column, row},
     *,
 };
 
@@ -1072,6 +1072,7 @@ impl AccountUi {
             description,
             secondary,
             primary,
+            DialogStyle::Onboarding,
             false,
             |ui, cx| {
                 ui.track_popup("onboarding_popup_click", Some("close"), cx);
