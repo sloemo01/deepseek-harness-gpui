@@ -22,7 +22,9 @@ use dsh_cordis::js_bridge::{
     EvalScope, JsBridge, JsCompatFacade, NodeJsBridge, NodeJsBridgeConfig,
 };
 use dsh_core_agent::LiveAgentRegistry;
+use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
 use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
+use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
 use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
 use dsh_vendor_include::units::u102a as include;
 use std::{
@@ -1202,13 +1204,16 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             (*agents).clone(),
         ))));
     }
-    if let (Some(agents), Some(subagents)) = (
+    if let (Some(agents), Some(subagents), Some(credentials)) = (
         booted.runtime.get::<LiveAgentRegistry>("agents"),
         booted
             .runtime
             .get::<NativeSubagentService>("subagents.runtime"),
+        booted
+            .runtime
+            .get::<HarnessCredentialService>("credentials"),
     ) {
-        install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents);
+        install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents, credentials);
     }
     warnings.extend(
         booted
@@ -1251,6 +1256,7 @@ fn agent_roster_facts(registry: &LiveAgentRegistry) -> Vec<dsh_prelude::serde_js
 struct JsAgentPlaneServiceHandler {
     agents: LiveAgentRegistry,
     subagents: Arc<NativeSubagentService>,
+    credentials: Arc<HarnessCredentialService>,
 }
 
 fn param_str<'a>(params: &'a dsh_prelude::serde_json::Value, key: &str) -> Option<&'a str> {
@@ -1272,6 +1278,9 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
                 "agents": agent_roster_facts(&self.agents),
                 "subagents": self.subagents.mirror_snapshot(),
             })));
+        }
+        if service.strip_prefix("credentials/").is_some() {
+            return self.call_credentials(service, params).await;
         }
         let Some(method) = service.strip_prefix("subagents/") else {
             return self.call_agents(service, params).await;
@@ -1381,6 +1390,102 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler 
 }
 
 impl JsAgentPlaneServiceHandler {
+    async fn call_credentials(
+        &self,
+        service: &str,
+        params: dsh_prelude::serde_json::Value,
+    ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        use dsh_prelude::serde_json::Value;
+        let provider: &Arc<dyn CredentialProvider> = &self.credentials.0;
+        let credential_ref = || {
+            let raw = param_str(&params, "ref")
+                .ok_or_else(|| "credential operation requires a reference".to_owned())?;
+            CredentialRef::new(raw).map_err(|error| error.to_string())
+        };
+        let credential_key = || {
+            let raw = param_str(&params, "key")
+                .ok_or_else(|| "credential record operation requires a key".to_owned())?;
+            CredentialKey::parse(raw).map_err(|error| error.to_string())
+        };
+        let result: Value = match service.strip_prefix("credentials/").unwrap_or("") {
+            "resolve" => {
+                let reference = credential_ref()?;
+                dsh_prelude::serde_json::to_value(
+                    provider
+                        .resolve(&reference)
+                        .await
+                        .map_err(|error| error.message)?,
+                )
+                .map_err(|error| error.to_string())?
+            }
+            "describe" => {
+                let reference = credential_ref()?;
+                dsh_prelude::serde_json::to_value(
+                    provider
+                        .describe(&reference)
+                        .await
+                        .map_err(|error| error.message)?,
+                )
+                .map_err(|error| error.to_string())?
+            }
+            "set" => {
+                let reference = credential_ref()?;
+                let value = param_str(&params, "value")
+                    .ok_or_else(|| "credential set requires a value".to_owned())?;
+                provider
+                    .set(&reference, value)
+                    .await
+                    .map_err(|error| error.message)?;
+                Value::Null
+            }
+            "unset" => {
+                let reference = credential_ref()?;
+                provider
+                    .unset(&reference)
+                    .await
+                    .map_err(|error| error.message)?;
+                Value::Null
+            }
+            "readRecord" => {
+                let key = credential_key()?;
+                dsh_prelude::serde_json::to_value(
+                    provider
+                        .read_record(&key)
+                        .await
+                        .map_err(|error| error.message)?,
+                )
+                .map_err(|error| error.to_string())?
+            }
+            "describeRecord" => {
+                let key = credential_key()?;
+                dsh_prelude::serde_json::to_value(
+                    provider
+                        .describe_record(&key)
+                        .await
+                        .map_err(|error| error.message)?,
+                )
+                .map_err(|error| error.to_string())?
+            }
+            "listRecords" => dsh_prelude::serde_json::to_value(
+                provider
+                    .list_records()
+                    .await
+                    .map_err(|error| error.message)?,
+            )
+            .map_err(|error| error.to_string())?,
+            "deleteRecord" => {
+                let key = credential_key()?;
+                provider
+                    .delete_record(&key)
+                    .await
+                    .map_err(|error| error.message)?;
+                Value::Null
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(result))
+    }
+
     async fn call_agents(
         &self,
         service: &str,
@@ -1432,10 +1537,12 @@ fn install_agent_plane_bridge(
     node_bridge: &Arc<NodeJsBridge>,
     agents: LiveAgentRegistry,
     subagents: Arc<NativeSubagentService>,
+    credentials: Arc<HarnessCredentialService>,
 ) {
     node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
         agents: agents.clone(),
         subagents: subagents.clone(),
+        credentials,
     })));
     let initial_agents = agent_roster_facts(&agents);
     let initial_subagents = subagents.mirror_snapshot();
