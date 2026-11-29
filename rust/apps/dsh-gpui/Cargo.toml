@@ -79,6 +79,10 @@ dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory" }
 dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
 dsh-client-ui-subagent = { path = "../../crates/client/ui-subagent" }
 dsh-client-ui-context-menu = { path = "../../crates/client/ui-context-menu" }
+dsh-client-ui-attachment = { path = "../../crates/client/ui-attachment" }
+dsh-client-file-upload = { path = "../../crates/client/file-upload" }
+bytes = { workspace = true }
+base64 = "0.22"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
