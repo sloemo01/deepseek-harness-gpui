@@ -6795,7 +6795,7 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
                   }
                 }>
                 <span class="wr-slot"></span>
-                <span class="wr-title">{move || copy_value(&locale.get(), "sidebar:session.new")}</span>
+                <span class="wr-title"><span class="wr-travel">{move || copy_value(&locale.get(), "sidebar:session.new")}</span></span>
               </div>
             }
           });
@@ -6886,7 +6886,7 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
                     busy: false,
                     error: None,
                   }));
-                }>{display_title.clone()}</span>
+                }><span class="wr-travel">{display_title.clone()}</span></span>
                 {(!blank).then(|| view! {
                   <span class="wr-rowResting"><span class=move || if awaiting_approval.get() { "wr-time" } else { "wr-time wr-timestamp" } aria-hidden=move || awaiting_approval.get().then_some("true")>{move || if awaiting_approval.get() {
                     copy_value(&locale.get(), "workspace:status.compact.approval")
@@ -7211,7 +7211,7 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
             </div></div>
           </div></div>
         </div><span class="sb-scrollFade" aria-hidden="true"></span></div>
-        <div class="sb-footArea"><div class="sb-footerActions"></div><div class="sb-settingsArea"><div class="st-triggerRow acct-menuRoot" data-menu-root><button type="button" class="sb-panelRow acct-trigger" data-signed-out="true" data-menu-anchor-for="account" aria-label=move || settings_copy(&locale.get(), "settings.account", "menu") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("account")).to_string() on:click=move |_| open_menu(state, "account")><span class="sb-panelGlyph acct-triggerGlyph">{more_icon(14)}</span><span class="sb-panelTitle sb-wide acct-triggerLabel">{move || settings_copy(&locale.get(), "settings.account", "more")}</span></button>
+        <div class="sb-footArea"><div class="sb-footerActions"></div><div class="sb-settingsArea"><div class="st-triggerRow acct-menuRoot" data-menu-root><button type="button" class="sb-panelRow acct-trigger" data-signed-out="true" data-menu-anchor-for="account" aria-label=move || settings_copy(&locale.get(), "settings.account", "menu") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("account")).to_string() on:click=move |_| open_menu(state, "account")><span class="sb-panelGlyph acct-triggerGlyph">{more_icon(14)}</span><span class="sb-panelTitle acct-triggerLabel">{move || settings_copy(&locale.get(), "settings.account", "more")}</span></button>
               {move || (!collapsed.get()).then(|| view! { <SettingsConnectionIndicator state=state/> })}
               <Show when=move || state.active_menu.get() == Some("account")><Portal><div class="dsh-workspace-menu acct-signedOutMenu" data-menu="account" role="menu" on:keydown=menu_keydown>
                 <button type="button" role="menuitem" on:click=move |_| {
@@ -13844,10 +13844,382 @@ fn plugin_market_discover(state: ShellState) -> impl IntoView {
     }
 }
 
+/// Geometry of one measured header part, mirroring the oracle's `Box`.
+#[derive(Clone, Copy)]
+struct PluginHeaderBox {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+struct PluginHeaderPart {
+    name: &'static str,
+    element: web_sys::HtmlElement,
+    from: PluginHeaderBox,
+    to: PluginHeaderBox,
+    distance: f64,
+    clip: Option<(f64, f64)>,
+}
+
+const PLUGIN_HEADER_PARTS: [&str; 4] = ["title", "intro", "toolbar", "tabs"];
+
+fn plugin_header_part(bar: &web_sys::HtmlElement, name: &str) -> Option<web_sys::HtmlElement> {
+    bar.query_selector(&format!("[data-plugin-header-part=\"{name}\"]"))
+        .ok()
+        .flatten()
+        .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+}
+
+fn plugin_header_snapshot(
+    clone: &web_sys::HtmlElement,
+) -> (f64, std::collections::HashMap<&'static str, PluginHeaderBox>) {
+    let head = clone
+        .query_selector("header")
+        .ok()
+        .flatten()
+        .map(|head| head.get_bounding_client_rect());
+    let head_x = head.as_ref().map(|rect| rect.x()).unwrap_or(0.0);
+    let head_y = head.as_ref().map(|rect| rect.y()).unwrap_or(0.0);
+    let mut boxes = std::collections::HashMap::new();
+    for name in PLUGIN_HEADER_PARTS {
+        let Some(element) = plugin_header_part(clone, name) else {
+            continue;
+        };
+        let rect = element.get_bounding_client_rect();
+        boxes.insert(
+            name,
+            PluginHeaderBox {
+                x: rect.x() - head_x,
+                y: rect.y() - head_y,
+                width: rect.width(),
+                height: rect.height(),
+            },
+        );
+    }
+    (clone.get_bounding_client_rect().height(), boxes)
+}
+
+/// Attach the oracle plugin page's scroll-linked header measurement
+/// (`ui-plugin-manager/src/client/header-scroll.ts`): an inert out-of-flow copy
+/// measures the resting and compact layouts, the real bar becomes sticky with
+/// absolutely positioned parts, and scroll progress interpolates translate,
+/// width, and the intro clip. Returns the dispose callback.
+fn attach_plugin_header(bar: &web_sys::HtmlElement) -> Box<dyn FnOnce()> {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    let Some(body) = bar.parent_element().and_then(|parent| parent.dyn_into::<web_sys::HtmlElement>().ok()) else {
+        return Box::new(|| {});
+    };
+    struct Shared {
+        parts: Vec<PluginHeaderPart>,
+        distance: f64,
+        rest_height: f64,
+        compact_height: f64,
+        disposed: bool,
+    }
+    let shared = Rc::new(RefCell::new(Shared {
+        parts: Vec::new(),
+        distance: 1.0,
+        rest_height: 0.0,
+        compact_height: 0.0,
+        disposed: false,
+    }));
+
+    let scroll = {
+        let shared = Rc::clone(&shared);
+        let bar = bar.clone();
+        let body = body.clone();
+        move || {
+            let shared_ref = shared.borrow();
+            if shared_ref.disposed {
+                return;
+            }
+            let offset = body.scroll_top().max(0) as f64;
+            if offset >= shared_ref.distance {
+                bar.set_attribute("data-compact", "").ok();
+            } else {
+                bar.remove_attribute("data-compact").ok();
+            }
+            if offset > 0.0 {
+                bar.set_attribute("data-scrolled", "").ok();
+            } else {
+                bar.remove_attribute("data-scrolled").ok();
+            }
+            for part in &shared_ref.parts {
+                let progress = (offset / part.distance).min(1.0);
+                let translate_x = (part.to.x - part.from.x) * progress;
+                let translate_y = (part.to.y - part.from.y) * progress;
+                part.element
+                    .style()
+                    .set_property("translate", &format!("{translate_x}px {translate_y}px"))
+                    .ok();
+                let width = part.from.width + (part.to.width - part.from.width) * progress;
+                part.element
+                    .style()
+                    .set_property("width", &format!("{width}px"))
+                    .ok();
+                if let Some((clip_start, clip_end)) = part.clip {
+                    let clip = ((offset - clip_start) / (clip_end - clip_start)).clamp(0.0, 1.0);
+                    part.element
+                        .style()
+                        .set_property("clip-path", &format!("inset({}% 0 0)", clip * 100.0))
+                        .ok();
+                } else {
+                    part.element.style().remove_property("clip-path").ok();
+                }
+                if part.name == "intro" {
+                    let clip_end = part.clip.map(|(_, end)| end).unwrap_or(part.distance);
+                    if offset >= clip_end {
+                        part.element.set_attribute("inert", "").ok();
+                    } else {
+                        part.element.remove_attribute("inert").ok();
+                    }
+                }
+            }
+            let paint = shared_ref.compact_height.max(shared_ref.rest_height - offset);
+            bar.style()
+                .set_property("--plugin-header-paint-height", &format!("{paint}px"))
+                .ok();
+        }
+    };
+    let scroll = Rc::new(scroll);
+
+    let measure = {
+        let shared = Rc::clone(&shared);
+        let bar = bar.clone();
+        let body = body.clone();
+        let scroll = Rc::clone(&scroll);
+        move || {
+            if shared.borrow().disposed {
+                return;
+            }
+            let scrollbar_width = (body.offset_width() - body.client_width()) as f64;
+            body.style()
+                .set_property("--plugin-page-scrollbar-width", &format!("{scrollbar_width}px"))
+                .ok();
+            let Some(clone_node) = bar
+                .clone_node_with_deep(true)
+                .ok()
+                .and_then(|node| node.dyn_into::<web_sys::HtmlElement>().ok())
+            else {
+                return;
+            };
+            clone_node.remove_attribute("data-natural").ok();
+            clone_node.remove_attribute("data-compact").ok();
+            clone_node.remove_attribute("data-scrolled").ok();
+            clone_node.set_attribute("data-measuring", "").ok();
+            clone_node.set_attribute("aria-hidden", "true").ok();
+            clone_node.set_attribute("inert", "").ok();
+            let width = bar.get_bounding_client_rect().width();
+            clone_node
+                .style()
+                .set_property("width", &format!("{width}px"))
+                .ok();
+            if let Ok(list) = clone_node.query_selector_all("[id], [data-plugin-header-part]") {
+                for index in 0..list.length() {
+                    if let Some(element) = list
+                        .item(index)
+                        .and_then(|node| node.dyn_into::<web_sys::HtmlElement>().ok())
+                    {
+                        element.remove_attribute("id").ok();
+                        if element.has_attribute("data-plugin-header-part") {
+                            element.remove_attribute("style").ok();
+                        }
+                    }
+                }
+            }
+            body.append_child(&clone_node).ok();
+            let resting = plugin_header_snapshot(&clone_node);
+            clone_node.set_attribute("data-compact", "").ok();
+            let compact = plugin_header_snapshot(&clone_node);
+            clone_node.remove();
+            let rest_height = resting.0;
+            let compact_height = compact.0;
+            let mut distance = (rest_height - compact_height).max(1.0);
+            let has_tabs = resting.1.contains_key("tabs");
+            let compact_title = compact.1.get("title").copied();
+            let mut parts = Vec::new();
+            for name in PLUGIN_HEADER_PARTS {
+                let Some(from) = resting.1.get(name).copied() else {
+                    continue;
+                };
+                let Some(element) = plugin_header_part(&bar, name) else {
+                    continue;
+                };
+                let mut to = compact.1.get(name).copied().unwrap_or(from);
+                let mut clip = None;
+                if name == "intro" || (name == "title" && has_tabs) {
+                    to = PluginHeaderBox { y: -from.height, ..from };
+                    if name == "intro" && !has_tabs {
+                        if let Some(title) = compact_title {
+                            let clip_start = (from.y - title.y - title.height).max(0.0);
+                            let clip_end = clip_start + from.height;
+                            to.y = from.y - clip_end;
+                            clip = Some((clip_start, clip_end));
+                        }
+                    }
+                }
+                let travel = (to.y - from.y).abs().max(1.0);
+                distance = distance.max(travel);
+                element
+                    .style()
+                    .set_property("--plugin-part-x", &format!("{}px", from.x))
+                    .ok();
+                element
+                    .style()
+                    .set_property("--plugin-part-y", &format!("{}px", from.y))
+                    .ok();
+                element
+                    .style()
+                    .set_property("--plugin-part-width", &format!("{}px", from.width))
+                    .ok();
+                parts.push(PluginHeaderPart {
+                    name,
+                    element,
+                    from,
+                    to,
+                    distance: travel,
+                    clip,
+                });
+            }
+            bar.style()
+                .set_property("--plugin-header-rest-height", &format!("{rest_height}px"))
+                .ok();
+            bar.style()
+                .set_property("--plugin-header-compact-height", &format!("{compact_height}px"))
+                .ok();
+            bar.style()
+                .set_property("--plugin-header-travel", &format!("{distance}px"))
+                .ok();
+            body.style()
+                .set_property("--plugin-header-scroll-padding", &format!("{}px", compact_height + 8.0))
+                .ok();
+            bar.set_attribute("data-natural", "").ok();
+            {
+                let mut shared_ref = shared.borrow_mut();
+                shared_ref.parts = parts;
+                shared_ref.distance = distance;
+                shared_ref.rest_height = rest_height;
+                shared_ref.compact_height = compact_height;
+            }
+            scroll();
+        }
+    };
+    let measure = Rc::new(measure);
+
+    measure();
+
+    // ResizeObserver on the scroll body and MutationObserver on the header
+    // re-measure, matching the oracle's attachment.
+    let resize_callback = Closure::wrap({
+        let measure = Rc::clone(&measure);
+        Box::new(move || {
+            measure();
+        }) as Box<dyn FnMut()>
+    });
+    let resize_observer = web_sys::ResizeObserver::new(resize_callback.as_ref().unchecked_ref()).ok();
+    if let Some(observer) = &resize_observer {
+        observer.observe(&body);
+    }
+
+    let mutation_callback = Closure::wrap({
+        let measure = Rc::clone(&measure);
+        Box::new(move || {
+            measure();
+        }) as Box<dyn FnMut()>
+    });
+    let mutation_observer = bar
+        .query_selector("header")
+        .ok()
+        .flatten()
+        .and_then(|header| {
+            let observer = web_sys::MutationObserver::new(mutation_callback.as_ref().unchecked_ref()).ok()?;
+            let init = web_sys::MutationObserverInit::new();
+            init.set_child_list(true);
+            init.set_character_data(true);
+            init.set_subtree(true);
+            init.set_attributes(true);
+            init.set_attribute_filter(&js_sys::Array::of1(&wasm_bindgen::JsValue::from_str("hidden")));
+            observer.observe_with_options(&header, &init).ok()?;
+            Some(observer)
+        });
+
+    let scroll_callback = Closure::wrap({
+        let scroll = Rc::clone(&scroll);
+        Box::new(move || {
+            scroll();
+        }) as Box<dyn FnMut()>
+    });
+    body.add_event_listener_with_callback("scroll", scroll_callback.as_ref().unchecked_ref())
+        .ok();
+
+    // Font completion re-measures; document.fonts may not expose the event in
+    // every engine, so failures are inert.
+    let fonts_callback = Closure::wrap({
+        let measure = Rc::clone(&measure);
+        Box::new(move || {
+            measure();
+        }) as Box<dyn FnMut()>
+    });
+    let fonts_target = web_sys::window()
+        .and_then(|window| window.document())
+        .map(|document| document.fonts());
+    if let Some(fonts) = &fonts_target {
+        fonts
+            .add_event_listener_with_callback("loadingdone", fonts_callback.as_ref().unchecked_ref())
+            .ok();
+    }
+
+    Box::new(move || {
+        shared.borrow_mut().disposed = true;
+        if let Some(observer) = resize_observer {
+            observer.disconnect();
+        }
+        if let Some(observer) = mutation_observer {
+            observer.disconnect();
+        }
+        body.remove_event_listener_with_callback("scroll", scroll_callback.as_ref().unchecked_ref())
+            .ok();
+        if let Some(fonts) = &fonts_target {
+            fonts
+                .remove_event_listener_with_callback("loadingdone", fonts_callback.as_ref().unchecked_ref())
+                .ok();
+        }
+        body.style().remove_property("--plugin-header-scroll-padding").ok();
+        body.style().remove_property("--plugin-page-scrollbar-width").ok();
+        resize_callback.forget();
+        mutation_callback.forget();
+        scroll_callback.forget();
+        fonts_callback.forget();
+    })
+}
+
 #[component]
 fn PluginManagerPage(state: ShellState) -> impl IntoView {
     let locale = state.locale;
     let refresh = move |_| spawn_plugins_reload(state);
+    let plugin_bar_ref = NodeRef::<leptos::html::Div>::new();
+    let plugin_header_dispose: StoredValue<Option<Box<dyn FnOnce()>>, LocalStorage> = StoredValue::new_local(None);
+    Effect::new(move |_| {
+        let Some(element) = plugin_bar_ref.get() else {
+            return;
+        };
+        let html: &web_sys::HtmlElement = element.as_ref();
+        let dispose = attach_plugin_header(html);
+        plugin_header_dispose.update_value(|slot| {
+            if let Some(previous) = slot.replace(dispose) {
+                previous();
+            }
+        });
+    });
+    on_cleanup(move || {
+        if let Some(mut slot) = plugin_header_dispose.try_write_value() {
+            if let Some(dispose) = slot.take() {
+                dispose();
+            }
+        }
+    });
     view! {
         <section class="pg-page" data-plugin-panel aria-busy=move || state.plugins_loading.get().to_string()>
             <div class="pg-pageBody">
@@ -13855,12 +14227,12 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                     <button type="button" class="pg-moreBack" aria-label=move || settings_copy(&locale.get(), "pluginManager", "backToList") on:click=move |_| state.plugins_more_open.set(false)>{chevron_left_icon(20)}</button>
                     <h1 class="pg-pageTitle">{move || settings_copy(&locale.get(), "pluginManager", "moreTitle")}</h1>
                 </header>
-                <header class="pg-pageHead" data-window-drag hidden=move || state.plugins_more_open.get()>
+                <div class="pg-pageBar pg-pageBarWithTabs" data-plugin-bar node_ref=plugin_bar_ref><header class="pg-pageHead" data-window-drag hidden=move || state.plugins_more_open.get()>
                     <div class="pg-pageHeading">
-                        <h1 class="pg-pageTitle">{move || settings_copy(&locale.get(), "pluginManager", "title")}</h1>
-                        <div class="pg-pageIntro"><span>{move || settings_copy(&locale.get(), "pluginManager", "intro")}</span><button type="button" class="pg-infoButton" aria-label=move || settings_copy(&locale.get(), "pluginManager", "infoLabel")>{info_context_icon(11)}</button></div>
+                        <h1 class="pg-pageTitle" data-plugin-header-part="title">{move || settings_copy(&locale.get(), "pluginManager", "title")}</h1>
+                        <div class="pg-pageIntro" data-plugin-header-part="intro"><span>{move || settings_copy(&locale.get(), "pluginManager", "intro")}</span><button type="button" class="pg-infoButton" aria-label=move || settings_copy(&locale.get(), "pluginManager", "infoLabel")>{info_context_icon(11)}</button></div>
                     </div>
-                    <div class="pg-toolbar" hidden=move || state.plugins_tab.get() != "installed">
+                    <div class="pg-toolbar" data-plugin-toolbar data-plugin-header-part="toolbar" hidden=move || state.plugins_tab.get() != "installed">
                         <button type="button" class="st-outlineButton pg-toolbarButton" disabled=move || state.plugins_loading.get() on:click=refresh><span class="pg-toolbarIcon">{refresh_icon(13)}</span><span>{move || settings_copy(&locale.get(), "pluginManager", "refresh")}</span></button>
                         <span class="pg-addGroup" role="group" aria-label=move || settings_copy(&locale.get(), "pluginManager", "addPlugin")>
                             <button type="button" class="st-primaryButton pg-toolbarButton pg-addPrimary" disabled=move || state.plugins_loading.get() aria-label=move || settings_copy(&locale.get(), "pluginManager", "addPlugin") on:click=move |_| { state.plugins_add_menu_open.set(false); state.plugins_install_spec.set(String::new()); state.plugins_install_open.set(true); }><span class="pg-toolbarIcon">{plus_icon(13)}</span><span>{move || settings_copy(&locale.get(), "pluginManager", "addPlugin")}</span></button>
@@ -13882,7 +14254,7 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                             <button type="button" role="tab" id="pg-tab-discover" aria-controls="pg-panel-discover" tabindex=move || if state.plugins_tab.get() == "discover" { "0" } else { "-1" } aria-selected=move || (state.plugins_tab.get() == "discover").to_string() class="pg-segmentedTab" on:click=move |_| { state.plugins_tab.set("discover".to_owned()); state.plugins_selected.set(None); spawn_market_load(state); }>{move || settings_copy(&locale.get(), "pluginMarket", "title")}</button>
                         </div>
                     </div>
-                </header>
+                </header></div>
                 {move || {
                     if state.plugins_tab.get() == "discover" {
                         return plugin_market_discover(state).into_any();
