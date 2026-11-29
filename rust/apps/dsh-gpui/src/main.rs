@@ -95,6 +95,7 @@ use dsh_client_ui_chat::units::u115a::compaction::{
 use dsh_client_ui_chat::units::u115a::format::format_run_duration;
 use dsh_client_ui_chat::units::u115a::locale::t as chat_t;
 use dsh_client_ui_chat::units::u115a::model::ProcessActivity;
+use dsh_client_ui_chat::units::u115a::process::activity as process_activity;
 use dsh_client_ui_chat::units::u115a::settings::{
     CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode, TranscriptViewMode,
 };
@@ -1303,7 +1304,8 @@ fn completed_process_rows(
             )
         );
         let turn_open = always_open || open.contains(&format!("{session}:turn:{control}"));
-        if matches!(&row, Row::Tool { name, .. } if name == "bash") {
+        if matches!(&row, Row::Tool { name, .. } if process_activity(name) == ProcessActivity::Commands)
+        {
             if !turn_open {
                 continue;
             }
@@ -23654,7 +23656,7 @@ mod transcript_turn_process_tests {
     }
 
     #[test]
-    fn completed_bash_rows_require_both_disclosures() {
+    fn completed_command_rows_require_both_disclosures() {
         let turns = [CompletedTurnEvidence {
             turn: 1,
             seq: 12,
@@ -23664,10 +23666,10 @@ mod transcript_turn_process_tests {
             end_time_ms: 2_000,
             reason: Some(NativeTurnEndReason::Completed),
         }];
-        let bash = |seq| Row::Tool {
+        let command = |seq, name: &str| Row::Tool {
             seq,
             call_id: seq.to_string(),
-            name: "bash".into(),
+            name: name.into(),
             phase: "result".into(),
             depth: 0,
             args_raw: "{}".into(),
@@ -23683,8 +23685,8 @@ mod transcript_turn_process_tests {
                 attachments: Vec::new(),
                 actions_visible: true,
             },
-            bash(6 * 1024),
-            bash(7 * 1024),
+            command(6 * 1024, "bash"),
+            command(7 * 1024, "terminal_send"),
             Row::Assistant {
                 seq: 10 * 1024,
                 text: "Reply".into(),
