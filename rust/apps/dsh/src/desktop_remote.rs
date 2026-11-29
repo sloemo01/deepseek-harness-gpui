@@ -1026,9 +1026,10 @@ mod tests {
     async fn desktop_remote_settings_writes_follow_oracle_namespace_and_path_semantics() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
-            .await
-            .expect("desktop remote composition installs");
+        let gateway =
+            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+                .await
+                .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
 
         for method in ["settings/update", "settings/replace", "settings/mutate"] {
