@@ -5,7 +5,7 @@ use std::rc::Rc;
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{AnyElement, App, Context, Entity, Render, Window, div, px};
 use dsh_ui_prelude::metrics::radius;
-use dsh_ui_prelude::{ActiveTheme, icon};
+use dsh_ui_prelude::{ActiveTheme, FocusRing, InputModality, icon};
 
 use super::copy::SubagentCopy;
 use super::model::*;
@@ -91,8 +91,12 @@ impl SubagentsSectionView {
         } else {
             ordered.iter().map(|entry| entry.id.clone()).collect()
         };
+        let hidden = self.hidden;
         self.tree.update(cx, |tree, cx| {
             tree.set_data(catalogs, summaries, None, Some(order), cx);
+            if hidden {
+                tree.clear_expanded(cx);
+            }
         });
         cx.notify();
     }
@@ -117,36 +121,43 @@ impl SubagentsSectionView {
         let p = cx.theme().palette;
         let expanded = props.expanded;
         let on_toggle = props.on_toggle.clone();
+        let keyboard = InputModality::current(cx) == InputModality::Keyboard;
+        let secondary = p.alias_label_secondary;
         div()
             .id("subagents-section-fold")
             .flex()
             .items_center()
             .gap(px(8.0))
             .w_full()
-            .min_h(px(28.0))
+            .h(px(28.0))
             .px(px(6.0))
-            .py(px(4.0))
             .rounded(px(radius::SM))
             .cursor_pointer()
             .text_size(px(12.0))
-            .line_height(px(20.0))
+            .line_height(px(18.0))
             .text_color(p.alias_label_tertiary)
+            .focusable()
+            .tab_index(0)
+            .focus_ring_inset(cx)
+            .when(keyboard, move |style| {
+                style.focus(move |focused| focused.text_color(secondary))
+            })
             .hover(move |style| {
                 style
                     .bg(p.alias_interactive_bg_hover)
-                    .text_color(p.alias_label_primary)
+                    .text_color(p.alias_label_secondary)
             })
             .child(
                 div()
                     .flex()
+                    .flex_none()
                     .items_center()
                     .justify_center()
-                    .w(px(16.0))
-                    .h(px(20.0))
+                    .size(px(16.0))
                     .child(if expanded {
-                        icon("chevron-down-outline").size(12.0).into_any_element()
+                        icon("chevron-up-outline").size(14.0).into_any_element()
                     } else {
-                        icon("chevron-right-outline").size(12.0).into_any_element()
+                        icon("chevron-down-outline").size(14.0).into_any_element()
                     }),
             )
             .child(
