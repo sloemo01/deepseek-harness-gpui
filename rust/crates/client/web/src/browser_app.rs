@@ -7211,7 +7211,7 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
             </div></div>
           </div></div>
         </div><span class="sb-scrollFade" aria-hidden="true"></span></div>
-        <div class="sb-footArea"><div class="sb-footerActions"></div><div class="sb-settingsArea"><div class="st-triggerRow acct-menuRoot" data-menu-root><button type="button" class="sb-panelRow acct-trigger" data-signed-out="true" data-menu-anchor-for="account" aria-label=move || settings_copy(&locale.get(), "settings.account", "menu") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("account")).to_string() on:click=move |_| open_menu(state, "account")><span class="sb-panelGlyph acct-triggerGlyph">{more_icon(14)}</span><span class="sb-panelTitle acct-triggerLabel">{move || settings_copy(&locale.get(), "settings.account", "more")}</span></button>
+        <div class="sb-footArea"><div class="sb-footerActions"></div><div class="sb-settingsArea"><div class="st-triggerRow acct-menuRoot" data-menu-root><button type="button" class="acct-trigger" data-signed-out="true" data-menu-anchor-for="account" aria-label=move || settings_copy(&locale.get(), "settings.account", "menu") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("account")).to_string() on:click=move |_| open_menu(state, "account")>{more_icon(14)}<span class="acct-triggerLabel">{move || settings_copy(&locale.get(), "settings.account", "more")}</span></button>
               {move || (!collapsed.get()).then(|| view! { <SettingsConnectionIndicator state=state/> })}
               <Show when=move || state.active_menu.get() == Some("account")><Portal><div class="dsh-workspace-menu acct-signedOutMenu" data-menu="account" role="menu" on:keydown=menu_keydown>
                 <button type="button" role="menuitem" on:click=move |_| {
@@ -20308,6 +20308,7 @@ fn Hero(state: ShellState) -> impl IntoView {
             <button type="button" role="menuitem" class="dsh-menuFooterItem" on:click=move |_| open_workspace_picker(state)><span class="dsh-menuItemIcon" aria-hidden="true">{plus_icon(16)}</span><span class="dsh-menuItemLabel">{move || copy_value(&locale.get(), "workspace:menu.addWorkspace")}</span></button>
           </div></Show>
           </span>
+          <span class="dsh-menuAnchor cr-heroWorkspaceAnchor" aria-hidden="true"></span>
           <span class="ap-menuAnchor" data-menu-root><button type="button" class="ap-seat" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("preset")).to_string() title=move || copy_value(&locale.get(), "settings.agentPreset:seatHint") on:click=move |_| open_menu(state, "preset")><span class="ap-seatIcon">{agent_preset_icon(16)}</span><span class="ap-seatLabel">{move || {
             let id = state.selected_preset.get();
             state.presets.get().into_iter().find(|preset| preset.id == id).map(|preset| preset_name_copy(&preset.id, &preset.label, &locale.get())).unwrap_or_else(|| copy_value(&locale.get(), "settings.agentPreset:presetStandardName"))
