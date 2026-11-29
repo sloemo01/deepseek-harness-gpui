@@ -35,6 +35,7 @@ dsh-api-settings-controller = { path = "../../crates/api/settings-controller" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
 dsh-credentials-credentials-local = { path = "../../crates/credentials/credentials-local" }
 dsh-session-session-projection = { path = "../../crates/session/session-projection" }
+dsh-session-session-title = { path = "../../crates/session/session-title" }
 dsh-session-session-persistence = { path = "../../crates/session/session-persistence" }
 dsh-session-session-persistence-jsonl = { path = "../../crates/session/session-persistence-jsonl" }
 dsh-util-native-command = { path = "../../crates/util/native-command" }
