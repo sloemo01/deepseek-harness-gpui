@@ -550,6 +550,26 @@ describe('dsh-tool-subagent', () => {
     expect(props['prompt']!.description).toContain('completed turns')
   })
 
+  it('describes follow-up and model overrides for a host-managed provider', async () => {
+    const ctx = await projectedContext()
+    await mountWorkingDirectoryFixture(ctx)
+    await ctx.plugin(SubagentRuntime)
+    const provider = {
+      name: 'host-managed',
+      capabilities: { agentOptions: true, agentPreset: false, outputSchema: false, depthLimit: true },
+      inheritsParentContext: false,
+      supportsFollowup: true,
+      start: () => { throw new Error('schema inspection does not start an agent') },
+    }
+    ctx.subagents.registerProvider(provider)
+    await ctx.plugin(tool, { provider: provider.name, modelSelection: true })
+    const schema = ctx.tools.schemas().find(s => s.name === 'subagent')!
+    expect(schema.description).toContain('Use `send_message` to steer it while running or continue its conversation after it finishes.')
+    const props = (schema.parameters as { properties: Record<string, { description: string }> }).properties
+    expect(props['provider']!.description)
+      .toBe('LLM provider id for the subagent. Set it with `model` only when the task requires a specific model.')
+  })
+
   it('skips provider startup for an already-aborted signal', async () => {
     const sawAborted = vi.fn()
     const ctx = await projectedContext()

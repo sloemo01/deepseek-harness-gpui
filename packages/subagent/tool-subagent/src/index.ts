@@ -199,6 +199,7 @@ export function apply(ctx: Context, config: Config): void {
   const mount = (subagentProvider: SubagentProvider): void => {
     assertSubagentProviderConfiguration(subagentProvider)
     const wording = providerWording(subagentProvider.inheritsParentContext)
+    const hostContinuable = 'supportsFollowup' in subagentProvider && subagentProvider.supportsFollowup === true
     const providerRouteDefaults = subagentProvider.agentRouteDefaults
     const defaultRoute = providerRouteDefaults !== undefined || hasConfiguredLlmSelection(config.agentOptions)
       ? 'the default model configured for this tool'
@@ -209,7 +210,7 @@ export function apply(ctx: Context, config: Config): void {
       name: toolName,
       description: wording.description
         + ' This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing.'
-        + (subagentProvider.prepareContinuable !== undefined
+        + (subagentProvider.prepareContinuable !== undefined || hostContinuable
           ? ' Use `send_message` to steer it while running or continue its conversation after it finishes.'
           : ' This backend does not accept follow-up messages.')
         + (modelSelectionEnabled && subagentProvider.inheritsParentContext
@@ -242,8 +243,10 @@ export function apply(ctx: Context, config: Config): void {
         ...modelSelectionEnabled ? {
           provider: {
             type: 'string' as const,
-            description: 'LLM provider id for the subagent; requires `model`. Set only when the task needs a different model; '
-              + `omit \`provider\`, \`model\`, and \`reasoning_effort\` to run the subagent on ${defaultRoute}.${providerSource}`,
+            description: (hostContinuable
+              ? 'LLM provider id for the subagent. Set it with `model` only when the task requires a specific model.'
+              : 'LLM provider id for the subagent; requires `model`. Set only when the task needs a different model; '
+                + `omit \`provider\`, \`model\`, and \`reasoning_effort\` to run the subagent on ${defaultRoute}.`) + providerSource,
           },
           model: {
             type: 'string' as const,
