@@ -1864,6 +1864,7 @@ dependencies = [
  "dsh-api-gateway",
  "dsh-api-remotes",
  "dsh-api-settings-controller",
+ "dsh-app-cli",
  "dsh-app-web",
  "dsh-boot-app-boot",
  "dsh-boot-cmdline",
