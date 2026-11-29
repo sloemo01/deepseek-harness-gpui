@@ -14,6 +14,8 @@ anyhow = { workspace = true }
 dsh-host = { path = "../../crates/host" }
 dsh-app-web = { path = "../web" }
 dsh-core-agent = { path = "../../crates/core/agent" }
+dsh-core-session = { path = "../../crates/core/session" }
+dsh-session-session-persistence = { path = "../../crates/session/session-persistence" }
 dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
 dsh-credentials-authorization = { path = "../../crates/credentials/authorization" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }

@@ -2804,6 +2804,7 @@ function applyPushEvent(event) {
   if (!event || typeof event.name !== 'string') return;
   if (event.name === 'agents/snapshot') applyAgentSnapshot(event.args);
   else if (event.name === 'subagents/snapshot') applySubagentSnapshot(event.args);
+  else if (event.name === 'sessions/snapshot') applySessionSnapshot(event.args);
   else if (event.name === 'webUpgradeSocket') deliverUpgradeSocketEvent(event.args);
 }
 
@@ -2926,6 +2927,127 @@ function makeSubagentsProjection() {
     },
     getProvider(name) {
       return subagentMirror.providers.get(name);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Live Session store mirror (`ctx.sessions`) and durable Session persistence
+// bridge projection (`ctx.sessionPersistence`).
+//
+// Oracle `sessions.list`/`get` are synchronous reads over the live store, so
+// the worker carries a fact mirror exactly like the agent plane: the native
+// host pushes one full replacement snapshot whenever the canonical store
+// changes, and the mirror objects are updated in place so references a plugin
+// already holds keep observing the same oracle object identity. Live Session
+// mutation and creation are owned by the native lifecycle; operations that
+// cannot cross the process boundary fail loudly rather than silently
+// succeeding against a copy. `sessionPersistence` operations are async in the
+// oracle, so every method forwards to the native backend and open handles are
+// remote objects keyed by a host-issued handle id; closing one releases the
+// host-side handle exactly like the oracle close releases write ownership.
+// ---------------------------------------------------------------------------
+
+const sessionMirror = new Map();
+
+function applySessionSnapshot(roster) {
+  const seen = new Set();
+  for (const facts of Array.isArray(roster) ? roster : []) {
+    if (!facts || typeof facts.id !== 'string') continue;
+    seen.add(facts.id);
+    const existing = sessionMirror.get(facts.id);
+    if (existing !== undefined) {
+      existing.header = facts.header;
+      if (Number.isSafeInteger(facts.inheritedEventCount)) {
+        existing.inheritedEventCount = facts.inheritedEventCount;
+      }
+      continue;
+    }
+    sessionMirror.set(facts.id, {
+      id: facts.id,
+      header: facts.header,
+      inheritedEventCount: Number.isSafeInteger(facts.inheritedEventCount) ? facts.inheritedEventCount : 0,
+    });
+  }
+  for (const id of [...sessionMirror.keys()]) {
+    if (!seen.has(id)) sessionMirror.delete(id);
+  }
+}
+
+function sessionsBoundaryError(method) {
+  return new Error(`sessions.${method} cannot cross the isolated worker boundary; the native host owns the live Session lifecycle`);
+}
+
+function makeSessionsProjection() {
+  return {
+    __bridgeProjection: 'sessions',
+    list() {
+      return [...sessionMirror.values()];
+    },
+    get(id) {
+      return sessionMirror.get(typeof id === 'string' ? id : id?.id);
+    },
+    create() { throw sessionsBoundaryError('create'); },
+    prepare() { throw sessionsBoundaryError('prepare'); },
+    enter() { throw sessionsBoundaryError('enter'); },
+    announce() { throw sessionsBoundaryError('announce'); },
+    registerMessageProjection() { throw sessionsBoundaryError('registerMessageProjection'); },
+  };
+}
+
+function projectPersistenceHandle(descriptor) {
+  const handleId = descriptor.handleId;
+  const handle = {
+    id: descriptor.id,
+    header: descriptor.header,
+    inheritedEventCount: Number.isSafeInteger(descriptor.inheritedEventCount) ? descriptor.inheritedEventCount : 0,
+    access: descriptor.access,
+    read(offset, length, options) {
+      if (options?.signal?.aborted) return Promise.reject(options.signal.reason ?? new Error('This operation was aborted'));
+      return hostServiceCall('sessionPersistence/handle', { handleId, op: 'read', offset, length });
+    },
+    append(events, options) {
+      if (options?.signal?.aborted) return Promise.reject(options.signal.reason ?? new Error('This operation was aborted'));
+      return hostServiceCall('sessionPersistence/handle', { handleId, op: 'append', events }).then(() => undefined);
+    },
+    flush(options) {
+      if (options?.signal?.aborted) return Promise.reject(options.signal.reason ?? new Error('This operation was aborted'));
+      return hostServiceCall('sessionPersistence/handle', { handleId, op: 'flush' }).then(() => undefined);
+    },
+    close() {
+      return hostServiceCall('sessionPersistence/handle', { handleId, op: 'close' }).then(() => undefined);
+    },
+  };
+  handle[Symbol.asyncDispose] = () => handle.close();
+  return handle;
+}
+
+function makeSessionPersistenceProjection() {
+  return {
+    __bridgeProjection: 'sessionPersistence',
+    identity: Symbol('sessionPersistence'),
+    create(header, options) {
+      if (options?.signal?.aborted) return Promise.reject(options.signal.reason ?? new Error('This operation was aborted'));
+      return hostServiceCall('sessionPersistence/create', {
+        header,
+        inheritedEventCount: options?.inheritedEventCount,
+        parentSource: options?.parentSource,
+      }).then(projectPersistenceHandle);
+    },
+    open(id, access, options) {
+      if (options?.signal?.aborted) return Promise.reject(options.signal.reason ?? new Error('This operation was aborted'));
+      return hostServiceCall('sessionPersistence/open', { id, access }).then(projectPersistenceHandle);
+    },
+    flush() {
+      return hostServiceCall('sessionPersistence/flush', {}).then(() => undefined);
+    },
+    stat(id, options) {
+      if (options?.signal?.aborted) return Promise.reject(options.signal.reason ?? new Error('This operation was aborted'));
+      return hostServiceCall('sessionPersistence/stat', { id }).then((snapshot) => snapshot ?? undefined);
+    },
+    list(options) {
+      if (options?.signal?.aborted) return Promise.reject(options.signal.reason ?? new Error('This operation was aborted'));
+      return hostServiceCall('sessionPersistence/list', {});
     },
   };
 }
@@ -5521,6 +5643,28 @@ function installBridgeProjections(scope, scopeServices) {
     serviceRegistry.subagents = makeSubagentsProjection();
     serviceOwners.set('subagents', 'bridge-projection');
   }
+  // Scope visibility is EITHER the serviceNames list or a sanitized services
+  // copy: merged child-scope snapshots can carry the copy without extending
+  // the names list, and either one means the host composition already places
+  // the service inside this row scope. The copy itself is methodless transport
+  // data, so the oracle service value can only ever be the live projection;
+  // keying installation off both spellings keeps `ctx.get('sessions')` from
+  // ever observing the transport copy in place of the service.
+  const scopeHasServiceCopy = (name) => Object.prototype.hasOwnProperty.call(scope?.services ?? {}, name);
+  if ((names.includes('sessionPersistence') || scopeHasServiceCopy('sessionPersistence')) && serviceRegistry.sessionPersistence === undefined) {
+    serviceRegistry.sessionPersistence = makeSessionPersistenceProjection();
+    serviceOwners.set('sessionPersistence', 'bridge-projection');
+  }
+  if ((names.includes('sessions') || scopeHasServiceCopy('sessions')) && serviceRegistry.sessions === undefined) {
+    serviceRegistry.sessions = makeSessionsProjection();
+    serviceOwners.set('sessions', 'bridge-projection');
+    if (!sessionMirrorHydrationRequested) {
+      sessionMirrorHydrationRequested = true;
+      void hostServiceCall('sessions/snapshot', {}).then((roster) => {
+        applySessionSnapshot(roster);
+      }).catch(() => undefined);
+    }
+  }
   // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
   // host pushes afterwards; this pull covers everything admitted before the
   // worker spawned.
@@ -5536,6 +5680,7 @@ function installBridgeProjections(scope, scopeServices) {
 }
 
 let mirrorHydrationRequested = false;
+let sessionMirrorHydrationRequested = false;
 
 function makeContextView(scope, effectiveEnv) {
   const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
