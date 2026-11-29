@@ -11,3 +11,6 @@ dsh-core = { path = "../../core" }
 dsh-llm-llm = { path = "../../llm/llm" }
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+dsh-core-session = { path = "../../core/session" }

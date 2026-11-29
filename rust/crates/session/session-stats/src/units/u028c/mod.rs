@@ -745,4 +745,65 @@ mod tests {
             }),
         );
     }
+    #[test]
+    fn forked_child_log_carries_inherited_usage_accounting() {
+        // Usage carry: a forked Session's log contains the inherited prefix
+        // verbatim, so folding `sessionStats` over the fork seed accrues the
+        // parent usage recorded up to the fork point exactly as the source
+        // prefix fold does. The synthetic seed marker itself folds to nothing.
+        use dsh_core::ids::SessionSeq;
+        use dsh_core_session::units::u023a::build_fork_seed_events;
+
+        fn envelope(seq: u64, kind: &str, time: i64, data: Value) -> EventEnvelope {
+            EventEnvelope {
+                kind: kind.to_owned(),
+                seq: SessionSeq::try_from(seq).unwrap(),
+                time,
+                data,
+                ignorable: None,
+                surface_op: None,
+                source_event_seqs: None,
+            }
+        }
+
+        let stream: Vec<Value> = vec![json!({
+            "type": "chunk",
+            "time": 1_800_i64,
+            "chunk": { "type": "text-delta", "index": 0, "text": "a" },
+        })];
+        let prefix = vec![
+            envelope(0, "turn/start", 900, json!({ "turn": 1 })),
+            envelope(1, "step/start", 1_000, json!({ "turn": 1, "step": 1 })),
+            envelope(
+                2,
+                "assistant/message",
+                4_800,
+                json!({
+                    "turn": 1,
+                    "step": 1,
+                    "message": { "role": "assistant", "content": [] },
+                    "stream": stream,
+                    "usage": { "inputTokens": 10, "outputTokens": 60 },
+                }),
+            ),
+            envelope(3, "step/end", 4_900, json!({ "turn": 1, "step": 1 })),
+            envelope(4, "turn/end", 5_000, json!({ "turn": 1 })),
+        ];
+        let seed = build_fork_seed_events(&prefix, 4).expect("seed builds over the closed prefix");
+
+        let fold_envelopes = |events: &[EventEnvelope]| {
+            let mut state = SessionStatsProjectionDefinition::init();
+            for event in events {
+                state = SessionStatsProjectionDefinition::apply_event(&state, event);
+            }
+            SessionStatsProjectionDefinition::view(&state)
+        };
+        let prefix_view = fold_envelopes(&prefix);
+        let child_view = fold_envelopes(&seed);
+        assert_eq!(prefix_view.decode_tokens, 60);
+        assert_eq!(
+            child_view, prefix_view,
+            "the forked child's stats include the inherited usage accounting verbatim"
+        );
+    }
 }

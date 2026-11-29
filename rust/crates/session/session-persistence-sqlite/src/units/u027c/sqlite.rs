@@ -2816,6 +2816,83 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn fork_lineage_round_trips_through_store_reopen() {
+        // Lineage persistence round-trip: the child shares the parent's
+        // persisted segment prefix through `parent_end_seq` ancestry, stores
+        // inherited-but-undurable events plus its private suffix as its own
+        // frames, and a cold reopen of a fresh store reconstructs the exact
+        // combined log with the inherited count intact.
+        let root = temp_root("fork-roundtrip");
+        let store = SqliteStore::new(options(&root));
+        let parent_header = SessionHeader::new(SessionId::from("parent"), 100);
+        let parent = store
+            .create(
+                parent_header.clone(),
+                SessionPersistenceCreateOptions::default(),
+            )
+            .await
+            .unwrap();
+        parent
+            .append(&(0..3).map(event).collect::<Vec<_>>())
+            .await
+            .unwrap();
+        parent.flush().await.unwrap();
+
+        // The child inherits four events but the parent persisted only the
+        // first three: end_seq trails the inherited count exactly as a fork
+        // through a crash-balanced cold log. Events after end_seq — here the
+        // fourth inherited event and the private suffix — are child frames.
+        let mut child_header = SessionHeader::new(SessionId::from("child"), 200);
+        child_header.is_seeded = true;
+        let constructor_log = vec![event(0), event(1), event(2), event(3), inherited_marker(4)];
+        let child = store
+            .create(
+                child_header,
+                SessionPersistenceCreateOptions {
+                    inherited_event_count: Some(SessionLogOffset::try_from(4).unwrap()),
+                    parent_source: Some(ParentForkSource {
+                        session_id: parent_header.id.clone(),
+                        end_seq: SessionLogOffset::try_from(3).unwrap(),
+                        events: constructor_log.clone(),
+                    }),
+                },
+            )
+            .await
+            .unwrap();
+        child.flush().await.unwrap();
+        child.close().await.unwrap();
+        parent.close().await.unwrap();
+        store.close().await.unwrap();
+
+        // A completely fresh store over the same directory reconstructs the
+        // child's log by walking segment ancestry into the parent's prefix.
+        let reopened = SqliteStore::new(options(&root));
+        let reader = reopened
+            .open(&SessionId::from("child"), SessionAccess::Read)
+            .await
+            .unwrap();
+        let events = reader.read(0, None).await.unwrap().events;
+        assert_eq!(events.len(), 5, "inherited prefix plus child-owned frames");
+        for (index, expected) in constructor_log.iter().enumerate() {
+            assert_eq!(
+                events[index].kind, expected.kind,
+                "event {index} kind round-trips"
+            );
+            assert_eq!(
+                events[index].seq, expected.seq,
+                "event {index} seq round-trips"
+            );
+            assert_eq!(
+                events[index].data, expected.data,
+                "event {index} payload round-trips"
+            );
+        }
+        reader.close().await.unwrap();
+        reopened.close().await.unwrap();
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
     async fn refuses_missing_database_with_routing_records() {
         let root = temp_root("missing");
         let routing = root.join(".segments");
