@@ -4972,6 +4972,21 @@ fn install_menu_lifecycle(state: ShellState) {
     let last_escape = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
     let keydown =
         Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |event: web_sys::KeyboardEvent| {
+            let modifier = event.meta_key() || event.ctrl_key();
+            if modifier && !event.alt_key() && event.shift_key() && event.code() == "KeyB" {
+                event.prevent_default();
+                if key_state.rightbar_expanded.get_untracked() {
+                    key_state.rightbar_expanded.set(false);
+                } else {
+                    expand_rightbar(key_state);
+                }
+                return;
+            }
+            if modifier && event.alt_key() && !event.shift_key() && event.code() == "KeyP" {
+                event.prevent_default();
+                open_sidebar_kind(key_state, RightDockTabKind::Files);
+                return;
+            }
             if event.key() == "Escape" {
                 let had_menu = key_state.active_menu.get_untracked().is_some()
                     || key_state.session_menu.get_untracked().is_some()
